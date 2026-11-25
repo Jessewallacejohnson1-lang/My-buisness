@@ -919,15 +919,16 @@ struct OnboardingFlow: View {
         Task {
             await form.google {
                 #if DEBUG
-                // `-google-refused`: the refusal's shake and line, with no page and nothing sent.
-                if LaunchFlags.has(.googleRefused) {
+                // `-google-refused taken|offline`: that no's shake and line, with no page and nothing sent.
+                if let why = LaunchFlags.value(.googleRefused) {
                     try? await Task.sleep(for: .seconds(1))
-                    return .refused(AuthStore.Words.taken)
+                    return .refused(why == "offline" ? AuthStore.Words.offline : AuthStore.Words.taken)
                 }
                 #endif
                 return await AuthStore.shared.signInWithGoogle { page in
-                    try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
-                                                     additionalHeaderFields: [:])
+                    if await GoogleSignIn.noSignal() { throw URLError(.notConnectedToInternet) }
+                    return try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
+                                                            additionalHeaderFields: [:])
                 }
             } then: { name in
                 let stuck = await loggedIn(name: name)

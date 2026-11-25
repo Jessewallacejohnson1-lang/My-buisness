@@ -193,8 +193,7 @@ enum LogInMetric {
     static let titleTop: CGFloat = 99
     static let scrollTop: CGFloat = 82
     static let pillTop: CGFloat = 19.4
-    static let orTop: CGFloat = 11
-    static let orBottom: CGFloat = 11
+    static let orGap: CGFloat = 11
 }
 
 /// The boxes, Luma's (onboarding 34): each a small grey label over a grey box; the hint on
@@ -234,7 +233,7 @@ struct AccountFields: View {
             VStack(alignment: .leading, spacing: 0) {
                 if way != .code && way != .newPassword {
                     box(takesPhone ? "Phone number or email" : "Email", .email,
-                        top: way == .logIn ? LogInMetric.orBottom : 24) {
+                        top: way == .logIn ? LogInMetric.orGap : 24) {
                         TextField("", text: $form.email)
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
@@ -277,7 +276,9 @@ struct AccountFields: View {
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
-            if way == .logIn, !phoned { link("Forgot password?", action: forgot).transition(.opacity) }
+            if way == .logIn, !phoned {
+                link("Forgot password?", action: forgot).disabled(form.googleBusy).transition(.opacity)
+            }
             if way == .code {
                 link(form.resent ? "Sent" : "Send code again", action: resend)
                     .disabled(form.resent)
@@ -293,7 +294,7 @@ struct AccountFields: View {
 
     /// ClassPass's order (onboarding 39): Google's pill, "or" on a hairline, then the boxes.
     private var googleFirst: some View {
-        VStack(spacing: LogInMetric.orTop) {
+        VStack(spacing: LogInMetric.orGap) {
             OnboardingWhitePill(title: "Continue with Google", outlined: true, busy: form.googleBusy,
                                 refused: form.googleRefusals, action: google)
                 .disabled(form.busy)

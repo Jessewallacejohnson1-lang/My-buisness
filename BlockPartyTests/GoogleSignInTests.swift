@@ -132,6 +132,14 @@ final class GoogleSignInTests: XCTestCase {
         XCTAssertNil(auth.userId)
     }
 
+    /// What `OnboardingFlow` throws in the page's place with no connection.
+    func testNoSignalBeforeThePageSaysSo() async {
+        let server = server()
+        let answer = await AuthStore(send: server.send).signInWithGoogle(ask) { _ in throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual(answer, .refused(AuthStore.Words.offline))
+        XCTAssertEqual(server.requests.count, 0)
+    }
+
     func testNoSignalAndARefusedSwapSayTheLinesTheAppHas() async {
         let offline = server()
         offline.failure = URLError(.notConnectedToInternet)

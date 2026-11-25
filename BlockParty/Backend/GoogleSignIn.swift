@@ -7,6 +7,7 @@
 
 import AuthenticationServices
 import CryptoKit
+import Network
 
 /// One ask of Google's page. Its three random values are its own, so nothing else's answer counts.
 nonisolated struct GoogleSignIn {
@@ -50,10 +51,18 @@ nonisolated struct GoogleSignIn {
         return code
     }
 
+    /// The phone has no connection, asked before the page goes up: Apple's sheet would open on an error page, and its
+    /// Cancel says nothing about why.
+    static func noSignal() async -> Bool {
+        for await path in NWPathMonitor() { return path.status == .unsatisfied }
+        return false
+    }
+
     /// Swaps the page's code for an ID token.
     func idToken(for code: String, send: Supabase.Send) async throws -> String {
         var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
         request.httpMethod = "POST"
+        request.timeoutInterval = 15   // Back and the pills wait on it
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Supabase.encode([
             ("client_id", Self.client), ("code", code), ("code_verifier", verifier),
