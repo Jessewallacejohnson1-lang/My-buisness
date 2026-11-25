@@ -12,7 +12,7 @@ OnboardingFlow.swift` holds the steps, the saved place (`OnboardingStore`) and t
 17, 44 and 45) are built behind one switch, `PhoneSignIn`, off until Jesse's Twilio account is open; on, they
 come first, under "Continue with phone", on a screen over the Welcome that a relaunch never reopens. Continue
 with Google (BP app onboarding 39, 2026-11-25) is the Welcome's first pill and Log in's first row (ClassPass's order:
-the title, Google, "or", the boxes; no icon circle): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
+the title, Google, "or", the boxes; no icon circle; like the other account screens, on Phone's grey fade): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
 no SDK. A Google email that already has an account is refused, never joined (the live trigger `google_never_joins`);
 a new account's Name box is filled with Google's name. Seven
 question steps follow, and Name and Photo are Clubhouse's two steps, "What Mom calls you"

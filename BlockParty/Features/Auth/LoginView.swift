@@ -1,6 +1,6 @@
 //
 //  LoginView.swift
-//  Block Party — Log in and Create account (BP app onboarding 27): onboarding's grey canvas with
+//  Block Party — Log in and Create account (BP app onboarding 27): the Phone page's grey fade with
 //  the icon circle, a header, Luma's two labelled grey boxes and the black Next pill (onboarding 34). No app icon (Jesse,
 //  2026-11-02: "no logo icon i dont like it"). Onboarding shows them from the Welcome. Log in's
 //  "Forgot password?" leads to three more in the same look: the email, the emailed code and a new
@@ -222,11 +222,11 @@ struct AccountFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if way == .logIn { googleFirst }
-            if way == .forgot { OnboardingSubline("We'll email you a code.") }
+            if way == .forgot { OnboardingSubline("We'll email you a code.", color: Hue.hingeSub) }
             if way == .code {
                 Text("We sent it to \(Text(form.mail).fontWeight(.semibold).foregroundStyle(Hue.ink)).")
                     .font(.apple(15))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(Hue.hingeSub)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
@@ -265,7 +265,7 @@ struct AccountFields: View {
             if way == .create || way == .newPassword {
                 Text("6 or more characters")
                     .font(.apple(13))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(Hue.hingeSub)
                     .padding(.top, 12)
             }
             if let message = form.message ?? form.googleLine {
@@ -295,12 +295,12 @@ struct AccountFields: View {
     /// ClassPass's order (onboarding 39): Google's pill, "or" on a hairline, then the boxes.
     private var googleFirst: some View {
         VStack(spacing: LogInMetric.orGap) {
-            OnboardingWhitePill(title: "Continue with Google", outlined: true, busy: form.googleBusy,
+            OnboardingWhitePill(title: "Continue with Google", busy: form.googleBusy,
                                 refused: form.googleRefusals, action: google)
                 .disabled(form.busy)
             HStack(spacing: 12) {
                 hairline
-                Text("or").font(.apple(13)).foregroundStyle(Hue.inkSecondary)
+                Text("or").font(.apple(13)).foregroundStyle(Hue.hingeSub)
                 hairline
             }
             .accessibilityHidden(true)
@@ -308,7 +308,7 @@ struct AccountFields: View {
         .padding(.top, LogInMetric.pillTop)
     }
 
-    private var hairline: some View { Hue.searchChipEdge.frame(height: 1) }
+    private var hairline: some View { Hue.hingeSmall.opacity(0.4).frame(height: 1) }
 
     /// An ink link under the boxes, its words lined up with theirs (mock `.link`).
     private func link(_ title: String, action: @escaping () -> Void) -> some View {
@@ -370,7 +370,7 @@ struct AccountFields: View {
     private func box<Input: View>(_ label: String, _ field: Field, top: CGFloat = 24,
                                   @ViewBuilder input: () -> Input) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            OnboardingFieldLabel(label)
+            OnboardingFieldLabel(label, color: Hue.hingeSub)
                 .accessibilityHidden(true)
             input()
                 .font(.apple(17))
@@ -392,7 +392,7 @@ struct AccountFields: View {
         } label: {
             Image(systemName: showPassword ? "eye" : "eye.slash")
                 .font(.glyph(17, weight: .medium))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(Hue.hingeSub)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

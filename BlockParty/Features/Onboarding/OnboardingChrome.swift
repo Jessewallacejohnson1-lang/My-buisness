@@ -27,8 +27,18 @@ enum BigArt {
     static let glide: Animation = Motion.outQuint(0.42)
 }
 
-/// What lies behind every onboarding screen after the Welcome: Luma's pale grey, Log in and Create
-/// account included, so white cards stand off it (mock v8 `--canvas`). A step in the Big art look
+/// Hinge's grey fade, behind Phone and its code (onboarding 44, 45) and Log in, Create account and Forgot password
+/// (onboarding 39; Jesse, 2026-11-25: "the same background").
+struct OnboardingHingeFade: View {
+    var body: some View {
+        LinearGradient(stops: Hue.hingeFade.map { .init(color: $0.color, location: $0.y / 874) },
+                       startPoint: .top, endPoint: .bottom)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What lies behind every onboarding screen after the Welcome: Luma's pale grey, so white cards stand off it
+/// (mock v8 `--canvas`), or Hinge's fade on the account screens. A step in the Big art look
 /// passes its colour: solid for the top 150 pt, then fading into the near-white canvas by 440 pt.
 struct OnboardingBackdrop: View {
     var tint: Color? = nil
@@ -38,6 +48,8 @@ struct OnboardingBackdrop: View {
     var night = false
     /// Clubhouse's Name and Photo steps (onboarding 55): the colour all the way down, no fade.
     var flat = false
+    /// Log in, Create account and Forgot password, over the rest as they come and go.
+    var account = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -55,6 +67,7 @@ struct OnboardingBackdrop: View {
             // Mock v5: the top colour to 32% down, then into the bottom one.
             sky(Hue.deepTop, Hue.deepBottom).opacity(deep ? 1 : 0)
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
+            OnboardingHingeFade().opacity(account ? 1 : 0)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -234,11 +247,12 @@ private struct BigArtPop {
 /// The grey line under a question (mock v8 `.sub`): 15 pt, 6 pt under it.
 struct OnboardingSubline: View {
     let words: String
-    init(_ words: String) { self.words = words }
+    let color: Color
+    init(_ words: String, color: Color = Hue.inkSecondary) { self.words = words; self.color = color }
     var body: some View {
         Text(words)
             .font(.apple(15))
-            .foregroundStyle(Hue.inkSecondary)
+            .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
     }
@@ -350,8 +364,6 @@ struct OnboardingWhitePill: View {
     let title: String
     /// An SF Symbol; nil for Google's four-colour G (onboarding 39).
     var symbol: String? = nil
-    /// A line round it where the canvas is as pale as it is: Log in.
-    var outlined = false
     /// A spinner in the icon's place, taps ignored.
     var busy = false
     /// Bumped on a no: it shakes as the Next pill does.
@@ -368,7 +380,7 @@ struct OnboardingWhitePill: View {
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Capsule())
         }
-        .buttonStyle(WhitePillPress(outlined: outlined))
+        .buttonStyle(WhitePillPress())
         .noShake(refused)
         .onChange(of: refused) { Haptics.error() }
         .accessibilityLabel(title)   // the spinner too
@@ -388,13 +400,11 @@ struct OnboardingWhitePill: View {
 
 /// The squish, on a white pill that greys under the finger.
 private struct WhitePillPress: ButtonStyle {
-    let outlined: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .animation(.easeOut(duration: Press.inSeconds)) {
                 $0.background(configuration.isPressed ? Hue.welcomePillDown : Hue.welcomePill, in: Capsule())
             }
-            .overlay { if outlined { Capsule().strokeBorder(Hue.searchChipEdge, lineWidth: 1) } }
             .press(.squish, down: configuration.isPressed)
     }
 }

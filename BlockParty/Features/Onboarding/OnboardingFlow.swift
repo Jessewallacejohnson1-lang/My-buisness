@@ -400,6 +400,7 @@ struct OnboardingFlow: View {
     @State private var screenHeight: CGFloat = 874
     @State private var screenWidth: CGFloat = 402
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
     /// Schools' tiles and Follow 3's Places, schools and pages: nil while reading, empty if it failed.
     @State private var suggestions: [FollowSuggestion]?
     /// Next on Interests: its circles burst, then the step moves on (onboarding 48).
@@ -454,6 +455,8 @@ struct OnboardingFlow: View {
         // the chrome rather than off a blank screen, and only the question slides in.
         ZStack {
             questions
+                // Dark words on the account screens' fade, whatever the phone is set to.
+                .environment(\.colorScheme, store.account == nil ? colorScheme : .light)
                 .accessibilityHidden(onWelcome || phone != nil)
             if onWelcome {
                 OnboardingWelcome(form: form, google: google,
@@ -479,7 +482,12 @@ struct OnboardingFlow: View {
             screenHeight = $0
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
-        .onChange(of: store.account) { form.forgetGoogleLine() }
+        .onChange(of: store.account, initial: true) { _, account in
+            form.forgetGoogleLine()
+            // The fade is grey under the clock, which iOS 26 would ink white, as on Phone.
+            AppearanceStore.shared.holdClock("account", account != nil)
+        }
+        .onDisappear { AppearanceStore.shared.holdClock("account", false) }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
         // Reached Follow 3 with nothing read (no signal back then): read again.
@@ -521,11 +529,13 @@ struct OnboardingFlow: View {
     private var questions: some View {
         ZStack(alignment: .top) {
             // The step's colour glides to the next one's (mock v2); Reduce Motion changes it at once.
-            OnboardingBackdrop(tint: tint, deep: deep, night: night, flat: clubhouse)
+            OnboardingBackdrop(tint: tint, deep: deep, night: night, flat: clubhouse,
+                               account: store.account != nil)
                 .animation(reduceMotion ? nil : BigArt.glide, value: tint)
                 .animation(reduceMotion ? nil : BigArt.glide, value: deep)
                 .animation(reduceMotion ? nil : BigArt.glide, value: night)
                 .animation(reduceMotion ? nil : BigArt.glide, value: clubhouse)
+                .animation(reduceMotion ? nil : BigArt.glide, value: store.account != nil)
 
             if !onWelcome {
                 question
@@ -605,8 +615,16 @@ struct OnboardingFlow: View {
     private var onWheel: Bool { on(.birthday) && !store.tooYoung }
 
     /// Where a scrolling step meets the top row: what's behind it there fading out over 16 pt.
-    private var scrollEdge: some View {
-        OnboardingScrollEdge(color: tint ?? Hue.onboardingCanvas, top: scrollTop)
+    @ViewBuilder private var scrollEdge: some View {
+        if store.account != nil {
+            // The fade's own strip there, as no one colour matches it.
+            OnboardingHingeFade()
+                .frame(height: screenHeight)
+                .mask(alignment: .top) { OnboardingScrollEdge(color: .black, top: scrollTop) }
+                .allowsHitTesting(false)
+        } else {
+            OnboardingScrollEdge(color: tint ?? Hue.onboardingCanvas, top: scrollTop)
+        }
     }
 
     /// Where a scrolling step starts, and its heading's spot: Log in's title sits where the icon circle would, so
