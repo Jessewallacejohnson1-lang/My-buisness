@@ -92,6 +92,9 @@ final class OnboardingStore {
     private(set) var arrivedBefore = false
     /// The way the last move went, so the next question slides in from the right side.
     private(set) var forward = true
+    /// Under 18 by the birthday on the wheel; nobody with none.
+    var under18: Bool { birthday.map { OnboardingAge.years(from: $0, to: .now) < 18 } ?? false }
+
     /// The birthday the wheel is on, nil until it turns (ticket 19). Kept on the device, and saved to
     /// the account with the onboarded stamp, so an under-13 who stops here leaves nothing behind.
     var birthday: Date? {
@@ -495,6 +498,8 @@ struct OnboardingFlow: View {
             if step == .follow { readAgain() }
             bursting = false
         }
+        // A pick lifts places into the first rows.
+        .onChange(of: store.interests) { readAhead() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(Motion.sheet) { keyboardUp = true }
         }
@@ -506,7 +511,12 @@ struct OnboardingFlow: View {
     private func readSuggestions() async {
         let events = try? await CommunityAPI(auth: AuthStore.shared).upcomingTags()
         suggestions = (try? await FollowSuggestions.load(events: events ?? [])) ?? []
-        FollowSuggestions.readAhead(suggestions ?? [], width: screenWidth, scale: displayScale)
+        readAhead()
+    }
+
+    private func readAhead() {
+        FollowSuggestions.readAhead(suggestions ?? [], picked: store.interests, under18: store.under18,
+                                    width: screenWidth, scale: displayScale)
     }
 
     /// Nothing read (no signal back then): read again.
@@ -669,7 +679,7 @@ struct OnboardingFlow: View {
             } else if store.step == .follow {
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
-                                     schoolsFirst: store.schoolsPicked, follows: store.follows,
+                                     schoolsFirst: store.schoolsPicked, under18: store.under18, follows: store.follows,
                                      focused: $questionFocused, toggle: { toggleFollow($0) })
             } else if on(.interests) {
                 // 12 photo circles on the deep backdrop (onboarding 48).
