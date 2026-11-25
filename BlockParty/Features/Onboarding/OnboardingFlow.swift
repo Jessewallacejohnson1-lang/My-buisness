@@ -10,6 +10,7 @@
 //  photo circles on the deep Dusk backdrop with white chrome (48); the other steps take theirs in tickets of their own.
 //
 
+import AuthenticationServices
 import Contacts
 import SwiftUI
 
@@ -293,9 +294,10 @@ final class OnboardingStore {
     }
 
     /// Logged in: an account that finished onboarding (on any phone) goes straight in, any other
-    /// picks up at the first question.
-    func loggedIn(onboarded: Bool) {
+    /// picks up at the first question, its empty Name box filled with Google's `name` (onboarding 39).
+    func loggedIn(onboarded: Bool, name google: String? = nil) {
         account = nil
+        if !onboarded, displayName == nil, let google { name = google }
         if onboarded { markFinished() } else { next() }
     }
 
@@ -388,6 +390,8 @@ struct OnboardingFlow: View {
     /// Phone or its texted code is up, over the Welcome or Log in (onboarding 17). Never saved: a relaunch opens on
     /// the Welcome.
     @State private var phone: PhoneForm?
+    /// Apple's web sign-in sheet, for Google's page (onboarding 39).
+    @Environment(\.webAuthenticationSession) private var webSignIn
     @AccessibilityFocusState private var questionFocused: Bool
     /// The Name step's box has the keyboard. Every move drops it first, so the keyboard slides down and the
     /// pill rides it, rather than the keyboard vanishing under the step change.
@@ -452,7 +456,8 @@ struct OnboardingFlow: View {
             questions
                 .accessibilityHidden(onWelcome || phone != nil)
             if onWelcome {
-                OnboardingWelcome(start: go { [store] in
+                OnboardingWelcome(form: form, google: google,
+                                  start: go { [store] in
                                       if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
                                   },
                                   logIn: go { [store] in store.open(.logIn) })
@@ -464,7 +469,7 @@ struct OnboardingFlow: View {
                 PhoneSignInScreen(form: phone, close: go { [store] in
                     self.phone = nil
                     store.open(nil)
-                }, done: loggedIn)
+                }, done: { await loggedIn() })
                     .zIndex(2)
                     .transition(.opacity)
             }
@@ -474,6 +479,7 @@ struct OnboardingFlow: View {
             screenHeight = $0
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+        .onChange(of: store.account) { form.forgetGoogleLine() }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
         // Reached Follow 3 with nothing read (no signal back then): read again.
@@ -538,7 +544,7 @@ struct OnboardingFlow: View {
                 })
                     .opacity(noBack ? 0 : 1)
                     // Nor while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(noBack || form.busy)
+                    .disabled(noBack || form.busy || form.googleBusy)
                 OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: deep)
                     .opacity(dashes ? 1 : 0)
                     .accessibilityHidden(!dashes)
@@ -571,7 +577,7 @@ struct OnboardingFlow: View {
                     .transition(.move(edge: .bottom))
             }
         }
-        .overlay(alignment: .bottom) { bottom }
+        .overlay(alignment: .bottom) { bottom.disabled(form.googleBusy) }
     }
 
     /// The wheel's date: today until it turns, as Instagram's starts.
@@ -600,7 +606,15 @@ struct OnboardingFlow: View {
 
     /// Where a scrolling step meets the top row: what's behind it there fading out over 16 pt.
     private var scrollEdge: some View {
-        OnboardingScrollEdge(color: tint ?? Hue.onboardingCanvas)
+        OnboardingScrollEdge(color: tint ?? Hue.onboardingCanvas, top: scrollTop)
+    }
+
+    /// Where a scrolling step starts, and its heading's spot: Log in's title sits where the icon circle would, so
+    /// both are higher there (onboarding 39).
+    private var scrollTop: CGFloat { store.account == .logIn ? LogInMetric.scrollTop : FollowGridMetric.scrollTop }
+    private var headingTop: CGFloat {
+        if store.account == .logIn { return LogInMetric.titleTop }
+        return tint == nil ? FollowGridMetric.headingTop : BigArt.top
     }
 
     /// Over a list that scrolls under the Next bar, the backdrop comes back over the bottom
@@ -675,13 +689,13 @@ struct OnboardingFlow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, FollowGridMetric.gutter)
-                    .padding(.top, (tint == nil ? FollowGridMetric.headingTop : BigArt.top) - FollowGridMetric.scrollTop)
+                    .padding(.top, headingTop - scrollTop)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 .contentMargins(.bottom, bottomClear, for: .scrollContent)
                 // Under the top row it goes, as Interests' does; the bottom keeps the safe area, as the bar does.
-                .padding(.top, FollowGridMetric.scrollTop)
+                .padding(.top, scrollTop)
                 .overlay(alignment: .top) { scrollEdge }
                 .ignoresSafeArea(.container, edges: .top)
             }
@@ -705,7 +719,7 @@ struct OnboardingFlow: View {
 
     /// The icon circle and the question under it (Luma's, onboarding 34).
     private var heading: some View {
-        OnboardingHeading(symbol: store.account?.symbol ?? store.step.symbol,
+        OnboardingHeading(symbol: store.account.map(\.symbol) ?? store.step.symbol,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
                           focused: $questionFocused)
             .contentTransition(.opacity)
@@ -734,7 +748,7 @@ struct OnboardingFlow: View {
     /// What the step asks for, under its question; nothing yet on the placeholder steps.
     @ViewBuilder private var answer: some View {
         if let way = store.account {
-            AccountFields(form: form, way: way, submit: submitAccount,
+            AccountFields(form: form, way: way, submit: submitAccount, google: google,
                           forgot: go { [store] in store.open(.forgot) },
                           resend: { Task { await form.resend(auth: .shared) } })
         } else {
@@ -887,16 +901,33 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// Logged in (an email, a new password or a texted code): Your profile's onboarded stamp sends the account straight
-    /// in or to the first question. A line when the read had no answer, to try again.
-    private func loggedIn() async -> String? {
+    /// Logged in (an email, a new password, a texted code or Google, which has a name): Your profile's onboarded stamp
+    /// sends the account straight in or to the first question. A line when the read had no answer, to try again.
+    private func loggedIn(name: String? = nil) async -> String? {
         guard await profile.read() else { return AuthStore.Words.offline }
         let onboarded = profile.onboardedAt != nil
         go { [store] in
             phone = nil
-            store.loggedIn(onboarded: onboarded)
+            store.loggedIn(onboarded: onboarded, name: name)
         }()
         return nil
+    }
+
+    /// Continue with Google, on the Welcome and Log in (onboarding 39). Signed in with no answer from Your profile,
+    /// the sign-in goes again, so the Welcome never holds a half-made one.
+    private func google() {
+        Task {
+            await form.google {
+                await AuthStore.shared.signInWithGoogle { page in
+                    try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
+                                                     additionalHeaderFields: [:])
+                }
+            } then: { name in
+                let stuck = await loggedIn(name: name)
+                if stuck != nil { Task { await AuthStore.shared.signOut() } }
+                return stuck
+            }
+        }
     }
 
     /// Find your friends' Next: Apple's contacts prompt, which answers at once when it was settled
@@ -920,10 +951,12 @@ struct OnboardingFlow: View {
 }
 
 /// Step 1, Nextdoor's welcome in BP's words (ticket 25 mock, Jesse 2026-10-24): a St. Joseph
-/// photo full bleed, the white wordmark and headline top left, the Terms line and Log in. One white
-/// pill where Nextdoor's last sits: Continue with phone, or Continue with email until texts work
-/// (`PhoneSignIn`, onboarding 17). Apple and Google come above it as each can make an account (tickets 25, 39).
+/// photo full bleed, the white wordmark and headline top left, the Terms line and Log in. Nextdoor's white pills, 56 pt
+/// apart: Continue with Google (onboarding 39) over Continue with phone, or Continue with email until texts work
+/// (`PhoneSignIn`, onboarding 17). Apple comes above them once it can make an account (ticket 25).
 struct OnboardingWelcome: View {
+    let form: AccountForm
+    let google: () -> Void
     let start: () -> Void
     let logIn: () -> Void
 
@@ -954,6 +987,7 @@ struct OnboardingWelcome: View {
     private static let photoName = pickPhoto(flag: LaunchFlags.value(.welcomePhoto), coin: .random())
 
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// A first open's launch zooms through to here; the logo and headline rise once it's half done.
     private let launch = LaunchStage.shared
 
@@ -1008,22 +1042,39 @@ struct OnboardingWelcome: View {
         return Text("By continuing, you agree to our \(terms) and \(privacy).")
     }
 
-    /// The pill, the Terms line and Log in, from the bottom up.
+    /// The pills, the Terms line and Log in, from the bottom up.
     private var actions: some View {
         VStack(spacing: 0) {
-            WelcomePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
-                        icon: Image(systemName: PhoneSignIn.isOn ? "phone" : "envelope"), action: start)
-                .rise(shown, delay: 0.16)
-                .padding(.horizontal, 24)
+            VStack(spacing: 8) {
+                OnboardingWhitePill(title: "Continue with Google", busy: form.googleBusy,
+                                    refused: form.googleRefusals, action: google)
+                OnboardingWhitePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
+                                    symbol: PhoneSignIn.isOn ? "phone" : "envelope", action: start)
+                    .disabled(form.googleBusy)
+            }
+            .rise(shown, delay: 0.16)
+            .padding(.horizontal, 24)
             terms
+                .opacity(form.googleLine == nil ? 1 : 0)
+                .accessibilityHidden(form.googleLine != nil)
+                // Google's no, in the Terms line's place: the photo is darkest there, and nothing moves.
+                .overlay(alignment: .top) {
+                    if let line = form.googleLine {
+                        Text("\(Image(systemName: "exclamationmark.circle.fill")) \(line)")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .transition(.opacity)
+                    }
+                }
                 .font(.apple(13))
                 .foregroundStyle(.white.opacity(0.88))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
                 .padding(.top, 18)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.googleLine)
                 .rise(shown, delay: 0.22)
             Button(action: logIn) { logInLine }
                 .buttonStyle(.press(.dim))
+                .disabled(form.googleBusy)
                 .padding(.top, 10)
                 .rise(shown, delay: 0.22)
         }
@@ -1062,37 +1113,6 @@ struct OnboardingWelcome: View {
                            startPoint: .top, endPoint: .bottom)
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// A white 48 pt pill on the Welcome: sinks to 97% and greys a touch under the finger.
-private struct WelcomePill: View {
-    let title: String
-    /// An SF Symbol, or later Google's four-colour G (`GoogleG`).
-    let icon: Image
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                icon.scaledToFit().font(.glyph(19, weight: .medium)).frame(width: 19, height: 19)
-                Text(title).font(.apple(17, weight: .semibold))
-            }
-            .foregroundStyle(Hue.onBrandDisc)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(WelcomePillPress())
-    }
-}
-
-/// The squish, on a white pill that greys under the finger.
-private struct WelcomePillPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .animation(.easeOut(duration: Press.inSeconds)) {
-                $0.background(configuration.isPressed ? Hue.welcomePillDown : Hue.welcomePill, in: Capsule())
-            }
-            .press(.squish, down: configuration.isPressed)
     }
 }
 

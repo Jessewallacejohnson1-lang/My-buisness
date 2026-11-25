@@ -70,10 +70,11 @@ struct OnboardingBackdrop: View {
 /// Where a scrolling step meets the top row: the colour behind it fading out over 16 pt.
 struct OnboardingScrollEdge: View {
     var color = Hue.onboardingCanvas
+    var top = FollowGridMetric.scrollTop
     var body: some View {
         LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom)
             .frame(height: 16)
-            .padding(.top, FollowGridMetric.scrollTop)
+            .padding(.top, top)
             .allowsHitTesting(false)
     }
 }
@@ -135,7 +136,8 @@ struct OnboardingProgressBar: View {
 /// What sits over a question in Luma's look: a 52 pt grey circle holding a small grey SF Symbol where
 /// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line.
 struct OnboardingHeading: View {
-    let symbol: String
+    /// nil on Log in, whose Google pill takes the circle's room (onboarding 39).
+    let symbol: String?
     let question: String
     @AccessibilityFocusState.Binding var focused: Bool
 
@@ -143,12 +145,14 @@ struct OnboardingHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: symbol)
-                .font(.glyph(24, weight: .regular))
-                .foregroundStyle(Hue.onboardingIcon)
-                .frame(width: Self.disc, height: Self.disc)
-                .background(Hue.onboardingField, in: Circle())
-                .accessibilityHidden(true)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.glyph(24, weight: .regular))
+                    .foregroundStyle(Hue.onboardingIcon)
+                    .frame(width: Self.disc, height: Self.disc)
+                    .background(Hue.onboardingField, in: Circle())
+                    .accessibilityHidden(true)
+            }
             OnboardingQuestion(question)
                 .accessibilityFocused($focused)
         }
@@ -318,8 +322,19 @@ struct OnboardingNextBar: View {
             }
         }
         .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, height: arrow ? Self.narrowHeight : Self.height))
-        .keyframeAnimator(initialValue: CGFloat(0), trigger: shakes) { bar, x in
-            bar.offset(x: x)
+        .noShake(shakes)
+        .onChange(of: refused) { shakes += 1; Haptics.error() }
+        .accessibilityIdentifier("onboarding-next")
+        .accessibilityLabel(title)   // the spinner too
+        .accessibilityHint(allowed ? "" : "Not yet: answer the question first")
+    }
+}
+
+extension View {
+    /// A pill's "no": 6 pt each way, settling over 0.3 s, each time `count` goes up.
+    fileprivate func noShake(_ count: Int) -> some View {
+        keyframeAnimator(initialValue: CGFloat(0), trigger: count) { pill, x in
+            pill.offset(x: x)
         } keyframes: { _ in
             LinearKeyframe(-6, duration: 0.06)
             LinearKeyframe(5, duration: 0.06)
@@ -327,10 +342,60 @@ struct OnboardingNextBar: View {
             LinearKeyframe(1, duration: 0.06)
             LinearKeyframe(0, duration: 0.06)
         }
-        .onChange(of: refused) { shakes += 1; Haptics.error() }
-        .accessibilityIdentifier("onboarding-next")
+    }
+}
+
+/// A white 48 pt pill, the Welcome's and Log in's Google one: sinks to 97% and greys a touch under the finger.
+struct OnboardingWhitePill: View {
+    let title: String
+    /// An SF Symbol; nil for Google's four-colour G (onboarding 39).
+    var symbol: String? = nil
+    /// A line round it where the canvas is as pale as it is: Log in.
+    var outlined = false
+    /// A spinner in the icon's place, taps ignored.
+    var busy = false
+    /// Bumped on a no: it shakes as the Next pill does.
+    var refused = 0
+    let action: () -> Void
+
+    var body: some View {
+        Button { if !busy { action() } } label: {
+            HStack(spacing: 10) {
+                icon.frame(width: 19, height: 19)
+                Text(title).font(.apple(17, weight: .semibold))
+            }
+            .foregroundStyle(Hue.onBrandDisc)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(WhitePillPress(outlined: outlined))
+        .noShake(refused)
+        .onChange(of: refused) { Haptics.error() }
         .accessibilityLabel(title)   // the spinner too
-        .accessibilityHint(allowed ? "" : "Not yet: answer the question first")
+    }
+
+    @ViewBuilder private var icon: some View {
+        if busy {
+            ProgressView().tint(Hue.onBrandDisc)
+        } else if let symbol {
+            Image(systemName: symbol).font(.glyph(19, weight: .medium))
+        } else {
+            // 22 pt, 1.5 past the icon's spot on each side, so the words keep their place.
+            Image(.googleG).resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The squish, on a white pill that greys under the finger.
+private struct WhitePillPress: ButtonStyle {
+    let outlined: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .animation(.easeOut(duration: Press.inSeconds)) {
+                $0.background(configuration.isPressed ? Hue.welcomePillDown : Hue.welcomePill, in: Capsule())
+            }
+            .overlay { if outlined { Capsule().strokeBorder(Hue.searchChipEdge, lineWidth: 1) } }
+            .press(.squish, down: configuration.isPressed)
     }
 }
 
