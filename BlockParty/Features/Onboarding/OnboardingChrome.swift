@@ -290,6 +290,8 @@ struct OnboardingNextBar: View {
     var deep = false
     /// Its not-allowed fill is solid on Follow 3's night, where places scroll under it (onboarding 50).
     var night = false
+    /// Phone's not-allowed look on the account screens' fade, the black pill at 28% (onboarding 39): the grey one is lost there.
+    var account = false
     /// Clubhouse's "Next →" on the Name and Photo steps (onboarding 55): 20 pt words and an arrow, on the
     /// `narrow` pill. VoiceOver hears the title alone.
     var arrow = false
@@ -335,7 +337,7 @@ struct OnboardingNextBar: View {
                 }
             }
         }
-        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, height: arrow ? Self.narrowHeight : Self.height))
+        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, height: arrow ? Self.narrowHeight : Self.height))
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
@@ -413,6 +415,7 @@ private struct NextBarStyle: ButtonStyle {
     let allowed: Bool
     let deep: Bool
     let night: Bool
+    let account: Bool
     let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
@@ -427,6 +430,7 @@ private struct NextBarStyle: ButtonStyle {
                     .animation(.easeOut(duration: Press.inSeconds), value: down)
             }
             .contentShape(Capsule())
+            .opacity(account && !allowed ? 0.28 : 1)
             .press(.squish, down: down)
             .animation(.easeOut(duration: 0.2), value: allowed)
             .onChange(of: down) { _, pressed in if pressed { Haptics.light() } }
@@ -435,12 +439,12 @@ private struct NextBarStyle: ButtonStyle {
 
     private var words: Color {
         if deep { return allowed ? Hue.deepPillWords : Hue.deepOffWords }
-        return allowed ? Hue.surface : Hue.nextOffWords
+        return allowed || account ? Hue.surface : Hue.nextOffWords
     }
 
     private func fill(down: Bool) -> Color {
         if deep { return allowed ? (down ? Hue.deepPressed : Color.white) : night ? Hue.nightOff : Hue.deepOff }
-        return allowed ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
+        return allowed || account ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
     }
 }
 

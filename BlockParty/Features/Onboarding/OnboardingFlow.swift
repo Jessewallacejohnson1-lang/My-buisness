@@ -803,7 +803,7 @@ struct OnboardingFlow: View {
         VStack(spacing: 6) {
             OnboardingNextBar(title: nextTitle, count: stillToPick, allowed: nextAllowed,
                               busy: form.busy, refused: form.refusals, deep: deep, night: night,
-                              arrow: clubhouse, action: nextAction)
+                              account: store.account != nil, arrow: clubhouse, action: nextAction)
                 .frame(maxWidth: clubhouse ? OnboardingNextBar.narrow : .infinity)
             if !keyboardUp && !onWheel && !clubhouse { slot.frame(height: 44) }
         }
