@@ -918,7 +918,14 @@ struct OnboardingFlow: View {
     private func google() {
         Task {
             await form.google {
-                await AuthStore.shared.signInWithGoogle { page in
+                #if DEBUG
+                // `-google-refused`: the refusal's shake and line, with no page and nothing sent.
+                if LaunchFlags.has(.googleRefused) {
+                    try? await Task.sleep(for: .seconds(1))
+                    return .refused(AuthStore.Words.taken)
+                }
+                #endif
+                return await AuthStore.shared.signInWithGoogle { page in
                     try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
                                                      additionalHeaderFields: [:])
                 }
@@ -1057,11 +1064,13 @@ struct OnboardingWelcome: View {
             terms
                 .opacity(form.googleLine == nil ? 1 : 0)
                 .accessibilityHidden(form.googleLine != nil)
-                // Google's no, in the Terms line's place: the photo is darkest there, and nothing moves.
-                .overlay(alignment: .top) {
+                // Google's no, midway in the Terms line's place: the photo is darkest there, and nothing moves. 12 pt
+                // wider each side, so it is one line where the Terms line is.
+                .overlay {
                     if let line = form.googleLine {
                         Text("\(Image(systemName: "exclamationmark.circle.fill")) \(line)")
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, -12)
                             .transition(.opacity)
                     }
                 }
