@@ -185,7 +185,13 @@ test('the reason names the best key: a tag, a host, a place', async () => {
   const [pint] = await past(1, ['ale'], { host: 'Ale club' });
   await db.query(`update public.club_events set place_entry_id = 'pantown' where id = $1`, [pint]);
   await did('going', [pint]);
+  // A place id with no Place page has no name to give, so it teaches nothing.
+  const pop = await add('Pop-up night', '2026-10-09', { tags: ['pop-up'], host: 'Pop club' });
+  const [last] = await past(1, ['market'], { host: 'Market club' });
+  await db.query(`update public.club_events set place_entry_id = 'nowhere' where id = any($1)`, [[pop, last]]);
+  await did('going', [last]);
   const rows = await byTitle();
+  assert.equal(rows['Pop-up night'].score.learned, 0);
   assert.deepEqual(['Poetry at the library', 'Library sale', 'Brewery night'].map((t) => [rows[t].reason, rows[t].reason_name]),
                    [['learned', 'poetry'], ['learned', 'Library'], ['learned', 'Pantown Brewing']]);
   await db.exec(`reset role; delete from public.places where entry_id = 'pantown'`);

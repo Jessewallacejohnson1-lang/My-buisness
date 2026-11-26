@@ -48,7 +48,9 @@ create view private.card_keys as
     from (select coalesce(e.club_id::text, e.source_name, case when e.kind = 'post' then e.submitted_by::text end) as h) x
     where x.h is not null and (e.team_ids is null or e.sport is null)
     union all
-    select 'place', e.place_entry_id where e.place_entry_id is not null
+    -- A place by its Place page, which names it; an id with no page teaches nothing.
+    select 'place', e.place_entry_id
+    where exists (select 1 from public.places pl where pl.entry_id = e.place_entry_id)
   ) k
   where coalesce(e.importance, 3) > 1
   union all
@@ -62,7 +64,8 @@ create view private.card_keys as
     union all
     select 'host', b.source_name where b.source_name is not null
     union all
-    select 'place', b.place_entry_id where b.place_entry_id is not null
+    select 'place', b.place_entry_id
+    where exists (select 1 from public.places pl where pl.entry_id = b.place_entry_id)
   ) k;
 revoke all on private.card_keys from public, anon, authenticated;
 
@@ -178,21 +181,25 @@ as $$
     from moves m
     order by m.item_id, m.up - m.down desc, m.kind, m.key
   )
-  select b.item_id, b.up, b.down, b.kind,
-         case b.kind
-           when 'host' then coalesce((select c.name from public.clubs c where c.id::text = b.key),
-                                     (select p.display_name from public.town_profiles p where p.user_id::text = b.key),
-                                     b.key)
-           -- As "Saint John's Soccer"; a team with no row is named by the card's host (town-feed 39).
-           when 'team' then coalesce((select t.short_name from public.teams t where t.id = split_part(b.key, '|', 1))
-                                       || ' ' || (select e.sport from public.club_events e where e.id = b.item_id),
-                                     (select coalesce(c.name, e.source_name) from public.club_events e
-                                      left join public.clubs c on c.id = e.club_id where e.id = b.item_id))
-           when 'place' then (select pl.name from public.places pl where pl.entry_id = b.key order by pl.name limit 1)
-           else b.key
-         end
-  from best b
-  where b.up > 0 or b.down > 0
+  select x.* from (
+    select b.item_id, b.up, b.down, b.kind,
+           case b.kind
+             when 'host' then coalesce((select c.name from public.clubs c where c.id::text = b.key),
+                                       (select p.display_name from public.town_profiles p where p.user_id::text = b.key),
+                                       b.key)
+             -- As "Saint John's Soccer"; a team with no row is named by the card's host (town-feed 39).
+             when 'team' then coalesce((select t.short_name from public.teams t where t.id = split_part(b.key, '|', 1))
+                                         || ' ' || (select e.sport from public.club_events e where e.id = b.item_id),
+                                       (select coalesce(c.name, e.source_name) from public.club_events e
+                                        left join public.clubs c on c.id = e.club_id where e.id = b.item_id))
+             when 'place' then (select pl.name from public.places pl where pl.entry_id = b.key order by pl.name limit 1)
+             else b.key
+           end as name
+    from best b
+    where b.up > 0 or b.down > 0
+  ) x
+  -- Every reason line names its key.
+  where x.name is not null
 $$;
 revoke execute on function private.my_learned(timestamptz, uuid[]) from public;
 grant execute on function private.my_learned(timestamptz, uuid[]) to anon, authenticated;
