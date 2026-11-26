@@ -73,6 +73,7 @@ final class TownFeedEventsTests: XCTestCase {
          "image_url":null,"category":"business","club_name":null,"source_name":"Neighbors Route 75",
          "end_at":null,"all_day":false,"created_at":"2026-10-22T23:44:07+00:00","going_count":0,
          "rsvpd":false,"recurrence":null,"leaves_at":"2099-10-29T23:44:07+00:00","description":" ",
+         "reason":"learned","reason_name":"Neighbors Route 75",
          "place_picture":null,"kind":"news","source_url":"https://www.facebook.com/x/posts/1"},
          {"id":"n3","title":"No link","event_date":null,"start_time":null,"location":null,
          "image_url":null,"category":"business","club_name":null,"source_name":"Somewhere",
@@ -98,10 +99,11 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(flight.title, "Flight Friday", "its headline rides along for the card")
         XCTAssertEqual(happy.words, "Happy hour", "no facts line: its title")
         XCTAssertNil(happy.picture)
-        // The hold menu's grey why line (news-menu, inside-cards 24): the interest it shares, else only
-        // that it's News.
+        // The hold menu's grey why line (news-menu, inside-cards 24): the interest it shares, else what your taps
+        // taught (feed-learns 06), else only that it's News.
         XCTAssertEqual(flight.why, "Matches Food & dining")
-        XCTAssertEqual(happy.why, "News")
+        XCTAssertEqual(happy.why, "You've been into Neighbors Route 75 lately")
+        XCTAssertEqual(TownNews(id: "n", place: "x", words: "x", post: flight.post, leavesAt: .now).why, "News")
         // The events' own readers (the Event of the day, a kept list) never see news.
         XCTAssertEqual(try CommunityAPI.townFeedRows(from: Data(json.utf8)).map(\.event.id), ["e1"])
 
@@ -1633,6 +1635,13 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(FeedCardMenu.line(reason: "tapped", name: "Sal's Bar and Grill"),
                        "You've been into Sal's Bar and Grill lately")
         XCTAssertNil(FeedCardMenu.line(reason: "tapped", name: nil))
+        XCTAssertEqual(FeedCardMenu.line(reason: "learned", name: "poetry"), "You've been into poetry lately",
+                       "a tag the Feed learned (feed-learns 06)")
+        XCTAssertEqual(FeedCardMenu.line(reason: "learned", name: "books"), "You've been into library & books lately",
+                       "an Interest by its id")
+        XCTAssertEqual(FeedCardMenu.line(reason: "learned", name: "Saint John's Soccer"),
+                       "You've been into Saint John's Soccer lately", "a team, a host or a place as it's named")
+        XCTAssertNil(FeedCardMenu.line(reason: "learned", name: nil))
         XCTAssertNil(FeedCardMenu.line(reason: "friend", name: nil))
         XCTAssertNil(FeedCardMenu.line(reason: "something-new", name: nil))
     }
