@@ -44,6 +44,7 @@ sometimes, 1 an errand.
    church's own round is not good for the town in this sense, whoever gets the money.
 5. `good` settles a close call: between two levels, take the higher when `good` is 4 or 5, else the lower. It never moves an
    Event by itself.
+   A `weekly` Event takes neither this rule nor rule 4: its round is the same each week, whoever puts it on.
 6. Rate it on what the line says. Never raise it on a guess that it might be famous.
 7. A date inside a bigger Event (a festival's kids' craft hour) is rated on its own.
 8. A parish's grief or support group and its own youth group's night are part of its round: 1. A monastery's or abbey's program
