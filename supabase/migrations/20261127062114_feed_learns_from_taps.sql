@@ -7,8 +7,8 @@
 --                            defaults; the panel tunes them): Going 1; a Heart, a share or the found link 0.6; an open, a
 --                            comment, a photo swipe, a place or map tap 0.3; seen and not touched −0.1. Not interested and a
 --                            report keep their own rules and teach nothing here.
---   private.town_key_rates   the Town's rate for each key, across everyone, as counts: refreshed with feed_item_stats every
---                            10 minutes. Never one person's taps.
+--   private.town_key_rates   the Town's rate for each key, across everyone, as counts: refreshed every 10 minutes by its own
+--                            job, town-key-rates, beside feed_item_stats's. Never one person's taps.
 --   private.my_learned       for the caller only (security definer): each asked card's best key and how far it lifts or
 --                            sinks the card. It starts at the Town's rate (a key with under 20 cards seen takes the Town's
 --                            overall rate) and moves toward the caller's own as their taps add up, all of it from about 5
@@ -23,9 +23,8 @@
 -- and the top five's kinds you went Going to (town-feed 73), and counts as yours in the top five, up to two thirds of an
 -- interest's two steps. A News story it lifts takes your interests' rank.
 --
--- Roll back: the copy of supabase/town_feed.sql in 20261125195811_importance_one_to_five.sql, then
--- select cron.schedule('feed-item-stats', '*/10 * * * *', $$refresh materialized view concurrently private.feed_item_stats$$);
--- drop function private.my_learned(timestamptz, uuid[]); drop materialized view private.town_key_rates;
+-- Roll back: the copy of supabase/town_feed.sql in 20261126225250_event_check_faults.sql, then
+-- select cron.unschedule('town-key-rates'); drop function private.my_learned(timestamptz, uuid[]); drop materialized view private.town_key_rates;
 -- drop function private.card_outcomes(timestamptz, uuid); drop view private.card_keys.
 
 create view private.card_keys as
@@ -124,9 +123,8 @@ create materialized view private.town_key_rates as
 create unique index town_key_rates_key_idx on private.town_key_rates (kind, key);
 revoke all on private.town_key_rates from public, anon, authenticated;
 
-select cron.schedule('feed-item-stats', '*/10 * * * *',
-  $$refresh materialized view concurrently private.feed_item_stats;
-    refresh materialized view concurrently private.town_key_rates$$);
+-- Its own job beside feed-item-stats, on the same 10 minutes: one failing never stops the other.
+select cron.schedule('town-key-rates', '*/10 * * * *', $$refresh materialized view concurrently private.town_key_rates$$);
 
 create function private.my_learned(p_now timestamptz, p_ids uuid[])
 returns table (item_id uuid, up float8, down float8, kind text, name text)
@@ -635,12 +633,20 @@ as $$
     from next_up e, town, me,
          -- Every interest the tagger gave the Event (ticket 33); one it hasn't reached yet has
          -- its writer's one.
-         lateral (select case when e.interests_tagged_at is not null then e.interests
-                              else array[e.category] end as tags) tg,
+         -- A Knowledge Bowl that isn't high school's or college's is middle school's, its tag or not: Kennedy's (K-8)
+         -- had none (watch-every-place 50).
+         lateral (select t || case when e.interests_tagged_at is not null and kb.named
+                                    and not t && array['middle_school', 'high_school', 'college']
+                               then array['middle_school'] else '{}' end as tags
+                  from (select case when e.interests_tagged_at is not null then e.interests
+                                    else array[e.category] end as t,
+                               concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl' as named) kb) tg,
          -- Middle school sports and Knowledge Bowl (Jesse, 2026-11-05: "junior high sports typically are not gonna
-         -- be very popular"), for those who care (`scored`). A school's concerts and shows stay (MEMORY.md).
+         -- be very popular"), for those who care (`scored`). A school's concerts and shows stay (MEMORY.md). Its title,
+         -- what it is or its activity says Knowledge Bowl: one said "Quiz competition" (watch-every-place 50).
          lateral (select 'middle_school' = any(tg.tags) and e.interests_tagged_at is not null
-                         and ('watch_sports' = any(tg.tags) or coalesce(e.what, e.title) ~* 'knowledge bowl') as young) yg
+                         and ('watch_sports' = any(tg.tags)
+                              or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl') as young) yg
     where e.nth = 1
       -- After the best (town-feed 23): p_later asks for the Events not yet in, past their show-from day.
       and (town.today >= coalesce(e.shows_from, e.event_date - 14)) <> p_later
