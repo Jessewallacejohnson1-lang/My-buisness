@@ -68,27 +68,32 @@ Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; em
 // The model, asked once per reading: index.ts sends the request to Anthropic with the key; a story answers it.
 type Ask = (request: object) => Promise<Response>
 
+// What a reading of a neighbour's Event or post is shown.
+const postFacts = (e: any) => [
+  `Kind: ${e.kind}`,
+  e.kind === 'post' ? `Words: ${e.title || '(none, just the photo)'}` : `Title: ${e.title}`,
+  e.event_date ? `When: ${e.event_date}${e.start_time ? ` ${e.start_time}` : ''}` : null,
+  e.location ? `Location: ${[e.location, ...(e.more_places ?? [])].join('; ')}` : null,
+  e.description ? `Description: ${e.description}` : null,
+].filter(Boolean).join('\n')
+// What a reading of a Group is shown: its name, and its kind, About or where it meets when it has them.
+const groupFacts = (g: { name: string, kind?: string | null, about?: string | null, meets?: string }) => [
+  `Group name: ${g.name}`, g.kind ? `Kind of group: ${g.kind}` : null, g.about ? `About: ${g.about}` : null,
+  g.meets ? `Meets at: ${g.meets}` : null,
+].filter(Boolean).join('\n')
+// A posting's photo links, the first and the later ones (BP app town-feed 46).
+const photosOf = (e: any): unknown[] => [e.image_url, ...(e.more_photos ?? [])]
+
 // One request from the app, by the key its body carries, from a signed-in caller: the status and the JSON body to send.
 export async function handle(body: any, caller: string, admin: SupabaseClient, ask: Ask): Promise<{ status: number, body: unknown }> {
   const json = (answer: unknown, status = 200) => ({ status, body: answer })
 
-  // The model's yes or no on one posting, or on a report's note about it, read here and never taken from
+  // The model's yes or no under one rule, on the facts and photo links it is shown, read here and never taken from
   // the caller; null when it gave no answer.
-  const verdict = async (e: any, note?: string, comment?: string, system = SYSTEM): Promise<{ ok: boolean, reason: string } | null> => {
-    const facts = comment !== undefined ? `Post: ${e.title || '(just a photo)'}\nComment: ${comment}`
-      : note !== undefined ? `Event: ${e.title}\nNote: ${note}` : e.kind === 'group'
-      ? [`Group name: ${e.title}`, e.group_kind ? `Kind of group: ${e.group_kind}` : null,
-         e.description ? `About: ${e.description}` : null,
-         e.meets_at ? `Meets at: ${e.meets_at}` : null].filter(Boolean).join('\n') : [
-      `Kind: ${e.kind}`,
-      e.kind === 'post' ? `Words: ${e.title || '(none, just the photo)'}` : `Title: ${e.title}`,
-      e.event_date ? `When: ${e.event_date}${e.start_time ? ` ${e.start_time}` : ''}` : null,
-      e.location ? `Location: ${[e.location, ...(e.more_places ?? [])].join('; ')}` : null,
-      e.description ? `Description: ${e.description}` : null,
-    ].filter(Boolean).join('\n')
+  const verdict = async (system: string, facts: string, links: unknown[] = []): Promise<{ ok: boolean, reason: string } | null> => {
     const content: any[] = [{ type: 'text', text: facts }]
     // Every photo, in the poster's order (BP app town-feed 46): one alone as before, several each after its number.
-    const photos = note === undefined && comment === undefined ? [e.image_url, ...(e.more_photos ?? [])].filter((u) => typeof u === 'string') : []
+    const photos = links.filter((u) => typeof u === 'string')
     photos.forEach((url, i) => {
       if (photos.length > 1) content.push({ type: 'text', text: `Photo ${i + 1} of ${photos.length}` })
       content.push({ type: 'image', source: { type: 'url', url } })
@@ -100,7 +105,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
         model: 'claude-haiku-5-5',
         max_tokens: 1024,
         output_config: { effort: 'low' },
-        system: comment !== undefined ? COMMENT_RULE : note === undefined ? system : NOTE_RULE,
+        system,
         messages: [{ role: 'user', content }],
       })
       // Why the check couldn't answer, for the function's logs; never the caller's words.
@@ -120,6 +125,14 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       return null
     }
   }
+  // Two readings with different eyes on the same facts, asked together.
+  const both = (first: string, second: string, facts: string, links: unknown[] = []) =>
+    Promise.all([verdict(first, facts, links), verdict(second, facts, links)])
+  // Takes each photo's file out of Storage: a link into event-images names its file; any other link has none.
+  const takeDown = async (links: unknown[]) => {
+    const files = links.map((u) => typeof u === 'string' ? u.split('/event-images/')[1] : undefined).filter((f): f is string => !!f)
+    if (files.length) await admin.storage.from('event-images').remove(files)
+  }
 
   // A neighbour's own new Event or post (BP app references/town-plus, references/post-screen). claim_submit lets it through once,
   // only while it's the caller's, pending, plain (nothing set the check doesn't read) and one of
@@ -134,7 +147,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     const { data: e } = await admin.from('club_events')
       .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos').eq('id', id).single()
     if (!e) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    const said = await verdict(e)
+    const said = await verdict(SYSTEM, postFacts(e), photosOf(e))
     if (!said) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (said.ok) {
       const { error: up } = await admin.from('club_events').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
@@ -142,9 +155,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     }
     await admin.from('club_events').update({ status: 'rejected', review_reason: 'declined' }).eq('id', id)
     // Every photo's file goes with it, the later ones too (town-feed 46).
-    const files = [e.image_url, ...(e.more_photos ?? [])]
-      .map((u) => typeof u === 'string' ? u.split('/event-images/')[1] : undefined).filter((f): f is string => !!f)
-    if (files.length) await admin.storage.from('event-images').remove(files)
+    await takeDown(photosOf(e))
     return json({ ok: false, reason: said.reason })
   }
 
@@ -159,8 +170,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!claimed) return json({ ok: false, reason: 'Not checked.' }, 403)
     if (claimed.limit) return json({ ok: false, reason: "You've hit today's limit." })
-    const g = { kind: 'group', title: claimed.name, meets_at: place }
-    const [first, second] = await Promise.all([verdict(g, undefined, undefined, PLACE_RULE), verdict(g, undefined, undefined, PLACE_SECOND)])
+    const [first, second] = await both(PLACE_RULE, PLACE_SECOND, groupFacts({ name: claimed.name, meets: place }))
     if (!first || !second) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
     // The shorter of their reasons: it sits on one line under the Place.
     const held = [first, second].filter((v) => !v.ok).map((v) => v.reason).sort((x, y) => x.length - y.length)
@@ -189,34 +199,28 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       const { data: edit, error: taken } = await admin.rpc('claim_group_edit', { p_club: id, p_user: caller })
       if (taken) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
       if (!edit || edit.limit) return json({ ok: false, reason: 'Not checked.' }, 429)
-      const fileOf = (url: unknown) => typeof url === 'string' ? url.split('/event-images/')[1] : undefined
-      const dropped = (Array.isArray(edit.drop) ? edit.drop as unknown[] : []).map(fileOf).filter((f): f is string => !!f)
-      if (dropped.length) await admin.storage.from('event-images').remove(dropped)
+      await takeDown(Array.isArray(edit.drop) ? edit.drop : [])
       if (!edit.name) return json({ ok: true, reason: '' })
-      const g = { kind: 'group', title: edit.name, group_kind: edit.kind, description: edit.about, image_url: edit.photo }
-      const [first, second] = await Promise.all([verdict(g, undefined, undefined, GROUP_RULE), verdict(g, undefined, undefined, GROUP_SECOND)])
+      const [first, second] = await both(GROUP_RULE, GROUP_SECOND, groupFacts(edit), [edit.photo])
       if (first?.ok && second?.ok) {
         const { data: applied, error: up } = await admin.rpc('apply_group_edit', { p_club: id, p_user: caller, p_edit: edit })
         if (up) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
         if (applied) return json({ ok: true, reason: '' })
       }
-      const file = fileOf(edit.photo)
-      if (file) await admin.storage.from('event-images').remove([file])
+      await takeDown([edit.photo])
       if (first && second) return json({ ok: false, reason: (first.ok ? second : first).reason })
       return json({ ok: false, reason: 'Could not auto-check.' }, 502)
     }
     const { data: c } = await admin.from('clubs').select('name, kind, image_url').eq('id', id).single()
     if (!c) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    const g = { kind: 'group', title: c.name, group_kind: c.kind, image_url: c.image_url }
-    const [first, second] = await Promise.all([verdict(g, undefined, undefined, GROUP_RULE), verdict(g, undefined, undefined, GROUP_SECOND)])
+    const [first, second] = await both(GROUP_RULE, GROUP_SECOND, groupFacts(c), [c.image_url])
     if (first?.ok && second?.ok) {
       const { error: up } = await admin.from('clubs').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
       return up ? json({ ok: false, reason: 'Could not auto-check.' }, 502) : json({ ok: true, reason: '' })
     }
     if (first && second && !first.ok && !second.ok) {
       await admin.from('clubs').update({ status: 'rejected', image_url: null }).eq('id', id).eq('status', 'pending')
-      const file = typeof c.image_url === 'string' ? c.image_url.split('/event-images/')[1] : undefined
-      if (file) await admin.storage.from('event-images').remove([file])
+      await takeDown([c.image_url])
       return json({ ok: false, reason: first.reason })
     }
     console.log('moderate-post: group left for review', id, JSON.stringify([first, second]))
@@ -239,8 +243,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (claimed !== 'claimed') return json({ ok: false, reason: 'Not checked.' }, 403)
     const { data: e } = await admin.from('club_events').select('image_url, more_photos').eq('id', id).single()
     if (!e) return json({ ok: false, reason: 'Gone.' }, 410)
-    const said = await verdict({ kind: 'post', title: words, location: place || null, image_url: e.image_url,
-                                 more_photos: e.more_photos })
+    const said = await verdict(SYSTEM, postFacts({ kind: 'post', title: words, location: place || null }), photosOf(e))
     if (!said) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!said.ok) return json({ ok: false, reason: said.reason })
     const { data: applied, error: up } = await admin.rpc('apply_post_edit',
@@ -249,10 +252,6 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     return applied ? json({ ok: true, reason: '' }) : json({ ok: false, reason: 'Gone.' }, 410)
   }
 
-  // A reported neighbour posting, read again (BP app town-feed 22): a caller's own text let any
-  // signed-in account spend credits without end (BP app loopholes 04). claim_recheck lets each one
-  // through once, so a second report or a retry never pays again. A "breaks the rules" answer
-  // declines it as reported: it leaves every feed.
   // A "Wrong info" report's notes (BP app backlog 26), read before the admin sees them. claim_notes lets each note
   // through once, so a retry or a second report never pays again; a yes keeps the note, a no or no answer clears it
   // and the report stays. The Review queue shows only kept notes.
@@ -263,7 +262,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (!notes?.length) return json({ ok: true, reason: '' })
     const { data: e } = await admin.from('club_events').select('title').eq('id', id).single()
     for (const n of notes) {
-      const said = e ? await verdict(e, String(n.note)) : null
+      const said = e ? await verdict(NOTE_RULE, `Event: ${e.title}\nNote: ${n.note}`) : null
       await admin.from('reports').update(said?.ok ? { note_ok: true } : { note: null, note_ok: null }).eq('id', n.id)
     }
     return json({ ok: true, reason: '' })
@@ -282,7 +281,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (claimed !== 'claimed') return json({ ok: false, reason: 'Not checked.' }, 409)
     const { data: c } = await admin.from('event_comments').select('body, event_id').eq('id', id).single()
     const { data: e } = c ? await admin.from('club_events').select('title').eq('id', c.event_id).single() : { data: null }
-    const said = c ? await verdict(e ?? {}, undefined, String(c.body)) : null
+    const said = c ? await verdict(COMMENT_RULE, `Post: ${e?.title || '(just a photo)'}\nComment: ${c.body}`) : null
     if (!said) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
     const { error: up } = await admin.from('event_comments').update({ status: said.ok ? 'shown' : 'declined' })
       .eq('id', id).eq('status', 'pending')
@@ -291,6 +290,10 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   }
 
   if (!body?.recheck) return json({ ok: false, reason: 'Bad request.' }, 400)
+  // A reported neighbour posting, read again (BP app town-feed 22): a caller's own text let any
+  // signed-in account spend credits without end (BP app loopholes 04). claim_recheck lets each one
+  // through once, so a second report or a retry never pays again. A "breaks the rules" answer
+  // declines it as reported: it leaves every feed.
   // A re-check the model never answered goes back unclaimed, so the next report tries again.
   const unclaim = () => admin.from('club_events').update({ rechecked_at: null }).eq('id', body.recheck)
   const { data: claimed, error } = await admin.rpc('claim_recheck', { p_event: body.recheck })
@@ -299,7 +302,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   const { data: e } = await admin.from('club_events')
     .select('id, kind, title, location, more_places, description, image_url, more_photos').eq('id', body.recheck).single()
   if (!e) return json({ ok: true, reason: '' })
-  const said = await verdict(e)
+  const said = await verdict(SYSTEM, postFacts(e), photosOf(e))
   if (!said) { await unclaim(); return json({ ok: false, reason: 'Could not auto-check.' }, 502) }
   if (!said.ok) {
     await admin.from('club_events').update({ status: 'rejected', review_reason: 'reported' }).eq('id', body.recheck)
