@@ -56,9 +56,10 @@ Read these first:
      date, time, place and price beside the About, each on its own line, so the blurb never repeats
      them (Jesse, 2026-11-06, BP app inside-cards 14): what it costs goes in `price`, one short line in
      the page's words ("Free", "$10 at the door", "$22, $20 seniors"), left out when the page says
-     nothing. A fee for a run of days says so ("$80 for the series"), and a price for some says who as
-     the page does ("Free for CSB+SJU students", never just "students"; BP app watch-every-place 54). Who it's for by age goes in `ages` when the page says it, as the page says it ("adults
-     21+ only", "ages 10 and up", "ages 6 to 14"): the app shows it like a LEGO box's "18+" (Jesse,
+     nothing. A fee for a run of days says so ("$80 for the series"). A price for some names the group in
+     the page's words ("Free for CSB+SJU students", not cut to "students"), never a group the page doesn't
+     name (BP app watch-every-place 54). Who it's for by age goes in `ages` when the page says it, as
+     the page says it ("adults 21+ only", "ages 10 and up", "ages 6 to 14"): the app shows it like a LEGO box's "18+" (Jesse,
      2026-11-08, BP app inside-cards 30). Left out for "all ages", "family friendly", grades, a price for some ("kids 12 and
      under free") or a guess: a bar's
      bingo night is no 21+ unless its page says so. Who it's for by gender goes in `gender`, "women" or
