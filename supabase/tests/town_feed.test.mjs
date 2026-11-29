@@ -66,6 +66,7 @@ async function reset() {
                  delete from public.board_items; delete from public.feed_mutes; delete from public.town_follows;
                  -- The stories name their own teams; the activities stay, matched by their ids.
                  set session_replication_role = replica; delete from public.teams; reset session_replication_role;
+                 refresh materialized view private.town_key_rates;
                  reset request.jwt.claim.sub; reset request.jwt.claims;`);
 }
 
@@ -455,14 +456,15 @@ test("importance is everyone's starting point: 0.75 a step above 1, a 5 worth 3,
                        /importance/, 'five is the most');
 });
 
-// Hosts you've been into (ticket 30): your own taps, `at` a Town time, before you sign in.
+// Hosts you've been into (ticket 30), learned from your taps since feed-learns 06: your own taps, `at` a Town time,
+// before you sign in.
 async function tap(table, event, who, at) {
   await db.exec('reset role');
   await db.query(`insert into public.${table} (event_id, user_id, created_at)
                   values ($1, $2, ($3::timestamp at time zone 'America/Chicago'))`, [event, who, at]);
 }
 
-test("a host you've been into lifts its other Events and is named; routine business neither lifts nor rises", async () => {
+test("a host you've been into lifts its other Events and is named; routine business neither teaches nor rises", async () => {
   await reset();
   const fair = await add('Craft fair', '2026-10-04', { start_time: '10 AM' });
   const zoo = await add('Zoo day', '2026-10-09', { start_time: '10 AM' });
@@ -481,32 +483,34 @@ test("a host you've been into lifts its other Events and is named; routine busin
   const rows = Object.fromEntries((await feed('2026-10-08 12:00')).map((r) => [r.title, r]));
   // The craft fair you hearted lifts the Zoo day; the Zoo day's own taps don't count for it, and
   // being Going still lowers it as ever.
-  assert.deepEqual([rows['Zoo day'].reason, rows['Zoo day'].reason_name, rows['Zoo day'].score.tapped,
-                    rows['Zoo day'].score.acted], ['tapped', CITY, 3, 0.4]);
-  assert.equal(rows['Council meeting'].score.tapped, 0, 'a council meeting never rises');
-  assert.equal(rows['Bingo'].score.tapped, 0, 'a host you never tapped');
+  assert.deepEqual([rows['Zoo day'].reason, rows['Zoo day'].reason_name, rows['Zoo day'].score.learnedKey,
+                    rows['Zoo day'].score.acted], ['learned', CITY, `host: ${CITY}`, 0.4]);
+  assert.ok(rows['Zoo day'].score.learned > 0);
+  assert.equal(rows['Council meeting'].score.learned, 0, 'a council meeting never rises');
+  assert.equal(rows['Bingo'].score.learned, 0, 'a host you never tapped');
+  // Hearts on the School board's meetings taught nothing: its other Event gets no lift.
+  await db.exec('reset role');
+  await add('Book fair', '2026-10-09', { start_time: '1 PM', source_name: 'School board' });
+  assert.equal((await byTitle())['Book fair'].score.learned, 0);
 });
 
-test('a host you\'ve been into counts once however much you tapped, 90 days back and no further', async () => {
+test("a host you've been into lifts more the more you tapped, 60 days back and no further", async () => {
   await reset();
-  const zoo = await add('Zoo day', '2026-10-09', { start_time: '10 AM' });
-  const market = await add('Market', '2026-07-25', { start_time: '8 AM' });
-  const parade = await add('Parade', '2026-08-01', { start_time: '11 AM' });
-  const spring = await add('Spring fling', '2026-06-20', { start_time: '1 PM' });
+  await add('Zoo day', '2026-10-09', { start_time: '10 AM' });
+  const market = await add('Market', '2026-08-10', { start_time: '8 AM' });
+  const parade = await add('Parade', '2026-08-20', { start_time: '11 AM' });
+  const spring = await add('Spring fling', '2026-08-01', { start_time: '1 PM' });
   const OTHER = '00000000-0000-0000-0000-0000000000c9';
   await people(db, OTHER);
-  await tap('event_likes', parade, OTHER, '2026-08-01 12:00');
-  await tap('event_likes', spring, YOU, '2026-06-20 14:00');
-  const tapped = async () => {
-    await signIn(YOU);
-    await db.exec(`set request.jwt.claims = '${ADMIN}'`);
-    return (await feed('2026-10-08 12:00')).find((r) => r.title === 'Zoo day').score.tapped;
-  };
-  assert.equal(await tapped(), 0, "a neighbour's heart and 110 days back don't count");
-  for (const t of ['event_rsvps', 'event_saves', 'event_likes']) await tap(t, market, YOU, '2026-07-25 09:00');
-  assert.equal(await tapped(), 3, '75 days back counts');
-  await tap('event_likes', parade, YOU, '2026-08-01 12:00');
-  assert.equal(await tapped(), 3, 'a second Event of its host adds nothing');
+  await tap('event_likes', parade, OTHER, '2026-08-20 12:00');
+  await tap('event_likes', spring, YOU, '2026-08-01 14:00');
+  const learned = async () => (await byTitle())['Zoo day'].score.learned;
+  assert.equal(await learned(), 0, "a neighbour's heart and 68 days back don't count");
+  await tap('event_likes', market, YOU, '2026-08-10 09:00');
+  const one = await learned();
+  assert.ok(one > 0, '59 days back counts');
+  await tap('event_likes', parade, YOU, '2026-08-20 12:00');
+  assert.ok(await learned() > one, 'a second Event of its host adds more');
 });
 
 // A game's host is its team (town-feed 39): games are made by `game` below, their teams by `teams`.
@@ -535,9 +539,11 @@ test("a team's games on two days lift its next game in that sport and name it; n
   await tap('event_saves', b, YOU, '2026-10-04 18:00');
   const rows = await byTitle();
   const olaf = rows['SJU Soccer vs St. Olaf'];
-  assert.deepEqual([olaf.reason, olaf.reason_name, olaf.score.tapped], ['tapped', "Saint John's Soccer", 3]);
-  assert.equal(rows['SJU Football vs Concordia'].score.tapped, 0, "the school's other sport doesn't rise");
-  assert.equal(rows['Augsburg Soccer vs Bethel'].score.tapped, 0, 'Augsburg and Bethel were in one tapped game each');
+  assert.deepEqual([olaf.reason, olaf.reason_name, olaf.score.learnedKey],
+                   ['learned', "Saint John's Soccer", "team: Saint John's Soccer"]);
+  assert.equal(rows['SJU Football vs Concordia'].score.learned, 0, "the school's other sport doesn't rise");
+  assert.ok(rows['Augsburg Soccer vs Bethel'].score.learned < olaf.score.learned,
+            'Augsburg and Bethel were in one tapped game each: a little');
 });
 
 test("a Sports pick follows the town's own teams' games and says its interest; away and followers-only stay as they were (onboarding 48)", async () => {
@@ -560,7 +566,7 @@ test("a Sports pick follows the town's own teams' games and says its interest; a
   const withSports = await read(['watch_sports']);
   const own = withSports['SJU Soccer vs Augsburg'];
   assert.deepEqual([own.score.interest, own.score.yours, own.reason, own.reason_name], [3, 3, 'interest', 'watch_sports']);
-  assert.deepEqual([own.score.follow, own.score.tapped], [3, 0], 'the Score line counts it as a follow, not tapped');
+  assert.deepEqual([own.score.follow, own.score.learned], [3, 0], 'the Score line counts it as a follow, not learned');
   // Two teams from away: the interest alone.
   assert.equal(withSports['Augsburg Soccer vs Bethel'].score.yours, 0);
   // A followers-only game stays for its followers.
@@ -573,19 +579,17 @@ test("a Sports pick follows the town's own teams' games and says its interest; a
   assert.equal((await read(['watch_sports']))['SJU Soccer scrimmage'].score.follow, 0);
 });
 
-test('one tapped game lifts nothing, and two rows of one day are one game day', async () => {
+test('one tapped game lifts its team only a little, and its own day\'s JV game is another card', async () => {
   await reset();
   await teams(['saint-johns', "Saint John's"], ['augsburg', 'Augsburg'], ['st-olaf', 'St. Olaf']);
   const varsity = await game('SJU Soccer vs Augsburg', '2026-10-04', 'Soccer', ['saint-johns', 'augsburg'], { source_name: SJU });
   const jv = await game('SJU Soccer vs Augsburg (JV)', '2026-10-04', 'Soccer', ['saint-johns', 'augsburg'], { source_name: SJU });
   await game('SJU Soccer vs St. Olaf', '2026-10-10', 'Soccer', ['saint-johns', 'st-olaf'], { source_name: SJU });
-  const olafJv = await game('SJU Soccer vs St. Olaf (JV)', '2026-10-10', 'Soccer', ['saint-johns', 'st-olaf'], { source_name: SJU });
   await tap('event_likes', varsity, YOU, '2026-10-04 18:00');
-  assert.equal((await byTitle())['SJU Soccer vs St. Olaf'].score.tapped, 0, 'one game');
+  const one = (await byTitle())['SJU Soccer vs St. Olaf'].score.learned;
+  assert.ok(one > 0 && one < 1, `one game: ${one}`);
   await tap('event_likes', jv, YOU, '2026-10-04 18:00');
-  assert.equal((await byTitle())['SJU Soccer vs St. Olaf'].score.tapped, 0, 'varsity and JV the same day');
-  await tap('event_likes', olafJv, YOU, '2026-10-08 09:00');
-  assert.equal((await byTitle())['SJU Soccer vs St. Olaf'].score.tapped, 0, "its own day's JV game is not another day");
+  assert.ok((await byTitle())['SJU Soccer vs St. Olaf'].score.learned > one, 'varsity and JV are two cards you hearted');
 });
 
 test("a school's games and its other Events stop lifting each other", async () => {
@@ -600,13 +604,13 @@ test("a school's games and its other Events stop lifting each other", async () =
   await tap('event_rsvps', g1, YOU, '2026-10-02 12:00');
   await tap('event_likes', g2, YOU, '2026-10-05 21:00');
   let rows = await byTitle();
-  assert.deepEqual([rows['ROCORI Football vs Sartell'].score.tapped, rows['ROCORI Football vs Sartell'].reason_name],
-                   [3, 'ROCORI Football']);
-  assert.equal(rows['Fall play'].score.tapped, 0, "the school's games don't lift its play");
+  assert.deepEqual([rows['ROCORI Football vs Sartell'].reason, rows['ROCORI Football vs Sartell'].reason_name],
+                   ['learned', 'ROCORI Football']);
+  assert.equal(rows['Fall play'].score.learned, 0, "the school's games don't lift its play");
   await tap('event_likes', concert, YOU, '2026-10-03 21:00');
   rows = await byTitle();
-  assert.deepEqual([rows['Fall play'].score.tapped, rows['Fall play'].reason_name], [3, ROCORI]);
-  assert.equal(rows['ROCORI Volleyball vs Sartell'].score.tapped, 0, "the school's concert doesn't lift its games");
+  assert.deepEqual([rows['Fall play'].reason, rows['Fall play'].reason_name], ['learned', ROCORI]);
+  assert.equal(rows['ROCORI Volleyball vs Sartell'].score.learned, 0, "the school's concert doesn't lift its games");
 });
 
 test("a team's lift is spaced by school, sits under your own Going, and Not interested on the school beats it", async () => {
@@ -620,16 +624,20 @@ test("a team's lift is spaced by school, sits under your own Going, and Not inte
   await tap('event_likes', a, YOU, '2026-10-01 18:00');
   await tap('event_likes', b, YOU, '2026-10-04 18:00');
   let rows = await byTitle();
-  assert.deepEqual(['SJU Soccer vs St. Olaf', 'SJU Soccer vs Gustavus'].map((t) => [rows[t].score.tapped, rows[t].score.spacing]),
-                   [[3, 1], [3, 0.5]], 'the second from the school counts half');
+  const lift = rows['SJU Soccer vs St. Olaf'].score.learned;
+  assert.ok(lift > 0);
+  assert.deepEqual(['SJU Soccer vs St. Olaf', 'SJU Soccer vs Gustavus'].map((t) => [rows[t].score.learned, rows[t].score.spacing]),
+                   [[lift, 1], [lift, 0.5]], 'the second from the school counts half');
   await tap('event_rsvps', olaf, YOU, '2026-10-08 09:00');
   rows = await byTitle();
-  assert.deepEqual([rows['SJU Soccer vs St. Olaf'].score.tapped, rows['SJU Soccer vs St. Olaf'].score.acted], [3, 0.4],
-                   'its own Going is a third day, and the two before still lift it');
+  assert.deepEqual([rows['SJU Soccer vs St. Olaf'].score.learned, rows['SJU Soccer vs St. Olaf'].score.acted], [lift, 0.4],
+                   'its own Going teaches its other games, not itself; the two before still lift it');
+  assert.ok(rows['SJU Soccer vs Gustavus'].score.learned > lift, "St. Olaf's Going lifts the next game more");
   await notInterested(b, YOU, '2026-10-08 10:00');
   rows = await byTitle();
   const gustavus = rows['SJU Soccer vs Gustavus'];
-  assert.deepEqual([gustavus.score.tapped, gustavus.score.notInterested], [3, 0.3]);
+  assert.ok(gustavus.score.learned > 0);
+  assert.equal(gustavus.score.notInterested, 0.3);
 });
 
 test("a sport spelled two ways is one team's, and a team with no row is named by its calendar", async () => {
@@ -640,7 +648,7 @@ test("a sport spelled two ways is one team's, and a team with no row is named by
   await tap('event_likes', a, YOU, '2026-10-01 20:00');
   await tap('event_likes', b, YOU, '2026-10-06 20:00');
   const tech = (await byTitle())['ROCORI Girls Swim vs Tech'];
-  assert.deepEqual([tech.score.tapped, tech.reason, tech.reason_name], [3, 'tapped', ROCORI]);
+  assert.deepEqual([tech.reason, tech.reason_name, tech.score.learnedKey], ['learned', ROCORI, `team: ${ROCORI}`]);
 });
 
 // Friends shape the feed (ticket 28). The helper names friends only on Events not over by the
@@ -840,19 +848,20 @@ test('posted since your last visit and not yet seen is New: 2 points, under your
   const old = await add('Old', '2026-10-09', { start_time: '10 AM', source_name: 'A' });
   await add('Posted since', '2026-10-09', { start_time: '6 PM', source_name: 'B', created_at: '2026-10-07 09:00-05' });
   const past = await add('Old craft fair', '2026-10-01', { start_time: '10 AM', source_name: 'C' });
-  await add('Yours', '2026-10-09', { start_time: '7 PM', source_name: 'C' });
+  await add('Yours', '2026-10-09', { start_time: '7 PM', source_name: 'C', category: 'dining' });
   await tap('event_likes', past, YOU, '2026-10-01 12:00');
   // A first open: no last visit, and nothing came in the last 24 hours, so nothing is New.
-  await signIn(YOU);
+  await signIn(YOU, ['dining']);
   await db.exec(`set request.jwt.claims = '${ADMIN}'`);
   assert.ok((await feed('2026-10-08 12:00')).every((r) => r.reason !== 'new'));
   // You last looked on the 6th.
   await viewed(old, YOU, '2026-10-06 09:00');
-  await signIn(YOU);
+  await signIn(YOU, ['dining']);
   await db.exec(`set request.jwt.claims = '${ADMIN}'`);
   const rows = await feed('2026-10-08 12:00');
+  // A learned lift is New's 2 at the most, so yours here is a picked Interest's 3 (with the heart's lift on top).
   assert.deepEqual(rows.map((r) => [r.title, r.reason, r.score.new]),
-                   [['Yours', 'tapped', 0], ['Posted since', 'new', 2], ['Old', 'tomorrow', 0]]);
+                   [['Yours', 'learned', 0], ['Posted since', 'new', 2], ['Old', 'tomorrow', 0]]);
   assert.equal(rows[1].score.newSpot, true);
 });
 
@@ -959,6 +968,7 @@ test('the score breakdown is filled for the admin and null for everyone else', a
   const { score } = (await feed('2026-10-08 12:00'))[0];
   assert.deepEqual(score, {
     interest: 3, gender: 0, yours: 0, new: 0, friend: 0, follow: 0, tapped: 0, town: 1, seen: 1, facts: 1, live: false,
+    learned: 0, learnedX: 1, learnedKey: null,
     popular: 0, size: 0, sizeStep: 1, importance: 1.5, daysAway: 1,
     soon: 0.9057, acted: 1, notInterested: 1, spacing: 1, newSpot: false, pool: 'discovery', total: 4.9815, spot: 1, of: 1,
     // No roll, no top five (town-feed 73).
@@ -1044,7 +1054,7 @@ const YARDSTICK = `select count(*) from (select md5(g::text) h, g % 977 k from g
 const FEED_YARDSTICKS = 10;
 
 // A busy Town for the speed stories: about eight weeks, 200 events, 5,000 people, the reader's friends,
-// views and follows.
+// views, follows and 60 days of taps.
 async function fiveThousand() {
   await reset();
   // About eight weeks of a busy Town: 200 events, 5,000 people with three picks each,
@@ -1122,6 +1132,18 @@ async function fiveThousand() {
     insert into public.event_likes (event_id, user_id)
     select id, '00000000-0000-0000-0001-000000000042' from public.club_events where team_ids is not null order by title limit 12
     on conflict do nothing;
+    -- And 60 days of taps to learn from (feed-learns 06): three tags on every Event, the reader's opens of 60 of them,
+    -- one a day, 10 of those shared, and the Town's rates worked out from everyone's Going, saves and hearts.
+    insert into private.card_tags (event_id, words)
+    select id, array['tag ' || split_part(title, ' ', 2)::int % 30, 'tag ' || split_part(title, ' ', 2)::int % 17 + 30,
+                     'tag ' || split_part(title, ' ', 2)::int % 7 + 50]
+    from public.club_events;
+    insert into public.feed_actions (user_id, item_id, action, at)
+    select '00000000-0000-0000-0001-000000000042', e.id, a.action, timestamptz '2026-10-08 12:00-05' - e.n * interval '1 day'
+    from (select id, row_number() over (order by title) n from public.club_events) e
+    cross join (values ('open'), ('share')) a(action)
+    where e.n <= 60 and (a.action = 'open' or e.n <= 10);
+    refresh materialized view private.town_key_rates;
     analyze;`);
 }
 
@@ -2608,7 +2630,7 @@ test("Not interested lowers its host's other Events × 0.3, and nothing else, fo
   assert.deepEqual(await x('2026-10-08 12:00'), { 'Zoo day': 0.3, 'Gallery night': 1, Bingo: 1 });
 });
 
-test('Not interested on a host beats its "been into" lift', async () => {
+test('Not interested on a host beats its learned lift', async () => {
   await reset();
   const fair = await add('Craft fair', '2026-10-04', { start_time: '10 AM', source_name: 'Parks' });
   const movie = await add('Movie night', '2026-10-07', { start_time: '7 PM', source_name: 'Parks' });
@@ -2621,8 +2643,9 @@ test('Not interested on a host beats its "been into" lift', async () => {
   await db.exec(`set request.jwt.claims = '${ADMIN}'`);
   const rows = await feed('2026-10-08 12:00');
   const zoo = rows.find((r) => r.title === 'Zoo day');
-  assert.deepEqual([zoo.score.tapped, zoo.score.notInterested], [3, 0.3]);
-  assert.deepEqual(rows.map((r) => r.title), ['Bingo', 'Zoo day'], 'the lift (1 + 3) × 0.3 sits under a plain 1');
+  assert.ok(zoo.score.learned > 0);
+  assert.equal(zoo.score.notInterested, 0.3);
+  assert.deepEqual(rows.map((r) => r.title), ['Bingo', 'Zoo day'], 'the lift × 0.3 sits under a plain card');
 });
 
 test('a muted host never shows, to the one who muted it only; unmuting brings it back', async () => {
