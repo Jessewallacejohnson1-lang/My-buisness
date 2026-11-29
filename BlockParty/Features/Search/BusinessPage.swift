@@ -441,12 +441,7 @@ private struct BusinessPageContent: View {
                     }
                 }
             }
-            // Pulling the page down past its top stretches the photo from its bottom edge, as on
-            // the Event page.
-            .visualEffect { content, proxy in
-                let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-            }
+            .pullStretch()
             // Its name in its own lettering, white and see-through, low on the cover and whole, the logo
             // beside it at the left (profile-left 03). Only lettering: an emblem shows nothing here.
             .overlay(alignment: .bottom) {

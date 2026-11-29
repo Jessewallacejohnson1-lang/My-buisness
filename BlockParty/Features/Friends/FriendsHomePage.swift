@@ -158,7 +158,7 @@ struct FriendsHomePage: View {
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
             // An account change lets go of the last one's groups (AppSession): read them again.
-            Task { await refreshGroups() }
+            Task { await you.refreshGroups() }
         }
         // Read on every visit; once drawn, the dot clears and accepted lines count as seen.
         // The tab stays built (TabPages.swift): a visit is the tab coming on screen.
@@ -167,7 +167,7 @@ struct FriendsHomePage: View {
             await book.seen()
         }
         .visitTask { await book.refreshSuggestions() }
-        .visitTask { await refreshGroups() }
+        .visitTask { await you.refreshGroups() }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
 
@@ -285,10 +285,6 @@ struct FriendsHomePage: View {
             try? await Task.sleep(for: FriendsMetric.joinedHold)
             _ = holding.remove(group.id)
         }
-    }
-
-    private func refreshGroups() async {
-        if let groups = await you.refreshGroups() { actions.read(groups) }
     }
 
     private func rows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {

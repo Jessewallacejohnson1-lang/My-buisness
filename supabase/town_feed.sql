@@ -1,5 +1,5 @@
 -- The same creator never twice in a row (BP app town-feed 66, Jesse 2026-11-13). Takes the Town feed's cards in their
--- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News), and gives
+-- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News, 3 a must-know), and gives
 -- back the order to show them in, as places in that list. Every spot keeps its lane, so live stays on top and News keeps
 -- its spots. Each spot takes the first card of its lane not yet placed whose creator isn't the one above, so a card
 -- moves down only past the next creator's card. A pair still touching after that (one creator all that's left at the
@@ -19,7 +19,7 @@ declare
   used boolean[] := array_fill(false, array[n]);
   pick int[] := array_fill(0, array[n]);
   -- Per lane, where its cards not yet placed start.
-  first_of int[] := array[1, 1, 1];
+  first_of int[] := array[1, 1, 1, 1];
   lane int;
   prev int;
   j int;
@@ -144,7 +144,7 @@ set search_path = public
 as $$
   with weights as (
     -- The recipe's weights (town-feed 36, 41). Changing one is a migration.
-    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8}'::jsonb as w
+    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"mustKnowHours":24}'::jsonb as w
   ),
   town as (
     select 'America/Chicago'::text as zone,
@@ -649,9 +649,12 @@ as $$
     -- days after the post and sorts newest post first), else when it went up. A story held back to go up later (a
     -- closing that waits for its day) counts from that day, so it never reads old on its first day.
     select b.id, b.title, b.blurb, b.category, b.source_name, b.source_url, a.at as published_at, b.place_entry_id,
-           l.leaves_at,
+           l.leaves_at, b.importance,
+           -- Must-know (feed-learns 05): both agents marked it a real alert, and it went up in the last 24 hours.
+           b.must_know and p_now < a.at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
            (select array_agg(x order by x) from unnest(b.interests) x where x = any(me.interests)) as matched
     from public.board_items b
+    cross join weights
     cross join town
     cross join me
     -- A story stays until midnight after the day its words end, else the day it is about, up to 30 days. With neither,
@@ -678,6 +681,11 @@ as $$
       and b.published_at > p_now - interval '30 days' and b.published_at <= p_now
       and l.leaves_at > p_now
       and (me.adult or not private.adults_only(b.place_entry_id, null, b.title || ' ' || coalesce(b.blurb, '')))
+      -- Routine business (importance 1, feed-learns 05; Jesse, 2026-11-22) reaches only those who follow its place or page,
+      -- as a level 1 Event does.
+      and (coalesce(b.importance, 3) <> 1 or b.must_know
+           or exists (select 1 from my_places pl where pl.entry_id = b.place_entry_id)
+           or exists (select 1 from my_pages pg where pg.source = lower(b.source_name)))
   ),
   -- A neighbour's post (town-feed 29, BP app references/post-screen): their own words, maybe a photo and a
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as
@@ -702,19 +710,25 @@ as $$
     select l.* from private.my_learned(p_now, array(select n.id from news n) || array(select p.id from posts p)) l
   ),
   news_scored as (
-    -- A steady mix of News and Events (Jesse, 2026-11-05: "a ratio of news and events"): stories you
-    -- haven't seen take every 5th spot (`spots`), your interests first, then town news, then a place's own,
-    -- each place's newest before anyone's second, newest first inside each. One you've seen is out of the feed. What your
-    -- taps taught lifts a story to your interests' rank (feed-learns 06); a story sinks no lower than its own rank.
-    select n.*,
-           row_number() over (order by n.rank, n.of_place, n.published_at desc, n.id) as nth
-    from (select n.*,
-                 case when n.matched is not null or ln.up > 0 then 0 when n.category = 'business' then 2 else 1 end as rank,
-                 case when ln.up > 0 then ln.name end as learned_name,
-                 row_number() over (partition by n.source_name order by n.published_at desc, n.id) as of_place
-          from news n
-          left join learned_rest ln on ln.item_id = n.id
-          where not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n
+    -- News on the Events' scale (feed-learns 05; Jesse, 2026-11-29): a post's recipe by age, 1 plus your interest, its
+    -- importance and what your taps taught (no lower than × 0.8), the whole halving every 24 hours. A place's stories are
+    -- placed best first, each further one counting half, as a host's Events are; a must-know is none of them. One you've
+    -- seen is out of the feed, a must-know aside: it stays its 24 hours unless you hide it.
+    select n.*, n.raw * power((w->>'repeatHost')::float8, n.of_place - 1) as score
+    from (select n.*, row_number() over (partition by n.must_know, n.source_name order by n.raw desc, n.published_at desc, n.id) as of_place
+          from (select n.*,
+                       (1 + (w->>'interest')::float8 * case when n.matched is not null then 1 else 0 end
+                          + (w->>'importance')::float8 * (coalesce(n.importance, 3) - 1)
+                          + (w->>'learned')::float8 * coalesce(ln.up, 0))
+                         * (1 - (1 - (w->>'learnedFloor')::float8) * coalesce(ln.down, 0))
+                         * power(0.5, greatest(extract(epoch from p_now - n.published_at), 0) / 3600 / (w->>'newHalf')::float8) as raw,
+                       case when n.matched is null and ln.up > 0 then ln.name end as learned_name
+                from news n
+                cross join weights
+                left join learned_rest ln on ln.item_id = n.id
+                where n.must_know
+                   or not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n) n
+    cross join weights
   ),
   posts_scored as (
     -- An Event's recipe by age instead of day (town-feed 29): 1, plus following for your own post or one from
@@ -831,7 +845,7 @@ as $$
     from pool p
   ),
   ordered as (
-    select s.id, s.spacing, s.live, s.top, s.creator,
+    select s.id, s.spacing, s.live, s.top, s.creator, s.base * s.spacing as score,
            -- Later Events (town-feed 23) by their start, not their points. Live, then the top five (town-feed 73).
            row_number() over (order by case when p_later then s.sort_at end, s.live nulls last, s.top nulls last,
                                        s.base * s.spacing desc,
@@ -840,28 +854,46 @@ as $$
   ),
   first_cards as (
     select (select (w->>'newsEvery')::int from weights) as every, (select count(*) from ordered) as events,
-           -- With no roll, none: live cards count toward the 5th spot, as they always have.
-           case when exists (select 1 from ordered o where o.top is not null)
-                then (select count(*) from ordered o where o.live is not null or o.top is not null) else 0 end as k
+           -- Live cards and the top five lead, with no News between them.
+           (select count(*) from ordered o where o.live is not null or o.top is not null) as k
   ),
-  -- Events and posts leave every 5th spot open for News you haven't seen; with none left the next card moves up. Live
-  -- cards and the top five (`k` of them, town-feed 73) come first with no News between them, and the count starts
-  -- after them. They share the live lane, so the creator rule below never moves one out of the top.
+  -- News by its score among the Events (feed-learns 05): each story goes after the Events that score higher, but at most one
+  -- card in 5 is News (`every`), so a story the cap pushes down waits for the next open spot, never two together. Story i
+  -- (by score) lands at spot every * i + the most of (want_j - every * j) over the stories at or above it, `want` being
+  -- its spot with no cap. One whose spot falls past the last Event waits for a later open; a town with next to no Events
+  -- shows what it has.
+  news_want as (
+    select n.id, n.source_name, n.i,
+           c.k + (select count(*) from ordered o where o.live is null and o.top is null and o.score > n.score) + n.i as want
+    from (select n.id, n.source_name, n.score,
+                 row_number() over (order by n.score desc, n.published_at desc, n.id) as i
+          from news_scored n where not n.must_know) n
+    cross join first_cards c
+  ),
+  news_spots as (
+    select w.id, w.source_name, w.i, w.spot
+    from (select w.*, c.every * w.i + max(w.want - c.every * w.i) over (order by w.i) as spot
+          from news_want w cross join first_cards c) w
+    cross join first_cards c
+    where w.spot - w.i <= c.events or c.events - c.k < c.every - 1
+  ),
+  -- A must-know (feed-learns 05) goes first, the newest first, outside the cap. Then Events and posts, each after the
+  -- stories placed above it.
   spots as (
     select x.id, x.spacing, x.lane, x.creator, row_number() over (order by x.place, x.id)::int as spot
     from (
-      select o.id, o.spacing, case when o.live is null and o.top is null then 1 else 0 end as lane, o.creator,
-             case when o.nth <= c.k then o.nth
-                  else o.nth + (o.nth - c.k - 1) / (c.every - 1) end as place
-      from ordered o
-      cross join first_cards c
-      union all
-      -- Only as many as the Events leave spots for, so never two together; the rest wait for a later open. A
-      -- town with next to no Events shows what it has.
-      select n.id, 1::float8, 2, lower(btrim(n.source_name)), c.k + n.nth * c.every
+      -- Its own lane (3), so the creator rule never moves it off the top.
+      select n.id, 1::float8 as spacing, 3 as lane, lower(btrim(n.source_name)) as creator,
+             row_number() over (order by n.published_at desc, n.id) - 1000000 as place
       from news_scored n
-      cross join first_cards c
-      where c.events - c.k < c.every - 1 or n.nth <= (c.events - c.k) / (c.every - 1)
+      where n.must_know
+      union all
+      select o.id, o.spacing, case when o.live is null and o.top is null then 1 else 0 end, o.creator,
+             o.nth + (select count(*) from news_spots ns where ns.spot - ns.i < o.nth)
+      from ordered o
+      union all
+      select ns.id, 1::float8, 2, lower(btrim(ns.source_name)), ns.spot
+      from news_spots ns
     ) x
   ),
   -- The same creator never twice in a row (town-feed 66, Jesse 2026-11-13): the Town feed only. The Block Party tab
@@ -949,7 +981,11 @@ as $$
          case when n.matched is not null then 'interest' when n.learned_name is not null then 'learned' end,
          coalesce(n.matched[1], n.learned_name),
          -- Its hearts, every account's, and whether the caller gave one (inside-cards 22), as an Event's card says.
-         null::jsonb, private.news_heart_count(n.id),
+         -- The Score line (feed-learns 05): its importance, must-know and score.
+         case when public.is_admin() then jsonb_build_object(
+           'importance', coalesce(n.importance, 3), 'mustKnow', n.must_know, 'total', round(n.score::numeric, 4),
+           'spot', s.spot, 'of', count(*) over ()) end,
+         private.news_heart_count(n.id),
          exists (select 1 from public.news_likes h where h.item_id = n.id and h.user_id = auth.uid()), false,
          -- The place's logo first, as its Search tile and Instagram's avatars show a place; else its
          -- photo (place_picture).

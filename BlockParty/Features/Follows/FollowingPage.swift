@@ -58,12 +58,7 @@ struct FollowingPage: View {
                         FollowingRow(row: row, item: item(row)) { open(row, item: $0, from: $1) }
                     }
                 } else if failed {
-                    // The Town feed's words for a read that failed.
-                    Text("Check your connection and try again.")
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .padding(.horizontal, FriendsMetric.side)
-                        .padding(.top, FriendsMetric.noteTop)
+                    FailedLine()
                 } else {
                     ForEach(0..<FriendsMetric.loadingRows, id: \.self) { _ in
                         HStack(spacing: FriendsMetric.avatarGap) {

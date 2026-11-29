@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -30,14 +31,7 @@ async function reset() {
     ($1, 'Ice Fishing Contest', 'approved', 'event', current_date + 30)`, [EVENT]);
 }
 
-async function as(who, sql, params = [], { anonymous = false } = {}) {
-  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: anonymous })}';`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const member = (who, group = GROUP) => db.query('insert into public.club_members (club_id, user_id) values ($1, $2)', [group, who]);
 const notMember = (who, group = GROUP) => db.query('delete from public.club_members where club_id = $1 and user_id = $2', [group, who]);
 const join = async (who, group = GROUP) => (await as(who, 'select public.join_group_chat($1) as c', [group]))[0].c;

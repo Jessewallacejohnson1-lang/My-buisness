@@ -108,7 +108,7 @@ struct PostingCard: View {
                 // to survive, so the age drops out rather than clipping the header
                 // (caught by the Dynamic Type audit at AX3).
                 if !dynamicTypeSize.isAccessibilitySize {
-                    Text("· " + Self.relativeLabel(for: posting.createdAt))
+                    Text("· " + DateHelpers.ago(posting.createdAt))
                         .font(.sans(13))
                         .foregroundStyle(.white.opacity(0.75))
                         .monospacedDigit()
@@ -245,20 +245,6 @@ struct PostingCard: View {
         likeBurst.fire(at: point)
 
         if changed { onLike?(true) }
-    }
-
-    /// "now" / "4h" / "3d" / "2w". Deliberately not `RelativeDateTimeFormatter`,
-    /// which says "4 hours ago" and wraps the header at Dynamic Type sizes.
-    static func relativeLabel(for date: Date, now: Date = Date()) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
-        let minutes = Int(seconds / 60)
-        if minutes < 1 { return "now" }
-        if minutes < 60 { return "\(minutes)m" }
-        let hours = minutes / 60
-        if hours < 24 { return "\(hours)h" }
-        let days = hours / 24
-        if days < 7 { return "\(days)d" }
-        return "\(days / 7)w"
     }
 }
 
