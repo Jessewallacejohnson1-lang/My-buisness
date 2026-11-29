@@ -78,7 +78,7 @@ town, part's clock and database). Every command needs SUPABASE_URL and a key in 
 --town names a sources/towns/ file (default st-joseph-mn, towns.DEFAULT).
 """
 
-import argparse, collections, contextlib, io, json, math, re, shutil, subprocess, sys, time, unicodedata, urllib.error
+import argparse, collections, contextlib, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -3298,6 +3298,8 @@ def main(argv=None):
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
+    # Each Firecrawl page once a morning, the readers it starts included (run.firecrawl; BP app data-audit 07)
+    os.environ.setdefault("FIRECRAWL_CACHE", str(run.folder.parent / f"firecrawl-{today}"))
     if args.step == "prepare":
         prepare(run)
     elif args.step == "titles":

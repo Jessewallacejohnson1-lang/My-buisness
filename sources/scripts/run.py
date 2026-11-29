@@ -370,14 +370,54 @@ JS_HOSTS = ("churchcenter.com",)  # built by JavaScript though its empty calenda
 FEED_KINDS = {"ical", "rss"}             # read raw through Firecrawl, so the feed parser still sees items
 SOCIAL_KINDS = {"facebook", "instagram"}  # Firecrawl refuses them ("we do not support this site"); Apify reads them (ADR-020)
 GONE = re.compile(r"HTTP Error (404|410)")  # the page is gone: Firecrawl gets the same 404 and spends a credit
+# The Bound feeds behind most games (gobound.com, robots.txt keeps our fetch off) have first claim on the credits:
+# once the credits left only cover them until the reset, nothing else is read through Firecrawl (BP app data-audit 07).
+FIRST_CLAIM = re.compile(r"gobound\.com/.+/calendar/ical")
+FIRST_CLAIM_A_MORNING = 8  # the 7 Bound feeds, one spare
 _firecrawl_used = 0
 _firecrawl_lock = threading.Lock()
+_credits = None  # (left, the period's end) asked once a process, or False when the ask failed
+
+
+def held_back(url, now=None):
+    """True when `url` must wait for the reset: it is not a Bound feed, and the credits left are what the Bound
+    feeds need each morning until then. A failed ask holds nothing back."""
+    global _credits
+    if FIRST_CLAIM.search(url):
+        return False
+    if _credits is None:
+        try:
+            c = firecrawl_credits()
+            _credits = (c["remainingCredits"], datetime.fromisoformat(c["billingPeriodEnd"].replace("Z", "+00:00")))
+        except Exception:
+            _credits = False
+    if not _credits:
+        return False
+    left, end = _credits
+    mornings = max((end - (now or datetime.now(timezone.utc))).days + 1, 1)
+    return left - _firecrawl_used <= mornings * FIRST_CLAIM_A_MORNING
 
 
 def firecrawl(url, fmt="markdown"):
     """One Firecrawl scrape, through FIRECRAWL_API_KEY (the cloud routine) or Composio (the Mac).
-    Link query strings are cut: GoDaddy's banner link carries a fresh timestamp on every read."""
+    Link query strings are cut: GoDaddy's banner link carries a fresh timestamp on every read.
+    With FIRECRAWL_CACHE (the morning job's folder for the day) a page read once is not paid for again
+    that morning: the watch and the feed reader both read each Bound feed (BP app data-audit 07)."""
+    cache = os.environ.get("FIRECRAWL_CACHE")
+    kept = cache and Path(cache) / f"{hashlib.md5(f'{fmt} {url}'.encode()).hexdigest()}.txt"
+    if kept and kept.exists():
+        return kept.read_text(encoding="utf-8")
+    text = _scrape(url, fmt)
+    if kept:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(text, encoding="utf-8")
+    return text
+
+
+def _scrape(url, fmt):
     global _firecrawl_used
+    if held_back(url):
+        raise RuntimeError("Firecrawl credits kept for the Bound feeds until the reset")
     with _firecrawl_lock:
         if _firecrawl_used >= FIRECRAWL_CAP:
             raise RuntimeError(f"Firecrawl cap of {FIRECRAWL_CAP} pages reached this run")
@@ -442,6 +482,39 @@ def read_page(url, kind, get=None, scrape=None):
     return status, text, "fetch"
 
 
+def firecrawl_once():
+    """A page read twice in one morning is one credit; with the credits left only for the Bound feeds, another
+    page is refused and a Bound feed still read (BP app data-audit 07)."""
+    import io, tempfile
+    global _credits, _firecrawl_used
+    sent, saved = [], (urllib.request.urlopen, _credits, _firecrawl_used, dict(os.environ))
+
+    def answer(req, timeout=None):
+        sent.append(req.full_url and json.loads(req.data)["url"])
+        return io.BytesIO(json.dumps({"data": {"rawHtml": "BEGIN:VEVENT", "metadata": {"statusCode": 200}}}).encode())
+    bound = "https://www.gobound.com/mn/schools/rocori/calendar/ical"
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            urllib.request.urlopen, _firecrawl_used = answer, 0
+            os.environ.update(FIRECRAWL_API_KEY="k", FIRECRAWL_CACHE=d)
+            end = datetime.now(timezone.utc).replace(microsecond=0)
+            _credits = (500, end)  # plenty
+            twice = [firecrawl(bound, "rawHtml"), firecrawl(bound, "rawHtml")]
+            once = sent == [bound] and twice == ["BEGIN:VEVENT"] * 2
+            _credits, sent[:] = (FIRST_CLAIM_A_MORNING, end), []  # only the Bound feeds' share is left
+            try:
+                firecrawl("https://other.example/events", "rawHtml")
+                refused = False
+            except RuntimeError as ex:
+                refused = "kept for the Bound feeds" in str(ex)
+            firecrawl("https://www.gobound.com/mn/schools/sartellhs/calendar/ical", "rawHtml")
+            return once and refused and sent == ["https://www.gobound.com/mn/schools/sartellhs/calendar/ical"]
+    finally:
+        urllib.request.urlopen, _credits, _firecrawl_used = saved[:3]
+        os.environ.clear()
+        os.environ.update(saved[3])
+
+
 def selftest():
     page = "<p>" + "Plant Bingo Oct 24 at the taproom. " * 10 + "</p>"
 
@@ -492,6 +565,7 @@ def selftest():
         (failing(1, None, False, counted=False) == (1, None) and failing(3, "2026-10-20", False, counted=False) == (3, None),
          "a read not counted changes nothing"),
         (failing(3, "2026-10-20", False) == (3, "still"), "a set-aside page that fails again stays set aside"),
+        (firecrawl_once(), "a page read twice in a morning is one Firecrawl credit, and the Bound feeds keep the last ones"),
     ]
     failed = [why for ok, why in checks if not ok]
     for why in failed:
