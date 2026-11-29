@@ -2188,8 +2188,8 @@ status: active
 tier: listed
 category: amenity=police
 added_by: agent:discover
-address: "25 N College Ave"
-at: [45.56556, -94.31859]  # Overture's point; the Census geocoder's is 53 m off (two checks, watch-every-place 60)
+address: "75 Callaway St E"  # the City's own page; 25 N College Ave was its old home (watch-every-place 60)
+at: [45.56173, -94.31605]  # OpenStreetMap's station; the Census geocoder's 75 Callaway St E is 150 m off (two checks, watch-every-place 60)
 sources:
   - url: TODO
     kind: website
