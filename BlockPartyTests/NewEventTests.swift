@@ -77,7 +77,25 @@ final class NewEventTests: XCTestCase {
     }
 
     func testANewFirstPlaceThatWasAnotherTakesItsRowAway() {
-        XCTAssertEqual(NewEventDraft.extra(after: " Bad Habit Brewing", ["Bad Habit Brewing", "The Middy"]), ["The Middy"])
+        var draft = NewPostDraft()
+        draft.place = "A"
+        draft.addPlace("B")
+        draft.addPlace("C")
+        draft.place = " B"
+        XCTAssertEqual(draft.morePlaces, ["C"])
+        XCTAssertEqual(draft.shownMorePlaces, ["C"])
+    }
+
+    func testNoOtherPlaceShowsWithoutAFirstAndTheyComeBackWithOne() {
+        var draft = NewPostDraft()
+        draft.place = "A"
+        draft.addPlace("B")
+        draft.addPlace("C")
+        draft.place = ""
+        XCTAssertEqual(draft.shownMorePlaces, [])
+        XCTAssertEqual(draft.morePlaces, ["B", "C"])
+        draft.place = "D"
+        XCTAssertEqual(draft.shownMorePlaces, ["B", "C"])
     }
 
     // MARK: Filter (BP app town-feed 52)
