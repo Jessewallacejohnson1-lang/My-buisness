@@ -335,14 +335,14 @@ struct TeamPage: View {
     }
 
     /// A 0xRRGGBB colour with each channel multiplied by `factor`, up to full.
-    static func brighter(_ rgb: UInt32, by factor: Double) -> UInt32 {
+    nonisolated static func brighter(_ rgb: UInt32, by factor: Double) -> UInt32 {
         [16, 8, 0].reduce(0) { sum, shift in
             sum | UInt32(min(255, (Double(rgb >> shift & 0xFF) * factor).rounded())) << shift
         }
     }
 
     /// How light a 0xRRGGBB colour reads, 0 to 1 (Rec. 601 weights).
-    static func luma(_ rgb: UInt32) -> Double {
+    nonisolated static func luma(_ rgb: UInt32) -> Double {
         (0.299 * Double(rgb >> 16 & 0xFF) + 0.587 * Double(rgb >> 8 & 0xFF) + 0.114 * Double(rgb & 0xFF)) / 255
     }
 
