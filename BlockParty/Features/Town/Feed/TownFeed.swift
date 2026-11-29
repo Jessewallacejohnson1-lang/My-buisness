@@ -386,13 +386,23 @@ final class TownFeed {
         keptChecked = true
         guard let kept = kept() else { return }
         let byID = Dictionary(kept.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let list = left.feed.compactMap { byID[$0] }
+        showKept(left.feed.compactMap { byID[$0] }, at: now)
+    }
+
+    /// A kept list goes on screen while some card in it is still on, its hearts read first.
+    private func showKept(_ list: [TownFeedEntry], at now: Date) {
         guard list.contains(where: { $0.leavesAt > now }) else { return }
+        readActions(list)
+        entries = list
+        clock = now
+    }
+
+    /// What you did on each card, post and News in a list, read in the same turn it goes on
+    /// screen so no heart disagrees with its page for a frame.
+    private func readActions(_ list: [TownFeedEntry]) {
         actions?.read(list.compactMap(\.card))
         actions?.read(posts: list.compactMap(\.post))
         actions?.read(news: list.compactMap(\.news))
-        entries = list
-        clock = now
     }
 
     /// Whether this screen is the first after a restart: it draws as it was, with no rise-in. Once,
@@ -486,13 +496,7 @@ final class TownFeed {
             keptChecked = true
             let list = if let keptLater { await keptLater() } else { kept() }
             // A read may have landed while it was unpacked: then that read's list stands.
-            if entries == nil, let kept = list, kept.contains(where: { $0.leavesAt > now }) {
-                actions?.read(kept.compactMap(\.card))
-                actions?.read(posts: kept.compactMap(\.post))
-                actions?.read(news: kept.compactMap(\.news))
-                entries = kept
-                clock = now
-            }
+            if entries == nil, let list { showKept(list, at: now) }
         }
         await task.value
     }
@@ -506,9 +510,7 @@ final class TownFeed {
                 Log.ui("TownFeed: read in \(ms) ms after the feed opened, \(entries == nil ? "nothing" : "a kept list") on screen meanwhile")
                 self.cameBackAt = nil
             }
-            actions?.read(new.compactMap(\.card))
-            actions?.read(posts: new.compactMap(\.post))
-            actions?.read(news: new.compactMap(\.news))
+            readActions(new)
             let rolled = rollDue && !fingerDown
             if entries == nil || freshOrder || rolled || (freshDue && atTop && !fingerDown) {
                 if rollDue {
