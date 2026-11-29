@@ -374,10 +374,7 @@ private struct TownPagePhoto: View {
                     }
                 }
             }
-            .visualEffect { content, proxy in
-                let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-            }
+            .pullStretch()
             .overlay(alignment: .bottomLeading) {
                 PhotoCredit(names: credit.map { [$0] } ?? [])
                     .padding(.leading, Event.inset - PhotoCredit.edgeInset)
