@@ -54,7 +54,8 @@ def ask(model, system, text):
 
 
 def flags_in(answer):
-    return [f for f in json_lines(answer) if f.get("page")]
+    kept = "\n".join(ln for ln in answer.splitlines() if ln.strip().strip(",").startswith("{"))  # as before: ", {" skipped
+    return [f for f in json_lines(kept) if f.get("page")]
 
 
 def title_words(text):
