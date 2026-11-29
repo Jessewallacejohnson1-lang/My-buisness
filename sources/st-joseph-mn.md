@@ -420,8 +420,13 @@ sources:
     method: api
     trust: official
     reader: pathify
+  - url: https://www.csbsju.edu/news/feed/
+    kind: rss
+    method: fetch
+    trust: official
 ```
-Notes: The joint calendar of the College of Saint Benedict (St. Joseph) and Saint John's
+Notes: 2026-11-29: the joint newsroom's feed too (BP app data-audit 02, NW-08): two of its last four stories never reached
+the app. robots.txt disallows nothing. The joint calendar of the College of Saint Benedict (St. Joseph) and Saint John's
 University (Collegeville), on the campus portal that www.csbsju.edu now links its events to.
 The page is built by JavaScript; this is the public JSON it loads (no key; my.csbsju.edu has
 no robots file, its robots.txt answers with the portal's own page). Measured 2026-10-14.
