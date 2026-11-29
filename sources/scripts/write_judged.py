@@ -1684,9 +1684,11 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             if old["status"] == "pending" and old.get("review_reason") is None and old.get("found", True):
                 g["status"] = "approved"
         else:
-            # The copy kept (smooth-mornings 08): official, then the place's own host's, then a timed one,
-            # then one with a place; the rest are its Mentions, and a timed one gives it its time.
-            primary = min(g["items"], key=lambda e: (items[e[0]]["trust"] != "official", not own_host(e[1]["facts"]),
+            # The copy kept (smooth-mornings 08): a game (a post about it is its Mention: watch-every-place 56), official,
+            # then the place's own host's, then a timed one, then one with a place; the rest are its Mentions, and a
+            # timed one gives it its time.
+            primary = min(g["items"], key=lambda e: (not e[1]["facts"]["game"], items[e[0]]["trust"] != "official",
+                                                     not own_host(e[1]["facts"]),
                                                      e[1]["facts"]["at"] is None, not e[1]["facts"]["place"]))
             # Only a time from the kept copy's own day: Nov 1's all-day copy never reads "Nov 1, 4 PM".
             timed = next((ev for _, ev in g["items"]
@@ -1719,6 +1721,8 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                 row["source_uid"] = old["source_uid"]
                 if filled:
                     row["source_name"], row["title"] = old["source_name"], old["title"]
+                    # A post that gives a listed game its time leaves it a game (watch-every-place 56).
+                    row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
                 if old.get("shows_from") and str(old["event_date"])[:10] == row["event_date"]:
                     row["shows_from"] = str(old["shows_from"])[:10]
                 row["category"] = old.get("category") or row["category"]
@@ -3722,6 +3726,19 @@ def t_post_about_a_listed_game_is_asked():
     calendar = item(title="SJU Football vs Hanover", start="2026-11-28T12:00:00-06:00", end=None, place="Clemens Stadium",
                     source_name="SJU Athletics", source_url="https://gojohnnies.com/x", interest="watch_sports")
     assert is_game(calendar) and not asked(calendar, listed_post), "a calendar game is never folded into a post"
+    # Both new in one read, the game first (the post first is never asked: two cards, as before): the model's yes
+    # keeps the game, and the post is its Mention.
+    calendar = dict(calendar, trust="secondhand")  # so only being a game keeps it
+    r = run([calendar, post])
+    said = plan([calendar, post], [], TODAY, INTERESTS, asked_events={event_key(r["ask_events"][0][0]): event_key(r["events"][0]["row"])}) \
+        if r["ask_events"] else None
+    assert said and len(said["events"]) == 1 and said["events"][0]["row"]["title"] == "SJU Football vs Hanover", \
+        said and [e["row"]["title"] for e in said["events"]]
+    # A listed game with no time, the post's time filled in: it keeps its sport and teams.
+    timeless = dict(game, start_time=None, all_day=True)
+    said = plan([post], [timeless], TODAY, INTERESTS, asked_events={event_key(run([post], [timeless])["ask_events"][0][0]): timeless["id"]})
+    row = said["events"][0]["row"]
+    assert row["title"] == "SJU Football vs Hanover" and row["sport"] == "Football" and row["team_ids"] == ["sju", "hanover"], row
 
 def t_two_new_copies_one_read():
     """Two hosts' copies new in one read: the second is asked about the first, and the model's yes keeps one, by the
