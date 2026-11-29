@@ -238,6 +238,17 @@ struct PhotoCounter: View {
     }
 }
 
+extension View {
+    /// Pulling the page down past its top stretches this picture from its bottom edge: the top picture of
+    /// the Event, Town, Group and business pages. Put it before the overlays that must stay unscaled.
+    func pullStretch() -> some View {
+        visualEffect { content, proxy in
+            let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
+            return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
+        }
+    }
+}
+
 /// The Maps search for a named place in this town, or nil when there is none. There is no
 /// coordinate on an Event, so this is a text search against the town — good enough to open
 /// the right pin, and honest about being a search. An Event's place pill and a business's

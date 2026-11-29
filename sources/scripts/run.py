@@ -14,7 +14,7 @@ Usage:
   python3 run.py --write              # prod: needs SUPABASE_URL and a key (db.py)
   python3 run.py --selftest           # when a page goes through Firecrawl, with fake sites
 """
-import argparse, hashlib, html, json, os, re, shutil, socket, ssl, sys, threading, time, zlib
+import argparse, contextlib, hashlib, html, json, os, re, shutil, socket, ssl, sys, threading, time, zlib
 import urllib.request, urllib.error, urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -323,12 +323,14 @@ def decoded(body, encoding):
     return body
 
 
-def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
-    """GET, or POST when `data` is given (511's GraphQL). Robots and Crawl-delay either way,
-    and one request at a time to any one server, a second apart: parallel requests made
-    stjosephmn.gov drop connections, which then read as a robots refusal. `owner_allows`: the
-    site's owner said yes to this one URL in words its robots.txt doesn't carry, as the registry
-    records (Kennedy's calendar feed); Crawl-delay still holds."""
+@contextlib.contextmanager
+def polite_turn(url, owner_allows=False, refused=None):
+    """One request's turn at its server, the request made inside the `with`: one at a time to any
+    one server, a second apart (parallel requests made stjosephmn.gov drop connections, which then
+    read as a robots refusal), then robots.txt and Crawl-delay. `owner_allows`: the site's owner
+    said yes to this one URL in words its robots.txt doesn't carry, as the registry records
+    (Kennedy's calendar feed); Crawl-delay still holds. `refused`: the words for any robots
+    refusal (a picture's download); without them, a page says why it stays out."""
     p = urlparse(url)
     server = server_of(p.netloc)
     with _host_lock[server]:
@@ -337,11 +339,19 @@ def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
             time.sleep(wait)
         _server_hit[server] = time.monotonic()
         if not owner_allows and not robots_ok(url):
+            if refused:
+                raise RuntimeError(refused)
             why = _unreadable.get(f"{p.scheme}://{p.netloc}")
             if why:
                 raise RuntimeError(f"robots.txt could not be read ({why}); staying out this run, try again next run")
             raise RuntimeError("robots.txt disallows -> switch method to search_snippet")
         _respect_crawl_delay(url)
+        yield
+
+
+def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
+    """GET, or POST when `data` is given (511's GraphQL), in its polite_turn."""
+    with polite_turn(url, owner_allows):
         req = urllib.request.Request(url, data=data,
                                      headers={"User-Agent": UA, "Accept": "text/html,*/*", **(headers or {})})
         with _open(req, timeout) as r:

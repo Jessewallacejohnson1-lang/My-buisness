@@ -62,8 +62,8 @@ inside-cards 20; `skipped` or no batch: nothing to do). Then run `python3 source
 for who they're for, games aside, in `.runs/morning/audience/batch-N.txt` (BP app inside-cards 35; none: nothing to do). Then run
 `python3 sources/scripts/card_tags.py prepare`: it lays out the Events and News with no fine tags yet in
 `.runs/morning/card-tags/batch-N.txt` (BP app feed-learns 03; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/importance.py prepare`: it lays out
-the upcoming Events with no importance in `.runs/morning/importance/batch-N.txt` (BP app feed-learns 04; `skipped` or no batch:
-nothing to do). Then run `python3 sources/scripts/event_parts.py prepare`: it reads
+the upcoming Events with no importance in `.runs/morning/importance/batch-N.txt` (BP app feed-learns 04), and the News with
+none in `.runs/morning/importance/news-batch-N.txt` (feed-learns 05; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/event_parts.py prepare`: it reads
 the pages of every Event in the next 7 days, and puts each whose pages state a time besides its own start and end, at most
 25, into `.runs/morning/parts/batch.txt` (BP app happening-now 03, event-schedule 01; `skipped` or no batch: nothing to do).
 Its `[parts]` line (candidates, passed, sent, left by the cap) reaches the report through finish. Then start the helpers
@@ -108,6 +108,10 @@ together, at most 10 running at once:
   own and with the same words: "Read `sources/models/importance.md` and follow it for `.runs/morning/importance/batch-N.txt`. Answer with
   the JSON lines only." The first's lines go to `.runs/morning/importance.jsonl`, the second's to
   `.runs/morning/importance-2.jsonl`. The lower of the two levels counts: never answer for them yourself.
+- for each `.runs/morning/importance/news-batch-N.txt`, two helpers on your own model, each on its own and with the same
+  words: "Read `sources/models/news-importance.md` and follow it for `.runs/morning/importance/news-batch-N.txt`. Answer with
+  the JSON lines only." The first's lines go to `.runs/morning/news-importance.jsonl`, the second's to
+  `.runs/morning/news-importance-2.jsonl`. The lower level counts, and must-know needs both: never answer for them yourself.
 - Once every helper's lines are in, run `python3 sources/scripts/event_photos.py keep` (it saves the picked
   photos), then `python3 sources/scripts/morning.py today`, then read
   `sources/models/standouts.md` and follow it yourself for `.runs/morning/today.txt` (today's

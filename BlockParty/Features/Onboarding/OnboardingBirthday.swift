@@ -9,11 +9,7 @@ import SwiftUI
 
 /// Ages as the field and the under-13 check count them, in Town time.
 nonisolated enum OnboardingAge {
-    static let calendar: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "America/Chicago") ?? .current
-        return c
-    }()
+    static let calendar = Town.gregorian
 
     /// Whole years from `birthday` to `now`; a Feb 29 birthday turns on Feb 28 in other years.
     static func years(from birthday: Date, to now: Date) -> Int {

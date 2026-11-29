@@ -425,7 +425,7 @@ struct OnboardingFollowGrid: View {
             }
         } else if suggestions != nil {
             // The Town feed's words for a read that failed.
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .font(.apple(15))
                 .foregroundStyle(Hue.deepOffWords)
                 .padding(.top, 4)

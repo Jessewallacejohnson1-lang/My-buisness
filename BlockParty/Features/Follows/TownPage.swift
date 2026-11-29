@@ -374,10 +374,7 @@ private struct TownPagePhoto: View {
                     }
                 }
             }
-            .visualEffect { content, proxy in
-                let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-            }
+            .pullStretch()
             .overlay(alignment: .bottomLeading) {
                 PhotoCredit(names: credit.map { [$0] } ?? [])
                     .padding(.leading, Event.inset - PhotoCredit.edgeInset)
@@ -475,7 +472,7 @@ private struct TownPageLists: View {
                 ForEach(page.boards) { TownBoardRow(board: $0, city: page.name) }
             }
         } else if model.failed.contains(model.shown) {
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .font(.sans(15))
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.top, TownPageMetric.sectionTop)
@@ -676,7 +673,7 @@ struct TownBoardPage: View {
                 ForEach(meetings) { TownEventRow(event: $0) }
             }
         } else if failed {
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .font(.sans(15))
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.top, TownPageMetric.sectionTop)

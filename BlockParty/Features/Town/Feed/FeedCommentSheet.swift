@@ -202,7 +202,7 @@ struct FeedCommentSheet: View {
     }
 
     private func age(_ comment: PostComment) -> String {
-        comment.posting ? CommentCopy.posting : PostingCard.relativeLabel(for: comment.createdAt)
+        comment.posting ? CommentCopy.posting : DateHelpers.ago(comment.createdAt)
     }
 
     // MARK: - Composer

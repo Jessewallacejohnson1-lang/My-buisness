@@ -58,15 +58,6 @@ final class ChatBookTests: XCTestCase {
         XCTAssertEqual(ChatWords.preview(try chats(chatJSON(lastKind: "event"))[0]), "Sent an Event")
     }
 
-    func testWhenARowSaysItWas() {
-        XCTAssertEqual(ChatWords.ago(now.addingTimeInterval(-20), now: now), "now")
-        XCTAssertEqual(ChatWords.ago(now.addingTimeInterval(-5 * 60), now: now), "5m")
-        XCTAssertEqual(ChatWords.ago(now.addingTimeInterval(-3 * 3600), now: now), "3h")
-        XCTAssertEqual(ChatWords.ago(now.addingTimeInterval(-24 * 3600), now: now), "1d")
-        XCTAssertEqual(ChatWords.ago(now.addingTimeInterval(-3 * 24 * 3600), now: now), "3d")
-        XCTAssertEqual(ChatWords.ago(now.addingTimeInterval(-30 * 24 * 3600), now: now), "4w")
-    }
-
     func testAStampSaysTheDayInCapitals() {
         let clock = Town.clock(now).uppercased()
         XCTAssertEqual(ChatWords.stamp(now, now: now), "TODAY \(clock)")
