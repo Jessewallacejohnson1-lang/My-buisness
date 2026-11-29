@@ -50,20 +50,20 @@ $$;
 do $$
 begin
   assert private.same_place(
-    '{"location": "Saint Benedict''s Art & Heritage Place", "place_entry_id": "art-heritage-place", "lat": 45.56315, "lng": -94.32095}',
-    '{"location": "Art & Heritage Place", "place_entry_id": "benedict-of-of-order-sisters-st", "lat": 45.56315, "lng": -94.32095}'),
+    '{"location": "Saint Benedict''s Art & Heritage Place", "place_entry_id": "art-heritage-place", "lat": 45.56315, "lng": -94.32095}'::jsonb,
+    '{"location": "Art & Heritage Place", "place_entry_id": "benedict-of-of-order-sisters-st", "lat": 45.56315, "lng": -94.32095}'::jsonb),
     'Art & Heritage Place under two ids should be one place';
-  assert private.same_place('{"location": "109 W Ash St, Suite B"}', '{"location": "Golden Hour Wellness"}'),
+  assert private.same_place('{"location": "109 W Ash St, Suite B"}'::jsonb, '{"location": "Golden Hour Wellness"}'::jsonb),
     'Golden Hour Wellness and its address should be one place';
-  assert private.same_place('{"location": "1st Ave SE", "place_entry_id": "joetown"}',
-                            '{"location": "Jeanne B''s Tours", "place_entry_id": "jeanne-bs-tours"}'),
+  assert private.same_place('{"location": "1st Ave SE", "place_entry_id": "joetown"}'::jsonb,
+                            '{"location": "Jeanne B''s Tours", "place_entry_id": "jeanne-bs-tours"}'::jsonb),
     'an address starting 1st should read as an address';
   assert not private.same_place(
-    '{"location": "Stephen B. Humphrey Theater, Collegeville", "place_entry_id": "sju", "lat": 45.5808, "lng": -94.39328}',
-    '{"location": "Saint John''s Abbey, Collegeville", "place_entry_id": "saint-johns-abbey", "lat": 45.5800, "lng": -94.3923}'),
+    '{"location": "Stephen B. Humphrey Theater, Collegeville", "place_entry_id": "sju", "lat": 45.5808, "lng": -94.39328}'::jsonb,
+    '{"location": "Saint John''s Abbey, Collegeville", "place_entry_id": "saint-johns-abbey", "lat": 45.5800, "lng": -94.3923}'::jsonb),
     'The Magic of Motown really moved';
-  assert not private.same_place('{"location": "house", "place_entry_id": "house"}',
-                                '{"location": "The Clubhouse", "place_entry_id": "clubhouse"}'),
+  assert not private.same_place('{"location": "house", "place_entry_id": "house"}'::jsonb,
+                                '{"location": "The Clubhouse", "place_entry_id": "clubhouse"}'::jsonb),
     '"house" is not "The Clubhouse"';
 end $$;
 
