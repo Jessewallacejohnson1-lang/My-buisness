@@ -130,7 +130,7 @@ struct ChatPage: View {
             }
             guard let thread else { return }
             // The first read of the Groups failed: the bar's Group, its count and leaving it need them.
-            if clubID != nil, you?.groups == nil, let groups = await you?.refreshGroups() { actions.read(groups) }
+            if clubID != nil, you?.groups == nil { await you?.refreshGroups() }
             chats.open = thread
             // Back from the Profile of someone you've just blocked: their words go, the newest too.
             for person in thread.messages.compactMap(\.sender) where book.relation(person) == .blocked {

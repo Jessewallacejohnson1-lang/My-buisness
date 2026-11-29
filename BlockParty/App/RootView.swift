@@ -737,7 +737,6 @@ struct MainTabsView: View {
         showMap = false
         Task {
             guard let groups = await you.refreshGroups() else { return }
-            actions.read(groups)
             if let group = groups.first(where: { $0.id.lowercased() == id }) {
                 path.append(group)
             } else {

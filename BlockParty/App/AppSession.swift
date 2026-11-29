@@ -63,11 +63,12 @@ final class AppSession {
         self.liveGames = liveGames ?? LiveGames(listen: { _ in })
         let chats = chats ?? ChatBook(supabase: supabase)
         self.chats = chats
-        actions.memberWritten = { [weak actions] member in
+        actions.memberWritten = { member in
             Task { await chats.refresh() }
             // A private Group you left isn't yours to walk back into, and one still waiting goes (start-a-group 09).
-            if !member { Task { if let groups = await you.refreshGroups() { actions?.read(groups) } } }
+            if !member { Task { await you.refreshGroups() } }
         }
+        you.groupsRead = { [weak actions] in actions?.read($0) }
         self.searchModel = searchModel
         self.friendsBook = friendsBook
         self.you = you
@@ -78,8 +79,7 @@ final class AppSession {
         self.notices = notices
         self.profile = profile
         self.hello = hello
-        helloPill = HelloPill(reads: .live(you: you, townFeed: townFeed, friendsBook: friendsBook, actions: actions,
-                                           supabase: supabase),
+        helloPill = HelloPill(reads: .live(you: you, townFeed: townFeed, friendsBook: friendsBook, supabase: supabase),
                               inbox: hello, phone: phone)
         self.supabase = supabase
         self.phone = phone
@@ -161,7 +161,7 @@ final class AppSession {
             if searchModel.groupsLoaded { reads.append(Task { await searchModel.readGroupsAgain() }) }
             reads.append(Task { await you.refresh() })
             // The You row's groups, this account's.
-            reads.append(Task { if let groups = await you.refreshGroups() { actions.read(groups) } })
+            reads.append(Task { await you.refreshGroups() })
             reads.append(Task { await eventOfTheDay.refresh() })
             reads.append(Task { await followingNews.refresh() })
             reads.append(Task { await notices.refresh() })
