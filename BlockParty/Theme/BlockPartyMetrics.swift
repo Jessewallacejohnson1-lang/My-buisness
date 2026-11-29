@@ -64,14 +64,6 @@ struct CardShadow: ViewModifier {
 }
 
 extension View {
-    /// Hairline-bordered surface with no shadow (chips, inputs, flat tiles).
-    func blockPartyHairline(radius: CGFloat = Radius.button) -> some View {
-        self.overlay(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .stroke(Hue.hairline, lineWidth: 1)
-        )
-    }
-
     // MARK: The Meetup pill (`MeetupPillStyle`)
 
     /// The pill's two shadows (Figma "Meetup depth"): black 30%, 1.5 pt down, 3 pt blur where

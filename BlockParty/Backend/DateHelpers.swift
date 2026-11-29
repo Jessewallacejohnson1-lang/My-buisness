@@ -1,50 +1,13 @@
 //
 //  DateHelpers.swift
-//  Block Party — timezone-correct date helpers, ported from packages/core/src/db.ts.
+//  Block Party — reading the server's dates and writing the timestamps the app sends.
 //
-//  THE most important correctness rule: dates are computed in the device-LOCAL
-//  timezone, never UTC. An evening event must stay on "today".
+//  An evening event must stay on "today": a plain date is the Town's day, never UTC's.
 //
 
 import Foundation
 
 enum DateHelpers {
-    /// Now ± n days.
-    static func addDays(_ n: Int) -> Date {
-        Calendar.current.date(byAdding: .day, value: n, to: Date()) ?? Date()
-    }
-
-    /// Friendly label ("Sat, Jul 5") for a YYYY-MM-DD string, parsed as local.
-    static func prettyDate(_ ymd: String) -> String {
-        let parts = ymd.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return ymd }
-        var c = DateComponents()
-        c.year = parts[0]; c.month = parts[1]; c.day = parts[2]
-        guard let date = Calendar.current.date(from: c) else { return ymd }
-        return prettyFormatter.string(from: date)
-    }
-
-    /// Display only (text on screen), built once: "Sat, Jul 5" in the phone's own zone.
-    private static let prettyFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = "EEE, MMM d"
-        return f
-    }()
-
-    /// Whole-day difference between two YYYY-MM-DD strings (b − a), parsed local.
-    /// nil on parse failure. Used to detect an event's recurrence cadence.
-    nonisolated static func daysBetween(_ a: String, _ b: String) -> Int? {
-        let pa = a.split(separator: "-").compactMap { Int($0) }
-        let pb = b.split(separator: "-").compactMap { Int($0) }
-        guard pa.count == 3, pb.count == 3 else { return nil }
-        var ca = DateComponents(); ca.year = pa[0]; ca.month = pa[1]; ca.day = pa[2]
-        var cb = DateComponents(); cb.year = pb[0]; cb.month = pb[1]; cb.day = pb[2]
-        let cal = Calendar.current
-        guard let da = cal.date(from: ca), let db = cal.date(from: cb) else { return nil }
-        return cal.dateComponents([.day], from: cal.startOfDay(for: da), to: cal.startOfDay(for: db)).day
-    }
-
     // MARK: - Reading the server's dates
     //
     // The one owner of turning the server's date strings into `Date`s, and of writing the

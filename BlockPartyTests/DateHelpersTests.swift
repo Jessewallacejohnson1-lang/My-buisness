@@ -10,15 +10,6 @@ import XCTest
 
 final class DateHelpersTests: XCTestCase {
 
-    // MARK: daysBetween — local whole-day difference
-
-    func testDaysBetween() {
-        XCTAssertEqual(DateHelpers.daysBetween("2026-07-10", "2026-07-17"), 7)
-        XCTAssertEqual(DateHelpers.daysBetween("2026-07-17", "2026-07-10"), -7)
-        XCTAssertEqual(DateHelpers.daysBetween("2026-07-10", "2026-07-10"), 0)
-        XCTAssertNil(DateHelpers.daysBetween("bad", "2026-07-10"))
-    }
-
     // MARK: timestamp — every shape of Postgres timestamptz the server sends
 
     /// 2026-10-24 18:21:32 UTC.
