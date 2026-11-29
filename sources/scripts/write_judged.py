@@ -511,11 +511,28 @@ def caps(text):
     return " ".join(w.capitalize() if len(w) >= 4 else w for w in text.split(" "))
 
 
+# A "." after these is not a sentence's end: "St. Joseph", "Fr. Ruff", "7 p.m. at the Hall" (watch-every-place 61).
+NOT_AN_END = {"st", "fr", "dr", "mr", "mrs", "ms", "sr", "jr", "rev", "mt", "ave", "no", "vs", "etc", "inc", "co", "hwy",
+              "rd", "jan", "feb", "mar", "apr", "aug", "sept", "sep", "oct", "nov", "dec"}
+SENTENCE_END = re.compile(r"[.!?]+[\"”’)]*(?=\s)")
+
+
 def clip(text, n):
-    """At most n characters, cut at a word with "…" when it runs over: an Event page's About
-    never stops mid-word."""
+    """At most n characters. One that runs over ends at its last whole sentence (an Event page's About never
+    stops mid-sentence, watch-every-place 61); with no sentence end in its second half, at a word with "…"."""
     text = (text or "").strip()
-    return text if len(text) <= n else text[:n - 1].rsplit(None, 1)[0] + "…"
+    if len(text) <= n:
+        return text
+    head = text[:n + 1]  # the character after n tells whether a "." at n ends a sentence
+    for m in reversed(list(SENTENCE_END.finditer(head))):
+        if m.end() < n // 2:
+            break
+        word = head[:m.start()].rsplit(None, 1)[-1].lower() if head[:m.start()].strip() else ""
+        word = word.lstrip("(\"“‘")
+        if word in NOT_AN_END or len(word) == 1 or "." in word:  # "St", "J" of "J. Smith", "p.m"
+            continue
+        return head[:m.end()]
+    return text[:n - 1].rsplit(None, 1)[0] + "…"
 
 
 def gender_of(text):
@@ -2013,6 +2030,14 @@ def t_description_cut_at_a_word():
     long = "word " * 300
     got = run([item(blurb=long)])["events"][0]["row"]["description"]
     assert len(got) <= 1000 and got.endswith("word…"), got[-20:]
+    # Over 1,000: ends at the last whole sentence, never at "St." or "p.m." (watch-every-place 61).
+    told = "Mass at St. Joseph at 7 p.m. Then supper. " * 40
+    got = run([item(blurb=told)])["events"][0]["row"]["description"]
+    assert len(got) <= 1000 and got.endswith("Then supper."), got[-30:]
+    assert clip("Come at 7 p.m. " + "x " * 15, 30) == "Come at 7 p.m." + " x" * 6 + "…"  # no end but p.m.: a word cut
+    assert clip("Meet Fr. Ruff. " + "y " * 20, 30) == "Meet Fr. Ruff." + " y" * 6 + "…"  # end in the first half: too short
+    assert clip("One two. Meet at St. Paul. Bring a chair and a friend", 40) == "One two. Meet at St. Paul."
+    assert clip("Is it holy?.. Yes, it is. And more words here", 30) == "Is it holy?.. Yes, it is."
     assert run([item(blurb="  Bring a chair.\n")])["events"][0]["row"]["description"] == "Bring a chair."
     assert run([item(blurb=None)])["events"][0]["row"]["description"] is None
 
