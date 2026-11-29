@@ -1030,6 +1030,8 @@ _MONTH = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug
 _TO = r"\b(through|thru|until|till|ends?|ending|expires?|by|before)\s+(?:\w+day,?\s+)?(?:the\s+)?"
 _ON_A_DAY = re.compile(_TO + _MONTH + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?", re.I)
 _DAY_TO_DAY = re.compile(r"\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\s*(?:to|-|–|—)\s*" + _MONTH + r"\s+(\d{1,2})\b", re.I)
+# Days of one month listed or run together, the last one ending it: "Nov. 26-27 and 29", "Nov. 19, 21, 22 and 24".
+_DAY_LIST = re.compile(r"\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?((?:\s*(?:,|-|–|—|&|and|to)\s*\d{1,2}(?:st|nd|rd|th)?\b(?!:|\s*[ap]\.?m\b))+)", re.I)
 _ON_NUMBERS = re.compile(_TO + r"(\d{1,2})/(\d{1,2})\b(?:/(\d{2,4}))?", re.I)
 _A_MONTH = re.compile(r"\b(?:(?:through|thru|until|till)(?: the end of)?|all(?: of)?|(?:by|before) the end of)\s+(" + "|".join(_MONTHS) + r")\b(?!\.?\s+\d)", re.I)
 _YEAR_END = re.compile(r"\b(?:end of (?:the |this )?year|year[- ]end)\b", re.I)
@@ -1068,6 +1070,9 @@ def news_end(it, today):
         return day and (day - timedelta(1) if m[1].lower() == "before" else day)
     if m := _DAY_TO_DAY.search(words):
         return _nearest(next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[2].lower()[:3])), int(m[3]), today)
+    if m := _DAY_LIST.search(words):
+        return _nearest(next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[1].lower()[:3])),
+                        int(re.findall(r"\d{1,2}", m[2])[-1]), today)
     if m := _ON_NUMBERS.search(words):
         day = _nearest(int(m[2]), int(m[3]), today) if 1 <= int(m[2]) <= 12 else None
         return day and (day - timedelta(1) if m[1].lower() == "before" else day)
@@ -1192,9 +1197,11 @@ def another_closing(n, old, now):
 def repeat_of(n, recent):
     """News already in the app from the same source this week with the same link of its own (own_link), whatever
     its title says: The North Table's brunch post (instagram.com/p/De3AnqRDaIV) was written twice on Oct 23 and
-    24 under two wordings. Only a published one the Town feed can still show counts (news_lasts_until, Chicago's
-    now): a landing page (legion.org/sweepstakes) can carry a different News next month, and this morning's News
-    from one post fold into one instead (plan).
+    24 under two wordings. Whoever posts it: CSB's and CSB Athletics' one Instagram post was two News on Nov 4 and 5.
+    One the Town feed no longer shows counts too, whatever its status, for LINK_DAYS (news_in_db's `gone` rows):
+    Kennedy's measles notice came back under a new short title 15 days on (BP app data-audit 02, NW-05). A landing
+    page (legion.org/sweepstakes) can carry a different News next month, and this morning's News from one post fold
+    into one instead (plan).
     Or News already in the app from the same place this week, under much the same title
     (Flour & Flower's Thanksgiving orders went up three times in three days, 2026-10-26).
     The place's own name doesn't count, and two shared words at least: "Flavor of the Week:
@@ -1213,9 +1220,11 @@ def repeat_of(n, recent):
     for old in recent:
         if another_closing(n, old, now):
             continue
-        if (linked and old["source_name"] == n["source_name"] and same_link(old.get("source_url"), n["source_url"])
-                and old.get("status") == "published" and old.get("created_at") and now < news_lasts_until(old)):
+        if linked and same_link(old.get("source_url"), n["source_url"]) and (old.get("gone") or (
+                old.get("status") == "published" and old.get("created_at") and now < news_lasts_until(old))):
             return old
+        if old.get("gone"):
+            continue
         if (old.get("place_entry_id") or old["source_name"]) != (n["place_entry_id"] or n["source_name"]):
             continue
         (theirs_marks, their_days), (my_marks, my_days) = marks(old["title"], n["title"]), marks(n["title"], old["title"])
@@ -1860,14 +1869,24 @@ def news_titles_in_db(db=None):
     return (db or Supabase()).rest("GET", "board_items?select=title,source_name") or []
 
 
+LINK_DAYS = 30  # how long a post's own link stays known after its News left the feed (repeat_of)
+# A link to one post: a site's page can carry the next News too (Wandering Cow's advent calendar page, then its pies).
+POST_LINK = re.compile(r"/(p|posts?|reel|permalink)/", re.I)
+
+
 def news_in_db(now=None, db=None):
     """The News already in the app that the Town feed can still show (Chicago's now), with each one's link, status,
-    created time and dates, for repeat_of."""
+    created time and dates, for repeat_of; then, marked `gone`, the rest from the last LINK_DAYS that link to one post."""
     now = now or datetime.now(LOCAL)
     since = (now - timedelta(NEWS_MOST)).replace(microsecond=0).isoformat()
-    rows = (db or Supabase()).rest("GET", "board_items?select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on"
-                                   f"&status=eq.published&published_at=gte.{quote(since, safe=':')}") or []
-    return [r for r in rows if now < news_lasts_until(r)]
+    ask = "board_items?select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on"
+    rows = (db or Supabase()).rest("GET", f"{ask}&status=eq.published&published_at=gte.{quote(since, safe=':')}") or []
+    showing = [r for r in rows if now < news_lasts_until(r)]
+    # Gone from the feed, or taken out, in the last LINK_DAYS: for repeat_of's link rule only.
+    since = (now - timedelta(LINK_DAYS)).replace(microsecond=0).isoformat()
+    gone = [dict(r, gone=True) for r in (db or Supabase()).rest("GET", f"{ask}&created_at=gte.{quote(since, safe=':')}") or []
+            if r not in showing and own_link(r.get("source_url")) and POST_LINK.search(r.get("source_url") or "")]
+    return showing + gone
 
 
 def history_in_db(items, today, db=None, before=None):
@@ -2860,8 +2879,8 @@ def t_one_news_one_link():
 
 def t_news_same_link_this_week():
     """The plan decides the link rule (codebase-health-2 04; it was apply_judged's): The North Table's brunch post,
-    written again under another title, is a repeat while a published News of the last 7 days from the same source
-    has it. Older than 7 days, archived, or from another source, it is not. The same title under another link is
+    written again under another title, is a repeat while a published News of the last 7 days has it, from any source.
+    Older than 7 days or archived, it is not, unless news_in_db marks it gone (t_post_link_known_after_its_week). The same title under another link is
     a repeat by title, and an item with no link of its own (a home page) keeps the title rule alone."""
     post, home = "https://www.instagram.com/p/De3AnqRDaIV/", "https://www.thenorthtable.com/"
     table = dict(kind="news", start=None, category="business", source_name="The North Table", source_url=post)
@@ -2879,10 +2898,39 @@ def t_news_same_link_this_week():
     assert outcome_of(reworded, live(), "https://m.instagram.com/p/De3AnqRDaIV?igsh=MW1") == "repeat", "one link shared two ways"
     assert outcome_of(reworded, live(days=8)) == "news", "older than the Town feed's week"
     assert outcome_of(reworded, live(status="archived")) == "news"
-    assert outcome_of(reworded, live(source="Newsleaders")) == "news", "only the same source's"
+    assert outcome_of(reworded, live(source="Newsleaders")) == "repeat", "one post is one News whoever posts it (data-audit 02)"
     assert outcome_of("Sunday brunch is back", live(), "https://www.instagram.com/p/DfOther/") == "repeat", "by title"
     assert outcome_of(reworded, live(url=home), home) == "news", "a home page is no link of its own"
     assert outcome_of("Sunday brunch is back", live(url=home), home) == "repeat", "the title rule still holds"
+
+
+def t_post_link_known_after_its_week():
+    """Kennedy's measles notice went up Nov 12 and came back Nov 27 under a new short title, once its week was over; the
+    same Instagram post was CSB's and CSB Athletics' News a day apart (BP app data-audit 02, NW-05). news_in_db gives the
+    News gone from the feed in the last LINK_DAYS, marked gone, for the link rule alone."""
+    post = ("https://kennedy.isd742.org/kennedy-news/kennedy-news-stories/~board/742-news-st-cloud-area-school-district-742-516"
+            "/post/important-notice-for-district-742-families-measles-activity-and-immunization-records")
+    made = lambda days: (datetime.now(LOCAL) - timedelta(days)).isoformat()
+    first = {"title": "Measles Notice, District 742", "source_name": "Kennedy Community School", "place_entry_id": None,
+             "source_url": post, "status": "published", "created_at": made(15), "published_at": made(15)}
+    other = dict(first, source_url=post.replace("measles", "flu"), title="Flu Notice, District 742")
+    page = dict(first, source_url="https://wanderingcowmn.com/ice-cream-advent-calendar/", title="Ice Cream Advent Calendar")
+    asked = []
+
+    class Db:
+        def rest(self, method, path, body=None, prefer=None):
+            asked.append(path)
+            return [] if "status=eq.published" in path else [first, other, page]
+    known = news_in_db(db=Db())
+    assert [r["title"] for r in known if r["gone"]] == [first["title"], other["title"]] and "created_at=gte." in asked[1], \
+        ("a site's page is no post: its next News is another", known, asked)
+    again = dict(kind="news", start=None, category="school", source_name="Kennedy Community School")
+    r = plan([item(title="District 742 Measles Notice", source_url=post, **again),
+              item(title="District 742 Board Meeting", source_url=post.replace("measles", "board"), **again),
+              item(title="Flu Notice, District 742", source_url=post.replace("measles", "vote"), **again)],
+             [], TODAY, INTERESTS, recent_news=known)
+    assert [outcome(r, i) for i in range(3)] == ["repeat", "news", "news"], \
+        ("the same post 15 days on is a repeat; another post isn't, nor one only titled alike once gone", r["outcomes"])
 
 
 def t_one_post_is_one_news():
@@ -2945,12 +2993,18 @@ def t_news_says_when_it_ends():
                         ("all of December", "2026-12-31"),
                         ("through October, the rest of the deal", "2026-10-31"),
                         ("$50 off through the end of the year.", "2026-12-31"),
-                        ("on sale all month", "2026-11-30")):
+                        ("on sale all month", "2026-11-30"),
+                        # The days a post lists (data-audit 02, NW-01).
+                        ("No School on Thursday-Friday, November 26-27", "2026-11-27"),
+                        ("Closed Nov. 26-27 and 29; open Saturday 9AM-1PM", "2026-11-29"),
+                        ("Closed Nov. 26 and 29; Nov. 27 9 to 2; Nov. 28 9 to noon.", "2026-11-29"),
+                        ("Walk-ins welcome Nov. 19, 21, 22 and 24", "2026-11-24")):
         assert str(end(blurb)) == want, (blurb, end(blurb))
     for blurb in ("All 30 taps are half off Tuesday through Thursday, 7pm to close.",
                   "every preschool through fifth-grade student", "on until the season ends", "this Halloween weekend",
                   "all may come", "book through the link in stories", "Rotate through the case.",
-                  "through Nov 45", None):
+                  "through Nov 45", "Doors at 6, Dec 5, 2026", "Dec 5 and 6 pm shows",
+                  "SJU football wins MIAC title; NCAA playoff field announced today at 4 p.m.", None):
         assert end(blurb) is None, (blurb, end(blurb))
     assert str(end("through Oct 31")) == "2026-10-31", "over already: the nearest one, not next year's"
     assert str(end("through Nov 29", end="2026-12-01")) == "2026-12-01", "the judge's end wins"
@@ -3828,7 +3882,7 @@ TESTS = [t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_eve
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
-         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
+         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
