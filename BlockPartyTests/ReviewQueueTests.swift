@@ -236,3 +236,11 @@ private final class WriteGate {
         waiting = []
     }
 }
+
+/// A pending group with only what these tests read.
+private extension ClubRow {
+    @MainActor init(id: String, name: String) {
+        self.init(id: id, submittedBy: nil, status: .pending, name: name, host: nil, schedule: nil, location: nil, vibe: nil,
+                  description: nil, expectations: nil, createdAt: "")
+    }
+}
