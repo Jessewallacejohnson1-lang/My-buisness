@@ -714,7 +714,7 @@ struct ChatFailedLine: View {
 
     var body: some View {
         Button { Task { await retry() } } label: {
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .appleFont(13)
                 .foregroundStyle(Hue.chatGrey)
                 .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)

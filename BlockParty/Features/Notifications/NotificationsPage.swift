@@ -128,7 +128,7 @@ struct NotificationsPage: View {
             } else if notices.failed {
                 // The Town feed's words for a read that failed.
                 ContentUnavailableView("Couldn't load", systemImage: "bell",
-                                       description: Text("Check your connection and try again."))
+                                       description: Text(FeedStateCopy.retryMessage))
                     .allowsHitTesting(false)
             }
         }

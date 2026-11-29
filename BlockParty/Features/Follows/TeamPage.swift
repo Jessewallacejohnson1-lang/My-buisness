@@ -588,7 +588,7 @@ private struct ActivityEvents: View {
         NavigationStack {
             List {
                 if failed {
-                    Text("Check your connection and try again.").foregroundStyle(Hue.inkSecondary)
+                    Text(FeedStateCopy.retryMessage).foregroundStyle(Hue.inkSecondary)
                 } else if let events, events.isEmpty {
                     Text("No events yet").foregroundStyle(Hue.inkSecondary)
                 }

@@ -583,7 +583,7 @@ struct ChatPage: View {
                 try await chats.api.report(message: id, reason: reason)
                 reported = true
             } catch {
-                problem = "Check your connection and try again."
+                problem = FeedStateCopy.retryMessage
             }
         }
     }
@@ -595,7 +595,7 @@ struct ChatPage: View {
                 try await chats.leave(id)
                 dismiss()
             } catch {
-                problem = "Check your connection and try again."
+                problem = FeedStateCopy.retryMessage
             }
         }
     }

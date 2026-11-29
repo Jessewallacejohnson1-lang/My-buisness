@@ -208,7 +208,7 @@ struct FriendsContactsPage: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         case .failed:
-            ContactsNote(title: nil, line: "Check your connection and try again.", button: "Try again") {
+            ContactsNote(title: nil, line: FeedStateCopy.retryMessage, button: "Try again") {
                 Task { await model.load(again: true) }
             }
         case .limit:

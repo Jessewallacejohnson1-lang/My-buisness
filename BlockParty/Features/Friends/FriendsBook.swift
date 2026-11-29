@@ -49,7 +49,7 @@ final class FriendsBook {
         }
 
         var message: String? {
-            if case .blockFailed = self { "Check your connection and try again." } else { nil }
+            if case .blockFailed = self { FeedStateCopy.retryMessage } else { nil }
         }
     }
 
