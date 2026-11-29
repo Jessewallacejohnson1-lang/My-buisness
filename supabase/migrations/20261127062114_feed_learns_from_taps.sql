@@ -31,22 +31,23 @@ create view private.card_keys as
   select e.id as item_id, k.kind, k.key
   from public.club_events e
   left join private.card_tags ct on ct.event_id = e.id
+  -- Each key once per card (`union`): a team named twice, or a word given twice, is one key.
   cross join lateral (
     select 'tag' as kind, w as key from unnest(ct.words) w
-    union all
+    union
     select 'interest', i
     from unnest(case when e.interests_tagged_at is not null then e.interests else array[e.category] end) i
     where i is not null
-    union all
+    union
     select 'team', t || '|' || btrim(coalesce(private.sport_gender(e.sport), '') || ' ' || private.sport_base(e.sport))
     from unnest(e.team_ids) t
     where e.sport is not null
-    union all
+    union
     -- Who puts it on. A neighbour's own Event never names them (its card doesn't); a post does.
     select 'host', h
     from (select coalesce(e.club_id::text, e.source_name, case when e.kind = 'post' then e.submitted_by::text end) as h) x
     where x.h is not null and (e.team_ids is null or e.sport is null)
-    union all
+    union
     -- A place by its Place page, which names it; an id with no page teaches nothing.
     select 'place', e.place_entry_id
     where exists (select 1 from public.places pl where pl.entry_id = e.place_entry_id)
@@ -56,13 +57,14 @@ create view private.card_keys as
   select b.id, k.kind, k.key
   from public.board_items b
   left join private.card_tags ct on ct.news_id = b.id
+  -- Each key once per card (`union`): a team named twice, or a word given twice, is one key.
   cross join lateral (
     select 'tag' as kind, w as key from unnest(ct.words) w
-    union all
+    union
     select 'interest', i from unnest(b.interests) i where i is not null
-    union all
+    union
     select 'host', b.source_name where b.source_name is not null
-    union all
+    union
     select 'place', b.place_entry_id
     where exists (select 1 from public.places pl where pl.entry_id = b.place_entry_id)
   ) k;

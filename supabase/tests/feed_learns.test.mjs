@@ -146,6 +146,20 @@ test('taps older than 60 days count for nothing', async () => {
   assert.ok((await byTitle())['Poetry night'].score.learned > 0);
 });
 
+test("a card's own taps never teach it, even when it names a team twice or a word twice", async () => {
+  await reset();
+  await db.exec('reset role');
+  const { rows: [{ id: game }] } = await db.query(
+    `insert into public.club_events (title, event_date, source_name, start_time, status, sport, team_ids, location,
+                                     description, created_at)
+     values ('SJU Soccer intrasquad', '2026-10-10', 'SJU Athletics', '7 PM', 'approved', 'Soccer',
+             array['saint-johns', 'saint-johns'], 'Field', 'Blue against white.', '2026-09-01 12:00-05') returning id`);
+  const poem = await add('Poetry night', '2026-10-10', { tags: ['poetry', 'poetry'], interests: ['books', 'books'] });
+  await did('heart', [game, poem]);
+  const rows = await byTitle();
+  assert.deepEqual([rows['SJU Soccer intrasquad'].score.learned, rows['Poetry night'].score.learned], [0, 0]);
+});
+
 test('a tap counts at the very next read', async () => {
   await reset();
   const [poem] = await past(1, ['poetry']);
