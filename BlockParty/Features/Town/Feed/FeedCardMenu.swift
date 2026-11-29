@@ -431,8 +431,13 @@ struct FeedCardMenu: View {
         case "new": return "New"
         case "friend": return name.map { "\($0) is going" }
         case "follow": return name.map { "You follow \($0)" }
-        // Instagram's "Your algorithm" says "Lately you've been into ..." (town-feed 30).
-        case "tapped": return name.map { "You've been into \($0) lately" }
+        // Instagram's "Your algorithm" says "Lately you've been into ..." (town-feed 30). `learned` names what your taps
+        // taught (feed-learns 06): a tag ("poetry"), an Interest by its id, a host, a team or a place.
+        case "learned":
+            return name.map { name in
+                let interest = Interests.all.first { $0.id == name }?.label.lowercased()
+                return "You've been into \(interest ?? name) lately"
+            }
         case "interest":
             let label = Interests.all.first { $0.id == name }?.label ?? name
             return label.map { "Matches \($0)" }
@@ -547,9 +552,12 @@ struct FeedCardMenuSheet: ViewModifier {
 }
 
 extension TownNews {
-    /// The interest it shares with you, else only that it's News (Jesse at news-menu's Check-in 1:
-    /// "just do news").
-    var why: String { interest.flatMap { FeedCardMenu.line(reason: "interest", name: $0) } ?? "News" }
+    /// The interest it shares with you, else what your taps taught (feed-learns 06), else only that it's News (Jesse at
+    /// news-menu's Check-in 1: "just do news").
+    var why: String {
+        interest.flatMap { FeedCardMenu.line(reason: "interest", name: $0) }
+            ?? learned.flatMap { FeedCardMenu.line(reason: "learned", name: $0) } ?? "News"
+    }
 }
 
 /// A Town card held (inside-cards 24; Jesse, 2026-11-07: "if you hold down the card, it lets you share

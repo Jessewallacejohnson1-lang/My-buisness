@@ -1,6 +1,6 @@
 // The top five (BP app town-feed 73): an open after an hour or more away rolls a new top, and the Town feed starts
-// with five real happenings from the next 7 days, big first, made yours by your interests and the kinds of Events you
-// went Going to, yours before big (town-feed 76), at most 4 of them yours, drawn by chance from the best 8 of each. Run: `npm test` in this folder.
+// with five real happenings from the next 7 days, big first, made yours by your interests and by what your taps taught
+// (feed-learns 06), yours before big (town-feed 76), at most 4 of them yours, drawn by chance from the best 8 of each. Run: `npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase, adminClaims } from './fixture.mjs';
@@ -42,7 +42,8 @@ async function signIn(interests = []) {
 async function rolled(seed, last = null) {
   const { rows } = await db.query(
     `select f.id, coalesce(f.card->>'title', f.title) as title, f.kind, (f.score->>'top')::int as top,
-            (f.score->>'topWeight')::float8 as weight
+            (f.score->>'topWeight')::float8 as weight,
+            (f.score->>'learned')::float8 as learned
      from public.get_town_feed(($1::timestamp at time zone 'America/Chicago'), true, false, $2, $3::uuid[]) f`,
     [NOW, seed, last]);
   return rows;
@@ -153,19 +154,22 @@ test('4s and 5s lead the top five for someone new, and a 1 is never in it (feed-
   assert.ok(first3 >= 15, `the big three first in ${first3} of 30`);
 });
 
-test('a kind you went Going to is yours; where it was (a campus) is not (town-feed 73)', async () => {
+test('what your taps taught is yours in the top five, under a picked interest (feed-learns 06)', async () => {
   await reset();
   const reading = await add('Poet reads', '2026-10-01', { source: 'Library', tags: ['books', 'campus'] });
   await db.query(`insert into auth.users (id) values ($1) on conflict do nothing`, [YOU]);
   await db.query(`insert into public.event_rsvps (event_id, user_id, created_at) values ($1, $2, '2026-10-01 12:00-05')`,
                  [reading, YOU]);
   await add('Novelist talk', '2026-10-10', { tags: ['books'] });
-  await add('Campus concert', '2026-10-10', { tags: ['campus'] });
+  await add('Band night', '2026-10-10', { tags: ['live_music'] });
   await add('Bingo', '2026-10-10');
-  await signIn();
-  const weight = Object.fromEntries((await rolled(1)).map((r) => [r.title, r.weight]));
-  near(weight['Novelist talk'], 4 * weight.Bingo);
-  near(weight['Campus concert'], weight.Bingo);
+  await signIn(['live_music']);
+  const rows = Object.fromEntries((await rolled(1)).map((r) => [r.title, r]));
+  const learned = rows['Novelist talk'].learned;
+  assert.ok(learned > 0 && learned < 2, `${learned}`);
+  // Its points over an interest's 3, of the two steps an interest gets.
+  near(rows['Novelist talk'].weight, 2 ** (2 * learned / 3) * rows.Bingo.weight);
+  near(rows['Band night'].weight, 4 * rows.Bingo.weight);
 });
 
 test('News waits until after the top five (town-feed 73)', async () => {
