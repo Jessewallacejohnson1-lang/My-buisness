@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -36,14 +37,7 @@ async function reset() {
   await db.query('insert into public.town_profiles (user_id, display_name) values ($1, $2)', [NONAME, '  ']);
 }
 
-async function as(who, sql, params = [], { anonymous = false } = {}) {
-  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: anonymous })}'`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const match = async (who, emails = [], phones = []) =>
   (await as(who, 'select * from public.match_contacts($1, $2)', [emails, phones])).map((r) => r.display_name);
 
