@@ -45,7 +45,7 @@ from registry import STREET_WORDS, find_root, load, place_key  # noqa: E402
 from towns import DEFAULT, load_towns, lookup  # noqa: E402
 
 SOURCE = "registry"  # places.source for a row this script made
-# What the app calls food (PlaceCategoryMap.swift's food types and its `_restaurant` rule), in the registry's words too.
+# What counts as food (places.family), with any `_restaurant` type, in Google's words and the registry's.
 FOOD = {"restaurant", "fine_dining_restaurant", "bar", "bar_and_grill", "pub", "wine_bar", "night_club", "cafe",
         "coffee_shop", "cafeteria", "tea_house", "bakery", "bagel_shop", "donut_shop", "dessert_shop", "sandwich_shop",
         "meal_takeaway", "meal_delivery", "fast_food_restaurant", "fast_food", "ice_cream_shop", "juice_shop", "brewery",

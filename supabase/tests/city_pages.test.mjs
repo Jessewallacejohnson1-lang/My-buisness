@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 import { townDay } from './town_day.mjs';
 import { CARD_KEYS } from './event_card.mjs';
 
@@ -31,14 +32,7 @@ async function reset() {
   await db.query('insert into auth.users (id, is_anonymous) values ($1, true)', [ANON]);
 }
 
-async function as(who, sql, params = [], { anonymous = false } = {}) {
-  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: anonymous })}'`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const follow = async (who, type, target, o) => (await as(who, 'select public.follow_target($1, $2) as r', [type, target], o))[0].r;
 const unfollow = async (who, type, target) => (await as(who, 'select public.unfollow_target($1, $2) as r', [type, target]))[0].r;
 const card = async (who, type, target) => (await as(who, 'select * from public.follow_card($1, $2)', [type, target]))[0];

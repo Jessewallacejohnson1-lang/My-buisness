@@ -944,7 +944,7 @@ private struct PeopleResults: View {
             }
         case .failed:
             // The Town feed's words for a read that failed, as on the Friends page.
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .font(.sans(13))
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.horizontal, SearchMetric.side)

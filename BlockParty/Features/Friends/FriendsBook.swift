@@ -49,7 +49,7 @@ final class FriendsBook {
         }
 
         var message: String? {
-            if case .blockFailed = self { "Check your connection and try again." } else { nil }
+            if case .blockFailed = self { FeedStateCopy.retryMessage } else { nil }
         }
     }
 
@@ -231,9 +231,8 @@ final class FriendsBook {
     func refreshSuggestions() async {
         guard hasAccount() else { suggestionsRead = []; return }
         guard let people = try? await readSuggestions() else { return }
-        // The read is the truth for whom it returned; a tap still being sent keeps its answer.
         let read = Set(people.map(\.id))
-        chosen = chosen.filter { !read.contains($0.key) || writing.contains($0.key) || $0.value == .blocked }
+        settle(read: read)
         // The server lists strangers only, so someone you just asked keeps their card, and its
         // Cancel, until the app closes.
         let asked = suggestionsRead.filter { !read.contains($0.id) && relation($0) == .sent }
@@ -272,11 +271,7 @@ final class FriendsBook {
                 default: next.friends.append(row.neighbor)
                 }
             }
-            // The read is the truth for everyone it returned whose tap is done. Taps on people
-            // it doesn't return (a request you sent, someone you only found) stay, and so does a
-            // block: a read that left before it landed must not bring them back.
-            let read = Set(rows.map(\.neighbor.id))
-            chosen = chosen.filter { !read.contains($0.key) || writing.contains($0.key) || $0.value == .blocked }
+            settle(read: Set(rows.map(\.neighbor.id)))
             withAnimation(.easeInOut(duration: RealLifeActions.flip)) { page = next }
             loaded = true
             failed = false
@@ -290,8 +285,7 @@ final class FriendsBook {
         guard hasAccount() else { return }
         do {
             let people = try await readBlocked()
-            let read = Set(people.map(\.id))
-            chosen = chosen.filter { !read.contains($0.key) || writing.contains($0.key) || $0.value == .blocked }
+            settle(read: Set(people.map(\.id)))
             withAnimation(.easeInOut(duration: RealLifeActions.flip)) { blockedRead = people }
             blockedLoaded = true
             blockedFailed = false
@@ -399,6 +393,13 @@ final class FriendsBook {
         case .unblock: "Couldn't unblock"
         }
         AccessibilityNotification.Announcement(said).post()
+    }
+
+    /// A read is the truth for everyone it returned whose tap is done. Taps on people it
+    /// doesn't return (a request you sent, someone you only found) stay, and so does a
+    /// block: a read that left before it landed must not bring them back.
+    private func settle(read ids: Set<String>) {
+        chosen = chosen.filter { !ids.contains($0.key) || writing.contains($0.key) || $0.value == .blocked }
     }
 
     // MARK: Samples

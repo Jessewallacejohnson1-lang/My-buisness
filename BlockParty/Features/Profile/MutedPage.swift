@@ -21,12 +21,7 @@ struct MutedPage: View {
                 if let muted = feed.hides.muted {
                     ForEach(muted) { row($0) }
                 } else if feed.hides.mutedFailed {
-                    // The Town feed's words for a read that failed.
-                    Text("Check your connection and try again.")
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .padding(.horizontal, FriendsMetric.side)
-                        .padding(.top, FriendsMetric.noteTop)
+                    FailedLine()
                 } else {
                     ForEach(0..<FriendsMetric.loadingRows, id: \.self) { _ in
                         HStack(spacing: FriendsMetric.avatarGap) {

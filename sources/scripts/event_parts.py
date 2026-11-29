@@ -38,6 +38,7 @@ from time import monotonic
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 import run  # noqa: E402
+from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 from read_events import CLOCK, LOCAL  # noqa: E402
 from write_judged import PLACE_STOP, SOCIAL_LINK, parse_clock, same_place, words  # noqa: E402
@@ -300,12 +301,8 @@ def prepare(folder, db, today, read=polite, cap=MAX, minutes=FETCH_MINUTES):
 def answers_in(text):
     """The helper's JSON lines, by Event key; a line that isn't one is skipped."""
     out = {}
-    for ln in text.splitlines():
-        try:
-            a = json.loads(ln.strip().strip(","))
-        except ValueError:
-            continue
-        if isinstance(a, dict) and isinstance(a.get("event"), str):
+    for a in json_lines(text):
+        if isinstance(a.get("event"), str):
             out.setdefault(a["event"], []).append(a)
     return out
 

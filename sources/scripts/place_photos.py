@@ -38,7 +38,6 @@ import json
 import random
 import re
 import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -189,16 +188,7 @@ def credit(c):
 def download(url, dest, svg_to_png=None):
     """One image to dest (.png, long side at most LONG_SIDE px) through the polite fetch's rules; its (w, h).
     An SVG needs `svg_to_png(svg, png, px)` (the skill passes Chrome's); without it, it is refused."""
-    p = urllib.parse.urlparse(url)
-    server = run.server_of(p.netloc)
-    with run._host_lock[server]:
-        wait = run.SERVER_GAP - (time.monotonic() - run._server_hit.get(server, -run.SERVER_GAP))
-        if wait > 0:
-            time.sleep(wait)
-        run._server_hit[server] = time.monotonic()
-        if not run.robots_ok(url):
-            raise RuntimeError('robots.txt disallows')
-        run._respect_crawl_delay(url)
+    with run.polite_turn(url, refused='robots.txt disallows'):
         with run._open(urllib.request.Request(url, headers={'User-Agent': run.UA})) as r:
             data = r.read(15_000_000)
     if data.lstrip()[:5].lower() in (b'<?xml', b'<svg ') or url.lower().split('?')[0].endswith('.svg'):
@@ -1007,6 +997,64 @@ def _saves():
     ]
 
 
+def _downloads():
+    """download against a fake site, offline on a fake clock: it waits its turn on the server, refuses a
+    disallowed URL or an unreadable robots.txt in the same words, and gives a PNG's (w, h)."""
+    import http.client, tempfile
+
+    class Clock:
+        mono = 100.0
+
+        def monotonic(self):
+            return self.mono
+
+        def sleep(self, s):
+            self.mono += s
+
+    class Answer(io.BytesIO):
+        status, headers = 200, http.client.HTTPMessage()
+
+        def geturl(self):
+            return asked[-1][1]
+    png, asked = io.BytesIO(), []
+    Image.new('RGB', (120, 60), 'red').save(png, 'PNG')
+
+    def urlopen(req, timeout=None, context=None):
+        asked.append((clock.mono, req.full_url))
+        if req.full_url.endswith('/robots.txt'):
+            if 'down.' in req.full_url:
+                raise urllib.error.URLError('timed out')
+            return Answer(b'User-agent: *\nDisallow: /private/\n')
+        return Answer(png.getvalue())
+    clock, known = Clock(), (run._robots, run._crawl_delay, run._unreadable, run._server, run._last_hit, run._server_hit)
+    saved = run.time, urllib.request.urlopen, run.RETRY_WAIT, [dict(d) for d in known]
+    refused, size = [], None
+    try:
+        run.time = clock
+        urllib.request.urlopen, run.RETRY_WAIT = urlopen, 0
+        run._server.update({'pics.invalid': '10.0.0.7', 'down.invalid': '10.0.0.8'})
+        run._server_hit['10.0.0.7'] = clock.mono
+        with tempfile.TemporaryDirectory() as tmp:
+            size = download('https://pics.invalid/a.png', Path(tmp) / 'a.png')
+            for u in ('https://pics.invalid/private/b.png', 'https://down.invalid/c.png'):
+                try:
+                    download(u, Path(tmp) / 'b.png')
+                except RuntimeError as e:
+                    refused.append(str(e))
+    finally:
+        run.time, urllib.request.urlopen, run.RETRY_WAIT = saved[:3]
+        for d, was in zip(known, saved[3]):
+            d.clear()
+            d.update(was)
+    picture = [t for t, u in asked if u == 'https://pics.invalid/a.png']
+    return [("download waits a second after the server's last request before asking it",
+             bool(picture) and picture[0] - 100.0 >= run.SERVER_GAP),
+            ("download gives a PNG's (w, h)", size == (120, 60)),
+            ("download refuses a disallowed URL or an unreadable robots.txt in the words 'robots.txt disallows'",
+             refused == ['robots.txt disallows', 'robots.txt disallows']
+             and not any('private' in u or u.endswith('c.png') for _, u in asked))]
+
+
 def selftest():
     page = ('<meta property="og:image" content="/share.jpg"><img src="/a/storefront.jpg">'
             '<img srcset="/s-300.jpg 300w, /s-1200.jpg 1200w"><div style="background:url(\'/bg.webp\')"></div>'
@@ -1142,6 +1190,7 @@ def selftest():
          and _later_migration_fails(subject_sql().replace('$$', '$function$'), changed=True)
          and _later_migration_fails(subject_sql() + '\n' + subject_sql().replace("'hockey'", "'hokey'"), changed=True)),
         *_saves(),
+        *_downloads(),
     ]
     failed = [name for name, ok in checks if not ok]
     for name in failed:

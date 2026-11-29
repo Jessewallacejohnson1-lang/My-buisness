@@ -91,10 +91,7 @@ enum HelloDrop {
     }
 
     /// White words on a dark tint, ink on a light one (Cathedral's gold).
-    nonisolated static func light(_ rgb: UInt32) -> Bool {
-        let r = Double((rgb >> 16) & 0xFF), g = Double((rgb >> 8) & 0xFF), b = Double(rgb & 0xFF)
-        return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62
-    }
+    nonisolated static func light(_ rgb: UInt32) -> Bool { TeamPage.luma(rgb) > 0.62 }
 
     /// The hello and the key kept for tomorrow's "never the same one two days running".
     struct Hello: Equatable {

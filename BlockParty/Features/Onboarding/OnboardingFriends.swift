@@ -172,7 +172,7 @@ struct OnboardingContactsList<Heading: View>: View {
         case .off:
             line("Contacts are off.")
         case .failed:
-            line("Check your connection and try again.")
+            line(FeedStateCopy.retryMessage)
             OnboardingLink(title: "Try again") { Task { await model.load(again: true) } }
                 .padding(.leading, -12)
         case .limit:
