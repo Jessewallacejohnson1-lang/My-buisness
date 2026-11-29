@@ -399,6 +399,9 @@ def renamed(a, b):
             and not (a["title"] - a["names"]) & (b["title"] - b["names"]))
 
 
+SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)
+
+
 def facebook_event(url):
     """A Facebook event's own number, from its link. A post's link doesn't count: one post can be two things."""
     found = re.search(r"facebook\.com/events/(\d+)", url or "")
@@ -498,6 +501,7 @@ HEADLINE_WIDTHS = dict(zip(
      14.55, 13.24, 4.71, 6.69, 13.57, 4.88, 21.43, 13.41, 14.42, 14.74, 14.59, 11.76, 13.09, 10.09, 13.76, 15.41, 21.57,
      15.09, 15.26, 13.41, 6.35, 4.94, 6.35, 11.1, 10.57, 19, 4.88, 10.22, 10.22)))
 NEWS_TITLE_MAX = 30  # what the morning job's model shortens a News title to: every one since July at 30 or fewer fits
+PRICE_MAX = 100  # a price shows whole on the Event page, on as many lines as it needs (watch-every-place 53)
 
 
 def caps(text):
@@ -988,7 +992,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     row = {"status": None, "title": title, "event_date": day.isoformat(),
            "start_time": at and clock(at), "end_at": end and end.isoformat(), "all_day": at is None,
            "location": "Online" if online else place_line(place, it.get("town") or home, home),
-           "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), 60) or None,
+           "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
            "ages": ages_of(it.get("ages")),
            "gender": gender_of(it.get("gender")),
            "source_name": it["source_name"].strip(), "source_url": it["source_url"].strip(),
@@ -1429,12 +1433,13 @@ EVENT_ASK_MOST = 5
 
 def worth_a_look(a, b):
     """Two Events' facts that may be one event, for the model: the same day and start (or no time on one), the same team
-    words, neither a game, and titles alike (one's words inside the other's, or two thirds of the shorter's, read
+    words, the new one no game (a post about a listed game is asked, and its yes makes it a Mention; a calendar game is
+    never folded into a post: watch-every-place 56), and titles alike (one's words inside the other's, or two thirds of the shorter's, read
     whole and with each other's host's name out); one title the other's host ("Great River Chorale" on the WinterWalk's
     page is the chorale's own concert); one host's two at one start; or a word in common where they can be one place (the
     same registry place, none on one, or hosts sharing a name: CSB + SJU Music and CSB SJU Campus Events). The morning
     report's "Possible doubles", watch-every-place 42's take-outs."""
-    if a["day"] != b["day"] or a["game"] or b["game"] or a["title"] & TEAM != b["title"] & TEAM:
+    if a["day"] != b["day"] or b["game"] or a["title"] & TEAM != b["title"] & TEAM:
         return False
     if not (a["at"] == b["at"] or a["at"] is None or b["at"] is None):
         return False
@@ -1683,9 +1688,11 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             if old["status"] == "pending" and old.get("review_reason") is None and old.get("found", True):
                 g["status"] = "approved"
         else:
-            # The copy kept (smooth-mornings 08): official, then the place's own host's, then a timed one,
-            # then one with a place; the rest are its Mentions, and a timed one gives it its time.
-            primary = min(g["items"], key=lambda e: (items[e[0]]["trust"] != "official", not own_host(e[1]["facts"]),
+            # The copy kept (smooth-mornings 08): a game (a post about it is its Mention: watch-every-place 56), official,
+            # then the place's own host's, then a timed one, then one with a place; the rest are its Mentions, and a
+            # timed one gives it its time.
+            primary = min(g["items"], key=lambda e: (not e[1]["facts"]["game"], items[e[0]]["trust"] != "official",
+                                                     not own_host(e[1]["facts"]),
                                                      e[1]["facts"]["at"] is None, not e[1]["facts"]["place"]))
             # Only a time from the kept copy's own day: Nov 1's all-day copy never reads "Nov 1, 4 PM".
             timed = next((ev for _, ev in g["items"]
@@ -1716,8 +1723,16 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             row["activity_team"], row["activity_name"] = named["activity_team"], named["activity_name"]
             if old:
                 row["source_uid"] = old["source_uid"]
+                # A host's social post re-reading an Event listed from its own web page keeps that page and its
+                # price: the Sisters' Facebook copy of Advent Sacred Pause took its page's link, and signups.py, with no
+                # own page left to read, opened six full retreats again (BP app data-audit 01, EV-01).
+                if SOCIAL_LINK.search(row["source_url"]) and old.get("source_url") and not SOCIAL_LINK.search(old["source_url"]):
+                    row["source_url"] = old["source_url"]
+                    row["price"] = old.get("price") or row["price"]
                 if filled:
                     row["source_name"], row["title"] = old["source_name"], old["title"]
+                    # A post that gives a listed game its time leaves it a game (watch-every-place 56).
+                    row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
                 if old.get("shows_from") and str(old["event_date"])[:10] == row["event_date"]:
                     row["shows_from"] = str(old["shows_from"])[:10]
                 row["category"] = old.get("category") or row["category"]
@@ -1986,6 +2001,12 @@ def t_short_levels_kept_apart():
         two = [item(title=varsity, start="2026-10-23T19:00:00-05:00", source_name="Kennedy Community School", **at),
                item(title=lower, start="2026-10-23T18:00:00-05:00", source_name="Holdingford High School", **at)]
         assert len(run(two)["events"]) == 2, lower
+
+
+def t_price_kept_whole():
+    # The Event page shows a price whole, on as many lines as it needs: cut at 60, Outdoor U's lost its nonmembers' (53).
+    p = "Free for Outdoor U members and CSB+SJU students; $10 per person or $20 per family for nonmembers"
+    assert run([item(price=p)])["events"][0]["row"]["price"] == p
 
 
 def t_description_cut_at_a_word():
@@ -2587,6 +2608,34 @@ def t_back_home_is_no_move():
     assert out["place_entry_id"] == "st-john-baptist-parish", out
     gone = read({**old, "status": "rejected", "review_reason": "wrong_place"}, place="Church of St. Joseph")["events"][0]
     assert gone["status"] == "pending", "a decline its source changed still goes back to Review"
+
+
+def t_social_reread_keeps_own_page():
+    """The Sisters' Facebook event re-reads Advent Sacred Pause, listed from their own site under the same name and made-up
+    id: it keeps the site's page, which signups.py reads for "Registration is filled", and the series' price (data-audit 01)."""
+    pause = dict(title="Advent Sacred Pause", start="2026-12-09T11:00:00-06:00", end="2026-12-09T12:00:00-06:00",
+                 place="", source_name="Sisters of the Order of Saint Benedict", price="$60", interest=None)
+    own = "https://sbm.osb.org/event/advent-sacred-pause-virtual/2026-12-02/"
+    old = listed(title="Advent Sacred Pause", event_date="2026-12-09", start_time="11 AM", location="Saint Benedict's Monastery",
+                 source_name="Sisters of the Order of Saint Benedict", source_uid="page:2026-12-09T1100:advent-pause-sacred",
+                 source_url=own, price="$60 for the series", shows_from="2026-11-11", signups_closed_by="page")
+    row = run([item(**pause, source_url="https://www.facebook.com/events/1682937032819695/")], [old])["events"][0]["row"]
+    assert (row["source_uid"], row["source_url"], row["price"]) == (old["source_uid"], own, "$60 for the series"), row
+    # Its own site's re-read, and a row listed from Facebook in the first place, still write what they read.
+    moved = "https://sbm.osb.org/event/advent-sacred-pause-virtual/2026-12-09/"
+    assert run([item(**pause, source_url=moved)], [old])["events"][0]["row"]["source_url"] == moved
+    social = dict(old, source_url="https://www.facebook.com/events/1/")
+    row = run([item(**pause, source_url="https://www.facebook.com/events/2/")], [social])["events"][0]["row"]
+    assert (row["source_url"], row["price"]) == ("https://www.facebook.com/events/2/", "$60"), row
+
+
+def t_places_by_the_names_their_hosts_use():
+    """Place lines Events gave on 2026-11-28 that the registry didn't answer to, so each card had no Place (data-audit 01, EV-08)."""
+    for line, poster, entry in [("St. Joe Meat Market", "JoeTown WinterWalk Festival", "joseph-market-meat-st"),
+                                ("Art & Heritage Place", "JoeTown WinterWalk Festival", "st-benedicts-art-heritage"),
+                                ("Rolling Ridge", "Second Sunday Events at Rolling Ridge", "rolling-ridge-wedding-event-center"),
+                                ("Golden Hour Wellness", "Golden Hour Wellness", "golden-hour-tanning")]:
+        assert place_of(line, poster) == (entry, True), (line, place_of(line, poster))
 
 
 def t_misread_comes_back():
@@ -3705,6 +3754,36 @@ def t_same_event_asked_only_when_it_may_be():
                             source_name="Tech High School", source_uid="bound:2")), "a game has its own rules"
 
 
+def t_post_about_a_listed_game_is_asked():
+    """SJUJohnnies' Facebook post "SJU Football NCAA Playoff Game" sat beside the calendar's "SJU Football vs Hanover"
+    on Nov 28 as a second card (watch-every-place 56): a post after a listed game is asked; a calendar game after a
+    listed post is never folded into it."""
+    def asked(new, old):
+        return bool(run([new], [old])["ask_events"])
+    game = listed(title="SJU Football vs Hanover", event_date="2026-11-28", start_time="12 PM", location="Clemens Stadium",
+                  source_name="SJU Athletics", source_uid="sidearm:1", sport="Football", team_ids=["sju", "hanover"])
+    post = item(title="SJU Football NCAA Playoff Game", start="2026-11-28T12:00:00-06:00", end=None, place="Clemens Stadium",
+                source_name="SJUJohnnies", source_url="https://www.facebook.com/events/1/", interest="watch_sports")
+    assert asked(post, game), "a post about a listed game is asked"
+    listed_post = listed(title="SJU Football NCAA Playoff Game", event_date="2026-11-28", start_time="12 PM",
+                         location="Clemens Stadium", source_name="SJUJohnnies", source_uid="fb:1")
+    calendar = item(title="SJU Football vs Hanover", start="2026-11-28T12:00:00-06:00", end=None, place="Clemens Stadium",
+                    source_name="SJU Athletics", source_url="https://gojohnnies.com/x", interest="watch_sports")
+    assert is_game(calendar) and not asked(calendar, listed_post), "a calendar game is never folded into a post"
+    # Both new in one read, the game first (the post first is never asked: two cards, as before): the model's yes
+    # keeps the game, and the post is its Mention.
+    calendar = dict(calendar, trust="secondhand")  # so only being a game keeps it
+    r = run([calendar, post])
+    said = plan([calendar, post], [], TODAY, INTERESTS, asked_events={event_key(r["ask_events"][0][0]): event_key(r["events"][0]["row"])}) \
+        if r["ask_events"] else None
+    assert said and len(said["events"]) == 1 and said["events"][0]["row"]["title"] == "SJU Football vs Hanover", \
+        said and [e["row"]["title"] for e in said["events"]]
+    # A listed game with no time, the post's time filled in: it keeps its sport and teams.
+    timeless = dict(game, start_time=None, all_day=True)
+    said = plan([post], [timeless], TODAY, INTERESTS, asked_events={event_key(run([post], [timeless])["ask_events"][0][0]): timeless["id"]})
+    row = said["events"][0]["row"]
+    assert row["title"] == "SJU Football vs Hanover" and row["sport"] == "Football" and row["team_ids"] == ["sju", "hanover"], row
+
 def t_two_new_copies_one_read():
     """Two hosts' copies new in one read: the second is asked about the first, and the model's yes keeps one, by the
     usual order (the place's own host's)."""
@@ -3744,12 +3823,12 @@ def t_same_event_question_and_answer():
 
 
 
-TESTS = [t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_two_new_copies_one_read,
+TESTS = [t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
-         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
+         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,

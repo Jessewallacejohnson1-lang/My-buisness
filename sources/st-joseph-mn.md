@@ -1461,6 +1461,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56507, -94.318
 ## Golden Hour Tanning
 ```yaml
 id: golden-hour-tanning
+aka: ["Golden Hour Wellness"]
 status: active
 tier: watched
 category: hospitality-tourism
@@ -2137,6 +2138,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56621, -94.310
 ## Saint Joseph Meat Market
 ```yaml
 id: joseph-market-meat-st
+aka: ["St. Joe Meat Market"]
 status: active
 tier: watched
 category: shop=butcher
@@ -7361,6 +7363,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Rolling Ridge Wedding & Event Center
 ```yaml
 id: rolling-ridge-wedding-event-center
+aka: ["Rolling Ridge"]
 status: active
 tier: watched
 category: "event_or_party_service"
@@ -8888,6 +8891,7 @@ status: active
 tier: watched
 place_type: "School / college"
 address: "29482 Co Rd 121"
+at: [45.55083, -94.31489]  # Overture's point; the Census geocoder's is 156 m off (two checks, watch-every-place 53)
 phone: "+13208280019"
 added_by: agent:town-verify
 sources:
@@ -9077,6 +9081,7 @@ tier: listed
 category: "park"
 place_type: "Park / historic"
 address: "12857 Co Rd 51"
+at: [45.55721, -94.37513]  # Overture's point; the Census geocoder's is 157 m off (two checks, watch-every-place 53)
 aka: ["Kraemer Lake & Wildwood Park", "Wildwood Park Maple Sugar Shack", "Wildwood park picnic shelter and fishing pier"]
 added_by: agent:town-verify
 sources:
@@ -9106,6 +9111,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so thi
 ## St Benedicts Art & Heritage
 ```yaml
 id: st-benedicts-art-heritage
+aka: ["Art & Heritage Place"]
 status: proposed
 tier: listed
 category: "museum"
