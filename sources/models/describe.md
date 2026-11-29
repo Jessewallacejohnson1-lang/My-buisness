@@ -42,7 +42,9 @@ that link, read this morning (empty when it couldn't be read).
   The app shows the date, time, place and price beside it, each on its own line, so none of them go in
   `about`: no day, date, start time, address or cost. What it costs goes in `price`, one short line in
   the source's words ("Free", "$22, $20 seniors, $15 students", "$10 suggested donation"), "Free" only
-  when a source says so, empty when none does. An About laid out only because it names a cost needs no
+  when a source says so, empty when none does. A fee for a run of days says so ("$80 for the series"), and
+  a price for some says who as the source does ("Free for CSB+SJU students", never just "students"; BP app
+  watch-every-place 54). An About laid out only because it names a cost needs no
   research: move the cost to `price` and answer with the About without it.
 - Who it's for by age goes in `ages` when a source says it, in the source's words ("adults 21+ only",
   "ages 10 and up", "ages 6 to 14"); the app shows it like a LEGO box's "18+" (Jesse, 2026-11-08, BP app
