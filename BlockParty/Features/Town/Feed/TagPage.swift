@@ -51,7 +51,7 @@ struct TagPage: View {
         .overlay {
             if failed && shown.isEmpty {
                 ContentUnavailableView("Couldn't load", systemImage: "number",
-                                       description: Text("Check your connection and try again."))
+                                       description: Text(FeedStateCopy.retryMessage))
                     .allowsHitTesting(false)
             }
         }

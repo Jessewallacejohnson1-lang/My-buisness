@@ -115,7 +115,6 @@ struct JoinRequestsPage: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(YouModel.self) private var you: YouModel?
-    @Environment(RealLifeActions.self) private var actions
     @State private var people: [Neighbor]?
     @State private var failed = false
     @State private var failures: [String: Int] = [:]
@@ -194,7 +193,7 @@ struct JoinRequestsPage: View {
                 try await CommunityAPI(auth: AuthStore.shared).answerJoin(group.id, user: person.id, yes: yes)
                 if yes { Haptics.success() }
                 // The Group page's member count and You's dot read the Groups.
-                if let groups = await you?.refreshGroups() { actions.read(groups) }
+                await you?.refreshGroups()
             } catch {
                 Log.network("JoinRequestsPage: answer \(yes) for \(person.id) failed: \(error)")
                 people?.insert(person, at: min(at, people?.count ?? 0))

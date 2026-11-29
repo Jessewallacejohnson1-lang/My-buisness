@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -29,14 +30,7 @@ async function reset() {
     [EVENT]);
 }
 
-async function as(who, sql, params = []) {
-  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: false })}';`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const friends = async (a, b) => {
   await as(a, 'select public.send_friend_request($1)', [b]);
   await as(b, 'select public.confirm_friend_request($1)', [a]);

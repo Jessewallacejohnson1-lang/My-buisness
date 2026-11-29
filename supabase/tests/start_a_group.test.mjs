@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -21,14 +22,7 @@ for (const [who, name, anonymous] of [[SAM, 'Sam Rivera', false], [ANA, 'Ana Lee
 }
 await db.query('insert into private.friendships (a, b, requested_by) values ($1, $2, $1)', [SAM, ANA].sort());
 
-async function as(who, sql, params = [], { anonymous = false } = {}) {
-  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: anonymous })}'`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const start = (who, club, name, { kind = null, pic = null, anonymous = false } = {}) =>
   as(who, 'select public.start_group($1, $2, $3, $4) as id', [club, name, kind, pic], { anonymous });
 const seen = async (who, club) => (await as(who, 'select * from public.get_groups()')).find((g) => g.id === club);

@@ -233,7 +233,7 @@ enum EventLook {
         1.05 / (luminance(rgb) + 0.05)
     }
 
-    static func luminance(_ rgb: UInt32) -> Double {
+    nonisolated static func luminance(_ rgb: UInt32) -> Double {
         func channel(_ c: UInt32) -> Double {
             let v = Double(c & 0xFF) / 255
             return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
@@ -291,7 +291,7 @@ enum EventLook {
     }
 
     /// Hue (0 to 1), lightness and saturation, as Python's colorsys gives them (the mock's rule).
-    static func hls(_ r: Double, _ g: Double, _ b: Double) -> (Double, Double, Double) {
+    nonisolated static func hls(_ r: Double, _ g: Double, _ b: Double) -> (Double, Double, Double) {
         let high = max(r, g, b), low = min(r, g, b), l = (high + low) / 2, d = high - low
         guard d > 0 else { return (0, l, 0) }
         let s = l > 0.5 ? d / (2 - high - low) : d / (high + low)

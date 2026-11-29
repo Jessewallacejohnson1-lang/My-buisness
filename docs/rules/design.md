@@ -103,9 +103,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
 **Raw colour is centralized by role, not banned outright.** `[prose]` Beyond
 `BlockPartyColor`: `BasemapPalette.swift` (sage parks, blue water). Logo fallback art and the garbage-truck illustration
 are content-specific exceptions. **Do not make the basemap grayscale** — that experiment
-failed because the river and parks disappeared into the land. `SpotCategory.tint`,
-`PlaceFamily.tint` and `EventCategory.tint` all resolve to `Hue.ink`: category is carried by
-the glyph, while live/active/selected state may use `Hue.accent`.
+failed because the river and parks disappeared into the land. Category is carried by
+the glyph, not colour, while live/active/selected state may use `Hue.accent`.
 
 ## Strategy playbook — `docs/playbook.md`
 
@@ -139,7 +138,7 @@ and `DECISIONS.md` win wherever they disagree.
     skeleton for one frame.
 - **`ProgressView` has exactly one legitimate use: an action already tapped, in flight,
   inside the control that started it.** `[test]` The onboarding Next bar (Log in, mid-request),
-  `EditProfileView`, `InlineAction` and New post are the entire allowlist in `LoadingGuardTests` — there is no content shape
+  `EditProfileView` and New post are the entire allowlist in `LoadingGuardTests` — there is no content shape
   to stand in for there. (`AddFormView` was a fourth until 2026-09-24, when posting was
   paused and the compose screens were deleted.) Content — a screen, a list, a card, a feed
   section, an image well — never gets a spinner.
