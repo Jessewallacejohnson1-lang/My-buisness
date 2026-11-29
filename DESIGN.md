@@ -96,8 +96,7 @@ opacity to secondary text over a filled surface.
 
 **Emphasis is weight, never colour.** Where a state used to be carried by hue it is now
 carried by value, weight, shape, or filled-vs-outlined — e.g. calendar days with
-happenings are `ink` and empty days `inkSecondary`; `InlineAction` success is filled ink
-and error is outlined; live map pins carry a static ring.
+happenings are `ink` and empty days `inkSecondary`; live map pins carry a static ring.
 
 **Allowed raw hexes** — only two files: `BlockPartyColor.swift` itself, and
 `Features/Map/BasemapPalette.swift`, whose cartography ramp is **deliberately
