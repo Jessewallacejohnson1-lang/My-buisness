@@ -610,33 +610,22 @@ def repeat_questions(run):
     for save (BP app smooth-mornings 16). The items as save reads them (write), after the titles step."""
     out, db = run.folder, run.db
     items = save_items(out)
-    asks, event_asks = [], []
+    result = {"ask": [], "ask_events": []}
     if items:
         result = write_judged.plan(items, write_judged.listed_in_db(db), run.today, write_judged.interest_ids(), TOWNS[run.town],
                                    recent_news=write_judged.news_in_db(db=db),
                                    history=told_before(items, run.today, db))
-        asks, event_asks = result["ask"], result["ask_events"]
-    folder, size = out / "repeats", write_judged.REPEAT_BATCH
+    batches, (news, events) = write_judged.questions(result, items, run.today, listed_abouts(result["ask_events"], db))
+    folder = out / "repeats"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    for b in range(0, len(asks), size):  # numbered through, so the helpers' lines share one file
-        (folder / f"batch-{b // size + 1}.txt").write_text(write_judged.repeat_questions(asks[b:b + size], run.today, b + 1))
-    first, abouts = -(-len(asks) // size) + 1, listed_abouts(event_asks, db)
-    for b in range(0, len(event_asks), size):  # the Events' own numbers, in the batches after the News's
-        (folder / f"batch-{first + b // size}.txt").write_text(
-            write_judged.event_questions(event_asks[b:b + size], run.today, abouts, b + 1))
-    # Beside its title's key, its page's where the page gave one News: a title shortened after this keeps its answer.
-    per_page = collections.Counter(write_judged.page_key(it) for it in items if isinstance(it, dict) and it.get("kind") == "news"
-                                   and isinstance(it.get("source_name"), str))
-    keys = [[write_judged.repeat_key(n)] + [k for k in [write_judged.page_key(n)] if k and per_page[k] == 1] for n, _ in asks]
-    (out / "repeats-asked.json").write_text(json.dumps([[k, c] for k, (_, c) in zip(keys, asks)], default=str))
-    (out / "events-asked.json").write_text(json.dumps(
-        [[write_judged.event_key(row), [[c.get("id") or write_judged.event_key(c), c["title"]] for c in cands]]
-         for row, cands in event_asks]))
+    for i, text in enumerate(batches, 1):
+        (folder / f"batch-{i}.txt").write_text(text)
+    (out / "repeats-asked.json").write_text(json.dumps(news, default=str))
+    (out / "events-asked.json").write_text(json.dumps(events))
     (out / "repeats.jsonl").unlink(missing_ok=True)  # an answer is only ever to these questions
-    batches = -(-len(asks) // size) + -(-len(event_asks) // size)
-    print(f"[morning] {len(asks)} News for the repeat check, {len(event_asks)} new Events for the same-event check"
-          + (f" in {batches} batches ({folder})" if batches else ""))
+    print(f"[morning] {len(news)} News for the repeat check, {len(events)} new Events for the same-event check"
+          + (f" in {len(batches)} batches ({folder})" if batches else ""))
 
 
 def save_items(out):
@@ -718,8 +707,8 @@ def repeat_answers(out):
     path = out / "repeats.jsonl"
     if not path.exists():
         return {}, len(asked), 0
-    got = write_judged.same_story(path.read_text(), [({}, cands) for _, cands in asked])
-    return {key: got[i] for i, (keys, _) in enumerate(asked, 1) if i in got for key in keys}, len(asked), len(got)
+    got, answered = write_judged.news_answers(asked, path.read_text())
+    return got, len(asked), answered
 
 
 def event_answers(out):
@@ -732,9 +721,7 @@ def event_answers(out):
     path = out / "repeats.jsonl"
     if not path.exists():
         return {}, len(asked)
-    got = write_judged.same_event_answers(path.read_text(), [({}, [{"title": t} for _, t in cands]) for _, cands in asked])
-    return {key: (cands[got[i]][0] if got[i] is not None else None)
-            for i, (key, cands) in enumerate(asked, 1) if i in got}, len(asked)
+    return write_judged.event_answers(asked, path.read_text()), len(asked)
 
 
 def short_titles(out):
