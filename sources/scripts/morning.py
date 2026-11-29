@@ -1354,6 +1354,11 @@ def finish(run, dry_run):
         if got and got[0].startswith("[morning] run again"):
             return print(got[0])
         lines += got
+    try:
+        lines += email_lines(db, today)
+    except Exception as e:  # the line is a check on the email, never a reason to lose the report
+        lines.append(failed("8 AM email check", e))
+    lines.append(run_length(run.folder))
     # Ready's line last: what the job set up, so a chat asking about its tools reads the row (agent-guardrails 20).
     report = "\n".join(lines + social_lines() + [spend_line(), credits_line(), ready.kept(run.folder.parent)])
     if not dry_run:
@@ -1436,6 +1441,25 @@ def social_lines():
     except Exception as e:  # no network, no key: a line, never a lost report
         missed = [f"couldn't read its mark ({' '.join(str(e).split())[:120]})"]
     return [f"[morning] social check failed: {m}" for m in missed]
+
+
+def email_lines(db, today):
+    """Yesterday's or this morning's 8 AM emails (morning-check, waitlist-email) that failed to send, one line each. The
+    bad-morning email can't say its own sender is dead, so the next report does (BP app data-audit 07, OPS-05)."""
+    since = datetime(today.year, today.month, today.day, tzinfo=LOCAL) - timedelta(days=1)
+    rows = db.rest("POST", "rpc/email_runs_failed", {"p_since": since.isoformat()}) or []
+    return [f"- 8 AM email failed: {r if isinstance(r, str) else next(iter(r.values()))}" for r in rows]
+
+
+def run_length(folder, now=None):
+    """When this morning's run began and the report was written, Chicago time (BP app data-audit 07, OPS-03): the
+    8 AM email says the run didn't finish when no report is in by 8:00."""
+    try:
+        began = json.loads((folder / "prepare-part.json").read_text())["started"]
+    except Exception:
+        return "- Ran: start not known"
+    began, end = (datetime.fromtimestamp(t, LOCAL) for t in (began, now or time.time()))
+    return f"- Ran: {began:%-I:%M} to {end:%-I:%M %p}, {round((end - began).total_seconds() / 60)} minutes"
 
 
 def spend_line():
@@ -3187,6 +3211,8 @@ def whole_morning():
          Supabase, load, start_reader, fetch_watched, find_root, own_page, write_judged.interest_ids, firecrawl_credits,
          social.blocked) = saved
     report = finished[-1].splitlines()
+    ran = [ln for ln in report if ln.startswith("- Ran: ")]  # the real clock: its shape is checked, the rest compared
+    report = [ln for ln in report if not ln.startswith("- Ran: ")]
     return [
         (readied.startswith("[ready] ready on Python ") and "pillow, numpy" in readied,
          f"Ready says ready, on which Python, with the libraries it found: {readied}"),
@@ -3217,6 +3243,14 @@ def whole_morning():
         (finished == ["[morning] run again: 3 of 4 Abouts saved\n", third] and sorted(collections.Counter(Db.writes).values()) == [1] * 9
          and [k for k, _ in Db.writes].count("tag") == 4 and [k for k, _ in Db.writes].count("describe") == 4,
          f"finish run again writes only what the timeouts left, and once more nothing: {finished[:1]} {Db.writes}"),
+        (email_lines(FakeDb(answers={"rpc/email_runs_failed": ["morning-check failed at Nov 2 8:00 AM: ERROR: 401"]}),
+                     date(2026, 11, 3)) == ["- 8 AM email failed: morning-check failed at Nov 2 8:00 AM: ERROR: 401"]
+         and email_lines(FakeDb(answers={"rpc/email_runs_failed": [{"email_runs_failed": "waitlist-email failed"}]}),
+                         date(2026, 11, 3)) == ["- 8 AM email failed: waitlist-email failed"]
+         and email_lines(FakeDb(), date(2026, 11, 3)) == [],
+         "an 8 AM email that failed to send is a line in the next report, and none is no line (data-audit 07)"),
+        (len(ran) == 1 and re.fullmatch(r"- Ran: \d+:\d\d to \d+:\d\d [AP]M, \d+ minutes", ran[0]),
+         f"the report says when the run began and ended (data-audit 07): {ran}"),
         (report == ["Morning watch, 2026-11-03",
                     "- Pages: 5 fetched, 4 changed, 4 read by the cheap model",
                     "- Events: 4 new, 0 already listed",
@@ -3285,8 +3319,8 @@ def main(argv=None):
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
-    # Each Firecrawl page once a morning, the readers it starts included (run.firecrawl; BP app data-audit 07)
-    os.environ.setdefault("FIRECRAWL_CACHE", str(run.folder.parent / f"firecrawl-{today}"))
+    # Each page read once a morning, the readers it starts included (run.read_page, run.firecrawl; BP app data-audit 07)
+    os.environ.setdefault("PAGE_CACHE", str(run.folder.parent / f"pages-{today}"))
     if args.step == "prepare":
         prepare(run)
     elif args.step == "titles":

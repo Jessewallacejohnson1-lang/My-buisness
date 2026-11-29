@@ -411,10 +411,9 @@ def held_back(url, now=None):
 def firecrawl(url, fmt="markdown"):
     """One Firecrawl scrape, through FIRECRAWL_API_KEY (the cloud routine) or Composio (the Mac).
     Link query strings are cut: GoDaddy's banner link carries a fresh timestamp on every read.
-    With FIRECRAWL_CACHE (the morning job's folder for the day) a page read once is not paid for again
+    With PAGE_CACHE (the morning job's folder for the day) a page read once is not paid for again
     that morning: the watch and the feed reader both read each Bound feed (BP app data-audit 07)."""
-    cache = os.environ.get("FIRECRAWL_CACHE")
-    kept = cache and Path(cache) / f"{hashlib.md5(f'{fmt} {url}'.encode()).hexdigest()}.txt"
+    kept = _kept(f"firecrawl {fmt} {url}", "txt")
     if kept and kept.exists():
         return kept.read_text(encoding="utf-8")
     text = _scrape(url, fmt)
@@ -466,11 +465,29 @@ def firecrawl_credits():
     return d.get("data", d)
 
 
+def _kept(key, ext):
+    """Where this morning keeps a read (PAGE_CACHE, set by morning.py), or None outside the morning job."""
+    cache = os.environ.get("PAGE_CACHE")
+    return cache and Path(cache) / f"{hashlib.md5(key.encode()).hexdigest()}.{ext}"
+
+
 def read_page(url, kind, get=None, scrape=None):
     """One page as (http status, text, via), via "fetch" or "firecrawl". Our fetch first; Firecrawl
     when it is refused (robots.txt included) or reads under JS_TEXT characters. Raises when the page
     is gone, is social, or neither can read it. `get` and `scrape` stand in for fetch and firecrawl
-    in the self-test."""
+    in the self-test. In the morning job each page is read once: the feed readers and the time-slots step
+    take the watch's copy (PAGE_CACHE; BP app data-audit 07, OPS-01 and OPS-04)."""
+    kept = None if get else _kept(f"page {url}", "json")  # a self-test's stand-in fetch is never kept
+    if kept and kept.exists():
+        return tuple(json.loads(kept.read_text(encoding="utf-8")))
+    got = _read_page(url, kind, get, scrape)
+    if kept:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps(got), encoding="utf-8")
+    return got
+
+
+def _read_page(url, kind, get, scrape):
     get, scrape = get or fetch, scrape or firecrawl
     try:
         status, raw = get(url)
@@ -506,7 +523,7 @@ def firecrawl_once():
     try:
         with tempfile.TemporaryDirectory() as d:
             urllib.request.urlopen, _firecrawl_used = answer, 0
-            os.environ.update(FIRECRAWL_API_KEY="k", FIRECRAWL_CACHE=d)
+            os.environ.update(FIRECRAWL_API_KEY="k", PAGE_CACHE=d)
             end = datetime.now(timezone.utc).replace(microsecond=0)
             _credits = (500, end)  # plenty
             twice = [firecrawl(bound, "rawHtml"), firecrawl(bound, "rawHtml")]
@@ -523,6 +540,33 @@ def firecrawl_once():
         urllib.request.urlopen, _credits, _firecrawl_used = saved[:3]
         os.environ.clear()
         os.environ.update(saved[3])
+
+
+def page_read_once():
+    """In the morning job a page the watch read is the feed readers' and the time-slots step's copy: one fetch."""
+    import tempfile
+    global fetch
+    asked, was, saved = [], fetch, dict(os.environ)
+    fetch = lambda url: asked.append(url) or (200, "<p>" + "Craft Fair Nov. 12, 4-8 PM. " * 20 + "</p>")
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["PAGE_CACHE"] = d
+            first, again = read_page("https://hall.example/", "website"), read_page("https://hall.example/", "website")
+            return asked == ["https://hall.example/"] and first == again and first[2] == "fetch"
+    finally:
+        fetch = was
+        os.environ.clear()
+        os.environ.update(saved)
+
+
+def retires_gone_pages():
+    """A sources row whose page left the registry is retired; the registry's own rows are left alone."""
+    from morning_run import FakeDb
+    db = FakeDb(answers={"sources?select=entry_id,url&status=neq.retired": [
+        {"entry_id": "joetown", "url": "https://www.joetown.org/event-calendar"},
+        {"entry_id": "joetown", "url": "https://www.joetown.org/events"}]})
+    n = db.retire_missing({("joetown", "https://www.joetown.org/event-calendar")})
+    return n == 1 and db.rows == {"joetown|https://www.joetown.org/events": {"status": "retired"}}
 
 
 def selftest():
@@ -575,6 +619,8 @@ def selftest():
         (failing(1, None, False, counted=False) == (1, None) and failing(3, "2026-10-20", False, counted=False) == (3, None),
          "a read not counted changes nothing"),
         (failing(3, "2026-10-20", False) == (3, "still"), "a set-aside page that fails again stays set aside"),
+        (page_read_once(), "a page read once in the morning is not fetched again by a later step"),
+        (retires_gone_pages(), "a page that left the registry is retired by the sync, the others left as they are"),
         (firecrawl_once(), "a page read twice in a morning is one Firecrawl credit, and the Bound feeds keep the last ones"),
     ]
     failed = [why for ok, why in checks if not ok]
@@ -712,6 +758,16 @@ class Supabase(Db):
         self.rest("POST", "sources?on_conflict=entry_id,url", rows,
                   prefer="resolution=merge-duplicates,return=minimal")
 
+    def retire_missing(self, keep):
+        """Each row whose page has left the registry (`keep`: every registry page's (entry_id, url)) is retired: the
+        sync only adds and updates, so 34 old pages read as active, and the time-slots step still fetched them (BP app
+        data-audit 07, OPS-07). Returns how many."""
+        rows = self.rest("GET", "sources?select=entry_id,url&status=neq.retired") or []
+        gone = [r for r in rows if (r["entry_id"], r["url"]) not in keep]
+        for r in gone:
+            self.record(r["entry_id"], r["url"], {"status": "retired"})
+        return len(gone)
+
     def state(self):
         """Yesterday's fingerprints, which pages were ever checked (a cleared fingerprint
         forces a read; a page never checked is new and only gets its starting copy), and each
@@ -840,8 +896,9 @@ def fetch_watched(entries, db, picked=None, workers=6, done=(), stop=None, run_d
                                               if k not in ("url", "kind", "method", "trust")}}}
                 for e in entries for s in e["sources"] if not is_todo(s["url"])]
         db.upsert_registry(rows)
+        retired = db.retire_missing({(r["entry_id"], r["url"]) for r in rows})
         prev, seen, failing = db.state()
-        print(f"synced {len(rows)} source rows")
+        print(f"synced {len(rows)} source rows" + (f", {retired} no longer in the registry retired" if retired else ""))
     else:
         prev = json.loads(local_state_path.read_text()) if local_state_path.exists() else {}
         seen, failing = set(prev), {}

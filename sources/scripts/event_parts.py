@@ -231,7 +231,7 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES):
     stop, late = monotonic() + minutes * 60, set()
     mentioned = mentions_of(db, [e["id"] for e in events])
     hosts = ",".join(sorted({e["place_entry_id"] for e in events if e.get("place_entry_id")})) or "none"
-    hosted = db.rest("GET", f"sources?select=entry_id,url&entry_id=in.({hosts})&status=eq.active") or []
+    hosted = db.rest("GET", f"sources?select=entry_id,url&entry_id=in.({hosts})&status=eq.active&method=eq.fetch") or []
     fetched, out = {}, {}
     for e in events:
         mine = [m for m in mentioned if m["event_id"] == e["id"]]
