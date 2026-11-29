@@ -4992,3 +4992,19 @@ test('the admin Score line on News shows importance, must-know and its score (fe
   assert.ok(s.total > 0 && s.spot === 1, JSON.stringify(s));
   await db.exec('reset role; reset request.jwt.claims');
 });
+
+test("a place's better story leads its others, whatever came first, and a must-know reaches everyone (feed-learns 05)", async () => {
+  await reset();
+  await eightShows();
+  await news('Road closed for weeks', '2026-10-08 12:00', { source_name: CITY, category: 'road' });
+  await news('Leaf pickup', '2026-10-08 17:00', { source_name: CITY, category: 'announcement' });
+  await rateNews('Road closed for weeks', 5);
+  await rateNews('Leaf pickup', 2);
+  await db.exec('set role anon');
+  const t = await newsTitles('2026-10-08 18:00');
+  assert.ok(t.indexOf('Road closed for weeks') < t.indexOf('Leaf pickup') || !t.includes('Leaf pickup'), `${t}`);
+  await news('Water main break', '2026-10-08 17:30', { source_name: 'Church of Saint Joseph', category: 'announcement' });
+  await rateNews('Water main break', 1, true);
+  await db.exec('set role anon');
+  assert.equal((await newsTitles('2026-10-08 18:00'))[0], 'Water main break', 'a must-know is never held back as level 1');
+});

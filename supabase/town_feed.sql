@@ -683,7 +683,7 @@ as $$
       and (me.adult or not private.adults_only(b.place_entry_id, null, b.title || ' ' || coalesce(b.blurb, '')))
       -- Routine business (importance 1, feed-learns 05; Jesse, 2026-11-22) reaches only those who follow its place or page,
       -- as a level 1 Event does.
-      and (coalesce(b.importance, 3) <> 1
+      and (coalesce(b.importance, 3) <> 1 or b.must_know
            or exists (select 1 from my_places pl where pl.entry_id = b.place_entry_id)
            or exists (select 1 from my_pages pg where pg.source = lower(b.source_name)))
   ),
@@ -711,23 +711,24 @@ as $$
   ),
   news_scored as (
     -- News on the Events' scale (feed-learns 05; Jesse, 2026-11-29): a post's recipe by age, 1 plus your interest, its
-    -- importance and what your taps taught (no lower than × 0.8), the whole halving every 24 hours. A place's second story
-    -- counts half, as a host's second Event does. One you've seen is out of the feed, a must-know aside: it stays its
-    -- 24 hours unless you hide it.
-    select n.*,
-           (1 + (w->>'interest')::float8 * case when n.matched is not null then 1 else 0 end
-              + (w->>'importance')::float8 * (coalesce(n.importance, 3) - 1)
-              + (w->>'learned')::float8 * coalesce(ln.up, 0))
-             * (1 - (1 - (w->>'learnedFloor')::float8) * coalesce(ln.down, 0))
-             * power(0.5, greatest(extract(epoch from p_now - n.published_at), 0) / 3600 / (w->>'newHalf')::float8)
-             * power((w->>'repeatHost')::float8, n.of_place - 1) as score,
-           case when n.matched is null and ln.up > 0 then ln.name end as learned_name
-    from (select n.*, row_number() over (partition by n.source_name order by n.published_at desc, n.id) as of_place
-          from news n
-          where n.must_know
-             or not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n
+    -- importance and what your taps taught (no lower than × 0.8), the whole halving every 24 hours. A place's stories are
+    -- placed best first, each further one counting half, as a host's Events are; a must-know is none of them. One you've
+    -- seen is out of the feed, a must-know aside: it stays its 24 hours unless you hide it.
+    select n.*, n.raw * power((w->>'repeatHost')::float8, n.of_place - 1) as score
+    from (select n.*, row_number() over (partition by n.must_know, n.source_name order by n.raw desc, n.published_at desc, n.id) as of_place
+          from (select n.*,
+                       (1 + (w->>'interest')::float8 * case when n.matched is not null then 1 else 0 end
+                          + (w->>'importance')::float8 * (coalesce(n.importance, 3) - 1)
+                          + (w->>'learned')::float8 * coalesce(ln.up, 0))
+                         * (1 - (1 - (w->>'learnedFloor')::float8) * coalesce(ln.down, 0))
+                         * power(0.5, greatest(extract(epoch from p_now - n.published_at), 0) / 3600 / (w->>'newHalf')::float8) as raw,
+                       case when n.matched is null and ln.up > 0 then ln.name end as learned_name
+                from news n
+                cross join weights
+                left join learned_rest ln on ln.item_id = n.id
+                where n.must_know
+                   or not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n) n
     cross join weights
-    left join learned_rest ln on ln.item_id = n.id
   ),
   posts_scored as (
     -- An Event's recipe by age instead of day (town-feed 29): 1, plus following for your own post or one from

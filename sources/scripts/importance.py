@@ -42,6 +42,7 @@ BATCH = 40
 SAVE = 100  # Events to a save: their ids are in its address
 LEVELS = (1, 2, 3, 4, 5)
 WEEKLY_MOST, CITY_LEAST = 3, 2
+MUST_KNOW_LEAST = 4
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
 NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
 NEWS_KINDS = ("business", "announcement", "campus", "school", "road")  # as the Town feed shows (supabase/town_feed.sql)
@@ -192,10 +193,15 @@ def news_answers_in(text):
 
 
 def decide_news(news, first, second):
-    """{News id: (level, must-know)}: the lower level, and must-know only when both helpers say so. One either left out
-    waits."""
-    return {n["id"]: (min(first[n["id"]][0], second[n["id"]][0]), first[n["id"]][1] and second[n["id"]][1])
-            for n in news if n["id"] in first and n["id"] in second}
+    """{News id: (level, must-know)}: the lower level, and must-know only when both helpers say so, then a 4 at least (the
+    brief's rule 3: a level 1 would reach only followers). One either left out waits."""
+    out = {}
+    for n in news:
+        if n["id"] in first and n["id"] in second:
+            must = first[n["id"]][1] and second[n["id"]][1]
+            level = min(first[n["id"]][0], second[n["id"]][0])
+            out[n["id"]] = (max(level, MUST_KNOW_LEAST) if must else level, must)
+    return out
 
 
 def held(level, event, meeting=True):
@@ -396,10 +402,10 @@ def selftest():
            and len(db.writes("club_events")) == 2, f"a finish run again neither writes nor counts twice: {lines}")
 
     # News (feed-learns 05): the lower level wins, must-know needs both helpers, one left out waits.
-    news = [{"id": i, "title": i} for i in ("snow", "deal", "late", "one")]
-    first = {"snow": (4, True), "deal": (3, False), "one": (3, True)}
-    second = {"snow": (5, True), "deal": (2, False), "late": (3, False), "one": (3, False)}
-    ok(decide_news(news, first, second) == {"snow": (4, True), "deal": (2, False), "one": (3, False)},
+    news = [{"id": i, "title": i} for i in ("snow", "deal", "late", "one", "low")]
+    first = {"snow": (4, True), "deal": (3, False), "one": (3, True), "low": (1, True)}
+    second = {"snow": (5, True), "deal": (2, False), "late": (3, False), "one": (3, False), "low": (5, True)}
+    ok(decide_news(news, first, second) == {"snow": (4, True), "deal": (2, False), "one": (3, False), "low": (4, True)},
        f"News: the lower level, must-know only from both: {decide_news(news, first, second)}")
     ok(news_answers_in('{"id": "a", "importance": 4, "must_know": true}\n{"id": "b", "importance": 4}\n'
                        '{"id": "c", "importance": 4, "must_know": "yes"}\n{"id": "d", "importance": 0, "must_know": false}') == {"a": (4, True)},
