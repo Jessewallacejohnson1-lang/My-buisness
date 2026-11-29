@@ -1429,12 +1429,13 @@ EVENT_ASK_MOST = 5
 
 def worth_a_look(a, b):
     """Two Events' facts that may be one event, for the model: the same day and start (or no time on one), the same team
-    words, neither a game, and titles alike (one's words inside the other's, or two thirds of the shorter's, read
+    words, the new one no game (a post about a listed game is asked, and its yes makes it a Mention; a calendar game is
+    never folded into a post: watch-every-place 56), and titles alike (one's words inside the other's, or two thirds of the shorter's, read
     whole and with each other's host's name out); one title the other's host ("Great River Chorale" on the WinterWalk's
     page is the chorale's own concert); one host's two at one start; or a word in common where they can be one place (the
     same registry place, none on one, or hosts sharing a name: CSB + SJU Music and CSB SJU Campus Events). The morning
     report's "Possible doubles", watch-every-place 42's take-outs."""
-    if a["day"] != b["day"] or a["game"] or b["game"] or a["title"] & TEAM != b["title"] & TEAM:
+    if a["day"] != b["day"] or b["game"] or a["title"] & TEAM != b["title"] & TEAM:
         return False
     if not (a["at"] == b["at"] or a["at"] is None or b["at"] is None):
         return False
@@ -3705,6 +3706,23 @@ def t_same_event_asked_only_when_it_may_be():
                             source_name="Tech High School", source_uid="bound:2")), "a game has its own rules"
 
 
+def t_post_about_a_listed_game_is_asked():
+    """SJUJohnnies' Facebook post "SJU Football NCAA Playoff Game" sat beside the calendar's "SJU Football vs Hanover"
+    on Nov 28 as a second card (watch-every-place 56): a post after a listed game is asked; a calendar game after a
+    listed post is never folded into it."""
+    def asked(new, old):
+        return bool(run([new], [old])["ask_events"])
+    game = listed(title="SJU Football vs Hanover", event_date="2026-11-28", start_time="12 PM", location="Clemens Stadium",
+                  source_name="SJU Athletics", source_uid="sidearm:1", sport="Football", team_ids=["sju", "hanover"])
+    post = item(title="SJU Football NCAA Playoff Game", start="2026-11-28T12:00:00-06:00", end=None, place="Clemens Stadium",
+                source_name="SJUJohnnies", source_url="https://www.facebook.com/events/1/", interest="watch_sports")
+    assert asked(post, game), "a post about a listed game is asked"
+    listed_post = listed(title="SJU Football NCAA Playoff Game", event_date="2026-11-28", start_time="12 PM",
+                         location="Clemens Stadium", source_name="SJUJohnnies", source_uid="fb:1")
+    calendar = item(title="SJU Football vs Hanover", start="2026-11-28T12:00:00-06:00", end=None, place="Clemens Stadium",
+                    source_name="SJU Athletics", source_url="https://gojohnnies.com/x", interest="watch_sports")
+    assert is_game(calendar) and not asked(calendar, listed_post), "a calendar game is never folded into a post"
+
 def t_two_new_copies_one_read():
     """Two hosts' copies new in one read: the second is asked about the first, and the model's yes keeps one, by the
     usual order (the place's own host's)."""
@@ -3744,7 +3762,7 @@ def t_same_event_question_and_answer():
 
 
 
-TESTS = [t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_two_new_copies_one_read,
+TESTS = [t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
