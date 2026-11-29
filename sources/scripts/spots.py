@@ -267,6 +267,12 @@ def selftest():
     venues, ats = spots_index(real)
     checks.append((spot_for("The La", "la-playette", venues, ats, registry.names_index(real)) == ats.get("la-playette"),
                    "the registry's \"The La\" is La Playette"))
+    # A Place with an address had no `at`, so its Events had no spot (watch-every-place 53).
+    names, home = registry.names_index(real), registry.home_of(real, TOWNS[DEFAULT])
+    hand = hand_spots(registry.find_root(Path(__file__).parent))
+    lines = [("Meyer Farm Project", "meyer-farm-project"), ("Lions Building, Millstream Park", "st-joseph-lions-club")]
+    none = [ln for ln, e in lines if spot_for(ln, e, venues, ats, names, hand, home) in (None, NOWHERE)]
+    checks.append((not none, f"these Places' Events have a map spot: {none}"))
     for ok, why in checks:
         if not ok:
             failed += 1

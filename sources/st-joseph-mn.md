@@ -8888,6 +8888,7 @@ status: active
 tier: watched
 place_type: "School / college"
 address: "29482 Co Rd 121"
+at: [45.55083, -94.31489]  # Overture's point; the Census geocoder's is 156 m off (two checks, watch-every-place 53)
 phone: "+13208280019"
 added_by: agent:town-verify
 sources:
@@ -9077,6 +9078,7 @@ tier: listed
 category: "park"
 place_type: "Park / historic"
 address: "12857 Co Rd 51"
+at: [45.55721, -94.37513]  # Overture's point; the Census geocoder's is 157 m off (two checks, watch-every-place 53)
 aka: ["Kraemer Lake & Wildwood Park", "Wildwood Park Maple Sugar Shack", "Wildwood park picnic shelter and fishing pier"]
 added_by: agent:town-verify
 sources:

@@ -498,6 +498,7 @@ HEADLINE_WIDTHS = dict(zip(
      14.55, 13.24, 4.71, 6.69, 13.57, 4.88, 21.43, 13.41, 14.42, 14.74, 14.59, 11.76, 13.09, 10.09, 13.76, 15.41, 21.57,
      15.09, 15.26, 13.41, 6.35, 4.94, 6.35, 11.1, 10.57, 19, 4.88, 10.22, 10.22)))
 NEWS_TITLE_MAX = 30  # what the morning job's model shortens a News title to: every one since July at 30 or fewer fits
+PRICE_MAX = 100  # a price shows whole on the Event page, on as many lines as it needs (watch-every-place 53)
 
 
 def caps(text):
@@ -988,7 +989,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     row = {"status": None, "title": title, "event_date": day.isoformat(),
            "start_time": at and clock(at), "end_at": end and end.isoformat(), "all_day": at is None,
            "location": "Online" if online else place_line(place, it.get("town") or home, home),
-           "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), 60) or None,
+           "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
            "ages": ages_of(it.get("ages")),
            "gender": gender_of(it.get("gender")),
            "source_name": it["source_name"].strip(), "source_url": it["source_url"].strip(),
@@ -1986,6 +1987,12 @@ def t_short_levels_kept_apart():
         two = [item(title=varsity, start="2026-10-23T19:00:00-05:00", source_name="Kennedy Community School", **at),
                item(title=lower, start="2026-10-23T18:00:00-05:00", source_name="Holdingford High School", **at)]
         assert len(run(two)["events"]) == 2, lower
+
+
+def t_price_kept_whole():
+    # The Event page shows a price whole, on as many lines as it needs: cut at 60, Outdoor U's lost its nonmembers' (53).
+    p = "Free for Outdoor U members and CSB+SJU students; $10 per person or $20 per family for nonmembers"
+    assert run([item(price=p)])["events"][0]["row"]["price"] == p
 
 
 def t_description_cut_at_a_word():
@@ -3744,7 +3751,7 @@ def t_same_event_question_and_answer():
 
 
 
-TESTS = [t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_two_new_copies_one_read,
+TESTS = [t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,

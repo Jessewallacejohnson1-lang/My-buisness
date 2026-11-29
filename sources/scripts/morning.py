@@ -120,7 +120,7 @@ DESCRIBE_MAX = 30  # Events a morning; the rest wait for tomorrow
 DESCRIBE_BATCH = 10
 PAGE_MAX = 3000    # characters of an Event's own page its helper reads
 ABOUT_MAX = 1000   # as write_judged.clip
-PRICE_MAX = 60     # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
+PRICE_MAX = write_judged.PRICE_MAX  # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
 # An About naming a cost: its helper moves the cost to `price` (inside-cards 14), so the judge's blurbs come clean too.
 COST = re.compile(r"\$\s?\d|\bfree\b", re.I)
 LIST_MAX = 40  # new Events listed one by one; the rest as a count per source (a first read can add hundreds)
