@@ -1351,7 +1351,7 @@ def finish(run, dry_run):
                        ("map spots", lambda: map_spots(run, dry_run)),
                        ("places", lambda: place_lines(db)),
                        ("busy places", lambda: busy_lines(db, load(find_root(SCRIPTS))[0], today)),
-                       ("Apple Maps", lambda: apple_maps.check(db, not dry_run, today)),
+                       ("Apple Maps", lambda: apple_lines(run, dry_run)),
                        ("Sunday steps", lambda: sunday_lines(run, dry_run))):
         waited = run.part("apple-waited-dry-run.json" if dry_run else "apple-waited.json")
         if what == "Apple Maps" and late(run.stop) and not waited.saved:  # the maps took this part's time, once
@@ -1392,6 +1392,15 @@ def map_spots(run, dry_run):
         lines = [f"[morning] map spots failed: {' '.join(str(e).split())[:300]}"]
     done.save(lines)
     return lines
+
+
+def apple_lines(run, dry_run):
+    """The Apple Maps check's lines, kept like map_spots': a finish run again reads only open places, so a place the
+    first finish hid would lose its Hidden line (Nov 25 to 28; BP app smooth-mornings 20)."""
+    done = run.part(f"apple-maps{'-dry-run' if dry_run else ''}.json")
+    if done.saved is None:
+        done.save(apple_maps.check(run.db, not dry_run, run.today))
+    return done.saved
 
 
 def sunday_lines(run, dry_run):
@@ -1559,6 +1568,30 @@ def map_spots_without_maps():
         return [(ok, f"filled once with no maps, the lines kept for a run again: {first} {again} {fills}")]
     finally:
         spots.fill, find_spots.read = real
+
+
+def apple_hide_told_again():
+    """A finish run again keeps the first finish's Hidden line, though the hidden place is no longer read."""
+    import tempfile
+
+    class Db:
+        rows = [{"id": "1", "entry_id": "bello", "name": "Bello Cucina", "apple_place_id": "A"}]
+
+        def rest(self, method, path, body=None, prefer=None):
+            if method == "PATCH" and path.startswith("places"):
+                self.rows = []  # closed_at set: the next read of open places leaves it out
+            return list(self.rows) if method == "GET" and path.startswith("places?select=id") else []
+    real = apple_maps.read
+    try:
+        apple_maps.read = lambda apple_id, get: "closed"
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Db()
+            first = apple_lines(Run(Path(tmp), date(2026, 11, 28), db), False)
+            again = apple_lines(Run(Path(tmp), date(2026, 11, 28), db), False)
+    finally:
+        apple_maps.read = real
+    return [(any("Hidden: Bello Cucina" in ln for ln in again) and again == first and db.rows == [],
+             f"a finish run again keeps the Hidden line: {first} {again}")]
 
 
 def selftest():
@@ -2048,7 +2081,7 @@ def selftest():
                    "written: a write that fails stops with one line naming what refused it and leaves it, so "
                    "prepare finds the same pages again; once written, it is saved even if the summary then breaks"))
     checks += in_parts()
-    checks += map_spots_without_maps() + sundays_only()
+    checks += map_spots_without_maps() + sundays_only() + apple_hide_told_again()
     checks += steps_alone()
     checks += set_aside_across_days()
     checks += one_town()

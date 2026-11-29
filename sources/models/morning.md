@@ -6,7 +6,8 @@ of this repository. Scripts fetch, save and report; helpers read; you judge. Do 
 order, each once. Give every command a call of its own, never chained or looped with another
 script's, and a 600000 ms timeout: while one prints `run again`, or is stopped at the timeout,
 run it again, and it carries on where it stopped (moved to the background instead: Wait in the
-turn, below). A source that fails is a line in the report; carry on with the rest.
+turn, below). A source that fails is a line in the report; carry on with the rest. Read every line a
+command prints. When it is long, send it to a file and Read the whole file, never through `tail`, `head` or `cut`.
 
 ## Steps
 
@@ -142,7 +143,8 @@ your own model, at most 10 running at once, with: "Read
 Their lines go to `.runs/morning/judge/verdicts.jsonl`; never answer for them yourself. Then run
 `python3 sources/scripts/event_photos.py judge-keep`.
 
-**Finish.** Run `python3 sources/scripts/morning.py finish` until it prints the report. It saves
+**Finish.** Run `python3 sources/scripts/morning.py finish > .runs/morning/finish.txt 2>&1`, again only
+while that file says `run again`, then Read the whole file: the report. It saves
 the tags, Abouts and standouts and prints the whole morning report; a save that failed is a line
 in it. On Sundays the report has a `[meets]` line per school club whose meeting time changed, or says none
 did (BP app nothing-scheduled 05), and ends with how many things with nothing scheduled are due for a walk (BP
