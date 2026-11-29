@@ -200,7 +200,7 @@ struct FriendsContactsPage: View {
         switch model.state {
         case .asking:
             promise
-            LoadingContactRows()
+            LoadingRows()
         case .off:
             ContactsNote(title: "Contacts are off",
                          line: "Allow Block Party to see your contacts to find neighbors you already know.",
@@ -344,24 +344,5 @@ struct ContactsNote: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, FriendsMetric.inviteSide)
         .padding(.top, title == nil ? FriendsMetric.emptyTop : FriendsMetric.contactsNoteTop)
-    }
-}
-
-/// Grey rows that shimmer while the contacts are checked.
-private struct LoadingContactRows: View {
-    var body: some View {
-        ForEach(0..<FriendsMetric.loadingRows, id: \.self) { _ in
-            HStack(spacing: FriendsMetric.avatarGap) {
-                SkeletonBlock(cornerRadius: FriendsMetric.neighborFace * Radius.faceShare)
-                    .frame(width: FriendsMetric.neighborFace, height: FriendsMetric.neighborFace)
-                SkeletonBlock(cornerRadius: FriendsMetric.loadingLine / 2)
-                    .frame(width: FriendsMetric.loadingName, height: FriendsMetric.loadingLine)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, FriendsMetric.side)
-            .frame(height: FriendsMetric.row)
-            .shimmering()
-            .accessibilityHidden(true)
-        }
     }
 }
