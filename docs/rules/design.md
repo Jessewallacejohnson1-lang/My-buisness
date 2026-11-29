@@ -103,9 +103,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
 **Raw colour is centralized by role, not banned outright.** `[prose]` Beyond
 `BlockPartyColor`: `BasemapPalette.swift` (sage parks, blue water). Logo fallback art and the garbage-truck illustration
 are content-specific exceptions. **Do not make the basemap grayscale** — that experiment
-failed because the river and parks disappeared into the land. `SpotCategory.tint`,
-`PlaceFamily.tint` and `EventCategory.tint` all resolve to `Hue.ink`: category is carried by
-the glyph, while live/active/selected state may use `Hue.accent`.
+failed because the river and parks disappeared into the land. Category is carried by
+the glyph, not colour, while live/active/selected state may use `Hue.accent`.
 
 ## Strategy playbook — `docs/playbook.md`
 
