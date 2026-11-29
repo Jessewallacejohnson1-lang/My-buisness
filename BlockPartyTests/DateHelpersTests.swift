@@ -114,4 +114,23 @@ final class DateHelpersTests: XCTestCase {
         XCTAssertEqual(Town.calendar, Town.calendar)
         XCTAssertEqual(Town.calendar.timeZone, Town.timeZone)
     }
+
+    // MARK: ago — the short time-ago words every row and card shows
+
+    func testAgoSaysWhenShort() {
+        let now = saturdayAfternoon
+        func ago(_ seconds: TimeInterval) -> String { DateHelpers.ago(now.addingTimeInterval(-seconds), now: now) }
+        XCTAssertEqual(ago(-90), "now", "a future date is now")
+        XCTAssertEqual(ago(0), "now")
+        XCTAssertEqual(ago(59), "now")
+        XCTAssertEqual(ago(60), "1m")
+        XCTAssertEqual(ago(59 * 60 + 59), "59m")
+        XCTAssertEqual(ago(3600), "1h")
+        XCTAssertEqual(ago(23 * 3600 + 3599), "23h")
+        XCTAssertEqual(ago(24 * 3600), "1d")
+        XCTAssertEqual(ago(6 * 24 * 3600 + 86_399), "6d")
+        XCTAssertEqual(ago(7 * 24 * 3600), "1w")
+        XCTAssertEqual(ago(14 * 24 * 3600), "2w")
+        XCTAssertEqual(ago(30 * 24 * 3600), "4w")
+    }
 }

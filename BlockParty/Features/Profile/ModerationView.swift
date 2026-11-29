@@ -30,7 +30,7 @@ enum ReviewRow {
     /// "found Oct 19"). Nil when the card doesn't say.
     static func age(createdAt: String?, found: Bool, now: Date) -> String? {
         guard let at = DateHelpers.timestamp(createdAt) else { return nil }
-        guard found else { return PostingCard.relativeLabel(for: at, now: now) }
+        guard found else { return DateHelpers.ago(at, now: now) }
         return Town.gregorian.isDate(at, inSameDayAs: now) ? "found today" : "found \(short(at))"
     }
 

@@ -522,7 +522,7 @@ private struct ChatRow: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let ago = ChatWords.ago(chat.lastDate, now: context.date)
+            let ago = DateHelpers.ago(chat.lastDate, now: context.date)
             NavigationLink(value: ChatRoute.chat(chat)) {
                 HStack(spacing: 0) {
                     ChatFace(chat: chat)

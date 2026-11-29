@@ -1,6 +1,6 @@
 //
 //  DateHelpers.swift
-//  Block Party — reading the server's dates and writing the timestamps the app sends.
+//  Block Party — reading the server's dates, writing the timestamps the app sends, and the short time-ago words.
 //
 //  An evening event must stay on "today": a plain date is the Town's day, never UTC's.
 //
@@ -67,5 +67,19 @@ enum DateHelpers {
         let read = calendar.dateComponents([.year, .month, .day], from: date)
         guard read.year == year, read.month == month, read.day == day else { return nil }
         return date
+    }
+
+    // MARK: - Time ago, short
+
+    /// When, short, as Instagram's rows say it: "now" / "5m" / "4h" / "3d" / "2w", and a future date is "now". The
+    /// app's one copy: feed cards, News, comments, Notifications, Review and Messages rows. Deliberately not
+    /// `RelativeDateTimeFormatter`, which says "4 hours ago" and wraps the header at Dynamic Type sizes.
+    nonisolated static func ago(_ date: Date, now: Date = .now) -> String {
+        let seconds = now.timeIntervalSince(date)
+        if seconds < 60 { return "now" }
+        if seconds < 3600 { return "\(Int(seconds / 60))m" }
+        if seconds < 24 * 3600 { return "\(Int(seconds / 3600))h" }
+        let days = Int(seconds / (24 * 3600))
+        return days < 7 ? "\(days)d" : "\(days / 7)w"
     }
 }
