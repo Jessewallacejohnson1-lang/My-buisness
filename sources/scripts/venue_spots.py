@@ -38,7 +38,7 @@ import find_spots  # noqa: E402
 import registry  # noqa: E402
 import run  # noqa: E402
 import spots  # noqa: E402
-from db import DbError  # noqa: E402
+from db import DbError, every_row  # noqa: E402
 
 MAX = 8            # place lines looked up a morning: two helpers, about three searches each
 RETRY_DAYS = 14    # a line looked at and not found waits this long
@@ -136,23 +136,13 @@ def judge(a, b, geo=geocode):
 
 # --- Which lines ------------------------------------------------------------------------------------------------
 
-def pages(db, path):
-    """Every row of a read, PostgREST answering at most 1,000 at a time."""
-    rows = []
-    while True:
-        got = db.rest("GET", f"{path}&limit=1000&offset={len(rows)}") or []
-        rows += got
-        if len(got) < 1000:
-            return rows
-
-
 def todo(db, today, given, most=MAX):
     """(lines to look up, lines to copy, how many wait for another morning). `given(row)`: the registry or a hand file
     gives this Event a spot, so the morning's map step places it."""
-    rows = pages(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
-                     f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
+    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
+                         f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
     known = {}  # a line's spot where one of ours put it: the line, and only if every such Event agrees
-    for r in pages(db, "club_events?select=location,lat,lng&spot_looked_at=not.is.null&lat=not.is.null"):
+    for r in every_row(db, "club_events?select=location,lat,lng&spot_looked_at=not.is.null&lat=not.is.null"):
         known.setdefault(r["location"], set()).add((round(r["lat"], 5), round(r["lng"], 5)))
     lines = {}
     for r in rows:

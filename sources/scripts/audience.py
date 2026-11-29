@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 import run  # noqa: E402
 import write_judged  # noqa: E402
-from db import DbError  # noqa: E402
+from db import DbError, every_row  # noqa: E402
 
 BATCH = 40
 WORDS = ("Older adults", "Families", "Kids", "Teens", "Adults")  # club_events_ages_shape takes these; Everyone shows nothing
@@ -38,13 +38,9 @@ READINGS = ("audience.jsonl", "audience-2.jsonl")  # the two helpers' answers, i
 
 def todo(db, today):
     """Approved upcoming Events with no age and not judged yet, games aside, as the helpers read them."""
-    rows, got = [], None
-    while got is None or len(got) == 1000:
-        got = db.rest("GET", "club_events?select=id,title,location,description,category,sport,source_name,clubs(name)"
-                             "&status=eq.approved&kind=eq.event&ages=is.null&audience_at=is.null"
-                             f"&and={quote(f'(or(event_date.gte.{today},end_at.gte.{today}))')}"
-                             f"&order=event_date,id&limit=1000&offset={len(rows)}") or []
-        rows += got
+    rows = every_row(db, "club_events?select=id,title,location,description,category,sport,source_name,clubs(name)"
+                         "&status=eq.approved&kind=eq.event&ages=is.null&audience_at=is.null"
+                         f"&and={quote(f'(or(event_date.gte.{today},end_at.gte.{today}))')}&order=event_date,id")
     return [{"id": r["id"], "title": r["title"], "host": (r.get("clubs") or {}).get("name") or r.get("source_name") or "",
              "place": r.get("location") or "", "about": " ".join((r.get("description") or "").split())[:300],
              "category": r.get("category")} for r in rows if not write_judged.is_game(r)]

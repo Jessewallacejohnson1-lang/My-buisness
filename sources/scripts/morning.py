@@ -108,7 +108,7 @@ import ready
 from towns import TOWNS, DEFAULT, lookup
 from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines
 from morning_run import Run, FakeDb
-from db import DbError
+from db import DbError, every_row
 
 SCRIPTS = Path(__file__).resolve().parent
 TAG_BATCH = 40
@@ -482,9 +482,9 @@ def busy_lines(db, entries, today):
     calendar was never read. The top 10 by Events, with how many hosts posted them; a `venue_only` entry (a field
     that only lends its space) is never named. A read that fails is one line, never a lost report."""
     try:
-        rows = venue_spots.pages(db, "club_events?select=place_entry_id,source_name&status=eq.approved&kind=eq.event"
-                                     f"&cancelled_at=is.null&place_entry_id=not.is.null"
-                                     f"&event_date=gte.{today - timedelta(days=BUSY_DAYS)}&order=id")
+        rows = every_row(db, "club_events?select=place_entry_id,source_name&status=eq.approved&kind=eq.event"
+                             f"&cancelled_at=is.null&place_entry_id=not.is.null"
+                             f"&event_date=gte.{today - timedelta(days=BUSY_DAYS)}&order=id")
     except Exception as e:
         return [f"- Busy but not watched: not read ({' '.join(str(e).split())[:200]})"]
     by_id = {e["id"]: e for e in entries}
