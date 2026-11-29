@@ -114,7 +114,7 @@ THE RULES
     a take-out stands. What the word rules leave, a model (the routine's Sonnet) reads beside its place's News (whatever their
     status) and Events from the last 14 days (told, sources/models/repeat.md), and a News it calls the same story
     is a repeat too: another wording, an update to a story still showing, or an Event already there (BP app
-    smooth-mornings 16; morning.py lays out the questions, check_repeats.py is its eval).
+    smooth-mornings 16; questions() lays out the questions and morning.py saves them, check_repeats.py is its eval).
   Merging: same place (or two names for one registry place), start within an hour (all-day ones: a day apart; one with no time: the
     same day), shared title words = one
     Event; a hyphen inside a word doesn't count ("Boo-tique" is "Bootique"). Shared means
