@@ -575,6 +575,7 @@ struct CommunityAPI {
                                       picture: placePicture?.value, leavesAt: leavesAt,
                                       published: DateHelpers.timestamp(createdAt), title: title,
                                       interest: reason == "interest" ? reasonName : nil,
+                                      learned: reason == "learned" ? reasonName : nil,
                                       hearted: hearted ?? false, heartCount: heartCount ?? 0,
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
                                       photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? []))

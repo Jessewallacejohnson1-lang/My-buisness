@@ -320,6 +320,8 @@ enum TownFixtures {
                 description: "An hour of Bach and a few newer pieces on the Abbey church organ. Open to everyone.",
                 // A price, so the Event page's price line shows on fixed data (inside-cards 14).
                 price: "Free, donations welcome",
+                // Lifted by what your taps taught (feed-learns 06): its hold menu's grey line.
+                reason: "learned", reasonName: "organ music",
                 now: now
             ),
             // No description and no category (none fits a council meeting), so the
