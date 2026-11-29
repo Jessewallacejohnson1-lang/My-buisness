@@ -42,12 +42,12 @@ as $$
     group by 1
   )
   select i.id,
-         (select count(*) from public.event_rsvps r where r.event_id = i.id and r.user_id not in (select id from admins))::int,
+         (select count(*) from public.event_rsvps r where r.event_id = i.id and r.user_id not in (select id from admins))::int as going,
          ((select count(*) from public.event_likes l where l.event_id = i.id and l.user_id not in (select id from admins))
-          + (select count(*) from public.news_likes l where l.item_id = i.id and l.user_id not in (select id from admins)))::int,
-         (select count(*) from public.event_comments c where c.event_id = i.id and c.user_id not in (select id from admins))::int,
-         (select count(distinct m.source_name) from public.event_mentions m where m.event_id = i.id)::int,
-         coalesce(t.seen, 0), coalesce(t.tapped, 0)
+          + (select count(*) from public.news_likes l where l.item_id = i.id and l.user_id not in (select id from admins)))::int as hearts,
+         (select count(*) from public.event_comments c where c.event_id = i.id and c.user_id not in (select id from admins))::int as comments,
+         (select count(distinct m.source_name) from public.event_mentions m where m.event_id = i.id)::int as places,
+         coalesce(t.seen, 0) as seen, coalesce(t.tapped, 0) as tapped
   from unnest(p_ids) i(id)
   left join taps t on t.item_id = i.id;
 $$;
