@@ -431,10 +431,8 @@ struct FeedCardMenu: View {
         case "new": return "New"
         case "friend": return name.map { "\($0) is going" }
         case "follow": return name.map { "You follow \($0)" }
-        // Instagram's "Your algorithm" says "Lately you've been into ..." (town-feed 30). `tapped` is the live database's
-        // until feed-learns 06's migration; `learned` names what your taps taught: a tag ("poetry"), an Interest by its id,
-        // a host, a team or a place.
-        case "tapped": return name.map { "You've been into \($0) lately" }
+        // Instagram's "Your algorithm" says "Lately you've been into ..." (town-feed 30). `learned` names what your taps
+        // taught (feed-learns 06): a tag ("poetry"), an Interest by its id, a host, a team or a place.
         case "learned":
             return name.map { name in
                 let interest = Interests.all.first { $0.id == name }?.label.lowercased()

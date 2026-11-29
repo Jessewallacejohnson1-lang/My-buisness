@@ -1632,9 +1632,8 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(FeedCardMenu.line(reason: "soon", name: nil), "Coming up soon")
         XCTAssertEqual(FeedCardMenu.line(reason: "final", name: nil), "Final score", "a game that's over (game-card 02)")
         XCTAssertEqual(FeedCardMenu.line(reason: "friend", name: "Sam"), "Sam is going")
-        XCTAssertEqual(FeedCardMenu.line(reason: "tapped", name: "Sal's Bar and Grill"),
-                       "You've been into Sal's Bar and Grill lately")
-        XCTAssertNil(FeedCardMenu.line(reason: "tapped", name: nil))
+        XCTAssertNil(FeedCardMenu.line(reason: "tapped", name: "Sal's Bar and Grill"),
+                     "the database's old reason, gone since feed-learns 06")
         XCTAssertEqual(FeedCardMenu.line(reason: "learned", name: "poetry"), "You've been into poetry lately",
                        "a tag the Feed learned (feed-learns 06)")
         XCTAssertEqual(FeedCardMenu.line(reason: "learned", name: "books"), "You've been into library & books lately",
