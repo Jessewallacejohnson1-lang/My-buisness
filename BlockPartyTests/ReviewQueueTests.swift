@@ -1,7 +1,7 @@
 //
 //  ReviewQueueTests.swift
 //  The admin Review queue: each item's words and why it waits (BP app launch-ready 07), how its reads
-//  decode, and its decline reasons (ADR-021).
+//  decode, its decline reasons (ADR-021), and how a decision takes its row out and a failed write puts it back.
 //
 
 import XCTest
@@ -126,5 +126,113 @@ final class ReviewQueueTests: XCTestCase {
     func testDeclineReasonsMatchTheDatabase() {
         XCTAssertEqual(DeclineReason.allCases.map(\.rawValue),
                        ["not_event", "wrong_when", "wrong_place", "wrong_title", "other"])
+    }
+
+    // MARK: - Deciding: the row leaves at once and a failed write puts it back
+
+    @MainActor private func post(_ id: String) -> PendingPost {
+        PendingPost(id: id, kind: .post, checkedAt: nil, card: ReviewCard(title: id), poster: nil)
+    }
+
+    /// The queue on the fake server, with every write (a PATCH) held on `gate` until it opens.
+    @MainActor private func queue(_ server: FakeServer, _ gate: WriteGate) -> CommunityAPI {
+        let send = Supabase.Send { @MainActor request in
+            if request.httpMethod == "PATCH" { await gate.wait() }
+            return try await server.send.run(request)
+        }
+        return CommunityAPI(auth: FakeTokenProvider(), send: send)
+    }
+
+    /// Waits up to 1 s for the row's shake: it is counted in the put-back animation's completion.
+    @MainActor private func shakeCount(_ model: ModerationModel, _ id: String) async -> Int? {
+        let end = Date().addingTimeInterval(1)
+        while model.rollbacks[id] == nil, Date() < end { try? await Task.sleep(for: .milliseconds(20)) }
+        return model.rollbacks[id]
+    }
+
+    /// While its write is out a post stays gone: a second tap sends nothing and a reload leaves it out. The
+    /// write landing keeps it gone.
+    @MainActor func testADecidedPostStaysGoneWhileItsWriteIsOut() async {
+        let server = FakeServer(), gate = WriteGate(), model = ModerationModel()
+        server.answers["rpc/list_held"] = .init(body: """
+            [{"id": "a", "kind": "post", "checked_at": null, "card": {"title": "a"}, "poster": null},
+             {"id": "b", "kind": "post", "checked_at": null, "card": {"title": "b"}, "poster": null},
+             {"id": "c", "kind": "post", "checked_at": null, "card": {"title": "c"}, "poster": null}]
+            """)
+        let api = queue(server, gate)
+        model.posts = [post("a"), post("b"), post("c")]
+
+        let deciding = Task { await model.decidePost(api, post("b"), reason: nil) }
+        while gate.held == 0 { await Task.yield() }
+        XCTAssertEqual(model.posts.map(\.id), ["a", "c"], "gone at once")
+
+        await model.decidePost(api, post("b"), reason: .other)
+        XCTAssertEqual(gate.held, 1, "a second tap sends nothing")
+        await model.load(api)
+        XCTAssertEqual(model.posts.map(\.id), ["a", "c"], "a reload leaves it out")
+
+        gate.open()
+        await deciding.value
+        XCTAssertEqual(model.posts.map(\.id), ["a", "c"])
+        XCTAssertNil(model.rollbacks["b"])
+    }
+
+    @MainActor func testAPostWhoseWriteFailsComesBackWhereItWas() async {
+        let server = FakeServer(), model = ModerationModel()
+        server.failure = SupabaseError(message: "down", status: 500)
+        model.posts = [post("a"), post("b"), post("c")]
+
+        await model.decidePost(CommunityAPI(auth: FakeTokenProvider(), send: server.send), post("b"), reason: .wrongWhen)
+        XCTAssertEqual(model.posts.map(\.id), ["a", "b", "c"])
+        // The shake waits on the animation's completion, which a model with no view may never get.
+        if let shakes = await shakeCount(model, "b") { XCTAssertEqual(shakes, 1, "one shake") }
+    }
+
+    /// A group matched by its id, the same as a post: gone while out, its reload left out, kept gone after.
+    @MainActor func testADecidedGroupStaysGoneWhileItsWriteIsOut() async {
+        let server = FakeServer(), gate = WriteGate(), model = ModerationModel()
+        server.answers["clubs"] = .init(body: """
+            [{"id": "x", "name": "Chess"}, {"id": "y", "name": "Knitting"}, {"id": "z", "name": "Running"}]
+            """)
+        let api = queue(server, gate)
+        model.clubs = [ClubRow(id: "x", name: "Chess"), ClubRow(id: "y", name: "Knitting"), ClubRow(id: "z", name: "Running")]
+
+        let deciding = Task { await model.decideClub(api, ClubRow(id: "y", name: "Knitting"), approve: true) }
+        while gate.held == 0 { await Task.yield() }
+        XCTAssertEqual(model.clubs.map(\.id), ["x", "z"], "gone at once")
+
+        await model.decideClub(api, ClubRow(id: "y", name: "Knitting"), approve: false)
+        XCTAssertEqual(gate.held, 1, "a second tap sends nothing")
+        await model.load(api)
+        XCTAssertEqual(model.clubs.map(\.id), ["x", "z"], "a reload leaves it out")
+
+        gate.open()
+        await deciding.value
+        XCTAssertEqual(model.clubs.map(\.id), ["x", "z"])
+        XCTAssertNil(model.rollbacks["y"])
+    }
+
+    @MainActor func testAGroupWhoseWriteFailsComesBackWhereItWas() async {
+        let server = FakeServer(), model = ModerationModel()
+        server.failure = SupabaseError(message: "down", status: 500)
+        model.clubs = [ClubRow(id: "x", name: "Chess"), ClubRow(id: "y", name: "Knitting"), ClubRow(id: "z", name: "Running")]
+
+        await model.decideClub(CommunityAPI(auth: FakeTokenProvider(), send: server.send), ClubRow(id: "y", name: "Knitting"), approve: true)
+        XCTAssertEqual(model.clubs.map(\.id), ["x", "y", "z"])
+        if let shakes = await shakeCount(model, "y") { XCTAssertEqual(shakes, 1, "one shake") }
+    }
+}
+
+/// Holds each write that waits on it until `open`.
+@MainActor
+private final class WriteGate {
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    var held: Int { waiting.count }
+
+    func wait() async { await withCheckedContinuation { waiting.append($0) } }
+
+    func open() {
+        waiting.forEach { $0.resume() }
+        waiting = []
     }
 }
