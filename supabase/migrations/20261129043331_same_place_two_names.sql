@@ -68,10 +68,14 @@ begin
 end $$;
 
 -- Clear the false marks the ids-only rule left on non-games still to come (Jesse's yes 2026-11-28),
--- re-checked under the new rule; a changed day or start keeps its mark.
+-- re-checked under the new rule; a changed day or start keeps its mark. Only the three on that yes:
+-- seven Outdoor U, SJU Events from "2850 Abbey Plaza" would clear too and wait for their own yes.
 update public.club_events
 set moved_at = null, moved_from = null
-where moved_at is not null and moved_from is not null
+where id in ('a7b4553e-d62a-43ed-a5bd-bbc56ca8bae3',   -- Unplugged at Alcuin
+             '2edb0ef0-60c5-4264-a8d5-fe3cdce9ee2e',   -- Young Alum Social, 13 Second Ave NW
+             '500587f3-fe85-45fc-8a05-19c2f6768192')   -- Young Alum Social, The House Food and Tap
+  and moved_at is not null and moved_from is not null
   and not coalesce(sport is not null and cardinality(team_ids) = 2, false)
   and event_date >= (now() at time zone 'America/Chicago')::date
   and not private.is_move(moved_from, jsonb_build_object('event_date', event_date, 'start_time', start_time,
