@@ -1461,6 +1461,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56507, -94.318
 ## Golden Hour Tanning
 ```yaml
 id: golden-hour-tanning
+aka: ["Golden Hour Wellness"]
 status: active
 tier: watched
 category: hospitality-tourism
@@ -2137,6 +2138,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56621, -94.310
 ## Saint Joseph Meat Market
 ```yaml
 id: joseph-market-meat-st
+aka: ["St. Joe Meat Market"]
 status: active
 tier: watched
 category: shop=butcher
@@ -7361,6 +7363,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Rolling Ridge Wedding & Event Center
 ```yaml
 id: rolling-ridge-wedding-event-center
+aka: ["Rolling Ridge"]
 status: active
 tier: watched
 category: "event_or_party_service"
@@ -9108,6 +9111,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so thi
 ## St Benedicts Art & Heritage
 ```yaml
 id: st-benedicts-art-heritage
+aka: ["Art & Heritage Place"]
 status: proposed
 tier: listed
 category: "museum"

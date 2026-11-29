@@ -399,6 +399,9 @@ def renamed(a, b):
             and not (a["title"] - a["names"]) & (b["title"] - b["names"]))
 
 
+SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)
+
+
 def facebook_event(url):
     """A Facebook event's own number, from its link. A post's link doesn't count: one post can be two things."""
     found = re.search(r"facebook\.com/events/(\d+)", url or "")
@@ -1720,6 +1723,12 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             row["activity_team"], row["activity_name"] = named["activity_team"], named["activity_name"]
             if old:
                 row["source_uid"] = old["source_uid"]
+                # A host's social post re-reading an Event listed from its own web page keeps that page and its
+                # price: the Sisters' Facebook copy of Advent Sacred Pause took its page's link, and signups.py, with no
+                # own page left to read, opened six full retreats again (BP app data-audit 01, EV-01).
+                if SOCIAL_LINK.search(row["source_url"]) and old.get("source_url") and not SOCIAL_LINK.search(old["source_url"]):
+                    row["source_url"] = old["source_url"]
+                    row["price"] = old.get("price") or row["price"]
                 if filled:
                     row["source_name"], row["title"] = old["source_name"], old["title"]
                     # A post that gives a listed game its time leaves it a game (watch-every-place 56).
@@ -2599,6 +2608,34 @@ def t_back_home_is_no_move():
     assert out["place_entry_id"] == "st-john-baptist-parish", out
     gone = read({**old, "status": "rejected", "review_reason": "wrong_place"}, place="Church of St. Joseph")["events"][0]
     assert gone["status"] == "pending", "a decline its source changed still goes back to Review"
+
+
+def t_social_reread_keeps_own_page():
+    """The Sisters' Facebook event re-reads Advent Sacred Pause, listed from their own site under the same name and made-up
+    id: it keeps the site's page, which signups.py reads for "Registration is filled", and the series' price (data-audit 01)."""
+    pause = dict(title="Advent Sacred Pause", start="2026-12-09T11:00:00-06:00", end="2026-12-09T12:00:00-06:00",
+                 place="", source_name="Sisters of the Order of Saint Benedict", price="$60", interest=None)
+    own = "https://sbm.osb.org/event/advent-sacred-pause-virtual/2026-12-02/"
+    old = listed(title="Advent Sacred Pause", event_date="2026-12-09", start_time="11 AM", location="Saint Benedict's Monastery",
+                 source_name="Sisters of the Order of Saint Benedict", source_uid="page:2026-12-09T1100:advent-pause-sacred",
+                 source_url=own, price="$60 for the series", shows_from="2026-11-11", signups_closed_by="page")
+    row = run([item(**pause, source_url="https://www.facebook.com/events/1682937032819695/")], [old])["events"][0]["row"]
+    assert (row["source_uid"], row["source_url"], row["price"]) == (old["source_uid"], own, "$60 for the series"), row
+    # Its own site's re-read, and a row listed from Facebook in the first place, still write what they read.
+    moved = "https://sbm.osb.org/event/advent-sacred-pause-virtual/2026-12-09/"
+    assert run([item(**pause, source_url=moved)], [old])["events"][0]["row"]["source_url"] == moved
+    social = dict(old, source_url="https://www.facebook.com/events/1/")
+    row = run([item(**pause, source_url="https://www.facebook.com/events/2/")], [social])["events"][0]["row"]
+    assert (row["source_url"], row["price"]) == ("https://www.facebook.com/events/2/", "$60"), row
+
+
+def t_places_by_the_names_their_hosts_use():
+    """Place lines Events gave on 2026-11-28 that the registry didn't answer to, so each card had no Place (data-audit 01, EV-08)."""
+    for line, poster, entry in [("St. Joe Meat Market", "JoeTown WinterWalk Festival", "joseph-market-meat-st"),
+                                ("Art & Heritage Place", "JoeTown WinterWalk Festival", "st-benedicts-art-heritage"),
+                                ("Rolling Ridge", "Second Sunday Events at Rolling Ridge", "rolling-ridge-wedding-event-center"),
+                                ("Golden Hour Wellness", "Golden Hour Wellness", "golden-hour-tanning")]:
+        assert place_of(line, poster) == (entry, True), (line, place_of(line, poster))
 
 
 def t_misread_comes_back():
@@ -3791,7 +3828,7 @@ TESTS = [t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_eve
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
-         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
+         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,

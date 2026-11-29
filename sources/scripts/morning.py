@@ -117,6 +117,7 @@ STANDOUTS = 9
 SHOW_GAP = 3  # days back a same-titled Event marks a show running day after day (a gallery shut Sunday still counts)
 THIN = 120        # characters: an About under this says less than a sentence
 DESCRIBE_MAX = 30  # Events a morning; the rest wait for tomorrow
+BACKFILL = "2026-10-24"  # every Event found before this was researched once (to_describe)
 DESCRIBE_BATCH = 10
 PAGE_MAX = 3000    # characters of an Event's own page its helper reads
 ABOUT_MAX = 1000   # as write_judged.clip
@@ -1005,21 +1006,23 @@ def tag(run, dry_run):
 
 def to_describe(db, today):
     """Approved upcoming Events found in the last two days and never laid out before, soonest
-    first. Older ones were researched already (the 2026-10-24 backfill), and one laid out before
-    was researched on its morning (described_at), so a thin one stays thin rather than being
-    searched again every day (smooth-mornings 06)."""
+    first, then any found since the 2026-10-24 backfill that a busy morning left out. Older ones were
+    researched already, and one laid out before was researched on its morning (described_at), so a
+    thin one stays thin rather than being searched again every day (smooth-mornings 06)."""
     since = (today - timedelta(days=2)).isoformat()
     ask = ("club_events?select=id,title,event_date,start_time,location,description,price,source_name,source_url,"
            "sport,category,clubs(name)&status=eq.approved&kind=eq.event"
-           f"&event_date=gte.{today}&described_at=is.null&order=event_date&limit=1000")
-    found = db.rest("GET", f"{ask}&created_at=gte.{since}")
+           f"&event_date=gte.{today}&described_at=is.null&limit=1000")
+    found = db.rest("GET", f"{ask}&created_at=gte.{since}&order=event_date")
     # A campus Event with a sign-up page is laid out once whenever it was found (event-details), after
     # the newly found, which have only two days to be read; it waits for a morning with room.
     hosts = quote(",".join(f'"{h}"' for h in sorted(CAMPUS)))
-    known = {r["id"] for r in found}
-    later = [r for r in db.rest("GET", f"{ask}&source_name=in.({hosts})&source_url=not.like.{quote(CALENDAR_PAGE)}")
-             if r["id"] not in known]
-    return to_research(found + later)
+    later = db.rest("GET", f"{ask}&source_name=in.({hosts})&source_url=not.like.{quote(CALENDAR_PAGE)}&order=event_date")
+    # Found on a morning past DESCRIBE_MAX and never laid out (754 Events on Oct 27, 184 on Nov 19): last, on a morning
+    # with room, everyone's before followers' (BP app data-audit 01, EV-06).
+    missed = db.rest("GET", f"{ask}&created_at=gte.{BACKFILL}&sport=is.null&order=followers_only,event_date")
+    seen = set()
+    return to_research([r for r in found + later + missed if not (r["id"] in seen or seen.add(r["id"]))])
 
 
 # The campus calendar's hosts. Their Event links to the calendar's own page unless the calendar names
@@ -2035,7 +2038,7 @@ def selftest():
     # Who it's for by age, only as a source says it, in the app's one shape (inside-cards 30); "all ages" writes nothing.
     writes, _ = plan_descriptions([{"id": "b", "about": "", "ages": "adults 21+ only"}, {"id": "a", "about": "", "ages": "all ages"}], given)
     checks.append((writes == {"b": {"ages": "21+"}}, "an age a source says is written in the app's shape; all ages is not"))
-    checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + live_games_told() + photos_told() + credits_told()
+    checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + missed_mornings_described() + live_games_told() + photos_told() + credits_told()
     asked = []
 
     def get(url):
@@ -2324,6 +2327,25 @@ def games_aside():
              and laid == [write_judged.tidy_title(i["title"]) for i in others],
              "the titles step, the save's long-title check and the describe layout agree: Oct 28's games come short from "
              "their readers, every title over 40 (a game's too) is in both, no game is laid out to describe")]
+
+
+def missed_mornings_described():
+    """An Event a busy morning left past DESCRIBE_MAX is laid out on a later morning with room: Bound's Oct 27 concerts
+    (BP app data-audit 01, EV-06). Everyone's come before followers'."""
+    def row(i, made, about=""):
+        return {"id": i, "title": f"Concert {i}", "event_date": "2026-12-14", "start_time": "7 PM", "location": "x",
+                "description": about, "source_name": "Sartell High School", "source_url": "https://gobound.com/x",
+                "sport": None, "category": None, "clubs": None, "created_at": made}
+    new, missed, full = row("n", "2026-11-28"), row("m", "2026-10-27"), row("f", "2026-10-27", about="A full About. " * 12)
+    asked = []
+
+    class Db:
+        def rest(self, method, path, body=None, prefer=None):
+            asked.append(path)
+            return [new] if "created_at=gte.2026-11-27" in path else [missed, full] if f"created_at=gte.{BACKFILL}" in path else []
+    laid = [e["id"] for e in to_describe(Db(), date(2026, 11, 29))]
+    return [(laid == ["n", "m"] and "order=followers_only,event_date" in asked[-1] and "sport=is.null" in asked[-1],
+             "a thin Event a busy morning left out is laid out after the newly found, everyone's first; a full one isn't")]
 
 
 def sign_up_pages():

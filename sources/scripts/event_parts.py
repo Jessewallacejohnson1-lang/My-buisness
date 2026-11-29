@@ -40,7 +40,7 @@ import registry  # noqa: E402
 import run  # noqa: E402
 from db import DbError  # noqa: E402
 from read_events import CLOCK, LOCAL  # noqa: E402
-from write_judged import PLACE_STOP, parse_clock, same_place, words  # noqa: E402
+from write_judged import PLACE_STOP, SOCIAL_LINK, parse_clock, same_place, words  # noqa: E402
 
 def times_in(text):
     """Every clock time the words state: a time is read only where the host wrote it, never from "afternoon"."""
@@ -154,7 +154,7 @@ PAGE_CHARS = 6000           # a page's words a helper gets
 FETCH_MINUTES = 6           # the morning stops a command at 10: pages not fetched by then wait, the soonest Events' first
 AROUND = 3                  # lines kept either side of one naming the Event, on a page longer than PAGE_CHARS
 READINGS = ("parts.jsonl", "parts-2.jsonl")  # the two helpers' answers
-SOCIAL = re.compile(r"(facebook|instagram)\.com/", re.I)
+SOCIAL = SOCIAL_LINK
 
 
 def span(row):
