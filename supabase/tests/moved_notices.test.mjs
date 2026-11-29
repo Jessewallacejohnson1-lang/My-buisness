@@ -116,6 +116,9 @@ test('the same place in other words is no move; another place or spot is (watch-
   // watch-every-place 57: one place under two ids, in whole words; a word inside another word is no match.
   assert.equal(await spot(['The House Food and Tap', 'food-house-tap'], ['The House', 'house']), false, 'Young Alum Social');
   assert.equal(await spot(['house', 'house'], ['The Clubhouse', 'clubhouse']), true, '"house" is not "The Clubhouse"');
+  // watch-every-place 58: two addresses are compared in words.
+  assert.equal(await spot(['100 Main St', 'a'], ['500 College Ave', 'b']), true, 'two other addresses');
+  assert.equal(await spot(['109 W Ash St', 'a'], ['109 W Ash St, Suite B', 'b']), false, 'one address inside the other');
 
   assert.equal(await spot(['Stephen B. Humphrey Theater, Collegeville', 'sju'],
     ["Saint John's Abbey Church, Collegeville", 'saint-johns-abbey', ...abbey]), true, 'The Magic of Motown');
