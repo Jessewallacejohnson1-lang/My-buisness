@@ -184,5 +184,7 @@ test('News waits until after the top five (town-feed 73)', async () => {
   await signIn();
   const rows = await rolled(3);
   assert.deepEqual(rows.slice(0, 5).map((r) => [r.kind, r.top]), [1, 2, 3, 4, 5].map((n) => ['event', n]));
-  assert.deepEqual(rows.map((r) => r.kind).indexOf('news'), 9, 'the first story four cards after the five');
+  // Fresh, it scores above the Shows (feed-learns 05): right after the five, the next one 5 cards on.
+  const kinds = rows.map((r) => r.kind);
+  assert.deepEqual([kinds.indexOf('news'), kinds.lastIndexOf('news')], [5, 10], 'News after the five, one card in 5');
 });

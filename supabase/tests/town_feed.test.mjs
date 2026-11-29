@@ -795,16 +795,17 @@ test('two left together at the bottom are put apart by the shortest move: the to
   assert.deepEqual(await titles('2026-10-08 12:00'), ['Fair', 'Board A', 'Sale', 'Board B']);
 });
 
-test("a place's story and its Event are one creator, and the story keeps its 5th spot (town-feed 66)", async () => {
+test("a place's story and its Event are one creator, so they never touch (town-feed 66)", async () => {
   await reset();
   const KENNEDY = 'Kennedy Community School';
   for (const n of [1, 2, 3, 4, 5, 6, 7])
-    await add(`Event ${n}`, '2026-10-12', { start_time: `${n} PM`, source_name: n === 4 ? KENNEDY : `Host ${n}` });
+    await add(`Event ${n}`, '2026-10-12', { start_time: `${n} PM`, source_name: n === 1 ? KENNEDY : `Host ${n}` });
   await news('Storm shelter walls going up', '2026-10-08 17:00', { source_name: KENNEDY });
   await signIn(ME);
-  // By points the Kennedy Event is 4th, right above its story.
+  // By points the fresh story is first and the Kennedy Event right under it (feed-learns 05): the next creator's card
+  // moves up between them.
   assert.deepEqual(await newsTitles('2026-10-08 18:00'),
-                   ['Event 1', 'Event 2', 'Event 4', 'Event 3', 'Storm shelter walls going up', 'Event 5', 'Event 6', 'Event 7']);
+                   ['Storm shelter walls going up', 'Event 2', 'Event 1', 'Event 3', 'Event 4', 'Event 5', 'Event 6', 'Event 7']);
 });
 
 test("a story's spot never leaves more touching than the order it came in: here none (town-feed 66)", async () => {
@@ -815,10 +816,9 @@ test("a story's spot never leaves more touching than the order it came in: here 
   await add('Book sale', '2026-10-21', { start_time: '6:30 PM', source_name: 'Library' });
   await news('Library news', '2026-10-08 17:00', { source_name: 'Library' });
   await signIn(ME);
-  // By points: Concert (live), Story time, Cafe 1, Cafe 2, Library news, Cafe 3, Book sale. Taking each next card from
-  // someone else would pull Book sale up above the Library's story.
+  // By points: Concert (live), Library news (fresh, feed-learns 05), Story time, Cafe 1, Cafe 2, Cafe 3, Book sale.
   assert.deepEqual(await newsTitles('2026-10-08 18:30'),
-                   ['Concert', 'Cafe 1', 'Story time', 'Cafe 2', 'Library news', 'Cafe 3', 'Book sale']);
+                   ['Concert', 'Library news', 'Cafe 1', 'Story time', 'Cafe 2', 'Book sale', 'Cafe 3']);
 });
 
 test('live cards stay on top: two from one creator are put apart only by a live card from someone else (town-feed 66)', async () => {
@@ -2357,19 +2357,19 @@ async function withNews(at) {
 }
 const newsTitles = async (at) => (await withNews(at)).map((r) => r.title);
 
-test('an app that does not ask for news gets none, and signed out all news sits under the events', async () => {
+test('an app that does not ask for news gets none, and signed out News is placed by its score too', async () => {
   await reset();
   await add('Bake sale', '2026-10-09', { start_time: '11 AM' });
   await news('Flight Friday', '2026-10-08 18:00', { interests: ['dining'] });
   await db.exec('set role anon');
   assert.deepEqual(await titles('2026-10-08 20:00'), ['Bake sale']);
   const rows = await withNews('2026-10-08 20:00');
-  assert.deepEqual(rows.map((r) => [r.title, r.kind]), [['Bake sale', 'event'], ['Flight Friday', 'news']]);
-  assert.equal(rows[1].source_url, 'https://www.instagram.com/p/x/');
-  assert.equal(rows[1].description, 'Flight Friday, in a line.');
+  assert.deepEqual(rows.map((r) => [r.title, r.kind]), [['Flight Friday', 'news'], ['Bake sale', 'event']]);
+  assert.equal(rows[0].source_url, 'https://www.instagram.com/p/x/');
+  assert.equal(rows[0].description, 'Flight Friday, in a line.');
 });
 
-test('every 5th card is News, and the first goes to your interests, then town news, then a place', async () => {
+test('News lands by its score, your interests first, and at most one card in 5 is News (feed-learns 05)', async () => {
   await reset();
   await add('Fish fry dinner', '2026-10-08', { start_time: '7 PM', category: 'dining' });
   await add('Council meeting', '2026-10-20', { start_time: '6 PM' });
@@ -2380,12 +2380,14 @@ test('every 5th card is News, and the first goes to your interests, then town ne
   await news('Road closed', '2026-10-08 12:00', { category: 'road' });
   for (const n of [1, 2, 3, 4, 5, 6, 7]) await add(`Event ${n}`, '2026-10-12', { start_time: `${n} PM`, source_name: `Host ${n}` });
   const rows = await withNews('2026-10-08 18:00');
+  // Fish fry dinner is live. Taco Tuesday is yours and fresh, so it leads the rest; the next two take every 5th card
+  // after it, newest first; the six-hour-old road story has no spot left and waits for a later open.
   assert.deepEqual(rows.map((r) => r.title),
-                   ['Fish fry dinner', 'Event 1', 'Event 2', 'Event 3', 'Taco Tuesday', 'Event 4', 'Event 5', 'Event 6', 'Event 7',
-                    'Road closed', 'Council meeting'],
+                   ['Fish fry dinner', 'Taco Tuesday', 'Event 1', 'Event 2', 'Event 3', 'Event 4', 'Fall arrivals', 'Event 5',
+                    'Event 6', 'Event 7', 'Council meeting', 'Halloween cookies'],
                    'never two together: the stories past the spots wait for a later open');
-  assert.deepEqual([rows[4].reason, rows[4].reason_name], ['interest', 'dining']);
-  assert.equal(rows[9].reason, null);
+  assert.deepEqual([rows[1].reason, rows[1].reason_name], ['interest', 'dining']);
+  assert.equal(rows[6].reason, null);
 });
 
 test('a place\'s news spreads apart at the bottom, newest first', async () => {
@@ -4332,12 +4334,12 @@ test('News you have seen leaves the feed, and see_news takes only your own', asy
   await news('Second story', '2026-10-08 10:00', { source_name: 'Two' });
   const { rows: [{ id }] } = await db.query(`select id from public.board_items where title = 'First story'`);
   await signIn(YOU);
-  assert.deepEqual(await newsTitles(NOW), ['Event', 'First story', 'Second story']);
+  assert.deepEqual(await newsTitles(NOW), ['First story', 'Event', 'Second story']);
   await db.query(`select public.see_news($1::uuid[])`, [[id, '00000000-0000-0000-0000-000000000999']]);
-  assert.deepEqual(await newsTitles(NOW), ['Event', 'Second story']);
+  assert.deepEqual(await newsTitles(NOW), ['Second story', 'Event']);
   assert.equal((await db.query(`select * from public.news_views`)).rows.length, 1);
   await signIn(ME);
-  assert.deepEqual(await newsTitles(NOW), ['Event', 'First story', 'Second story'], 'yours is yours');
+  assert.deepEqual(await newsTitles(NOW), ['First story', 'Event', 'Second story'], 'yours is yours');
   assert.deepEqual((await db.query(`select * from public.news_views`)).rows, [], 'nobody reads anyone else');
   await db.exec('set role anon; reset request.jwt.claim.sub');
   await assert.rejects(db.query(`select public.see_news($1::uuid[])`, [[id]]), 'signed out sends none');
@@ -4881,4 +4883,112 @@ test('an Event whose sign-ups closed leaves the feed and its later list, except 
   await mark(null);
   assert.deepEqual(await titles(false), ['Advent Sacred Pause', 'Open House'], 'it opened again');
   await assert.rejects(mark('someone'), /signups_closed_by_check/);
+});
+
+// News on the Events' scale, and must-know alerts (BP app feed-learns 05; Jesse, 2026-11-29).
+async function rateNews(title, importance, mustKnow = false) {
+  await db.exec('reset role');
+  await db.query('update public.board_items set importance = $2, must_know = $3 where title = $1', [title, importance, mustKnow]);
+}
+const eightShows = async () => {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await add(`Show ${n}`, '2026-10-10', { start_time: `${n} PM`, source_name: `Host ${n}` });
+};
+
+test('News lands by its score: an important story sits above a normal Event, a small one under it (feed-learns 05)', async () => {
+  await reset();
+  await eightShows();
+  await news('Small deal', '2026-10-08 17:00', { source_name: 'Shop' });
+  await news('Big news', '2026-10-08 17:00', { source_name: 'Paper', category: 'announcement' });
+  await rateNews('Small deal', 2);
+  await rateNews('Big news', 5);
+  await db.exec('set role anon');
+  const titles_ = await newsTitles('2026-10-08 18:00');
+  const at = (t) => titles_.indexOf(t);
+  assert.ok(at('Big news') < at('Show 1'), `${titles_}`);
+  assert.ok(at('Small deal') > at('Show 3'), `${titles_}`);
+});
+
+test('at most one card in 5 is News, however many score high (feed-learns 05)', async () => {
+  await reset();
+  await eightShows();
+  for (const n of [1, 2, 3, 4]) await news(`Story ${n}`, `2026-10-08 17:0${n}`, { source_name: `Paper ${n}` });
+  await db.exec('set role anon');
+  const kinds = (await withNews('2026-10-08 18:00')).map((r) => r.title.startsWith('Story'));
+  const spots = kinds.flatMap((k, i) => (k ? [i] : []));
+  assert.deepEqual(spots, [0, 5, 10], `${kinds}: the fourth waits for a later open`);
+});
+
+test('level 1 News reaches only those who follow its place (feed-learns 05)', async () => {
+  await reset();
+  await db.exec(`delete from public.places;
+    insert into public.places (lat, lon, family, name, entry_id) values (45.5, -94.3, 'business', 'St. Joseph Church', 'sj-church');`);
+  await add('Show', '2026-10-10');
+  await news('Choir practice moves', '2026-10-08 17:00', { source_name: 'St. Joseph Church', place_entry_id: 'sj-church' });
+  await rateNews('Choir practice moves', 1);
+  await signIn(ME);
+  assert.deepEqual(await newsTitles('2026-10-08 18:00'), ['Show']);
+  await db.exec('reset role');
+  await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
+                  select $1, 'place', id from public.places where entry_id = 'sj-church'`, [ME]);
+  await signIn(ME);
+  assert.ok((await newsTitles('2026-10-08 18:00')).includes('Choir practice moves'), 'a follower sees it');
+  await db.exec('reset role; delete from public.town_follows; delete from public.places;');
+});
+
+test('a must-know leads every Feed for 24 hours, newest first, outside the cap, until hidden (feed-learns 05)', async () => {
+  await reset();
+  await eightShows();
+  await news('Snow emergency', '2026-10-08 06:00', { source_name: CITY, category: 'announcement' });
+  await news('Boil-water notice', '2026-10-08 09:00', { source_name: CITY, category: 'announcement' });
+  await news('Fresh deal', '2026-10-08 17:30', { source_name: 'Shop' });
+  await rateNews('Snow emergency', 4, true);
+  await rateNews('Boil-water notice', 4, true);
+  const lead = ['Boil-water notice', 'Snow emergency', 'Fresh deal'];
+  // Signed out (a silent id) and signed in alike; seen does not take it out.
+  await db.exec('set role anon');
+  assert.deepEqual((await newsTitles('2026-10-08 18:00')).slice(0, 3), lead);
+  await signIn(ME);
+  const { rows: ids } = await db.query(`select id, title from public.board_items`);
+  const id = Object.fromEntries(ids.map((r) => [r.title, r.id]));
+  await db.query(`select public.see_news($1::uuid[])`, [[id['Snow emergency']]]);
+  assert.deepEqual((await newsTitles('2026-10-08 18:00')).slice(0, 3), lead, 'seen, it stays its 24 hours');
+  // 24 hours after it went up, the snow emergency leaves the top; seen, it is out of the feed.
+  const later = await newsTitles('2026-10-09 06:30');
+  assert.equal(later[0], 'Boil-water notice');
+  assert.ok(!later.includes('Snow emergency'), `${later}`);
+  // Unseen, past its 24 hours, it is a normal story placed by its score: no longer first.
+  const after = await newsTitles('2026-10-09 09:30');
+  assert.ok(after.indexOf('Boil-water notice') > 0, `${after}`);
+  // A hide takes it out at once.
+  await db.query('select public.set_not_interested($1)', [id['Boil-water notice']]);
+  assert.ok(!(await newsTitles('2026-10-08 18:00')).includes('Boil-water notice'));
+  await db.exec('reset role; delete from public.news_views; delete from public.news_hides;');
+});
+
+test('a must-know older than 24 hours is never put on top (feed-learns 05)', async () => {
+  await reset();
+  await eightShows();
+  await news('Old notice', '2026-10-06 09:00', { source_name: CITY, category: 'announcement' });
+  await db.exec('set role anon');
+  assert.notEqual((await newsTitles('2026-10-08 18:00'))[0], 'Old notice');
+  await rateNews('Old notice', 3, true);
+  await db.exec('set role anon');
+  assert.notEqual((await newsTitles('2026-10-08 18:00'))[0], 'Old notice', 'past its 24 hours: not on top');
+});
+
+test('the admin Score line on News shows importance, must-know and its score (feed-learns 05)', async () => {
+  await reset();
+  await add('Show', '2026-10-10');
+  await news('Snow emergency', '2026-10-08 17:00', { source_name: CITY, category: 'announcement' });
+  await rateNews('Snow emergency', 4, true);
+  await signIn(YOU);
+  const read = async () => (await db.query(`select title, score from public.get_town_feed(
+    ('2026-10-08 18:00'::timestamp at time zone 'America/Chicago'), true)`)).rows.find((r) => r.title === 'Snow emergency').score;
+  assert.equal(await read(), null, 'only the admin');
+  await db.exec(`set request.jwt.claims = '${ADMIN}'`);
+  const s = await read();
+  assert.equal(s.importance, 4);
+  assert.equal(s.mustKnow, true);
+  assert.ok(s.total > 0 && s.spot === 1, JSON.stringify(s));
+  await db.exec('reset role; reset request.jwt.claims');
 });
