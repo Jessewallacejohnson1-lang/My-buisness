@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase, people } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 import { townDay } from './town_day.mjs';
 import { CARD_KEYS } from './event_card.mjs';
 
@@ -35,10 +36,7 @@ const game = async (fields = {}) => {
 const edit = (id, set, args = []) => db.query(`update public.club_events set ${set} where id = $1`, [id, ...args]);
 const moved = async (id) => (await db.query(`select moved_at is not null as moved, moved_from
   from public.club_events where id = $1`, [id])).rows[0];
-const as = async (who, sql, args = []) => {
-  await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify({ sub: who })}', false)`);
-  try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role; reset request.jwt.claims'); }
-};
+const as = signedIn(db);
 // Each row as the app reads it: its Event from the card, beside the bell's own.
 const mine = async (who = ME) => (await as(who, `select * from public.get_my_changes()`))
   .map(({ card, ...own }) => ({ ...card, ...own }));

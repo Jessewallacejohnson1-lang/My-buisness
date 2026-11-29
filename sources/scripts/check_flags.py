@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from write_judged import words
-from batch import layout, page_id
+from batch import json_lines, layout, page_id
 
 SOURCES = Path(__file__).resolve().parents[1]
 INSTRUCTIONS = SOURCES / "models" / "flag.md"
@@ -54,17 +54,8 @@ def ask(model, system, text):
 
 
 def flags_in(answer):
-    out = []
-    for line in answer.splitlines():
-        line = line.strip().strip(",")
-        if line.startswith("{"):
-            try:
-                f = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(f, dict) and f.get("page"):
-                out.append(f)
-    return out
+    kept = "\n".join(ln for ln in answer.splitlines() if ln.strip().strip(",").startswith("{"))  # as before: ", {" skipped
+    return [f for f in json_lines(kept) if f.get("page")]
 
 
 def title_words(text):

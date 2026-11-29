@@ -114,7 +114,7 @@ THE RULES
     a take-out stands. What the word rules leave, a model (the routine's Sonnet) reads beside its place's News (whatever their
     status) and Events from the last 14 days (told, sources/models/repeat.md), and a News it calls the same story
     is a repeat too: another wording, an update to a story still showing, or an Event already there (BP app
-    smooth-mornings 16; morning.py lays out the questions, check_repeats.py is its eval).
+    smooth-mornings 16; questions() lays out the questions and morning.py saves them, check_repeats.py is its eval).
   Merging: same place (or two names for one registry place), start within an hour (all-day ones: a day apart; one with no time: the
     same day), shared title words = one
     Event; a hyphen inside a word doesn't count ("Boo-tique" is "Bootique"). Shared means
@@ -189,6 +189,7 @@ EXISTING (--existing): the events already in the list, from yesterday on (cancel
 """
 
 import argparse, json, re, secrets, sys
+from collections import Counter
 from datetime import date, datetime, time, timedelta
 from itertools import groupby
 from pathlib import Path
@@ -1421,7 +1422,7 @@ def page_key(n):
 
 
 def answer_key(n, asked):
-    """The key of a News's answer in `asked`: its title's, else its page's, kept only for a page with one News (repeat_answers)."""
+    """The key of a News's answer in `asked`: its title's, else its page's, kept only for a page with one News (questions)."""
     return next((k for k in (repeat_key(n), page_key(n)) if k in asked), None)
 
 
@@ -1505,6 +1506,35 @@ def same_event_answers(answer, asks):
         ok = isinstance(j, int) and not isinstance(j, bool) and 1 <= j <= len(cands)
         got[a["event"]] = j - 1 if ok and words(a.get("title")) == words(cands[j - 1]["title"]) else None
     return got
+
+
+def questions(result, items, today, abouts=None):
+    """plan's questions (`ask`, `ask_events`) as the helpers' messages, the News's batches first and the Events' after,
+    each kind numbered from 1 through its batches so the helpers' lines share one file, and what each number stands
+    for, (News, Events), to save and give back to news_answers and event_answers. A News stands under its title's key
+    and, where its page gave one News of `items`, its page's: a title shortened after this keeps its answer."""
+    asks, event_asks, size = result["ask"], result["ask_events"], REPEAT_BATCH
+    batches = [repeat_questions(asks[b:b + size], today, b + 1) for b in range(0, len(asks), size)]
+    batches += [event_questions(event_asks[b:b + size], today, abouts, b + 1) for b in range(0, len(event_asks), size)]
+    per_page = Counter(page_key(it) for it in items if isinstance(it, dict) and it.get("kind") == "news"
+                       and isinstance(it.get("source_name"), str))
+    news = [[[repeat_key(n)] + [k for k in [page_key(n)] if k and per_page[k] == 1], c] for n, c in asks]
+    events = [[event_key(row), [[c.get("id") or event_key(c), c["title"]] for c in cands]] for row, cands in event_asks]
+    return batches, (news, events)
+
+
+def news_answers(asked, answer):
+    """{each key of a News in `asked` (questions): the row it repeats, or None} from the helpers' lines, and how many
+    were answered: plan's `asked`."""
+    got = same_story(answer, [({}, cands) for _, cands in asked])
+    return {key: got[i] for i, (keys, _) in enumerate(asked, 1) if i in got for key in keys}, len(got)
+
+
+def event_answers(asked, answer):
+    """{a new Event's key in `asked` (questions): the key of the Event it is, or None} from the helpers' `event` lines:
+    plan's `asked_events`."""
+    got = same_event_answers(answer, [({}, [{"title": t} for _, t in cands]) for _, cands in asked])
+    return {key: (cands[got[i]][0] if got[i] is not None else None) for i, (key, cands) in enumerate(asked, 1) if i in got}
 
 
 def group(old=None, facts=None, home=HOME):
@@ -3822,9 +3852,37 @@ def t_same_event_question_and_answer():
     assert same_event_answers('{"event": 1, "same_as": 2, "title": "All College Choir"}', [(row, cands)]) == {1: None}
 
 
+def t_repeat_questions_saved_and_answered():
+    """The morning's questions as saved (repeats-asked.json, events-asked.json) and read back from the helpers' lines."""
+    today = date(2026, 11, 22)
+    soon = {"title": "Closing for the Season Soon", "source_name": "The North Table", "published_at": "2026-11-20T00:00:00-06:00"}
+    news = [{"kind": "news", "title": f"Closing {i}", "source_name": "The North Table", "page": p}
+            for i, p in enumerate(["instagram-1", "instagram-2", "instagram-2", None, "instagram-5"])]
+    row = {"title": "Black Friday Event", "event_date": "2026-11-27", "start_time": "5 AM", "source_name": "WR Home",
+           "source_uid": "fb:1"}
+    copy = dict(row, title="Black Friday", source_name="White Peony", source_uid="page:x")
+    result = {"ask": [(n, [soon]) for n in news], "ask_events": [(row, [dict(copy, id="238ea1de"), copy])]}
+    batches, (asked, events) = questions(result, news + ["unreadable line"], today)
+    assert len(batches) == 3 and batches[1].startswith("Today is") and "## News 5, posted by" in batches[1] \
+        and "## Event 1: Black Friday Event" in batches[2], batches
+    assert [keys for keys, _ in asked] == [["The North Table\nclosing 0", "The North Table\npage:instagram-1"],
+                                           ["The North Table\nclosing 1"], ["The North Table\nclosing 2"],
+                                           ["The North Table\nclosing 3"],
+                                           ["The North Table\nclosing 4", "The North Table\npage:instagram-5"]], \
+        "two News from one page keep only their titles' keys"
+    assert events == [["WR Home\nfb:1", [["238ea1de", "Black Friday"], ["White Peony\npage:x", "Black Friday"]]]], events
+    asked, events = json.loads(json.dumps(asked, default=str)), json.loads(json.dumps(events))
+    lines = '{"news": 1, "same_as": 1, "title": "Closing for the Season Soon"}\n{"news": 2, "same_as": null}\n' \
+            '{"event": 1, "same_as": 2, "title": "Black Friday"}\n'
+    assert news_answers(asked, lines) == ({"The North Table\nclosing 0": soon, "The North Table\npage:instagram-1": soon,
+                                           "The North Table\nclosing 1": None}, 2)
+    assert event_answers(events, lines) == {"WR Home\nfb:1": "White Peony\npage:x"}
+    assert questions({"ask": [], "ask_events": []}, [], today) == ([], ([], []))
+
+
 
 TESTS = [t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
-         t_same_event_question_and_answer, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
+         t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
