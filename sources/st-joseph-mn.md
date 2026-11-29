@@ -2188,7 +2188,7 @@ status: active
 tier: listed
 category: amenity=police
 added_by: agent:discover
-address: "75 Callaway St E"  # the City's own page; 25 N College Ave was its old home (watch-every-place 60)
+# No address: it sits inside the Government Center, 75 Callaway St E (the City's page), whose entry owns that address; 25 N College Ave was its old home (watch-every-place 60).
 at: [45.56173, -94.31605]  # OpenStreetMap's station; the Census geocoder's 75 Callaway St E is 150 m off (two checks, watch-every-place 60)
 sources:
   - url: TODO
@@ -2475,6 +2475,7 @@ sources:
     method: fetch
     trust: official
     reader: tix
+    page: https://www.tix.com/ticket-sales/granitecity/6478  # the page a person opens; the url is its data
     team: Granite City Lumberjacks
     venue: Sports Arena East
     town: Sauk Rapids
@@ -2637,6 +2638,7 @@ aka: ["The La", "La Playette Bar"]
 added_by: agent:discover
 sources:
   - url: https://laplayette.com/api/trpc/events.list
+    page: https://laplayette.com/  # the page a person opens; the url is its data
     kind: website
     method: fetch
     trust: official
