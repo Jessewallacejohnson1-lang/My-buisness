@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 import run  # noqa: E402
 import write_judged  # noqa: E402
+from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
 
 BATCH = 40
@@ -69,12 +70,8 @@ def prepare(folder, db, today):
 def answers_in(text):
     """A helper's JSON lines, by Event id; a line that isn't one is skipped."""
     out = {}
-    for ln in text.splitlines():
-        try:
-            a = json.loads(ln.strip().strip(","))
-        except ValueError:
-            continue
-        if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("for"), str):
+    for a in json_lines(text):
+        if isinstance(a.get("id"), str) and isinstance(a.get("for"), str):
             out[a["id"]] = a["for"].strip()
     return out
 

@@ -12,6 +12,7 @@ and a long one lost every event past 15,000 characters).
   python3 sources/scripts/batch.py --selftest
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -59,6 +60,18 @@ def layout(pages, today, town=TOWNS[DEFAULT]["display"]):
     return out
 
 
+def json_lines(text):
+    """A model's answer as JSON lines: each line that is a JSON object, its trailing comma dropped. Prose, a code
+    fence, a cut-off line or JSON that isn't an object is skipped."""
+    for ln in text.splitlines():
+        try:
+            a = json.loads(ln.strip().strip(","))
+        except ValueError:
+            continue
+        if isinstance(a, dict):
+            yield a
+
+
 def selftest():
     from datetime import date
     menu = "Home | About | Menu | Gift cards | Contact us\n"
@@ -82,6 +95,8 @@ def selftest():
          and "=== PAGE p ===\nURL: u\nt\n" in layout([{"file": "p.txt", "url": "u", "text": "t"}], date(2026, 10, 13))[0]
          and "Today is Tuesday, October 13, 2026." in layout([long_page], date(2026, 10, 13))[0],
          "batches of 12, each page marked, a short page whole"),
+        (list(json_lines('Here you go:\n```json\n{"a": 1},\n\n  {"b": 2}  \n[1]\n7\n"s"\n{"c": 3\n```')) ==
+         [{"a": 1}, {"b": 2}], "an answer keeps only its JSON objects: prose, fence, comma, cut-off line, list skipped"),
     ]
     failed = [why for ok, why in checks if not ok]
     for why in failed:

@@ -38,6 +38,7 @@ import find_spots  # noqa: E402
 import registry  # noqa: E402
 import run  # noqa: E402
 import spots  # noqa: E402
+from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
 
 MAX = 8            # place lines looked up a morning: two helpers, about three searches each
@@ -201,12 +202,8 @@ def prepare(folder, db, today, given=None):
 def answers_in(text):
     """The helper's JSON lines, by venue key; a line that isn't one is skipped."""
     out = {}
-    for ln in text.splitlines():
-        try:
-            a = json.loads(ln.strip().strip(","))
-        except ValueError:
-            continue
-        if isinstance(a, dict) and isinstance(a.get("venue"), str):
+    for a in json_lines(text):
+        if isinstance(a.get("venue"), str):
             out[a["venue"]] = a
     return out
 
