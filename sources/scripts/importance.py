@@ -20,6 +20,8 @@ then puts it first for 24 hours from when it went up.
 
   python3 sources/scripts/importance.py prepare
   python3 sources/scripts/importance.py keep --dry-run
+  python3 sources/scripts/importance.py news-prepare      the social watch: the News alone
+  python3 sources/scripts/importance.py news-keep
   python3 sources/scripts/importance.py --selftest
 """
 
@@ -138,23 +140,26 @@ def message(events):
     return "".join(json.dumps({k: v for k, v in e.items() if k != "same"}, ensure_ascii=False) + "\n" for e in events)
 
 
-def prepare(run_, now=None):
+def prepare(run_, now=None, events=True):
+    """Lays out the Events and the News with no level; `events` False (the social watch's `news-prepare`): the News
+    alone, so a post found in the evening is rated that evening, not the next morning."""
     folder = run_.folder / "importance"
     for name in (*READINGS, *NEWS_READINGS):  # an earlier prepare's answers
         (run_.folder / name).unlink(missing_ok=True)
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    try:
-        events = todo(run_.db, run_.today)
-    except DbError as e:  # the morning goes on without levels
-        (folder / "skipped.txt").write_text(why := f"[importance] skipped: {' '.join(str(e).split())[:150]}")
-        return print(why)
-    (folder / "events.json").write_text(json.dumps(events, indent=1, ensure_ascii=False))
-    for i in range(0, len(events), BATCH):
-        (folder / f"batch-{i // BATCH + 1}.txt").write_text(message(events[i:i + BATCH]))
-    print(f"[importance] {sum(1 + len(e['same']) for e in events)} Events to rate in {len(events)} lines, "
-          f"{len(list(folder.glob('batch-*.txt')))} batches ({folder})")
+    if events:
+        try:
+            events = todo(run_.db, run_.today)
+        except DbError as e:  # the morning goes on without levels
+            (folder / "skipped.txt").write_text(why := f"[importance] skipped: {' '.join(str(e).split())[:150]}")
+            return print(why)
+        (folder / "events.json").write_text(json.dumps(events, indent=1, ensure_ascii=False))
+        for i in range(0, len(events), BATCH):
+            (folder / f"batch-{i // BATCH + 1}.txt").write_text(message(events[i:i + BATCH]))
+        print(f"[importance] {sum(1 + len(e['same']) for e in events)} Events to rate in {len(events)} lines, "
+              f"{len(list(folder.glob('batch-*.txt')))} batches ({folder})")
     try:
         news = news_todo(run_.db, now or datetime.now(write_judged.LOCAL))
     except DbError as e:  # no column yet: the Events still go on
@@ -423,6 +428,11 @@ def selftest():
            and "importance=is.null" in read and "status=eq.published" in read,
            f"only News still showing and with no level is laid out: {laid}")
         ok((r.folder / "importance/news-batch-1.txt").exists(), "News has batches of its own")
+        calls = len(db.calls)
+        prepare(r, now, events=False)
+        ok(not (r.folder / "importance/events.json").exists() and news_given(r.folder) == laid
+           and not any(c[1].startswith("club_events") for c in db.calls[calls:]),
+           "the social watch's prepare lays out the News alone and reads no Events")
         (r.folder / NEWS_READINGS[0]).write_text('{"id": "snow", "importance": 4, "must_know": true}\n')
         (r.folder / NEWS_READINGS[1]).write_text('{"id": "snow", "importance": 4, "must_know": true}\n')
         lines = keep(r)
@@ -450,7 +460,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("step", nargs="?", choices=["prepare", "keep"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "keep", "news-prepare", "news-keep"])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -459,9 +469,9 @@ def main():
     from morning_run import Run
     from read_events import LOCAL
     r = Run(registry.find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
-    if a.step == "prepare":
-        prepare(r)
-    elif a.step == "keep":
+    if a.step in ("prepare", "news-prepare"):
+        prepare(r, events=a.step == "prepare")
+    elif a.step in ("keep", "news-keep"):  # the same: a News-only prepare left no Events to save
         print("\n".join(keep(r, a.dry_run)))
     else:
         ap.print_help()
