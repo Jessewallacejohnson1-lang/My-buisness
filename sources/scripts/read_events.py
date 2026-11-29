@@ -1143,7 +1143,10 @@ def bound_items(text, entry, src, today):
         if not ahead(start if all_day else start.date(), today):
             continue
         uid, place = f"bound:{ev['UID'][1].strip()}", BOUND_DOUBLED.sub(r"\1", get("LOCATION"))
-        name = BOUND_LEVEL.sub("", re.sub(rf"\s*\({re.escape(level)}\)$", "", title) if level else title)
+        # Bound writes the level it shows in brackets even when its level field is empty ("Robotics: Competition
+        # (Robotics)", its DESCRIPTION "Robotics Robotics - Competition"): not part of the name.
+        shown = level or next((b for b in re.findall(r"\(([^()]+)\)$", title) if get("DESCRIPTION").startswith(f"{b} ")), "")
+        name = BOUND_LEVEL.sub("", re.sub(rf"\s*\({re.escape(shown)}\)$", "", title) if shown else title)
         # Bound cuts a long title off mid-word: "vs South Junior High (Mid".
         name = re.sub(r"\s*\([^)]*$", "", name)
         name = name.split(": ", 1)[1].strip() if ": " in name and key else "" if key and name.endswith(":") else name
@@ -1184,6 +1187,9 @@ def bound_items(text, entry, src, today):
             if " vs " in name and get("X-BND-ACTIVITYNAME"):
                 away, home = name.split(" vs ", 1)
                 name = f"{home} {get('X-BND-ACTIVITYNAME')} vs {away}"
+            # A middle school's show or meet says so, as its games do: the title is all the tagger reads (53).
+            if re.match(r"middle school\b", get("DESCRIPTION"), re.I) and not re.search(r"\b(ms|middle school)\b", name, re.I):
+                name = re.sub(r"(\s*\([^()]*\))?$", lambda m: f" · MS{m[0]}", name, count=1)
             out.append(judged(entry, src, title=name, start=start_at, all_day=all_day, place=place,
                               followers_only=far or bool(SCHOOL_ONLY.search(title)),
                               same=(start_at, key or name, level, place[:25]), **mark))
@@ -1272,7 +1278,7 @@ ONLINE = re.compile(r"\b(virtual|online|zoom|webinar)\b", re.I)
 PAPER_ENDING = re.compile(r"\s+—\s+([^—]*)$")
 # Who puts it on, in its description: "St. Joseph • Knights of Columbus hosts breakfast", "the Poor Clares of Sauk Rapids
 # invite you", "St. Anne’s Christian Women of Luxemburg (St. Wendelin’s Parish) will be hosting".
-HOSTED = re.compile(r"(?:^|[.,•–—]\s+)(?:[Tt]he\s+)?([A-Z][\w'’.&-]*(?:\s+(?:(?:of|the|and|&|for)\s+)*[A-Z][\w'’.&-]*)*)"
+HOSTED = re.compile(r"(?:^|[.,•–—]\s+|\bwhy\s+)(?:[Tt]he\s+)?([A-Z][\w'’.&-]*(?:\s+(?:(?:of|the|and|&|for)\s+)*(?:[A-Z][\w'’.&-]*|\d+(?:\.\d+)?\b))*)"
                     r"(?:\s+\([^)]*\))?\s+(?:hosts?|is hosting|are hosting|will (?:be )?host(?:ing)?|invites?|presents?)\b")
 
 
@@ -1285,10 +1291,10 @@ def town_of(address):
 def venue_of(address):
     """(the venue's name, its town) for the place line. A parish's name carries its own town, truer than its mail's:
     "St. Wendelin Parish – Luxemburg, 22714 State Highway 15, St. Cloud" is St. Wendelin Parish, Luxemburg."""
-    venue = address.split(",")[0].strip()
-    named = re.fullmatch(r"(.+?)\s+–\s+(.+)", venue)
+    # The name runs to its " – Town", past a comma of its own: "St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7".
+    named = re.match(r"([^–\d]+?)\s+–\s+([^,–]+)", address)
     town = named and town_of(f"{named[2]}, MN")
-    return (named[1], town) if town in NEAR_TOWNS else (venue, town_of(address))
+    return (named[1], town) if town in NEAR_TOWNS else (address.split(",")[0].strip(), town_of(address))
 
 
 def diocese_items(text, entry, src, today):
@@ -1792,11 +1798,13 @@ def t_closings_wait():
         assert not is_news(title, False), title
     hope = diocese_items("BEGIN:VEVENT\r\nUID:1-hope\r\nSUMMARY:Holiday Hope Event — St. Cloud\\, Calvary Community Church\r\n"
                          "DTSTART;TZID=America/Chicago:20261208T180000\r\nDTEND;TZID=America/Chicago:20261208T200000\r\n"
+                         "DESCRIPTION:That’s why Spirit 92.9 is hosting an event designed to offer you hope.\r\n"
                          "LOCATION:Calvary Community Church\\, 1200 Roosevelt Rd\\, St. Cloud\\, MN\r\nGEO:45.54;-94.16\r\n"
                          "URL:https://thecentralminnesotacatholic.org/event/holiday-hope-event-st-cloud-calvary-community-church/\r\n"
                          "END:VEVENT\r\n", CITY, {"url": "https://thecentralminnesotacatholic.org/?ical=1"}, date(2026, 11, 23))[0]
     assert (hope["kind"], hope["title"], hope["start"], hope["end"]) == (
         "event", "Holiday Hope Event", "2026-12-08T18:00:00-06:00", "2026-12-08T20:00:00-06:00"), hope
+    assert hope["source_name"] == "Spirit 92.9", hope["source_name"]  # its host, not the church it rents (53)
     assert say("Winter Break", start="2026-12-21").get("shows_from") is None, "the words have to say so"
     assert "shows_from" not in say("City Offices Closed"), "no day to wait for"
     assert "shows_from" not in say("Highway 23 closure", start="2026-12-21", category="road"), "a road report goes up"
@@ -1907,6 +1915,9 @@ def t_diocese():
     in_town = far.replace("116 8th Ave SE\\, Little Falls\\, MN", "116 8th Ave SE\\, St. Cloud\\, MN")
     assert "Taizé Prayer" in {i["title"] for i in diocese_items(in_town, paper, src, day)}, \
         "no map point and an address in a nearby town: in"
+    # A comma inside a parish's name isn't its end; a street's is (the paper's St. Augusta musical, live 2026-11-26).
+    got = venue_of("St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7 – St. Augusta, St. Cloud, MN, 56301-8779")
+    assert got == ("St. Mary, Help of Christians Parish", "St. Augusta"), got
 
 
 def t_diocese_repeats():
@@ -2703,6 +2714,11 @@ def t_gobound():
         assert one(summary, name.split("\\")[0].split()[0].lower(), level, name)["title"] == want, summary
     kb = one("Knowledge Bowl: North Branch vs Sartell (Varsity)", "knowledgebowl", "Varsity", "Knowledge Bowl")
     assert (kb["title"], kb["interest"], "game" in kb) == ("Sartell Knowledge Bowl vs North Branch", None, False), kb
+    # Bound shows a level in brackets with its level field empty: "Competition: Robotics" (watch-every-place 53).
+    robot = bound_items(ev("r2", "Robotics: Competition (Robotics) (Time TBA)", "robotics", "", "Robotics").replace(
+        "SUMMARY:", "DESCRIPTION:Robotics Robotics - Competition\r\nSUMMARY:"), {"_name": "Cathedral High School"}, src,
+        date(2026, 10, 25))
+    assert robot[0]["title"] == "Robotics Competition", robot[0]["title"]
     game = one("Basketball\\, Boys: Osseo vs St. Cloud Tech (B) (Time TBA)", "basketball", "B", "Basketball\\, Boys")
     assert game["game"]["teams"][0] == "Tech" and "TBA" not in game["title"], game["title"]
     assert one("Nordic Ski Racing\\, Girls: (JV) (Time TBA)", "nordic", "JV", "Nordic Ski Racing\\, Girls") is None, \
@@ -2748,6 +2764,18 @@ def t_gobound():
     assert away["game"]["sport"] == "Volleyball", "varsity says no level"
     assert (away["game"]["teams"], away["blurb"]) == (["Fergus Falls", "Apollo"], "Varsity volleyball: Fergus Falls "
                                                       "hosts Apollo."), away
+    from write_judged import tidy_title as _tidy
+    # A middle school's show or meet says so, as its games do: the title is all the tagger reads (watch-every-place 53).
+    for summary, key, level, words, want in [
+            ("Choir: Christmas Choir Concert (doors open at 5:45pm) (Middle School Choir)", "choir", "Middle School Choir",
+             "Middle School Choir Choir - Christmas Choir Concert (doors open at 5:45pm)", "Christmas Choir Concert · MS"),
+            ("Robotics: Tech Robotics Meet (Middle School)", "robotics", "", "Middle School Robotics - Tech Robotics Meet",
+             "Tech Robotics Meet · MS"),
+            ("Choir: Christmas Concert (High School Choir)", "choir", "High School Choir",
+             "High School Choir Choir - Christmas Concert", "Christmas Concert")]:
+        item = bound_items(ev("m1", summary, key, level, key.title()).replace("DTSTART", f"DESCRIPTION:{words}\r\nDTSTART", 1),
+                           {"_name": "Cathedral High School"}, src, date(2026, 10, 25))[0]
+        assert _tidy(item["title"]) == want, (summary, item["title"])
     assert bound_team({"_name": "Kennedy Community School"}) == "kennedy"
     assert bound_team({"_name": "Sauk Rapids-Rice High School"}) == "sauk-rapids-rice"
     # One Event for a festival every school lists, posted by the school whose venue it is.
