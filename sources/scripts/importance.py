@@ -6,7 +6,8 @@ turns out), from two helpers that rate it apart (BP app feed-learns 04; Jesse, 2
 The level goes in club_events.importance: the Town feed's score, the top five, what is live, the board pages. When the
 helpers disagree the lower level wins, so a 4 or 5 needs both. Held on top of that, whatever they say: a weekly Event is a 3
 at most (town-feed 74), and a City's Event is a 1 only when it is a meeting (from a City, 1 hides it as one). An Event with
-no level yet counts as 3 in the feed.
+no level yet counts as 3 in the feed. Each line also carries `good`, its Place's community value (1 to 5, BP app community-value
+06), read from the database for the run and never written here: something good for the Town can rise even when few go.
 
 `prepare` lays out the upcoming Events with no level, the same thing on several dates once, in batches of BATCH for two
 helpers each (sources/models/importance.md). `keep`, a step of `morning.py finish`, saves the levels both answered; one either
@@ -76,8 +77,19 @@ def weekly_series(db, today):
     return {k for k, d in days.items() if is_weekly(d)}
 
 
-def lay(rows, weeks):
+def goods(db):
+    """{Place entry id: its community value}, from the private ratings; {} when they can't be read (the morning goes on)."""
+    try:
+        levels = db.rest("POST", "rpc/place_ratings_now", {}) or {}
+        places = pages(db, "places?select=id,entry_id&entry_id=not.is.null&order=id")
+    except DbError:
+        return {}
+    return {p["entry_id"]: levels[p["id"]]["level"] for p in places if (levels.get(p["id"]) or {}).get("level")}
+
+
+def lay(rows, weeks, good=None):
     """The Events as the helpers read them, the same thing on several dates once (its other dates are its `same`)."""
+    good = good or {}
     things = {}
     for r in rows:
         host = (r.get("clubs") or {}).get("name") or r.get("source_name") or ""
@@ -89,17 +101,18 @@ def lay(rows, weeks):
         things[key] = {"id": r["id"], "title": r["title"], "host": host, "place": r.get("location") or "", "about": about,
                        "category": r.get("category"), **({"game": True} if write_judged.is_game(r) else {}),
                        **({"weekly": True} if series_key(r) in weeks else {}),
-                       **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {}), "same": []}
+                       **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {}),
+                       **({"good": good[r["place_entry_id"]]} if r.get("place_entry_id") in good else {}), "same": []}
     return list(things.values())
 
 
 def todo(db, today):
     """Approved upcoming Events with no level, but a private Group's and a friends-only one."""
     rows = pages(db, "club_events?select=id,title,location,description,category,sport,source_name,club_id,"
-                     "submitted_by,clubs(name,status,private)&status=eq.approved&kind=eq.event&importance=is.null"
+                     "submitted_by,place_entry_id,clubs(name,status,private)&status=eq.approved&kind=eq.event&importance=is.null"
                      f"&friends_only=is.false&and={quote(f'(or(event_date.gte.{today},end_at.gte.{today}))')}&order=event_date,id")
     rows = [r for r in rows if not (r.get("clubs") or {}).get("private")]
-    return lay(rows, weekly_series(db, today)) if rows else []
+    return lay(rows, weekly_series(db, today), goods(db)) if rows else []
 
 
 def message(events):
@@ -265,17 +278,20 @@ def selftest():
 
     row = lambda i, title, day, **more: {"id": i, "title": title, "event_date": day, "source_name": "Sal's", "club_id": None,
                                          "submitted_by": None, "clubs": None, "description": " Win\n meat ", **more}
-    raffle = [row(f"r{n}", "Meat Raffle", f"2026-11-{7 * n:02}") for n in range(1, 5)]
+    raffle = [row(f"r{n}", "Meat Raffle", f"2026-11-{7 * n:02}", place_entry_id="sals") for n in range(1, 5)]
     with tempfile.TemporaryDirectory() as tmp:
         db = FakeDb(answers={"club_events?select=id,title": [
             raffle[2], raffle[3], row("s", "Secret", "2026-11-18", clubs={"name": "Hush", "private": True}),
             row("p", "Pilates Class", "2026-11-19", source_name="City of St. Joseph")],
-            "club_events?select=title,club_id": raffle, "club_events?select=id,interests": [{"id": "p", "interests": ["health"], "interests_tagged_at": "x"}]})
+            "club_events?select=title,club_id": raffle, "club_events?select=id,interests": [{"id": "p", "interests": ["health"], "interests_tagged_at": "x"}],
+            "rpc/place_ratings_now": {"P1": {"level": 4}, "P2": {"level": 2}}, "places?": [{"id": "P1", "entry_id": "sals"}, {"id": "P3", "entry_id": "x"}]})
         r = Run(Path(tmp), date(2026, 11, 17), db)
         prepare(r)
         laid = given(r.folder)
         ok([(e["id"], e["same"], e.get("weekly"), e.get("city")) for e in laid] == [("r3", ["r4"], True, None), ("p", [], None, True)],
            f"one line for the same thing on two dates, weekly and city marked, a private Group's left out: {laid}")
+        ok([e.get("good") for e in laid] == [4, None] and '"good": 4' in (r.folder / "importance/batch-1.txt").read_text(),
+           f"a line carries its Place's community value, none without a rated Place: {laid}")
         ok('"same"' not in (r.folder / "importance/batch-1.txt").read_text() and "importance=is.null" in db.calls[0][1]
            and "friends_only=is.false" in db.calls[0][1], "the helpers never see the other dates; only Events with no level")
         ok(keep(r, dry_run=True)[0].startswith("[importance] rated 0 Events") and not db.writes("club_events"), "no answers, nothing rated")
@@ -295,6 +311,7 @@ def selftest():
             def rest(self, *a, **k):
                 raise DbError("GET", "club_events", 400, "column club_events.importance does not exist")
         r = Run(Path(tmp), date(2026, 11, 17), Down())
+        ok(goods(Down()) == {}, "no ratings to read: the lines go without `good`")
         prepare(r)
         ok(keep(r)[0].startswith("[importance] skipped: "), "no column yet: the morning goes on, and says so")
 

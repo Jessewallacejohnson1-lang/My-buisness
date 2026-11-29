@@ -6,7 +6,9 @@ own, and when you disagree the lower level counts. So give the level you really 
 
 Each line of the batch is one Event as JSON: `id`, `title`, `host` (who puts it on), `place`, `about` (the start of its
 description, often empty), `category`, `game: true` for a game between two teams, `weekly: true` when the same Event comes
-back every week, and `city: true` when the City puts it on.
+back every week, `city: true` when the City puts it on, and `good` (1 to 5) for how much its place gives the town: 5 the
+town would not be the same without it, 4 neighbours gather there or it helps many, 3 a good local place, 2 useful
+sometimes, 1 an errand.
 
 ## The levels
 
@@ -36,11 +38,18 @@ back every week, and `city: true` when the City puts it on.
 2. A `city` Event is a 1 only when it is a meeting. A City's class, program, hours or notice is a 2 or more: from a City, a 1
    is hidden as a meeting.
 3. Rate the Event, not its host or its place: a small class at the college is a 2, a band at a small bar is a 3.
-4. Rate it on what the line says. Never raise it on a guess that it might be famous.
-5. A date inside a bigger Event (a festival's kids' craft hour) is rated on its own.
-6. A parish's grief or support group and its own youth group's night are part of its round: 1. A monastery's or abbey's program
+4. **Good for the town.** An Event where neighbours help the town is one level above what its crowd alone would make it, up
+   to 4: a food packing night, a food or blood drive, a clean-up, a benefit for a neighbour in need, a volunteer day, a
+   fundraiser for a school, shelter or rescue. A food packing night with 12 helpers is a 3. A sale, a store's promotion or a
+   church's own round is not good for the town in this sense, whoever gets the money.
+5. `good` settles a close call: between two levels, take the higher when `good` is 4 or 5, else the lower. It never moves an
+   Event by itself.
+   A `weekly` Event takes neither this rule nor rule 4: its round is the same each week, whoever puts it on.
+6. Rate it on what the line says. Never raise it on a guess that it might be famous.
+7. A date inside a bigger Event (a festival's kids' craft hour) is rated on its own.
+8. A parish's grief or support group and its own youth group's night are part of its round: 1. A monastery's or abbey's program
    for the public (a retreat, talk, series) and a parish night for anyone's kids (Kid's Night Out) are not: 2 or 3.
-7. When unsure between two levels, the lower. With nothing to go on, 3.
+9. When unsure between two levels, the lower, unless rule 5 says the higher. With nothing to go on, 3.
 
 ## What to write
 
