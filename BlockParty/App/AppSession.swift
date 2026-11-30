@@ -49,6 +49,8 @@ final class AppSession {
     /// What the hello pill says next, and its reads (codebase-health-2 14). No line in `accountChanged`:
     /// it keeps no account's data, only when it last read and the phone's own cut-offs.
     let helloPill: HelloPill
+    /// Where a tap goes: the shell's stack, the map and the business page over it (codebase-health-3 06).
+    let opener: Opener
     private let hello: HelloInbox
     private let supabase: Supabase
     private let phone: UserDefaults
@@ -83,6 +85,7 @@ final class AppSession {
                               inbox: hello, phone: phone)
         self.supabase = supabase
         self.phone = phone
+        opener = Opener(search: searchModel, feed: townFeed, actions: actions, you: you, friends: friendsBook)
     }
 
     /// The live models, or the DEBUG samples each one's launch flags pick. Every one reads and
@@ -194,6 +197,14 @@ final class AppSession {
         }
         // Back the next day on Search: today's Events, not yesterday's (five-tabs 04).
         if tab == .search { Task { await townFeed.refresh() } }
+    }
+
+    /// Back after iOS shut the app down: the feed you left, and the Event page on top while the feed still has it
+    /// (`LeftOff`).
+    func resume(_ left: LeftOff) {
+        townFeed.resume(left)
+        eventOfTheDay.showKept()
+        opener.reopen(left.event)
     }
 
     /// Off to the background: the Town feed's views and opens go up now.

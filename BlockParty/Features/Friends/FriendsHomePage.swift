@@ -678,10 +678,8 @@ struct NeighborPage: View {
     @State private var extras: ProfileExtras?
     /// `get_profile` has answered, or failed: the counts' skeleton goes either way.
     @State private var extrasAnswered = false
-    @State private var pushedEvent: FeedCardItem?
-    @State private var pushedGroup: TownGroup?
-    /// For a Group page pushed from here: its New event's places.
-    @Environment(SearchModel.self) private var search: SearchModel?
+    /// A plan or a Group opens on the shell's stack (codebase-health-3 06).
+    @Environment(Opener.self) private var opener
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -706,10 +704,9 @@ struct NeighborPage: View {
                     }
                 }
                 .animation(Motion.smooth, value: settled)
-            } openEvent: { pushedEvent = $0 } openGroup: { pushedGroup = $0 }
+            // Not a Town feed open: the route the bell and a Town page's rows use, as this page's own push was.
+            } openEvent: { opener.push(NoticeEventRoute(item: $0)) } openGroup: { opener.open(.group($0)) }
         }
-        .navigationDestination(item: $pushedEvent) { EventPage(item: $0) }
-        .navigationDestination(item: $pushedGroup) { GroupPage(group: $0).environment(search) }
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in
             if gone { dismiss() }
