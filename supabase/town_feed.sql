@@ -173,10 +173,10 @@ as $$
     from (select 1) one
     left join public.town_profiles p on p.user_id = auth.uid()
   ),
-  -- What the caller said Not interested to (ticket 21): its series and host as real_events keys them.
-  hidden as (
-    select lower(btrim(e.title)) || '|' || coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as series,
-           coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
+  -- What the caller said Not interested to (ticket 21): its host, which sinks its other Events (`hidden_x`). Read once:
+  -- asked again for each Event it took 0.65 ms a time.
+  hidden as materialized (
+    select coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
            n.lowers  -- town-feed 22: false for a report
     from private.my_not_interested() n
     join public.club_events e on e.id = n.item_id
@@ -272,6 +272,18 @@ as $$
   cities as (
     select lower(pg.source_name) as source from public.town_pages pg where pg.slug = 'city'
   ),
+  -- Who may see it (codebase-health-3 01): one rule the Event calendar and the Town pages ask too, asked once for the
+  -- Events in the window before a series' date is picked. Its time window, order and score stay the feed's own.
+  window_ids as materialized (
+    select array(select e.id from public.club_events e, town
+                 where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
+                   and (e.event_date >= town.today - 60 or e.end_at > p_now)) as ids
+  ),
+  allowed as materialized (
+    select s.id from window_ids w, private.events_shown_to(w.ids, p_now) s(id)
+    except
+    select h.id from window_ids w, private.events_hidden_by(w.ids) h(id)
+  ),
   real_events as (
     select e.*,
            coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
@@ -348,28 +360,11 @@ as $$
       -- Called off: out of the feed, Hearted or not. Whoever Hearted it or is Going hears it in the bell
       -- (BP app inside-cards 16; until then a Heart kept it here).
       and e.cancelled_at is null
-      -- Nobody can sign up any more (signups_closed_by; BP app watch-every-place 49): out of the feed and its later list,
-      -- except for whoever is Going or Hearted it.
-      and (e.signups_closed_by is null
-           or exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.user_id = auth.uid())
-           or exists (select 1 from public.event_likes l where l.event_id = e.id and l.user_id = auth.uid()))
-      -- For college students (onboarding 21): only for those who picked College, or are Going or Hearted it.
-      and (not ('college' = any(e.interests) and e.interests_tagged_at is not null)
-           or (select 'college' = any(me.interests) from me)
-           or exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.user_id = auth.uid())
-           or exists (select 1 from public.event_likes l where l.event_id = e.id and l.user_id = auth.uid()))
+      -- Sign-ups closed, college only, a City meeting, middle school, the age rules, Mute and Not interested.
+      and e.id in (select a.id from allowed a)
       -- Followers only (a JV game, an away game, a banquet): only for those following its activity
       -- or its school (Jesse, 2026-10-25).
       and (not e.followers_only or fl.followed is not null)
-      -- A City meeting reaches only those who follow that City or the meeting's board (town-feed 05, 27),
-      -- or are Going to it or Hearted it, which always stay (ticket 05, inside-cards 16).
-      and (not mt.is_meeting
-           -- Or picked Town meetings, for one the tagger calls a meeting (onboarding 21).
-           or ('town_meetings' = any(e.interests) and (select 'town_meetings' = any(me.interests) from me))
-           or exists (select 1 from my_pages p where p.source = lower(e.source_name))
-           or exists (select 1 from my_boards b where b.id = mt.board)
-           or exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.user_id = auth.uid())
-           or exists (select 1 from public.event_likes l where l.event_id = e.id and l.user_id = auth.uid()))
   ),
   timed as (
     select r.*,
@@ -419,7 +414,6 @@ as $$
            greatest(0, extract(epoch from coalesce(e.starts_at, e.event_date::timestamp at time zone town.zone) - p_now) / 86400)
              as days_away,
            tg.tags,
-           yg.young,
            (select array_agg(x order by x) from unnest(tg.tags) x where x = any(me.interests)) as matched,
            -- The group that posted it, else, for a found Event, the group it was found for: worked out
            -- once here (`shown` is read twice, so kept) for the Group lift and the card's Join.
@@ -435,30 +429,10 @@ as $$
                                then array['middle_school'] else '{}' end as tags
                   from (select case when e.interests_tagged_at is not null then e.interests
                                     else array[e.category] end as t,
-                               concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl' as named) kb) tg,
-         -- Middle school sports and Knowledge Bowl (Jesse, 2026-11-05: "junior high sports typically are not gonna
-         -- be very popular"), for those who care (`scored`). A school's concerts and shows stay (MEMORY.md). Its title,
-         -- what it is or its activity says Knowledge Bowl: one said "Quiz competition" (watch-every-place 50).
-         lateral (select 'middle_school' = any(tg.tags) and e.interests_tagged_at is not null
-                         and ('watch_sports' = any(tg.tags)
-                              or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl') as young) yg
+                               concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl' as named) kb) tg
     where e.nth = 1
       -- After the best (town-feed 23): p_later asks for the Events not yet in, past their show-from day.
       and (town.today >= coalesce(e.shows_from, e.event_date - 14)) <> p_later
-      -- Not interested keeps out the item and every week of its series; Mute its host (ticket 21).
-      and not exists (select 1 from muted m where m.host = e.host)
-      -- Nor one a business you muted made with its host (town-feed 58): a place's mute is its name.
-      and not exists (select 1 from muted m join public.places pl on pl.name = m.host
-                      where pl.entry_id = any(e.collab_entry_ids))
-      and not exists (select 1 from hidden h where h.series = lower(btrim(e.title)) || '|' || e.host)
-      -- Under 18 never sees what its place keeps to 18+ or 21+ (ticket 19).
-      and (me.adult or not private.adults_only(e.place_entry_id, e.club_id, e.title || ' ' || coalesce(e.description, '')))
-      -- Nor an Event whose age mark starts at 18 or older: a host's Filter can say 19+ or Ages 18–30 (town-feed 52).
-      and (me.adult or coalesce((regexp_match(e.ages, '^(?:Ages )?(\d+)(?:\+|–)'))[1]::int, 0) < 18)
-      -- These go before the limit below, or the later list comes up short.
-      and (not p_later or not yg.young
-           or 'middle_school' = any(me.interests) or e.school_followed is not null or e.going or e.hearted
-           or exists (select 1 from private.friends_going(array[e.id])))
     -- Later Events come 20 at a time, soonest first, so the per-Event reads below run for those only.
     order by case when p_later then 1 end, sort_at
     limit case when p_later then 20 end
@@ -596,14 +570,10 @@ as $$
                   when c.live_kind and c.days_off = 0 then c.seen_today
                   else c.seen_times end)) as seen_x
     from counted c, weights
-    -- Only for those who picked Middle school, follow it, have a friend Going, or are Going to it or Hearted it.
-    where (not c.young
-       or 'middle_school' = any(c.matched)
-       or c.followed is not null or c.friends_n > 0 or c.going or c.hearted)
-      -- Routine business (importance 1: a church's own round, a club's meeting) reaches only those who follow its place,
-      -- host or page, have a friend Going, or are Going or Hearted it; its page still lists it (town-feed 78). A City
-      -- meeting has its own rule above.
-      and (coalesce(c.importance, 3) <> 1 or c.is_meeting
+    -- Routine business (importance 1: a church's own round, a club's meeting) reaches only those who follow its place,
+    -- host or page, have a friend Going, or are Going or Hearted it; its page still lists it (town-feed 78). A City
+    -- meeting has its own rule (private.events_shown_to).
+    where (coalesce(c.importance, 3) <> 1 or c.is_meeting
            or c.followed is not null or c.friends_n > 0 or c.going or c.hearted)
   ),
   totals as (

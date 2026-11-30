@@ -1,6 +1,6 @@
 // Fixed stories for get_town_calendar (supabase/migrations/*_town_calendar.sql), Search's Event calendar
 // (BP app five-tabs 10, 11): a year of public Events from the 1st of this month, every date of a series, months
-// before the show-from day.
+// before the show-from day. Who may see each Event is the Town feed's rule: its stories are who_may_see.test.mjs.
 // Run in PGlite like the Town feed's: `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,22 +58,6 @@ test('public Events only: no Group post, nothing for followers or friends alone,
   assert.deepEqual(await titles(), ['2026-11-20 Bake sale']);
 });
 
-test('an Event whose sign-ups closed leaves, but for whoever is Going or Hearted it, and comes back when they open', async () => {
-  await reset();
-  const going = await add('Paint night', '2026-11-20');
-  const hearted = await add('Retreat', '2026-11-21');
-  await add('Bake sale', '2026-11-22');
-  await db.query(`update public.club_events set signups_closed_by = 'page' where id = any($1)`, [[going, hearted]]);
-  await db.query('insert into public.event_rsvps (event_id, user_id) values ($1, $2)', [going, ME]);
-  await db.query('insert into public.event_likes (event_id, user_id) values ($1, $2)', [hearted, ME]);
-  const all = ['2026-11-20 Paint night', '2026-11-21 Retreat', '2026-11-22 Bake sale'];
-  assert.deepEqual(await titles(ME), all);
-  assert.deepEqual(await titles(NEIGHBOUR), ['2026-11-22 Bake sale']);
-  assert.deepEqual(await titles(null), ['2026-11-22 Bake sale']);
-  await db.query('update public.club_events set signups_closed_by = null');
-  assert.deepEqual(await titles(null), all);
-});
-
 test('the whole year from the first of this month, every earlier day of it too, every date of a series, past its show-from day', async () => {
   await reset();
   await add('Last month', '2026-10-31');
@@ -87,21 +71,6 @@ test('the whole year from the first of this month, every earlier day of it too, 
                                     '2026-11-17 Bingo night',
                                     '2026-11-24 Bingo night', '2026-12-01 Bingo night',
                                     '2027-04-09 Spring gala', '2027-10-31 Last day']);
-});
-
-test('Not interested keeps out every date of the series, Mute its host; only for the one who asked', async () => {
-  await reset();
-  const bingo = await add('Bingo night', '2026-11-17', { source_name: 'Legion' });
-  await add('Bingo night', '2026-11-24', { source_name: 'Legion' });
-  const raffle = await add('Meat raffle', '2026-11-20', { source_name: 'Sals' });
-  await add('Trivia', '2026-11-21', { source_name: 'Sals' });
-  await add('Bake sale', '2026-11-22');
-  await db.exec(`set role authenticated; set request.jwt.claim.sub = '${ME}'`);
-  await db.query('select public.set_not_interested($1)', [bingo]);
-  await db.query('select public.mute_host($1)', [raffle]);
-  await db.exec('reset role; reset request.jwt.claim.sub');
-  assert.deepEqual(await titles(ME), ['2026-11-22 Bake sale']);
-  assert.equal((await titles(NEIGHBOUR)).length, 5);
 });
 
 test('signed out reads the same public Events, each with every card key', async () => {
