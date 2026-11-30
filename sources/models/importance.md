@@ -64,7 +64,8 @@ One JSON object per Event, one per line, in the order given, and nothing else: n
 {"id": "<the Event's id>", "importance": 3}
 
 A Big game also gets `"title"`: its own short name, at most 30 characters, the school's `occasion` when it has one, else
-one you write from what the line says ("Homecoming", "Section 6AA Final", "State Quarterfinal"). Never invent a round the
-line doesn't give.
+one you write from what the line says ("Homecoming", "Section 6AA Final", "State Quarterfinal", "Dig Pink Game"). A Big
+game with no name of its own (a home football game like any other) gets no title: never the teams' names, never a round
+the line doesn't give.
 
 {"id": "<the game's id>", "importance": 4, "title": "Section 6AA Final"}
