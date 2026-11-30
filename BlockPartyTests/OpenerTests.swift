@@ -19,7 +19,7 @@ final class OpenerTests: XCTestCase {
                                    clubName: nil, sourceName: "City of St. Joseph"))
     }
 
-    private let sam = Neighbor(userId: "sam-1", displayName: "Sam", avatarUrl: nil, since: nil,
+    private let sam = Neighbor(userId: "6f1c2a9e-3b4d-4e8f-9a1b-2c3d4e5f6a7b", displayName: "Sam", avatarUrl: nil, since: nil,
                                relation: .stranger, mutualFriends: 0)
     private let sewing = TownGroup(id: "sewing", name: "Joetown Sewing Circle", photos: [])
 
@@ -29,7 +29,7 @@ final class OpenerTests: XCTestCase {
     }
 
     private func poi(_ placeId: String, _ name: String, logo: Bool) -> POI {
-        POI(id: UUID().uuidString, placeId: placeId, name: name, lat: 45.56, lon: -94.32, family: .business,
+        POI(id: placeId, placeId: "google-\(placeId)", name: name, lat: 45.56, lon: -94.32, family: .business,
             primaryType: "store", types: ["store"], address: nil, logoUrl: nil,
             searchLogo: logo ? SearchLogo.Row(url: URL(string: "https://example.com/logo-0.webp")!, hue: 354,
                                               chroma: true, wall: false) : nil,
@@ -110,7 +110,7 @@ final class OpenerTests: XCTestCase {
     /// A person, a page and a board open their pages; a board says whether you really follow it, and its City.
     func testAHostRowOpensItsPage() async {
         let (opener, _, _, actions, _) = await made()
-        let person = row(.profile, "sam-1", "Sam")
+        let person = row(.profile, sam.userId, "Sam")
         opener.open(.host(person, picture: .zero))
         XCTAssertEqual(opener.last, .push(FollowedPersonRoute(row: person)))
         opener.open(.host(row(.page, "p-city", Town.cityPage), picture: .zero))
