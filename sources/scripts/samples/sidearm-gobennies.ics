@@ -1,0 +1,72 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//SIDEARM Sports//NONSGML SIDEARM//EN
+X-WR-CALNAME:College of Saint Benedict Athletics
+X-PUBLISHED-TTL:PT120M
+BEGIN:VEVENT
+UID:vcal_10607-gobennies.com
+DTSTAMP:20261130T143211Z
+DTSTART:20261205T190000Z
+DTEND:20261205T220000Z
+LOCATION:, Claire Lynch Hall
+SUMMARY:College of Saint Benedict Dance Team  CSB Basketball vs St. Olaf - Club Team Performance
+DESCRIPTION:College of Saint Benedict Dance Team  CSB Basketball vs St. Olaf - Club Team Performance\n
+URL:https://gobennies.com/calendar.aspx?game_id=10607&amp;sport_id=15
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_10607-gobennies.com
+DTSTAMP:20261130T143211Z
+DTSTART:20261205T190000Z
+DTEND:20261205T220000Z
+LOCATION:, Claire Lynch Hall
+SUMMARY:College of Saint Benedict Dance Team  CSB Basketball vs St. Olaf - Club Team Performance
+DESCRIPTION:College of Saint Benedict Dance Team  CSB Basketball vs St. Olaf - Club Team Performance\n
+URL:https://gobennies.com/calendar.aspx?game_id=10607&amp;sport_id=15
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_10565-gobennies.com
+DTSTAMP:20261130T143211Z
+DTSTART:20270220T200000Z
+DTEND:20270220T220000Z
+LOCATION:St. Cloud\, Minn., Husky Dome
+SUMMARY:College of Saint Benedict Softball vs UW-Stout
+DESCRIPTION:College of Saint Benedict Softball vs UW-Stout\nStreaming Video: https://miacsportsnetwork.com/saintbenedict/\n
+URL:https://gobennies.com/calendar.aspx?game_id=10565&amp;sport_id=3
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_10522-gobennies.com
+DTSTAMP:20261130T143211Z
+DTSTART;VALUE=DATE:20270305
+DTEND;VALUE=DATE:20270306
+LOCATION:TBA
+SUMMARY:College of Saint Benedict Basketball vs NCAA First Round
+DESCRIPTION:College of Saint Benedict Basketball vs NCAA First Round\n
+URL:https://gobennies.com/calendar.aspx?game_id=10522&amp;sport_id=4
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_10428-gobennies.com
+DTSTAMP:20261130T143211Z
+DTSTART;VALUE=DATE:20261203
+DTEND;VALUE=DATE:20261204
+LOCATION:Rochester\, Minn.
+SUMMARY:College of Saint Benedict Swim and Dive vs Rochester Invite - Hosted by St. Cloud State
+DESCRIPTION:College of Saint Benedict Swim and Dive vs Rochester Invite - Hosted by St. Cloud State\n
+URL:https://gobennies.com/calendar.aspx?game_id=10428&amp;sport_id=9
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_10377-gobennies.com
+DTSTAMP:20261130T143211Z
+DTSTART:20270109T190000Z
+DTEND:20270109T210000Z
+LOCATION:St. Joseph\, Minn., Claire Lynch Hall
+SUMMARY:College of Saint Benedict Basketball vs Bethel - Alumnae Day
+DESCRIPTION:College of Saint Benedict Basketball vs Bethel - Alumnae Day\nStreaming Video: https://www.miacsportsnetwork.com/saintbenedict/\n
+URL:https://gobennies.com/calendar.aspx?game_id=10377&amp;sport_id=4
+PRIORITY:3
+END:VEVENT
+END:VCALENDAR

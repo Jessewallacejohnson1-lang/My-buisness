@@ -388,9 +388,10 @@ def two_hosts(a, b):
 def joins(g, f):
     """A copy joins a group by same_event with its first copy, or by two_hosts with every copy in it: a
     shared address is all its shops, so JoeTown's "Holiday Open House" at 25 First Ave NW must not make
-    White Peony's and W|R Home's, each at its own shop, one."""
+    White Peony's and W|R Home's, each at its own shop, one. Or it is a copy already in it posted twice (own_ids_differ)."""
     return same_event(g["facts"], f) or all(same_event(x, f) or two_hosts(x, f) == "one" or renamed(x, f)
-                                            for x in [g["facts"], *(ev["facts"] for _, ev in g["items"])])
+                                            for x in [g["facts"], *(ev["facts"] for _, ev in g["items"])]) \
+        or any(posted_twice(ev["facts"], f) for _, ev in g["items"])
 
 
 def renamed(a, b):
@@ -463,11 +464,15 @@ def place_facts(place, poster):
 
 
 def own_ids_differ(g, source, uid, facts):
-    """The source itself gave the two their own ids: two events, however alike, unless posted or listed twice."""
+    """The source itself gave the two their own ids: two events, however alike, unless posted or listed twice. Posted
+    twice beside this morning's copy counts too: a listed row whose title was fixed by hand ("SJU Swim and Dive vs
+    Gustavus") still gets the campus portal's copy by its id, and SIDEARM's copy of the very same listing joins it
+    (BP app sourcing-costs 04)."""
     seen = ([g["old"]] if g["old"] else []) + g["mentions"]
     return real_uid(uid) and any(m["source_name"] == source and real_uid(m.get("source_uid"))
                                  and m["source_uid"] != uid for m in seen) \
-        and not posted_twice(g["facts"], facts) and not listed_twice(g["facts"], facts)
+        and not posted_twice(g["facts"], facts) and not listed_twice(g["facts"], facts) \
+        and not any(posted_twice(ev["facts"], facts) for _, ev in g["items"])
 
 
 # Title and place wording (.claude/skills/title-and-place). Every posting passes through here,
@@ -2565,6 +2570,14 @@ def t_posted_twice():
                 all_day=True, end=None, area="game", interest="watch_sports", size="everyday")
     days = [item(source_uid="mshsl:12", start="2026-11-12", **meet), item(source_uid="mshsl:13", start="2026-11-13", **meet)]
     assert len(run(days)["events"]) == 2, "a meet's two days are two"
+    # A listed row whose title was fixed by hand: the portal's copy finds it by its id, and SIDEARM's copy of the very
+    # same listing joins that copy, not a second card (sourcing-costs 04).
+    swim = dict(game, title="SJU Swimming and Diving vs Gustavus Adolphus", place="Warner Palaestra Pool, Collegeville",
+                start="2027-01-30T13:00:00-06:00")
+    fixed = listed(title="SJU Swim and Dive vs Gustavus", event_date="2027-01-30", start_time="1 PM",
+                   location=swim["place"], source_name="SJU Athletics", source_uid="4075151")
+    both = run([item(source_uid="4075151", **swim), item(source_uid="sidearm:vcal_9590-gojohnnies.com", **swim)], [fixed])
+    assert [e["id"] for e in both["events"]] == [fixed["id"]], both["outcomes"]
 
 
 def t_same_time_no_place():

@@ -38,6 +38,8 @@ exact dates, no model. A source is read when its entry is active and it names a 
   igniter             a junior hockey team's Igniter ticket site (`team`, `venue`, `town`): its home games
   tix                 a junior hockey team's Tix.com ticket list, the JSON its page loads (`team`, `venue`, `town`):
                       its home games
+  sidearm             a college's SIDEARM Sports calendar feed (gojohnnies.com, gobennies.com): every game and
+                      meet; home games as the portal's, the rest for those who follow the college
   diocese             the diocesan paper's iCal feed (The Central Minnesota Catholic): Events within 20 miles,
                       in person, each once, hosted by who its description names
 
@@ -563,6 +565,78 @@ def music_items(page, url, entry, src, today):
 def read_csbsju_music(src, entry, today):
     return music_items(fetch(src["url"])[1], src["url"], entry, src, today)
 
+
+
+# CSB/SJU Athletics: SIDEARM's calendar feeds (BP app sourcing-costs 04) ---------------------------------------------
+
+# gojohnnies.com and gobennies.com run on SIDEARM Sports, whose calendar.ashx/calendar.ics lists the whole season: each
+# game's place, start, stream and ticket links, and after it its result ("[W] ...", "W 3-1"). A home game comes as the
+# portal's does (its host, title and About), so the writer keeps one card and the live scores follow it; a game or meet
+# away is for those who follow the college (Jesse, 2026-11-30). A playoff game whose opponent or place is still to come
+# waits, and the dance team's shows stay out, as on the portal.
+SIDEARM_HOSTS = {"gojohnnies.com": "SJU Athletics", "gobennies.com": "CSB Athletics"}
+SIDEARM_TEAMS = {"SJU Athletics": ("saint-johns", "Saint John's", "SJU"),
+                 "CSB Athletics": ("saint-benedict", "Saint Benedict", "CSB")}
+SIDEARM_GAME = re.compile(r"^(?:CSB|SJU) (?P<sport>.+?) (?P<how>vs\.?|at) (?P<them>.+)$")
+SIDEARM_WAITS = re.compile(r"^(tbd|tba|high seed host)$", re.I)  # a place still to come
+# Not a team: a playoff round ("NCAA Sweet Sixteen", "(MIAC Semifinals)"), a trip, a name still to come. A meet's
+# opponent is its meet ("MIAC Championship") and stays.
+SIDEARM_NO_TEAM = re.compile(r"^$|^(tbd|tba)$|\bncaa\b|\bmiac\b|\btrip\b", re.I)
+SIDEARM_TICKETS = re.compile(r"Tickets:\s*(\S+)")
+
+
+def sidearm_items(text, entry, src, today):
+    from write_judged import COLLEGES, NOT_A_TEAM, tidy_title
+    host = SIDEARM_HOSTS[urlparse(src["url"]).netloc.removeprefix("www.")]
+    team, ours, short = SIDEARM_TEAMS[host]
+    out = []
+    for ev in parse_ics(text):
+        get = lambda k: unescape(ev.get(k, ("", ""))[1])
+        if "DTSTART" not in ev or "UID" not in ev:
+            continue
+        start, all_day = when(ev["DTSTART"])
+        if not ahead(start if all_day else start.date(), today):
+            continue
+        title, place = re.sub(r"^\[[WLTN]\]\s*", "", get("SUMMARY")), get("LOCATION").strip(" ,")
+        for college, name in COLLEGES:
+            title = college.sub(name, title)
+        g = SIDEARM_GAME.match(title)
+        if not g or g["sport"].startswith("Dance") or SIDEARM_WAITS.match(place):
+            continue
+        # "DePauw (NCAA Third Round)", "Bethel - Alumnae Day": the team, then its night.
+        m = re.fullmatch(r"(.*?)(?:\s*\((.+)\)|\s+-\s+(.+))?", g["them"].strip())
+        them, night = re.sub(r"^#\d+\s+", "", m[1]).strip(), m[2] or m[3]
+        meet = BOUND_MEET.search(g["sport"]) or NOT_A_TEAM.search(them)
+        if not meet and SIDEARM_NO_TEAM.search(them):
+            continue  # a playoff game whose opponent is still to come
+        home = g["how"].startswith("vs") and bool(HOME_GAME.search(place))
+        # A town campus_town reads from "<town>, Minn."; a place with none ("Naples, Fla.") is far.
+        near = bool(HOME_GAME.search(place)) or bool(re.search(r",\s*(?:MN|Minn\.)", place)) \
+            and campus_town(place) in NEAR_TOWNS
+        kw = {}
+        if home or meet:
+            title, about = campus_game(title, place, host)
+        else:
+            # Away, or on ground neither college's: the host's team first (Jesse, title-and-place rules).
+            teams = [them, ours] if g["how"] == "at" else [ours, them]
+            title = game_title([them, short] if g["how"] == "at" else [short, them], g["sport"])
+            about = game_about("", g["sport"], teams[0], teams[1], hosted=g["how"] == "at", occasion=night)
+            kw["game"] = {"sport": g["sport"], "teams": teams, "occasion": night}
+        url = (SIDEARM_TICKETS.search(get("DESCRIPTION")) or [None, None])[1] or get("URL").replace("&amp;", "&")
+        end = when(ev["DTEND"])[0] if "DTEND" in ev and not all_day else None
+        out.append(judged(entry, src, title=tidy_title(title, host), start=start.isoformat(),
+                          end=end and end.isoformat(), all_day=all_day, place=place, town=campus_town(place) if near else None,
+                          area="campus" if near else "announced", blurb=about, source_name=host,
+                          interest="watch_sports", followers_only=not near, activity_team=team,
+                          source_url=url, source_uid=f"sidearm:{ev['UID'][1].strip()}", **kw))
+    if not out:
+        return out  # a feed that came back empty, not a season called off
+    return out + [{"kind": "schedule", "uid_prefix": "sidearm:", "from": today.isoformat(),
+                   "through": (today + timedelta(DAYS_AHEAD)).isoformat(), "sources": [host]}]
+
+
+def read_sidearm(src, entry, today):
+    return sidearm_items(fetch(src["url"])[1], entry, src, today)
 
 # Minnesota 511 ---------------------------------------------------------------------------
 
@@ -1677,7 +1751,7 @@ READERS = {"ical": read_ical, "pathify": read_pathify, "cars511": read_roads,
            "csbsju-music": read_csbsju_music,
            "civicplus-hcms": read_hcms, "rec1": read_rec1, "mshsl": read_league, "gobound": read_bound,
            "diocese": read_diocese, "hometeamsonline": read_hometeamsonline, "igniter": read_igniter,
-           "tix": read_tix}
+           "tix": read_tix, "sidearm": read_sidearm}
 
 
 def reader_of(src):
@@ -2664,6 +2738,38 @@ def t_items_fit_the_writer():
     assert knights["place_entry_id"] == "church-jospehs-st", "the paper's St. Joseph Parish is the Church of Saint Joseph"
 
 
+def t_sidearm():
+    """SIDEARM's feeds (sourcing-costs 04): a home game as the portal writes it, an away game with the host first for
+    followers, a game on far neutral ground for followers, near neutral ground for everyone; a played game, a playoff
+    with no opponent or place yet and the dance team out."""
+    day = date(2026, 11, 30)
+    read = lambda h: {i["title"]: i for i in sidearm_items(sample(f"sidearm-{h}.ics"), {"_name": h},
+                                                           {"url": f"https://{h}.com/calendar.ashx/calendar.ics"}, day)
+                      if i["kind"] == "event"}
+    sju, csb = read("gojohnnies"), read("gobennies")
+    assert sorted(sju) == ["SJU Basketball vs Hamline", "SJU Basketball vs Trine", "SJU Football vs DePauw: NCAA Third Round",
+                           "St. Scholastica Hockey vs SJU"], sorted(sju)
+    home = sju["SJU Basketball vs Hamline"]
+    assert (home["source_name"], home["start"][:16], home["followers_only"], home["area"], home["town"], "game" in home,
+            home["blurb"], home["source_uid"]) == ("SJU Athletics", "2026-12-02T19:00", False, "campus", "Collegeville",
+                                                   False, "Basketball: Saint John's hosts Hamline.",
+                                                   "sidearm:vcal_9434-gojohnnies.com"), home
+    assert home["source_url"].startswith("https://tickets.csbsju.edu/"), "its ticket page, as the portal's"
+    away = sju["St. Scholastica Hockey vs SJU"]
+    assert (away["game"]["teams"], away["followers_only"], away["activity_team"], away["town"]) == (
+        ["St. Scholastica", "Saint John's"], True, "saint-johns", None), away
+    trine = sju["SJU Basketball vs Trine"]
+    assert (trine["game"]["teams"], trine["followers_only"], trine["blurb"]) == (
+        ["Saint John's", "Trine"], True, "Basketball: Saint John's and Trine play."), "Stevens Point, Wis. is far"
+    assert set(csb) == {"CSB Basketball vs Bethel: Alumnae Day", "CSB Softball vs UW-Stout",
+                        "CSB Swim and Dive vs Rochester Invite"}, sorted(csb)
+    assert not csb["CSB Softball vs UW-Stout"]["followers_only"], "St. Cloud's Husky Dome is near: everyone's"
+    assert csb["CSB Basketball vs Bethel: Alumnae Day"]["blurb"].endswith("Alumnae Day."), "its night"
+    assert sidearm_items("BEGIN:VCALENDAR\nEND:VCALENDAR", {"_name": "x"}, {"url": "https://gobennies.com/x"}, day) == [], \
+        "an empty feed calls nothing off"
+    meet = csb["CSB Swim and Dive vs Rochester Invite"]
+    assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
+
 def t_gobound():
     def ev(uid, summary, key="", level="", name="", geo="45.570271;-94.210471", status="CONFIRMED",
            start="20261120T190000", place="St. Cloud Apollo High School Performing Arts Center"):
@@ -3024,7 +3130,7 @@ def t_town_teams():
         page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_closings_wait, t_games_complete, t_gobound, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_bound_two_varsity_games_one_day,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
