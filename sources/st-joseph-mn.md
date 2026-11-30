@@ -2247,7 +2247,7 @@ tier: watched
 category: nonprofits-charities
 added_by: agent:discover
 sources:
-  - url: https://sbm.osb.org/events/?ical=1
+  - url: https://sbm.osb.org/events/list/?ical=1
     kind: ical
     method: fetch
     trust: official
@@ -2262,7 +2262,7 @@ venue_at:
   "Saint Scholastica Convent": [45.5385, -94.12902]
   "scholastica convent": [45.5385, -94.12902]
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-30: the list feed is read; `/events/?ical=1` had come to give only the day's Event, so five virtual Lenten Wednesdays never came in (BP app watch-every-place 55).
 
 ## Speedway
 ```yaml
@@ -2658,12 +2658,8 @@ sources:
     kind: rss
     method: fetch
     trust: official
-  - url: https://visitstcloud.com/events/
-    kind: website
-    method: fetch
-    trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from osm, www.joetown.org. Mapped at 45.56472, -94.31871. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from osm, www.joetown.org. Mapped at 45.56472, -94.31871. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Its events page (`https://visitstcloud.com/events/`) left the watch 2026-11-29 (Jesse's yes, BP app sourcing-costs 03): a Timely embed the reader never saw (0 Events since Oct 16). The calendar's own feed, no login, is `https://events.timely.fun/api/calendars/54755972/export?format=ics` (2,885 events; on 2026-11-29 its 5 upcoming St. Joseph-area ones were already in the app from CSB SJU Outdoor U): read it when St. Cloud becomes a Town.
 
 ## The Wandering Cow
 ```yaml
