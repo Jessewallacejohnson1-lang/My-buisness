@@ -2,7 +2,8 @@
 -- 2026-11-30: "leaves town feed but people can find games in bp tab"). A game between two teams now reaches the Town
 -- feed only for whoever follows one of its schools or that sport of one (a team or activity follow, as a JV game
 -- already did), or when both Importance helpers rate it 4 or 5: a Big game (a homecoming, a playoff, a named rivalry),
--- which everyone sees, a far-away one too. Middle school keeps its own rule. Every game stays on its team page, its
+-- which everyone sees, a far-away one too. A game you're Going to or hearted, or a friend is Going to, stays for you.
+-- Middle school and a Knowledge Bowl keep their own rule. Every game stays on its team page, its
 -- Place page and in Search's calendar, and the Block Party tab's Event of the day keeps every game, as before.
 --
 -- The Town feed's body is supabase/town_feed.sql, copied whole, as every change to it is (MEMORY.md, 2026-10-17); only
@@ -299,6 +300,19 @@ as $$
   series_ok as materialized (
     select s.id from window_ids w, private.events_shown_to(w.ids, p_now, true, false) s(id)
   ),
+  -- The games that stay in the caller's Town feed though they follow neither team (game-card 38): Going or Hearted lets
+  -- every rule but the age ones through (inside-cards 16), and a friend Going, as it does a middle school game.
+  games_kept as materialized (
+    select r.event_id as id from public.event_rsvps r where r.user_id = auth.uid()
+    union
+    select l.event_id from public.event_likes l where l.user_id = auth.uid()
+    union
+    select f.event_id
+    from window_ids w,
+         private.friends_going(array(select e.id from public.club_events e
+                                     where e.id = any(w.ids) and e.team_ids is not null)) f
+    where auth.uid() is not null
+  ),
   real_events as (
     select e.*,
            coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
@@ -378,13 +392,14 @@ as $$
       -- Sign-ups closed, college only, a City meeting.
       and e.id in (select a.id from series_ok a)
       -- Followers only (a JV game, an away game, a banquet): only for those following its activity
-      -- or its school (Jesse, 2026-10-25). In the Town feed a game is too, at every level but middle school's (its own
-      -- rule, private.events_shown_to), unless it is a Big game, Importance 4 or 5, which everyone sees, far away or
-      -- not (BP app game-card 38, Jesse 2026-11-30). The Block Party tab's Event of the day (p_only) keeps today's rule.
-      -- The cheap half first, so the follow is worked out only for what it decides.
+      -- or its school (Jesse, 2026-10-25). In the Town feed a game is too, unless it is a Big game, Importance 4 or 5,
+      -- which everyone sees, far away or not, or one you're Going to or hearted or a friend is Going to (BP app
+      -- game-card 38, Jesse 2026-11-30). Middle school's and a Knowledge Bowl keep their own rule
+      -- (private.events_shown_to); the Block Party tab's Event of the day (p_only) keeps today's.
       and (case when e.team_ids is not null and p_only is null
-                     and not coalesce('middle_school' = any(e.interests), false)
-                then coalesce(e.importance, 0) >= 4
+                     and not (coalesce('middle_school' = any(e.interests), false)
+                              or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
+                then coalesce(e.importance, 0) >= 4 or e.id in (select k.id from games_kept k)
                 else not e.followers_only end
            or fl.followed is not null)
   ),

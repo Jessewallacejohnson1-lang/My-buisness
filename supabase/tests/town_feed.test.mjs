@@ -546,7 +546,7 @@ test("a team's games on two days lift its next game in that sport and name it; n
             'Augsburg and Bethel were in one tapped game each: a little');
 });
 
-test("a Sports pick follows the town's own teams' Big games and says its interest; no other game comes in by it or a Heart (onboarding 48, game-card 38)", async () => {
+test("a Sports pick follows the town's own teams' Big games and says its interest; it brings no other game in (onboarding 48, game-card 38)", async () => {
   await reset();
   await teams(['saint-johns', "Saint John's"], ['augsburg', 'Augsburg'], ['bethel', 'Bethel']);
   const sports = { source_name: SJU, category: 'watch_sports' };
@@ -571,13 +571,16 @@ test("a Sports pick follows the town's own teams' Big games and says its interes
   assert.equal(withSports['Augsburg Soccer vs Bethel'].score.yours, 0);
   // A followers-only game stays for its followers.
   assert.equal(withSports['SJU JV Soccer at Bethel'], undefined);
-  // An own team's game that isn't Big stays out of the Town feed, Sports pick and Heart or not (game-card 38): the
-  // Block Party tab offers it. Routine business (importance 1) gets no follow points, which only Event of the day reads.
+  // An own team's game that isn't Big stays out of the Town feed, Sports pick or not (game-card 38): the Block Party
+  // tab offers it.
   await db.exec('reset role');
   const routine = await game('SJU Soccer scrimmage', '2026-10-10', 'Soccer', ['saint-johns', 'augsburg'],
                              { ...sports, importance: 1 });
-  await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [routine, YOU]);
   assert.equal((await read(['watch_sports']))['SJU Soccer scrimmage'], undefined);
+  // Routine business (importance 1) gets no follow points, own team or not: it shows here only through your own Heart.
+  await db.exec('reset role');
+  await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [routine, YOU]);
+  assert.equal((await read(['watch_sports']))['SJU Soccer scrimmage'].score.follow, 0);
 });
 
 test('one tapped game lifts its team only a little, and its own day\'s JV game is another card', async () => {
@@ -1841,7 +1844,7 @@ test('a pushed score lands on its game; two complete reads in a row make the fin
   // A doubleheader can't be told apart on one channel: neither is listened to.
   await db.query(`update public.club_events set final_score = null where id = $1`, [game]);
   await add('SJU Soccer vs Augsburg', '2026-10-24', { start_time: '4 PM', source_name: 'SJU Athletics' });
-  await db.query(`update public.club_events set importance = 4, sport = 'Soccer', team_ids = array['saint-johns', 'augsburg']
+  await db.query(`update public.club_events set sport = 'Soccer', team_ids = array['saint-johns', 'augsburg']
     where title = 'SJU Soccer vs Augsburg'`);
   assert.deepEqual(await on('2026-10-24 13:30'), []);
 });
@@ -1888,7 +1891,7 @@ test('scoring plays are kept as SIDEARM lists them: each play that changed the s
 test("a goal SIDEARM rewrites as its words fill in stays one play, the newest words, in its place (game-card 13)", async () => {
   await reset();
   const game = await add('CSB Soccer vs Macalester', '2026-11-03', { start_time: '2 PM', source_name: 'CSB Athletics' });
-  await db.query(`update public.club_events set importance = 4, sport = 'Soccer', team_ids = array['saint-benedict', 'macalester'],
+  await db.query(`update public.club_events set sport = 'Soccer', team_ids = array['saint-benedict', 'macalester'],
     live_score = '{"host_home": true}' where id = $1`, [game]);
   const record = async (g) => (await db.query('select public.record_live_score($1, $2::jsonb) as r',
                                               [game, JSON.stringify(g)])).rows[0].r;
@@ -1984,7 +1987,7 @@ test("basketball keeps each team's fouls this quarter by play, as SIDEARM counts
 test("a minute-old basketball score SIDEARM confirms is written again with its fouls and bar, so Bonus keeps counting", async () => {
   await reset();
   const game = await add('CSB Basketball vs Augsburg', '2026-02-21', { start_time: '1 PM', source_name: 'CSB Athletics' });
-  await db.query(`update public.club_events set importance = 4, sport = 'Basketball', team_ids = array['saint-benedict', 'augsburg']
+  await db.query(`update public.club_events set sport = 'Basketball', team_ids = array['saint-benedict', 'augsburg']
     where id = $1`, [game]);
   const live = async () => (await db.query('select live_score from public.club_events where id = $1', [game])).rows[0].live_score;
   // Mid-1st, the quarter's fouls so far: the clock then stands still (a timeout), and SIDEARM pushes the same Game.
@@ -2062,7 +2065,7 @@ test("a tie in overtime takes its penalty kicks with its final, and the job read
   };
   const reads = async () => (await db.query('select uri from fake.calls')).rows.map((r) => r.uri);
   const game = await add('CSB Soccer vs Macalester', '2026-11-03', { start_time: '2 PM', source_name: 'CSB Athletics' });
-  await db.query(`update public.club_events set importance = 4, sport = 'Soccer', team_ids = array['saint-benedict', 'macalester'] where id = $1`, [game]);
+  await db.query(`update public.club_events set sport = 'Soccer', team_ids = array['saint-benedict', 'macalester'] where id = $1`, [game]);
   const record = async (g) => (await db.query('select public.record_live_score($1, $2::jsonb) as r',
                                               [game, JSON.stringify(g)])).rows[0].r;
   const row = async () => (await db.query('select live_score, final_score from public.club_events where id = $1', [game])).rows[0];
@@ -2969,34 +2972,48 @@ test('Event of the day is never a followers-only Event, even for its followers',
 
 // Games leave the Town feed (BP app game-card 38, Jesse 2026-11-30: "leaves town feed but people can find games in bp
 // tab"): a game reaches it only for whoever follows one of its teams, or that sport of one, unless it is a Big game.
-test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too; middle school and Event of the day keep their rules (game-card 38)', async () => {
+test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too, or you or a friend go; middle school and Event of the day keep their rules (game-card 38)', async () => {
   await reset();
   await schools();
-  const plain = await game('Cathedral Volleyball vs Sartell', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
+  const plain = await game('Cathedral Volleyball vs Sartell', day(1), 'Volleyball', ['cathedral', 'sartell'],
                            { importance: 3 });
-  await game('Sartell Football vs Apollo: Homecoming', '2026-10-09', 'Football', ['sartell', 'apollo'], { importance: 4 });
-  await game('Apollo Football at Cathedral: Section Final', '2026-10-09', 'Football', ['apollo', 'cathedral'],
+  await game('Sartell Football vs Apollo: Homecoming', day(1), 'Football', ['sartell', 'apollo'], { importance: 4 });
+  await game('Apollo Football at Cathedral: Section Final', day(1), 'Football', ['apollo', 'cathedral'],
              { importance: 5, followersOnly: true });
-  const young = await game('Sartell 7th Grade Volleyball vs Apollo', '2026-10-09', 'Volleyball', ['sartell', 'apollo'],
+  const young = await game('Sartell 7th Grade Volleyball vs Apollo', day(1), 'Volleyball', ['sartell', 'apollo'],
                            { importance: 2 });
   await tagged(young, ['watch_sports', 'middle_school'], 2);
-  await add('Fall fair', '2026-10-09', { start_time: '7 PM' });
+  const hockey = await game('Apollo Hockey vs Sartell', day(1), 'Hockey', ['apollo', 'sartell'], { importance: 3 });
+  await add('Fall fair', day(1), { start_time: '7 PM' });
   const BIG = ['Apollo Football at Cathedral: Section Final', 'Fall fair', 'Sartell Football vs Apollo: Homecoming'];
-  const seen = async (interests = []) => { await signIn(ME, interests); return (await titles('2026-10-08 12:00')).sort(); };
+  const seen = async (interests = []) => { await signIn(ME, interests); return (await titles(nowTown())).sort(); };
+  const plus = (...more) => [...BIG, ...more].sort();
   assert.deepEqual(await seen(), BIG, 'following nothing: the Big games, a far-away one too, and no other game');
   await follow(ME, 'activity', 'cathedral', 'Volleyball (girls)');
-  assert.deepEqual(await seen(), [...BIG, 'Cathedral Volleyball vs Sartell'].sort(), 'following its sport at Cathedral');
+  assert.deepEqual(await seen(), plus('Cathedral Volleyball vs Sartell'), 'following its sport at Cathedral');
   await db.exec('reset role; delete from public.town_follows');
   await follow(ME, 'team', 'sartell');
-  assert.deepEqual(await seen(), [...BIG, 'Cathedral Volleyball vs Sartell', 'Sartell 7th Grade Volleyball vs Apollo'].sort(),
-                   'following Sartell: its games, the other team\'s home game and middle school\'s too');
+  assert.deepEqual(await seen(), plus('Apollo Hockey vs Sartell', 'Cathedral Volleyball vs Sartell',
+                                      'Sartell 7th Grade Volleyball vs Apollo'),
+                   'following Sartell: every game it plays, middle school\'s too');
   await db.exec('reset role; delete from public.town_follows');
-  assert.deepEqual(await seen(['middle_school']), [...BIG, 'Sartell 7th Grade Volleyball vs Apollo'].sort(),
+  assert.deepEqual(await seen(['middle_school']), plus('Sartell 7th Grade Volleyball vs Apollo'),
                    'middle school by its own rule: whoever picked it');
+  // Going, a Heart, a friend Going: each keeps a game (inside-cards 16).
+  await goes(plain, ME);
+  await neighbour(ANNA, 'Anna Lee');
+  await befriend(ME, ANNA);
+  await goes(hockey, ANNA);
+  assert.deepEqual(await seen(), plus('Apollo Hockey vs Sartell', 'Cathedral Volleyball vs Sartell'),
+                   'your Going and a friend\'s');
+  await db.exec('reset role; delete from public.event_rsvps');
+  await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [plain, ME]);
+  assert.deepEqual(await seen(), plus('Cathedral Volleyball vs Sartell'), 'your Heart');
+  await db.exec('reset role; delete from public.event_likes');
   // Event of the day still offers the day's standout game to anyone (the Block Party tab keeps every game).
-  await standouts('2026-10-09', [plain]);
+  await standouts(day(1), [plain]);
   await signIn(ME);
-  assert.deepEqual(await picks('2026-10-09 12:00'), ['Cathedral Volleyball vs Sartell']);
+  assert.deepEqual(await picks(`${day(1)} 12:00`), ['Cathedral Volleyball vs Sartell']);
 });
 
 // Report (ticket 22). The app calls report_event; the queue calls list_reports and resolve_reports.
@@ -4612,7 +4629,7 @@ for (const f of fridayFiles) {
     await db.exec(`insert into public.teams (id, name, short_name, logo_url) values
       ('${f.ours}', 'Ours', 'Ours', 'https://x/a.png'), ('${f.them}', 'Them', 'Them', 'https://x/b.png')`);
     const game = await add(f.name, '2026-11-06', { start_time: '7 PM', source_name: f.source });
-    await db.query(`update public.club_events set importance = 4, sport = 'Hockey', team_ids = array['${f.ours}', '${f.them}'] where id = $1`, [game]);
+    await db.query(`update public.club_events set sport = 'Hockey', team_ids = array['${f.ours}', '${f.them}'] where id = $1`, [game]);
     const record = async (g) => (await db.query('select public.record_live_score($1, $2::jsonb) as r', [game, JSON.stringify(g)])).rows[0].r;
     const row = async () => (await db.query('select live_score, scoring_plays, final_score from public.club_events where id = $1', [game])).rows[0];
     const plays = f.file.Plays;
@@ -4664,7 +4681,7 @@ test('the live-scores backup, a whole file with its plays oldest first, reads a 
   const at = (i, last) => ({ Game: { ...f.file.Game, IsComplete: false, Period: plays[i].Period, ClockSeconds: 1200 - plays[i].ClockSeconds, LastPlays: last } });
   const game = async (title) => {
     const id = await add(title, '2026-11-06', { start_time: '7 PM', source_name: f.source });
-    await db.query(`update public.club_events set importance = 4, sport = 'Hockey', team_ids = array['${f.ours}', '${f.them}'] where id = $1`, [id]);
+    await db.query(`update public.club_events set sport = 'Hockey', team_ids = array['${f.ours}', '${f.them}'] where id = $1`, [id]);
     return id;
   };
   const record = async (id, g) => (await db.query('select public.record_live_score($1, $2::jsonb) as r', [id, JSON.stringify(g)])).rows[0].r;

@@ -891,7 +891,12 @@ struct MainTabsView: View {
                               cards: feed.compactMap(\.card), posts: feed.compactMap(\.post),
                               // A story you hid or whose place you muted goes here too.
                               news: followingNews.items.filter { !townFeed.hides.isHidden(id: $0.id, host: $0.place) },
-                              feed: feed, games: searchModel.calendar ?? [])
+                              feed: feed,
+                              // Search's Event calendar, for a Sports pick's games; one you hid or whose host you
+                              // muted stays out, as on Town (BP app game-card 38).
+                              games: (searchModel.calendar ?? []).filter {
+                                  $0.item.game != nil && !townFeed.hides.isHidden($0.item)
+                              })
                         // Following's post and News cards (daily-tab 23): the •••'s Delete and
                         // the hold's Not interested and Mute.
                         .environment(townFeed)
