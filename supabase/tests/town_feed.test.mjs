@@ -5043,7 +5043,7 @@ test("a parent's Kids Event moves up; an adult who didn't pick Families & kids l
   assert.deepEqual(await titles('2026-10-08 12:00'), before, 'a teen who picked it is no parent');
 });
 
-test('Adults and Older adults move up from 18 and from 65; All ages and "10+" lift nobody (owner-judge 06)', async () => {
+test('Older adults move up from 65; Adults, All ages and "10+" lift nobody (owner-judge 06, 08)', async () => {
   await reset();
   await add('Book club', '2026-10-12', { start_time: '3 PM' });
   await aged('Meat raffle', '2026-10-14', 'Adults');
@@ -5051,9 +5051,9 @@ test('Adults and Older adults move up from 18 and from 65; All ages and "10+" li
   await aged('Robotics', '2026-10-13', '10+');
   const plain = ['Book club', 'Robotics', 'Meat raffle', 'Balance class'];
   await born(ME, '1962-01-01');   // 64
-  assert.deepEqual(await titles('2026-10-08 12:00'), ['Meat raffle', 'Book club', 'Robotics', 'Balance class']);
+  assert.deepEqual(await titles('2026-10-08 12:00'), plain);
   await born(ME, '1960-01-01');   // 66
-  assert.deepEqual(await titles('2026-10-08 12:00'), ['Meat raffle', 'Balance class', 'Book club', 'Robotics']);
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Balance class', 'Book club', 'Robotics', 'Meat raffle']);
   await born(ME, '2011-03-01');   // 15: no lift, and an Adults word hides nothing
   assert.deepEqual(await titles('2026-10-08 12:00'), plain);
 });

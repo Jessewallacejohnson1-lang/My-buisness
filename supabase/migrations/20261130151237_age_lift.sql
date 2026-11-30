@@ -6,10 +6,9 @@
 -- source's mark ("21+", "Ages 6–14", "Ages 12 and under"), or null, All ages. It fits:
 --   Kids, Families, a mark that starts under 13: an adult (18 up) who picked Families & kids
 --   Teens, a mark from 13 that ends by 19: 13 to 17
---   Adults, a mark from 18: 18 up; 21+ (or more): 21 up
 --   Older adults: 65 up
--- No birthday, All ages, or a mark like "10+": nothing. Never a reason on the card, and never lower: an Event that
--- doesn't fit is where it was. Under-18s still never get an adults-only Event (private.events_shown_to).
+-- No birthday, All ages, Adults, a mark like "10+" or "21+": nothing (Jesse, 2026-11-30, owner-judge 08: an Adults lift
+-- reaches nearly everyone, and bar bingo rose for all). Never a reason on the card, and never lower. Under-18s still never get an adults-only Event (private.events_shown_to).
 --
 -- get_town_feed is town_feed.sql below: `age` in the weights, `age_fit` in counted, `age_pts` in the sums and the
 -- Score line, as the gender lift (town-feed 52).
@@ -52,8 +51,6 @@ as $$
   select k.id,
          case when case k.age when 'kids' then me.parent and me.years >= 18
                               when 'teens' then me.years between 13 and 17
-                              when 'adults' then me.years >= 18
-                              when '21' then me.years >= 21
                               when 'older' then me.years >= 65 end
               then 1 else 0 end::float8
   from marked k
