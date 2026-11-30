@@ -704,7 +704,8 @@ struct NeighborPage: View {
                     }
                 }
                 .animation(Motion.smooth, value: settled)
-            } openEvent: { opener.open(.event($0)) } openGroup: { opener.open(.group($0)) }
+            // Not a Town feed open: the route the bell and a Town page's rows use, as this page's own push was.
+            } openEvent: { opener.push(NoticeEventRoute(item: $0)) } openGroup: { opener.open(.group($0)) }
         }
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in

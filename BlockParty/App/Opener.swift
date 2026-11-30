@@ -36,8 +36,6 @@ final class Opener {
         case friends(FriendsRoute)
         case following
         case notifications
-        case post(PostRoute)
-        case tag(TagRoute)
         /// Its News page when its post's words are read (town-feed 65), else its post.
         case news(TownNews)
         /// A Place's business page over the whole app (place-pages 05).
@@ -156,8 +154,6 @@ final class Opener {
         case .friends(let route): push(route)
         case .following: push(FollowingRoute())
         case .notifications: push(NotificationsRoute())
-        case .post(let route): push(route)
-        case .tag(let route): push(route)
         case .place(let item, let source):
             business.open(item, from: source)
             last = .place(item.id)
