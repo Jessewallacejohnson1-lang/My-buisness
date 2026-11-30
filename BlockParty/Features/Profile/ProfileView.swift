@@ -18,16 +18,13 @@ struct ProfileView: View {
     let model: ProfileModel
     /// You's Liked list, kept in the shell so a second visit shows the last list at once.
     let likes: YouModel
-    /// The town map, full screen, as the Town bar's yellow disc opens it (`RootView`).
-    let openMap: () -> Void
     @EnvironmentObject private var auth: AuthStore
-    /// Pushes a neighbour found by Your code's Scan a code onto the shell's stack.
-    @Environment(\.hostOpener) private var opener
+    /// Where a tap goes: the shell's stack, and the map as the Town bar's yellow disc opens it.
+    @Environment(Opener.self) private var opener
     @Environment(CalendarSync.self) private var calendarSync
-    /// For Muted and Following: a page pushed on the shell's stack reads the stack's environment,
-    /// not this page's, so each link hands these on (`RootView` gives them to the You tab).
+    /// For Muted: a page pushed on the shell's stack reads the stack's environment, not this page's, so its link
+    /// hands it on (`RootView` gives it to the You tab).
     @Environment(TownFeed.self) private var townFeed
-    @Environment(SearchModel.self) private var searchModel
     @Environment(FriendsBook.self) private var friendsBook
     @Environment(RealLifeActions.self) private var actions
     /// Your three weeks of Going and the Town's groups, the You tab's (`RootView`).
@@ -44,11 +41,8 @@ struct ProfileView: View {
     /// The Phone and Code steps, changing your number or adding one (onboarding 17).
     @State private var changing: PhoneForm?
     @State private var showingCode = false
-    @State private var pushedEvent: FeedCardItem?
-    @State private var pushedGroup: TownGroup?
     /// Start a group's sheet, from the last row of your Groups (BP app start-a-group 02).
     @State private var startingGroup = false
-    @State private var showingFollowing = false
 
     /// DEBUG-only: force the edit sheet open on launch so it can be screenshotted
     /// headlessly. No effect in release.
@@ -65,7 +59,7 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        ProfilePage(face: face, calendar: YouPage(model: you, open: { pushedEvent = $0 }, openGroup: { pushedGroup = $0 })) {
+        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) })) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // Your code: only a real account can be found, so the quiet one's would lead nowhere.
@@ -86,10 +80,10 @@ struct ProfileView: View {
             Haptics.selection()
             editing = true
         } openMap: {
-            openMap()
-        } openEvent: { pushedEvent = $0 } openGroup: { pushedGroup = $0 }
-        openFriends: { opener?.push(FriendsRoute.allFriends) } openFollowing: { showingFollowing = true }
-        openFollowers: { opener?.push(FriendsRoute.followers) }
+            opener.open(.townMap)
+        } openEvent: { opener.open(.event($0)) } openGroup: { opener.open(.group($0)) }
+        openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
+        openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
         // Room for the tab bar under your Groups, as every tab leaves.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -101,17 +95,12 @@ struct ProfileView: View {
         #if DEBUG
         .onChange(of: OpenCycle.shared.settings) { _, on in settings = on }
         #endif
-        .navigationDestination(item: $pushedEvent) { EventPage(item: $0) }
-        .navigationDestination(item: $pushedGroup) { GroupPage(group: $0).environment(searchModel) }
-        // The counts open their lists, as Instagram's do: Settings' Following here; friends and followers on the
-        // shell's stack, so a name in them opens its page (a list pushed from here held that push under it).
-        .navigationDestination(isPresented: $showingFollowing) { FollowingPage().environment(searchModel) }
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
         .sheet(isPresented: $startingGroup) {
-            StartGroupSheet(groups: you.groups ?? []) { pushedGroup = $0 }
+            StartGroupSheet(groups: you.groups ?? []) { opener.open(.group($0)) }
         }
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
-        .sheet(isPresented: $showingCode) { YourCodeSheet { opener?.push($0) } }
+        .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
     }
 
     /// Your page: your counts, the groups you're in (this session's joins laid over the read), your
@@ -271,7 +260,8 @@ struct ProfileView: View {
                 // have blocked anyone.
                 if friendsBook.hasAccount() {
                     // `following-row` (follows 02), beside Blocked.
-                    NavigationLink { FollowingPage().environment(searchModel) } label: {
+                    // On the shell's stack, so a row's page pushes over it (codebase-health-3 06).
+                    NavigationLink(value: FollowingRoute()) {
                         ProfileRow(icon: "person.2", title: "Following")
                     }
                     .buttonStyle(.press(.squish))

@@ -515,12 +515,12 @@ private struct TownRowsLoading: View {
 /// A date tile ("NOV" over "29"), then what it is and when: "Sat, Nov 29 · 10 AM".
 struct TownEventRow: View {
     let event: TownPageInfo.Event
-    @Environment(TownFeed.self) private var feed: TownFeed?
+    @Environment(TownFeed.self) private var feed
 
     var body: some View {
         // Opens its Event page, as a Town card does; the route Notifications uses, so an open from
         // here doesn't count toward the Town feed's popularity.
-        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed?.cards ?? []))) { row }
+        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row }
             .buttonStyle(.press(.squish))
     }
 

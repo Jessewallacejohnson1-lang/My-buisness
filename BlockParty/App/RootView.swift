@@ -162,7 +162,7 @@ struct RootView: View {
     /// The tabs come up only with an account and with onboarding done.
     nonisolated static func tabsUp(hasAccount: Bool, onboardingUp: Bool) -> Bool { hasAccount && !onboardingUp }
 
-    /// A neighbour's code from the iPhone camera (friends 07), or a Group's link (start-a-group 07). The tabs open it (`MainTabsView.openCode`)
+    /// A neighbour's code from the iPhone camera (friends 07), or a Group's link (start-a-group 07). The tabs open it (`Opener.openWaiting`)
     /// but it's caught here, above the gate, so it's known whether it came with no account and it's
     /// let go when an account ends. Left to SwiftUI, a link opened behind the Welcome waits for the
     /// next `onOpenURL` to appear, whoever's account that is.
@@ -228,32 +228,8 @@ struct RootView: View {
 
 /// The authed shell: the five tabs and the sheets and covers they open.
 struct MainTabsView: View {
-    /// View on Map from a held Town card (inside-cards 24): any Event with a spot opens our map on its bubble and
-    /// card, whatever its day (inside-cards 19); one with no spot known, Apple Maps at its place (`EventMapRoute`),
-    /// both from its card, so the tap answers at once. With neither the menu has no row.
-    private func viewOnMap(_ event: FeedCardItem) {
-        townFeed.views.tapped(event.id, .map)
-        switch EventMapRoute.route(event) {
-        case .ourMap(let spot): mapOpener?.show(.init(event: event, spot: spot, fromPage: false))
-        case .appleMaps(let url): UIApplication.shared.open(url)
-        case nil: break
-        }
-    }
-
-    /// A News item's own post or story, a found-link tap for the Feed to learn from (feed-learns 02).
-    private func openNewsLink(_ news: TownNews) {
-        townFeed.views.tapped(news.id, .link, news: true)
-        openLink(news.post)
-    }
-
     /// In its own app when that's on the phone, else in the in-app browser.
-    private func openLink(_ url: URL) {
-        Task {
-            if await !UIApplication.shared.open(url, options: [.universalLinksOnly: true]) {
-                InAppBrowser.open(url)
-            }
-        }
-    }
+    private var openLink: (URL) -> Void { opener.openLink }
 
     /// A website stays inside Block Party, as Instagram's do, so the tap can't lose your place
     /// (Jesse, 2026-11-06, BP app backlog 21). Mail, Settings and Apple Maps go as ever.
@@ -263,38 +239,6 @@ struct MainTabsView: View {
                   url.host()?.lowercased() != "maps.apple.com" else { return .systemAction }
             openLink(url)
             return .handled
-        }
-    }
-
-    /// Where a tap on the hello pill goes.
-    @MainActor
-    private func openHello(_ target: HelloDrop.Target) {
-        switch target {
-        // Your own Event's pill opens the card read for it (inside-cards 29); the feed's comes first.
-        case .event(let card): path.append(HelloInbox.shared.card(card.id, feed: townFeed.cards, or: card))
-        case .group(let group): path.append(group)
-        case .person(let person): path.append(person)
-        case .town: if tab != .town { select(.town) }
-        // A count's list opens on the pill itself, and each row comes back here as its Event (hello-drop 10).
-        case .events: break
-        // An Event from something you follow (hello-drop 07): its page while the feed has it, else Town.
-        case .eventID(let id):
-            if let card = townFeed.cards.first(where: { $0.id == id }) {
-                path.append(card)
-            } else if tab != .town {
-                select(.town)
-            }
-        // As the news card: its News page when its post's words are read (town-feed 65), else the post's own app when
-        // it's on the phone, else the in-app browser.
-        case .news(let post):
-            guard post.via != nil else { return openNewsLink(post) }
-            Task {
-                if await NewsPostWords.shared.caption(post.id) != nil {
-                    path.append(NewsRoute(news: post))
-                } else {
-                    openNewsLink(post)
-                }
-            }
         }
     }
 
@@ -318,21 +262,13 @@ struct MainTabsView: View {
         self.welcoming = welcoming
         // Town, or a DEBUG `-open-tab` override.
         _tabs = State(initialValue: TabSelection(MainTabsView.initialTab()))
-        // `-open-map` raises the map on launch, for screenshots: its real way in is a tap.
-        _showMap = State(initialValue: LaunchFlags.has(.openMap))
         let session = AppSession(profile: profile)
         _session = State(initialValue: session)
         // Back after iOS shut the app down: the feed you left, and the Event page on top while the
         // feed still has it (`LeftOff`).
         if let left = LeftOff.claim() {
-            session.townFeed.resume(left)
-            session.eventOfTheDay.showKept()
+            session.resume(left)
             if let tab = Tab(rawValue: left.tab) { _tabs = State(initialValue: TabSelection(tab)) }
-            if let id = left.event, let card = session.townFeed.cards.first(where: { $0.id == id }) {
-                _path = State(initialValue: NavigationPath([card]))
-                _reopened = State(initialValue: id)
-                LeftOff.pageToReopen = id
-            }
         }
     }
 
@@ -371,31 +307,15 @@ struct MainTabsView: View {
     private var dayPicks: DailyDayPicks { session.dayPicks }
     private var followingNews: FollowingNews { session.followingNews }
     private var notices: Notices { session.notices }
+    private var opener: Opener { session.opener }
     /// The day picked in Daily's week (daily-tab 16), nil for today: kept here so it stays while
     /// you switch tabs, and a new launch opens on today.
     @State private var dailyDay: String?
     /// Your Going in your iPhone Calendar, kept up to date from here while its switch in
     /// Profile is on (BP app docs/plans/you-tab, ticket 05).
     @State private var calendarSync = CalendarSync()
-    /// The shell stack's path: the bell, a neighbour's code, a Group's link and a followed row push onto it.
-    @State private var path = NavigationPath()
-    @State private var groupNotReady = false
     /// Counts taps on the Town tab while on Town (`TownView.tappedAgain`).
     @State private var townTappedAgain = 0
-    /// The Event page back on top after a restart: it's the same open, so it isn't counted again.
-    @State private var reopened: String?
-    /// A Place's business page from a host row (follows 08), over the whole shell as Search's is
-    /// over its tab.
-    @State private var placeOpener = BusinessOpener()
-    /// Made once, so the cards it reaches don't redraw each time the shell does.
-    @State private var hostOpener: HostOpener?
-    /// The map, presented full-screen from the map disc in the Town bar, an Event page's small map or a held
-    /// card's View on Map, rather than living in the tab bar. Its own state belongs to `SJMapView`.
-    @State private var showMap = false
-    /// Made once, as `hostOpener` is.
-    @State private var mapOpener: EventMapOpener?
-    /// Made once, as `hostOpener` is.
-    @State private var newsOpener: NewsOpener?
     /// New post, from the Town bar's + (BP app references/post-screen).
     @State private var creating = false
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
@@ -404,136 +324,28 @@ struct MainTabsView: View {
     private var profile: ProfileModel { session.profile }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// What a host row opens (follows 08): a person's page, a team's, a page, a board's meetings, or
-    /// a Place's business page flying out of its picture, as Search opens it (its logo, or its letter
-    /// disc while it has none); a Place Search hasn't read opens nothing.
-    private func makeHostOpener() -> HostOpener {
-        HostOpener(
-            opens: { row in
-                switch row.targetType {
-                case .profile, .team, .page, .board: true
-                case .place: placeItem(row) != nil
-                default: false
-                }
-            },
-            open: { row, picture in
-                switch row.targetType {
-                case .profile: path.append(FollowedPersonRoute(row: row))
-                // The school as Search has it, its own logo and colours from the first frame (inside-cards 33).
-                case .team: path.append(searchModel.schools.lazy.compactMap(\.team).first { $0.id == row.targetId }
-                                        ?? Game.Team(followed: row))
-                case .page: path.append(TownPageKind.of(row))
-                case .board:
-                    path.append(TownBoardRoute(board: .init(id: row.targetId, name: row.name,
-                                                            following: actions.follow(row.target).isFollowing, next: nil),
-                                               city: row.kind ?? Town.cityPage))
-                case .place:
-                    guard let item = placeItem(row) else { return }
-                    placeOpener.open(item, from: .init(logo: picture, box: picture, radius: picture.width / 2,
-                                                       shadow: item.markShadow, fades: row.pictureKind != "logo"))
-                default: break
-                }
-            },
-            group: { id in searchModel.groups.lazy.compactMap(\.townGroup).first { $0.id == id } },
-            push: { path.append($0) })
-    }
-
-    /// A Place's page as Search has it; nil for one Search can't open.
-    private func placeItem(_ row: FollowRow) -> SearchItem? {
-        searchModel.items.first { $0.placeID == row.targetId && $0.opens }
-    }
-
     /// One stack over the whole shell, so a pushed event page covers the tab bar
     /// and the edge swipe brings the town back under the finger. The shell draws
     /// its own chrome, so the system bar is hidden with `.toolbar(.hidden)` —
     /// never `navigationBarBackButtonHidden`, which kills the swipe back.
     /// `SwipeBack` keeps that swipe alive once the pushed page hides the bar too.
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: Bindable(opener).path) {
             shell
                 .toolbar(.hidden, for: .navigationBar)
                 .background { SwipeBack().frame(width: 0, height: 0) }
-                .navigationDestination(for: FeedCardItem.self) { item in
-                    EventPage(item: item)
-                        // Its menu's Not interested and Report.
-                        .environment(townFeed)
-                        .timesOpen("event")
-                        // An open, for popularity (ticket 20): only from the Town feed,
-                        // not Daily, which pushes the same page.
-                        .onAppear {
-                            if reopened == item.id {
-                                reopened = nil
-                            } else if tab == .town {
-                                townFeed.views.opened(item.id)
-                            }
-                        }
-                }
-                // Messages and a chat (five-tabs 05).
-                .navigationDestination(for: ChatRoute.self) { route in
-                    switch route {
-                    case .messages: MessagesPage().timesOpen("messages")
-                    case .requests: RequestsPage()
-                    case .chat(let chat): ChatPage(chat: chat).timesOpen("chat")
-                    case .person(let person): ChatPage(chat: nil, person: person)
-                    case .group(let id, let others, let name):
-                        ChatPage(chat: nil, groupID: id, groupOthers: others, groupName: name)
-                    case .going(let card, let isHost):
-                        ChatPage(chat: nil, event: card, eventHost: isHost)
-                    case .groupChat(let group):
-                        ChatPage(chat: nil, club: group)
-                    }
-                }
-                .navigationDestination(for: FriendsRoute.self) { route in
-                    switch route {
-                    case .contacts: FriendsContactsPage()
-                    case .allFriends: FriendsAllPage(groups: false)
-                    case .groups: FriendsAllPage(groups: true)
-                    case .followers: FollowersPage()
-                    }
-                }
-                // A neighbour's page, from any name or face: the Friends page or Search.
-                .navigationDestination(for: Neighbor.self) { NeighborPage(neighbor: $0).environment(searchModel).timesOpen("profile") }
-                // A local team's page, from its picture on a game card (hello-drop 03).
-                .navigationDestination(for: Game.Team.self) { TeamPage(team: $0).timesOpen("team") }
-                // A group's page, from Search's Groups shelf (rsvp-and-groups 05).
-                .navigationDestination(for: TownGroup.self) {
-                    // Search's places, for its Calendar's New event and Add when you meet (start-a-group 05).
-                    GroupPage(group: $0).environment(searchModel).timesOpen("group")
-                }
-                // The Town's own page or its City's, from the Town bar's wordmark menu or Daily's
-                // Town logo, and a board's, from its row (follows 04).
-                .navigationDestination(for: TownPageKind.self) { TownPageView(shown: $0).timesOpen("town-page") }
-                .navigationDestination(for: TownBoardRoute.self) { TownBoardPage(route: $0) }
-                // A person's page from a host row (follows 08).
-                .navigationDestination(for: FollowedPersonRoute.self) { FollowedNeighborPage(row: $0.row).environment(searchModel).timesOpen("profile") }
-                // The bell's page (school-activities 04).
-                .navigationDestination(for: NotificationsRoute.self) { _ in
-                    NotificationsPage().environment(townFeed).timesOpen("bell")
-                }
-                .navigationDestination(for: NoticeEventRoute.self) { route in
-                    EventPage(item: route.item).environment(townFeed)
-                }
-                // A post that names you, from the bell (town-feed 60).
-                .navigationDestination(for: PostRoute.self) { PostPage(post: $0.post, comments: $0.comments).environment(townFeed) }
-                .navigationDestination(for: TagRoute.self) { TagPage(tag: $0.tag).environment(townFeed) }
-                // A News with its post's own words, from its card or the hello pill (town-feed 65).
-                .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news).timesOpen("news") }
-                #if DEBUG
-                // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
-                .navigationDestination(for: BlankRoute.self) { _ in
-                    Color.red.ignoresSafeArea().toolbar(.hidden, for: .navigationBar).timesOpen("blank")
-                }
-                #endif
+                .modifier(ShellPages(session: session))
         }
-        // A host's name on a card or an Event page opens its own page (follows 08).
-        .environment(\.hostOpener, hostOpener)
-        .environment(\.openNews, newsOpener)
-        .environment(\.viewOnMap, mapOpener)
+        // The doors the cards and pages read, made once by the opener (codebase-health-3 06).
+        .environment(\.hostOpener, opener.hostDoor)
+        .environment(\.openNews, opener.newsDoor)
+        .environment(\.viewOnMap, opener.mapDoor)
+        .environment(opener)
         // The map is a destination, not a tab: full screen, with its own close, and its card opens the Event page on
         // the map's own stack (BP app references/map-reset). Out here, not on the stack's root, so it rises over a
         // pushed Event page too (inside-cards 19), and closing it lands back on that page where it was.
-        .fullScreenCover(isPresented: $showMap, onDismiss: { mapOpener?.ask = nil }) {
-            SJMapView(onClose: { showMap = false }, request: mapOpener)
+        .fullScreenCover(isPresented: Bindable(opener).showMap, onDismiss: { opener.mapDoor.ask = nil }) {
+            SJMapView(onClose: { opener.showMap = false }, request: opener.mapDoor)
                 .environment(\.hostOpener, nil)
                 .environment(actions)
                 .environment(friendsBook)
@@ -547,7 +359,7 @@ struct MainTabsView: View {
         .onChange(of: code.group, initial: true) { openWaitingCode() }
         .onChange(of: codeReady) { openWaitingCode() }
         // A Group's link the Town can't see yet (start-a-group 07).
-        .alert("This group isn't ready yet", isPresented: $groupNotReady) {}
+        .alert("This group isn't ready yet", isPresented: Bindable(opener).groupNotReady) {}
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
@@ -567,34 +379,27 @@ struct MainTabsView: View {
             // With `-start-group`, its sheet opens it instead.
             if let group = TownGroup.sampleForAdmin, LaunchFlags.value(.startGroup) == nil {
                 actions.read([group])
-                path.append(group)
+                opener.open(.group(group))
             }
         }
         #endif
         // Over the whole app, outside the stack: its Events close it and push their page (place-pages 05).
         .overlay {
             BusinessPage()
-                .environment(placeOpener)
+                .environment(opener.business)
                 .environment(searchModel)
-                .environment(\.openEvent, EventPageOpener { item in
-                    placeOpener.close()
-                    path.append(item)
-                })
+                .environment(\.openEvent, opener.eventDoor)
         }
         .onAppear {
-            placeOpener.reduceMotion = reduceMotion
-            if hostOpener == nil { hostOpener = makeHostOpener() }
-            if newsOpener == nil { newsOpener = NewsOpener { openHello(.news($0)) } }
-            if mapOpener == nil {
-                mapOpener = EventMapOpener(open: viewOnMap, show: { ask in
-                    mapOpener?.ask = ask
-                    showMap = true
-                })
-            }
+            opener.business.reduceMotion = reduceMotion
+            // The opener asks the shell which tab is up and switches it as a tap does.
+            let tabs = tabs
+            opener.tab = { tabs.tab }
+            opener.select = { [self] in select($0) }
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {
-            HelloDropView(pill: session.helloPill, open: openHello)
+            HelloDropView(pill: session.helloPill, open: { opener.open($0) })
         }
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.
@@ -618,7 +423,7 @@ struct MainTabsView: View {
             ShareCenter.shared.you = you
             ShareCenter.shared.actions = actions
             // The pencil's sheet and a Profile open a chat on the shell's stack.
-            chats.push = { path.append($0) }
+            chats.push = { opener.push($0) }
             // A chat's +: your Going and your hearts, read now if nothing has read them yet, else the Town's.
             chats.eventsToSend = {
                 if you.going == nil { await you.refresh() }
@@ -670,17 +475,19 @@ struct MainTabsView: View {
     private func openLaunchPages() {
         // DEBUG: `-open-friends` lands on the Friends tab.
         if LaunchFlags.has(.openFriends) { tab = .friends }
-        if LaunchFlags.has(.openNotifications) { path.append(NotificationsRoute()) }
+        if LaunchFlags.has(.openNotifications) { opener.open(.notifications) }
+        // `-open-map` raises the map on launch, for screenshots: its real way in is a tap.
+        if LaunchFlags.has(.openMap) { opener.open(.townMap) }
         #if DEBUG
         // `-open-team <uuid>` pushes that local school's page (school-activities 02).
         if let id = LaunchFlags.value(.openTeam),
            let team = try? JSONDecoder().decode(Game.Team.self, from: Data(
                #"{"name":"","id":"\#(id)","local":true}"#.utf8)) {
-            path.append(team)
+            opener.open(.team(team))
         }
         // `-open-page town|city` pushes that Town page (follows 04).
         if let kind = LaunchFlags.value(.openPage).flatMap({ TownPageKind(slug: $0) }) {
-            path.append(kind)
+            opener.open(.townPage(kind))
         }
         // `-open-event <id>` pushes that Event's page once the Town feed has it (e1 to e7
         // under `-town-samples`, or a live id), so a photo check needn't scroll for it.
@@ -688,7 +495,7 @@ struct MainTabsView: View {
             Task {
                 for _ in 0..<120 {
                     if let card = townFeed.entries?.lazy.compactMap(\.card).first(where: { $0.id == id }) {
-                        path.append(card)
+                        opener.open(.event(card))
                         return
                     }
                     try? await Task.sleep(for: .milliseconds(250))
@@ -726,43 +533,7 @@ struct MainTabsView: View {
 
     private var codeReady: Bool { launch.finished && !welcoming }
 
-    private func openWaitingCode() {
-        if let taken = code.take(ready: codeReady) { openCode(taken.id, addFriend: taken.addFriend) }
-        if let group = code.takeGroup(ready: codeReady) { openGroup(group) }
-    }
-
-    /// A Group's link (start-a-group 07): its page on the shell's stack, from a fresh read of the Groups you can
-    /// see. One you can't see yet (pending, and you weren't invited) says so; with no signal, nothing opens.
-    private func openGroup(_ id: String) {
-        showMap = false
-        Task {
-            guard let groups = await you.refreshGroups() else { return }
-            if let group = groups.first(where: { $0.id.lowercased() == id }) {
-                path.append(group)
-            } else {
-                groupNotReady = true
-            }
-        }
-    }
-
-    /// A neighbour's code (friends 07): their page on the shell's stack, over the map, once
-    /// `get_neighbor` answers; your own opens your Profile, the You tab. With no signal then, nothing
-    /// opens and they scan again (Jesse, 2026-11-06). `addFriend`: the request goes first, so the
-    /// page opens on Cancel request.
-    private func openCode(_ id: String, addFriend: Bool) {
-        showMap = false
-        if id == auth.userId?.lowercased() {
-            path = NavigationPath()
-            tab = .you
-            return
-        }
-        guard auth.hasAccount else { return }
-        Task {
-            guard let neighbor = try? await Neighbor.read(id) else { return }
-            if addFriend { friendsBook.requestFromCode(neighbor) }
-            path.append(neighbor)
-        }
-    }
+    private func openWaitingCode() { opener.openWaiting(&code, ready: codeReady) }
 
     private var shell: some View {
         ZStack(alignment: .bottom) {
@@ -869,10 +640,10 @@ struct MainTabsView: View {
         switch page {
         case .town:
             TownView(
-                onOpenMap: { showMap = true },
-                onOpenNotifications: { path.append(NotificationsRoute()) },
+                onOpenMap: { opener.open(.townMap) },
+                onOpenNotifications: { opener.open(.notifications) },
                 onCreate: create,
-                onOpenPage: { path.append($0) },
+                onOpenPage: { opener.open(.townPage($0)) },
                 townFeed: townFeed,
                 eventOfTheDay: eventOfTheDay,
                 places: searchModel.place,
@@ -921,7 +692,7 @@ struct MainTabsView: View {
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
             // Its Map button opens the map as the Town bar's yellow disc does.
-            ProfileView(model: session.profile, likes: likes, openMap: { showMap = true })
+            ProfileView(model: session.profile, likes: likes)
                 // Settings' Calendar switch, and what Muted and Following read.
                 .environment(calendarSync)
                 .environment(townFeed)
@@ -967,20 +738,21 @@ struct MainTabsView: View {
                 let cards = townFeed.cards
                 let card = cards[round % cards.count]
                 // A blank page, then another pushed from it: the push's own floor, from the shell and from a light page.
-                await step("blank", open: { path.append(BlankRoute()) }, back: {})
-                await step("blank2", open: { path.append(BlankRoute()) }, back: { path.removeLast(2) })
-                await step("event", open: { reopened = card.id; path.append(card) }, back: { path.removeLast() })
-                await step("bell", open: { path.append(NotificationsRoute()) }, back: { path.removeLast() })
-                await step("map", open: { showMap = true }, back: { showMap = false })
+                await step("blank", open: { opener.push(BlankRoute()) }, back: {})
+                await step("blank2", open: { opener.push(BlankRoute()) }, back: { opener.path.removeLast(2) })
+                await step("event", open: { opener.reopened = card.id; opener.open(.event(card)) },
+                           back: { opener.path.removeLast() })
+                await step("bell", open: { opener.open(.notifications) }, back: { opener.path.removeLast() })
+                await step("map", open: { opener.open(.townMap) }, back: { opener.showMap = false })
                 if let person = friendsBook.friends.first ?? friendsBook.suggested.first {
-                    await step("profile", open: { path.append(person) }, back: { path.removeLast() })
+                    await step("profile", open: { opener.open(.person(person)) }, back: { opener.path.removeLast() })
                 }
                 if let place = searchModel.items.first(where: { $0.kind == .business && $0.opens }) {
-                    await step("place", open: { placeOpener.open(place, from: .tile(place, box: box, radius: 0)) },
-                               back: { placeOpener.close() })
+                    await step("place", open: { opener.open(.place(place, from: .tile(place, box: box, radius: 0))) },
+                               back: { opener.business.close() })
                 }
-                await step("messages", open: { path.append(ChatRoute.messages) }, back: { path.removeLast() })
-                await step("town-page", open: { path.append(TownPageKind.town) }, back: { path.removeLast() })
+                await step("messages", open: { opener.open(.chat(.messages)) }, back: { opener.path.removeLast() })
+                await step("town-page", open: { opener.open(.townPage(.town)) }, back: { opener.path.removeLast() })
                 // ☰ Settings is the You tab's own push.
                 switchTab(to: .you)
                 await step("settings", open: { OpenCycle.shared.settings = true }, back: { OpenCycle.shared.settings = false })
