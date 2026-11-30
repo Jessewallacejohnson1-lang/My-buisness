@@ -1378,6 +1378,7 @@ def finish(run, dry_run):
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
+                       ("away finals", lambda: away_finals(run, dry_run)),
                        ("since the last report", lambda: since_lines(db, today)),
                        ("event photos", lambda: photo_lines(db, today)),
                        ("photo judge", lambda: judged_lines(run.folder)),
@@ -1415,6 +1416,51 @@ def finish(run, dry_run):
     print(report)
     run.finished()
 
+
+def away_finals(run, dry_run, get=None):
+    """The final score of each SJU and CSB game of the last three days that has none, from the colleges' SIDEARM feeds
+    (BP app sourcing-costs 05): the away games the live scores never follow. A score already there, from the
+    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is."""
+    from read_events import SIDEARM_HOSTS, SIDEARM_TEAMS, sidearm_results
+    import run as runner  # read_page, as the watch reads every page: its robots rules and turns
+    get = get or (lambda url: runner.read_page(url, "ical")[:2])
+    scores, ours, failed = {}, {}, []
+    for host, school in SIDEARM_HOSTS.items():
+        try:
+            got = sidearm_results(get(f"https://{host}/calendar.ashx/calendar.ics")[1], run.today)
+        except Exception as e:  # one college's feed down is a line, the other's scores still go in
+            failed.append(f"{host} not read ({' '.join(str(e).split())[:120]})")
+            continue
+        scores.update(got)
+        ours.update({u: SIDEARM_TEAMS[school][0] for u in got})
+    rows = []
+    if scores:
+        uids = quote(",".join(f'"{u}"' for u in scores))
+        ask = "club_events?select=id,title,source_uid,team_ids&final_score=is.null&team_ids=not.is.null&cancelled_at=is.null"
+        rows = run.db.rest("GET", f"{ask}&source_uid=in.({uids})") or []
+        # A home game the portal listed first holds SIDEARM's id as a mention.
+        owner = {m["event_id"]: m["source_uid"] for m in
+                 run.db.rest("GET", f"event_mentions?select=event_id,source_uid&source_uid=in.({uids})") or []}
+        seen = {r["id"] for r in rows}
+        if set(owner) - seen:
+            rows += run.db.rest("GET", f"{ask}&id=in.({','.join(sorted(set(owner) - seen))})") or []
+    saved = []
+    for r in rows:
+        uid = r["source_uid"] if r["source_uid"] in scores else owner.get(r["id"])
+        team = ours.get(uid)
+        if team not in (r["team_ids"] or []):
+            continue
+        us, them = scores[uid]
+        final = [us, them] if r["team_ids"][0] == team else [them, us]
+        if not dry_run:
+            run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
+                        prefer="return=minimal")
+        saved.append(f"{r['title']} {final[0]}-{final[1]}")
+    if not saved and not failed:
+        return []  # nothing played, or every final already in
+    word = "to save" if dry_run else "saved"
+    return [f"- Away finals: {len(saved)} {word}" + (f" ({', '.join(saved)})" if saved else "")
+            + (f"; {'; '.join(failed)}" if failed else "")]
 
 def map_spots(run, dry_run):
     """Each upcoming Event's spot from the registry, the hand files and addresses (spots.fill; BP app inside-cards 20).
@@ -1685,6 +1731,42 @@ def selftest():
     checks.append((waiting_lines(waiting([{"team_ids": ["a", "pierz"]}, {"team_ids": ["pierz", "b"]}]))
                    == ["- Waiting on a logo: 2 games, teams Pierz 2"] and waiting_lines(waiting([])) == [],
                    "the morning report names the games waiting on a logo, and says nothing with none"))
+    # Away finals (sourcing-costs 05): the home team's score first; a row the portal listed first found by its mention;
+    # a game without the college's team and a feed that fails are left alone.
+    feed = lambda uid, start, score: (f"BEGIN:VEVENT\nUID:{uid}\nDTSTART:{start}\nSUMMARY:x\n"
+                                      f"DESCRIPTION:x\\n{score}\\n\nEND:VEVENT\n")
+    johnnies = ("BEGIN:VCALENDAR\n" + feed("vcal_1-gojohnnies.com", "20261129T010000Z", "L 2-3")
+                + feed("vcal_2-gojohnnies.com", "20261129T190000Z", "W 70-61")
+                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0") + "END:VCALENDAR")
+    rows = {"a": {"id": "a", "title": "St. Olaf Hockey vs SJU", "source_uid": "sidearm:vcal_1-gojohnnies.com",
+                  "team_ids": ["st-olaf", "saint-johns"]},
+            "b": {"id": "b", "title": "SJU Basketball vs Hamline", "source_uid": "4852651", "team_ids": ["saint-johns", "hamline"]},
+            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]}}
+    patched = []
+
+    def rest(method, path, body=None, prefer=None):
+        if method == "PATCH":
+            return patched.append((path, body))
+        if path.startswith("event_mentions"):
+            return [{"event_id": "b", "source_uid": "sidearm:vcal_2-gojohnnies.com"}]
+        if "&id=in." in path:
+            return [rows[i] for i in path.split("&id=in.(")[1].rstrip(")").split(",")]
+        return [r for r in rows.values() if r["source_uid"].startswith("sidearm:")]
+
+    def get(url):
+        if "gobennies" in url:
+            raise OSError("timed out")
+        return 200, johnnies
+    finals_run = type("Run", (), {"db": type("Db", (), {"rest": staticmethod(rest)}), "today": date(2026, 11, 30)})
+    lines = away_finals(finals_run, False, get)
+    checks.append((sorted(patched) == [("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
+                                       ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]})]
+                   and lines == ["- Away finals: 2 saved (St. Olaf Hockey vs SJU 3-2, SJU Basketball vs Hamline 70-61); "
+                                 "gobennies.com not read (timed out)"],
+                   f"away finals: the home team's score first, found by mention too ({lines}, {patched})"))
+    patched.clear()
+    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 2 to save") and not patched,
+                   "a dry run saves nothing"))
     tmp = Path(__file__).resolve().parents[2] / ".runs" / "morning-selftest.md"
     tmp.parent.mkdir(exist_ok=True)
     tmp.write_text("---\nentry_id: milk\nurl: https://m\n---\n\nPlant Bingo Oct 24\n")

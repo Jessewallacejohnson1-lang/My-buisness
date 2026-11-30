@@ -635,6 +635,25 @@ def sidearm_items(text, entry, src, today):
                    "through": (today + timedelta(DAYS_AHEAD)).isoformat(), "sources": [host]}]
 
 
+SIDEARM_SCORE = re.compile(r"^([WLT]) (\d+)-(\d+)\b", re.M)
+
+
+def sidearm_results(text, today, days=3):
+    """Each game of the last `days` days its feed gives a result for: its uid, as sidearm_items gives it, -> (the
+    college's score, the other team's). SIDEARM writes the college's own first ("L 117-176"); a meet's place ("Third
+    (11 teams)") is no score (BP app sourcing-costs 05)."""
+    out = {}
+    for ev in parse_ics(text):
+        if "DTSTART" not in ev or "UID" not in ev:
+            continue
+        start, all_day = when(ev["DTSTART"])
+        if not today - timedelta(days) <= (start if all_day else start.date()) <= today:
+            continue
+        m = SIDEARM_SCORE.search(unescape(ev.get("DESCRIPTION", ("", ""))[1]))
+        if m:
+            out[f"sidearm:{ev['UID'][1].strip()}"] = (int(m[2]), int(m[3]))
+    return out
+
 def read_sidearm(src, entry, today):
     return sidearm_items(fetch(src["url"])[1], entry, src, today)
 
@@ -2769,6 +2788,9 @@ def t_sidearm():
     assert csb["CSB Basketball vs Bethel: Alumnae Day"]["blurb"].endswith("Alumnae Day."), "its night"
     assert sidearm_items("BEGIN:VCALENDAR\nEND:VCALENDAR", {"_name": "x"}, {"url": "https://gobennies.com/x"}, day) == [], \
         "an empty feed calls nothing off"
+    played = sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 1))
+    assert played == {"sidearm:vcal_9555-gojohnnies.com": (4, 2)}, played  # Oct 30, "W 4-2"; the rest still to play
+    assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
     meet = csb["CSB Swim and Dive vs Rochester Invite"]
     assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
 
