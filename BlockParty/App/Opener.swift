@@ -178,7 +178,7 @@ final class Opener {
     }
 
     /// Where a tap on the hello pill goes.
-    func open(_ hello: HelloDrop.Target) {
+    func open(hello: HelloDrop.Target) {
         switch hello {
         // Your own Event's pill opens the card read for it (inside-cards 29); the feed's comes first.
         case .event(let card): open(.event(HelloInbox.shared.card(card.id, feed: feed.cards, or: card)))

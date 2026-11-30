@@ -223,9 +223,9 @@ final class OpenerTests: XCTestCase {
     /// The hello pill: an Event while the feed has it, else Town.
     func testTheHelloPillOpensWhatItNames() async {
         let (opener, _, _, _, box) = await made(tab: .search)
-        opener.open(HelloDrop.Target.eventID("e2"))
+        opener.open(hello: .eventID("e2"))
         XCTAssertEqual(opener.last, .push(card("e2")))
-        opener.open(HelloDrop.Target.eventID("gone"))
+        opener.open(hello: .eventID("gone"))
         XCTAssertEqual(box.selected, [.town])
     }
 
