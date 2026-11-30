@@ -672,6 +672,36 @@ final class DailyPageTests: XCTestCase {
         XCTAssertTrue(lists(day: 1, topic: nil).forYou.isEmpty, "another day")
     }
 
+    /// Games leave the Town feed unless you follow one of their teams (BP app game-card 38): a Sports pick gets the
+    /// shown day's back from the Event calendar, after the feed's own, in For you today and in Suggestions on another
+    /// day, a swim meet with no Sports word too. A game the feed has isn't doubled; nobody else gets them.
+    @MainActor
+    func testASportsPickGetsTheDaysGamesFromTheCalendar() throws {
+        let now = dayStart.addingTimeInterval(8 * 3600)
+        let week = DailyWeek.days(from: now)
+        let teams = try JSONDecoder().decode(Game.self, from: Data(
+            #"{"sport":"Swimming","teams":[{"name":"ROCORI"},{"name":"Sartell"}]}"#.utf8))
+        func game(_ title: String, day: String = "2026-10-22") -> FeedCardItem {
+            var card = dayCard(title, day: day, at: "7 PM")
+            card.game = teams
+            return card
+        }
+        let cards = [dayCard("Live band", day: "2026-10-22", at: "8 PM"), game("Cathedral Hockey vs Sartell")]
+        let calendar = [game("ROCORI Swimming vs Sartell"), game("Friday swim", day: "2026-10-23"),
+                        game("Cathedral Hockey vs Sartell"), dayCard("Craft fair", day: "2026-10-22", at: "9 PM")]
+            .compactMap { YouCalendar.event(from: $0) }
+        func lists(day: Int, _ interests: [String]) -> DailyLists {
+            DailyLists.make(day: week[day], week: week, now: now, picks: [], cards: cards, feed: cards.map(entry),
+                            games: calendar, interests: interests, topic: nil,
+                            isGoing: { _ in false }, isHearted: { _ in false })
+        }
+        XCTAssertEqual(lists(day: 0, ["watch_sports"]).forYou.map(\.id),
+                       ["Live band", "Cathedral Hockey vs Sartell", "ROCORI Swimming vs Sartell"])
+        XCTAssertEqual(lists(day: 0, ["live_music"]).forYou.map(\.id), ["Live band", "Cathedral Hockey vs Sartell"])
+        XCTAssertEqual(lists(day: 1, ["watch_sports"]).suggestions.map(\.id), ["Friday swim"])
+        XCTAssertEqual(lists(day: 1, ["live_music"]).suggestions.map(\.id), [])
+    }
+
     /// Each section leaves out what one above it shows, and what you follow is Following's alone,
     /// so nothing is on the page twice (SPEC.md, school-activities 03).
     @MainActor

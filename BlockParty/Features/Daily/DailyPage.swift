@@ -106,10 +106,11 @@ struct DailyLists {
     /// `day`'s sections, `week` being today and the six days after it. Each leaves out what one
     /// above it shows (SPEC.md); a topic keeps only its own. `picks` are the day's Event of the day
     /// picks, `cards` the Town feed's, `posts` its neighbours' posts, `news` the followed places' News,
-    /// `feed` the Town feed's whole list in its order, for For you.
+    /// `feed` the Town feed's whole list in its order, for For you. `games`: the Event calendar's (Search's read), where
+    /// a Sports pick finds the day's games the Town feed leaves out (BP app game-card 38).
     static func make(day: DailyWeekDay, week: [DailyWeekDay], now: Date, picks: [DailyEvent],
                      cards: [FeedCardItem], posts: [TownPost] = [], news: [TownNews] = [],
-                     feed: [TownFeedEntry] = [], interests: [String], topic: String?,
+                     feed: [TownFeedEntry] = [], games: [DailyEvent] = [], interests: [String], topic: String?,
                      isGoing: (FeedCardItem) -> Bool, isHearted: (FeedCardItem) -> Bool) -> DailyLists {
         let isToday = day == week.first
         // Another day's sections read from its midnight, so all of that day is still to come.
@@ -129,6 +130,12 @@ struct DailyLists {
         let followingCards = isToday && topic == nil
             ? DailyFollowingCard.today(posts: posts, news: news, rows: following.count, now: clock) : []
         let followed = Set(following.map(\.event.id))
+        // A game reaches the Town feed only when you follow one of its teams or it is a Big game (BP app game-card 38,
+        // Jesse 2026-11-30: "people can find games in bp tab"): a Sports pick gets the day's others back here, after
+        // the feed's own in Suggestions and For you.
+        let inFeed = Set(cards.map(\.id))
+        let dayGames = interests.contains("watch_sports")
+            ? games.filter { $0.item.game != nil && $0.item.eventDate == day.id && !inFeed.contains($0.id) } : []
         let cards = cards.filter { !followed.contains($0.id) }
         let friendsGoing = (DailyEvent.sampleFriendsGoing(now: clock)
             ?? DailyEvent.friendsGoing(from: cards, days: friendDays, now: clock, without: events))
@@ -138,11 +145,16 @@ struct DailyLists {
         let suggestions = DailyEvent.sampleSuggestions(now: clock).map {
             DailyEvent.showing($0.filter { left($0.item) }, now: clock, without: events + friendsGoing,
                                limit: DailyRowMetric.limit)
-        } ?? DailyEvent.suggestions(from: cards, day: day.id, interests: interests, now: clock,
-                                    without: events + friendsGoing, left: left)
+        } ?? Array((DailyEvent.suggestions(from: cards, day: day.id, interests: interests, now: clock,
+                                           without: events + friendsGoing, left: left)
+                    // Every one of the day's games, whatever its words: a swim meet names no Sports word.
+                    + DailyEvent.suggestions(from: dayGames.map(\.item), day: day.id, interests: [], now: clock,
+                                             without: events + friendsGoing, left: left))
+            .prefix(DailyRowMetric.limit))
         // For you: today's page under Best of only, as Following's cards; nothing a section above shows.
         let forYou = isToday && topic == nil
-            ? DailyForYou.picks(from: feed, days: week.map(\.id), interests: interests,
+            ? DailyForYou.picks(from: feed + dayGames.map { TownFeedEntry(card: $0.item, leavesAt: $0.ends) },
+                                days: week.map(\.id), interests: interests,
                                 shown: Set((events + friendsGoing).map(\.id)).union(followed)
                                     .union(followingCards.map(\.entryID)),
                                 now: clock)
@@ -170,6 +182,8 @@ struct DailyPage: View {
     var news: [TownNews] = []
     /// The Town feed's whole list in its order, for For you (daily-tab 25).
     var feed: [TownFeedEntry] = []
+    /// The Event calendar's Events (Search's read), for a Sports pick's games (BP app game-card 38).
+    var games: [DailyEvent] = []
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far the page has scrolled, held only up to `edgeFade`.
@@ -198,7 +212,8 @@ struct DailyPage: View {
         let interests = Interests.get()
         func lists(_ topic: String?) -> DailyLists {
             DailyLists.make(day: day, week: days, now: now, picks: isToday ? events : dayPicks.picks[day.id] ?? [],
-                            cards: cards, posts: posts, news: news, feed: feed, interests: interests, topic: topic,
+                            cards: cards, posts: posts, news: news, feed: feed, games: games, interests: interests,
+                            topic: topic,
                             isGoing: { actions.going($0).isGoing }, isHearted: { actions.heart($0).isHearted })
         }
         let all = lists(nil)
