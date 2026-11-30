@@ -8,8 +8,8 @@
 -- runs through all three reads.
 --
 -- What changes on screen: a News found late (posted days before the morning found it) leaves Following and Liked the
--- moment it leaves the Town feed, and says the post's time there too, as the feed does; Following lists newest post
--- first. 75 of the 112 News showing on 2026-11-29 said a different time in Following and Liked, and 16 left them on a
+-- moment it leaves the Town feed, and says the post's time there too, as the feed does. Following and Liked keep their
+-- order, newest found first. 75 of the 112 News showing on 2026-11-29 said a different time in Following and Liked, and 16 left them on a
 -- different day, up to 7 days late.
 -- Roll back: re-run 20261118154501_news_carousel.sql's get_following_news and get_my_likes and
 -- 20261130040246_who_may_see_an_event.sql's feed copy, then drop private.news_cards.
@@ -24,7 +24,7 @@
 create function private.news_cards(p_news uuid[], p_now timestamptz)
 returns table (id uuid, title text, blurb text, category text, source_name text, source_url text, place_entry_id text,
                importance smallint, must_know boolean, interests text[], shows_at timestamptz, leaves_at timestamptz,
-               image_url text, poster jsonb, place_picture jsonb, heart_count int, hearted boolean)
+               image_url text, poster jsonb, place_picture jsonb, heart_count int, hearted boolean, published_at timestamptz)
 language sql
 stable
 security invoker
@@ -33,7 +33,8 @@ as $$
   select b.id, b.title, b.blurb, b.category, b.source_name, b.source_url, b.place_entry_id, b.importance, b.must_know,
          b.interests, a.shows_at, l.leaves_at, np.url, np.poster, private.entry_picture(b.place_entry_id),
          private.news_heart_count(b.id),
-         exists (select 1 from public.news_likes h where h.item_id = b.id and h.user_id = auth.uid())
+         exists (select 1 from public.news_likes h where h.item_id = b.id and h.user_id = auth.uid()),
+         b.published_at
   from public.board_items b
   cross join lateral (
     select case when b.published_at > b.created_at + interval '1 hour' then b.published_at
@@ -57,7 +58,8 @@ $$;
 revoke execute on function private.news_cards(uuid[], timestamptz) from public;
 grant execute on function private.news_cards(uuid[], timestamptz) to anon, authenticated;
 
--- get_following_news, as 20261118154501_news_carousel.sql made it, reading the News card: newest post first.
+-- get_following_news, as 20261118154501_news_carousel.sql made it, reading the News card; its order stays newest
+-- found first (published_at), and so its 10.
 create or replace function public.get_following_news(p_now timestamptz default now())
 returns table (
   id uuid,
@@ -118,7 +120,7 @@ as $$
   where not exists (select 1 from public.feed_mutes m where m.user_id = auth.uid() and m.host = n.source_name)
     and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = n.id)
     and (me.adult or not private.adults_only(n.place_entry_id, null, n.title || ' ' || coalesce(n.blurb, '')))
-  order by n.shows_at desc, n.id
+  order by n.published_at desc, n.id
   limit 10;
 $$;
 revoke execute on function public.get_following_news(timestamptz) from public;
@@ -146,7 +148,7 @@ as $$
   -- Not the caller's own: seen, hidden or muted takes a story out of the feed but leaves your heart in Liked, as an
   -- Event's.
   stories as (
-    select n.id, n.shows_at,
+    select n.id, n.published_at,
            jsonb_build_object(
              'id', n.id, 'title', n.title, 'image_url', n.image_url, 'source_name', n.source_name,
              'created_at', n.shows_at, 'leaves_at', n.leaves_at,
@@ -159,14 +161,14 @@ as $$
   select r.card, r.news
   from (
     -- The Event card, asked once for all of the rows.
-    select ec.card, null::jsonb as news, 0 as part, m.event_date, m.title, null::timestamptz as shows_at, m.id
+    select ec.card, null::jsonb as news, 0 as part, m.event_date, m.title, null::timestamptz as published_at, m.id
     from mine m
     join private.event_cards(array(select x.id from mine x)) ec on ec.id = m.id
     union all
-    select null, s.news, 1, null, null, s.shows_at, s.id
+    select null, s.news, 1, null, null, s.published_at, s.id
     from stories s
   ) r
-  order by r.part, r.event_date, r.title, r.shows_at desc, r.id
+  order by r.part, r.event_date, r.title, r.published_at desc, r.id
 $$;
 revoke execute on function public.get_my_likes(date, timestamptz) from public, anon;
 grant execute on function public.get_my_likes(date, timestamptz) to authenticated;

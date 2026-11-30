@@ -1,12 +1,14 @@
 -- Which writer wins on a listed Event (BP app docs/plans/codebase-health-3/issues/04). Waits for Jesse's yes.
 --
--- 1. public.apply_judged (20261126225250_event_check_faults.sql's, copied whole), step 1 rewritten: the write plan
+-- 1. public.apply_judged (20261126225250_event_check_faults.sql's, copied whole), step 1 rewritten, and a call from a
+--    morning script before this one refused (each Event the plan sends carries "plan": 2): the write plan
 --    decides every fact of a listed Event (sources/scripts/writer_wins.py, its precedence table) and sends only what
 --    changes; this writes it as given. Gone from here, now the plan's: the decline for a misread back to pending,
 --    pending -> approved, the show-from day kept unless the date moved, the first category, cancelled_at = null on a
 --    re-read (p_restored does it), a show's first day, an empty place or price or age kept, the About's four
 --    branches, the cover's photo look, source_words' halves, followers_only, the activity. Kept: the constraints and
---    the unique key, the teams' rows, the mentions, News, the cancelled and restored lists.
+--    the unique key, the teams' rows, the mentions, News, the cancelled and restored lists, and the status check
+--    against the row as it is when written (an admin's call made since the plan read it stands).
 --    A listed Event is now written under its own key: another school's copy under one Bound id (game-card 19) made a
 --    second row (15 live on 2026-11-29; they stay as they are).
 -- 2. public.listed_for_writer (20261129143101_audit_event_fixes.sql's) also hands over what the plan decides from:
@@ -16,7 +18,8 @@
 --
 -- No row changes when this is applied.
 -- Roll back: re-run 20261126225250's apply_judged and 20261129143101's listed_for_writer, and the morning scripts from
--- before this ticket (the plan sends only a listed Event's changes, which the old apply_judged can't take).
+-- before this ticket, together. Either half alone refuses the morning's save and writes nothing: the old scripts
+-- send no "plan": 2, and the new scripts refuse a listed_for_writer with no About or stamps.
 
 -- 1.
 create or replace function public.apply_judged(p_events jsonb, p_mentions jsonb, p_upgrades jsonb, p_news jsonb,
@@ -29,6 +32,13 @@ declare
   n_events int; n_mentions int; n_upgrades int; n_news int; n_cancelled int; n_restored int;
   events_added jsonb; news_added jsonb;
 begin
+  -- The plan that decides (sources/scripts/writer_wins.py) marks each Event it sends "plan": 2. A morning script from
+  -- before it sent a listed Event whole, for this step to judge; written as given, that would undo every rule above, so
+  -- a call with one such Event is refused whole. Either go-live order is safe, and so is rolling back the scripts alone.
+  if exists (select 1 from jsonb_array_elements(p_events) as x(item) where x.item->>'plan' is distinct from '2') then
+    raise exception 'apply_judged: an Event without "plan": 2 comes from a morning script before codebase-health-3 04; nothing written';
+  end if;
+
   -- 0. Every team a game names (game-card 01), so its card has both before a logo is found.
   insert into public.teams (id, name, short_name)
   select distinct t.id, t.name, coalesce(t.short, t.name)
@@ -55,7 +65,13 @@ begin
     from given g join public.club_events e on e.source_name = g.source_name and e.source_uid = g.source_uid
   ), changed as (
     update public.club_events e set
-      status = case when l.item ? 'status' then l.status else e.status end,
+      -- The status the plan sent, against the row as it is now (as p_upgrades does): an admin's call made since the
+      -- plan read it stands. Only pending -> approved, and a misread's decline back to pending.
+      status = case when not l.item ? 'status' then e.status
+        when l.status = 'approved' and e.status = 'pending' and e.review_reason is null then 'approved'
+        when l.status = 'pending' and e.status = 'rejected' and e.review_reason is not null
+          and e.review_reason <> 'not_event' then 'pending'
+        else e.status end,
       title = case when l.item ? 'title' then l.title else e.title end,
       event_date = case when l.item ? 'event_date' then l.event_date else e.event_date end,
       start_time = case when l.item ? 'start_time' then l.start_time else e.start_time end,
@@ -165,8 +181,8 @@ begin
   where e.id = x.id::uuid and e.cancelled_at is null and e.club_id is null and e.submitted_by is null;
   get diagnostics n_cancelled = row_count;
 
-  -- 6. Cancelled events back on their schedule (seen under another source's name; a re-read
-  --    by its own source is restored in step 1).
+  -- 6. Cancelled events back on their schedule: a re-read by its own source or a mention under another's (the plan
+  --    lists both).
   update public.club_events e set cancelled_at = null
   from jsonb_array_elements_text(p_restored) as x(id)
   where e.id = x.id::uuid and e.cancelled_at is not null;
