@@ -123,7 +123,12 @@ PAGE_MAX = 3000    # characters of an Event's own page its helper reads
 ABOUT_MAX = 1000   # as write_judged.clip
 PRICE_MAX = write_judged.PRICE_MAX  # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
 # An About naming a cost: its helper moves the cost to `price` (inside-cards 14), so the judge's blurbs come clean too.
-COST = re.compile(r"\$\s?\d|\bfree\b", re.I)
+AMOUNT = re.compile(r"\$\s?\d")  # a line saying what something costs
+# "To get tickets, visit spirit929.com" names a cost too, with no $ in it (watch-every-place 59).
+COST = re.compile(r"\$\s?\d|\bfree\b|\btickets?\b", re.I)
+# A site an About names, as the paper writes it ("visit spirit929.com"): the host's own page, read for its price (59).
+NAMED_SITE = re.compile(r"(?<![@\w.])((?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|edu|gov|us|church|info)"
+                        r"(?:/[^\s,;)\"'<>]*)?)", re.I)
 LIST_MAX = 40  # new Events listed one by one; the rest as a count per source (a first read can add hundreds)
 FEEDS = {"ical"}  # the feed reader's; an RSS feed is posts, read like a page (run.py keeps their dates)
 
@@ -1053,7 +1058,33 @@ def page_excerpt(text, title, limit=PAGE_MAX):
     if len(text) <= limit:
         return text
     start = max(0, sum(len(ln) + 1 for ln in lines[:best]) - limit // 3)
-    return text[start:start + limit]
+    part = text[start:start + limit]
+    # A price past the cut still comes: the host's page put "$10 each" after its menu and talk times (59).
+    costs = [ln.strip() for ln in lines if AMOUNT.search(ln) and ln.strip() not in part][:3]
+    return part + ("\n…\n" + "\n".join(costs) if costs else "")
+
+
+def named_site(about, link):
+    """The first site an About names that isn't the Event's own link's (an email's domain is no site), as a link."""
+    home = urlparse(link or "").netloc.lower().removeprefix("www.")
+    for m in NAMED_SITE.finditer(about or ""):
+        url = (m[1] if m[1].lower().startswith("http") else f"https://{m[1]}").rstrip(".")
+        if urlparse(url).netloc.lower().removeprefix("www.") != home:
+            return url
+    return None
+
+
+def host_page(url, title, get):
+    """The host's page an About names, as text: a home page's own link naming the Event's title is read in its
+    place (spirit929.com links its /holiday-hope-event/)."""
+    body = get(url)[1]
+    if urlparse(url).path in ("", "/"):
+        want, host = set(re.findall(r"[a-z]{4,}", title.lower())), urlparse(url).netloc
+        links = {h for h in re.findall(r'href=["\'](https?://[^"\'#?]+)', body) if urlparse(h).netloc == host}
+        named = max(sorted(links), key=lambda h: sum(w in urlparse(h).path.lower() for w in want), default=None)
+        if named and sum(w in urlparse(named).path.lower() for w in want) >= min(2, len(want)):
+            body = get(named)[1]
+    return to_text(body)
 
 
 # Bound's server refuses a name that doesn't start the way crawlers' names do: 403 to
@@ -1094,7 +1125,18 @@ def own_pages(events, get=None, stop=None):
                 read[url] = ""
                 print(f"[morning] page not read: {url} ({str(ex)[:100]})")
         e["page"] = page_excerpt(read.get(url) or "", e["title"])
-    return sum(1 for e in events if e["page"])
+        # The host's own page when the About names one: its price and who it's for (watch-every-place 59).
+        site = named_site(e.get("about"), url)
+        if site and not late(stop):
+            if site not in read:
+                try:
+                    read[site] = host_page(site, e["title"], get)
+                except Exception as ex:
+                    read[site] = ""
+                    print(f"[morning] page not read: {site} ({str(ex)[:100]})")
+            if excerpt := page_excerpt(read[site], e["title"]):
+                e["host_page"] = excerpt
+    return sum(1 for e in events if e["page"] or e.get("host_page"))
 
 
 def thin(run, get=None):
@@ -1107,7 +1149,7 @@ def thin(run, get=None):
     for i in range(0, len(events), DESCRIBE_BATCH):
         (d / f"batch-{i // DESCRIBE_BATCH + 1}.txt").write_text(
             "\n".join(json.dumps(e, ensure_ascii=False) for e in events[i:i + DESCRIBE_BATCH]) + "\n")
-    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k != "page"} for e in events],
+    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page")} for e in events],
                                               indent=1, ensure_ascii=False))
     print(f"[morning] {len(events)} events to describe in {len(list(d.glob('batch-*.txt')))} batches, "
           f"{pages} with their own page read ({d})")
@@ -2076,6 +2118,33 @@ def selftest():
     part = page_excerpt(schedule, "Kimball Football vs Eden Valley-Watkins", 600)
     checks.append((len(part) == 600 and "Kimball vs Eden Valley-Watkins" in part and page_excerpt("short", "x") == "short",
                    "a long schedule page is cut to the stretch naming the Event"))
+    # The host's page an About names (watch-every-place 59): Holiday Hope's paper text said "visit spirit929.com";
+    # its home page links the Event's own page, whose "$10 each" sits past the 3,000-letter cut.
+    asked.clear()
+    talk = "\n".join(["Menu", "Listen", "Holiday Hope Event", "Sessions with Deb Hadley"] + ["Speaker notes"] * 400
+                     + ["Thanks to our sponsors, tickets are only $10 each!"])
+
+    def spirit(url):
+        asked.append(url)
+        return 200, ('<a href="https://spirit929.com/share-hope/">x</a><a href="https://spirit929.com/holiday-hope-event/">x</a>'
+                     if url == "https://spirit929.com" else talk.replace("\n", "<br>") if url.endswith("/holiday-hope-event/")
+                     else "<p>Holiday Hope Event — St. Cloud</p>")
+    hope = [{"title": "Holiday Hope Event", "link": "https://thecentralminnesotacatholic.org/event/holiday-hope/",
+             "about": "For more information and to get tickets, visit spirit929.com. Questions: info@calvary.org."}]
+    own_pages(hope, spirit)
+    checks.append((asked == ["https://thecentralminnesotacatholic.org/event/holiday-hope/", "https://spirit929.com",
+                             "https://spirit929.com/holiday-hope-event/"] and "$10 each" in hope[0].get("host_page", ""),
+                   "an About's named site is read, its own page for the Event in place of the home page, with the price "
+                   "past the cut"))
+    checks.append((named_site("Email info@calvary.org or see thecentralminnesotacatholic.org/x",
+                              "https://thecentralminnesotacatholic.org/event/1") is None
+                   and named_site("Tickets at https://www.tix.com/a.", "https://b/1") == "https://www.tix.com/a",
+                   "an email's domain or the Event's own site is no host page; a link loses its full stop"))
+    picked = to_research([{"id": "t", "title": "Holiday Hope Event", "event_date": "2026-12-08",
+                           "description": "x " * 100 + "To get tickets, visit spirit929.com."},
+                          {"id": "p", "title": "Holiday Hope Event", "event_date": "2026-12-08", "price": "$10",
+                           "description": "x " * 100 + "To get tickets, visit spirit929.com."}])
+    checks.append(([r["id"] for r in picked] == ["t"], "an About sending people elsewhere for tickets, with no price, is laid out"))
     menu = "News\nTickets\nSports & Activities\nFootball\nVolleyball\nContact"
     checks.append((page_excerpt(menu, "Kimball Football vs Eden Valley-Watkins") == "",
                    "a page that never names the Event (a JavaScript page's menu) is no page"))

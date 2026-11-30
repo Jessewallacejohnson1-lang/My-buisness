@@ -8,7 +8,8 @@ schedule. Every line you write goes live, so only facts a source states.
 Each batch file gives the Events, one JSON object per line: `id`, `title`, `date`, `start`,
 `place`, `host` (whose page or calendar lists it), `link` (the page it was found on), `about` (what it
 says now, often empty), `price` (what it costs, as the app has it, often empty) and `page`: the text of
-that link, read this morning (empty when it couldn't be read).
+that link, read this morning (empty when it couldn't be read). `host_page`, when there is one, is the text
+of a site the About names ("to get tickets, visit spirit929.com"), read this morning: the host's own page.
 
 ## Research
 
@@ -16,7 +17,9 @@ that link, read this morning (empty when it couldn't be read).
   official listing the Event was found on: the school's Bound page, MSHSL, the college calendar,
   the host's site. It is the truth about the date, time, place, teams, level and what kind of
   event it is (a section semifinal, a tournament of eight schools), and often has the records and
-  tickets. Use every fact it states before searching.
+  tickets. Use every fact it states before searching. `host_page` is the host's own word on the same
+  Event: its price, who it's for and what happens there come from it before any search (BP app
+  watch-every-place 59).
 - Then search the web (WebSearch) with the title, host and "St. Joseph MN": the host's own site,
   the City (stjosephmn.gov), school and CSB/SJU pages (csbsju.edu, gobennies.com,
   gojohnnies.com), MSHSL, parish bulletins, local news (St. Joseph Newsleader, St. Cloud Times,
@@ -53,6 +56,9 @@ that link, read this morning (empty when it couldn't be read).
   unless a source says so.
 - Only what a source states, in your own calm words.
 - Keep the good facts in `about`. With nothing more found, answer with `about` as it is.
+- **An `about` that is a listing's text pasted whole** (its date, time, address, sponsors or "to get tickets,
+  visit …" in it): write a clean About of what it is and what to expect, and send `"cleaned": true`, so the
+  shorter one is written (BP app watch-every-place 59).
 - Say who hosts only when a source names them. A school calendar lists its teams' away meets too, so a
   school at another school's `place` is taking part: "at Litchfield High School, with Tech on the schedule".
 - **A sign-up or ticket page** (a campus Event's `link` when the calendar names one: Saint
@@ -67,6 +73,7 @@ that link, read this morning (empty when it couldn't be read).
 One JSON line per Event, nothing else:
 
 {"id": "<id>", "about": "<the About>", "price": "<what it costs, or empty>", "ages": "<who it's for by age, or empty>",
+ "cleaned": <true when the About is a shorter clean one in place of a pasted text, else false>,
  "check": "<empty, or what looks wrong>"}
 
 `check` is for anything a source contradicts in the Event itself (the date, time, place or
