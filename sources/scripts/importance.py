@@ -51,7 +51,7 @@ NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
 
 
 def series_key(r):
-    """An Event's Series as private.series_key keys it: its title, runs of the same whitespace as one space, and who puts
+    """An Event's Series as private.series_key keys it: its title, any run of spaces, tabs or line breaks as one space, and who puts
     it on, the first of Group, source and poster that is there ('' counts). supabase/tests/series_cases.json holds the two
     to the same answers."""
     title = re.sub(r"[ \t\n\r\f\v\u00a0]+", " ", r.get("title") or "").strip(" ").lower()

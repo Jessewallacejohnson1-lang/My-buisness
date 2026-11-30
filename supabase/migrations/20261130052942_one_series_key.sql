@@ -9,7 +9,7 @@
 -- The whitespace is named, not `\s`: live's `\s` takes a no-break space and PGlite's doesn't (the locale decides).
 
 -- No `set search_path`, so Postgres inlines it into each reader's query (a set clause would make it a call per row, and
--- the feed keys every date in its window and every view of yours); every name in it is pg_catalog's, written out.
+-- the feed keys every date in its window and every view of yours); its functions are named as pg_catalog's; its operators and cast resolve on the caller's search_path, which every caller sets to '' or public.
 create function private.series_key(p_title text, p_club_id uuid, p_source_name text, p_submitted_by uuid)
 returns text
 language sql
