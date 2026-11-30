@@ -107,7 +107,7 @@ together, at most 10 running at once:
   `.runs/morning/card-tags/new-words.txt`. Answer with the JSON lines only." Its lines go to
   `.runs/morning/new-tags.jsonl`. A new tag goes live only on its yes: never answer for it yourself.
 - for each `.runs/morning/importance/batch-N.txt`, two helpers on your own model (Jesse, 2026-11-25: Sonnet), each on its
-  own and with the same words: "Read `sources/models/importance.md` and follow it for `.runs/morning/importance/batch-N.txt`. Answer with
+  own and with the same words: "Read `sources/models/owner.md`, then `sources/models/importance.md`, and follow the last for `.runs/morning/importance/batch-N.txt`. Answer with
   the JSON lines only." The first's lines go to `.runs/morning/importance.jsonl`, the second's to
   `.runs/morning/importance-2.jsonl`. The lower of the two levels counts: never answer for them yourself.
 - for each `.runs/morning/importance/news-batch-N.txt`, two helpers on your own model, each on its own and with the same
@@ -115,7 +115,7 @@ together, at most 10 running at once:
   the JSON lines only." The first's lines go to `.runs/morning/news-importance.jsonl`, the second's to
   `.runs/morning/news-importance-2.jsonl`. The lower level counts, and must-know needs both: never answer for them yourself.
 - for each `.runs/morning/importance-moves/batch-N.txt`, two helpers on your own model, each on its own and with the same
-  words: "Read `sources/models/importance.md`, `sources/models/news-importance.md` and `sources/models/importance-move.md`,
+  words: "Read `sources/models/owner.md`, `sources/models/importance.md`, `sources/models/news-importance.md` and `sources/models/importance-move.md`,
   and follow the last for `.runs/morning/importance-moves/batch-N.txt`. Answer with the JSON lines only." The first's lines go
   to `.runs/morning/importance-move.jsonl`, the second's to `.runs/morning/importance-move-2.jsonl`. The lower level counts
   and a card moves one step at most: never answer for them yourself.
