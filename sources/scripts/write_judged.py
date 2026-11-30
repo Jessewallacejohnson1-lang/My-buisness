@@ -205,6 +205,7 @@ import registry
 from where import TOWN_KEYS, Where, longest_inside, online, place_key, town_key
 import where as places_at
 import writer_wins
+from writer_wins import SOCIAL_LINK
 
 LEAD = {"everyday": 14, "notable": 28, "big": 56}
 AREAS = {"town", "campus", "game", "announced", "outside"}
@@ -403,9 +404,6 @@ def renamed(a, b):
     return (a["names"] == b["names"] and a["own_id"] != b["own_id"] and a["at"] is not None and a["at"] == b["at"]
             and bool(a["place"]) and a["place"] == b["place"] and not (a["game"] or b["game"])
             and not (a["title"] - a["names"]) & (b["title"] - b["names"]))
-
-
-SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)
 
 
 def facebook_event(url):
@@ -1856,8 +1854,9 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
 def payloads(result):
     """This morning's writes, as public.apply_judged takes them: a new Event whole, a listed one as its key and the
     columns that change (writer_wins), which the database writes as given; one with nothing to change isn't sent."""
-    events = [g["row"] if not g["old"] else
-              {"source_name": g["row"]["source_name"], "source_uid": g["row"]["source_uid"], **g["change"],
+    # Each marked as this plan's (writer_wins.PLAN): apply_judged refuses an Event from a plan before it.
+    events = [{"plan": writer_wins.PLAN, **g["row"]} if not g["old"] else
+              {"plan": writer_wins.PLAN, "source_name": g["row"]["source_name"], "source_uid": g["row"]["source_uid"], **g["change"],
                # The teams' names, for a game read with new teams (apply_judged makes their rows).
                **({k: g["row"][k] for k in ("team_names", "team_shorts")} if "team_ids" in g["change"] else {})}
               for g in result["events"] if g["row"] and (not g["old"] or g.get("change"))]
@@ -1980,9 +1979,13 @@ def report(items, r):
         counts[what] = counts.get(what, 0) + 1
     print(f"[judged] {len(items)} items: " + ", ".join(f"{n} {w}" for w, n in sorted(counts.items())))
     new = sum(1 for g in r["events"] if not g["old"])
-    reread = sum(1 for g in r["events"] if g["old"] and g["row"])
-    print(f"[judged] the SQL would add {new} events, update {reread} already listed, "
-          f"add mentions to {len(r['events']) - new - reread} more, and write {len(r['news'])} news")
+    # Updated: only a listed Event the plan sends a change for (payloads); each says what changes.
+    sent = [g for g in r["events"] if g["old"] and g["row"] and g.get("change")]
+    print(f"[judged] the SQL would add {new} events, update {len(sent)} already listed, "
+          f"add mentions to {len(r['events']) - new - len(sent)} more, and write {len(r['news'])} news")
+    for g in sent:
+        print(f"[change] {str(g['old']['event_date'])[:10]} {g['old']['title']!r}: "
+              + "; ".join(f"{k} {g['old'].get(k)!r} -> {v!r}" for k, v in g["change"].items()))
     for o in r["cancelled"]:
         print(f"[cancelled] {str(o['event_date'])[:10]} {o['title']!r}: gone from its schedule, or its host cancelled it")
     for o in r["restored"]:

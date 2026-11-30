@@ -14,7 +14,7 @@ const FIELDS = JSON.parse(execFileSync('python3', [script, 'fields'], { encoding
 test("the database takes what FIELDS allows for what it is and who it is for, and refuses one past it", async () => {
   const db = await realDatabase();
   await db.query(`select public.apply_judged($1, '[]', '[]', '[]')`, [JSON.stringify([{
-    status: 'approved', title: 'Plant Bingo', event_date: '2030-01-07', start_time: '4 PM', end_at: null, all_day: false,
+    plan: 2, status: 'approved', title: 'Plant Bingo', event_date: '2030-01-07', start_time: '4 PM', end_at: null, all_day: false,
     location: 'Milk & Honey Ciders', description: null, source_name: 'Milk & Honey Ciders', source_url: 'u',
     source_uid: 'bingo', category: 'bars', shows_from: '2029-12-10' }])]);
   const set = (column, value) => db.query(`update public.club_events set ${column} = $1`, [value]);

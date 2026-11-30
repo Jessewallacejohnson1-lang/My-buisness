@@ -10,7 +10,7 @@ import { realDatabase } from './fixture.mjs';
 
 test('a dropped game is marked cancelled once, and restored by a re-read or another mention', async () => {
   const db = await realDatabase();
-  const game = (day) => [{ status: 'approved', title: 'Sartell Volleyball vs ROCORI', event_date: day,
+  const game = (day) => [{ plan: 2, status: 'approved', title: 'Sartell Volleyball vs ROCORI', event_date: day,
     start_time: '7 PM', end_at: null, all_day: false, location: 'ROCORI High School, Cold Spring',
     description: null, source_name: 'ROCORI High School', source_url: 'u',
     source_uid: 'mshsl:153:rocori|sartell:1', category: 'watch_sports', shows_from: '2026-10-06' }];
@@ -180,7 +180,7 @@ test('the save writes a listed Event as given, and refuses a malformed one', asy
   const db = await realDatabase();
   const apply = (events) => db.query('select public.apply_judged($1, $2, $3, $4) as r',
     [JSON.stringify(events), '[]', '[]', '[]']).then((r) => r.rows[0].r);
-  const key = { source_name: 'Milk & Honey Ciders', source_uid: 'bingo' };
+  const key = { plan: 2, source_name: 'Milk & Honey Ciders', source_uid: 'bingo' };
   const bingo = { status: 'approved', title: 'Plant Bingo', event_date: '2026-12-04', start_time: '4 PM', end_at: null,
     all_day: false, location: 'Milk & Honey Ciders', description: 'Plant bingo for Angel Reins Stable.', price: '$30',
     source_url: 'u', category: 'bars', shows_from: '2026-11-20', ...key };
@@ -212,4 +212,46 @@ test('the save writes a listed Event as given, and refuses a malformed one', asy
     'collab_entry_ids', 'followers_only', 'activity_team', 'activity_name', 'sport', 'team_ids', 'occasion', 'place_entry_id']) {
     assert.ok(k in listed, `the plan decides from ${k}`);
   }
+});
+
+// Either go-live order is safe (code review of codebase-health-3 04): a morning script from before the plan decided
+// sends a listed Event whole, for the database to judge, and this step would write it as given. Every Event the plan
+// sends says "plan": 2; a call with one that doesn't is refused whole, so rolling the scripts back alone can't write
+// over a row. And a status is checked against the row as it is now: an admin's decline made after the plan read the
+// row stands, as p_upgrades' does.
+test('an old script\'s whole row is refused, and an admin\'s call made since the plan read stands', async () => {
+  const db = await realDatabase();
+  const apply = (events) => db.query('select public.apply_judged($1, $2, $3, $4) as r',
+    [JSON.stringify(events), '[]', '[]', '[]']).then((r) => r.rows[0].r);
+  const key = { source_name: 'Milk & Honey Ciders', source_uid: 'bingo' };
+  const bingo = { status: 'pending', title: 'Plant Bingo', event_date: '2026-12-04', start_time: '4 PM', end_at: null,
+    all_day: false, location: 'Milk & Honey Ciders', description: 'Plant bingo for Angel Reins Stable.', source_url: 'u',
+    category: 'bars', shows_from: '2026-11-20', ...key };
+  await apply([{ plan: 2, ...bingo }]);
+  const row = async () => (await db.query('select status, description from public.club_events')).rows[0];
+
+  // The old script re-reads it with a shorter About, whole and unmarked: refused, nothing written, new Events with it.
+  await assert.rejects(apply([{ ...bingo, description: 'Bingo.' }, { plan: 2, ...bingo, source_uid: 'quiz', title: 'Trivia' }]),
+    /before codebase-health-3 04/);
+  assert.deepEqual(await row(), { status: 'pending', description: 'Plant bingo for Angel Reins Stable.' });
+  assert.equal((await db.query('select count(*)::int as n from public.club_events')).rows[0].n, 1, 'nothing of that call');
+
+  // The plan read it pending and sends approved; an admin declined it meanwhile: the decline stands.
+  await db.exec(`update public.club_events set status = 'rejected', review_reason = 'other'`);
+  await apply([{ plan: 2, ...key, status: 'approved' }]);
+  assert.equal((await row()).status, 'rejected', 'an admin\'s decline made since the read stands');
+  // A misread's decline goes back to pending when the plan says its source changed it, and not over a not_event.
+  await apply([{ plan: 2, ...key, status: 'pending' }]);
+  assert.equal((await row()).status, 'pending');
+  await db.exec(`update public.club_events set status = 'rejected', review_reason = 'not_event'`);
+  await apply([{ plan: 2, ...key, status: 'pending' }]);
+  assert.equal((await row()).status, 'rejected', 'not an Event stays out');
+  // An admin approved it meanwhile: the plan's pending (read when it was a declined misread) doesn't take it down.
+  await db.exec(`update public.club_events set status = 'approved', review_reason = null`);
+  await apply([{ plan: 2, ...key, status: 'pending' }]);
+  assert.equal((await row()).status, 'approved', 'an admin\'s approve made since the read stands');
+  // Pending, nobody's call: the plan's approved puts it up.
+  await db.exec(`update public.club_events set status = 'pending'`);
+  await apply([{ plan: 2, ...key, status: 'approved' }]);
+  assert.equal((await row()).status, 'approved');
 });

@@ -69,3 +69,24 @@ for (const c of cases) {
     assert.deepEqual(await reads(id, iso(card[1] + minute)), every(null), 'gone from all three at the same moment');
   });
 }
+
+// Their order stays as it was (the spec leaves the carousel's order out): newest found first, so a story the morning
+// found late, posted days before, still leads one found yesterday, and Following's 10 are the same 10.
+test('Following and Liked keep newest found first', async () => {
+  const late = await story({ category: 'business', created_at: '2026-11-20T13:00:00Z', published_at: '2026-11-20T13:00:00Z',
+                             posted_at: '2026-11-17T15:00:00Z' });
+  const { rows: [{ id: soon }] } = await db.query(
+    `insert into public.board_items (title, blurb, category, source_name, source_url, status, place_entry_id,
+                                     created_at, published_at, posted_at)
+     values ('Gift cards', 'Buy one, get one.', 'business', 'White Peony', 'https://www.instagram.com/p/y/', 'published',
+             'white-peony', '2026-11-19T13:00:00Z', '2026-11-19T13:00:00Z', '2026-11-19T12:00:00Z') returning id`);
+  await db.query('insert into public.news_likes (user_id, item_id) values ($1, $2)', [ME, soon]);
+  await db.exec(`set role authenticated; set request.jwt.claim.sub = '${ME}'`);
+  const at = '2026-11-20T14:00:00Z';
+  const following = (await db.query('select id from public.get_following_news($1::timestamptz)', [at])).rows.map((r) => r.id);
+  const liked = (await db.query(`select (news->>'id')::uuid as id from public.get_my_likes('2026-11-20', $1::timestamptz)
+                                 where news is not null`, [at])).rows.map((r) => r.id);
+  await db.exec('reset role; reset request.jwt.claim.sub');
+  assert.deepEqual(following, [late, soon], 'Following: found last, first');
+  assert.deepEqual(liked, [late, soon], 'Liked: the same');
+});

@@ -92,8 +92,13 @@ def brief_faults(texts=None):
     return out
 
 
-TIMED = re.compile(r"\d\s*(a\.?m\b|p\.?m\b)|\bnoon\b", re.I)
-SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)
+
+
+TIMED = re.compile(r"\d\s*(a\.?m\b|p\.?m\b)|\bnoon\b", re.I)  # an About that gives a time (watch-every-place 50)
+SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)  # a social post's link; write_judged reads it from here
+# The mark each Event the plan sends carries: public.apply_judged refuses an Event without it, so a morning script from
+# before this table (it sent a listed Event whole, for the database to judge) can't write over a row (codebase-health-3 04).
+PLAN = 2
 
 
 def norm(v):
@@ -135,16 +140,21 @@ def by_source(row, f):
     out["end_at"] = row.get("end_at") if kept("end_at") else f["end_at"]
     place = f.get("location") and not kept("location")
     out["location"] = f["location"] if place else row.get("location")
-    out["place_entry_id"] = (f.get("place_entry_id") if place else None) or row.get("place_entry_id")
+    # The read's place id whenever it gives one, as before (a named place a read gives no name for still lands on it);
+    # the judge writes its place's id with its place, so its fix keeps both.
+    out["place_entry_id"] = row.get("place_entry_id") if kept("location") else \
+        f.get("place_entry_id") or row.get("place_entry_id")
 
-    # The About and the host's words.
-    about, old_about, w, old_w = f.get("description"), row.get("description"), f.get("source_words"), row.get("source_words")
+    # The About and the host's words. A read with no words ("" or none) says nothing of them.
+    about, old_about, w, old_w = f.get("description"), row.get("description"), f.get("source_words") or None, row.get("source_words")
     said = old_w is not None and w is not None
     host_changed = said and half(w, 0) != "" and half(w, 0) != half(old_w, 0) and about
+    if host_changed:
+        out["about_written_at"] = None  # the host's newest words: whoever wrote the last, a later re-read may fill it
     if f.get("sport") and about and not same(out["location"], row.get("location")):
         out["description"] = about  # a game that moved says who hosts now
     elif host_changed:
-        out["description"], out["about_written_at"] = about, None
+        out["description"] = about
     elif row.get("about_written_at") is None and (len(about or "") >= len(old_about or "")
                                                    or (about and TIMED.search(about) and not TIMED.search(old_about or ""))):
         out["description"] = about
@@ -168,7 +178,8 @@ def by_source(row, f):
     out["activity_team"] = f.get("activity_team") or row.get("activity_team")
     out["activity_name"] = f.get("activity_name") or row.get("activity_name")
     out["category"] = row.get("category") or f.get("category")
-    moved = not run and str(row["event_date"])[:10] != day
+    # Moved: the day it is written for, which a judge's kept date fix decides, not the day the source says.
+    moved = not run and str(row["event_date"])[:10] != str(out["event_date"])[:10]
     out["shows_from"] = f["shows_from"] if moved or not row.get("shows_from") else str(row["shows_from"])[:10]
     return out
 
@@ -255,6 +266,9 @@ class FakeDb:
             return [dict(r) for r in self.rows]
         if path == "rpc/apply_judged":
             for e in body["p_events"]:
+                if e.get("plan") != PLAN:
+                    raise AssertionError("apply_judged refuses an Event from a plan before writer_wins")
+                e = {k: v for k, v in e.items() if k != "plan"}
                 row = next((r for r in self.rows if (r["source_name"], r["source_uid"]) == (e["source_name"], e["source_uid"])), None)
                 if row:
                     row.update({k: v for k, v in e.items() if k not in ("team_names", "team_shorts")})
@@ -285,7 +299,7 @@ def t_two_mornings():
     moved = _read(start="2026-10-31T16:00:00-05:00", end=None,
                   blurb="Plant bingo for Angel Reins Stable: $30 a card, plants for prizes, cider from the taproom.")
     sent = _sent([moved], wj.listed_in_db(db))
-    assert sent == {"source_name": "Milk & Honey Ciders", "source_uid": "bingo", "event_date": "2026-10-31",
+    assert sent == {"plan": PLAN, "source_name": "Milk & Honey Ciders", "source_uid": "bingo", "event_date": "2026-10-31",
                     "end_at": None, "shows_from": "2026-10-03"}, sent
     wj.apply(dict(_plan([moved], wj.listed_in_db(db)), teams_checked=True), db)
     assert (db.rows[0]["event_date"], db.rows[0]["description"]) == ("2026-10-31", about), db.rows[0]
@@ -370,6 +384,47 @@ def t_helpers_write_through_the_table():
                           "category"}, "every fact of a listed Event has its row"
 
 
+def t_review_fixes():
+    """The code review's fixes (codebase-health-3 fix-0204): each as the database wrote it before this ticket."""
+    sent = lambda read, **row: _sent([_read(**read)], [_listed(**row)]) or {}
+    # The judge moved Plant Bingo from the 24th to the 31st, and its page still says the 24th: the fix stays, and so
+    # does the show-from day it shows from, not an earlier one worked out from the 24th.
+    judged = dict(event_date="2026-10-31", shows_from="2026-10-03", end_at=None, judge_was={"event_date": "2026-10-24"})
+    assert not {"event_date", "shows_from"} & set(sent({"end": None}, **judged)), sent({"end": None}, **judged)
+    # A game that moved, whose host's words changed too: the schedule's About, and it is no longer ours, so a later
+    # re-read may fill it (about_written_at cleared, as the database did).
+    listed_game = _listed(sport="Girls Basketball · MS", about_written_at="2026-10-01T00:00:00Z", source_words="aaaa.cccc")
+    read = dict(_plan([_read(blurb="Kennedy hosts.", place="The Barn", source_words="bbbb.cccc")], [])["events"][0]["row"],
+                sport="Girls Basketball · MS", status="approved")
+    moved = change(listed_game, "source", read)
+    assert (moved["description"], moved["about_written_at"]) == ("Kennedy hosts.", None), moved
+    # A read that names no place but gives the place's id: the id is taken, as before.
+    named = dict(_plan([_read(place="")], [])["events"][0]["row"], place_entry_id="milk-and-honey-taproom", status="approved")
+    assert change(_listed(), "source", named)["place_entry_id"] == "milk-and-honey-taproom"
+    # The judge's place fix keeps its place's id too.
+    fixed = _listed(location="Milk & Honey Ciders, Taproom", place_entry_id="taproom",
+                    judge_was={"location": "Milk & Honey Ciders, 11738 County Road 51"})
+    assert not {"location", "place_entry_id"} & set(change(fixed, "source", dict(named, place_entry_id="milk-and-honey-ciders",
+                                                       location="Milk & Honey Ciders, 11738 County Road 51")) or {})
+    # A read with empty words, over an Event that has none: nothing ("." was sent).
+    assert "source_words" not in sent({"source_words": ""}, source_words=None)
+
+
+def t_the_dry_run_says_each_change():
+    """Spec story 6: the dry run says what each listed Event will change, and counts only those it sends a change for."""
+    import contextlib, io
+    import write_judged as wj
+    moved, same_read = _read(start="2026-10-31T16:00:00-05:00", end=None), _read(source_uid="quiz", title="Trivia")
+    listed = [_listed(), _listed(source_uid="quiz", title="Trivia")]
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        wj.report([moved, same_read], _plan([moved, same_read], listed))
+    said = out.getvalue()
+    assert "update 1 already listed" in said, said
+    assert "[change] 2026-10-24 'Plant Bingo': event_date '2026-10-24' -> '2026-10-31'" in said, said
+    assert "'Trivia':" not in said.split("[judged] the SQL")[1], "nothing sent, nothing said"
+
+
 def t_each_limit_is_one_number():
     """The writer, the describe step, the tag and audience steps and the readers hold an Event's facts to FIELDS
     (codebase-health-3 12): a price of 100 letters comes through whole, one of 101 is cut; a 24-letter "what" stays."""
@@ -406,9 +461,9 @@ def t_briefs_name_their_limits():
         ["audience.md: ages's word 'Older adults' is not named"]
 
 
-TESTS = [t_two_mornings, t_a_judge_fix_stays_fixed, t_rules_moved_from_the_database,
-         t_another_schools_copy_writes_the_listed_row, t_helpers_write_through_the_table, t_each_limit_is_one_number,
-         t_briefs_name_their_limits]
+TESTS = [t_two_mornings, t_review_fixes, t_the_dry_run_says_each_change, t_a_judge_fix_stays_fixed,
+         t_rules_moved_from_the_database, t_another_schools_copy_writes_the_listed_row, t_helpers_write_through_the_table,
+         t_each_limit_is_one_number, t_briefs_name_their_limits]
 
 
 def selftest():
