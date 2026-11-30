@@ -156,7 +156,33 @@ enum EventCalendar {
     }
 }
 
-/// The Event calendar's page, under Search's header.
+/// The Event calendar on its own page from the Block Party tab's week (five-tabs 13): over the tab bar as every page
+/// the app opens, its back chevron on the calendar's grey fade, no search field or pills, open on the week's day.
+struct EventCalendarPage: View {
+    let day: Date
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            EventCalendarView(start: day)
+                .padding(.bottom, YouMetric.emptyLine)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                BackButton { dismiss() }
+                Spacer()
+            }
+            .padding(.leading, PageMetric.backLead)
+            .frame(height: PageMetric.bar)
+            // The fade's own top slice, drawn from the screen's top as the page's is, so the two meet unseen.
+            .background { SportsFade.calendar.ignoresSafeArea(edges: .top) }
+        }
+        .background { SportsFade.calendar.ignoresSafeArea() }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// The Event calendar's page, under Search's header, or on its own (`EventCalendarPage`).
 struct EventCalendarView: View {
     @Environment(SearchModel.self) private var model
     @Environment(RealLifeActions.self) private var actions
@@ -175,6 +201,13 @@ struct EventCalendarView: View {
     /// (tab-lag 02). Any move draws them all at once.
     @State private var step = 0
     @Namespace private var ring
+
+    /// `start`: the day it opens on, the one the Block Party tab's week shows (five-tabs 13); nil is today.
+    @MainActor init(start: Date? = nil) {
+        _shown = State(initialValue: start.map(EventCalendar.month(of:)))
+        _picked = State(initialValue: start)
+        _furthestDay = State(initialValue: start)
+    }
 
     var body: some View {
         TimelineView(.everyMinute) { context in

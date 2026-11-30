@@ -74,6 +74,10 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: NotificationsRoute.self) { _ in
                 NotificationsPage().timesOpen("bell").modifier(ShellPage(session: session))
             }
+            // The Event calendar from the Block Party tab's week (five-tabs 13).
+            .navigationDestination(for: CalendarRoute.self) {
+                EventCalendarPage(day: $0.day).timesOpen("calendar").modifier(ShellPage(session: session))
+            }
             .navigationDestination(for: NoticeEventRoute.self) { EventPage(item: $0.item).modifier(ShellPage(session: session)) }
             // A post that names you, from the bell (town-feed 60).
             .navigationDestination(for: PostRoute.self) {

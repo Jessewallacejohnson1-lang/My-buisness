@@ -1,8 +1,9 @@
 //
 //  DailyWeek.swift
-//  Block Party — the week at the top of Daily: today and the six days after it as the Town
-//  tab's bubbles, with the friends going each day under them. Tap a day and the page turns to
-//  it (BP app docs/plans/daily-tab, ticket 16; the drafts on Figma "BP · Daily tab inspo").
+//  Block Party — the week at the top of Daily: the Event calendar's button, then today and the six days after it,
+//  each its weekday over the Event calendar's photo circle, with the friends going each day under them. Tap a day and
+//  the page turns to it (BP app docs/plans/daily-tab, ticket 16); the button opens the Event calendar on it (five-tabs
+//  13, the mock Jesse approved: https://claude.ai/artifact/Aa9Yef1yeZnR79iU9GNj9C, option C, round 4).
 //
 
 import SwiftUI
@@ -57,6 +58,32 @@ enum DailyWeek {
             }
         }
         return days
+    }
+
+    /// Each day's Events from the Event calendar's read (`SearchModel.calendarDays`), the one whose photo its circle
+    /// shows first: the day's first Event with a photo no day before it shows, so the week repeats a photo only on a
+    /// day with no other (Jesse, five-tabs 13: "only repeat if thats the only option"). Every Event stays, for the
+    /// count. Nil until the read lands.
+    static func photoFirst(_ days: [DailyWeekDay], in calendar: [Date: [DailyEvent]]?) -> [String: [DailyEvent]]? {
+        guard let calendar else { return nil }
+        var shown = Set<String>()
+        var week: [String: [DailyEvent]] = [:]
+        for day in days {
+            var events = calendar[day.start] ?? []
+            if let fresh = events.firstIndex(where: { $0.photo.map { !shown.contains(photoKey($0)) } ?? false }) {
+                events.insert(events.remove(at: fresh), at: 0)
+            }
+            if let photo = events.lazy.compactMap(\.photo).first { shown.insert(photoKey(photo)) }
+            week[day.id] = events
+        }
+        return week
+    }
+
+    /// A photo's own name, the hash our storage ends each file with, so one photo copied into an Event's folder counts
+    /// once: Mass's "events/event-cdd9893be1.webp" is the church's "photo-cdd9893be1.webp" (Tuesday and Wednesday showed
+    /// the church twice, the run's first frames).
+    nonisolated static func photoKey(_ url: URL) -> String {
+        url.deletingPathExtension().lastPathComponent.split(separator: "-").last.map(String.init) ?? url.absoluteString
     }
 
     #if DEBUG
@@ -121,123 +148,129 @@ final class DailyDayPicks {
     }
 }
 
-/// The week's sizes, from the draft Jesse picked on the Figma board (2026-10-21), drawn at his
-/// iPhone 16 Pro's 402pt: 48 x 64 bubbles 6pt apart inside the page's margin, and the Town card's
-/// one soft lift. Picked there, not measured from another app: the References (Structured, Joi)
-/// gave the idea, the Town tab the look (taste.md, 2026-10-21).
+/// The week's sizes, from the mock Jesse approved (five-tabs 13, round 4), drawn at his iPhone 16 Pro's 402 pt: the
+/// calendar button and the seven days in eight columns 6 pt apart inside the page's 15 pt margin, 41.25 pt each there.
 private nonisolated enum DailyWeekMetric {
     static let side: CGFloat = 15
     static let gap: CGFloat = 6
-    static let bubbleHeight: CGFloat = 64
-    static let radius: CGFloat = 24
-    static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
-    /// Between the weekday and the number inside a bubble, and from the bubble to its faces.
-    static let lineGap: CGFloat = 3
-    static let facesTop: CGFloat = 6
-    /// The faces under a day: 18pt circles overlapping by 5, at most two and a count.
+    /// A day's circle and number, the Event calendar's day at a place page's size; smaller only where a column is
+    /// narrower (a 375 pt iPhone).
+    static let day: CGFloat = 40
+    static let number: CGFloat = 16
+    static let weekday: CGFloat = 12
+    /// From the weekday to its circle.
+    static let weekdayGap: CGFloat = 6
+    /// The calendar button: white, rounder than the old bubbles (Jesse: "slighlty more round"), centred on the
+    /// weekdays and circles beside it.
+    static let buttonHeight: CGFloat = 52
+    static let buttonRadius: CGFloat = 21
+    /// The calendar glyph, as big as the mock's.
+    static let glyph: CGFloat = 17
+    /// From the circles to the faces: the row stays the old bubbles' 88 pt, so the topics under it don't move.
+    static let facesTop: CGFloat = 10
+    /// The faces under a day: 18pt circles overlapping by 7, at most two and a count, so they fit the narrower day.
     static let face: CGFloat = 18
-    static let faceOverlap: CGFloat = 5
+    static let faceOverlap: CGFloat = 7
     static let faceRing: CGFloat = 1.5
     static let faces = 2
-    /// Today's ring while another day is picked.
-    static let todayRing: CGFloat = 1.5
-    /// The picked bubble lifts a little more than the rest.
-    static let pickedShadowRadius: CGFloat = 7
-    static let pickedShadowY: CGFloat = 6
-    static let pickedShadowOpacity: Double = 0.22
 }
 
-/// The row of day bubbles. The picked day is the black bubble, which slides to the day you tap;
-/// today keeps a thin ring while another day is picked. The bubbles draw under the row's words in
-/// two layers, the white ones and then the one black one over them, each following its day's place
-/// (`matchedGeometryEffect`), so the black one moves as one solid shape over the days between:
-/// drawn inside each day, it was two that cross-faded grey, or one that jumped.
+/// The week: the calendar button, then the days. A day with Events is its photo circle and their count, one with none
+/// its number alone; the black ring is on the day the page shows and travels to the day you tap, as on the Event
+/// calendar. The faces sit in their own row under the days, column for column.
 struct DailyWeekRow: View {
     let days: [DailyWeekDay]
     /// The day the page shows.
     let shown: String
     let friends: [String: [FeedFriend]]
+    /// Each day's Events, the one whose photo it shows first (`DailyWeek.photoFirst`); nil until the read lands.
+    let events: [String: [DailyEvent]]?
     let pick: (DailyWeekDay) -> Void
-    @Namespace private var bubble
-    /// The day under the finger, so its bubble squishes with its words.
-    @State private var pressed: String?
+    let openCalendar: () -> Void
+    @Namespace private var ring
+    /// The row's width, for a column narrower than a day's circle.
+    @State private var width: CGFloat?
 
     var body: some View {
-        HStack(alignment: .top, spacing: DailyWeekMetric.gap) {
-            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                DailyWeekBubble(day: day, isToday: index == 0, isShown: day.id == shown,
-                                friends: friends[day.id] ?? [], bubble: bubble, pressed: $pressed) { pick(day) }
-            }
-        }
-        .background {
-            ZStack {
-                ForEach(days) { day in
-                    if day.id != shown {
-                        DailyWeekMetric.shape.fill(Hue.surface)
-                            .overlay { DailyWeekMetric.shape.strokeBorder(Hue.hairline, lineWidth: 0.5) }
-                            .modifier(CardShadow())
-                            .matchedGeometryEffect(id: day.id, in: bubble, isSource: false)
-                            .press(.squish, down: pressed == day.id)
-                    }
+        let columns = CGFloat(days.count + 1)
+        let column = width.map { ($0 - DailyWeekMetric.gap * (columns - 1)) / columns }
+        let side = min(DailyWeekMetric.day, column ?? DailyWeekMetric.day)
+        VStack(spacing: DailyWeekMetric.facesTop) {
+            HStack(spacing: DailyWeekMetric.gap) {
+                calendarButton
+                ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                    DailyWeekDayButton(day: day, isToday: index == 0, isShown: day.id == shown,
+                                       events: events?[day.id], friends: friends[day.id] ?? [], side: side,
+                                       ring: ring) { pick(day) }
                 }
-                DailyWeekMetric.shape.fill(Hue.ink)
-                    .shadow(color: .black.opacity(DailyWeekMetric.pickedShadowOpacity),
-                            radius: DailyWeekMetric.pickedShadowRadius, y: DailyWeekMetric.pickedShadowY)
-                    .matchedGeometryEffect(id: shown, in: bubble, isSource: false)
-                    .press(.squish, down: pressed == shown)
+            }
+            HStack(spacing: DailyWeekMetric.gap) {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                ForEach(days) { day in
+                    DailyWeekFaces(friends: friends[day.id] ?? []).frame(maxWidth: .infinity)
+                }
             }
         }
+        // The width offered, whatever the days ask for, so a narrow phone's circles shrink to fit.
+        .frame(minWidth: 0, maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(.horizontal, DailyWeekMetric.side)
+    }
+
+    private var calendarButton: some View {
+        let shape = RoundedRectangle(cornerRadius: DailyWeekMetric.buttonRadius, style: .continuous)
+        return Button(action: openCalendar) {
+            Image(systemName: "calendar")
+                .font(.glyph(DailyWeekMetric.glyph))
+                .foregroundStyle(Hue.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: DailyWeekMetric.buttonHeight)
+                .background {
+                    shape.fill(Hue.surface)
+                        .overlay { shape.strokeBorder(Hue.hairline, lineWidth: 0.5) }
+                        .modifier(CardShadow())
+                }
+                // Into half of each gap, so the finger gets Apple's 44 pt.
+                .contentShape(Rectangle().inset(by: -DailyWeekMetric.gap / 2))
+        }
+        .buttonStyle(.press(.squish, haptic: true))
+        .accessibilityLabel("Event calendar")
     }
 }
 
-/// One day: its words in the bubble's place, today's ring, and the faces under it. Its bubble
-/// draws in the row's layers under it (`DailyWeekRow`), placed by this day's frame.
-private struct DailyWeekBubble: View {
+/// One day: its weekday over its circle (`YouDay`), one button that squishes as a piece.
+private struct DailyWeekDayButton: View {
     let day: DailyWeekDay
     let isToday: Bool
     let isShown: Bool
+    let events: [DailyEvent]?
     let friends: [FeedFriend]
-    let bubble: Namespace.ID
-    @Binding var pressed: String?
+    let side: CGFloat
+    let ring: Namespace.ID
     let tap: () -> Void
 
     var body: some View {
-        VStack(spacing: DailyWeekMetric.facesTop) {
-            Button(action: tap) { face }
-                .buttonStyle(DailyWeekPressStyle(day: day.id, pressed: $pressed))
-            DailyWeekFaces(friends: friends)
+        Button(action: tap) {
+            VStack(spacing: DailyWeekMetric.weekdayGap) {
+                Text(day.weekday)
+                    .font(isShown ? .sansSemibold(DailyWeekMetric.weekday) : .sansMedium(DailyWeekMetric.weekday))
+                    .foregroundStyle(isShown ? Hue.ink : Hue.inkSecondary)
+                YouDay(date: day.start, month: nil, events: events ?? [], isToday: isToday, isPast: false,
+                       isPicked: isShown, ring: ring, disc: true, side: side, number: DailyWeekMetric.number,
+                       bare: true, marks: .week)
+            }
+            .frame(maxWidth: .infinity)
+            // Into half of each gap, so the finger gets Apple's 44 pt.
+            .contentShape(Rectangle().inset(by: -DailyWeekMetric.gap / 2))
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.press(.squish))
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(isShown ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 
-    private var face: some View {
-        VStack(spacing: DailyWeekMetric.lineGap) {
-            Text(day.weekday)
-                .font(.sansMedium(12))
-                .foregroundStyle(isShown ? Hue.surface.opacity(0.72) : Hue.inkSecondary)
-            Text(day.number)
-                .font(.sansSemibold(20))
-                .monospacedDigit()
-                .foregroundStyle(isShown ? Hue.surface : Hue.ink)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: DailyWeekMetric.bubbleHeight)
-        // Where this day's bubble goes, for the row's layers.
-        .background { Color.clear.matchedGeometryEffect(id: day.id, in: bubble) }
-        .overlay {
-            if isToday && !isShown { DailyWeekMetric.shape.strokeBorder(Hue.ink, lineWidth: DailyWeekMetric.todayRing) }
-        }
-        .contentShape(DailyWeekMetric.shape)
-    }
-
-    /// "Wednesday 21, today, Sam and Marlene going".
+    /// The Event calendar's words, then who's going: "Today, Monday, November 30, 8 Events, Sam and Marlene going".
     private var spoken: String {
-        var words = ["\(day.spokenWeekday) \(day.number)"]
-        if isToday { words.append("today") }
+        var words = [EventCalendar.spoken(day.start, events: events?.count, today: isToday)]
         if !friends.isEmpty {
             let names = friends.map(\.name)
             let who = names.count <= 2 ? names.joined(separator: " and ") : "\(names[0]) and \(names.count - 1) more"
@@ -247,22 +280,7 @@ private struct DailyWeekBubble: View {
     }
 }
 
-/// The squish on a day's words, telling the row
-/// which day is down so its bubble, in the layer under them, squishes with them.
-private struct DailyWeekPressStyle: ButtonStyle {
-    let day: String
-    @Binding var pressed: String?
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .press(.squish, down: configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, isDown in
-                if isDown { pressed = day } else if pressed == day { pressed = nil }
-            }
-    }
-}
-
-/// The friends going that day under its bubble: two faces at most, then the count of the rest.
+/// The friends going that day under its circle: two faces at most, then the count of the rest.
 /// The row keeps its height with nobody going, so the page under it doesn't move as faces load.
 private struct DailyWeekFaces: View {
     let friends: [FeedFriend]
