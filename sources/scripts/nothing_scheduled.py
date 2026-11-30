@@ -58,6 +58,7 @@ from find_calendars import bare, page_key  # noqa: E402
 from run import Supabase, fetch, to_text  # noqa: E402
 from morning_run import Part  # noqa: E402
 from towns import DEFAULT, lookup  # noqa: E402
+from db import every_row  # noqa: E402
 
 AGAIN = timedelta(days=28)   # a thing walked isn't walked again sooner (ticket 04)
 TURNED_DOWN_AGAIN = timedelta(days=180)  # a page the paid rung read and turned down isn't paid for again sooner
@@ -207,28 +208,18 @@ def count_lines(all_things):
     return lines
 
 
-def pages(db, path):
-    """Every row of a read, PostgREST answering at most 1,000 at a time."""
-    rows = []
-    while True:
-        got = db.rest("GET", f"{path}&limit=1000&offset={len(rows)}") or []
-        rows += got
-        if len(got) < 1000:
-            return rows
-
-
 def read_rows(db, today):
     teams = db.rest("GET", "teams?select=id,name,school_name&local=is.true") or []
     ids = [t["id"] for t in teams]
     up = (f"status=eq.approved&cancelled_at=is.null&event_date=gte.{today}")
     return {
         "teams": teams,
-        "activities": pages(db, f"team_activities?select=id,team_id,name,kind,note&team_id=in.({','.join(ids)})&order=id"),
+        "activities": every_row(db, f"team_activities?select=id,team_id,name,kind,note&team_id=in.({','.join(ids)})&order=id"),
         "with_event": [r["id"] for r in db.rest("POST", "rpc/activities_next", {"p_teams": ids}) or []],
-        "places": pages(db, "places?select=entry_id,name,family,primary_type&closed_at=is.null&entry_id=not.is.null&order=entry_id"),
-        "busy_places": {r["place_entry_id"] for r in pages(db, f"club_events?select=place_entry_id&{up}&place_entry_id=not.is.null&order=id")},
+        "places": every_row(db, "places?select=entry_id,name,family,primary_type&closed_at=is.null&entry_id=not.is.null&order=entry_id"),
+        "busy_places": {r["place_entry_id"] for r in every_row(db, f"club_events?select=place_entry_id&{up}&place_entry_id=not.is.null&order=id")},
         "groups": db.rest("GET", "clubs?select=id,name,kind,own_entry_id,place_entry_id,page_url&status=eq.approved") or [],
-        "busy_groups": {r["club_id"] for r in pages(db, f"club_events?select=club_id&{up}&club_id=not.is.null&order=id")},
+        "busy_groups": {r["club_id"] for r in every_row(db, f"club_events?select=club_id&{up}&club_id=not.is.null&order=id")},
     }
 
 
@@ -241,7 +232,7 @@ def load_all(db, today, root=None, town=DEFAULT):
 
 
 def last_walks(db):
-    return {r["thing"]: r["walked_at"] for r in pages(db, "date_walks?select=thing,walked_at&order=thing")}
+    return {r["thing"]: r["walked_at"] for r in every_row(db, "date_walks?select=thing,walked_at&order=thing")}
 
 
 def due(all_things, walks, now, most=MOST):
@@ -455,7 +446,7 @@ def dated(text):
 
 def turned_down(db, now):
     """The pages the paid rung read and turned down within TURNED_DOWN_AGAIN, by address: when."""
-    rows = pages(db, "date_walks?select=thing,walked_at,verdict&thing=like.page:*&order=thing")
+    rows = every_row(db, "date_walks?select=thing,walked_at,verdict&thing=like.page:*&order=thing")
     return {r["thing"].removeprefix("page:"): r["walked_at"] for r in rows if r.get("verdict") == "turned_down"
             and datetime.fromisoformat(r["walked_at"]) > now - TURNED_DOWN_AGAIN}
 

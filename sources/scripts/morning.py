@@ -78,7 +78,7 @@ town, part's clock and database). Every command needs SUPABASE_URL and a key in 
 --town names a sources/towns/ file (default st-joseph-mn, towns.DEFAULT).
 """
 
-import argparse, collections, contextlib, io, json, math, re, shutil, subprocess, sys, time, unicodedata, urllib.error
+import argparse, collections, contextlib, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -108,7 +108,7 @@ import ready
 from towns import TOWNS, DEFAULT, lookup
 from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines
 from morning_run import Run, FakeDb
-from db import DbError
+from db import DbError, every_row
 
 SCRIPTS = Path(__file__).resolve().parent
 TAG_BATCH = 40
@@ -117,12 +117,18 @@ STANDOUTS = 9
 SHOW_GAP = 3  # days back a same-titled Event marks a show running day after day (a gallery shut Sunday still counts)
 THIN = 120        # characters: an About under this says less than a sentence
 DESCRIBE_MAX = 30  # Events a morning; the rest wait for tomorrow
+BACKFILL = "2026-10-24"  # every Event found before this was researched once (to_describe)
 DESCRIBE_BATCH = 10
 PAGE_MAX = 3000    # characters of an Event's own page its helper reads
 ABOUT_MAX = 1000   # as write_judged.clip
-PRICE_MAX = 60     # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
+PRICE_MAX = write_judged.PRICE_MAX  # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
 # An About naming a cost: its helper moves the cost to `price` (inside-cards 14), so the judge's blurbs come clean too.
-COST = re.compile(r"\$\s?\d|\bfree\b", re.I)
+AMOUNT = re.compile(r"\$\s?\d")  # a line saying what something costs
+# "To get tickets, visit spirit929.com" names a cost too, with no $ in it (watch-every-place 59).
+COST = re.compile(r"\$\s?\d|\bfree\b|\btickets?\b", re.I)
+# A site an About names, as the paper writes it ("visit spirit929.com"): the host's own page, read for its price (59).
+NAMED_SITE = re.compile(r"(?<![@\w.])((?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|edu|gov|us|church|info)"
+                        r"(?:/[^\s,;)\"'<>]*)?)", re.I)
 LIST_MAX = 40  # new Events listed one by one; the rest as a count per source (a first read can add hundreds)
 FEEDS = {"ical"}  # the feed reader's; an RSS feed is posts, read like a page (run.py keeps their dates)
 
@@ -481,9 +487,9 @@ def busy_lines(db, entries, today):
     calendar was never read. The top 10 by Events, with how many hosts posted them; a `venue_only` entry (a field
     that only lends its space) is never named. A read that fails is one line, never a lost report."""
     try:
-        rows = venue_spots.pages(db, "club_events?select=place_entry_id,source_name&status=eq.approved&kind=eq.event"
-                                     f"&cancelled_at=is.null&place_entry_id=not.is.null"
-                                     f"&event_date=gte.{today - timedelta(days=BUSY_DAYS)}&order=id")
+        rows = every_row(db, "club_events?select=place_entry_id,source_name&status=eq.approved&kind=eq.event"
+                             f"&cancelled_at=is.null&place_entry_id=not.is.null"
+                             f"&event_date=gte.{today - timedelta(days=BUSY_DAYS)}&order=id")
     except Exception as e:
         return [f"- Busy but not watched: not read ({' '.join(str(e).split())[:200]})"]
     by_id = {e["id"]: e for e in entries}
@@ -609,33 +615,22 @@ def repeat_questions(run):
     for save (BP app smooth-mornings 16). The items as save reads them (write), after the titles step."""
     out, db = run.folder, run.db
     items = save_items(out)
-    asks, event_asks = [], []
+    result = {"ask": [], "ask_events": []}
     if items:
         result = write_judged.plan(items, write_judged.listed_in_db(db), run.today, write_judged.interest_ids(), TOWNS[run.town],
                                    recent_news=write_judged.news_in_db(db=db),
                                    history=told_before(items, run.today, db))
-        asks, event_asks = result["ask"], result["ask_events"]
-    folder, size = out / "repeats", write_judged.REPEAT_BATCH
+    batches, (news, events) = write_judged.questions(result, items, run.today, listed_abouts(result["ask_events"], db))
+    folder = out / "repeats"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    for b in range(0, len(asks), size):  # numbered through, so the helpers' lines share one file
-        (folder / f"batch-{b // size + 1}.txt").write_text(write_judged.repeat_questions(asks[b:b + size], run.today, b + 1))
-    first, abouts = -(-len(asks) // size) + 1, listed_abouts(event_asks, db)
-    for b in range(0, len(event_asks), size):  # the Events' own numbers, in the batches after the News's
-        (folder / f"batch-{first + b // size}.txt").write_text(
-            write_judged.event_questions(event_asks[b:b + size], run.today, abouts, b + 1))
-    # Beside its title's key, its page's where the page gave one News: a title shortened after this keeps its answer.
-    per_page = collections.Counter(write_judged.page_key(it) for it in items if isinstance(it, dict) and it.get("kind") == "news"
-                                   and isinstance(it.get("source_name"), str))
-    keys = [[write_judged.repeat_key(n)] + [k for k in [write_judged.page_key(n)] if k and per_page[k] == 1] for n, _ in asks]
-    (out / "repeats-asked.json").write_text(json.dumps([[k, c] for k, (_, c) in zip(keys, asks)], default=str))
-    (out / "events-asked.json").write_text(json.dumps(
-        [[write_judged.event_key(row), [[c.get("id") or write_judged.event_key(c), c["title"]] for c in cands]]
-         for row, cands in event_asks]))
+    for i, text in enumerate(batches, 1):
+        (folder / f"batch-{i}.txt").write_text(text)
+    (out / "repeats-asked.json").write_text(json.dumps(news, default=str))
+    (out / "events-asked.json").write_text(json.dumps(events))
     (out / "repeats.jsonl").unlink(missing_ok=True)  # an answer is only ever to these questions
-    batches = -(-len(asks) // size) + -(-len(event_asks) // size)
-    print(f"[morning] {len(asks)} News for the repeat check, {len(event_asks)} new Events for the same-event check"
-          + (f" in {batches} batches ({folder})" if batches else ""))
+    print(f"[morning] {len(news)} News for the repeat check, {len(events)} new Events for the same-event check"
+          + (f" in {len(batches)} batches ({folder})" if batches else ""))
 
 
 def save_items(out):
@@ -717,8 +712,8 @@ def repeat_answers(out):
     path = out / "repeats.jsonl"
     if not path.exists():
         return {}, len(asked), 0
-    got = write_judged.same_story(path.read_text(), [({}, cands) for _, cands in asked])
-    return {key: got[i] for i, (keys, _) in enumerate(asked, 1) if i in got for key in keys}, len(asked), len(got)
+    got, answered = write_judged.news_answers(asked, path.read_text())
+    return got, len(asked), answered
 
 
 def event_answers(out):
@@ -731,9 +726,7 @@ def event_answers(out):
     path = out / "repeats.jsonl"
     if not path.exists():
         return {}, len(asked)
-    got = write_judged.same_event_answers(path.read_text(), [({}, [{"title": t} for _, t in cands]) for _, cands in asked])
-    return {key: (cands[got[i]][0] if got[i] is not None else None)
-            for i, (key, cands) in enumerate(asked, 1) if i in got}, len(asked)
+    return write_judged.event_answers(asked, path.read_text()), len(asked)
 
 
 def short_titles(out):
@@ -1005,21 +998,23 @@ def tag(run, dry_run):
 
 def to_describe(db, today):
     """Approved upcoming Events found in the last two days and never laid out before, soonest
-    first. Older ones were researched already (the 2026-10-24 backfill), and one laid out before
-    was researched on its morning (described_at), so a thin one stays thin rather than being
-    searched again every day (smooth-mornings 06)."""
+    first, then any found since the 2026-10-24 backfill that a busy morning left out. Older ones were
+    researched already, and one laid out before was researched on its morning (described_at), so a
+    thin one stays thin rather than being searched again every day (smooth-mornings 06)."""
     since = (today - timedelta(days=2)).isoformat()
     ask = ("club_events?select=id,title,event_date,start_time,location,description,price,source_name,source_url,"
            "sport,category,clubs(name)&status=eq.approved&kind=eq.event"
-           f"&event_date=gte.{today}&described_at=is.null&order=event_date&limit=1000")
-    found = db.rest("GET", f"{ask}&created_at=gte.{since}")
+           f"&event_date=gte.{today}&described_at=is.null&limit=1000")
+    found = db.rest("GET", f"{ask}&created_at=gte.{since}&order=event_date")
     # A campus Event with a sign-up page is laid out once whenever it was found (event-details), after
     # the newly found, which have only two days to be read; it waits for a morning with room.
     hosts = quote(",".join(f'"{h}"' for h in sorted(CAMPUS)))
-    known = {r["id"] for r in found}
-    later = [r for r in db.rest("GET", f"{ask}&source_name=in.({hosts})&source_url=not.like.{quote(CALENDAR_PAGE)}")
-             if r["id"] not in known]
-    return to_research(found + later)
+    later = db.rest("GET", f"{ask}&source_name=in.({hosts})&source_url=not.like.{quote(CALENDAR_PAGE)}&order=event_date")
+    # Found on a morning past DESCRIBE_MAX and never laid out (754 Events on Oct 27, 184 on Nov 19): last, on a morning
+    # with room, everyone's before followers' (BP app data-audit 01, EV-06).
+    missed = db.rest("GET", f"{ask}&created_at=gte.{BACKFILL}&sport=is.null&order=followers_only,event_date")
+    seen = set()
+    return to_research([r for r in found + later + missed if not (r["id"] in seen or seen.add(r["id"]))])
 
 
 # The campus calendar's hosts. Their Event links to the calendar's own page unless the calendar names
@@ -1063,7 +1058,33 @@ def page_excerpt(text, title, limit=PAGE_MAX):
     if len(text) <= limit:
         return text
     start = max(0, sum(len(ln) + 1 for ln in lines[:best]) - limit // 3)
-    return text[start:start + limit]
+    part = text[start:start + limit]
+    # A price past the cut still comes: the host's page put "$10 each" after its menu and talk times (59).
+    costs = [ln.strip() for ln in lines if AMOUNT.search(ln) and ln.strip() not in part][:3]
+    return part + ("\n…\n" + "\n".join(costs) if costs else "")
+
+
+def named_site(about, link):
+    """The first site an About names that isn't the Event's own link's (an email's domain is no site), as a link."""
+    home = urlparse(link or "").netloc.lower().removeprefix("www.")
+    for m in NAMED_SITE.finditer(about or ""):
+        url = (m[1] if m[1].lower().startswith("http") else f"https://{m[1]}").rstrip(".")
+        if urlparse(url).netloc.lower().removeprefix("www.") != home:
+            return url
+    return None
+
+
+def host_page(url, title, get):
+    """The host's page an About names, as text: a home page's own link naming the Event's title is read in its
+    place (spirit929.com links its /holiday-hope-event/)."""
+    body = get(url)[1]
+    if urlparse(url).path in ("", "/"):
+        want, host = set(re.findall(r"[a-z]{4,}", title.lower())), urlparse(url).netloc
+        links = {h for h in re.findall(r'href=["\'](https?://[^"\'#?]+)', body) if urlparse(h).netloc == host}
+        named = max(sorted(links), key=lambda h: sum(w in urlparse(h).path.lower() for w in want), default=None)
+        if named and sum(w in urlparse(named).path.lower() for w in want) >= min(2, len(want)):
+            body = get(named)[1]
+    return to_text(body)
 
 
 # Bound's server refuses a name that doesn't start the way crawlers' names do: 403 to
@@ -1104,7 +1125,18 @@ def own_pages(events, get=None, stop=None):
                 read[url] = ""
                 print(f"[morning] page not read: {url} ({str(ex)[:100]})")
         e["page"] = page_excerpt(read.get(url) or "", e["title"])
-    return sum(1 for e in events if e["page"])
+        # The host's own page when the About names one: its price and who it's for (watch-every-place 59).
+        site = named_site(e.get("about"), url)
+        if site and not late(stop):
+            if site not in read:
+                try:
+                    read[site] = host_page(site, e["title"], get)
+                except Exception as ex:
+                    read[site] = ""
+                    print(f"[morning] page not read: {site} ({str(ex)[:100]})")
+            if excerpt := page_excerpt(read[site], e["title"]):
+                e["host_page"] = excerpt
+    return sum(1 for e in events if e["page"] or e.get("host_page"))
 
 
 def thin(run, get=None):
@@ -1117,7 +1149,7 @@ def thin(run, get=None):
     for i in range(0, len(events), DESCRIBE_BATCH):
         (d / f"batch-{i // DESCRIBE_BATCH + 1}.txt").write_text(
             "\n".join(json.dumps(e, ensure_ascii=False) for e in events[i:i + DESCRIBE_BATCH]) + "\n")
-    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k != "page"} for e in events],
+    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page")} for e in events],
                                               indent=1, ensure_ascii=False))
     print(f"[morning] {len(events)} events to describe in {len(list(d.glob('batch-*.txt')))} batches, "
           f"{pages} with their own page read ({d})")
@@ -1351,7 +1383,7 @@ def finish(run, dry_run):
                        ("map spots", lambda: map_spots(run, dry_run)),
                        ("places", lambda: place_lines(db)),
                        ("busy places", lambda: busy_lines(db, load(find_root(SCRIPTS))[0], today)),
-                       ("Apple Maps", lambda: apple_maps.check(db, not dry_run, today)),
+                       ("Apple Maps", lambda: apple_lines(run, dry_run)),
                        ("Sunday steps", lambda: sunday_lines(run, dry_run))):
         waited = run.part("apple-waited-dry-run.json" if dry_run else "apple-waited.json")
         if what == "Apple Maps" and late(run.stop) and not waited.saved:  # the maps took this part's time, once
@@ -1364,6 +1396,11 @@ def finish(run, dry_run):
         if got and got[0].startswith("[morning] run again"):
             return print(got[0])
         lines += got
+    try:
+        lines += email_lines(db, today)
+    except Exception as e:  # the line is a check on the email, never a reason to lose the report
+        lines.append(failed("8 AM email check", e))
+    lines.append(run_length(run.folder))
     # Ready's line last: what the job set up, so a chat asking about its tools reads the row (agent-guardrails 20).
     report = "\n".join(lines + social_lines() + [spend_line(), credits_line(), ready.kept(run.folder.parent)])
     if not dry_run:
@@ -1392,6 +1429,15 @@ def map_spots(run, dry_run):
         lines = [f"[morning] map spots failed: {' '.join(str(e).split())[:300]}"]
     done.save(lines)
     return lines
+
+
+def apple_lines(run, dry_run):
+    """The Apple Maps check's lines, kept like map_spots': a finish run again reads only open places, so a place the
+    first finish hid would lose its Hidden line (Nov 25 to 28; BP app smooth-mornings 20)."""
+    done = run.part(f"apple-maps{'-dry-run' if dry_run else ''}.json")
+    if done.saved is None:
+        done.save(apple_maps.check(run.db, not dry_run, run.today))
+    return done.saved
 
 
 def sunday_lines(run, dry_run):
@@ -1437,6 +1483,25 @@ def social_lines():
     except Exception as e:  # no network, no key: a line, never a lost report
         missed = [f"couldn't read its mark ({' '.join(str(e).split())[:120]})"]
     return [f"[morning] social check failed: {m}" for m in missed]
+
+
+def email_lines(db, today):
+    """Yesterday's or this morning's 8 AM emails (morning-check, waitlist-email) that failed to send, one line each. The
+    bad-morning email can't say its own sender is dead, so the next report does (BP app data-audit 07, OPS-05)."""
+    since = datetime(today.year, today.month, today.day, tzinfo=LOCAL) - timedelta(days=1)
+    rows = db.rest("POST", "rpc/email_runs_failed", {"p_since": since.isoformat()}) or []
+    return [f"- 8 AM email failed: {r if isinstance(r, str) else next(iter(r.values()))}" for r in rows]
+
+
+def run_length(folder, now=None):
+    """When this morning's run began and the report was written, Chicago time (BP app data-audit 07, OPS-03): the
+    8 AM email says the run didn't finish when no report is in by 8:00."""
+    try:
+        began = json.loads((folder / "prepare-part.json").read_text())["started"]
+    except Exception:
+        return "- Ran: start not known"
+    began, end = (datetime.fromtimestamp(t, LOCAL) for t in (began, now or time.time()))
+    return f"- Ran: {began:%-I:%M} to {end:%-I:%M %p}, {round((end - began).total_seconds() / 60)} minutes"
 
 
 def spend_line():
@@ -1559,6 +1624,30 @@ def map_spots_without_maps():
         return [(ok, f"filled once with no maps, the lines kept for a run again: {first} {again} {fills}")]
     finally:
         spots.fill, find_spots.read = real
+
+
+def apple_hide_told_again():
+    """A finish run again keeps the first finish's Hidden line, though the hidden place is no longer read."""
+    import tempfile
+
+    class Db:
+        rows = [{"id": "1", "entry_id": "bello", "name": "Bello Cucina", "apple_place_id": "A"}]
+
+        def rest(self, method, path, body=None, prefer=None):
+            if method == "PATCH" and path.startswith("places"):
+                self.rows = []  # closed_at set: the next read of open places leaves it out
+            return list(self.rows) if method == "GET" and path.startswith("places?select=id") else []
+    real = apple_maps.read
+    try:
+        apple_maps.read = lambda apple_id, get: "closed"
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Db()
+            first = apple_lines(Run(Path(tmp), date(2026, 11, 28), db), False)
+            again = apple_lines(Run(Path(tmp), date(2026, 11, 28), db), False)
+    finally:
+        apple_maps.read = real
+    return [(any("Hidden: Bello Cucina" in ln for ln in again) and again == first and db.rows == [],
+             f"a finish run again keeps the Hidden line: {first} {again}")]
 
 
 def selftest():
@@ -2002,7 +2091,7 @@ def selftest():
     # Who it's for by age, only as a source says it, in the app's one shape (inside-cards 30); "all ages" writes nothing.
     writes, _ = plan_descriptions([{"id": "b", "about": "", "ages": "adults 21+ only"}, {"id": "a", "about": "", "ages": "all ages"}], given)
     checks.append((writes == {"b": {"ages": "21+"}}, "an age a source says is written in the app's shape; all ages is not"))
-    checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + live_games_told() + photos_told() + credits_told()
+    checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + missed_mornings_described() + live_games_told() + photos_told() + credits_told()
     asked = []
 
     def get(url):
@@ -2029,6 +2118,33 @@ def selftest():
     part = page_excerpt(schedule, "Kimball Football vs Eden Valley-Watkins", 600)
     checks.append((len(part) == 600 and "Kimball vs Eden Valley-Watkins" in part and page_excerpt("short", "x") == "short",
                    "a long schedule page is cut to the stretch naming the Event"))
+    # The host's page an About names (watch-every-place 59): Holiday Hope's paper text said "visit spirit929.com";
+    # its home page links the Event's own page, whose "$10 each" sits past the 3,000-letter cut.
+    asked.clear()
+    talk = "\n".join(["Menu", "Listen", "Holiday Hope Event", "Sessions with Deb Hadley"] + ["Speaker notes"] * 400
+                     + ["Thanks to our sponsors, tickets are only $10 each!"])
+
+    def spirit(url):
+        asked.append(url)
+        return 200, ('<a href="https://spirit929.com/share-hope/">x</a><a href="https://spirit929.com/holiday-hope-event/">x</a>'
+                     if url == "https://spirit929.com" else talk.replace("\n", "<br>") if url.endswith("/holiday-hope-event/")
+                     else "<p>Holiday Hope Event — St. Cloud</p>")
+    hope = [{"title": "Holiday Hope Event", "link": "https://thecentralminnesotacatholic.org/event/holiday-hope/",
+             "about": "For more information and to get tickets, visit spirit929.com. Questions: info@calvary.org."}]
+    own_pages(hope, spirit)
+    checks.append((asked == ["https://thecentralminnesotacatholic.org/event/holiday-hope/", "https://spirit929.com",
+                             "https://spirit929.com/holiday-hope-event/"] and "$10 each" in hope[0].get("host_page", ""),
+                   "an About's named site is read, its own page for the Event in place of the home page, with the price "
+                   "past the cut"))
+    checks.append((named_site("Email info@calvary.org or see thecentralminnesotacatholic.org/x",
+                              "https://thecentralminnesotacatholic.org/event/1") is None
+                   and named_site("Tickets at https://www.tix.com/a.", "https://b/1") == "https://www.tix.com/a",
+                   "an email's domain or the Event's own site is no host page; a link loses its full stop"))
+    picked = to_research([{"id": "t", "title": "Holiday Hope Event", "event_date": "2026-12-08",
+                           "description": "x " * 100 + "To get tickets, visit spirit929.com."},
+                          {"id": "p", "title": "Holiday Hope Event", "event_date": "2026-12-08", "price": "$10",
+                           "description": "x " * 100 + "To get tickets, visit spirit929.com."}])
+    checks.append(([r["id"] for r in picked] == ["t"], "an About sending people elsewhere for tickets, with no price, is laid out"))
     menu = "News\nTickets\nSports & Activities\nFootball\nVolleyball\nContact"
     checks.append((page_excerpt(menu, "Kimball Football vs Eden Valley-Watkins") == "",
                    "a page that never names the Event (a JavaScript page's menu) is no page"))
@@ -2048,7 +2164,7 @@ def selftest():
                    "written: a write that fails stops with one line naming what refused it and leaves it, so "
                    "prepare finds the same pages again; once written, it is saved even if the summary then breaks"))
     checks += in_parts()
-    checks += map_spots_without_maps() + sundays_only()
+    checks += map_spots_without_maps() + sundays_only() + apple_hide_told_again()
     checks += steps_alone()
     checks += set_aside_across_days()
     checks += one_town()
@@ -2291,6 +2407,25 @@ def games_aside():
              and laid == [write_judged.tidy_title(i["title"]) for i in others],
              "the titles step, the save's long-title check and the describe layout agree: Oct 28's games come short from "
              "their readers, every title over 40 (a game's too) is in both, no game is laid out to describe")]
+
+
+def missed_mornings_described():
+    """An Event a busy morning left past DESCRIBE_MAX is laid out on a later morning with room: Bound's Oct 27 concerts
+    (BP app data-audit 01, EV-06). Everyone's come before followers'."""
+    def row(i, made, about=""):
+        return {"id": i, "title": f"Concert {i}", "event_date": "2026-12-14", "start_time": "7 PM", "location": "x",
+                "description": about, "source_name": "Sartell High School", "source_url": "https://gobound.com/x",
+                "sport": None, "category": None, "clubs": None, "created_at": made}
+    new, missed, full = row("n", "2026-11-28"), row("m", "2026-10-27"), row("f", "2026-10-27", about="A full About. " * 12)
+    asked = []
+
+    class Db:
+        def rest(self, method, path, body=None, prefer=None):
+            asked.append(path)
+            return [new] if "created_at=gte.2026-11-27" in path else [missed, full] if f"created_at=gte.{BACKFILL}" in path else []
+    laid = [e["id"] for e in to_describe(Db(), date(2026, 11, 29))]
+    return [(laid == ["n", "m"] and "order=followers_only,event_date" in asked[-1] and "sport=is.null" in asked[-1],
+             "a thin Event a busy morning left out is laid out after the newly found, everyone's first; a full one isn't")]
 
 
 def sign_up_pages():
@@ -3145,6 +3280,8 @@ def whole_morning():
          Supabase, load, start_reader, fetch_watched, find_root, own_page, write_judged.interest_ids, firecrawl_credits,
          social.blocked) = saved
     report = finished[-1].splitlines()
+    ran = [ln for ln in report if ln.startswith("- Ran: ")]  # the real clock: its shape is checked, the rest compared
+    report = [ln for ln in report if not ln.startswith("- Ran: ")]
     return [
         (readied.startswith("[ready] ready on Python ") and "pillow, numpy" in readied,
          f"Ready says ready, on which Python, with the libraries it found: {readied}"),
@@ -3175,6 +3312,14 @@ def whole_morning():
         (finished == ["[morning] run again: 3 of 4 Abouts saved\n", third] and sorted(collections.Counter(Db.writes).values()) == [1] * 9
          and [k for k, _ in Db.writes].count("tag") == 4 and [k for k, _ in Db.writes].count("describe") == 4,
          f"finish run again writes only what the timeouts left, and once more nothing: {finished[:1]} {Db.writes}"),
+        (email_lines(FakeDb(answers={"rpc/email_runs_failed": ["morning-check failed at Nov 2 8:00 AM: ERROR: 401"]}),
+                     date(2026, 11, 3)) == ["- 8 AM email failed: morning-check failed at Nov 2 8:00 AM: ERROR: 401"]
+         and email_lines(FakeDb(answers={"rpc/email_runs_failed": [{"email_runs_failed": "waitlist-email failed"}]}),
+                         date(2026, 11, 3)) == ["- 8 AM email failed: waitlist-email failed"]
+         and email_lines(FakeDb(), date(2026, 11, 3)) == [],
+         "an 8 AM email that failed to send is a line in the next report, and none is no line (data-audit 07)"),
+        (len(ran) == 1 and re.fullmatch(r"- Ran: \d+:\d\d to \d+:\d\d [AP]M, \d+ minutes", ran[0]),
+         f"the report says when the run began and ended (data-audit 07): {ran}"),
         (report == ["Morning watch, 2026-11-03",
                     "- Pages: 5 fetched, 4 changed, 4 read by the cheap model",
                     "- Events: 4 new, 0 already listed",
@@ -3243,6 +3388,8 @@ def main(argv=None):
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
+    # Each page read once a morning, the readers it starts included (run.read_page, run.firecrawl; BP app data-audit 07)
+    os.environ.setdefault("PAGE_CACHE", str(run.folder.parent / f"pages-{today}"))
     if args.step == "prepare":
         prepare(run)
     elif args.step == "titles":

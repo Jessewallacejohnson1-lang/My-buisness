@@ -44,8 +44,6 @@ struct FeedPostCard: View {
     /// The words as shown and in full, for See more.
     @State private var shownHeight: CGFloat = 0
     @State private var fullHeight: CGFloat = 0
-    /// `heartFailureCount` at the last tap: a tap mid-shake stills it.
-    @State private var heartTappedAt = 0
     /// The photo on show of several (town-feed 46).
     @State private var photoPage: Int?
     /// Its comments (backlog 38), read the first time the sheet opens and kept per post, so the pill follows the sheet.
@@ -179,7 +177,7 @@ struct FeedPostCard: View {
 
     /// "2h · Public", or "· Friends" when only friends see it.
     private var subLine: String {
-        PostingCard.relativeLabel(for: post.posted) + " · " + (post.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
+        DateHelpers.ago(post.posted) + " · " + (post.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
     }
 
     // MARK: - Words and photo

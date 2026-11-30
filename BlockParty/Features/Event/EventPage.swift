@@ -508,10 +508,7 @@ struct EventPage: View {
             heroPicture(url: url, picture: picture, isFlyer: flyer == url, aspect: flyerAspect)
         } else if let heroLogo {
             EventLogoHero(logo: heroLogo) { takeColor(from: $0) }
-                .visualEffect { content, proxy in
-                    let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                    return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-                }
+                .pullStretch()
                 .overlay(alignment: .bottomTrailing) {
                     if !reviewing {
                         TownCardHeart(item: item)
@@ -549,10 +546,7 @@ struct EventPage: View {
             }
         }
         .animation(Motion.smooth, value: shownPhotos)
-        .visualEffect { content, proxy in
-            let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-            return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-        }
+        .pullStretch()
         // Two fingers lift the picture alone where it sits (BP app photo-zoom): its heart and credit step aside
         // till it lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The melt's ground is clear,
         // so the whole picture takes the fingers.

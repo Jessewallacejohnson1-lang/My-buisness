@@ -253,6 +253,6 @@ extension TownNews {
     /// (not when the place posted it); "News" with no date. Replaces NEW (Jesse, 2026-11-06, BP app
     /// inside-cards 12), and left its pill for plain words (inside-cards 26).
     func when(now: Date = .now) -> String {
-        published.map { "News · \(PostingCard.relativeLabel(for: $0, now: now))" } ?? "News"
+        published.map { "News · \(DateHelpers.ago($0, now: now))" } ?? "News"
     }
 }

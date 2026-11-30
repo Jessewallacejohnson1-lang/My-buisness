@@ -180,9 +180,9 @@ struct YouPage: View {
                 .task(id: first) { await model.refresh(now: now) }
         }
         // On every visit, for your Profile's groups and a neighbour's page.
-        .task { await refreshGroups() }
+        .task { await model.refreshGroups() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refresh(); await refreshGroups() } }
+            if phase == .active { Task { await model.refresh(); await model.refreshGroups() } }
         }
     }
 
@@ -205,12 +205,6 @@ struct YouPage: View {
             }
         }
         .animation(reduceMotion ? nil : Motion.smooth, value: comingUp.map(\.id))
-    }
-
-    /// The groups again, and, from a fresh read only, whether the neighbour is in each for
-    /// every page that shows them.
-    private func refreshGroups() async {
-        if let groups = await model.refreshGroups() { actions.read(groups) }
     }
 
     /// The first word of the saved name, for the hello pill and onboarding's Done; nil when there's none.

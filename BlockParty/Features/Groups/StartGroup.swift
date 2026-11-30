@@ -373,7 +373,7 @@ struct StartGroupSheet: View {
     }
 
     private func refresh() {
-        Task { if let groups = await you.refreshGroups() { actions.read(groups) } }
+        Task { await you.refreshGroups() }
     }
 }
 

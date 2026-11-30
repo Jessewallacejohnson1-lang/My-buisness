@@ -135,6 +135,14 @@ each month until it posts.
 - When Apify turns the account off (Nov 16 to 17: an unpaid invoice), the spend line, the routines and the morning
   report's email line say so and why, and a check reads nothing: for two days the checks had blamed the network secret
   and judged days of old posts again.
+**Amended 2026-11-29 (Jesse, "yes", BP app sourcing-costs 02):** the watch reads through cheaper no-login actors from
+Apify's store: Facebook posts `alfalfa~facebook-posts-scraper`, Events tabs `alfalfa~facebook-events-scraper`, Instagram
+`topapi~instagram-scraper`, stories `memo23~instagram-stories-highlights-scraper`; the photo dig uses the same posts
+actors. Each README says it reads signed out, with no account or cookies (the rule above stands for a vendor too). Side by
+side on the same pages for $0.18 they matched the paid runs, and they bill nothing for a page with nothing new, so a page
+with no row read fine (`social.py` EMPTY_ROWS), and a busy read with no posts at all is reported as a broken actor. The
+town's events page stays on `apify~facebook-events-scraper`: the cheaper one gave only its first 12 of 20 events. The old
+actors stay named in `social.py` OFFICIAL to switch back.
 **Date:** 2026-10-05
 **Decided by:** Jesse, 2026-10-05, in a grilling session on how to use Apify. His reason:
 live posts from businesses are Block Party's essential feature, and taking them straight

@@ -51,15 +51,8 @@ struct MeetupPillStyle: ButtonStyle {
 
     /// Ink reads better than white on this fill (WCAG contrast), as on BP yellow (1.26:1 in white).
     nonisolated static func inkReads(on rgb: UInt32) -> Bool {
-        func luminance(_ rgb: UInt32) -> Double {
-            func channel(_ c: UInt32) -> Double {
-                let v = Double(c & 0xFF) / 255
-                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * channel(rgb >> 16) + 0.7152 * channel(rgb >> 8) + 0.0722 * channel(rgb)
-        }
-        let fill = luminance(rgb)
-        return (fill + 0.05) / (luminance(Hue.onBrandDiscHex) + 0.05) >= 1.05 / (fill + 0.05)
+        let fill = EventLook.luminance(rgb)
+        return (fill + 0.05) / (EventLook.luminance(Hue.onBrandDiscHex) + 0.05) >= 1.05 / (fill + 0.05)
     }
 
     static let pressedScale: CGFloat = 0.97

@@ -435,7 +435,7 @@ struct CodeScanner: View {
                     say("Not a Block Party code")
                 }
             } catch {
-                say("Check your connection and try again.")
+                say(FeedStateCopy.retryMessage)
             }
         }
     }
@@ -453,7 +453,7 @@ struct CodeScanner: View {
                     say("This group isn't ready yet")
                 }
             } catch {
-                say("Check your connection and try again.")
+                say(FeedStateCopy.retryMessage)
             }
         }
     }

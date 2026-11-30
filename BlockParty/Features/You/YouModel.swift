@@ -23,6 +23,8 @@ final class YouModel {
     /// The Town's groups, each saying whether the neighbour is in it (`get_groups`), nil until
     /// the first read lands. The page shows the ones they're in (ticket 09).
     private(set) var groups: [TownGroup]?
+    /// Told each fresh Groups read, so `RealLifeActions` knows who's in what (the session sets it).
+    @ObservationIgnored var groupsRead: (([TownGroup]) -> Void)?
 
     /// Numbers each read, so only the newest one's answer is kept.
     @ObservationIgnored private var latestRead = 0
@@ -114,8 +116,8 @@ final class YouModel {
     }
 
     /// Reads the groups again behind whatever is on screen; a failed read keeps the last list.
-    /// Returns the fresh list, nil when the read failed or a newer one overtook it, so only a
-    /// fresh one tells `RealLifeActions` who's in what.
+    /// Only a fresh one tells `groupsRead` who's in what, so an old list never overwrites it.
+    /// Returns the fresh list, nil when the read failed or a newer one overtook it.
     @discardableResult
     func refreshGroups() async -> [TownGroup]? {
         latestGroups += 1
@@ -123,6 +125,7 @@ final class YouModel {
         guard let read = try? await readGroups(), mine == latestGroups else { return nil }
         groups = read
         GroupAsks.shared.read(read, asOf: asks)
+        groupsRead?(read)
         return read
     }
 

@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -17,15 +18,7 @@ for (const [who, name] of [[SAM, 'Sam Rivera'], [ANA, 'Ana Lee'], [STAN, 'Stan G
                  [who, name, '1980-01-01']);
 }
 
-async function as(who, sql, params = []) {
-  if (who === 'service') await db.exec('set role service_role');
-  else await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: false })}'`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const PHOTO = (who, club, n) =>
   `https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/event-images/${who}/group-${club}-${n}.jpg`;
 // A live Group Sam started, with these members joined in this order (a second apart).

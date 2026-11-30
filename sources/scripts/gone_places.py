@@ -31,6 +31,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from db import every_row  # noqa: E402
 
 
 SKIP = {"the", "and", "inc", "llc", "joseph", "saint", "st", "of", "co", "company"}
@@ -198,21 +199,11 @@ def hints(p, rows, entries, resolves=resolves):
 MAX_SEARCHES = 75   # of SerpAPI's 250 a month; 118 places / 2 = about 59 today
 
 
-def every_row(db, path):
-    """Every row of a read, PostgREST answering at most 1,000 at a time."""
-    rows = []
-    while True:
-        got = db.rest("GET", f"{path}&order=id&limit=1000&offset={len(rows)}") or []
-        rows += got
-        if len(got) < 1000:
-            return rows
-
-
 def busy_entries(db, today):
     """Entry ids with an Event or a News in the last 90 days or ahead (Heim-kins, ticket 32: a Facebook event kept it)."""
     since = today - timedelta(days=90)
-    ev = every_row(db, f"club_events?select=place_entry_id&place_entry_id=not.is.null&event_date=gte.{since}")
-    news = every_row(db, f"board_items?select=place_entry_id&place_entry_id=not.is.null&created_at=gte.{since}")
+    ev = every_row(db, f"club_events?select=place_entry_id&place_entry_id=not.is.null&event_date=gte.{since}&order=id")
+    news = every_row(db, f"board_items?select=place_entry_id&place_entry_id=not.is.null&created_at=gte.{since}&order=id")
     return {r["place_entry_id"] for r in ev + news}
 
 

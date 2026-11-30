@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 from find_spots import NOWHERE, is_nowhere  # noqa: E402
 from towns import DEFAULT, TOWNS  # noqa: E402
+from db import every_row  # noqa: E402
 
 LOCAL = ZoneInfo("America/Chicago")
 
@@ -115,14 +116,8 @@ def fill(db, today, write, entries=None, maps=None, hand=None):
     # and a row elsewhere was placed by the maps, so it stays.
     given = {tuple(at) for at in [*ats.values(), *(v[1] for v in venues.values()), *hand.values()] if at != NOWHERE}
     found = {}  # place line -> the maps' answer: a line repeats on a team's whole season
-    rows, page = [], 1000  # PostgREST answers at most 1,000 rows a read
-    while True:
-        got = db.rest("GET", "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
-                             f"&event_date=gte.{today}&status=eq.approved&order=event_date,id"
-                             f"&limit={page}&offset={len(rows)}") or []
-        rows += got
-        if len(got) < page:
-            break
+    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
+                         f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
     changed, missing, nowhere, new = 0, [], 0, {}
     for r in rows:
         at = spot_for(r["location"], r["place_entry_id"], venues, ats, names, hand, home)
@@ -267,6 +262,12 @@ def selftest():
     venues, ats = spots_index(real)
     checks.append((spot_for("The La", "la-playette", venues, ats, registry.names_index(real)) == ats.get("la-playette"),
                    "the registry's \"The La\" is La Playette"))
+    # A Place with an address had no `at`, so its Events had no spot (watch-every-place 53).
+    names, home = registry.names_index(real), registry.home_of(real, TOWNS[DEFAULT])
+    hand = hand_spots(registry.find_root(Path(__file__).parent))
+    lines = [("Meyer Farm Project", "meyer-farm-project"), ("Lions Building, Millstream Park", "st-joseph-lions-club")]
+    none = [ln for ln, e in lines if spot_for(ln, e, venues, ats, names, hand, home) in (None, NOWHERE)]
+    checks.append((not none, f"these Places' Events have a map spot: {none}"))
     for ok, why in checks:
         if not ok:
             failed += 1
