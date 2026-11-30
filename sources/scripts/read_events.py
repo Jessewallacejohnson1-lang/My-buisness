@@ -86,6 +86,7 @@ from registry import find_root, load
 from run import fetch, read_page, to_text, deadline, late, part_state, resume_part
 from morning_run import Part
 from towns import TOWNS
+from where import NEAR_TOWNS, ONLINE, town_of, venue_of
 
 DAYS_AHEAD = 90
 LOCAL = ZoneInfo("America/Chicago")
@@ -1271,30 +1272,13 @@ def read_bound(src, entry, today):
 # The Central Minnesota Catholic lists parish events across the diocese (The Events Calendar's iCal, its next 30). Only
 # those within 20 miles of St. Joseph come in, as the league's and Bound's games do (BP app nothing-scheduled 02): by
 # the map point, else by the town the address names. Never by the title's "— Town": "Our Sacred Universe Story — Little
-# Falls" is at the Franciscan Welcoming House in St. Cloud. The towns: NEARBY's, and parish towns 7 to 14 miles off.
-NEAR_TOWNS = {town for town, _ in NEARBY.values()} | {"Avon", "Rockville", "Rice", "St. Stephen", "St. Augusta", "Luxemburg"}
-ONLINE = re.compile(r"\b(virtual|online|zoom|webinar)\b", re.I)
+# Falls" is at the Franciscan Welcoming House in St. Cloud. The towns, the place line and Online: where.py.
 # The paper ends each title with its town and its name for the venue: "Breakfast — St. Joseph, Church of St. Joseph".
 PAPER_ENDING = re.compile(r"\s+—\s+([^—]*)$")
 # Who puts it on, in its description: "St. Joseph • Knights of Columbus hosts breakfast", "the Poor Clares of Sauk Rapids
 # invite you", "St. Anne’s Christian Women of Luxemburg (St. Wendelin’s Parish) will be hosting".
 HOSTED = re.compile(r"(?:^|[.,•–—]\s+|\bwhy\s+)(?:[Tt]he\s+)?([A-Z][\w'’.&-]*(?:\s+(?:(?:of|the|and|&|for)\s+)*(?:[A-Z][\w'’.&-]*|\d+(?:\.\d+)?\b))*)"
                     r"(?:\s+\([^)]*\))?\s+(?:hosts?|is hosting|are hosting|will (?:be )?host(?:ing)?|invites?|presents?)\b")
-
-
-def town_of(address):
-    """The town an address names, written as NEARBY writes it: "…, St Cloud, MN, 56301" is St. Cloud; "MN" names none."""
-    town = re.search(r"([^,]+),\s*(?:MN|Minnesota)\b", address)
-    return town and re.sub(r"^(?:St\.?|Saint)\s+", "St. ", town[1].strip())
-
-
-def venue_of(address):
-    """(the venue's name, its town) for the place line. A parish's name carries its own town, truer than its mail's:
-    "St. Wendelin Parish – Luxemburg, 22714 State Highway 15, St. Cloud" is St. Wendelin Parish, Luxemburg."""
-    # The name runs to its " – Town", past a comma of its own: "St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7".
-    named = re.match(r"([^–\d]+?)\s+–\s+([^,–]+)", address)
-    town = named and town_of(f"{named[2]}, MN")
-    return (named[1], town) if town in NEAR_TOWNS else (address.split(",")[0].strip(), town_of(address))
 
 
 def diocese_items(text, entry, src, today):
@@ -1917,9 +1901,6 @@ def t_diocese():
     in_town = far.replace("116 8th Ave SE\\, Little Falls\\, MN", "116 8th Ave SE\\, St. Cloud\\, MN")
     assert "Taizé Prayer" in {i["title"] for i in diocese_items(in_town, paper, src, day)}, \
         "no map point and an address in a nearby town: in"
-    # A comma inside a parish's name isn't its end; a street's is (the paper's St. Augusta musical, live 2026-11-26).
-    got = venue_of("St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7 – St. Augusta, St. Cloud, MN, 56301-8779")
-    assert got == ("St. Mary, Help of Christians Parish", "St. Augusta"), got
 
 
 def t_diocese_repeats():

@@ -41,7 +41,8 @@ from urllib.parse import quote, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
 from db import Db, DbError  # noqa: E402
-from registry import STREET_WORDS, find_root, load, place_key  # noqa: E402
+from registry import find_root, load  # noqa: E402
+from where import STREET_WORDS, place_key, venue_of  # noqa: E402
 from towns import DEFAULT, load_towns, lookup  # noqa: E402
 
 SOURCE = "registry"  # places.source for a row this script made
@@ -167,7 +168,7 @@ def cut_sentence(text):
 def street_key(address):
     """An address reduced to its street: the part before the first comma, suite and unit dropped, street words
     spelled one way ("710 County Road 75 E Suite 104" and "710 Co Rd 75 E" are one key)."""
-    part = (address or "").split(",")[0].lower().replace("’", "'")
+    part = venue_of(address)[0].lower().replace("’", "'")
     words = re.findall(r"[a-z0-9#']+", part)
     out = []
     for w in words:
@@ -181,7 +182,7 @@ def row_of(entry, spot, links, about, town):
     """A new `places` row for a registry entry. `spot` is ([lat, lng], source); `town` is the sources/towns/ file."""
     family, primary, types = category_of(entry)
     (lat, lng), _ = spot
-    street = str(entry["address"]).split(",")[0].strip()
+    street = venue_of(str(entry["address"]))[0]
     where = spot_town(spot, town)
     return {"entry_id": entry["id"], "name": entry["_name"], "address": f"{street}, {where}" if where else street,
             "lat": round(float(lat), 6), "lon": round(float(lng), 6), "family": family, "primary_type": primary,
@@ -206,7 +207,7 @@ def refresh(row, entry, links):
     About, logo, hours, Apple id, adults-only flag and spot are a person's, or another ticket's, and stay."""
     change = {}
     if not (row.get("address") or "").strip() and entry.get("address"):
-        change["address"] = str(entry["address"]).split(",")[0].strip()
+        change["address"] = venue_of(str(entry["address"]))[0]
     have = {l.get("kind") for l in row.get("links") or []}
     added = [l for l in links if l["kind"] not in have]
     if added:

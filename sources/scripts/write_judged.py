@@ -91,7 +91,7 @@ THE CATALOG LINE: a reader that has a host's whole list of programs adds one mor
 THE RULES
   Place (Jesse, 2026-10-16): every event row carries place_entry_id, the registry entry it happens
     at, so its card shows that place's photo or logo: the place line matched to a name, `aka`,
-    `venues` or address (registry.place_for), else the entry that posted it. A place line the
+    `venues` or address (where.py), else the entry that posted it. A place line the
     registry doesn't know is named in the summary.
   Wording: every title and place is tidied (tidy_title, tidy_place) to the title-and-place
     skill's rules before anything else, so a card reads the same whichever source found it.
@@ -201,6 +201,8 @@ from db import DbError
 from run import Supabase
 from towns import TOWNS, DEFAULT, lookup
 import registry
+from where import ONLINE, TOWN_KEYS, Where, is_online, longest_inside, place_key, town_key
+import where as places_at
 
 LEAD = {"everyday": 14, "notable": 28, "big": 56}
 AREAS = {"town", "campus", "game", "announced", "outside"}
@@ -424,16 +426,16 @@ def one_facebook_event(g, row, facts):
 
 
 def spots(place):
-    """Every registry place a place line names (registry.names_index): the line whole, or else the longest
+    """Every registry place a place line names (where.names_index): the line whole, or else the longest
     name inside it and in each of its parts ("White Peony and WR Home" names both shops)."""
-    key = registry.place_key(place)
+    key = place_key(place)
     if key in names():
         return set(names()[key])
     out = set()
     for part in [place or "", *re.split(r"\s+(?:and|&)\s+", place or "")]:
-        k = registry.place_key(part)
-        inside = [n for n in names() if len(n) >= 8 and n in k]
-        out.update(names().get(k) or (names()[max(inside, key=len)] if inside else ()))
+        k = place_key(part)
+        inside = longest_inside(k, names())
+        out.update(names().get(k) or (names()[inside] if inside else ()))
     return out
 
 
@@ -456,7 +458,7 @@ def back_home(was, old, ev):
 
 def place_facts(place, poster):
     """What two_hosts reads of where an event is and who posted it."""
-    return {"spots": spots(place), "host": places().get(registry.place_key(poster)), "names": words(poster)}
+    return {"spots": spots(place), "host": places().get(place_key(poster)), "names": words(poster)}
 
 
 def own_ids_differ(g, source, uid, facts):
@@ -467,18 +469,12 @@ def own_ids_differ(g, source, uid, facts):
         and not posted_twice(g["facts"], facts) and not listed_twice(g["facts"], facts)
 
 
-def town_key(name):
-    t = re.sub(r"[^a-z ]", "", (name or "").lower().replace("saint", "st"))
-    return " ".join(w for w in t.split() if w not in ("mn", "minnesota"))
-
-
 # Title and place wording (.claude/skills/title-and-place). Every posting passes through here,
 # from the readers and the judge alike, so a card reads the same whoever found it.
 COLLEGES = ((re.compile(r"\bCollege of (?:Saint|St\.?) Benedict(?:'s)?\b"), "CSB"),
             (re.compile(r"\b(?:Saint|St\.?) John'?s University\b"), "SJU"))
 # Both colleges at once are "CSB SJU": no slash, no "and" (Jesse, 2026-10-14).
 BOTH = re.compile(r"\bCSB\s*(?:/|\+|&|\band\b)\s*SJU\b", re.I)
-ONLINE = re.compile(r"\b(virtual|webinar|zoom)\b", re.I)
 STREET = re.compile(r"^\d|\b(avenue|ave|street|st|road|rd|drive|dr|lane|ln|plaza|boulevard|blvd|way|highway|hwy|"
                     r"court|ct|parkway|pkwy)\.?(\s+(north|south|east|west|[nsew]|[ns][ew]|(north|south)(east|west)))?$", re.I)
 WEEKDAYS = r"(mon|tues|wednes|thurs|fri|satur|sun)days?"
@@ -816,10 +812,8 @@ def meets_at(place, host, title, home=HOME):
 
 
 def place_line(place, town, home):
-    loc = place.strip() if words(place, PLACE_STOP) else ""
-    if town_key(town) != town_key(home) and town_key(town) not in town_key(loc):
-        loc = f"{loc}, {town}" if loc else town
-    return loc or None
+    """where.place_line, for a line that names a place (more than the town, a street word or a room)."""
+    return places_at.place_line(place if words(place, PLACE_STOP) else "", town, home)
 
 
 def parse_clock(text):
@@ -830,12 +824,10 @@ def parse_clock(text):
 
 
 def place_of(place, poster, town=None, home=HOME):
-    """(entry id, whether the place line named it): registry.place_for with the town the place is in, so
-    a line in another town never takes a home-town Place's photo (BP app nothing-scheduled 07). A town the
-    line itself ends with wins: it is what the card shows."""
-    line = f"{place or ''}, {town}" if town and not registry.town_part(place) else place
-    ids, found = registry.place_for(line, poster, names(), homes(home))
-    return (ids or [None])[0], found
+    """(entry id, whether the place line named it): the Place where.py finds in the town the place is in, else
+    the poster's own (its picture stands in)."""
+    w = wheres(home).where(place, town, (names().get(place_key(poster)) or [None])[0])
+    return w["place"], w["named"]
 
 
 def where(place, poster, town=None, home=HOME):
@@ -949,15 +941,14 @@ def names():
     """The registry's place names, read once: each name -> every entry answering to it."""
     global _NAMES
     if _NAMES is None:
-        _NAMES = registry.names_index(entries())
+        _NAMES = places_at.names_index(entries())
     return _NAMES
 
 
-def homes(home):
-    """registry.home_of for the town labelled `home`, read once; None for a label no town file has."""
+def wheres(home):
+    """where.Where for the town labelled `home`, read once; with no home town for a label no town file has."""
     if home not in _HOMES:
-        town = next((t for t in TOWNS.values() if t["label"] == home), None)
-        _HOMES[home] = town and registry.home_of(entries(), town)
+        _HOMES[home] = Where(entries(), next((t for t in TOWNS.values() if t["label"] == home), None))
     return _HOMES[home]
 
 
@@ -1007,7 +998,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     # True, False when its source says sign-ups are open (the catalog does), else None: it says nothing either way.
     closed = True if it.get("closed") is True or signup and signup < today else False if it.get("closed") is False else None
     shows = show_from(day, size, None if closed else signup)
-    online = ONLINE.search(it["title"]) or place.lower() in ("online", "virtual")
+    online = ONLINE.search(it["title"]) or is_online(place)
     # ponytail: a source with no ids of its own gets one from the start and title, so when its
     # page moves an event to another day the moved one is added and the old one stays. Fix
     # by reading a whole page's events as a set when sources like that start moving dates.
@@ -3630,7 +3621,7 @@ COPIES = Path(__file__).resolve().parents[1] / "evals" / "copies" / "copies.json
 def copy_item(row):
     """A copy's live row as the judged item it came from: its place line's town split off ("Neighbors, Albertville")."""
     place, _, town = (row["location"] or "").rpartition(", ")
-    if registry.place_key(town) not in registry.TOWN_KEYS:
+    if place_key(town) not in TOWN_KEYS:
         place, town = row["location"] or "", "St. Joseph"
     at = None if row["all_day"] else parse_clock(row["start_time"])
     start = row["event_date"] if at is None else \
