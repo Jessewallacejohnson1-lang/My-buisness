@@ -38,12 +38,12 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
 
 ## Writing
 
-- 2 to 4 sentences, about 300 to 500 characters, plain neighbourly words, third person.
+- 2 to 4 sentences, about 300 to 500 characters (1,000 characters at most), plain neighbourly words, third person.
 - Answer "should I go?": what it is, who it's for, what to bring or know. A meet or tournament:
   who competes and the level. Meetings: what the board does and the posted agenda.
 - **The About says only what it is and what to expect** (Jesse, 2026-11-06, BP app inside-cards 14).
   The app shows the date, time, place and price beside it, each on its own line, so none of them go in
-  `about`: no day, date, start time, address or cost. What it costs goes in `price`, one short line in
+  `about`: no day, date, start time, address or cost. What it costs goes in `price`, one short line (100 characters at most) in
   the source's words ("Free", "$22, $20 seniors, $15 students", "$10 suggested donation"), "Free" only
   when a source says so, empty when none does. A fee for a run of days says so ("$80 for the series"). A
   price for some names the group in the source's words ("Free for CSB+SJU students", not cut to "students"),

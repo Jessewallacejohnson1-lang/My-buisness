@@ -88,6 +88,7 @@ from registry import find_root, load, town_entries, validate, is_watched
 from read_events import LOCAL, CAMPUS_HOSTS
 from batch import layout, page_id
 import write_judged
+import writer_wins
 import accounts
 import social
 import spots
@@ -120,8 +121,6 @@ DESCRIBE_MAX = 30  # Events a morning; the rest wait for tomorrow
 BACKFILL = "2026-10-24"  # every Event found before this was researched once (to_describe)
 DESCRIBE_BATCH = 10
 PAGE_MAX = 3000    # characters of an Event's own page its helper reads
-ABOUT_MAX = 1000   # as write_judged.clip
-PRICE_MAX = write_judged.PRICE_MAX  # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
 # An About naming a cost: its helper moves the cost to `price` (inside-cards 14), so the judge's blurbs come clean too.
 AMOUNT = re.compile(r"\$\s?\d")  # a line saying what something costs
 # "To get tickets, visit spirit929.com" names a cost too, with no $ in it (watch-every-place 59).
@@ -925,7 +924,6 @@ def tag_message(events, interests):
                         for e in events) + "\n")
 
 
-WHAT_MAX = 24  # characters, as club_events_what_short
 
 
 def what_words(what):
@@ -934,7 +932,8 @@ def what_words(what):
     if not isinstance(what, str):
         return None
     w = " ".join(what.split()).strip(" .")
-    if not w or len(w) > WHAT_MAX or len(w.split()) > 3:
+    what_ = writer_wins.FIELDS["what"]
+    if not w or len(w) > what_["max"] or len(w.split()) > what_["most_words"]:
         return None
     return w[0].upper() + w[1:]
 
@@ -968,11 +967,9 @@ def plan_tags(lines, events, known):
         if not isinstance(ln.get("interests"), list):
             continue
         tags = list(dict.fromkeys(t for t in ln["interests"] if t in known))[:TAG_MAX]
-        write = {"interests": tags}
-        if not given[ln["id"]].get("category") and tags:
-            write["category"] = tags[0]
-        if what:
-            write["what"] = what
+        # The first category stands; an empty one takes the first interest (writer_wins).
+        write = writer_wins.decide(given[ln["id"]], "tag", {"interests": tags, "category": tags[0] if tags else None,
+                                                             **({"what": what} if what else {})})
         writes[ln["id"]] = write
     return writes
 
@@ -1003,7 +1000,7 @@ def to_describe(db, today):
     thin one stays thin rather than being searched again every day (smooth-mornings 06)."""
     since = (today - timedelta(days=2)).isoformat()
     ask = ("club_events?select=id,title,event_date,start_time,location,description,price,source_name,source_url,"
-           "sport,category,clubs(name)&status=eq.approved&kind=eq.event"
+           "sport,category,about_written_at,clubs(name)&status=eq.approved&kind=eq.event"
            f"&event_date=gte.{today}&described_at=is.null&limit=1000")
     found = db.rest("GET", f"{ask}&created_at=gte.{since}&order=event_date")
     # A campus Event with a sign-up page is laid out once whenever it was found (event-details), after
@@ -1041,7 +1038,7 @@ def to_research(rows):
     return [{"id": r["id"], "title": r["title"], "date": r["event_date"], "start": r.get("start_time") or "",
              "place": r.get("location") or "", "host": (r.get("clubs") or {}).get("name") or r.get("source_name") or "",
              "link": r.get("source_url") or "", "about": (r.get("description") or "").strip(),
-             "price": (r.get("price") or "").strip()}
+             "price": (r.get("price") or "").strip(), "written": bool(r.get("about_written_at"))}
             for r in thin[:DESCRIBE_MAX]]
 
 
@@ -1148,7 +1145,8 @@ def thin(run, get=None):
     pages = own_pages(events, get, stop=run.stop)
     for i in range(0, len(events), DESCRIBE_BATCH):
         (d / f"batch-{i // DESCRIBE_BATCH + 1}.txt").write_text(
-            "\n".join(json.dumps(e, ensure_ascii=False) for e in events[i:i + DESCRIBE_BATCH]) + "\n")
+            "\n".join(json.dumps({k: v for k, v in e.items() if k != "written"}, ensure_ascii=False)
+                      for e in events[i:i + DESCRIBE_BATCH]) + "\n")
     (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page")} for e in events],
                                               indent=1, ensure_ascii=False))
     print(f"[morning] {len(events)} events to describe in {len(list(d.glob('batch-*.txt')))} batches, "
@@ -1174,9 +1172,9 @@ def plan_descriptions(lines, events):
         about, price = words("about"), words("price")
         write = {}
         if about and about != " ".join(e["about"].split()) and (len(about) > len(e["about"]) or price or ln.get("cleaned") is True):
-            write["description"] = write_judged.clip(about, ABOUT_MAX)
+            write["description"] = write_judged.clip(about, write_judged.ABOUT_MAX)
         if price:
-            write["price"] = write_judged.clip(price, PRICE_MAX)
+            write["price"] = write_judged.clip(price, write_judged.PRICE_MAX)
         # Who it's for by age when a source says it, in the app's one shape (inside-cards 30).
         if ages := write_judged.ages_of(words("ages")):
             write["ages"] = ages
@@ -1192,9 +1190,13 @@ def describe(run, dry_run):
     writes, checks = plan_descriptions(lines, events)
     # Every Event a helper answered, filled or not, is researched: thin never lays it out again. One
     # nobody answered waits for tomorrow's helpers. An About they wrote is marked written too, so a re-read
-    # of its listing never puts the longer words back (apply_judged, inside-cards 14).
-    given = {e["id"] for e in events}
+    # of its listing never puts the longer words back (writer_wins, inside-cards 14).
+    given = {e["id"]: e for e in events}
     answered = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given}
+    # Through writer_wins: an About the judge or the cleaning wrote stays (codebase-health-3 04).
+    writes = {i: w for i, w in ((i, writer_wins.change({"about_written_at": given[i].get("written") or None,
+                                                         "price": given[i]["price"]}, "describe", w))
+                                for i, w in writes.items()) if w}
     if not dry_run:
         now = datetime.now(LOCAL).isoformat()
 
@@ -1376,6 +1378,7 @@ def finish(run, dry_run):
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
+                       ("away finals", lambda: away_finals(run, dry_run)),
                        ("since the last report", lambda: since_lines(db, today)),
                        ("event photos", lambda: photo_lines(db, today)),
                        ("photo judge", lambda: judged_lines(run.folder)),
@@ -1413,6 +1416,51 @@ def finish(run, dry_run):
     print(report)
     run.finished()
 
+
+def away_finals(run, dry_run, get=None):
+    """The final score of each SJU and CSB game of the last three days that has none, from the colleges' SIDEARM feeds
+    (BP app sourcing-costs 05): the away games the live scores never follow. A score already there, from the
+    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is."""
+    from read_events import SIDEARM_HOSTS, SIDEARM_TEAMS, sidearm_results
+    import run as runner  # read_page, as the watch reads every page: its robots rules and turns
+    get = get or (lambda url: runner.read_page(url, "ical")[:2])
+    scores, ours, failed = {}, {}, []
+    for host, school in SIDEARM_HOSTS.items():
+        try:
+            got = sidearm_results(get(f"https://{host}/calendar.ashx/calendar.ics")[1], run.today)
+        except Exception as e:  # one college's feed down is a line, the other's scores still go in
+            failed.append(f"{host} not read ({' '.join(str(e).split())[:120]})")
+            continue
+        scores.update(got)
+        ours.update({u: SIDEARM_TEAMS[school][0] for u in got})
+    rows = []
+    if scores:
+        uids = quote(",".join(f'"{u}"' for u in scores))
+        ask = "club_events?select=id,title,source_uid,team_ids&final_score=is.null&team_ids=not.is.null&cancelled_at=is.null"
+        rows = run.db.rest("GET", f"{ask}&source_uid=in.({uids})") or []
+        # A home game the portal listed first holds SIDEARM's id as a mention.
+        owner = {m["event_id"]: m["source_uid"] for m in
+                 run.db.rest("GET", f"event_mentions?select=event_id,source_uid&source_uid=in.({uids})") or []}
+        seen = {r["id"] for r in rows}
+        if set(owner) - seen:
+            rows += run.db.rest("GET", f"{ask}&id=in.({','.join(sorted(set(owner) - seen))})") or []
+    saved = []
+    for r in rows:
+        uid = r["source_uid"] if r["source_uid"] in scores else owner.get(r["id"])
+        team = ours.get(uid)
+        if team not in (r["team_ids"] or []):
+            continue
+        us, them = scores[uid]
+        final = [us, them] if r["team_ids"][0] == team else [them, us]
+        if not dry_run:
+            run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
+                        prefer="return=minimal")
+        saved.append(f"{r['title']} {final[0]}-{final[1]}")
+    if not saved and not failed:
+        return []  # nothing played, or every final already in
+    word = "to save" if dry_run else "saved"
+    return [f"- Away finals: {len(saved)} {word}" + (f" ({', '.join(saved)})" if saved else "")
+            + (f"; {'; '.join(failed)}" if failed else "")]
 
 def map_spots(run, dry_run):
     """Each upcoming Event's spot from the registry, the hand files and addresses (spots.fill; BP app inside-cards 20).
@@ -1683,6 +1731,42 @@ def selftest():
     checks.append((waiting_lines(waiting([{"team_ids": ["a", "pierz"]}, {"team_ids": ["pierz", "b"]}]))
                    == ["- Waiting on a logo: 2 games, teams Pierz 2"] and waiting_lines(waiting([])) == [],
                    "the morning report names the games waiting on a logo, and says nothing with none"))
+    # Away finals (sourcing-costs 05): the home team's score first; a row the portal listed first found by its mention;
+    # a game without the college's team and a feed that fails are left alone.
+    feed = lambda uid, start, score: (f"BEGIN:VEVENT\nUID:{uid}\nDTSTART:{start}\nSUMMARY:x\n"
+                                      f"DESCRIPTION:x\\n{score}\\n\nEND:VEVENT\n")
+    johnnies = ("BEGIN:VCALENDAR\n" + feed("vcal_1-gojohnnies.com", "20261129T010000Z", "L 2-3")
+                + feed("vcal_2-gojohnnies.com", "20261129T190000Z", "W 70-61")
+                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0") + "END:VCALENDAR")
+    rows = {"a": {"id": "a", "title": "St. Olaf Hockey vs SJU", "source_uid": "sidearm:vcal_1-gojohnnies.com",
+                  "team_ids": ["st-olaf", "saint-johns"]},
+            "b": {"id": "b", "title": "SJU Basketball vs Hamline", "source_uid": "4852651", "team_ids": ["saint-johns", "hamline"]},
+            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]}}
+    patched = []
+
+    def rest(method, path, body=None, prefer=None):
+        if method == "PATCH":
+            return patched.append((path, body))
+        if path.startswith("event_mentions"):
+            return [{"event_id": "b", "source_uid": "sidearm:vcal_2-gojohnnies.com"}]
+        if "&id=in." in path:
+            return [rows[i] for i in path.split("&id=in.(")[1].rstrip(")").split(",")]
+        return [r for r in rows.values() if r["source_uid"].startswith("sidearm:")]
+
+    def get(url):
+        if "gobennies" in url:
+            raise OSError("timed out")
+        return 200, johnnies
+    finals_run = type("Run", (), {"db": type("Db", (), {"rest": staticmethod(rest)}), "today": date(2026, 11, 30)})
+    lines = away_finals(finals_run, False, get)
+    checks.append((sorted(patched) == [("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
+                                       ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]})]
+                   and lines == ["- Away finals: 2 saved (St. Olaf Hockey vs SJU 3-2, SJU Basketball vs Hamline 70-61); "
+                                 "gobennies.com not read (timed out)"],
+                   f"away finals: the home team's score first, found by mention too ({lines}, {patched})"))
+    patched.clear()
+    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 2 to save") and not patched,
+                   "a dry run saves nothing"))
     tmp = Path(__file__).resolve().parents[2] / ".runs" / "morning-selftest.md"
     tmp.parent.mkdir(exist_ok=True)
     tmp.write_text("---\nentry_id: milk\nurl: https://m\n---\n\nPlant Bingo Oct 24\n")
@@ -2501,7 +2585,7 @@ def described_once():
              "and never the game"),
             (not rows[0].get("about_written_at") and rows[1].get("about_written_at"),
              "only an About the helpers wrote is marked written: one researched with nothing found stays the source's, "
-             "so a fuller listing can still fill it (apply_judged, inside-cards 14)")]
+             "so a fuller listing can still fill it (writer_wins, inside-cards 14)")]
 
 
 def live_games_told():

@@ -151,20 +151,7 @@ test('Liked lists the stories you hearted after the Events, newest first, as the
   assert.deepEqual(await likedNews('2026-10-08 12:00'), ['Flight Friday'], 'a heart taken back leaves it');
 });
 
-test('a hearted story leaves Liked when it leaves the Town feed: its date, 7 days, 30 at most, or taken out', async () => {
-  await reset();
-  for (const [title, published, more] of [
-    ['Pumpkin Pie Shake', '2026-10-01 12:00', {}],
-    ['Sale ends tomorrow', '2026-10-08 09:00', { ends_on: '2026-10-09' }],
-    ['Pass through spring', '2026-10-08 09:00', { ends_on: '2027-04-30' }],
-    ['Taken out', '2026-10-08 09:00', { status: 'archived' }],
-  ]) await heart(ME, await story(title, published, more));
-  assert.deepEqual((await likedNews('2026-10-08 11:59')).sort(),
-                   ['Pass through spring', 'Pumpkin Pie Shake', 'Sale ends tomorrow'], 'archived is out from the start');
-  assert.deepEqual((await likedNews('2026-10-08 12:01')).sort(), ['Pass through spring', 'Sale ends tomorrow'], 'its 7 days');
-  assert.deepEqual(await likedNews('2026-10-10 00:01'), ['Pass through spring'], 'midnight after its date');
-  assert.deepEqual(await likedNews('2026-11-07 11:00'), [], 'never past 30 days');
-});
+// When a hearted story leaves Liked (with the Town feed, at the same moment): news_card.test.mjs.
 
 test('Liked: signed out still can\'t ask', async () => {
   await reset();

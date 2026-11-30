@@ -36,11 +36,15 @@ struct FollowSuggestion: Identifiable, Equatable {
     /// like it that following it pulls up (Jesse, 2026-11-02: "similar ones appear category wise").
     var categories: Set<String> = []
     var events = 0
+    /// 18 and over (`places.adults_only`): for adults only.
+    var adultsOnly = false
 
     var id: FollowTarget { target }
     var isSchool: Bool { categories.contains("school") }
     /// A bar, brewery or distillery by its kind, not a bar and grill.
     var isBar: Bool { categories.contains("bars") && !categories.contains("dining") }
+    /// Somebody under 18 never sees it in Follow 3: a bar by its kind, or a Place for 18 and over.
+    var forAdults: Bool { isBar || adultsOnly }
     /// "CS" of "City of St. Joseph": the first two capitals that start a word, so "of" is skipped.
     var initials: String {
         String(name.split(separator: " ").compactMap { $0.first }.filter(\.isUppercase).prefix(2))
@@ -110,7 +114,7 @@ enum FollowSuggestions {
             s.events = mine.count
             return s
         }
-        var fromPlaces = places.filter { $0.adultsOnly != true }.map { poi in
+        var fromPlaces = places.map { poi in
             let fit = interests(ofKind: poi.primaryType)
             return with(FollowSuggestion(target: .init(type: .place, id: poi.id), name: placeName(poi.name),
                                          kind: poi.primaryType.flatMap(SearchModel.label),
@@ -118,7 +122,8 @@ enum FollowSuggestions {
                                          picture: poi.logoURL,
                                          photo: photo(of: poi, live: poi.entryId.flatMap { photos[$0] } ?? []),
                                          line: poi.followSpot,
-                                         categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? []))),
+                                         categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? [])),
+                                         adultsOnly: poi.adultsOnly == true),
                         fit, poi.entryId.flatMap { byPlace[$0] } ?? [])
         }
         let fromSchools = schools.map { school in
@@ -167,15 +172,16 @@ enum FollowSuggestions {
     static let mostFood = 5
     /// What the mix has one at least of.
     static let mix: Set = ["food", "shop", "help", "outdoors", "learn"]
-    /// The first circles no bar is among for somebody under 18 (Jesse, 2026-11-24).
-    static let noBars = 24
 
     /// The grid before a search, every place in it: the line first (`follow_spot`; the places that give the Town the
     /// most, BP app community-value 04), one that fits a pick at its `fit`, the rest at their `spot`; then what fits
     /// the picks, then the rest, each of those two busiest first (Jesse, 2026-11-02: "show popular ones first"), A to
     /// Z between equals. Schools lead only for somebody who opened Schools on the step before (onboarding 28).
+    /// Somebody under 18 gets no bar and no 18+ Place at all, so search and a follow's pull, which work over this
+    /// order, never show one either (BP app owner-judge 07).
     static func ordered(_ all: [FollowSuggestion], picked: [String], schoolsFirst: Bool = false,
                         under18: Bool = false) -> [FollowSuggestion] {
+        let all = under18 ? all.filter { !$0.forAdults } : all
         let picks = Set(picked)
         let fits = { (s: FollowSuggestion) in !s.interests.isDisjoint(with: picks) }
         let spot = { (s: FollowSuggestion) in (fits(s) ? s.line?.fit : nil) ?? s.line?.spot }
@@ -188,13 +194,13 @@ enum FollowSuggestions {
             return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
         }
         let line = sorted.drop { rank($0) == 0 }.prefix { rank($0) == 1 }
-        return Array(sorted[..<line.startIndex]) + mixing(Array(line), under18: under18) + Array(sorted[line.endIndex...])
+        return Array(sorted[..<line.startIndex]) + mixing(Array(line)) + Array(sorted[line.endIndex...])
     }
 
     /// The line with its mix: the first 12 hold one at least of each group there is, five food at most and none that is
-    /// `late`. Under 18 no bar is among the first 24. Whatever it passes over follows in its order.
-    private static func mixing(_ line: [FollowSuggestion], under18: Bool) -> [FollowSuggestion] {
-        var rest = line.filter { !(under18 && $0.isBar) }, first: [FollowSuggestion] = []
+    /// `late`. Whatever it passes over follows in its order.
+    private static func mixing(_ line: [FollowSuggestion]) -> [FollowSuggestion] {
+        var rest = line, first: [FollowSuggestion] = []
         while first.count < mixed {
             let here = Set(first.compactMap(\.line?.group))
             let missing = mix.intersection(rest.filter { $0.line?.late != true }.compactMap(\.line?.group)).subtracting(here)
@@ -206,24 +212,20 @@ enum FollowSuggestions {
             }) else { break }
             first.append(rest.remove(at: i))
         }
-        guard under18 else { return first + rest }
-        let more = min(rest.count, max(0, noBars - first.count))
-        let left = Set(rest.dropFirst(more).map(\.id)).union(line.filter(\.isBar).map(\.id))
-        return first + rest.prefix(more) + line.filter { left.contains($0.id) }
+        return first + rest
     }
 
     /// Following `target` pulls up to `likeIt` places like it (sharing a category, most in common first,
-    /// then busiest; no bar under 18) from below the two rows in sight to right after it, as Spotify adds artists after
+    /// then busiest) from below the two rows in sight to right after it, as Spotify adds artists after
     /// the one you pick. Places above it, in sight and already followed stay put. `moved` is what was
     /// pulled.
     static func pull(_ order: [FollowSuggestion], after target: FollowTarget,
-                     follows: Set<FollowTarget>, under18: Bool = false) -> (order: [FollowSuggestion], moved: [FollowTarget]) {
+                     follows: Set<FollowTarget>) -> (order: [FollowSuggestion], moved: [FollowTarget]) {
         guard let i = order.firstIndex(where: { $0.target == target }) else { return (order, []) }
         let tapped = order[i].categories
         // From the row after the rows in sight under the followed one's row (3 to a row).
         let picks = order.indices.dropFirst((i / 3 + 1 + rowsInSight) * 3)
-            .filter { !follows.contains(order[$0].target) && !order[$0].categories.isDisjoint(with: tapped)
-                && !(under18 && order[$0].isBar) }
+            .filter { !follows.contains(order[$0].target) && !order[$0].categories.isDisjoint(with: tapped) }
             .sorted { a, b in
                 let sa = order[a].categories.intersection(tapped).count, sb = order[b].categories.intersection(tapped).count
                 if sa != sb { return sa > sb }
@@ -441,7 +443,7 @@ struct OnboardingFollowGrid: View {
         let following = follows.contains(s.target)
         toggle(s.target)
         guard !following, let order else { return }
-        let (next, moved) = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target]), under18: under18)
+        let (next, moved) = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target]))
         guard !moved.isEmpty, let at = next.firstIndex(where: { $0.target == s.target }) else { return }
         // Followed from a search: the grid behind it reorders unseen, and the results stay as they are.
         guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { self.order = next; return }

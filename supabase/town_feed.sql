@@ -173,10 +173,10 @@ as $$
     from (select 1) one
     left join public.town_profiles p on p.user_id = auth.uid()
   ),
-  -- What the caller said Not interested to (ticket 21): its series and host as real_events keys them.
-  hidden as (
-    select lower(btrim(e.title)) || '|' || coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as series,
-           coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
+  -- What the caller said Not interested to (ticket 21): its host, which sinks its other Events (`hidden_x`). Read once:
+  -- asked again for each Event it took 0.65 ms a time.
+  hidden as materialized (
+    select coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
            n.lowers  -- town-feed 22: false for a report
     from private.my_not_interested() n
     join public.club_events e on e.id = n.item_id
@@ -194,7 +194,7 @@ as $$
   ),
   -- By series, so seeing one date of a repeating Event is seeing them all; a post goes by its own id.
   my_seen as materialized (
-    select lower(btrim(e.title)) || '|' || coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as series,
+    select private.series_key(e.title, e.club_id, e.source_name, e.submitted_by) as series,
            sum(v.times)::int as times,
            coalesce(sum(v.times) filter (where v.day = town.today), 0)::int as today,
            max(v.last_at) as last_at
@@ -272,10 +272,27 @@ as $$
   cities as (
     select lower(pg.source_name) as source from public.town_pages pg where pg.slug = 'city'
   ),
+  -- Who may see it (codebase-health-3 01): one rule the Event calendar and the Town pages ask too. Its time window,
+  -- order and score stay the feed's own. A series' first date stands for the series, as before: its date is picked
+  -- from the Events in the window that pass sign-ups closed, college and a City meeting (`series_ok`), and only then
+  -- does the picked date meet the age, middle school, Mute and Not interested rules (`allowed`).
+  window_ids as materialized (
+    select array(select e.id from public.club_events e, town
+                 where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
+                   and (e.event_date >= town.today - 60 or e.end_at > p_now)
+                   and (p_only is null
+                        or case when 'campus' = any(case when e.interests_tagged_at is not null then e.interests
+                                                         else array[e.category] end) then 'campus'
+                                else coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') end
+                           = any((select h.hosts from only_hosts h)::text[]))) as ids
+  ),
+  series_ok as materialized (
+    select s.id from window_ids w, private.events_shown_to(w.ids, p_now, true, false) s(id)
+  ),
   real_events as (
     select e.*,
            coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
-           lower(btrim(e.title)) || '|' || coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as series,
+           private.series_key(e.title, e.club_id, e.source_name, e.submitted_by) as series,
            -- The free-text start: "7 PM", "7:00 PM", "7pm", "noon", "19:00".
            case
              when e.all_day then null
@@ -348,28 +365,11 @@ as $$
       -- Called off: out of the feed, Hearted or not. Whoever Hearted it or is Going hears it in the bell
       -- (BP app inside-cards 16; until then a Heart kept it here).
       and e.cancelled_at is null
-      -- Nobody can sign up any more (signups_closed_by; BP app watch-every-place 49): out of the feed and its later list,
-      -- except for whoever is Going or Hearted it.
-      and (e.signups_closed_by is null
-           or exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.user_id = auth.uid())
-           or exists (select 1 from public.event_likes l where l.event_id = e.id and l.user_id = auth.uid()))
-      -- For college students (onboarding 21): only for those who picked College, or are Going or Hearted it.
-      and (not ('college' = any(e.interests) and e.interests_tagged_at is not null)
-           or (select 'college' = any(me.interests) from me)
-           or exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.user_id = auth.uid())
-           or exists (select 1 from public.event_likes l where l.event_id = e.id and l.user_id = auth.uid()))
+      -- Sign-ups closed, college only, a City meeting.
+      and e.id in (select a.id from series_ok a)
       -- Followers only (a JV game, an away game, a banquet): only for those following its activity
       -- or its school (Jesse, 2026-10-25).
       and (not e.followers_only or fl.followed is not null)
-      -- A City meeting reaches only those who follow that City or the meeting's board (town-feed 05, 27),
-      -- or are Going to it or Hearted it, which always stay (ticket 05, inside-cards 16).
-      and (not mt.is_meeting
-           -- Or picked Town meetings, for one the tagger calls a meeting (onboarding 21).
-           or ('town_meetings' = any(e.interests) and (select 'town_meetings' = any(me.interests) from me))
-           or exists (select 1 from my_pages p where p.source = lower(e.source_name))
-           or exists (select 1 from my_boards b where b.id = mt.board)
-           or exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.user_id = auth.uid())
-           or exists (select 1 from public.event_likes l where l.event_id = e.id and l.user_id = auth.uid()))
   ),
   timed as (
     select r.*,
@@ -412,6 +412,14 @@ as $$
     from timed t
     where t.leaves_at > p_now
   ),
+  picked as materialized (
+    select array(select n.id from next_up n where n.nth = 1) as ids
+  ),
+  allowed as materialized (
+    select s.id from picked w, private.events_shown_to(w.ids, p_now) s(id)
+    except
+    select h.id from picked w, private.events_hidden_by(w.ids) h(id)
+  ),
   shown as (
     select e.*,
            coalesce(e.starts_at, e.event_date::timestamp at time zone town.zone) as sort_at,
@@ -419,7 +427,6 @@ as $$
            greatest(0, extract(epoch from coalesce(e.starts_at, e.event_date::timestamp at time zone town.zone) - p_now) / 86400)
              as days_away,
            tg.tags,
-           yg.young,
            (select array_agg(x order by x) from unnest(tg.tags) x where x = any(me.interests)) as matched,
            -- The group that posted it, else, for a found Event, the group it was found for: worked out
            -- once here (`shown` is read twice, so kept) for the Group lift and the card's Join.
@@ -435,30 +442,12 @@ as $$
                                then array['middle_school'] else '{}' end as tags
                   from (select case when e.interests_tagged_at is not null then e.interests
                                     else array[e.category] end as t,
-                               concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl' as named) kb) tg,
-         -- Middle school sports and Knowledge Bowl (Jesse, 2026-11-05: "junior high sports typically are not gonna
-         -- be very popular"), for those who care (`scored`). A school's concerts and shows stay (MEMORY.md). Its title,
-         -- what it is or its activity says Knowledge Bowl: one said "Quiz competition" (watch-every-place 50).
-         lateral (select 'middle_school' = any(tg.tags) and e.interests_tagged_at is not null
-                         and ('watch_sports' = any(tg.tags)
-                              or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl') as young) yg
+                               concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl' as named) kb) tg
     where e.nth = 1
+      -- The age rules, middle school, Mute and Not interested, on the date that stands for its series.
+      and e.id in (select a.id from allowed a)
       -- After the best (town-feed 23): p_later asks for the Events not yet in, past their show-from day.
       and (town.today >= coalesce(e.shows_from, e.event_date - 14)) <> p_later
-      -- Not interested keeps out the item and every week of its series; Mute its host (ticket 21).
-      and not exists (select 1 from muted m where m.host = e.host)
-      -- Nor one a business you muted made with its host (town-feed 58): a place's mute is its name.
-      and not exists (select 1 from muted m join public.places pl on pl.name = m.host
-                      where pl.entry_id = any(e.collab_entry_ids))
-      and not exists (select 1 from hidden h where h.series = lower(btrim(e.title)) || '|' || e.host)
-      -- Under 18 never sees what its place keeps to 18+ or 21+ (ticket 19).
-      and (me.adult or not private.adults_only(e.place_entry_id, e.club_id, e.title || ' ' || coalesce(e.description, '')))
-      -- Nor an Event whose age mark starts at 18 or older: a host's Filter can say 19+ or Ages 18–30 (town-feed 52).
-      and (me.adult or coalesce((regexp_match(e.ages, '^(?:Ages )?(\d+)(?:\+|–)'))[1]::int, 0) < 18)
-      -- These go before the limit below, or the later list comes up short.
-      and (not p_later or not yg.young
-           or 'middle_school' = any(me.interests) or e.school_followed is not null or e.going or e.hearted
-           or exists (select 1 from private.friends_going(array[e.id])))
     -- Later Events come 20 at a time, soonest first, so the per-Event reads below run for those only.
     order by case when p_later then 1 end, sort_at
     limit case when p_later then 20 end
@@ -539,7 +528,7 @@ as $$
     left join private.event_cards(array(select x.id from shown x)) ec on ec.id = s.id
     left join private.gender_lean(array(select x.id from shown x)) gl on gl.event_id = s.id
     left join labels lb on lb.series = s.series
-    left join my_seen sn on sn.series = lower(btrim(s.title)) || '|' || s.host
+    left join my_seen sn on sn.series = s.series
     left join lateral (select pl.lat, pl.lon from public.places pl where pl.entry_id = s.place_entry_id limit 1) pt on true
     -- Read as the Event page reads them (get_event_parts): only a live part, a real happening by its title under 12
     -- hours (town-feed 41); one that is an Event of its own (same_as) has its own card; no stated end, 1 hour.
@@ -596,14 +585,10 @@ as $$
                   when c.live_kind and c.days_off = 0 then c.seen_today
                   else c.seen_times end)) as seen_x
     from counted c, weights
-    -- Only for those who picked Middle school, follow it, have a friend Going, or are Going to it or Hearted it.
-    where (not c.young
-       or 'middle_school' = any(c.matched)
-       or c.followed is not null or c.friends_n > 0 or c.going or c.hearted)
-      -- Routine business (importance 1: a church's own round, a club's meeting) reaches only those who follow its place,
-      -- host or page, have a friend Going, or are Going or Hearted it; its page still lists it (town-feed 78). A City
-      -- meeting has its own rule above.
-      and (coalesce(c.importance, 3) <> 1 or c.is_meeting
+    -- Routine business (importance 1: a church's own round, a club's meeting) reaches only those who follow its place,
+    -- host or page, have a friend Going, or are Going or Hearted it; its page still lists it (town-feed 78). A City
+    -- meeting has its own rule (private.events_shown_to).
+    where (coalesce(c.importance, 3) <> 1 or c.is_meeting
            or c.followed is not null or c.friends_n > 0 or c.going or c.hearted)
   ),
   totals as (
@@ -640,52 +625,30 @@ as $$
                 when c.interest_pts > 0 then 'interest' end as lift
     from scored c
   ),
-  -- Town news (ticket 35): a place's specials, deals and new things, and town news, published in the
-  -- last 7 days, road work and closures too, only with a post to open. It leaves after 7 days, or at the end
-  -- of the day it's about when that day isn't behind its publish day. Only for an app that asks
-  -- (p_news): an older one can't read a row without a date.
+  -- Town news (ticket 35): a place's specials, deals and new things, and town news, road work and closures too. Its
+  -- card, the time it shows and when it leaves are the News card's (private.news_cards, codebase-health-3 02), as
+  -- Following and Liked read them. Only for an app that asks (p_news): an older one can't read a row without a date.
   news as (
-    -- Its time is when the place posted it, when the social watch knew (town-feed 70; Jesse, 2026-11-16: it leaves 7
-    -- days after the post and sorts newest post first), else when it went up. A story held back to go up later (a
-    -- closing that waits for its day) counts from that day, so it never reads old on its first day.
-    select b.id, b.title, b.blurb, b.category, b.source_name, b.source_url, a.at as published_at, b.place_entry_id,
-           l.leaves_at, b.importance,
+    select n.id, n.title, n.blurb, n.category, n.source_name, n.source_url, n.shows_at as published_at, n.place_entry_id,
+           n.leaves_at, n.importance, n.image_url, n.poster, n.place_picture, n.heart_count, n.hearted,
            -- Must-know (feed-learns 05): both agents marked it a real alert, and it went up in the last 24 hours.
-           b.must_know and p_now < a.at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
-           (select array_agg(x order by x) from unnest(b.interests) x where x = any(me.interests)) as matched
-    from public.board_items b
+           n.must_know and p_now < n.shows_at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
+           (select array_agg(x order by x) from unnest(n.interests) x where x = any(me.interests)) as matched
+    from private.news_cards(array(select b.id from public.board_items b
+                                  where p_news and not p_later and b.status = 'published'
+                                    and b.published_at > p_now - interval '30 days' and b.published_at <= p_now), p_now) n
     cross join weights
-    cross join town
     cross join me
-    -- A story stays until midnight after the day its words end, else the day it is about, up to 30 days. With neither,
-    -- 7 days (Jesse, 2026-11-06; BP app town-feed 49). write_judged.news_lasts_until says the same for its repeats.
-    cross join lateral (
-      select case when b.published_at > b.created_at + interval '1 hour' then b.published_at
-                  else least(b.posted_at, b.published_at) end as at
-    ) a
-    cross join lateral (
-      select case when d.last_day is null then a.at + interval '7 days'
-                  else least(a.at + interval '30 days', (d.last_day + 1)::timestamp at time zone town.zone) end as leaves_at
-      from (select coalesce(b.ends_on,
-                            case when (b.starts_at at time zone town.zone)::date >= (b.published_at at time zone town.zone)::date
-                                 then (b.starts_at at time zone town.zone)::date end) as last_day) d
-    ) l
-    where p_news and not p_later
-      and b.status = 'published'
-      and b.category in ('business', 'announcement', 'campus', 'school', 'road')
-      and nullif(btrim(b.source_url), '') is not null
-      -- Not from a host you muted (ticket 21): a found Event's host is its place's name, as news's is.
-      and not exists (select 1 from muted m where m.host = b.source_name)
+    -- Not from a host you muted (ticket 21): a found Event's host is its place's name, as news's is.
+    where not exists (select 1 from muted m where m.host = n.source_name)
       -- Nor one you said Not interested to (news-menu).
-      and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = b.id)
-      and b.published_at > p_now - interval '30 days' and b.published_at <= p_now
-      and l.leaves_at > p_now
-      and (me.adult or not private.adults_only(b.place_entry_id, null, b.title || ' ' || coalesce(b.blurb, '')))
+      and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = n.id)
+      and (me.adult or not private.adults_only(n.place_entry_id, null, n.title || ' ' || coalesce(n.blurb, '')))
       -- Routine business (importance 1, feed-learns 05; Jesse, 2026-11-22) reaches only those who follow its place or page,
       -- as a level 1 Event does.
-      and (coalesce(b.importance, 3) <> 1 or b.must_know
-           or exists (select 1 from my_places pl where pl.entry_id = b.place_entry_id)
-           or exists (select 1 from my_pages pg where pg.source = lower(b.source_name)))
+      and (coalesce(n.importance, 3) <> 1 or n.must_know
+           or exists (select 1 from my_places pl where pl.entry_id = n.place_entry_id)
+           or exists (select 1 from my_pages pg where pg.source = lower(n.source_name)))
   ),
   -- A neighbour's post (town-feed 29, BP app references/post-screen): their own words, maybe a photo and a
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as
@@ -972,11 +935,8 @@ as $$
   left join public.clubs c on c.id = e.group_id
   left join labels l on l.series = e.series
   union all
-  -- A news item's row: its own columns, nulls and zeros for the rest. Its post's own photo, when the photo step
-  -- kept one (town-feed 53), is its image_url, and its shape rides in poster as {"aspect": w / h}, so the card
-  -- takes the photo's shape before it loads; with "flyer" when it is the post's own graphic and "photos" when the
-  -- post has several (private.news_photo, town-feed 77).
-  select n.id, n.title, null::text, np.url, n.source_name, n.published_at,
+  -- A news item's row: its News card's columns (private.news_cards), nulls and zeros for the rest.
+  select n.id, n.title, null::text, n.image_url, n.source_name, n.published_at,
          null::text, n.leaves_at,
          case when n.matched is not null then 'interest' when n.learned_name is not null then 'learned' end,
          coalesce(n.matched[1], n.learned_name),
@@ -985,18 +945,13 @@ as $$
          case when public.is_admin() then jsonb_build_object(
            'importance', coalesce(n.importance, 3), 'mustKnow', n.must_know, 'total', round(n.score::numeric, 4),
            'spot', s.spot, 'of', count(*) over ()) end,
-         private.news_heart_count(n.id),
-         exists (select 1 from public.news_likes h where h.item_id = n.id and h.user_id = auth.uid()), false,
-         -- The place's logo first, as its Search tile and Instagram's avatars show a place; else its
-         -- photo (place_picture).
-         private.entry_picture(n.place_entry_id),
+         n.heart_count, n.hearted, false, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
-         np.poster,
+         n.poster,
          null::jsonb, s.spot
   from news_scored n
   join placed s on s.id = n.id
-  left join lateral private.news_photo(n.id) np on true
   union all
   -- A post's row (town-feed 29): its words as the title, its Place and photo, its hearts, and who
   -- posted it; nulls and zeros for the rest.

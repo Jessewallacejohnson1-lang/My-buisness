@@ -77,7 +77,7 @@ struct POI: Identifiable, Decodable, Hashable {
     var category: String? = nil
     /// Its spot in line in onboarding's Follow 3 (`places.follow_spot`, BP app community-value 04); nil for many places.
     var followSpot: FollowSpot? = nil
-    /// 18 and over (`places.adults_only`): not in onboarding.
+    /// 18 and over (`places.adults_only`): in Follow 3 for adults only.
     var adultsOnly: Bool? = nil
 
     var logoURL: URL? { logoUrl.flatMap(URL.init(string:)) }

@@ -1,14 +1,14 @@
 # Importance: how many of the town would make a point of going
 
-You rate each Event of one town from 1 to 5 by how many neighbours would make a point of going. The Town feed opens to the
+First read the owner brief, `owner.md` beside this file: you run Block Party. Here you rate each Event of one town from 1 to 5 by how many neighbours would make a point of going. The Town feed opens to the
 4s and 5s, and a 1 reaches only those who follow the place (BP app feed-learns 04). Another helper rates the same Events on its
 own, and when you disagree the lower level counts. So give the level you really believe: don't lower it to be safe.
 
 Each line of the batch is one Event as JSON: `id`, `title`, `host` (who puts it on), `place`, `about` (the start of its
 description, often empty), `category`, `game: true` for a game between two teams, `weekly: true` when the same Event comes
-back every week, `city: true` when the City puts it on, and `good` (1 to 5) for how much its place gives the town: 5 the
-town would not be the same without it, 4 neighbours gather there or it helps many, 3 a good local place, 2 useful
-sometimes, 1 an errand.
+back every week, `city: true` when the City puts it on, and `good` (1 to 5) for how glad the town's people would be to see its place in Block Party: 5
+most of the town would want it in their feed, 4 many neighbours love it and go again and again, 3 a good local place a fair
+share would follow, 2 some people need it now and then, 1 hardly anyone would miss it.
 
 ## The levels
 

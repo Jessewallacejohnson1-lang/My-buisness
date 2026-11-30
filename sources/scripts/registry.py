@@ -150,70 +150,18 @@ def validate(entries):
     return errs
 
 
-# Where an event happens, as a registry entry (BP app docs/plans/place-photos): the key that
-# picks the place's photo or logo for the event's card.
-STREET_WORDS = {"street": "st", "saint": "st", "avenue": "ave", "road": "rd", "drive": "dr", "lane": "ln",
-                "east": "e", "west": "w", "north": "n", "south": "s", "theatre": "theater", "county": "co",
-                # JoeTown's "25 First Ave NW" is the registry's "25 1st Ave NW" (smooth-mornings 08).
-                "first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th", "fifth": "5th"}
+# Where an event happens is where.py's (BP app codebase-health-3 03). BP app's place-photos/photos.py asks here for
+# these three, from main's registry and from a checkout's by file path, so where.py is read from this file's own
+# folder: `import where` would hand back whichever where.py was loaded first.
+def _where():
+    import importlib.util
+    path = Path(__file__).resolve().parent / "where.py"
+    if (loaded := sys.modules.get("where")) and Path(getattr(loaded, "__file__", "")).resolve() == path:
+        return loaded
+    spec = importlib.util.spec_from_file_location(f"where_{abs(hash(str(path)))}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
-def place_key(text):
-    """A place line or name reduced to what tells places apart: the part before its first comma
-    (the town comes after it), saint/street/ordinals spelled one way, no leading "the", letters and digits."""
-    t = (text or "").lower().split(",")[0].replace("’", "'").replace("&", " and ")
-    t = " ".join(STREET_WORDS.get(w, w) for w in re.findall(r"[a-z0-9']+", t))
-    return re.sub(r"[^a-z0-9]", "", re.sub(r"^the ", "", t))
-
-
-# A town is no one place: an address that reads only "St Joseph" must not claim every "St. Joseph
-# ..." place line (Bloom Styling's did, 2026-10-16).
-TOWN_KEYS = {"stjoseph", "collegeville", "stcloud", "sartell", "waitepark", "avon", "coldspring", "albany",
-             "freeport", "saukrapids", "stjosephmn", "minnesota", "mn"}
-
-
-def names_index(entries):
-    """Every name, other name (`aka`), venue and address an entry answers to -> every entry answering
-    to it, in file order: two shops in one building share its address (White Peony and W|R Home)."""
-    index = {}
-    for e in entries:
-        if e.get("status") == "retired":
-            continue
-        for name in [e["_name"], *(e.get("aka") or []), *(e.get("venues") or []), e.get("address")]:
-            key = place_key(name)
-            if name and key and key not in TOWN_KEYS and e["id"] not in index.get(key, []):
-                index.setdefault(key, []).append(e["id"])
-    return index
-
-
-def town_part(line):
-    """The town a place line ends with, as a key ("St. Joseph Parish, Waite Park" -> "waitepark"), else None."""
-    parts = [place_key(re.sub(r"\b(?:MN|Minn|Minnesota)\b|\d{5}", " ", p, flags=re.I)) for p in (line or "").split(",")[1:]]
-    parts = [p for p in parts if p]
-    return parts[-1] if parts and parts[-1] in TOWN_KEYS else None
-
-
-def home_of(entries, town):
-    """(the town's key, the ids of the Places whose map point is inside its box): place_for's `home`."""
-    s, w, n, e = town["bbox"]
-    inside = {x["id"] for x in entries
-              if (at := (x.get("_extra") or x).get("at")) and s <= at[0] <= n and w <= at[1] <= e}
-    return town_part(f", {town['label']}"), inside
-
-
-def place_for(place, poster, index, home=None):
-    """(entry ids, True) for the place an event happens at: its place line matched whole, or the
-    longest known name inside it ("Centennial Park shelter"). Otherwise (the poster's ids, False):
-    the entry that published the event stands in, so the card still gets a picture.
-    `home` (home_of): a line ending with another town never lands on one of the home town's own Places,
-    only on a namesake there: Waite Park's "St. Joseph Parish" isn't the Church of Saint Joseph (BP app
-    nothing-scheduled 07). A Place with no map point still matches."""
-    away = home and town_part(place) not in (None, home[0])
-    ok = (lambda ids: [i for i in ids if i not in home[1]]) if away else (lambda ids: ids)
-    key = place_key(place)
-    if key in index and ok(index[key]):
-        return ok(index[key]), True
-    inside = [k for k in index if len(k) >= 8 and k in key and ok(index[k])]
-    if inside:
-        return ok(index[max(inside, key=len)]), True
-    return index.get(place_key(poster)), False
+names_index, place_for, place_key = (lambda w: (w.names_index, w.place_for, w.place_key))(_where())
