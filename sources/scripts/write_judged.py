@@ -924,7 +924,7 @@ def local(stamp):
     return dt.replace(tzinfo=LOCAL) if dt.utcoffset() in CHICAGO else dt.astimezone(LOCAL)
 
 
-_ENTRIES = _NAMES = _PLACES = None
+_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = None
 _HOMES = {}
 
 
@@ -933,6 +933,16 @@ def entries():
     if _ENTRIES is None:
         _ENTRIES = registry.load(Path(__file__).resolve().parents[2])[0]
     return _ENTRIES
+
+
+def person_page(url):
+    """The page a person opens for a link: a source whose url is data a page loads (La Playette's event list, Tix.com's
+    JSON) names that page as its `page`, and the Website button opens it, never the data (watch-every-place 51)."""
+    global _PERSON_PAGES
+    if _PERSON_PAGES is None:
+        _PERSON_PAGES = {s["url"]: s["page"] for e in entries() for s in e.get("sources") or []
+                         if s.get("page") and s.get("url")}
+    return _PERSON_PAGES.get(url.strip(), url.strip())
 
 
 def names():
@@ -1013,7 +1023,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
            "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
            "ages": ages_of(it.get("ages")),
            "gender": gender_of(it.get("gender")),
-           "source_name": it["source_name"].strip(), "source_url": it["source_url"].strip(),
+           "source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
            "source_uid": uid, "category": interest, "shows_from": shows.isoformat(),
            "place_entry_id": entry, "sport": None, "team_ids": None, "team_names": None, "team_shorts": None,
            "occasion": None, "followers_only": it.get("followers_only") is True, "activity_team": it.get("activity_team"),
@@ -1196,7 +1206,7 @@ def own_link(url):
 
 
 def mention(it, uid):
-    return {"source_name": it["source_name"].strip(), "source_url": it["source_url"].strip(),
+    return {"source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
             "source_uid": uid, "trust": TRUST[it["trust"]], "sure": it.get("sure") is not False, "new": True}
 
 
@@ -2067,6 +2077,13 @@ def t_short_levels_kept_apart():
         two = [item(title=varsity, start="2026-10-23T19:00:00-05:00", source_name="Kennedy Community School", **at),
                item(title=lower, start="2026-10-23T18:00:00-05:00", source_name="Holdingford High School", **at)]
         assert len(run(two)["events"]) == 2, lower
+
+
+def t_website_opens_a_page_for_people():
+    # La Playette's list is data its page loads: the Website button opens the page (watch-every-place 51).
+    got = run([item(source_name="The La Playette", source_url="https://laplayette.com/api/trpc/events.list")])["events"][0]
+    assert got["row"]["source_url"] == "https://laplayette.com/", got["row"]["source_url"]
+    assert person_page("https://example.org/x ") == "https://example.org/x", "a link with no page stays as it is"
 
 
 def t_price_kept_whole():
@@ -3960,7 +3977,7 @@ def t_repeat_questions_saved_and_answered():
 
 
 
-TESTS = [t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
+TESTS = [t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
