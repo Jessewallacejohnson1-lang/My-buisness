@@ -63,7 +63,8 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from registry import find_root, place_key  # noqa: E402
+from registry import find_root  # noqa: E402
+from where import place_key  # noqa: E402
 import social, write_judged  # noqa: E402
 from read_events import LOCAL  # noqa: E402
 from run import Supabase, deadline, fetch, final_url, late  # noqa: E402

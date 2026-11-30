@@ -1,0 +1,425 @@
+"""Where an Event is (BP app codebase-health-3 03): from the place line a reader found, the place line the card shows,
+the Place it is at, whether it is online, and its map spot. Every reader, the writer and the spot steps ask here, so a
+place rule is one edit with one test.
+
+    python3 sources/scripts/where.py --selftest
+
+  - The place line's name is the part before its first comma, unless a parish's name runs to its own " – Town"
+    ("St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7": watch-every-place 53). A line outside the
+    home town ends with its town.
+  - One town list, NEAR_TOWNS: the towns the readers count as near (20 miles), ours included. Each is a bare town to
+    every step, so "…, Rice" never lands on a St. Joseph Place and a line that is only "Rice" is no one place.
+  - Online: a title naming virtual, online, Zoom, a webinar or a livestream, or a place line of nothing else.
+  - The Place a line names (place_for): the line whole, else the longest known name inside it, else none; the Event's
+    poster stands in for its picture.
+  - The spot's Ladder, first rung that answers:
+      1. sources/spots/*.yaml, the line matched whole with its town: a hand spot, or none (no one place);
+      2. an Online line or a bare town: no one place (NOWHERE);
+      3. a venue the town file's `venue_at:` names: the line whole, else the longest venue inside it, from the
+         poster's own Place or, 16 letters and up, anyone's ("City Hall" from another town's host is not ours);
+      4. the Place the line names (its poster's own for an empty line): its `at:`, else its address where the Census
+         geocoder and Overture agree (spot(); needs the maps, so a Mac command: `spots.py --maps`).
+    The maps' own rung (Overture and OpenStreetMap agreeing on the line) is spots.fill's, after this one.
+  Never the host's own grounds as a guess, since most unknown places are away games.
+"""
+import json
+import math
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import yaml
+
+NOWHERE = "nowhere"  # a line that names no one place, as opposed to one nothing knows yet
+
+# --- the place line -------------------------------------------------------------------------------------
+
+# The towns within 20 miles that a reader names: read_events.NEARBY's, the diocese's parish towns 7 to 14 miles off, ours.
+NEAR_TOWNS = {"Albany", "Avon", "Clearwater", "Cold Spring", "Collegeville", "Eden Valley", "Freeport", "Holdingford",
+              "Kimball", "Luxemburg", "Rice", "Richmond", "Rockville", "Royalton", "Sartell", "Sauk Rapids",
+              "St. Augusta", "St. Cloud", "St. Joseph", "St. Stephen", "Waite Park"}
+STREET_WORDS = {"street": "st", "saint": "st", "avenue": "ave", "road": "rd", "drive": "dr", "lane": "ln",
+                "east": "e", "west": "w", "north": "n", "south": "s", "theatre": "theater", "county": "co",
+                # JoeTown's "25 First Ave NW" is the registry's "25 1st Ave NW" (smooth-mornings 08).
+                "first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th", "fifth": "5th"}
+OWN_TOWN = re.compile(r"([^–\d]+?)\s+–\s+([^,–]+)")  # "St. Wendelin Parish – Luxemburg, 22714 State Highway 15"
+
+
+def town_of(address):
+    """The town an address names, as NEAR_TOWNS writes it: "…, St Cloud, MN, 56301" is St. Cloud; "MN" names none."""
+    town = re.search(r"([^,]+),\s*(?:MN|Minnesota)\b", address or "")
+    return town and re.sub(r"^(?:St\.?|Saint)\s+", "St. ", town[1].strip())
+
+
+def venue_of(address):
+    """(the venue's name, its town) of a raw place line. A parish's name carries its own town, truer than its mail's:
+    "St. Wendelin Parish – Luxemburg, 22714 State Highway 15, St. Cloud" is St. Wendelin Parish, Luxemburg."""
+    named = OWN_TOWN.match(address or "")
+    town = named and town_of(f"{named[2]}, MN")
+    return (named[1], town) if town in NEAR_TOWNS else ((address or "").split(",")[0].strip(), town_of(address))
+
+
+def place_key(text):
+    """A place line or name reduced to what tells places apart: its name (venue_of; the town comes after it),
+    saint/street/ordinals spelled one way, no leading "the", letters and digits."""
+    t = venue_of(text)[0].lower().replace("’", "'").replace("&", " and ")
+    t = " ".join(STREET_WORDS.get(w, w) for w in re.findall(r"[a-z0-9']+", t))
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"^the ", "", t))
+
+
+# A town is no one place: an address that reads only "St Joseph" must not claim every "St. Joseph ..." place line
+# (Bloom Styling's did, 2026-10-16).
+TOWN_KEYS = {place_key(t) for t in NEAR_TOWNS} | {"stjosephmn", "minnesota", "mn"}
+
+
+def town_key(name):
+    """A town's name to compare: "Saint Joseph, MN" and "St. Joseph" are one."""
+    t = re.sub(r"[^a-z ]", "", (name or "").lower().replace("saint", "st"))
+    return " ".join(w for w in t.split() if w not in ("mn", "minnesota"))
+
+
+def place_line(line, town, home):
+    """The line the card shows: a line outside the home town ends with its town; no line at all is the town."""
+    loc = (line or "").strip()
+    if town_key(town) != town_key(home) and town_key(town) not in town_key(loc):
+        loc = f"{loc}, {town}" if loc else town
+    return loc or None
+
+
+# --- online and no one place ----------------------------------------------------------------------------
+
+ONLINE_WORDS = {"online", "virtual", "zoom", "webinar", "livestream"}
+ONLINE_TOO = {"event", "only", "via", "on", "meeting", "class", "and", "or", "the"}  # "Online via Zoom", not "Zoom Room"
+ONLINE = re.compile(r"\b(?:" + "|".join(sorted(ONLINE_WORDS)) + r")\b", re.I)  # in a title
+
+
+def words(text):
+    """A name as words to compare: lower case, no apostrophes, & as and, saint and street words one way."""
+    t = (text or "").lower().replace("’", "'").replace("'", "").replace("&", " and ")
+    return [{"brother": "br"}.get(w, STREET_WORDS.get(w, w)) for w in re.findall(r"[a-z0-9]+", t)]
+
+
+def is_online(line):
+    """A place line that says only online: "Online", "Zoom webinar", "Online via Zoom"; not "Virtual Reality Center"."""
+    ws = set(words(line))
+    return bool(ws & ONLINE_WORDS) and ws <= ONLINE_WORDS | ONLINE_TOO
+
+
+def is_nowhere(line):
+    """An Online line or a bare town ("St. Cloud, MN" too): works without the maps."""
+    parts = [p for p in (line or "").split(",") if words(p)]
+    return bool(parts) and (is_online(line) or all(place_key(p) in TOWN_KEYS for p in parts))
+
+
+# --- the Place a line names -----------------------------------------------------------------------------
+
+def longest_inside(key, keys):
+    """The longest known name (8 letters and up) inside a line's key, else None: "Centennial Park shelter"."""
+    inside = [k for k in keys if len(k) >= 8 and k in key]
+    return max(inside, key=len) if inside else None
+
+
+def names_index(entries):
+    """Every name, other name (`aka`), venue and address an entry answers to -> every entry answering
+    to it, in file order: two shops in one building share its address (White Peony and W|R Home)."""
+    index = {}
+    for e in entries:
+        if e.get("status") == "retired":
+            continue
+        for name in [e["_name"], *(e.get("aka") or []), *(e.get("venues") or []), e.get("address")]:
+            key = place_key(name)
+            if name and key and key not in TOWN_KEYS and e["id"] not in index.get(key, []):
+                index.setdefault(key, []).append(e["id"])
+    return index
+
+
+def town_part(line):
+    """The town a place line ends with, as a key ("St. Joseph Parish, Waite Park" -> "waitepark"), else None."""
+    parts = [place_key(re.sub(r"\b(?:MN|Minn|Minnesota)\b|\d{5}", " ", p, flags=re.I)) for p in (line or "").split(",")[1:]]
+    parts = [p for p in parts if p]
+    return parts[-1] if parts and parts[-1] in TOWN_KEYS else None
+
+
+def home_of(entries, town):
+    """(the town's key, the ids of the Places whose map point is inside its box): place_for's `home`."""
+    s, w, n, e = town["bbox"]
+    inside = {x["id"] for x in entries
+              if (at := (x.get("_extra") or x).get("at")) and s <= at[0] <= n and w <= at[1] <= e}
+    return town_part(f", {town['label']}"), inside
+
+
+def place_for(place, poster, index, home=None):
+    """(entry ids, True) for the place an event happens at: its place line matched whole, or the
+    longest known name inside it. Otherwise (the poster's ids, False): the entry that published the event stands
+    in, so the card still gets a picture. `home` (home_of): a line ending with another town never lands on one of
+    the home town's own Places, only on a namesake there: Waite Park's "St. Joseph Parish" isn't the Church of Saint
+    Joseph (BP app nothing-scheduled 07). A Place with no map point still matches."""
+    away = home and town_part(place) not in (None, home[0])
+    ok = (lambda ids: [i for i in ids if i not in home[1]]) if away else (lambda ids: ids)
+    key = place_key(place)
+    if key in index and ok(index[key]):
+        return ok(index[key]), True
+    inside = longest_inside(key, (k for k in index if ok(index[k])))
+    if inside:
+        return ok(index[inside]), True
+    return index.get(place_key(poster)), False
+
+
+# --- spots ----------------------------------------------------------------------------------------------
+
+def line_key(line):
+    """A place line with its town, as the hand file matches it: "VA Medical Center, St. Cloud" isn't Minneapolis's."""
+    return place_key((line or "").replace(",", " "))
+
+
+def hand_spots(root):
+    """sources/spots/*.yaml: each place line, matched whole, -> [lat, lng], or NOWHERE for null. A value that is
+    neither raises ValueError naming it (the self-test reads the real files, so CI stops a bad edit)."""
+    found = {}
+    for path in sorted((Path(root) / "sources" / "spots").glob("*.yaml")):
+        for line, at in (yaml.safe_load(path.read_text()) or {}).items():
+            if at is not None and not (isinstance(at, list) and len(at) == 2
+                                       and all(isinstance(x, (int, float)) for x in at)
+                                       and 43 < at[0] < 50 and -98 < at[1] < -89):
+                raise ValueError(f"{path.name}: {line!r} needs [lat, lng] in Minnesota or null, not {at!r}")
+            found[line_key(line)] = list(at) if at else NOWHERE
+    return found
+
+
+# A venue name this long names one building wherever it's written; shorter ones match only their own Place's lines.
+ANYONE_S = 16
+NEAR = 300  # metres: the Census point and Overture's for one Place
+CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?"
+
+
+def geocode(address, opener=urllib.request.urlopen):
+    """{"matched", "lat", "lng"} from the US Census geocoder (free, public domain), None when it knows no such
+    address; a RuntimeError when it didn't answer (a morning later is soon enough)."""
+    from run import UA
+    u = CENSUS + urllib.parse.urlencode({"address": address, "benchmark": "Public_AR_Current", "format": "json"})
+    for attempt in range(3):
+        try:
+            with opener(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=30) as r:
+                m = json.load(r)["result"]["addressMatches"]
+            time.sleep(0.3)
+            return {"matched": m[0]["matchedAddress"], "lat": round(m[0]["coordinates"]["y"], 5),
+                    "lng": round(m[0]["coordinates"]["x"], 5)} if m else None
+        except Exception as e:
+            err = e
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"the Census geocoder didn't answer ({' '.join(str(err).split())[:100]})")
+
+
+def metres(a, b):
+    x = math.radians(b[1] - a[1]) * math.cos(math.radians((a[0] + b[0]) / 2))
+    return 6371000 * math.hypot(x, math.radians(b[0] - a[0]))
+
+
+class Where:
+    """One town's answers. `entries`: the town file's; `town`: its sources/towns/ settings (None: no home town);
+    `hand`: hand_spots; `geocode` and `maps` (find_spots.Maps): the address rung's two sources, None to skip it."""
+
+    def __init__(self, entries, town=None, hand=None, geocode=None, maps=None):
+        self.entries = {e["id"]: e for e in entries}
+        self.town, self.hand, self.geocode, self.maps = town, hand or {}, geocode, maps
+        self.names, self.home = names_index(entries), town and home_of(entries, town)
+        self.venues, self.ats = {}, {}  # venue key -> (its entry, [lat, lng]); entry id -> [lat, lng]
+        for e in entries:
+            extra = e.get("_extra") or e
+            if extra.get("at"):
+                self.ats[e["id"]] = list(extra["at"])
+            for name, at in (extra.get("venue_at") or {}).items():
+                key = place_key(name)
+                if key and key not in TOWN_KEYS:
+                    self.venues[key] = (e["id"], list(at))
+        self._spots = {}
+
+    def where(self, line, town=None, poster=None):
+        """{"line", "place", "named", "online", "spot"} for a raw place line in `town` (None: the line says it),
+        posted by the Place `poster` (an entry id). `place` is the Place the line names, else the poster's (named
+        False); `spot` is [lat, lng], NOWHERE or None."""
+        home = self.town["label"] if self.town else town
+        full = f"{line or ''}, {town}" if town and not town_part(line) else line
+        ids, named = place_for(full or "", None, self.names, self.home)
+        online = is_online(line)
+        return {"line": "Online" if online else place_line(line, town or home, home),
+                "place": (ids or [None])[0] if named else poster, "named": named, "online": online,
+                "spot": self.spot_of(full, poster, ids if named else None)}
+
+    def spot_of(self, line, poster, ids):
+        if line_key(line) in self.hand:
+            return self.hand[line_key(line)]
+        if is_nowhere(line):
+            return NOWHERE
+        key = place_key(line)
+        if key in self.venues:
+            return self.venues[key][1]
+        inside = longest_inside(key, [k for k, (owner, _) in self.venues.items() if owner == poster or len(k) >= ANYONE_S])
+        if inside:
+            return self.venues[inside][1]
+        return next((s for i in (ids or [] if key else [poster]) if (s := self.spot(i))), None)
+
+    def spot(self, place):
+        """A Place's spot: its `at`, else its address where the Census and Overture agree, else None."""
+        if place in self.ats or place not in self.entries:
+            return self.ats.get(place)
+        if place not in self._spots:
+            self._spots[place] = self.by_address(self.entries[place])
+        return self._spots[place]
+
+    def by_address(self, e):
+        """The Census point for the Place's address in the town Overture puts a place of its name, when the two lie
+        within NEAR and the Census matched the same street number. The town file's addresses carry no town."""
+        address = str((e.get("_extra") or e).get("address") or e.get("address") or "")
+        number = re.match(r"\d+\b", address)
+        if not (number and self.geocode and self.maps):
+            return None
+        hits = [h for n in [e["_name"], *(e.get("aka") or [])] for h in self.maps.overture.having(words(n)) if h[3]]
+        for name, lat, lng, town in hits[:5]:  # a chain's other branches: the Census point must be by this one
+            try:
+                got = self.geocode(f"{address}, {town}, MN")
+            except RuntimeError:
+                return None
+            same = got and re.match(rf"{number[0]}\b", got["matched"] or "")
+            if same and metres((lat, lng), (got["lat"], got["lng"])) <= NEAR:
+                return [got["lat"], got["lng"]]
+        return None
+
+
+# --- self-test -----------------------------------------------------------------------------------------
+
+def selftest():
+    import registry
+    from towns import DEFAULT, TOWNS
+    failed, n = 0, 0
+
+    def check(ok, why):
+        nonlocal failed, n
+        n += 1
+        if not ok:
+            failed += 1
+            print(f"FAIL {why}")
+
+    # The real town file and hand spots: the past faults, each as it came (watch-every-place 50 and 53).
+    root = registry.find_root(Path(__file__).parent)
+    real = Where(registry.load(root)[0], TOWNS[DEFAULT], hand_spots(root))
+    # The parish musical: the paper's address cut at its first comma said "St. Mary, St. Cloud", with no spot (53).
+    name, town = venue_of(  # the paper's LOCATION, live 2026-11-26
+        "St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7 – St. Augusta, St. Cloud, MN, 56301-8779")
+    check((name, town) == ("St. Mary, Help of Christians Parish", "St. Augusta"), f"the musical's place: {name!r}, {town!r}")
+    w = real.where(name, town, "diocese")
+    check(w["line"] == "St. Mary, Help of Christians Parish, St. Augusta" and w["spot"] == [45.4799, -94.15354],
+          f"the musical's line and its parish's spot: {w}")
+    w = real.where("The La", None, "la-playette")
+    check(w["place"] == "la-playette" and w["named"] and w["spot"] == [45.5652, -94.31805],
+          f"\"The La\" is La Playette, at its door (50): {w}")
+    w = real.where("Lake Sagatagan beach, Saint John's Abbey Arboretum", None, "sju")
+    check(w["spot"] == [45.57887, -94.39126], f"the hike starts on the beach, not by Sexton Arena (50): {w}")
+    w = real.where("Outdoor U, SJU", None, "stearns-county")
+    check(w["place"] == "sju" and w["spot"] == [45.58147, -94.38988], f"Outdoor U is at Saint John's, its own spot: {w}")
+    w = real.where("Online", None, "boutique-peony-white")
+    check(w["online"] and w["line"] == "Online" and w["spot"] == NOWHERE, f"Online is no one place: {w}")
+    w = real.where("St. Joseph Parish", None, "knights")
+    check(w["place"] == "church-jospehs-st" and w["spot"] == [45.56417, -94.31874], f"a Place's other name: {w}")
+    w = real.where("St. Joseph Parish", "Waite Park", "knights")
+    check(w["line"] == "St. Joseph Parish, Waite Park" and not w["named"] and w["spot"] is None,
+          f"a nearby town's namesake is not the home town's Place (nothing-scheduled 07): {w}")
+    w = real.where("SJU", None, "csbsju-events")
+    check(w["place"] == "sju" and w["spot"] == [45.57967, -94.39362], f"a Place's short name: {w}")
+    # One town list: a parish town the paper reads is a town to every step, and a town the matcher knows is near.
+    w = real.where("Rice", None, "st-joseph-lions-club")
+    check(w["spot"] == NOWHERE and not w["named"], f"a bare nearby town is no one place: {w}")
+    from read_events import NEARBY
+    check({t for t, _ in NEARBY.values()} <= NEAR_TOWNS and {place_key(t) for t in NEAR_TOWNS} <= TOWN_KEYS
+          and {"Waite Park", "Freeport", "St. Augusta"} <= NEAR_TOWNS, "one town list: NEARBY's towns, the parish towns, ours")
+    # One Online.
+    for line, want in (("Online via Zoom", True), ("Zoom webinar", True), ("Virtual", True), ("Zoom Room", False),
+                       ("Online Store Pickup Lot", False)):
+        w = real.where(line, None, "sju")
+        check(w["online"] == want and (w["line"] == "Online") == want, f"{line!r} online is {want}: {w}")
+
+    # The address rung: a Place with an address and no `at` gets a spot where the Census and Overture agree.
+    from find_spots import Maps
+    gym = {"id": "gym", "_name": "Granite City Gymnastics", "address": "922 21st Ave NE", "_extra": {}}
+    maps = Maps([["Granite City Gymnastics", 45.5921, -94.1460, "Sauk Rapids"]], [], [])
+    census = {"922 21st Ave NE, Sauk Rapids, MN": {"matched": "922 21ST AVE NE, SAUK RAPIDS, MN, 56379",
+                                                    "lat": 45.59224, "lng": -94.14612}}
+    asked = []
+    fake = lambda a: asked.append(a) or census.get(a)  # noqa: E731
+    w = Where([gym], geocode=fake, maps=maps).where("Granite City Gymnastics", None, "gym")
+    check(w["place"] == "gym" and w["spot"] == [45.59224, -94.14612], f"the Census point Overture agrees with: {w}")
+    w = Where([gym], geocode=fake, maps=maps).where("", None, "gym")
+    check(w["spot"] == [45.59224, -94.14612], f"no place line: its own Place's address: {w}")
+    far = {k: dict(v, lat=45.6100) for k, v in census.items()}
+    check(Where([gym], geocode=far.get, maps=maps).spot("gym") is None, "2 km from Overture's: no spot")
+    check(Where([gym], geocode={}.get, maps=maps).spot("gym") is None, "an address the Census doesn't know: no spot")
+    other = {k: dict(v, matched="900 21ST AVE NE, SAUK RAPIDS, MN, 56379") for k, v in census.items()}
+    check(Where([gym], geocode=other.get, maps=maps).spot("gym") is None, "the Census matched another number: no spot")
+    check(Where([gym], geocode=fake).spot("gym") is None and Where([gym], maps=maps).spot("gym") is None,
+          "with no maps or no geocoder, the rung waits")
+    asked.clear()
+    many = Where([gym], geocode=fake, maps=maps)
+    many.spot("gym"), many.spot("gym")
+    check(len(asked) == 1, f"one Census call a Place a run: {asked}")
+
+    # The Ladder on a small town file (from spots.py's table, inside-cards 20 to nothing-scheduled 07).
+    entries = [
+        {"id": "sju", "_name": "Saint John's University", "aka": ["SJU"], "address": "2850 Abbey Plaza",
+         "_extra": {"at": [45.5810, -94.3926], "venue_at": {"Sexton Arena": [45.5798, -94.3962],
+                                                            "Great Hall": [45.5809, -94.3920]}}},
+        {"id": "bar-grill-sals", "_name": "Sal's Bar & Grill", "_extra": {"at": [45.56443, -94.32055]}},
+        {"id": "church-jospehs-st", "_name": "Church of Saint Joseph", "aka": ["St. Joseph Parish"],
+         "_extra": {"at": [45.56417, -94.31874]}},
+        {"id": "activities-athletic-csb", "_name": "CSB Athletics", "_extra": {"at": [45.5600, -94.3200]}},
+        {"id": "municipal-athletic-complex", "_name": "Municipal Athletic Complex",
+         "_extra": {"venue_at": {"Municipal Athletic Center": [45.5731, -94.2276]}}},
+        {"id": "st-cloud-area-school-district-742", "_name": "St. Cloud Area School District 742",
+         "_extra": {"venue_at": {"South Junior High School": [45.54686, -94.16724]}}},
+    ]
+    hand = {line_key("Downtown St. Cloud"): [45.5604, -94.1590], line_key("Catholic Community Schools"): NOWHERE}
+    small = Where(entries, TOWNS[DEFAULT], hand)
+    for location, poster, want, why in [
+        ("Sexton Arena, Collegeville", "sju", [45.5798, -94.3962], "a named venue wins over its Place's door"),
+        ("The Great Hall", "sju", [45.5809, -94.3920], "a venue with 'the' in front"),
+        ("SJU, Collegeville", "sju", [45.5810, -94.3926], "the Place's own name: its door"),
+        ("", "bar-grill-sals", [45.56443, -94.32055], "no place line: the Place itself"),
+        (None, "bar-grill-sals", [45.56443, -94.32055], "no place line at all"),
+        ("Municipal Athletic Center, St. Cloud", "activities-athletic-csb", [45.5731, -94.2276],
+         "an away game goes where it's played"),
+        ("Rush City High School", "activities-athletic-csb", None, "an unknown place is never the host's grounds"),
+        ("Online", "sju", NOWHERE, "online is no one place"),
+        ("Collegeville", "sju", NOWHERE, "a bare town is no one place"),
+        ("Great Hall, SJU", "csbsju-events", [45.5809, -94.3920], "anyone's line that is the venue's name whole"),
+        ("Sartell Great Hall", "sartell-high-school", None, "a short venue name inside another host's line is not it"),
+        ("South Junior High School Gym, East", "kennedy-community-school", [45.54686, -94.16724],
+         "a long venue name inside anyone's line"),
+        ("SJU", "csbsju-events", [45.5810, -94.3926], "a line naming a Place goes to that Place, whoever posted it"),
+        ("Downtown St. Cloud", "328-american-legion-post", [45.5604, -94.1590], "a hand spot, matched whole"),
+        ("Downtown St. Cloud Library", "328-american-legion-post", None, "a hand spot isn't matched inside a line"),
+        ("Catholic Community Schools", "st-joseph-catholic-school", NOWHERE, "a hand none: several schools"),
+        ("St. Joseph Parish", "knights", [45.56417, -94.31874], "a home-town Place's other name"),
+        ("St. Joseph Parish, Waite Park", "knights", None, "its namesake in another town is not it (nothing-scheduled 07)"),
+    ]:
+        got = small.where(location, None, poster)["spot"]
+        check(got == want, f"{why}: {location!r} -> {got}, want {want}")
+    # Is it no one place, with no maps (from find_spots.py's table).
+    for line, want in (("Zoom webinar", True), ("Online via Zoom", True), ("St. Joseph", True), ("St. Cloud, MN", True),
+                       ("Online Store Pickup Lot", False), ("Virtual Reality Center", False),
+                       ("St. Cloud, Lake George Park", False), ("", False)):
+        check(is_nowhere(line) == want, f"is_nowhere({line!r}) is {not want}")
+    try:
+        got = hand_spots(root)
+        check(bool(got) and all(v == NOWHERE or len(v) == 2 for v in got.values()), "sources/spots/ reads: a spot or null")
+    except ValueError as e:
+        check(False, str(e))
+    print(f"{n - failed} passed, {failed} failed")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    sys.exit(__doc__)
