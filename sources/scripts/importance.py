@@ -168,6 +168,9 @@ def prepare(run_, now=None, events=True):
     for i in range(0, len(news), BATCH):
         (folder / f"news-batch-{i // BATCH + 1}.txt").write_text(message(news[i:i + BATCH]))
     print(f"[importance] {len(news)} News to rate, {len(list(folder.glob('news-batch-*.txt')))} batches")
+    if events:  # the morning's re-rate (feed-learns 08): the cards whose signals changed
+        import importance_moves
+        importance_moves.prepare(run_, now)
 
 
 def answers_in(text):
@@ -307,11 +310,13 @@ def save(db, by_id):
 
 
 def keep(run_, dry_run=False):
-    """Saves the levels; its report lines. Anything that breaks is one line."""
+    """Saves the levels, then the morning's moves; its report lines. Anything that breaks is one line."""
+    import importance_moves
     try:
-        return kept_lines(run_, dry_run)
+        lines = kept_lines(run_, dry_run)
     except Exception as e:
-        return [f"[morning] importance failed: {' '.join(str(e).split())[:200]}"]
+        lines = [f"[morning] importance failed: {' '.join(str(e).split())[:200]}"]
+    return lines + importance_moves.keep(run_, dry_run)
 
 
 def kept_lines(run_, dry_run):
