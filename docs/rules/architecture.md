@@ -82,8 +82,11 @@ seeder, and mounts `RootView` inside `LaunchHost`.
   stack shows is one line in `ShellPages` (`App/ShellPages.swift`), which hands each page the
   Town feed and Search's places; pages read them as required models. A new page: a target in
   the opener and a line in `ShellPages`, never a `navigationDestination` of a feature's own on
-  the shell's stack. Push with `NavigationLink(value:)` or `opener.open(...)`. A sheet is its own
-  presentation and may carry its own stack.
+  the shell's stack; Settings (`SettingsRoute`) alone declares its page in `ProfileView`, whose
+  rows and sheets it is. Push with `NavigationLink(value:)` or `opener.open(...)`. A page pushed
+  by a view-built `NavigationLink { }` or `navigationDestination(isPresented:)` sits above the
+  path, so anything it opens goes under it: only a page that opens nothing (Blocked, Muted) may. A
+  sheet is its own presentation and may carry its own stack.
 - **The target uses a checked-in `BlockParty/Info.plist`**, not `GENERATE_INFOPLIST_FILE`,
   with a file-system-synchronized **membership exception** so the plist isn't also copied as
   a bundle resource. `[prose]`
