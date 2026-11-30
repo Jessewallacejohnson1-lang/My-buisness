@@ -468,26 +468,34 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(FollowSuggestions.ordered(all, picked: [], schoolsFirst: true).map(\.name), ["Kennedy"] + names)
     }
 
-    func testUnder18NoBarIsInTheFirstTwentyFour() {
-        let places = [line("Grill", "bar_and_grill", spot: 1, fit: 1), line("Brewery", "brewery", spot: 2, fit: 2), line("Bar", "bar", spot: 4, fit: 3)]
-            + (5...34).map { (n: Int) in line("P\(n)", spot: n, fit: n) }
+    func testUnder18SeesNoBarAnywhere() throws {
+        var adultGrill = line("Late Grill", "bar_and_grill", spot: 6, fit: 6)
+        adultGrill.adultsOnly = true
+        let places = [line("Grill", "bar_and_grill", spot: 1, fit: 1), line("Brewery", "brewery", spot: 2, fit: 2),
+                      line("Bar", "bar", spot: 4, fit: 3), adultGrill, poi("v", "V-Twin Tavern", "bar")]
+            + (7...34).map { (n: Int) in line("P\(n)", spot: n, fit: n) }
         XCTAssertEqual(order(places).prefix(3), ["Grill", "Brewery", "Bar"])
+        XCTAssertEqual(order(places).count, places.count, "an adult sees every place")
         let teen = order(places, picked: ["bars"], under18: true)
         XCTAssertEqual(teen.first, "Grill", "a bar and grill stays")
-        XCTAssertEqual(Array(teen[22...26]), ["P26", "P27", "Brewery", "Bar", "P28"])
-        XCTAssertEqual(teen.count, places.count)
-        // Following the grill pulls up no bar.
+        XCTAssertEqual(teen.count, places.count - 4)
+        for gone in ["Brewery", "Bar", "Late Grill", "V-Twin Tavern"] { XCTAssertFalse(teen.contains(gone), gone) }
+        // Search and a follow's pull work over the teen's order, so neither brings one back.
         let all = FollowSuggestions.build(places: places, schools: [], pages: [], events: [])
         let grid = FollowSuggestions.ordered(all, picked: [], under18: true), grill = grid[0].target
-        XCTAssertEqual(FollowSuggestions.pull(grid, after: grill, follows: [grill], under18: true).moved, [])
-        XCTAssertEqual(FollowSuggestions.pull(grid, after: grill, follows: [grill]).moved.count, 2)
+        XCTAssertEqual(FollowSuggestions.search(grid, "bar").map(\.name), [])
+        XCTAssertEqual(FollowSuggestions.pull(grid, after: grill, follows: [grill]).moved, [])
+        let adults = FollowSuggestions.ordered(all, picked: [])
+        XCTAssertTrue(FollowSuggestions.pull(adults, after: grill, follows: [grill]).moved.contains(all.first { $0.name == "V-Twin Tavern" }!.target), "an adult's pull still brings bars")
     }
 
-    func testAnAdultsOnlyPlaceIsNotInOnboarding() throws {
-        let adult = try Supabase.decode(Data(#"""
+    func testAnAdultSeesTheMiddyLikeAnyBar() throws {
+        let middy = try Supabase.decode(Data(#"""
         {"id": "p", "name": "The Middy", "lat": 0, "lon": 0, "family": "food", "primary_type": "bar", "types": [], "adults_only": true}
         """#.utf8), as: POI.self)
-        XCTAssertEqual(order([adult, poi("q", "Blend", "coffee_shop")]), ["Blend"])
+        let places = [middy, poi("q", "Blend", "coffee_shop")]
+        XCTAssertEqual(order(places), ["Blend", "The Middy"])
+        XCTAssertEqual(order(places, under18: true), ["Blend"])
     }
 
     func testUnder18IsReadFromTheBirthday() {
