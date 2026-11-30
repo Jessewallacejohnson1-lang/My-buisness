@@ -1,0 +1,71 @@
+// One News card (BP app docs/plans/codebase-health-3, ticket 02): when a News shows, the time it says and when it
+// leaves are worked out once, and the Town feed, Following and Liked all say the same. The cases are
+// news_cases.json, which the watch's self-test (sources/scripts/write_judged.py) reads too, so neither side can
+// drift. Run: `npm install && npm test` in this folder.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { realDatabase, people } from './fixture.mjs';
+
+const db = await realDatabase();
+const ME = '00000000-0000-0000-0000-00000000000a';
+const { cases } = JSON.parse(readFileSync(new URL('./news_cases.json', import.meta.url)));
+
+// A story from a place I follow, hearted by me, so all three reads may show it.
+async function story(c) {
+  await db.exec(`reset role; reset request.jwt.claim.sub;
+                 delete from public.news_likes; delete from public.board_items; delete from public.town_follows;
+                 delete from public.places; delete from auth.users;`);
+  await people(db, ME);
+  const { rows: [{ id: place }] } = await db.query(
+    `insert into public.places (lat, lon, family, name, entry_id) values (45.5, -94.3, 'business', 'White Peony', 'white-peony')
+     returning id`);
+  await db.query(`insert into public.town_follows (follower_id, target_type, target_id) values ($1, 'place', $2)`, [ME, place]);
+  const { rows: [{ id }] } = await db.query(
+    `insert into public.board_items (title, blurb, category, source_name, source_url, status, place_entry_id,
+                                     created_at, published_at, posted_at, starts_at, ends_on)
+     values ('Fall arrivals', 'New sweaters are in.', $1, 'White Peony', 'https://www.instagram.com/p/x/', 'published',
+             'white-peony', $2, $3, $4, $5, $6) returning id`,
+    [c.category, c.created_at, c.published_at, c.posted_at ?? null, c.starts_at ?? null, c.ends_on ?? null]);
+  await db.query('insert into public.news_likes (user_id, item_id) values ($1, $2)', [ME, id]);
+  return id;
+}
+
+// What each read says of the story at a moment: [created_at, leaves_at] as ms, or null when it isn't there.
+async function reads(id, at) {
+  await db.exec(`set role authenticated; set request.jwt.claim.sub = '${ME}'`);
+  const one = async (sql, params) => {
+    const { rows } = await db.query(sql, params);
+    const r = rows.find((x) => x.id === id);
+    return r ? [Date.parse(r.created_at), Date.parse(r.leaves_at)] : null;
+  };
+  const out = {
+    feed: await one(`select id, created_at::text, leaves_at::text from public.get_town_feed($1::timestamptz, true)`, [at]),
+    following: await one(`select id, created_at::text, leaves_at::text from public.get_following_news($1::timestamptz)`, [at]),
+    liked: await one(`select (news->>'id')::uuid as id, news->>'created_at' as created_at, news->>'leaves_at' as leaves_at
+                      from public.get_my_likes(($1::timestamptz at time zone 'America/Chicago')::date, $1::timestamptz)
+                      where news is not null`, [at]),
+  };
+  await db.exec('reset role; reset request.jwt.claim.sub');
+  return out;
+}
+
+const minute = 60_000;
+const iso = (ms) => new Date(ms).toISOString();
+const every = (v) => ({ feed: v, following: v, liked: v });
+
+for (const c of cases) {
+  test(`a News ${c.name}: the Town feed, Following and Liked agree`, async () => {
+    const id = await story(c);
+    const up = Math.max(Date.parse(c.published_at), Date.parse(c.shows_at ?? c.published_at));
+    if (c.shows_at === null) {
+      assert.deepEqual(await reads(id, iso(up + minute)), every(null), 'no read shows it');
+      return;
+    }
+    const card = [Date.parse(c.shows_at), Date.parse(c.leaves_at)];
+    assert.deepEqual(await reads(id, iso(up - minute)), every(null), 'not before it goes up');
+    assert.deepEqual(await reads(id, iso(up + minute)), every(card), 'its time and when it leaves, in all three');
+    assert.deepEqual(await reads(id, iso(card[1] - minute)), every(card), 'still there a minute before it leaves');
+    assert.deepEqual(await reads(id, iso(card[1] + minute)), every(null), 'gone from all three at the same moment');
+  });
+}

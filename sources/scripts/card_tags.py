@@ -36,7 +36,6 @@ from db import DbError  # noqa: E402
 BATCH = 40
 AGENTS = ("card-tag.md", "new-tag.md")  # the two that agree on a new word, by their briefs
 RULE = ("game rule", "Jesse, 2026-11-24")  # and on a game's words
-NEWS_KINDS = ("business", "announcement", "campus", "school", "road")  # as the Town feed shows (supabase/town_feed.sql)
 SHOW = 5  # cards a new word is shown on
 LETTER = "A-Za-z0-9À-ÖØ-öø-ÿ"
 WORD = re.compile(rf"[{LETTER}][{LETTER} '&.-]{{0,28}}[{LETTER}]")  # as private.is_tag takes
@@ -87,7 +86,7 @@ def lay(work, now):
         else:
             things[key] = {"kind": "event", "same": [], **{k: e[k] for k in ("id", "title", "host", "place", "about", "category")}}
     return [*things.values(), *({"kind": "news", "same": [], **{k: n[k] for k in ("id", "title", "host", "about", "category")}}
-                                for n in work["news"] if n["category"] in NEWS_KINDS and write_judged.news_lasts_until(n) > now)], games
+                                for n in work["news"] if n["category"] in write_judged.NEWS_CATEGORIES and write_judged.news_times(n)[1] > now)], games
 
 
 def rule_words(games, live):

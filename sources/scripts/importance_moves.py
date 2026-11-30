@@ -105,9 +105,9 @@ def cards(db, today, now):
     since = quote((now - timedelta(days=30)).isoformat())
     news = importance.pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,"
                                 f"ends_on,importance,importance_signals&status=eq.published&importance=not.is.null"
-                                f"&category=in.({','.join(importance.NEWS_KINDS)})&published_at=gte.{since}&order=id")
+                                f"&category=in.({','.join(sorted(write_judged.NEWS_CATEGORIES))})&published_at=gte.{since}&order=id")
     for n in news:
-        if n.get("importance") and write_judged.news_lasts_until(n) > now:
+        if n.get("importance") and write_judged.news_times(n)[1] > now:
             lines.append({"kind": "news", "id": n["id"], "title": n["title"], "host": n.get("source_name") or "",
                           "about": " ".join((n.get("blurb") or "").split())[:300], "category": n["category"], "same": [],
                           "level": n["importance"]})
