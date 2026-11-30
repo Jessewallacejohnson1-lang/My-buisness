@@ -86,7 +86,7 @@ const photosOf = (e: any): unknown[] => [e.image_url, ...(e.more_photos ?? [])]
 
 // One request from the app, by the key its body carries, from a signed-in caller: the status and the JSON body to send.
 export async function handle(body: any, caller: string, admin: SupabaseClient, ask: Ask): Promise<{ status: number, body: unknown }> {
-  const json = (answer: unknown, status = 200) => ({ status, body: answer })
+  const reply = (answer: unknown, status = 200) => ({ status, body: answer })
 
   // The model's yes or no under one rule, on the facts and photo links it is shown, read here and never taken from
   // the caller; null when it gave no answer.
@@ -142,21 +142,21 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (body?.submit) {
     const id = String(body.submit)
     const { data: claimed, error } = await admin.rpc('claim_submit', { p_event: id, p_user: caller })
-    if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    if (!claimed) return json({ ok: false, reason: 'Not checked.' }, 429)
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!claimed) return reply({ ok: false, reason: 'Not checked.' }, 429)
     const { data: e } = await admin.from('club_events')
       .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos').eq('id', id).single()
-    if (!e) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!e) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     const said = await verdict(SYSTEM, postFacts(e), photosOf(e))
-    if (!said) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (said.ok) {
       const { error: up } = await admin.from('club_events').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
-      return up ? json({ ok: false, reason: 'Could not auto-check.' }, 502) : json({ ok: true, reason: '' })
+      return up ? reply({ ok: false, reason: 'Could not auto-check.' }, 502) : reply({ ok: true, reason: '' })
     }
     await admin.from('club_events').update({ status: 'rejected', review_reason: 'declined' }).eq('id', id)
     // Every photo's file goes with it, the later ones too (town-feed 46).
     await takeDown(photosOf(e))
-    return json({ ok: false, reason: said.reason })
+    return reply({ ok: false, reason: said.reason })
   }
 
   // When you meet with a new Place (start-a-group 08): set_group_meets refused it, and the app asks here with the same
@@ -165,21 +165,21 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (body?.group && body.meets) {
     const id = String(body.group)
     const place = typeof body.meets.place === 'string' ? body.meets.place.trim().replace(/\s+/g, ' ') : ''
-    if (!place || [...place].length > 120) return json({ ok: false, reason: 'Bad request.' }, 400)
+    if (!place || [...place].length > 120) return reply({ ok: false, reason: 'Bad request.' }, 400)
     const { data: claimed, error } = await admin.rpc('claim_group_meets', { p_club: id, p_user: caller })
-    if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    if (!claimed) return json({ ok: false, reason: 'Not checked.' }, 403)
-    if (claimed.limit) return json({ ok: false, reason: "You've hit today's limit." })
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!claimed) return reply({ ok: false, reason: 'Not checked.' }, 403)
+    if (claimed.limit) return reply({ ok: false, reason: "You've hit today's limit." })
     const [first, second] = await both(PLACE_RULE, PLACE_SECOND, groupFacts({ name: claimed.name, meets: place }))
-    if (!first || !second) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!first || !second) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     // The shorter of their reasons: it sits on one line under the Place.
     const held = [first, second].filter((v) => !v.ok).map((v) => v.reason).sort((x, y) => x.length - y.length)
-    if (held.length) return json({ ok: false, reason: held[0] })
+    if (held.length) return reply({ ok: false, reason: held[0] })
     const { data: schedule, error: up } = await admin.rpc('apply_group_meets', { p_club: id, p_user: caller,
       p_was: claimed.was, p_days: body.meets.days ?? null, p_weeks: body.meets.weeks ?? null,
       p_time: body.meets.time ?? null, p_where: place })
-    if (up) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    return json(schedule ? { ok: true, reason: '', schedule } : { ok: false, reason: 'That just changed. Try again.' })
+    if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    return reply(schedule ? { ok: true, reason: '', schedule } : { ok: false, reason: 'That just changed. Try again.' })
   }
 
   // A neighbour's new Group (BP app start-a-group 02): start_group made it pending, and the app asks right after
@@ -194,37 +194,37 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (body?.group) {
     const id = String(body.group)
     const { data: claimed, error } = await admin.rpc('claim_group_check', { p_club: id, p_user: caller })
-    if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!claimed) {
       const { data: edit, error: taken } = await admin.rpc('claim_group_edit', { p_club: id, p_user: caller })
-      if (taken) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-      if (!edit || edit.limit) return json({ ok: false, reason: 'Not checked.' }, 429)
+      if (taken) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+      if (!edit || edit.limit) return reply({ ok: false, reason: 'Not checked.' }, 429)
       await takeDown(Array.isArray(edit.drop) ? edit.drop : [])
-      if (!edit.name) return json({ ok: true, reason: '' })
+      if (!edit.name) return reply({ ok: true, reason: '' })
       const [first, second] = await both(GROUP_RULE, GROUP_SECOND, groupFacts(edit), [edit.photo])
       if (first?.ok && second?.ok) {
         const { data: applied, error: up } = await admin.rpc('apply_group_edit', { p_club: id, p_user: caller, p_edit: edit })
-        if (up) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-        if (applied) return json({ ok: true, reason: '' })
+        if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+        if (applied) return reply({ ok: true, reason: '' })
       }
       await takeDown([edit.photo])
-      if (first && second) return json({ ok: false, reason: (first.ok ? second : first).reason })
-      return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+      if (first && second) return reply({ ok: false, reason: (first.ok ? second : first).reason })
+      return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     }
     const { data: c } = await admin.from('clubs').select('name, kind, image_url').eq('id', id).single()
-    if (!c) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!c) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     const [first, second] = await both(GROUP_RULE, GROUP_SECOND, groupFacts(c), [c.image_url])
     if (first?.ok && second?.ok) {
       const { error: up } = await admin.from('clubs').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
-      return up ? json({ ok: false, reason: 'Could not auto-check.' }, 502) : json({ ok: true, reason: '' })
+      return up ? reply({ ok: false, reason: 'Could not auto-check.' }, 502) : reply({ ok: true, reason: '' })
     }
     if (first && second && !first.ok && !second.ok) {
       await admin.from('clubs').update({ status: 'rejected', image_url: null }).eq('id', id).eq('status', 'pending')
       await takeDown([c.image_url])
-      return json({ ok: false, reason: first.reason })
+      return reply({ ok: false, reason: first.reason })
     }
     console.log('moderate-post: group left for review', id, JSON.stringify([first, second]))
-    return json({ ok: false, reason: 'Waiting.' }, 202)
+    return reply({ ok: false, reason: 'Waiting.' }, 202)
   }
 
   // A neighbour's edit of their own live post (BP app town-feed 44): new words and Place, read with the post's own photos.
@@ -238,18 +238,18 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     const place = typeof body.place === 'string' ? body.place.trim() : ''
     const names = Array.isArray(body.names) ? body.names : null
     const { data: claimed, error } = await admin.rpc('claim_edit', { p_event: id, p_user: caller, p_words: words, p_place: place })
-    if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    if (claimed === 'limit') return json({ ok: false, reason: 'Not checked.' }, 429)
-    if (claimed !== 'claimed') return json({ ok: false, reason: 'Not checked.' }, 403)
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (claimed === 'limit') return reply({ ok: false, reason: 'Not checked.' }, 429)
+    if (claimed !== 'claimed') return reply({ ok: false, reason: 'Not checked.' }, 403)
     const { data: e } = await admin.from('club_events').select('image_url, more_photos').eq('id', id).single()
-    if (!e) return json({ ok: false, reason: 'Gone.' }, 410)
+    if (!e) return reply({ ok: false, reason: 'Gone.' }, 410)
     const said = await verdict(SYSTEM, postFacts({ kind: 'post', title: words, location: place || null }), photosOf(e))
-    if (!said) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    if (!said.ok) return json({ ok: false, reason: said.reason })
+    if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!said.ok) return reply({ ok: false, reason: said.reason })
     const { data: applied, error: up } = await admin.rpc('apply_post_edit',
       { p_event: id, p_user: caller, p_words: words, p_place: place, p_names: names })
-    if (up) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    return applied ? json({ ok: true, reason: '' }) : json({ ok: false, reason: 'Gone.' }, 410)
+    if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    return applied ? reply({ ok: true, reason: '' }) : reply({ ok: false, reason: 'Gone.' }, 410)
   }
 
   // A "Wrong info" report's notes (BP app backlog 26), read before the admin sees them. claim_notes lets each note
@@ -258,14 +258,14 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (body?.note) {
     const id = String(body.note)
     const { data: notes, error } = await admin.rpc('claim_notes', { p_event: id })
-    if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    if (!notes?.length) return json({ ok: true, reason: '' })
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!notes?.length) return reply({ ok: true, reason: '' })
     const { data: e } = await admin.from('club_events').select('title').eq('id', id).single()
     for (const n of notes) {
       const said = e ? await verdict(NOTE_RULE, `Event: ${e.title}\nNote: ${n.note}`) : null
       await admin.from('reports').update(said?.ok ? { note_ok: true } : { note: null, note_ok: null }).eq('id', n.id)
     }
-    return json({ ok: true, reason: '' })
+    return reply({ ok: true, reason: '' })
   }
 
   // A neighbour's new comment on a post (BP app backlog 38). claim_comment lets it through once, only while it's the
@@ -276,20 +276,20 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (body?.comment) {
     const id = String(body.comment)
     const { data: claimed, error } = await admin.rpc('claim_comment', { p_comment: id, p_user: caller })
-    if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    if (claimed === 'limit') return json({ ok: false, reason: 'Not checked.' }, 429)
-    if (claimed !== 'claimed') return json({ ok: false, reason: 'Not checked.' }, 409)
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (claimed === 'limit') return reply({ ok: false, reason: 'Not checked.' }, 429)
+    if (claimed !== 'claimed') return reply({ ok: false, reason: 'Not checked.' }, 409)
     const { data: c } = await admin.from('event_comments').select('body, event_id').eq('id', id).single()
     const { data: e } = c ? await admin.from('club_events').select('title').eq('id', c.event_id).single() : { data: null }
     const said = c ? await verdict(COMMENT_RULE, `Post: ${e?.title || '(just a photo)'}\nComment: ${c.body}`) : null
-    if (!said) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     const { error: up } = await admin.from('event_comments').update({ status: said.ok ? 'shown' : 'declined' })
       .eq('id', id).eq('status', 'pending')
-    if (up) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-    return json(said)
+    if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    return reply(said)
   }
 
-  if (!body?.recheck) return json({ ok: false, reason: 'Bad request.' }, 400)
+  if (!body?.recheck) return reply({ ok: false, reason: 'Bad request.' }, 400)
   // A reported neighbour posting, read again (BP app town-feed 22): a caller's own text let any
   // signed-in account spend credits without end (BP app loopholes 04). claim_recheck lets each one
   // through once, so a second report or a retry never pays again. A "breaks the rules" answer
@@ -297,15 +297,15 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   // A re-check the model never answered goes back unclaimed, so the next report tries again.
   const unclaim = () => admin.from('club_events').update({ rechecked_at: null }).eq('id', body.recheck)
   const { data: claimed, error } = await admin.rpc('claim_recheck', { p_event: body.recheck })
-  if (error) return json({ ok: false, reason: 'Could not auto-check.' }, 502)
-  if (!claimed) return json({ ok: true, reason: '' })
+  if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+  if (!claimed) return reply({ ok: true, reason: '' })
   const { data: e } = await admin.from('club_events')
     .select('id, kind, title, location, more_places, description, image_url, more_photos').eq('id', body.recheck).single()
-  if (!e) return json({ ok: true, reason: '' })
+  if (!e) return reply({ ok: true, reason: '' })
   const said = await verdict(SYSTEM, postFacts(e), photosOf(e))
-  if (!said) { await unclaim(); return json({ ok: false, reason: 'Could not auto-check.' }, 502) }
+  if (!said) { await unclaim(); return reply({ ok: false, reason: 'Could not auto-check.' }, 502) }
   if (!said.ok) {
     await admin.from('club_events').update({ status: 'rejected', review_reason: 'reported' }).eq('id', body.recheck)
   }
-  return json(said)
+  return reply(said)
 }

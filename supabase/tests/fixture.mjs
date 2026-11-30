@@ -36,7 +36,7 @@ export async function globalSetup() {
 }
 
 export function globalTeardown() {
-  rmSync(process.env.BP_DB_COPY, { recursive: true, force: true });
+  if (process.env.BP_DB_COPY) rmSync(process.env.BP_DB_COPY, { recursive: true, force: true });
 }
 
 async function build() {

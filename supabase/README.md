@@ -24,7 +24,9 @@ waitlist website.
   story adds only its rows, and they meet the real required fields, foreign keys and read rules
   (`status` defaults to pending; `people()` adds whoever a row names). Don't copy a table, rule or
   function into a story: a copy keeps passing after the real one changes. Only something the
-  platform provides gets a stand-in, and it goes in `fixture.mjs`.
+  platform provides gets a stand-in, and it goes in `fixture.mjs`. A function's story
+  (`weather`, `live-scores`, `moderate-post`) fakes the database calls the function makes, inline: it
+  tests the function, not the database.
   The migrations load on empty tables, so a migration's one-time change to rows already live has
   no story: read a count on the live database before and after applying it.
 
