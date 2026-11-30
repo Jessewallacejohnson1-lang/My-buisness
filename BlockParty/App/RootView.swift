@@ -270,6 +270,9 @@ struct MainTabsView: View {
             session.resume(left)
             if let tab = Tab(rawValue: left.tab) { _tabs = State(initialValue: TabSelection(tab)) }
         }
+        // DEBUG `-profile-settings`: Settings on the stack from the first frame, as a page put back is (`ProfileView`
+        // holds its page).
+        if ProfileView.debugSettings() { session.opener.push(SettingsRoute()) }
     }
 
     /// DEBUG-only: `-open-tab town|daily|friends|search|you` launch argument selects

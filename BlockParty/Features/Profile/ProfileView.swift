@@ -34,8 +34,6 @@ struct ProfileView: View {
 
     @State private var revealed = false
     @State private var editing = ProfileView.debugEdit()
-    /// `-profile-settings` has opened Settings once.
-    @State private var debugSettingsOpened = false
     @State private var showAbout = false
     @State private var showModeration = ProfileView.debugModeration()
     @State private var confirmSignOut = false
@@ -56,7 +54,7 @@ struct ProfileView: View {
         LaunchFlags.has(.profileModeration)
     }
     /// DEBUG-only: `-profile-settings` (and `-profile-bottom`, scrolled to Log out) opens Settings.
-    private static func debugSettings() -> Bool {
+    static func debugSettings() -> Bool {
         LaunchFlags.has(.profileSettings) || LaunchFlags.has(.profileBottom)
     }
 
@@ -97,11 +95,6 @@ struct ProfileView: View {
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
         // page is made here.
         .navigationDestination(for: SettingsRoute.self) { _ in settingsPage.timesOpen("settings") }
-        .onAppear {
-            guard ProfileView.debugSettings(), !debugSettingsOpened else { return }
-            debugSettingsOpened = true
-            opener.push(SettingsRoute())
-        }
         #if DEBUG
         .onChange(of: OpenCycle.shared.settings) { _, on in if on { opener.push(SettingsRoute()) } else { closeSettings() } }
         #endif
