@@ -190,7 +190,7 @@ EXISTING (--existing): the events already in the list, from yesterday on (cancel
 
 import argparse, json, re, secrets, sys
 from collections import Counter
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from itertools import groupby
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
@@ -208,6 +208,7 @@ LEAD = {"everyday": 14, "notable": 28, "big": 56}
 AREAS = {"town", "campus", "game", "announced", "outside"}
 # The registry's trust words (ADR-001); "secondhand" is the spec's word for squishy.
 TRUST = {"official": "official", "secondhand": "squishy", "squishy": "squishy"}
+# The kinds of News the reads show (private.news_cards); news_cases.json holds the two to the same list.
 NEWS_CATEGORIES = {"announcement", "road", "school", "campus", "business"}
 STOP = set("a an and at by for from in of on the to with".split())
 # Words that tell two games at one place apart; both titles must carry the same ones.
@@ -1106,19 +1107,27 @@ def news_end(it, today):
     return None
 
 
+def news_times(row):
+    """(the time a News shows, when it leaves), as the database's News card works them out (private.news_cards; the
+    Town feed, Following and Liked read it). supabase/tests/news_cases.json holds the two to the same answers."""
+    up = local(row.get("published_at") or row["created_at"])  # a closing that waits counts from when it goes up
+    # Else from when the place posted it (town-feed 70).
+    shows = min(up, local(row["posted_at"])) if row.get("posted_at") and up <= local(row["created_at"]) + timedelta(hours=1) else up
+    # Its last day, else the day it is about when that isn't before the day it went up.
+    last = date.fromisoformat(row["ends_on"][:10]) if row.get("ends_on") else None
+    if not last and row.get("starts_at"):
+        day = local(row["starts_at"]).date()
+        last = day if day >= up.date() else None
+    # Days of 24 hours, as the database adds them, across a clock change too.
+    after = lambda days: (shows.astimezone(timezone.utc) + timedelta(days)).astimezone(LOCAL)
+    return shows, min(after(NEWS_MOST), datetime.combine(last + timedelta(1), time(), LOCAL)) if last else after(NEWS_DAYS)
+
+
 def news_lasts_until(old):
     """How long a News in the app makes a new one its repeat: while the Town feed can still show it, and at least its
     week. "Winter gymnastics registration opens Nov 16" went up three times from Oct 24, a week apart (2026-11-06)."""
-    made = local(old.get("published_at") or old["created_at"])  # a closing that waits counts from when it goes up
-    # Else from when the place posted it, as the Town feed counts (town-feed 70).
-    if old.get("posted_at") and made <= local(old["created_at"]) + timedelta(hours=1):
-        made = min(made, local(old["posted_at"]))
-    last = date.fromisoformat(old["ends_on"][:10]) if old.get("ends_on") else None
-    if not last and old.get("starts_at"):
-        day = local(old["starts_at"]).date()
-        last = day if day >= made.date() else None
-    week = made + timedelta(NEWS_DAYS)
-    return max(week, min(made + timedelta(NEWS_MOST), datetime.combine(last + timedelta(1), time(), LOCAL))) if last else week
+    shows, leaves = news_times(old)
+    return max(shows + timedelta(NEWS_DAYS), leaves)
 
 
 def news_of(it, interests, notes, today, titles=None):
@@ -3968,7 +3977,20 @@ def t_repeat_questions_saved_and_answered():
 
 
 
-TESTS = [t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
+def t_news_cases_are_the_databases():
+    """When a News shows and leaves, and which kinds show, as the database's News card says: the shared cases in
+    supabase/tests/news_cases.json, which news_card.test.mjs runs through the Town feed, Following and Liked."""
+    cases = json.loads((Path(__file__).resolve().parents[2] / "supabase/tests/news_cases.json").read_text())["cases"]
+    for c in cases:
+        assert (c["category"] in NEWS_CATEGORIES) == (c["shows_at"] is not None), c["name"]
+        if c["shows_at"]:
+            shows, leaves = local(c["shows_at"]), local(c["leaves_at"])
+            assert news_times(c) == (shows, leaves), (c["name"], news_times(c))
+            assert news_lasts_until(c) == max(shows + timedelta(NEWS_DAYS), leaves), c["name"]
+    assert {c["category"] for c in cases if c["shows_at"]} == NEWS_CATEGORIES, "each kind the reads show has a case"
+
+
+TESTS = [t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
