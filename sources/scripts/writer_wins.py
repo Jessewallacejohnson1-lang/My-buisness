@@ -13,10 +13,12 @@ and listed_for_writer hands them over as `judge_was`. A re-read that still says 
 source that changed that fact since wins again.
 
   python3 sources/scripts/writer_wins.py --selftest
+  python3 sources/scripts/writer_wins.py fields     FIELDS, an Event's limits, as JSON
 """
 
-import re, sys
+import json, re, sys
 from datetime import datetime
+from pathlib import Path
 
 TABLE = {
     "title": "The source's re-read, but a long one (over TITLE_MAX) keeps a short one already listed: the morning or "
@@ -41,7 +43,57 @@ TABLE = {
     "category": "The first one stands; the tag helper fills an empty one.",
 }
 
-TITLE_MAX = 40  # a card's two lines; write_judged reads it from here
+# An Event's facts, each once (codebase-health-3 12): its shape, its limit and the briefs that write it. The writer
+# (write_judged), the describe and tag steps (morning), the audience step and the readers' title tidy (read_events) read
+# their limits here; t_briefs_name_their_limits holds each brief to them, and supabase/tests/event_fields.test.mjs the
+# database's constraints. A new field, or a new limit: one edit here, then the briefs and the constraint it names.
+SKILL = "title-and-place/SKILL.md"  # in .claude/skills; the rest are in sources/models
+FIELDS = {
+    # A card's two lines, and the Town's Event of the day poster in two.
+    "title": {"shape": "text", "max": 40, "briefs": ("judge.md", "morning.md", "feed-judge.md", SKILL)},
+    # What the morning's model shortens a News title to; whether one fits is write_judged.headline_fits.
+    "news title": {"shape": "text", "max": 30, "briefs": ("judge.md", "morning.md", "feed-judge.md", SKILL)},
+    "news line": {"shape": "text", "max": 75, "briefs": ("judge.md", "feed-judge.md")},  # a News card's second line
+    "description": {"shape": "text", "max": 1000, "briefs": ("judge.md", "describe.md", "feed-judge.md")},  # the About
+    # The Event page's price line wraps (watch-every-place 53, Jesse: "prices up to 100 letters").
+    "price": {"shape": "text", "max": 100, "briefs": ("judge.md", "describe.md", "feed-judge.md")},
+    # What it is, beside its name: one to three words (club_events_what_short).
+    "what": {"shape": "words", "max": 24, "most_words": 3, "briefs": ("tag.md",)},
+    # Who it's for, by age or word (club_events_ages_shape): write_judged.ages_of makes the shapes, audience.py the words.
+    "ages": {"shape": "one of", "words": ("Older adults", "Families", "Kids", "Teens", "Adults"),
+             "shapes": ("21+", "Ages 6–14", "Ages 12 and under"), "briefs": ("audience.md",)},
+    "for_gender": {"shape": "one of", "words": ("female", "male"), "briefs": ()},  # club_events_for_gender
+}
+TITLE_MAX = FIELDS["title"]["max"]
+MODELS = Path(__file__).resolve().parent.parent / "models"
+LIMIT = re.compile(r"\b(\d[\d,]*) characters (?:at most|or fewer)|\bat most (\d[\d,]*) characters", re.I)
+
+
+def brief_path(name):
+    return MODELS.parent.parent / ".claude" / "skills" / name if "/" in name else MODELS / name
+
+
+def brief_faults(texts=None):
+    """What a brief says against FIELDS: a limit it names that no field it writes has, a field's limit it doesn't name,
+    a word it doesn't give. `texts`: {brief: text} in place of the files."""
+    texts = texts or {}
+    briefs = sorted({b for f in FIELDS.values() for b in f["briefs"]} | set(texts))
+    out = []
+    for b in briefs:
+        text = texts.get(b) or brief_path(b).read_text()
+        fields = {k: f for k, f in FIELDS.items() if b in f["briefs"]}
+        named = {int((m[1] or m[2]).replace(",", "")) for m in LIMIT.finditer(text)}
+        limits = {f["max"] for f in fields.values() if f["shape"] != "one of"}
+        out += [f"{b}: names {n} characters, no field it writes has that limit" for n in sorted(named - limits)]
+        out += [f"{b}: {k}'s {f['max']:,} characters are not named" for k, f in fields.items()
+                if f["shape"] != "one of" and f["max"] not in named]
+        out += [f"{b}: {k}'s word {w!r} is not named" for k, f in fields.items() if f["shape"] == "one of"
+                for w in f["words"] if f"`{w}`" not in text]
+    return out
+
+
+
+
 TIMED = re.compile(r"\d\s*(a\.?m\b|p\.?m\b)|\bnoon\b", re.I)  # an About that gives a time (watch-every-place 50)
 SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)  # a social post's link; write_judged reads it from here
 # The mark each Event the plan sends carries: public.apply_judged refuses an Event without it, so a morning script from
@@ -373,8 +425,45 @@ def t_the_dry_run_says_each_change():
     assert "'Trivia':" not in said.split("[judged] the SQL")[1], "nothing sent, nothing said"
 
 
-TESTS = [t_two_mornings, t_review_fixes, t_the_dry_run_says_each_change, t_a_judge_fix_stays_fixed, t_rules_moved_from_the_database,
-         t_another_schools_copy_writes_the_listed_row, t_helpers_write_through_the_table]
+def t_each_limit_is_one_number():
+    """The writer, the describe step, the tag and audience steps and the readers hold an Event's facts to FIELDS
+    (codebase-health-3 12): a price of 100 letters comes through whole, one of 101 is cut; a 24-letter "what" stays."""
+    import write_judged as wj, morning, audience, read_events
+    assert set(FIELDS) == {"title", "news title", "news line", "description", "price", "what", "ages", "for_gender"}
+    assert (FIELDS["title"]["max"], FIELDS["news title"]["max"], FIELDS["news line"]["max"], FIELDS["description"]["max"],
+            FIELDS["price"]["max"], FIELDS["what"]["max"]) == (40, 30, 75, 1000, 100, 24), "no limit's value changes"
+    price = "Free for Outdoor U members and CSB+SJU students; $10 per person or $20 per family for nonmembers, " + "abc"
+    row = lambda **kw: _plan([_read(**kw)], [])["events"][0]["row"]
+    assert len(price[:100]) == 100 and row(price=price[:100])["price"] == price[:100], "100 letters come whole"
+    assert row(price=price + "d")["price"].endswith("…"), "101 letters are cut"
+    assert row(blurb="Bingo night. " * 90)["description"] == ("Bingo night. " * 77).strip(), "the About stops at 1,000"
+    assert morning.what_words("A" * 24) and morning.what_words("A" * 25) is None
+    assert audience.WORDS == FIELDS["ages"]["words"] and wj.gender_of("women") in FIELDS["for_gender"]["words"]
+    assert all(wj.ages_of(w) in FIELDS["ages"]["shapes"] for w in ("adults 21+ only", "ages 6 to 14", "ages 12 and under"))
+    assert len(read_events.game_title(["Litchfield-Dassel-Cokato MS", "Sauk Rapids-Rice MS"], "Girls Basketball",
+                                      level="8th grade")) <= FIELDS["title"]["max"]
+    assert read_events.news_line("Short one. Then " + "x" * 70) == "Short one."
+    for script in ("write_judged", "morning", "read_events", "audience"):
+        text = (Path(__file__).parent / f"{script}.py").read_text()
+        own = re.findall(r"^\w*(?:TITLE|PRICE|ABOUT|WHAT)\w*_MAX = \d+|clip\([\w.\"'()]+, \d+\)|limit=\d+\)", text, re.M)
+        assert not own, f"{script}.py keeps its own number: {own}"
+
+
+def t_briefs_name_their_limits():
+    """Each brief that writes a field names its limit, and no other (codebase-health-3 12): a number that drifts from
+    FIELDS fails, and so does a brief that names none."""
+    assert brief_faults() == [], brief_faults()
+    judge = (MODELS / "judge.md").read_text()
+    drifted = {"judge.md": judge.replace("100 characters at most", "60 characters at most")}
+    assert brief_faults(drifted) == ["judge.md: names 60 characters, no field it writes has that limit",
+                                     "judge.md: price's 100 characters are not named"], brief_faults(drifted)
+    assert brief_faults({"audience.md": "Give each Event `Kids` or `Teens`."})[:1] == \
+        ["audience.md: ages's word 'Older adults' is not named"]
+
+
+TESTS = [t_two_mornings, t_review_fixes, t_the_dry_run_says_each_change, t_a_judge_fix_stays_fixed,
+         t_rules_moved_from_the_database, t_another_schools_copy_writes_the_listed_row, t_helpers_write_through_the_table,
+         t_each_limit_is_one_number, t_briefs_name_their_limits]
 
 
 def selftest():
@@ -392,4 +481,6 @@ def selftest():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
+    if sys.argv[1:] == ["fields"]:  # the table, for the database's story
+        sys.exit(print(json.dumps(FIELDS, ensure_ascii=False)))
     sys.exit(__doc__)

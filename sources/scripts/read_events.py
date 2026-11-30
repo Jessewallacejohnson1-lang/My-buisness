@@ -86,6 +86,7 @@ from registry import find_root, load
 from run import fetch, read_page, to_text, deadline, late, part_state, resume_part
 from morning_run import Part
 from towns import TOWNS
+import writer_wins
 from where import IN_PERSON_NOT, NEAR_TOWNS, town_of, venue_of
 
 DAYS_AHEAD = 90
@@ -154,8 +155,8 @@ def plain(markup):
 SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\b[A-Z]\.)(?<!\b(?:St|Mr|Dr|Ms|Mt)\.)(?<![ap]\.m\.)\s+(?=[A-Z\"“])")
 
 
-def news_line(text, limit=75):
-    """A News second line from a reader the judge never sees, held to judge.md's 75 characters (BP app
+def news_line(text, limit=writer_wins.FIELDS["news line"]["max"]):
+    """A News second line from a reader the judge never sees, held to judge.md's limit (writer_wins.FIELDS) (BP app
     inside-cards 12): the whole sentences that fit, else none. Never cut mid-sentence."""
     line = ""
     for sentence in SENTENCE_END.split(text or ""):
@@ -182,7 +183,7 @@ def ahead(day, today):
 
 # A game's title and About (BP app smooth-mornings 06) ------------------------------------
 
-TITLE_MAX = 40  # characters: past it the Town's Event of the day poster takes three lines (write_judged's)
+TITLE_MAX = writer_wins.FIELDS["title"]["max"]  # past it the Town's Event of the day poster takes three lines
 # A school's kind after its name, which the level already says: "Willmar MS", "North Junior High".
 SCHOOL_KIND = re.compile(r"\s+(?:MS|Middle School|Junior High|Jr\.? High|High School|School)$")
 LEVEL_SHORT = {"Middle school": "MS"}  # "C-squad" stays whole: the merge rule tells it from varsity by it

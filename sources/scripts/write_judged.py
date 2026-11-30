@@ -205,7 +205,7 @@ import registry
 from where import TOWN_KEYS, Where, longest_inside, online, place_key, town_key
 import where as places_at
 import writer_wins
-from writer_wins import SOCIAL_LINK, TITLE_MAX
+from writer_wins import SOCIAL_LINK
 
 LEAD = {"everyday": 14, "notable": 28, "big": 56}
 AREAS = {"town", "campus", "game", "announced", "outside"}
@@ -479,6 +479,7 @@ BOTH = re.compile(r"\bCSB\s*(?:/|\+|&|\band\b)\s*SJU\b", re.I)
 STREET = re.compile(r"^\d|\b(avenue|ave|street|st|road|rd|drive|dr|lane|ln|plaza|boulevard|blvd|way|highway|hwy|"
                     r"court|ct|parkway|pkwy)\.?(\s+(north|south|east|west|[nsew]|[ns][ew]|(north|south)(east|west)))?$", re.I)
 WEEKDAYS = r"(mon|tues|wednes|thurs|fri|satur|sun)days?"
+TITLE_MAX = writer_wins.FIELDS["title"]["max"]
 # A weekday in a title that isn't the Event's own day, with any time of day after it; a day's own name ("Black
 # Friday", "Shop Small Saturday") isn't one.
 OTHER_DAY = re.compile(r"(?<!Black )(?<!Pink )(?<!Cyber )(?<!Small )(?<!Good )(?<!Ash )(?<!Palm )(?<!Easter )"
@@ -497,8 +498,10 @@ HEADLINE_WIDTHS = dict(zip(
      14.31, 17.14, 23.66, 16.8, 16.8, 14.63, 5.28, 5.28, 5.28, 8.92, 10.57, 6.33, 13.24, 14.38, 13.89, 14.38, 13.74, 9.96,
      14.55, 13.24, 4.71, 6.69, 13.57, 4.88, 21.43, 13.41, 14.42, 14.74, 14.59, 11.76, 13.09, 10.09, 13.76, 15.41, 21.57,
      15.09, 15.26, 13.41, 6.35, 4.94, 6.35, 11.1, 10.57, 19, 4.88, 10.22, 10.22)))
-NEWS_TITLE_MAX = 30  # what the morning job's model shortens a News title to: every one since July at 30 or fewer fits
-PRICE_MAX = 100  # a price shows whole on the Event page, on as many lines as it needs (watch-every-place 53)
+# An Event's limits are writer_wins.FIELDS's (codebase-health-3 12).
+NEWS_TITLE_MAX = writer_wins.FIELDS["news title"]["max"]  # every News title since July at 30 or fewer fits
+PRICE_MAX = writer_wins.FIELDS["price"]["max"]  # a price shows whole on the Event page, on as many lines as it needs
+ABOUT_MAX = writer_wins.FIELDS["description"]["max"]
 
 
 def caps(text):
@@ -1011,7 +1014,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     row = {"status": None, "title": title, "event_date": day.isoformat(),
            "start_time": at and clock(at), "end_at": end and end.isoformat(), "all_day": at is None,
            "location": "Online" if is_online else place_line(place, it.get("town") or home, home),
-           "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
+           "description": clip(it.get("blurb"), ABOUT_MAX) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
            "ages": ages_of(it.get("ages")),
            "gender": gender_of(it.get("gender")),
            "source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
