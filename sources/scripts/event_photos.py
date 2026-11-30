@@ -46,7 +46,7 @@ News laid out as looked at (board_items.photo_checked_at). The helper sees a New
 the pick at position 0 (whole when it is a flyer, so its card drops the headline) and the post's other pictures after it
 in the post's order, up to NEWS_PICTURES, for the News page's swipe (BP app town-feed 77).
 
-An Event is looked at again when its host gives it a new cover (apply_judged empties photo_checked_at when its Facebook
+An Event is looked at again when its host gives it a new cover (writer_wins empties photo_checked_at when its Facebook
 event's cover changes) or a post about it is first seen since its last look (BP app watch-every-place 24; Jesse,
 2026-11-14: "new images we can use"): the picture it shows now is laid out first as `now showing`, and a better pick
 retires it (public.retire_own_event_photos, this step's own picks only). An Event whose photo a person kept isn't.
@@ -115,7 +115,7 @@ def todo(db, now):
 
 def todo_again(db, now, skip=()):
     """Upcoming Events to look at again (BP app watch-every-place 24; Jesse, 2026-11-14: "new images we can use"): a
-    host's new cover on its Facebook event (apply_judged empties photo_checked_at when source_words' cover changes), or
+    host's new cover on its Facebook event (writer_wins empties photo_checked_at when source_words' cover changes), or
     a post or Facebook event about it first seen since it was looked at, laid out with that post's pictures or that
     event's cover (BP app event-photos 20). The Event's own listing seen again is not new. Not `skip` (this step's new
     Events) or a sport."""

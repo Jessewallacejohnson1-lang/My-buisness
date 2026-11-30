@@ -6,8 +6,9 @@ and the spec's Area rule, which amends ADR-019 and ADR-021's in-town rule).
 
 The part of the morning job that needs no model: saved pages in, Events and News out, and
 this is everything after the judge. Dry-run by default (ADR-009): prints what each item
-becomes. How the writes land lives in the database, in public.apply_judged (the newest
-supabase/migrations/*.sql that makes it): `--apply` calls it with this morning's writes over the
+becomes. Which writer wins on each fact of a listed Event is writer_wins.py's precedence table, applied here; the
+plan sends a new Event whole and a listed one as its key and the columns that change, and public.apply_judged (the
+newest supabase/migrations/*.sql that makes it) writes them as given: `--apply` calls it with this morning's writes over the
 routine's key (SUPABASE_URL and a key in the environment: db.py), `--sql FILE`
 writes the same call as SQL to run by hand. Besides its counts, it answers which items it added
 (`added`: their places in the Events and News sent; every other Event was merged into one already
@@ -158,7 +159,7 @@ THE RULES
     rather than adding a second (BP app watch-every-place 24); one event page listing several dates keeps a
     "page:" id per date. Its About: the newest when the host's own words changed (source_words; Jesse, 2026-11-14:
     "whichever is the newest"), else a longer one fills a thin one, never one the describe step or the cleaning
-    wrote (apply_judged); a new cover gets the photo picker's look again (event_photos.py). Status only ever goes
+    wrote (writer_wins); a new cover gets the photo picker's look again (event_photos.py). Status only ever goes
     pending -> approved on a found event the writer left pending; an admin's approve or
     decline stands, except a decline for a misread (any review_reason but not_event): when
     the source changes its title, date, time or place, it goes back to pending for another
@@ -203,6 +204,7 @@ from towns import TOWNS, DEFAULT, lookup
 import registry
 from where import ONLINE, TOWN_KEYS, Where, is_online, longest_inside, place_key, town_key
 import where as places_at
+import writer_wins
 
 LEAD = {"everyday": 14, "notable": 28, "big": 56}
 AREAS = {"town", "campus", "game", "announced", "outside"}
@@ -1584,7 +1586,9 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     `teams`: known_teams(); without it a game's names become ids, which apply() refuses."""
     home = town["label"]
     out = {"events": [], "news": [], "outcomes": [None] * len(items), "notes": [], "cancelled": [], "restored": [],
-           "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": []}
+           "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": [],
+           # writer_wins needs each listed Event's About and stamps: a listed_for_writer from before it has none.
+           "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
     taken_out = [r for r in history or () if not r.get("event_date") and r.get("status") != "published"]
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
@@ -1760,17 +1764,6 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             out["notes"].append(f"kept at {old['location']!r}: {old['title']!r} on {str(old['event_date'])[:10]} now reads as "
                                 f"at {old['source_name']}'s own place")
             primary[1]["row"].update(location=old["location"], place_entry_id=g["facts"]["entry"])
-        if old and primary and len(primary[1]["row"]["title"]) > TITLE_MAX >= len(old.get("title") or ""):
-            # A title the morning job or Jesse shortened stays when its source sends the long one
-            # again (title-and-place: 40 at most). ponytail: a source that renames an event to
-            # another long title keeps the old short one; compare words if renames show up.
-            primary[1]["row"]["title"] = old["title"]
-        if (old and primary and old["status"] == "rejected" and old.get("review_reason") not in (None, "not_event")
-                and any(primary[1]["row"].get(k) != old.get(k)
-                        for k in ("title", "event_date", "start_time", "all_day", "location")
-                        # A read with no place keeps the stored one (apply_judged), so it changes nothing (school-search 09).
-                        if k != "location" or primary[1]["row"]["location"])):
-            g["status"] = "pending"  # a misread its source changed gets another look, as in read_events
         if primary:
             row = dict(primary[1]["row"], status="approved")
             # Everyone's when any mention this morning is (a school's own page and Bound's followers-only copy).
@@ -1779,20 +1772,19 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             named = next((ev["row"] for _, ev in g["items"] if ev["row"]["activity_team"]), row)
             row["activity_team"], row["activity_name"] = named["activity_team"], named["activity_name"]
             if old:
-                row["source_uid"] = old["source_uid"]
-                # A host's social post re-reading an Event listed from its own web page keeps that page and its
-                # price: the Sisters' Facebook copy of Advent Sacred Pause took its page's link, and signups.py, with no
-                # own page left to read, opened six full retreats again (BP app data-audit 01, EV-01).
-                if SOCIAL_LINK.search(row["source_url"]) and old.get("source_url") and not SOCIAL_LINK.search(old["source_url"]):
-                    row["source_url"] = old["source_url"]
-                    row["price"] = old.get("price") or row["price"]
+                # The listed row, by its own key: another school's copy under the same Bound id once made a second row.
+                row["source_name"], row["source_uid"] = old["source_name"], old["source_uid"]
                 if filled:
-                    row["source_name"], row["title"] = old["source_name"], old["title"]
+                    row["title"] = old["title"]
                     # A post that gives a listed game its time leaves it a game (watch-every-place 56).
                     row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
-                if old.get("shows_from") and str(old["event_date"])[:10] == row["event_date"]:
-                    row["shows_from"] = str(old["shows_from"])[:10]
-                row["category"] = old.get("category") or row["category"]
+                # Which writer wins on each fact: writer_wins.TABLE (codebase-health-3 04). apply_judged writes the change.
+                decided = writer_wins.decide(old, "source", dict(row, status=g["status"]))
+                row.update(decided)
+                if (old["status"] == "rejected" and old.get("review_reason") not in (None, "not_event")
+                        and any(row.get(k) != old.get(k) for k in ("title", "event_date", "start_time", "all_day", "location"))):
+                    g["status"] = row["status"] = decided["status"] = "pending"  # a misread its source changed gets another look
+                g["change"] = writer_wins.changed(old, decided)
             if not old and timed and row["all_day"] and not row["end_at"]:
                 row.update({k: timed["row"][k] for k in ("start_time", "all_day", "end_at")})
             g["row"] = row
@@ -1851,8 +1843,13 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
 
 
 def payloads(result):
-    """This morning's writes, as public.apply_judged takes them."""
-    events = [g["row"] for g in result["events"] if g["row"]]
+    """This morning's writes, as public.apply_judged takes them: a new Event whole, a listed one as its key and the
+    columns that change (writer_wins), which the database writes as given; one with nothing to change isn't sent."""
+    events = [g["row"] if not g["old"] else
+              {"source_name": g["row"]["source_name"], "source_uid": g["row"]["source_uid"], **g["change"],
+               # The teams' names, for a game read with new teams (apply_judged makes their rows).
+               **({k: g["row"][k] for k in ("team_names", "team_shorts")} if "team_ids" in g["change"] else {})}
+              for g in result["events"] if g["row"] and (not g["old"] or g.get("change"))]
     mentions = [dict({k: v for k, v in m.items() if k != "new"},
                      **({"event_id": g["id"]} if g["id"] else
                         {"event_source_name": g["row"]["source_name"], "event_source_uid": g["row"]["source_uid"]}))
@@ -1879,7 +1876,7 @@ def to_sql(result, today):
     return (f"-- write_judged.py, {today}: {len(p['p_events'])} events, {len(p['p_mentions'])} mentions, "
             f"{len(p['p_upgrades'])} published by a new mention, {len(p['p_news'])} news, "
             f"{len(p['p_cancelled'])} cancelled, {len(p['p_restored'])} back on.\n"
-            "-- Run only after Jesse's yes. The rules live in public.apply_judged.\n"
+            "-- Run only after Jesse's yes. The plan decided every value (writer_wins); public.apply_judged writes them.\n"
             f"select public.apply_judged(\n  {args});\n")
 
 
@@ -1887,6 +1884,8 @@ def apply(result, db=None):
     """The live write, over the service role key: one call, all or nothing."""
     if not result.get("teams_checked"):
         sys.exit("[judged] refused: the plan didn't look its games' teams up (plan(..., teams=known_teams()))")
+    if not result.get("listed_whole", True):
+        sys.exit("[judged] refused: listed_for_writer gave no About or stamps (from before codebase-health-3 04's migration)")
     return (db or Supabase()).rest("POST", "rpc/apply_judged", payloads(result))
 
 
@@ -2206,7 +2205,8 @@ def listed(**kw):
     base = {"id": "11111111-1111-1111-1111-111111111111", "status": "approved", "title": "Banff Mountain Film Festival",
             "event_date": "2026-12-04", "start_time": "7 PM", "all_day": False, "location": "Saint John's University",
             "source_name": "CSB SJU Outdoor U", "source_uid": "board:f2c7", "shows_from": "2026-11-06",
-            "review_reason": None, "found": True}
+            "review_reason": None, "found": True, "description": None, "about_written_at": None, "source_words": None,
+            "judge_was": {}}
     base.update(kw)
     return base
 
@@ -2603,7 +2603,10 @@ def t_reread_updates():
     assert g["row"]["start_time"] == "4:30 PM" and "same source" in r2["outcomes"][0][1], (g["row"], r2["outcomes"])
     # The same page read twice the same morning, no uid: one event.
     assert len(run([item(), item()])["events"]) == 1
-    assert "on conflict on constraint club_events_source_uid_key do update" in writes().read_text()
+    # The plan sends the listed Event's key and what changes; the database writes that as given (codebase-health-3 04).
+    sent, = payloads(r)["p_events"]
+    assert (sent["source_uid"], sent["event_date"], sent["shows_from"]) == ("2336", "2026-12-14", "2026-11-30") \
+        and not {"title", "start_time", "location", "status"} & set(sent), sent
 
 
 def t_the_clock_is_kept():
@@ -2734,9 +2737,8 @@ def t_misread_comes_back():
     assert no_place["events"][0]["status"] == "rejected", "a read with no place changes nothing"
     elsewhere = run([item()], [listed(status="rejected", review_reason="other", **held)])
     assert elsewhere["events"][0]["status"] == "pending", "another place is a change"
-    sql = writes().read_text()
-    assert "review_reason is distinct from 'not_event'" in sql and "then 'pending'" in sql, "the database does the same"
-    assert "coalesce(nullif(excluded.location, ''), club_events.location))" in sql, "the database keeps a stored place too"
+    assert payloads(moved)["p_events"][0]["status"] == "pending", "the plan sends it; the database holds no copy of the rule"
+    assert "location" not in payloads(no_place)["p_events"][0], "and keeps the stored place"
 
 
 def t_cancelled():
@@ -2768,7 +2770,7 @@ def t_cancelled():
     r = run([seen, line], [merged])
     assert r["events"][0]["id"] == merged["id"] and r["restored"] == [merged], "a cancelled one still merges"
     db = " ".join(writes().read_text().split())
-    assert "cancelled_at = null, shows_from" in db, "a re-read by its own source restores it"
+    assert payloads(r)["p_restored"] == [merged["id"]], "a re-read restores it through the restored list"
     assert "set cancelled_at = now() " in db and "set cancelled_at = null " in db, "only the mark changes"
     assert "'Cancelled: ' ||" not in db, "the title stays as written: the app shows the tag (ticket 12)"
     assert not re.search(r"\bdelete\s+from\b", db, re.I), "never deleted"
@@ -2781,9 +2783,7 @@ def t_admin_status_kept():
             "title", "event_date", "start_time", "all_day", "location", "source_name", "source_uid")})
         r = run([item()], [old])
         assert r["events"][0]["status"] == st, (st, r["events"][0]["status"])
-    sql = writes().read_text().split("-- 1. New found events")[1]
-    assert "when club_events.status = 'pending' and club_events.review_reason is null" in sql
-    assert "status = 'approved'" not in sql.split("on conflict")[0], "insert never forces approved over a row"
+        assert "status" not in (payloads(r)["p_events"] or [{}])[0], "the plan never sends approved over an admin's call"
 
 
 def t_show_from_by_size():
@@ -3225,7 +3225,6 @@ def t_game():
         assert game(meet) == (None, None, None, None), meet
     assert team_id("UW-River Falls") == "uw-river-falls" and team_id("St. Cloud State") == "st-cloud-state"
     sql = writes().read_text()
-    assert "sport = excluded.sport, team_ids = excluded.team_ids" in sql, "a game read wrong once clears"
     assert "insert into public.teams (id, name, short_name)" in sql, "a new opponent gets its row"
 
 
@@ -3249,8 +3248,10 @@ def t_followers_only():
     assert [(g["row"]["followers_only"], g["row"]["activity_name"]) for g in both["events"]] == [(False, "Choir")], \
         "everyone's, and still the choir's whichever page's row it is"
     assert run([item(followers_only="yes")])["outcomes"][0] == ("skipped", "invalid: followers_only must be true or false")
-    sql = writes().read_text()
-    assert "followers_only = club_events.followers_only and excluded.followers_only" in sql, "once public, stays public"
+    public = run([dict(jv, source_uid="bound:a11")], [listed(title=jv["title"], event_date="2026-10-23", start_time="7 PM",
+                 location="Apollo High School, St. Cloud", source_name="Apollo High School", source_uid="bound:a11",
+                 followers_only=False)])
+    assert "followers_only" not in payloads(public)["p_events"][0], "once public, stays public: the plan sends no change"
 
 
 def t_teams_from_their_names():
