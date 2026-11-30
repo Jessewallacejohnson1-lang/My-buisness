@@ -1607,6 +1607,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
     schedules, catalogs, called_off = [], [], set()
+    read_uids = {str(it.get("source_uid")) for it in items if isinstance(it, dict) and it.get("source_uid")}
     # A host's Facebook event this read gives one start (the same event read twice is still one): known by its number.
     # One page with a matinee and an evening show, or several dates, keeps an id per start.
     starts = {}
@@ -1846,8 +1847,11 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                 out["restored"].append(old)
             continue
         day, uid = str(old["event_date"])[:10], str(old.get("source_uid") or "")
+        # A shared Bound id is read under one school a morning (read_events.one_each): another school's copy of it is
+        # still listed, not called off (BP app data-audit 05, the Dec 4 Defender meets).
         if not old.get("cancelled_at") and old.get("status") != "rejected" and (any(
                 uid.startswith(s.get("uid_prefix") or "\0") and old["source_name"] in (s.get("sources") or ())
+                and uid not in read_uids
                 and str(s.get("from")) <= day <= str(s.get("through")) for s in schedules)
                 or any((m["source_name"], facebook_event(m.get("source_url"))) in called_off
                        for m in g["mentions"] if m["source_name"] == old["source_name"])):
@@ -2776,6 +2780,13 @@ def t_cancelled():
                   dict(game, cancelled_at="2026-10-15T11:00:00Z"), dict(game, status="rejected")):
         assert not run([line], [listed(**other)])["cancelled"], other
     assert not run([], [gone])["cancelled"], "no schedule line, a school not read: nothing called off"
+    # Bound lists a meet on each school entered, under one id, and the reader keeps one school's read a morning: the
+    # other school's copy is still listed (data-audit 05: the Dec 4 Defender meets, called off on Nov 30).
+    theirs = listed(**dict(game, source_name="Sartell High School"))
+    read = item(title="Sartell Volleyball vs ROCORI", start="2026-10-20T19:00:00-05:00", end=None, place="ROCORI High School",
+                town="Cold Spring", area="game", source_name="Sartell High School", source_uid=game["source_uid"],
+                interest="watch_sports", size="everyday")
+    assert not run([read, line], [gone, theirs])["cancelled"], "an id read this morning under another school stays"
     back = listed(**dict(game, cancelled_at="2026-10-15T11:00:00Z"))
     seen = item(title="Sartell Volleyball vs ROCORI", start="2026-10-20T19:00:00-05:00", end=None, place="ROCORI High School",
                 town="Cold Spring", area="game", source_name="ROCORI High School", source_uid=game["source_uid"],

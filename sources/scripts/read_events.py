@@ -1228,7 +1228,8 @@ def bound_items(text, entry, src, today):
     # Bound posts a JV game as varsity at times: two varsity games of one activity between the same two schools on one
     # day, the earlier is the JV (BP app data-audit 05, GM-05: St. Cloud at Roseau on Jan 9, 11 AM and 1 PM; the league
     # lists the 1 PM game alone). Not baseball or softball, whose doubleheaders are two varsity games.
-    pair_day = lambda g: (g["activity_name"], frozenset(g["game"]["teams"]), g["start"][:10])
+    # One game day under two of Bound's names ("Hockey, Boys" at 11 AM, "Boys Hockey" at 1 PM: Roseau, Jan 9) is one pair.
+    pair_day = lambda g: (g["game"]["sport"], frozenset(g["game"]["teams"]), g["start"][:10])
     varsity = [g for g, words in games if g["same"][2] == "Varsity" and not re.search(r"baseball|softball", g["activity_name"], re.I)]
     last = {}
     for g in varsity:
@@ -2457,12 +2458,13 @@ def t_bound_two_varsity_games_one_day():
     """Bound posted St. Cloud's JV hockey at Roseau (Jan 9, 11 AM) as varsity beside the varsity game at 1 PM; the
     league lists one varsity game that day (BP app data-audit 05, GM-05). Two varsity games of one activity between the
     same two schools on one day: the earlier is the JV."""
-    def ev(uid, start):
+    def ev(uid, start, name="Hockey\\, Boys"):
         return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:{start}\r\nGEO:48.846;-95.762\r\n"
                 f"LOCATION:Roseau Memorial Arena\r\nSTATUS:CONFIRMED\r\nSUMMARY:Hockey\\, Boys: St. Cloud vs Roseau (Varsity)\r\n"
                 f"UID:{uid}\r\nX-BND-ACTIVITYKEY:hockey\r\nX-BND-ACTIVITYLEVEL:Varsity\r\n"
-                f"X-BND-ACTIVITYNAME:Hockey\\, Boys\r\nEND:VEVENT\r\n")
-    got = bound_items(ev("j1", "20270109T110000") + ev("j2", "20270109T130000"), {"_name": "Apollo High School"},
+                f"X-BND-ACTIVITYNAME:{name}\r\nEND:VEVENT\r\n")
+    # Bound names the 1 PM game's activity "Boys Hockey", the 11 AM one's "Hockey, Boys" (Nov 30's feed).
+    got = bound_items(ev("j1", "20270109T110000") + ev("j2", "20270109T130000", "Boys Hockey"), {"_name": "Apollo High School"},
                       {"url": "u"}, date(2026, 11, 29))
     assert [(i["title"], i["game"]["sport"], i["blurb"]) for i in got if "game" in i] == [
         ("Roseau Boys Hockey vs St. Cloud · JV", "Boys Hockey · JV", "JV boys hockey: Roseau hosts St. Cloud."),
