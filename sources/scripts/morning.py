@@ -88,6 +88,7 @@ from registry import find_root, load, town_entries, validate, is_watched
 from read_events import LOCAL, CAMPUS_HOSTS
 from batch import layout, page_id
 import write_judged
+import writer_wins
 import accounts
 import social
 import spots
@@ -968,11 +969,9 @@ def plan_tags(lines, events, known):
         if not isinstance(ln.get("interests"), list):
             continue
         tags = list(dict.fromkeys(t for t in ln["interests"] if t in known))[:TAG_MAX]
-        write = {"interests": tags}
-        if not given[ln["id"]].get("category") and tags:
-            write["category"] = tags[0]
-        if what:
-            write["what"] = what
+        # The first category stands; an empty one takes the first interest (writer_wins).
+        write = writer_wins.decide(given[ln["id"]], "tag", {"interests": tags, "category": tags[0] if tags else None,
+                                                             **({"what": what} if what else {})})
         writes[ln["id"]] = write
     return writes
 
@@ -1003,7 +1002,7 @@ def to_describe(db, today):
     thin one stays thin rather than being searched again every day (smooth-mornings 06)."""
     since = (today - timedelta(days=2)).isoformat()
     ask = ("club_events?select=id,title,event_date,start_time,location,description,price,source_name,source_url,"
-           "sport,category,clubs(name)&status=eq.approved&kind=eq.event"
+           "sport,category,about_written_at,clubs(name)&status=eq.approved&kind=eq.event"
            f"&event_date=gte.{today}&described_at=is.null&limit=1000")
     found = db.rest("GET", f"{ask}&created_at=gte.{since}&order=event_date")
     # A campus Event with a sign-up page is laid out once whenever it was found (event-details), after
@@ -1041,7 +1040,7 @@ def to_research(rows):
     return [{"id": r["id"], "title": r["title"], "date": r["event_date"], "start": r.get("start_time") or "",
              "place": r.get("location") or "", "host": (r.get("clubs") or {}).get("name") or r.get("source_name") or "",
              "link": r.get("source_url") or "", "about": (r.get("description") or "").strip(),
-             "price": (r.get("price") or "").strip()}
+             "price": (r.get("price") or "").strip(), "written": bool(r.get("about_written_at"))}
             for r in thin[:DESCRIBE_MAX]]
 
 
@@ -1148,7 +1147,8 @@ def thin(run, get=None):
     pages = own_pages(events, get, stop=run.stop)
     for i in range(0, len(events), DESCRIBE_BATCH):
         (d / f"batch-{i // DESCRIBE_BATCH + 1}.txt").write_text(
-            "\n".join(json.dumps(e, ensure_ascii=False) for e in events[i:i + DESCRIBE_BATCH]) + "\n")
+            "\n".join(json.dumps({k: v for k, v in e.items() if k != "written"}, ensure_ascii=False)
+                      for e in events[i:i + DESCRIBE_BATCH]) + "\n")
     (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page")} for e in events],
                                               indent=1, ensure_ascii=False))
     print(f"[morning] {len(events)} events to describe in {len(list(d.glob('batch-*.txt')))} batches, "
@@ -1192,9 +1192,13 @@ def describe(run, dry_run):
     writes, checks = plan_descriptions(lines, events)
     # Every Event a helper answered, filled or not, is researched: thin never lays it out again. One
     # nobody answered waits for tomorrow's helpers. An About they wrote is marked written too, so a re-read
-    # of its listing never puts the longer words back (apply_judged, inside-cards 14).
-    given = {e["id"] for e in events}
+    # of its listing never puts the longer words back (writer_wins, inside-cards 14).
+    given = {e["id"]: e for e in events}
     answered = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given}
+    # Through writer_wins: an About the judge or the cleaning wrote stays (codebase-health-3 04).
+    writes = {i: w for i, w in ((i, writer_wins.change({"about_written_at": given[i].get("written") or None,
+                                                         "price": given[i]["price"]}, "describe", w))
+                                for i, w in writes.items()) if w}
     if not dry_run:
         now = datetime.now(LOCAL).isoformat()
 
@@ -2501,7 +2505,7 @@ def described_once():
              "and never the game"),
             (not rows[0].get("about_written_at") and rows[1].get("about_written_at"),
              "only an About the helpers wrote is marked written: one researched with nothing found stays the source's, "
-             "so a fuller listing can still fill it (apply_judged, inside-cards 14)")]
+             "so a fuller listing can still fill it (writer_wins, inside-cards 14)")]
 
 
 def live_games_told():

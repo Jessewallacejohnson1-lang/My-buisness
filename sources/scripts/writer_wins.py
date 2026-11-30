@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""
+writer_wins.py: which writer wins on each fact of a listed Event (BP app codebase-health-3 04).
+
+Once an Event is listed, several writers can change it: the next re-read of its source (write_judged.plan), the describe
+helper (morning.describe), the tag helper (morning.tag), the audience helper (audience.keep) and the feed judge
+(public.feed_judge). TABLE says, for each fact, who may change it over whom and what decides. Each writer sends its facts
+through change(row, writer, facts), which answers the columns to send, or None; public.apply_judged writes what the plan
+sends as given and holds no rule of its own (supabase/migrations/*_writer_wins.sql).
+
+The feed judge writes in the database, and each fix it makes is stamped: feed_judgments.was keeps the value it replaced,
+and listed_for_writer hands them over as `judge_was`. A re-read that still says what the judge replaced keeps the fix; a
+source that changed that fact since wins again.
+
+  python3 sources/scripts/writer_wins.py --selftest
+"""
+
+import re, sys
+from datetime import datetime
+
+TABLE = {
+    "title": "The source's re-read, but a long one (over TITLE_MAX) keeps a short one already listed: the morning or "
+             "Jesse shortened it. The judge's fix stands while the source says what it replaced.",
+    "time": "The source's re-read (start, all day, end). The plan never hands a time-less Mention over (Jesse, "
+            "2026-11-06). The judge's fix stands while the source says what it replaced.",
+    "date": "The source's re-read; a show open for days (`run:` id) keeps its first day (town-feed 62). The judge's "
+            "fix stands while the source says what it replaced.",
+    "place": "The source's re-read; one that names no place keeps it (school-search 09), and so does a fall back to its "
+             "poster's own place (write_judged.back_home). The judge's fix stands while the source says what it replaced.",
+    "About": "The host's own words changed (source_words' first half): the newest, whoever wrote the last (Jesse, "
+             "2026-11-14). Else a game whose place changed takes its schedule's (watch-every-place 50). Else a source "
+             "fills one nobody wrote (about_written_at) when longer, or when it gives a time the old one lacks. The "
+             "describe helper writes one nobody wrote; it and the judge stamp about_written_at.",
+    "price": "A source's when it gives one, but a social post never over its own page's (data-audit 01); describe's "
+             "over a source's. The judge's fix stands while the source says what it replaced.",
+    "who it's for": "Age and gender: a source's when it says one, and describe's age; the audience helper's word only "
+                    "where no age is (audience_at). The judge's age fix stands while the source says what it replaced.",
+    "status": "write_judged.plan decides: pending -> approved on a found Event the writer left pending; a decline for a "
+              "misread goes back to pending when the source changes its title, date, time or place; an admin's call stands.",
+    "show-from day": "Kept unless the date moved; a show's never (event-lead-time).",
+    "category": "The first one stands; the tag helper fills an empty one.",
+}
+
+TITLE_MAX = 40  # write_judged.TITLE_MAX: a card's two lines
+TIMED = re.compile(r"\d\s*(a\.?m\b|p\.?m\b)|\bnoon\b", re.I)
+SOCIAL_LINK = re.compile(r"(facebook|instagram)\.com/", re.I)
+
+
+def norm(v):
+    """A value as compared: empty is empty whatever its shape, and a time with its offset is one instant."""
+    if v in (None, "", []):
+        return None
+    if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\dT", v):
+        try:
+            return datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return v
+    return v
+
+
+def same(a, b):
+    """A column a listing doesn't carry counts as empty: nothing known there, nothing to clear."""
+    return norm(a) == norm(b)
+
+
+def half(words, i):
+    """One half of source_words ("words.cover"), "" when it has none."""
+    parts = (words or "").split(".")
+    return parts[i] if len(parts) > i else ""
+
+
+def by_source(row, f):
+    """A re-read of a listed Event (`f`, the plan's row for it) over the row listed: every fact the plan writes."""
+    judge = row.get("judge_was") or {}
+    kept = lambda k: k in judge and same(f.get(k), judge[k])  # the source still says what the judge replaced
+    run = str(row.get("source_uid") or "").startswith("run:")
+    out = {"source_url": f["source_url"], "sport": f.get("sport"), "team_ids": f.get("team_ids"), "occasion": f.get("occasion"),
+           "status": f["status"]}
+    title, old_title = f["title"], row.get("title") or ""
+    out["title"] = old_title if (len(title) > TITLE_MAX >= len(old_title)) or kept("title") else title
+    day = f["event_date"]
+    out["event_date"] = row["event_date"] if kept("event_date") else min(str(row["event_date"])[:10], day) if run else day
+    start = kept("start_time")
+    out["start_time"], out["all_day"] = (row.get("start_time"), row.get("all_day")) if start else (f["start_time"], f["all_day"])
+    out["end_at"] = row.get("end_at") if kept("end_at") else f["end_at"]
+    place = f.get("location") and not kept("location")
+    out["location"] = f["location"] if place else row.get("location")
+    out["place_entry_id"] = (f.get("place_entry_id") if place else None) or row.get("place_entry_id")
+
+    # The About and the host's words.
+    about, old_about, w, old_w = f.get("description"), row.get("description"), f.get("source_words"), row.get("source_words")
+    said = old_w is not None and w is not None
+    host_changed = said and half(w, 0) != "" and half(w, 0) != half(old_w, 0) and about
+    if f.get("sport") and about and not same(out["location"], row.get("location")):
+        out["description"] = about  # a game that moved says who hosts now
+    elif host_changed:
+        out["description"], out["about_written_at"] = about, None
+    elif row.get("about_written_at") is None and (len(about or "") >= len(old_about or "")
+                                                   or (about and TIMED.search(about) and not TIMED.search(old_about or ""))):
+        out["description"] = about
+    else:
+        out["description"] = old_about
+    if said and half(w, 1) != "" and half(w, 1) != half(old_w, 1):
+        out["photo_checked_at"] = None  # a new cover: the photo picker looks again
+    out["source_words"] = old_w if w is None else \
+        f"{half(w, 0) or half(old_w, 0)}.{half(w, 1) or half(old_w, 1)}"
+
+    # A host's social post re-reading an Event listed from its own web page keeps that page and its price.
+    social = SOCIAL_LINK.search(f["source_url"] or "") and row.get("source_url") and not SOCIAL_LINK.search(row["source_url"])
+    if social:
+        out["source_url"] = row["source_url"]
+    out["price"] = row.get("price") if kept("price") else (row.get("price") if social else None) or f.get("price") or row.get("price")
+    out["ages"] = row.get("ages") if kept("ages") else f.get("ages") or row.get("ages")
+    out["for_gender"] = f.get("gender") or row.get("for_gender")
+    out["collab_entry_ids"] = f.get("collab_entry_ids") or row.get("collab_entry_ids") or []
+    # Once a public page lists it, it stays everyone's.
+    out["followers_only"] = f.get("followers_only") is True and row.get("followers_only") is not False
+    out["activity_team"] = f.get("activity_team") or row.get("activity_team")
+    out["activity_name"] = f.get("activity_name") or row.get("activity_name")
+    out["category"] = row.get("category") or f.get("category")
+    moved = not run and str(row["event_date"])[:10] != day
+    out["shows_from"] = f["shows_from"] if moved or not row.get("shows_from") else str(row["shows_from"])[:10]
+    return out
+
+
+def by_describe(row, f):
+    """The describe helper's About, price and age: an About only where nobody wrote one (stamped written), price and age
+    over a source's."""
+    out = {k: f[k] for k in ("price", "ages") if f.get(k)}
+    if f.get("description") and row.get("about_written_at") is None:
+        out["description"] = f["description"]
+    return out
+
+
+def by_audience(row, f):
+    """The audience helper's word, only where no age is."""
+    return {"ages": f["ages"]} if f.get("ages") and not row.get("ages") else {}
+
+
+def by_tag(row, f):
+    """The tag helper's interests and words, and the category only where there is none."""
+    out = {k: f[k] for k in ("interests", "what") if k in f}
+    if f.get("category") and not row.get("category"):
+        out["category"] = f["category"]
+    return out
+
+
+WRITERS = {"source": by_source, "describe": by_describe, "audience": by_audience, "tag": by_tag}
+
+
+def decide(row, writer, facts):
+    """Every fact `writer` speaks for, as it should stand on `row` once written."""
+    return WRITERS[writer](row, facts)
+
+
+def changed(row, decided):
+    """The decided columns that differ from what `row` holds, or None."""
+    out = {k: v for k, v in decided.items() if not same(row.get(k), v)}
+    return out or None
+
+
+def change(row, writer, facts):
+    """The columns to send for `writer`'s facts over `row` (what changes), or None."""
+    return changed(row, decide(row, writer, facts))
+
+
+# ---- self-tests: a listed row and a re-read (or a helper's write) through the plan's interface
+
+def _plan(items, existing):
+    import write_judged as wj
+    return wj.plan(items, existing, wj.TODAY, wj.INTERESTS)
+
+
+def _sent(items, existing):
+    """The plan's one write for the Event, as apply_judged gets it."""
+    import write_judged as wj
+    p = wj.payloads(_plan(items, existing))["p_events"]
+    assert len(p) <= 1, p
+    return p[0] if p else None
+
+
+def _listed(**kw):
+    import write_judged as wj
+    return wj.listed(**{"title": "Plant Bingo", "event_date": "2026-10-24", "start_time": "4 PM", "end_at": "2026-10-24T18:30:00-05:00",
+                        "location": "Milk & Honey Ciders", "place_entry_id": "milk-and-honey-ciders",
+                        "source_name": "Milk & Honey Ciders", "source_url": "https://www.milkandhoneyciders.com/events",
+                        "source_uid": "bingo", "shows_from": "2026-09-26", "category": "bars",
+                        "description": "Plant bingo for Angel Reins Stable, $30.", "followers_only": False, **kw})
+
+
+def _read(**kw):
+    import write_judged as wj
+    return wj.item(**{"source_uid": "bingo", **kw})
+
+
+class FakeDb:
+    """The database half, which holds no rule: listed_for_writer hands its rows over, apply_judged writes each Event as
+    given (a listed one by its key, only the columns sent), and a helper's PATCH writes its columns."""
+
+    def __init__(self):
+        self.rows = []
+
+    def rest(self, method, path, body=None, prefer=None):
+        if path == "rpc/listed_for_writer":
+            return [dict(r) for r in self.rows]
+        if path == "rpc/apply_judged":
+            for e in body["p_events"]:
+                row = next((r for r in self.rows if (r["source_name"], r["source_uid"]) == (e["source_name"], e["source_uid"])), None)
+                if row:
+                    row.update({k: v for k, v in e.items() if k not in ("team_names", "team_shorts")})
+                else:
+                    e = dict(e, for_gender=e.pop("gender", None))
+                    self.rows.append(dict(e, id=f"e{len(self.rows)}", about_written_at=None, judge_was={},
+                                          found=True, review_reason=None, mentions=[], cancelled_at=None))
+            return {"events": len(body["p_events"]), "added": {"events": [], "news": []}}
+        if method == "PATCH" and path.startswith("club_events?id=eq."):
+            next(r for r in self.rows if r["id"] == path.split("eq.")[1]).update(body)
+            return []
+        raise AssertionError(f"not faked: {method} {path}")
+
+
+def t_two_mornings():
+    """An Event listed, the describe helper writes its About, the source is re-read with a longer About and a moved date:
+    the second morning keeps the helper's About and takes the new date and show-from day."""
+    import write_judged as wj
+    db = FakeDb()
+    first = _read(blurb="Plant bingo.")
+    wj.apply(dict(_plan([first], wj.listed_in_db(db)), teams_checked=True), db)
+    row, = db.rows
+    assert (row["event_date"], row["shows_from"], row["description"]) == ("2026-10-24", "2026-09-26", "Plant bingo."), row
+    about = "Bingo with plants as prizes; every game helps Angel Reins Stable."
+    write = change(row, "describe", {"description": about})
+    assert write == {"description": about}, write
+    db.rest("PATCH", f"club_events?id=eq.{row['id']}", {**write, "about_written_at": "2026-10-14T06:00:00-05:00"})
+    moved = _read(start="2026-10-31T16:00:00-05:00", end=None,
+                  blurb="Plant bingo for Angel Reins Stable: $30 a card, plants for prizes, cider from the taproom.")
+    sent = _sent([moved], wj.listed_in_db(db))
+    assert sent == {"source_name": "Milk & Honey Ciders", "source_uid": "bingo", "event_date": "2026-10-31",
+                    "end_at": None, "shows_from": "2026-10-03"}, sent
+    wj.apply(dict(_plan([moved], wj.listed_in_db(db)), teams_checked=True), db)
+    assert (db.rows[0]["event_date"], db.rows[0]["description"]) == ("2026-10-31", about), db.rows[0]
+    assert _sent([moved], wj.listed_in_db(db)) is None, "a third read of the same page changes nothing"
+
+
+def t_a_judge_fix_stays_fixed():
+    """The feed judge fixed the place, title and time; a re-read that still says what it replaced keeps the fix, and a
+    source that changed it since wins (the La Playette's Meat Raffle, 2026-11-28)."""
+    fixed = _listed(title="Plant Bingo Night", start_time="5 PM", location="Milk & Honey Ciders, Taproom",
+                    judge_was={"title": "Plant Bingo", "start_time": "4 PM", "location": "Milk & Honey Ciders"})
+    assert _sent([_read()], [fixed]) is None, "the same misread: the fix stays"
+    sent = _sent([_read(title="Plant Bingo Bash", start="2026-10-24T18:00:00-05:00", place="The Barn")], [fixed])
+    assert (sent["title"], sent["start_time"], sent["location"]) == ("Plant Bingo Bash", "6 PM", "The Barn"), sent
+    # Without the stamp, the same re-read undoes the fix: what happened before.
+    plain = _sent([_read()], [dict(fixed, judge_was={})])
+    assert (plain["title"], plain["start_time"]) == ("Plant Bingo", "4 PM"), plain
+
+
+def t_rules_moved_from_the_database():
+    """The rules apply_judged held (20261126225250), now the plan's: each listed row and re-read, and the change sent."""
+    sent = lambda read, **row: _sent([_read(**read)], [_listed(**row)]) or {}
+    # A show open for days keeps its first day; a dated Event moves.
+    run = dict(source_uid="run:Plant Bingo", event_date="2026-10-20", shows_from="2026-10-06")
+    assert "event_date" not in sent({"source_uid": "run:Plant Bingo"}, **run), "a show keeps its first day"
+    assert sent({"start": "2026-10-25T16:00:00-05:00"})["event_date"] == "2026-10-25"
+    # A read with no place keeps it.
+    assert "location" not in sent({"place": ""}), "an empty place keeps the old one"
+    # The About: a longer one fills one nobody wrote, a shorter one doesn't, and one we wrote stays.
+    longer = "Plant bingo for Angel Reins Stable, $30 a card, with plants for prizes."
+    assert sent({"blurb": longer})["description"] == longer
+    assert "description" not in sent({"blurb": "Bingo."})
+    assert "description" not in sent({"blurb": longer}, about_written_at="2026-10-01T00:00:00Z"), "ours stays"
+    assert sent({"blurb": "Doors at 4pm."}, description="A long About with no time in it at all.")["description"] == "Doors at 4pm.", \
+        "the host's words that give a time fill one nobody wrote (watch-every-place 50)"
+    # A game that moved says who hosts now, over an About we wrote (watch-every-place 50).
+    listed_game = _listed(sport="Girls Basketball · MS", about_written_at="2026-10-01T00:00:00Z")
+    read = lambda **kw: dict(_plan([_read(blurb="Kennedy hosts.", **kw)], [])["events"][0]["row"],
+                             sport="Girls Basketball · MS", status="approved")
+    assert change(listed_game, "source", read(place="The Barn"))["description"] == "Kennedy hosts."
+    assert "description" not in (change(listed_game, "source", read()) or {}), "not moved: ours stays"
+    # The host's own words changed: the newest About, though ours was there; a new cover asks for a photo look.
+    host = sent({"blurb": "Bingo.", "source_words": "bbbb.cccc"}, source_words="aaaa.cccc", about_written_at="2026-10-01T00:00:00Z")
+    assert (host["description"], host["about_written_at"], host["source_words"]) == ("Bingo.", None, "bbbb.cccc"), host
+    assert "photo_checked_at" not in host
+    cover = sent({"source_words": ".dddd"}, source_words="aaaa.cccc", photo_checked_at="2026-10-02T00:00:00Z")
+    assert cover["photo_checked_at"] is None and cover["source_words"] == "aaaa.dddd", cover
+    assert "source_words" not in sent({}, source_words="aaaa.cccc"), "a read with no words keeps them"
+    # Price, age and gender: a re-read that doesn't say keeps them.
+    kept = sent({}, price="$30", ages="21+", for_gender="female")
+    assert not {"price", "ages", "for_gender"} & set(kept), kept
+    assert sent({"price": "$35"}, price="$30")["price"] == "$35"
+    # Once public, it stays everyone's; the first category stands; the show-from day stays unless the date moved.
+    assert "followers_only" not in sent({"followers_only": True}, followers_only=False)
+    assert "category" not in sent({"interest": "live_music"})
+    assert "shows_from" not in sent({"size": "big"})
+    # Its status is the plan's: a misread its source changed goes back to Review, an admin's call stands.
+    assert sent({"start": "2026-10-25T16:00:00-05:00"}, status="rejected", review_reason="wrong_when")["status"] == "pending"
+    assert "status" not in sent({}, status="rejected", review_reason="other")
+    assert sent({}, status="pending")["status"] == "approved", "a found Event the writer left pending goes up"
+
+
+def t_another_schools_copy_writes_the_listed_row():
+    """Bound lists one meet under one id on every school in it (game-card 19): the re-read writes the listed row, under
+    its own source, where the database's key once made it a second row (15 live on 2026-11-29)."""
+    sent = _sent([_read(source_name="Tech High School", start="2026-10-24T17:00:00-05:00")], [_listed()])
+    assert (sent["source_name"], sent["source_uid"], sent["start_time"]) == ("Milk & Honey Ciders", "bingo", "5 PM"), sent
+
+
+def t_helpers_write_through_the_table():
+    row = _listed(about_written_at=None, ages=None)
+    assert change(row, "describe", {"description": "Bingo with plants.", "price": "$30"}) == \
+        {"description": "Bingo with plants.", "price": "$30"}
+    assert change(dict(row, about_written_at="2026-10-01T00:00:00Z"), "describe", {"description": "Bingo."}) is None, \
+        "an About the judge or the cleaning wrote stays"
+    assert change(row, "audience", {"ages": "Adults"}) == {"ages": "Adults"}
+    assert change(dict(row, ages="21+"), "audience", {"ages": "Adults"}) is None, "a source's age wins"
+    assert change(row, "tag", {"interests": ["bars"], "category": "live_music"}) == {"interests": ["bars"]}
+    assert change(dict(row, category=None), "tag", {"interests": ["bars"], "category": "bars"}) == \
+        {"interests": ["bars"], "category": "bars"}
+    assert set(TABLE) == {"title", "time", "date", "place", "About", "price", "who it's for", "status", "show-from day",
+                          "category"}, "every fact of a listed Event has its row"
+
+
+TESTS = [t_two_mornings, t_a_judge_fix_stays_fixed, t_rules_moved_from_the_database,
+         t_another_schools_copy_writes_the_listed_row, t_helpers_write_through_the_table]
+
+
+def selftest():
+    failed = 0
+    for t in TESTS:
+        try:
+            t()
+        except Exception as e:
+            failed += 1
+            print(f"FAIL {t.__name__}: {type(e).__name__}: {e}")
+    print(f"writer_wins.py selftest: {len(TESTS) - failed} passed, {failed} failed")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    sys.exit(__doc__)

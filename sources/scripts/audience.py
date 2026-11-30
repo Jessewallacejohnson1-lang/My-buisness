@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 import run  # noqa: E402
 import write_judged  # noqa: E402
+import writer_wins  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
 
@@ -105,7 +106,8 @@ def kept_lines(run_, dry_run):
     if not dry_run:
         for event_id, word in words.items():  # ages=is.null: a source's age that came meanwhile wins
             run_.db.rest("PATCH", f"club_events?id=eq.{event_id}&ages=is.null",
-                         {"audience_at": now, **({"ages": word} if word else {})}, prefer="return=minimal")
+                         {"audience_at": now, **(writer_wins.change({"ages": None}, "audience", {"ages": word}) or {})},
+                         prefer="return=minimal")
     put = [f"- {titles[i]}: {w}" for i, w in words.items() if w]
     lines = ([f"[morning] who it's for: {len(put)} of {len(words)} Events judged got a word, {len(events) - len(words)} "
               f"wait for tomorrow" + (" (dry run: nothing written)" if dry_run else "")] + put)

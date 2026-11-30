@@ -1,8 +1,9 @@
-// Stories for the morning writer's database half (supabase/migrations/*_apply_judged*.sql), run
-// in PGlite: a found event its schedule dropped is marked cancelled, never deleted, and comes
-// back when its source lists it again (BP app docs/plans/watch-every-place, ticket 11); its
-// title stays as written, since the app shows the Canceled tag (ticket 12). Run:
-// `npm install && npm test` in this folder.
+// Stories for the morning writer's database half (supabase/migrations/*_apply_judged*.sql, *_writer_wins.sql), run
+// in PGlite. It holds no rule of the plan's (BP app codebase-health-3 04): which writer wins on each fact of a listed
+// Event is sources/scripts/writer_wins.py's, tested there. Here: it writes what it is sent as given and refuses a
+// malformed row; a found event its schedule dropped is marked cancelled, never deleted, and comes back (BP app
+// docs/plans/watch-every-place, ticket 11); its title stays as written, since the app shows the Canceled tag (ticket
+// 12). Run: `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
@@ -25,22 +26,22 @@ test('a dropped game is marked cancelled once, and restored by a re-read or anot
   assert.equal((await apply([], [], [], [], [id], [])).cancelled, 1);
   assert.deepEqual(await row(), [{ title: 'Sartell Volleyball vs ROCORI', day: '2026-10-20', off: true }]);
   assert.equal((await apply([], [], [], [], [id], [])).cancelled, 0, 'marked once');
-  // Its own source lists it again, a day later: the re-read restores and moves it.
-  await apply(game('2026-10-21'), [], [], [], [], []);
+  // Its own source lists it again, a day later: the plan sends the new day and the restore.
+  await apply(game('2026-10-21'), [], [], [], [], [id]);
   assert.deepEqual(await row(), [{ title: 'Sartell Volleyball vs ROCORI', day: '2026-10-21', off: false }]);
   // Back on through another school's mention.
   await apply([], [], [], [], [id], []);
   assert.equal((await apply([], [], [], [], [], [id])).restored, 1);
   assert.deepEqual(await row(), [{ title: 'Sartell Volleyball vs ROCORI', day: '2026-10-21', off: false }]);
 
-  // Every found event knows the place it is at (Jesse, 2026-10-16), and a writer from before
-  // place_entry_id, re-reading it, leaves the place alone.
+  // Every found event knows the place it is at (Jesse, 2026-10-16), and a listed Event keeps each column the plan
+  // didn't send.
   const placed = (day) => game(day).map((g) => ({ ...g, place_entry_id: 'rocori-high-school' }));
   await apply(placed('2026-10-21'), [], [], []);
   const place = async () => (await db.query('select place_entry_id as p from public.club_events')).rows[0].p;
   assert.equal(await place(), 'rocori-high-school');
   await apply(game('2026-10-21'), [], [], []);
-  assert.equal(await place(), 'rocori-high-school', 'an older writer keeps the place');
+  assert.equal(await place(), 'rocori-high-school', 'a column left out stays');
 
   // A new team takes the short name the writer gives it, and one that exists keeps its own (game-card 16).
   await db.exec('alter table public.club_events enable trigger game_waits_for_logos');
@@ -95,9 +96,9 @@ test('a dropped game is marked cancelled once, and restored by a re-read or anot
   assert.deepEqual((await db.query(`select id, name, short_name, color from public.teams where id <> all($1) order by id`, [seeded])).rows,
                    [{ id: 'rocori', name: 'ROCORI', short_name: 'ROCORI', color: null },
                     { id: 'sartell', name: 'Sartell', short_name: 'Sartell', color: '#1A4C9C' }]);
-  await apply(placed('2026-10-21'), [], [], []);
+  await apply(placed('2026-10-21').map((g) => ({ ...g, sport: null, team_ids: null, occasion: null })), [], [], []);
   assert.deepEqual((await db.query(`select sport, team_ids, occasion from public.club_events`)).rows,
-                   [{ sport: null, team_ids: null, occasion: null }], 'a game read wrong once clears');
+                   [{ sport: null, team_ids: null, occasion: null }], 'a game read wrong once clears when the plan says so');
   await assert.rejects(db.exec(`update public.club_events set team_ids = array['a']`), /team_ids_pair/);
 
   // News carries its interests and the place that posted it (town-feed 35); a re-read keeps the
@@ -134,69 +135,6 @@ test('a dropped game is marked cancelled once, and restored by a re-read or anot
   await apply([], [], [], special({ interests: ['coffee'], place_entry_id: 'cow-wandering' }));
   await apply([], [], [], special());
   assert.deepEqual(await stored(), [{ interests: ['dining'], place: 'cow-wandering', status: 'published' }]);
-
-  // A re-read keeps a fuller About researched by hand (Jesse, 2026-10-23), and takes a longer one.
-  const about = async () => (await db.query('select description as d from public.club_events')).rows[0].d;
-  await db.exec(`update public.club_events set description = 'Senior night: the Storm honors its seniors before the game.'`);
-  await apply(placed('2026-10-21'), [], [], []);
-  assert.equal(await about(), 'Senior night: the Storm honors its seniors before the game.', 'an empty re-read keeps it');
-  const longer = 'Senior night: the Storm honors its seniors before the game, then hosts Sartell in a Central Lakes match.';
-  await apply(placed('2026-10-21').map((g) => ({ ...g, description: longer })), [], [], []);
-  assert.equal(await about(), longer, 'a longer one replaces it');
-  // An About the describe step or the cleaning wrote (about_written_at; inside-cards 14) says only what it is and
-  // what to expect, so it is shorter than the listing's words: a re-read never writes over it.
-  await db.exec(`update public.club_events set description = 'The Storm honor their seniors.', about_written_at = now()`);
-  await apply(placed('2026-10-21').map((g) => ({ ...g, description: longer })), [], [], []);
-  assert.equal(await about(), 'The Storm honor their seniors.', 'a laid-out About stays against a longer re-read');
-  // The price lands from a judged item, and a re-read with none keeps it (inside-cards 14).
-  const price = async () => (await db.query('select price as p from public.club_events')).rows[0].p;
-  await apply(placed('2026-10-21').map((g) => ({ ...g, price: '$5 at the door' })), [], [], []);
-  assert.equal(await price(), '$5 at the door');
-  await apply(placed('2026-10-21'), [], [], []);
-  assert.equal(await price(), '$5 at the door', 'a re-read without a price keeps it');
-  await apply(placed('2026-10-21').map((g) => ({ ...g, price: '' })), [], [], []);
-  assert.equal(await price(), '$5 at the door', 'a blank price keeps it too');
-  // Who it's for by age lands the same way, and only in the app's shapes (inside-cards 30).
-  const ages = async () => (await db.query('select ages as a from public.club_events')).rows[0].a;
-  await apply(placed('2026-10-21').map((g) => ({ ...g, ages: '21+' })), [], [], []);
-  assert.equal(await ages(), '21+');
-  await apply(placed('2026-10-21').map((g) => ({ ...g, ages: '' })), [], [], []);
-  assert.equal(await ages(), '21+', 'a re-read that says no age keeps it');
-  await assert.rejects(db.query(`update public.club_events set ages = 'all ages'`), /club_events_ages_shape/,
-    'words outside the shapes are refused, so the app shows the field as it is');
-  // Who it's for by gender too (town-feed 52), and a re-read that doesn't say keeps it.
-  const gender = async () => (await db.query('select for_gender as g from public.club_events')).rows[0].g;
-  await apply(placed('2026-10-21').map((g) => ({ ...g, gender: 'female' })), [], [], []);
-  assert.equal(await gender(), 'female');
-  await apply(placed('2026-10-21'), [], [], []);
-  assert.equal(await gender(), 'female', 'a re-read that says no gender keeps it');
-  await db.exec(`update public.club_events set about_written_at = null`);
-
-  // A re-read with no place keeps the one it had (Sal's, 2026-10-25); a new place still moves it.
-  const where = async () => (await db.query('select location as l from public.club_events')).rows[0].l;
-  await apply(placed('2026-10-21').map((g) => ({ ...g, location: null })), [], [], []);
-  assert.equal(await where(), 'ROCORI High School, Cold Spring', 'an empty place keeps the old one');
-  await apply(placed('2026-10-21').map((g) => ({ ...g, location: '' })), [], [], []);
-  assert.equal(await where(), 'ROCORI High School, Cold Spring', 'a blank place keeps it too');
-  await apply(placed('2026-10-21').map((g) => ({ ...g, location: 'Sartell High School' })), [], [], []);
-  assert.equal(await where(), 'Sartell High School', 'a new place moves it');
-
-  // A Bound Event for followers only, with its school and activity (school-activities 03).
-  const marks = async (uid = 'mshsl:153:rocori|sartell:1') => (await db.query(
-    'select followers_only as f, activity_team as team, activity_name as name from public.club_events where source_uid = $1', [uid])).rows;
-  await apply(placed('2026-10-21').map((g) => ({ ...g, title: 'Volleyball banquet', source_uid: 'bound:1', followers_only: true,
-                                                activity_team: 'rocori', activity_name: 'Volleyball, Girls' })), [], [], []);
-  assert.deepEqual(await marks('bound:1'), [{ f: true, team: 'rocori', name: 'Volleyball, Girls' }]);
-  await db.exec(`delete from public.club_events where source_uid = 'bound:1'`);
-
-  // Listed by a public page, it stays everyone's when Bound alone reads it again, and a re-read naming
-  // no activity keeps the one it had.
-  const bound = placed('2026-10-21').map((g) => ({ ...g, followers_only: true, activity_team: 'rocori',
-                                                  activity_name: 'Volleyball, Girls' }));
-  await apply(bound, [], [], []);
-  assert.deepEqual(await marks(), [{ f: false, team: 'rocori', name: 'Volleyball, Girls' }]);
-  await apply(placed('2026-10-21'), [], [], []);
-  assert.deepEqual(await marks(), [{ f: false, team: 'rocori', name: 'Volleyball, Girls' }]);
 
   // The save says which items it added, by their place in its lists (smooth-mornings 05): every other Event
   // was merged into one already listed. Its counts stay as they were.
@@ -235,134 +173,43 @@ test('a dropped game is marked cancelled once, and restored by a re-read or anot
   assert.ok(show && show.end_at, 'a running show reaches the writer');
 });
 
-// An About our describe step or the cleaning wrote (about_written_at) says only what it is and what to expect, so
-// it is shorter on purpose: a re-read never writes over it. One the describe step only researched (described_at,
-// found nothing) is still the source's own, and a fuller listing fills it (inside-cards 14, review).
-test('a re-read fills an About only researched, and never one we wrote', async () => {
+// The plan decides; the save writes what it is sent (BP app codebase-health-3 04): a listed Event takes each column
+// sent, as given, even one that empties a fact, and keeps each column left out; a new one is added whole; a malformed
+// row is refused, and nothing of that call is written.
+test('the save writes a listed Event as given, and refuses a malformed one', async () => {
   const db = await realDatabase();
-  const listing = (description) => [{ status: 'approved', title: 'Fall Craft Day', event_date: '2026-11-21',
-    start_time: '10 AM', end_at: null, all_day: false, location: 'Community Center', description,
-    source_name: 'City of St. Joseph', source_url: 'u', source_uid: 'rec1:1', category: 'learn_make',
-    shows_from: '2026-11-01' }];
-  const apply = (items) => db.query('select public.apply_judged($1, $2, $3, $4)',
-    [JSON.stringify(items), '[]', '[]', '[]']);
-  const about = async () => (await db.query('select description as d from public.club_events')).rows[0].d;
-  const fuller = 'Make a wreath and a pinecone feeder to take home; every supply is on the tables, kids welcome.';
-
-  await apply(listing('Crafts.'));
-  await db.exec(`update public.club_events set described_at = now()`);
-  await apply(listing(fuller));
-  assert.equal(await about(), fuller, 'researched, nothing found: the fuller listing fills the thin About');
-
-  await db.exec(`update public.club_events set description = 'Wreaths and feeders to take home.',
-    described_at = now(), about_written_at = now()`);
-  await apply(listing(`${fuller} Sign up on the City's registration site.`));
-  assert.equal(await about(), 'Wreaths and feeders to take home.', 'written by us: a longer re-read leaves it');
-});
-
-test('a game that moves says who hosts now (watch-every-place 50)', async () => {
-  const db = await realDatabase();
-  const apply = (items) => db.query('select public.apply_judged($1, $2, $3, $4)', [JSON.stringify(items), '[]', '[]', '[]']);
-  const about = async (uid) => (await db.query('select description as d from public.club_events where source_uid = $1', [uid])).rows[0].d;
-  const game = (location, description) => [{ status: 'approved', title: 'Basketball vs Prince of Peace Lutheran',
-    event_date: '2026-12-04', start_time: '4 PM', end_at: null, all_day: false, location, description,
-    source_name: 'Kennedy Community School', source_url: 'u', source_uid: 'bound:g', category: 'watch_sports',
-    shows_from: '2026-11-20', sport: 'Girls Basketball · MS' }];
-  await apply(game('Prince of Peace Lutheran School', 'Middle school girls basketball: Prince of Peace Lutheran hosts Kennedy.'));
-  await db.exec(`update public.club_events set about_written_at = now()`);
-  await apply(game('Kennedy Community School Kennedy Gym', 'Middle school girls basketball: Kennedy hosts Prince of Peace Lutheran.'));
-  assert.equal(await about('bound:g'), 'Middle school girls basketball: Kennedy hosts Prince of Peace Lutheran.', 'moved: the new host');
-  await db.exec(`update public.club_events set description = 'Kennedy plays at home.'`);
-  await apply(game('Kennedy Community School Kennedy Gym', 'Middle school girls basketball: Kennedy hosts Prince of Peace Lutheran.'));
-  assert.equal(await about('bound:g'), 'Kennedy plays at home.', 'not moved: an About we wrote stays');
-});
-
-test('the host\'s words that give a time fill an About nobody wrote (watch-every-place 50)', async () => {
-  const db = await realDatabase();
-  const apply = (items) => db.query('select public.apply_judged($1, $2, $3, $4)', [JSON.stringify(items), '[]', '[]', '[]']);
-  const about = async (uid) => (await db.query('select description as d from public.club_events where source_uid = $1', [uid])).rows[0].d;
-  const bee = (description) => [{ status: 'approved', title: 'Kennedy Spelling Bee', event_date: '2026-12-03',
-    start_time: '8 AM', end_at: null, all_day: false, location: 'Kennedy Community School', description,
-    source_name: 'Kennedy Community School', source_url: 'u', source_uid: 'bee', category: 'families_kids', shows_from: '2026-11-19' }];
-  await apply(bee('Kennedy Community School holds its spelling bee.'));
-  await apply(bee('5th/6th grade 8am-10am\n7th/8th grade 10-noon'));
-  assert.equal(await about('bee'), '5th/6th grade 8am-10am\n7th/8th grade 10-noon', 'the host\'s times fill it');
-  await apply(bee('Spelling bee.'));
-  assert.equal(await about('bee'), '5th/6th grade 8am-10am\n7th/8th grade 10-noon', 'a shorter line with no time does not');
-});
-
-test('a Facebook event read again: the newest About when its words change, a new cover asks for a photo look (watch-every-place 24)', async () => {
-  const db = await realDatabase();
-  const listing = (description, source_words, day = '2026-12-03') => [{ status: 'approved', title: 'Winter Wreath Class',
-    event_date: day, start_time: '6 PM', end_at: null, all_day: false, location: 'Sunny Mary Meadow', description,
-    source_name: 'Sunny Mary Meadow', source_url: 'https://www.facebook.com/events/1107906461871802/',
-    source_uid: 'fb:1107906461871802', category: 'learn_make', shows_from: '2026-11-19', source_words }];
-  const apply = (items) => db.query('select public.apply_judged($1, $2, $3, $4)',
-    [JSON.stringify(items), '[]', '[]', '[]']);
-  const row = async () => (await db.query(`select description as d, event_date::text as day, source_words as w,
-    about_written_at is not null as ours, photo_checked_at is not null as looked from public.club_events`)).rows[0];
-  const long = 'Make a fresh evergreen wreath with ribbon and pinecones to take home; every supply is on the tables.';
-
-  await apply(listing(long, null));  // written before fingerprints
-  await db.exec(`update public.club_events set description = 'Make an evergreen wreath to take home.',
-    about_written_at = now(), photo_checked_at = now()`);
-  await apply(listing(long, 'aaaa.cccc'));
-  assert.deepEqual(await row(), { d: 'Make an evergreen wreath to take home.', day: '2026-12-03', w: 'aaaa.cccc',
-    ours: true, looked: true }, 'the first fingerprint only says what the host says now');
-  await apply(listing(`${long} Cocoa too.`, 'aaaa.cccc'));
-  assert.equal((await row()).d, 'Make an evergreen wreath to take home.', 'the same words: a longer re-read leaves ours');
-  await apply(listing('Wreaths, now with cocoa.', 'bbbb.cccc'));
-  assert.deepEqual(await row(), { d: 'Wreaths, now with cocoa.', day: '2026-12-03', w: 'bbbb.cccc', ours: false,
-    looked: true }, "the host's new words: the newest About, though shorter and though ours was there");
-  await apply(listing('Wreaths, now with cocoa.', 'bbbb.dddd', '2026-12-05'));
-  assert.deepEqual(await row(), { d: 'Wreaths, now with cocoa.', day: '2026-12-05', w: 'bbbb.dddd', ours: false,
-    looked: false }, 'a new cover asks for a photo look; a new day moves the one Event');
-  await apply(listing('Wreaths.', '.dddd', '2026-12-05'));
-  assert.deepEqual(await row(), { d: 'Wreaths, now with cocoa.', day: '2026-12-05', w: 'bbbb.dddd', ours: false,
-    looked: false }, 'a read whose event gives no words keeps the About and the words it had');
-  await apply(listing('Wreaths.', null, '2026-12-05'));
-  assert.deepEqual(await row(), { d: 'Wreaths, now with cocoa.', day: '2026-12-05', w: 'bbbb.dddd', ours: false,
-    looked: false }, 'a read with no fingerprint keeps the old rules and the fingerprint');
-  assert.equal((await db.query('select count(*)::int as n from public.club_events')).rows[0].n, 1);
-});
-
-test('a show open for days keeps its first day, while a dated Event moves with its source (town-feed 62)', async () => {
-  const db = await realDatabase();
-  const show = (uid, day) => [{ status: 'approved', title: 'Reflection: Selected Works', event_date: day,
-    start_time: '10 AM', end_at: '2026-12-16T06:00:00Z', all_day: false, location: 'Benedicta Arts Center',
-    description: null, source_name: 'CSB SJU Campus Events', source_url: 'u', source_uid: uid,
-    category: 'art_theater', shows_from: day }];
-  const apply = async (events) => db.query('select public.apply_judged($1, $2, $3, $4)',
-    [JSON.stringify(events), '[]', '[]', '[]']);
-  const day = async (uid) => (await db.query(
-    'select event_date::text as d from public.club_events where source_uid = $1', [uid])).rows[0].d;
-  await apply(show('run:Reflection: Selected Works', '2026-10-28'));
-  await apply(show('run:Reflection: Selected Works', '2026-11-12'));
-  assert.equal(await day('run:Reflection: Selected Works'), '2026-10-28', 'the next morning reads it from its next day');
-  await db.exec(`update public.club_events set status = 'rejected', review_reason = 'other'
-                 where source_uid = 'run:Reflection: Selected Works'`);
-  await apply(show('run:Reflection: Selected Works', '2026-11-13'));
-  assert.equal((await db.query(`select status from public.club_events where source_uid = 'run:Reflection: Selected Works'`))
-    .rows[0].status, 'rejected', 'a show taken out stays out on the next read');
-  await apply(show('4758905', '2026-11-11'));
-  await apply(show('4758905', '2026-11-12'));
-  assert.equal(await day('4758905'), '2026-11-12', 'a dated Event its source moves, moves');
-});
-
-test('a declined double read again with no place stays declined; another place sends it to Review (school-search 09)', async () => {
-  const db = await realDatabase();
-  const bowl = (location) => [{ status: 'approved', title: 'Prep Knowledge Bowl 6-8 Grades', event_date: '2026-11-19',
-    start_time: '4 PM', end_at: null, all_day: false, location, description: null,
-    source_name: 'Kennedy Community School', source_url: 'u', source_uid: '936972_2026-11-19T22:00:00Z_2026-11-19T23:00:00Z',
-    category: null, shows_from: '2026-11-05' }];
-  const apply = async (events) => db.query('select public.apply_judged($1, $2, $3, $4)',
-    [JSON.stringify(events), '[]', '[]', '[]']);
-  const row = async () => (await db.query(`select status, location from public.club_events`)).rows[0];
-  await apply(bowl("Saint John's Prep, Collegeville"));
-  await db.exec(`update public.club_events set status = 'rejected', review_reason = 'other'`);
-  await apply(bowl(null));
-  assert.deepEqual(await row(), { status: 'rejected', location: "Saint John's Prep, Collegeville" },
-    'Kennedy\'s calendar line names no place: the row keeps its place and stays out');
-  await apply(bowl('Kennedy Community School'));
-  assert.equal((await row()).status, 'pending', 'a place the source changed gets another look');
+  const apply = (events) => db.query('select public.apply_judged($1, $2, $3, $4) as r',
+    [JSON.stringify(events), '[]', '[]', '[]']).then((r) => r.rows[0].r);
+  const key = { source_name: 'Milk & Honey Ciders', source_uid: 'bingo' };
+  const bingo = { status: 'approved', title: 'Plant Bingo', event_date: '2026-12-04', start_time: '4 PM', end_at: null,
+    all_day: false, location: 'Milk & Honey Ciders', description: 'Plant bingo for Angel Reins Stable.', price: '$30',
+    source_url: 'u', category: 'bars', shows_from: '2026-11-20', ...key };
+  const row = async () => (await db.query(`select title, event_date::text as day, description, price, ages, category,
+    about_written_at is not null as ours, photo_checked_at is not null as looked from public.club_events`)).rows;
+  assert.deepEqual((await apply([bingo])).added, { events: [0], news: [] });
+  await db.exec(`update public.club_events set about_written_at = now(), photo_checked_at = now(), ages = '21+'`);
+  // The plan's change: a shorter About over ours (the host's words changed), no price, a new cover's look asked.
+  const r = await apply([{ ...key, description: 'Bingo.', about_written_at: null, price: null, photo_checked_at: null }]);
+  assert.deepEqual([r.events, r.added], [1, { events: [], news: [] }]);
+  assert.deepEqual(await row(), [{ title: 'Plant Bingo', day: '2026-12-04', description: 'Bingo.', price: null, ages: '21+',
+    category: 'bars', ours: false, looked: false }], 'each column sent as given, each left out kept');
+  // A whole row under a listed key is that row's change, every column as given: no rule here decides between writers.
+  await apply([{ ...bingo, title: 'Bingo Again', category: 'live_music' }]);
+  assert.equal((await row())[0].title, 'Bingo Again', 'a whole row under a listed key is that row\'s change');
+  await assert.rejects(apply([{ ...key, ages: 'all ages' }, { ...bingo, source_uid: 'other', title: 'Other' }]),
+    /club_events_ages_shape/, 'a malformed row is refused');
+  assert.equal((await db.query('select count(*)::int as n from public.club_events')).rows[0].n, 1, 'and nothing of it is written');
+  // listed_for_writer hands over the judge's fixes: each field with the value it replaced, the earliest per field.
+  const { rows: [{ id }] } = await db.query(`update public.club_events set event_date = (now() at time zone 'America/Chicago')::date
+    returning id`);
+  await db.query(`insert into public.feed_judgments (event_id, title, read_as, outcome, was, judged_at) values
+    ($1, 't', 'r', 'fixed', '{"location": "The La", "title": "Bingo"}', now() - interval '2 days'),
+    ($1, 't', 'r', 'fixed', '{"location": "The La Playette"}', now() - interval '1 day'),
+    ($1, 't', 'r', 'fine', '{"price": "$5"}', now())`, [id]);
+  const [listed] = (await db.query('select public.listed_for_writer() as l')).rows[0].l;
+  assert.deepEqual(listed.judge_was, { location: 'The La', title: 'Bingo' });
+  for (const k of ['description', 'about_written_at', 'source_words', 'photo_checked_at', 'ages', 'for_gender',
+    'collab_entry_ids', 'followers_only', 'activity_team', 'activity_name', 'sport', 'team_ids', 'occasion', 'place_entry_id']) {
+    assert.ok(k in listed, `the plan decides from ${k}`);
+  }
 });
