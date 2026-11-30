@@ -225,6 +225,9 @@ test('a dropped game is marked cancelled once, and restored by a re-read or anot
   // The writer's list runs from the Town's yesterday on, and the game above has a fixed date: today it is.
   await db.exec(`update public.club_events set event_date = (now() at time zone 'America/Chicago')::date`);
   assert.ok('cancelled_at' in (await db.query('select public.listed_for_writer() as l')).rows[0].l[0]);
+  // Its own link and price, which a host's Facebook re-read must not take from its web page (BP app data-audit 01).
+  const [own] = (await db.query('select public.listed_for_writer() as l')).rows[0].l;
+  assert.ok('source_url' in own && 'price' in own, Object.keys(own).join(', '));
   // A show still running is listed with its last day, though it opened weeks ago (loopholes 21).
   await db.exec(`update public.club_events set event_date = (now() at time zone 'America/Chicago')::date - 20,
     end_at = now() + interval '30 days'`);

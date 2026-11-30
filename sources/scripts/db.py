@@ -68,3 +68,14 @@ class Db:
         already taken raises DbError 400 or 409), so a file is cached for a year."""
         self._send("POST", f"/storage/v1/object/{urllib.parse.quote(path)}", data,
                    {"Content-Type": content_type, "x-upsert": "false", "cache-control": "max-age=31536000"})
+
+
+def every_row(db, path):
+    """Every row of a GET, PostgREST answering at most 1,000 at a time. `db` is anything with `rest`;
+    `path` names its own order, so the pages neither skip nor repeat a row."""
+    rows = []
+    while True:
+        got = db.rest("GET", f"{path}&limit=1000&offset={len(rows)}") or []
+        rows += got
+        if len(got) < 1000:
+            return rows

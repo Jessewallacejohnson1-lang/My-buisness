@@ -38,7 +38,8 @@ final class AppSessionTests: XCTestCase {
     }
 
     /// The shell's models, each reading for whoever is signed in: account a is Going to e1, b isn't.
-    private func session(actions: RealLifeActions? = nil) -> AppSession {
+    /// `groups` is what each Groups read answers.
+    private func session(actions: RealLifeActions? = nil, groups: [TownGroup] = []) -> AppSession {
         let actions = actions ?? RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
                                                  setGoing: { _, _ in }, setHeart: { _, _ in })
         return AppSession(
@@ -53,7 +54,7 @@ final class AppSessionTests: XCTestCase {
             you: YouModel(read: { _, _ in
                 let who = try await self.read("get_my_going")
                 return [self.event("going-\(who)")]
-            }, groups: { _ = try await self.read("get_groups"); return [] }),
+            }, groups: { _ = try await self.read("get_groups"); return groups }),
             likes: YouModel(read: { _, _ in
                 let who = try await self.read("get_my_likes")
                 return [self.event("liked-\(who)")]
@@ -297,6 +298,18 @@ final class AppSessionTests: XCTestCase {
         await launch.value
 
         XCTAssertEqual(written, [picked])
+    }
+
+    /// The session wires You's Groups read to its actions: a fresh read says who's in what, with no
+    /// caller passing it on.
+    func testAGroupsReadTellsTheSessionWhosInWhat() async {
+        signIn("a")
+        var lions = TownGroup(id: "lions", name: "Lions Club", memberCount: 9)
+        lions.joined = true
+        let session = session(groups: [lions])
+        XCTAssertFalse(session.actions.member(groupID: "lions", inGroup: false).isMember, "the card's word, before a read")
+        await session.you.refreshGroups()
+        XCTAssertTrue(session.actions.member(groupID: "lions", inGroup: false).isMember, "the read's word")
     }
 
     /// The shell's real models, not stand-ins, handed the session's one client: after a switch

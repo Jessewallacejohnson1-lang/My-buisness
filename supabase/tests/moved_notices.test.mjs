@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase, people } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 import { townDay } from './town_day.mjs';
 import { CARD_KEYS } from './event_card.mjs';
 
@@ -35,10 +36,7 @@ const game = async (fields = {}) => {
 const edit = (id, set, args = []) => db.query(`update public.club_events set ${set} where id = $1`, [id, ...args]);
 const moved = async (id) => (await db.query(`select moved_at is not null as moved, moved_from
   from public.club_events where id = $1`, [id])).rows[0];
-const as = async (who, sql, args = []) => {
-  await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify({ sub: who })}', false)`);
-  try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role; reset request.jwt.claims'); }
-};
+const as = signedIn(db);
 // Each row as the app reads it: its Event from the card, beside the bell's own.
 const mine = async (who = ME) => (await as(who, `select * from public.get_my_changes()`))
   .map(({ card, ...own }) => ({ ...card, ...own }));
@@ -103,17 +101,22 @@ test('the same place in other words is no move; another place or spot is (watch-
     ['St. Joseph Church and School', 'church-jospehs-st']), false, 'Young Adult Praise Night');
   assert.equal(await spot(['The Abbey Church, Collegeville', 'saint-johns-abbey'],
     ["Saint John's Abbey Church, Collegeville", 'saint-johns-abbey', ...abbey]), false, 'AMCofA Big Sing');
-  // Pumpkin Pie Giveaway: a place found for an address. The old row has neither a place nor a spot, so
-  // the words decide, and they differ; the migration clears its mark by id.
-  assert.equal(await spot(['414 8th Ave NE'], ['Amy Hedtke State Farm', 'amy-farm-hedtke-state']), true,
+  // Pumpkin Pie Giveaway: a place found for an address. Since watch-every-place 57 an address is the
+  // same place as a name.
+  assert.equal(await spot(['414 8th Ave NE'], ['Amy Hedtke State Farm', 'amy-farm-hedtke-state']), false,
     'Pumpkin Pie Giveaway');
   assert.equal(await spot(['The Bloom Room at Sunny Mary Meadow', 'mary-meadow-sunny'],
     ['Sunny Mary Meadow', 'mary-meadow-sunny', ...meadow]), false, 'Market at the Meadow');
   assert.equal(await spot(['The Bloom Room at Sunny Mary Meadow', 'mary-meadow-sunny', ...meadow],
     ['The Bloom Room, Sunny Mary Meadow', 'mary-meadow-sunny', ...meadow]), false, 'Wreath Workshop');
-  // Only Santa Knows: neither row has a place or a spot, so the words decide, and they differ. The rule
-  // can't see it; the migration clears its mark by id.
-  assert.equal(await spot(["Jeanne B's Tours"], ['1st Ave SE']), true, 'Only Santa Knows Mystery Tour');
+  // Only Santa Knows: neither row has a place or a spot; "1st Ave SE" is an address (watch-every-place 57).
+  assert.equal(await spot(["Jeanne B's Tours"], ['1st Ave SE']), false, 'Only Santa Knows Mystery Tour');
+  // watch-every-place 57: one place under two ids, in whole words; a word inside another word is no match.
+  assert.equal(await spot(['The House Food and Tap', 'food-house-tap'], ['The House', 'house']), false, 'Young Alum Social');
+  assert.equal(await spot(['house', 'house'], ['The Clubhouse', 'clubhouse']), true, '"house" is not "The Clubhouse"');
+  // watch-every-place 58: two addresses are compared in words.
+  assert.equal(await spot(['100 Main St', 'a'], ['500 College Ave', 'b']), true, 'two other addresses');
+  assert.equal(await spot(['109 W Ash St', 'a'], ['109 W Ash St, Suite B', 'b']), false, 'one address inside the other');
 
   assert.equal(await spot(['Stephen B. Humphrey Theater, Collegeville', 'sju'],
     ["Saint John's Abbey Church, Collegeville", 'saint-johns-abbey', ...abbey]), true, 'The Magic of Motown');

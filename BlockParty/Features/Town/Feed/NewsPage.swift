@@ -213,7 +213,7 @@ struct NewsPage: View {
 
     /// "27m · Facebook": how long ago Block Party found it, and where it was posted.
     private var subLine: String {
-        [news.published.map { PostingCard.relativeLabel(for: $0) }, news.via].compactMap { $0 }.joined(separator: " · ")
+        [news.published.map { DateHelpers.ago($0) }, news.via].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var placeRow: FollowRow? {

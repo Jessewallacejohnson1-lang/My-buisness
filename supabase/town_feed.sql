@@ -1,5 +1,5 @@
 -- The same creator never twice in a row (BP app town-feed 66, Jesse 2026-11-13). Takes the Town feed's cards in their
--- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News), and gives
+-- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News, 3 a must-know), and gives
 -- back the order to show them in, as places in that list. Every spot keeps its lane, so live stays on top and News keeps
 -- its spots. Each spot takes the first card of its lane not yet placed whose creator isn't the one above, so a card
 -- moves down only past the next creator's card. A pair still touching after that (one creator all that's left at the
@@ -19,7 +19,7 @@ declare
   used boolean[] := array_fill(false, array[n]);
   pick int[] := array_fill(0, array[n]);
   -- Per lane, where its cards not yet placed start.
-  first_of int[] := array[1, 1, 1];
+  first_of int[] := array[1, 1, 1, 1];
   lane int;
   prev int;
   j int;
@@ -144,7 +144,7 @@ set search_path = public
 as $$
   with weights as (
     -- The recipe's weights (town-feed 36, 41). Changing one is a migration.
-    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30}'::jsonb as w
+    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"mustKnowHours":24}'::jsonb as w
   ),
   town as (
     select 'America/Chicago'::text as zone,
@@ -172,53 +172,6 @@ as $$
              as adult
     from (select 1) one
     left join public.town_profiles p on p.user_id = auth.uid()
-  ),
-  -- The caller's own taps in the 90 days before p_now (ticket 30): Going, Heart or Save, each
-  -- Event once, read straight from club_events so an older or called-off Event still counts. Only
-  -- a club's or a source's Events, never a neighbour's own posting (the card doesn't show who
-  -- posted it), and never routine business (importance 1): a heart on a council meeting lifts nothing.
-  my_taps as (
-    select e.id, e.event_date, coalesce(e.club_id::text, e.source_name) as host, e.team_ids, e.sport
-    from (select r.event_id from public.event_rsvps r
-          where r.user_id = auth.uid() and r.created_at > p_now - interval '90 days'
-          union
-          select l.event_id from public.event_likes l
-          where l.user_id = auth.uid() and l.created_at > p_now - interval '90 days'
-          union
-          select s.event_id from public.event_saves s
-          where s.user_id = auth.uid() and s.created_at > p_now - interval '90 days') t
-    join public.club_events e on e.id = t.event_id
-    where coalesce(e.club_id::text, e.source_name) is not null and coalesce(e.importance, 3) > 1
-  ),
-  -- The kinds of Events the caller went Going to in those 90 days (town-feed 73): their tagger's interests, not where
-  -- they were (a campus or a school says where, not what). They make the top five's Events of that kind yours.
-  my_kinds as (
-    select coalesce(array_agg(distinct k), '{}'::text[]) as kinds
-    from public.event_rsvps r
-    join public.club_events e on e.id = r.event_id
-    cross join lateral unnest(case when e.interests_tagged_at is not null then e.interests
-                                   else array[e.category] end) as k
-    where r.user_id = auth.uid() and r.created_at > p_now - interval '90 days' and coalesce(e.importance, 3) > 1
-      and k not in ('campus', 'college', 'high_school', 'middle_school')
-  ),
-  -- A school's or a club's own Events: a game you tapped isn't one of them (town-feed 39).
-  taps as (
-    select t.host, count(*) as n, array_agg(t.id) as ids
-    from my_taps t
-    where t.team_ids is null or t.sport is null
-    group by 1
-  ),
-  -- A game's host is its team (town-feed 39): each team in a game you tapped, by its sport ("Girls Swim"
-  -- and "Girls Swimming and Diving" are one), and the days of those games. Days, not games: a school lists
-  -- its varsity, JV and C games of a day as a row each, and a game between two schools can be on both
-  -- their calendars.
-  team_taps as materialized (
-    select k.team, coalesce(private.sport_gender(t.sport), '') || ' ' || private.sport_base(t.sport) as sport,
-           array_agg(distinct t.event_date) as days
-    from my_taps t
-    cross join unnest(t.team_ids) as k(team)
-    where t.sport is not null
-    group by 1, 2
   ),
   -- What the caller said Not interested to (ticket 21): its series and host as real_events keys them.
   hidden as (
@@ -510,6 +463,12 @@ as $$
     order by case when p_later then 1 end, sort_at
     limit case when p_later then 20 end
   ),
+  -- What the caller's own taps taught the Feed (feed-learns 06): each Event's best key (a tag, an Interest, a host or
+  -- team, a place) and how far it lifts (up, 0 to 1) or sinks (down, 0 to 1) the card. Worked out at each read from the
+  -- caller's last 60 days of taps, inside a private helper: nobody else's taps, only the Town's rates.
+  learned as materialized (
+    select l.* from private.my_learned(p_now, array(select s.id from shown s)) l
+  ),
   counted as (
     -- The Event card (codebase-health-2 02), and from it Going counted once (every account's) and the
     -- caller's friends Going.
@@ -539,14 +498,9 @@ as $$
                 + power((coalesce(s.lng, pt.lon) - town.lng) * 69 * cos(radians(town.lat)), 2)) as miles,
            coalesce(jsonb_array_length(ec.card->'friends_going'), 0) as friends_n,
            coalesce(ec.card->'friends_going', '[]'::jsonb) as friends_people,
-           -- How many of the host's other Events the caller tapped (ticket 30). A game counts the other
-           -- days the caller tapped a game of one of its teams in its sport, and only from two: one
-           -- game can't say which side you're on, your own team is in each one you tap (town-feed 39).
-           coalesce(case when s.team_ids is null or s.sport is null
-                         then tp.n - case when s.id = any(tp.ids) then 1 else 0 end
-                         when tt.days >= 2 then tt.days end, 0) as tapped_n,
-           -- The team, as "Saint John's Soccer"; no teams row leaves the host's name.
-           tt.name as tapped_team,
+           -- What the caller's taps taught (feed-learns 06), and the key it names.
+           coalesce(ln.up, 0) as learned_up, coalesce(ln.down, 0) as learned_down, ln.kind as learned_kind,
+           ln.name as learned_name,
            -- What the caller follows that this Event is of, by name: an activity or school first, then
            -- a meeting's board, the neighbour who posted it, the Place it's at, a page (the City,
            -- Joetown), a Group they're in (town-feed 37, 27).
@@ -557,16 +511,7 @@ as $$
            -- The part of a long Event on now, else its next (happening-now 04): an artist talk at 3 PM.
            prt.title as part_title, prt.starts_at as part_start, prt.ends_at as part_end
     from shown s
-    left join taps tp on tp.host = coalesce(s.club_id::text, s.source_name)
-    -- The game's team you've tapped on the most other days, its host team first on a tie (town-feed 39).
-    left join lateral (
-      select cardinality(array_remove(x.days, s.event_date)) as days, tm.short_name || ' ' || s.sport as name
-      from team_taps x
-      left join public.teams tm on tm.id = x.team
-      where x.team = any(s.team_ids)
-        and x.sport = coalesce(private.sport_gender(s.sport), '') || ' ' || private.sport_base(s.sport)
-      order by 1 desc, array_position(s.team_ids, x.team)
-      limit 1) tt on s.sport is not null
+    left join learned ln on ln.item_id = s.id
     left join lateral (
       select x.name from (
         -- A meeting's board first (town-feed 27).
@@ -613,14 +558,17 @@ as $$
            case when c.friends_n > 0 then (w->>'friend')::float8 else 0 end as friend_pts,
            -- For the caller's gender (town-feed 52): up to an interest's points, and never a reason on the card.
            (w->>'interest')::float8 * c.gender_lean as gender_pts,
-           -- Something you follow (school-activities 03, town-feed 37), or a host you've been into (ticket 30),
-           -- never routine business (importance 1). A Sports pick follows the town's own teams' games (BP app onboarding
-           -- 48, Jesse 2026-11-19: "yes add fix"); their followers-only games stay followers only.
+           -- Something you follow (school-activities 03, town-feed 37). A Sports pick follows the town's own teams'
+           -- games (BP app onboarding 48, Jesse 2026-11-19: "yes add fix"), never routine business (importance 1); their
+           -- followers-only games stay followers only. The host you've been into (ticket 30) is the learned lift now.
            case when c.followed is not null
                      or (coalesce(c.importance, 3) <> 1
-                         and (c.tapped_n > 0
-                              or ('watch_sports' = any(c.matched) and c.team_ids && (select t.own_teams from town t))))
+                         and 'watch_sports' = any(c.matched) and c.team_ids && (select t.own_teams from town t))
                 then (w->>'follow')::float8 else 0 end as follow_pts,
+           -- What your taps taught (feed-learns 06): up to 2 points, under a picked Interest's 3; or down to × 0.8,
+           -- never hidden. One key, the card's best, never a sum.
+           (w->>'learned')::float8 * c.learned_up as learned_pts,
+           1 - (1 - (w->>'learnedFloor')::float8) * c.learned_down as learned_x,
            case when c.is_new then (w->>'new')::float8 else 0 end as new_pts,
            -- Importance, the two agents' 1 to 5 (feed-learns 04): everyone's starting point, 0 to 3 points; one not
            -- rated yet counts as 3.
@@ -660,11 +608,11 @@ as $$
   ),
   totals as (
     select c.*,
-           (1 + c.friend_pts + c.follow_pts + c.interest_pts + c.gender_pts + c.new_pts + c.importance_pts)
-             * c.soon * c.acted * c.hidden_x * c.meeting_x * c.town_x * c.seen_x * c.facts_x as base,
+           (1 + c.friend_pts + c.follow_pts + c.interest_pts + c.gender_pts + c.new_pts + c.importance_pts + c.learned_pts)
+             * c.soon * c.acted * c.hidden_x * c.meeting_x * c.town_x * c.seen_x * c.facts_x * c.learned_x as base,
            -- Which pool it is in, for the Score line: yours or discovery; your own Going in neither.
            case when c.going then null
-                else c.friend_pts + c.follow_pts > 0 end as yours,
+                else c.friend_pts + c.follow_pts + c.learned_pts > 0 end as yours,
            -- A real happening on right now that runs under 12 hours (town-feed 41, 56): it stays on top while it's on,
            -- however often you've seen it.
            p_only is null and not p_later and c.live_kind and c.starts_at <= p_now and p_now < c.leaves_at
@@ -684,10 +632,10 @@ as $$
                        and c.part_end - c.part_start < make_interval(hours => (select (w->>'liveHours')::int from weights)),
                        false) as soon_ok,
            -- The reason: something you follow says so first (school-activities 03), then a friend
-           -- Going, a host you've been into, New, an interest. A Sports pick's own-team game says its interest.
+           -- Going, what your taps taught (feed-learns 06), New, an interest. A Sports pick's own-team game says its interest.
            case when c.followed is not null then 'follow'
                 when c.friends_n > 0 then 'friend'
-                when c.tapped_n > 0 and coalesce(c.importance, 3) <> 1 then 'tapped'
+                when c.learned_pts > 0 then 'learned'
                 when c.is_new then 'new'
                 when c.interest_pts > 0 then 'interest' end as lift
     from scored c
@@ -701,9 +649,12 @@ as $$
     -- days after the post and sorts newest post first), else when it went up. A story held back to go up later (a
     -- closing that waits for its day) counts from that day, so it never reads old on its first day.
     select b.id, b.title, b.blurb, b.category, b.source_name, b.source_url, a.at as published_at, b.place_entry_id,
-           l.leaves_at,
+           l.leaves_at, b.importance,
+           -- Must-know (feed-learns 05): both agents marked it a real alert, and it went up in the last 24 hours.
+           b.must_know and p_now < a.at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
            (select array_agg(x order by x) from unnest(b.interests) x where x = any(me.interests)) as matched
     from public.board_items b
+    cross join weights
     cross join town
     cross join me
     -- A story stays until midnight after the day its words end, else the day it is about, up to 30 days. With neither,
@@ -730,18 +681,11 @@ as $$
       and b.published_at > p_now - interval '30 days' and b.published_at <= p_now
       and l.leaves_at > p_now
       and (me.adult or not private.adults_only(b.place_entry_id, null, b.title || ' ' || coalesce(b.blurb, '')))
-  ),
-  news_scored as (
-    -- A steady mix of News and Events (Jesse, 2026-11-05: "a ratio of news and events"): stories you
-    -- haven't seen take every 5th spot (`spots`), your interests first, then town news, then a place's own,
-    -- each place's newest before anyone's second, newest first inside each. One you've seen is out of the feed.
-    select n.*,
-           row_number() over (order by n.rank, n.of_place, n.published_at desc, n.id) as nth
-    from (select n.*,
-                 case when n.matched is not null then 0 when n.category = 'business' then 2 else 1 end as rank,
-                 row_number() over (partition by n.source_name order by n.published_at desc, n.id) as of_place
-          from news n
-          where not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n
+      -- Routine business (importance 1, feed-learns 05; Jesse, 2026-11-22) reaches only those who follow its place or page,
+      -- as a level 1 Event does.
+      and (coalesce(b.importance, 3) <> 1 or b.must_know
+           or exists (select 1 from my_places pl where pl.entry_id = b.place_entry_id)
+           or exists (select 1 from my_pages pg where pg.source = lower(b.source_name)))
   ),
   -- A neighbour's post (town-feed 29, BP app references/post-screen): their own words, maybe a photo and a
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as
@@ -761,21 +705,52 @@ as $$
       -- empty title, so the series key would hide them all.
       and not exists (select 1 from private.my_not_interested() n where n.item_id = e.id)
   ),
+  -- What your taps taught (feed-learns 06), for News and posts as for Events.
+  learned_rest as materialized (
+    select l.* from private.my_learned(p_now, array(select n.id from news n) || array(select p.id from posts p)) l
+  ),
+  news_scored as (
+    -- News on the Events' scale (feed-learns 05; Jesse, 2026-11-29): a post's recipe by age, 1 plus your interest, its
+    -- importance and what your taps taught (no lower than × 0.8), the whole halving every 24 hours. A place's stories are
+    -- placed best first, each further one counting half, as a host's Events are; a must-know is none of them. One you've
+    -- seen is out of the feed, a must-know aside: it stays its 24 hours unless you hide it.
+    select n.*, n.raw * power((w->>'repeatHost')::float8, n.of_place - 1) as score
+    from (select n.*, row_number() over (partition by n.must_know, n.source_name order by n.raw desc, n.published_at desc, n.id) as of_place
+          from (select n.*,
+                       (1 + (w->>'interest')::float8 * case when n.matched is not null then 1 else 0 end
+                          + (w->>'importance')::float8 * (coalesce(n.importance, 3) - 1)
+                          + (w->>'learned')::float8 * coalesce(ln.up, 0))
+                         * (1 - (1 - (w->>'learnedFloor')::float8) * coalesce(ln.down, 0))
+                         * power(0.5, greatest(extract(epoch from p_now - n.published_at), 0) / 3600 / (w->>'newHalf')::float8) as raw,
+                       case when n.matched is null and ln.up > 0 then ln.name end as learned_name
+                from news n
+                cross join weights
+                left join learned_rest ln on ln.item_id = n.id
+                where n.must_know
+                   or not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n) n
+    cross join weights
+  ),
   posts_scored as (
     -- An Event's recipe by age instead of day (town-feed 29): 1, plus following for your own post or one from
-    -- someone you follow (friends follow each other), plus New, the whole halving every 24 hours and
-    -- sinking as you see it (town-feed 41).
+    -- someone you follow (friends follow each other), plus New, plus what your taps taught (feed-learns 06), the whole
+    -- halving every 24 hours and sinking as you see it (town-feed 41) and as your taps say (no lower than × 0.8).
     -- `followed` goes on the row too (daily-tab 23): the Block Party tab's Following shows these posts.
     select p.*,
            (1 + case when p.followed then (w->>'follow')::float8 else 0 end
               + case when not p.mine and p.created_at > least(lv.at, p_now - interval '24 hours')
                           and not exists (select 1 from my_seen_rows v where v.item_id = p.id)
-                     then (w->>'new')::float8 else 0 end)
+                     then (w->>'new')::float8 else 0 end
+              + (w->>'learned')::float8 * coalesce(ln.up, 0))
+             * (1 - (1 - (w->>'learnedFloor')::float8) * coalesce(ln.down, 0))
              * power(0.5, extract(epoch from p_now - p.created_at) / 3600 / (w->>'newHalf')::float8)
              * greatest((w->>'seenFloor')::float8, power((w->>'seen')::float8,
-                 coalesce((select sum(v.times) from my_seen_rows v where v.item_id = p.id), 0))) as base
+                 coalesce((select sum(v.times) from my_seen_rows v where v.item_id = p.id), 0))) as base,
+           case when ln.up > 0 then ln.name end as learned_name
     from (select p.*, p.mine or exists (select 1 from my_people mp where mp.id = p.submitted_by) as followed
-          from posts p) p, weights, last_visit lv
+          from posts p) p
+    cross join weights
+    cross join last_visit lv
+    left join learned_rest ln on ln.item_id = p.id
   ),
   -- Live first (town-feed 41, 56): up to 3, what you're Going to, then the most yours (interests, friends Going,
   -- following, gender, your town), then most Going, then importance, then the latest to start. Then what starts
@@ -783,30 +758,33 @@ as $$
   live_now as (
     select t.id, row_number() over (order by t.live_ok desc, case when not t.live_ok then case when p_now < t.part_start then t.part_start else t.starts_at end end,
                                              t.going desc,
-                                             (1 + t.friend_pts + t.follow_pts + t.interest_pts + t.gender_pts) * t.town_x desc,
+                                             (1 + t.friend_pts + t.follow_pts + t.interest_pts + t.gender_pts + t.learned_pts) * t.town_x desc,
                                              t.going_n desc, coalesce(t.importance, 3) desc, t.starts_at desc, t.id) as nth
     from totals t
     where t.live_ok or t.soon_ok
   ),
   -- The top five (town-feed 73; Jesse, 2026-11-17: "feel like there's big events going on", "make it personable", "mixed
   -- up a little bit too. Each time"). Real happenings from today to 7 days ahead, not on top as live already. Big first:
-  -- importance, a friend Going and the Going count, each a doubling; yours (an interest, or a kind you went Going to) two
-  -- steps more (town-feed 76; Jesse, 2026-11-17: "doesn't necessarily have to be a big event. just meant for that
-  -- person"), so what you like comes before what's big, and a 5 the whole Town turns out for ties a 3 you like; soonest a little; one that repeats (a weekly class, bingo night) counts half, as no big night out.
+  -- importance, a friend Going and the Going count, each a doubling; yours (an interest) two steps more, and what your taps
+  -- taught (feed-learns 06) up to two thirds of that, as its points are to an interest's (town-feed 76; Jesse, 2026-11-17:
+  -- "doesn't necessarily have to be a big event. just meant for that person"), so what you like comes before what's big, and a 5 the whole Town turns out for ties a 3 you like; soonest a little; one that repeats (a weekly class, bingo night) counts half, as no big night out.
   -- Going, seen, Not interested and a meeting sink it as they sink the rest.
   top_pool as (
     select t.id, x.mine,
            lower(btrim(coalesce(nullif(t.card->>'club_name', ''), nullif(t.card->>'source_name', ''), t.host))) as creator,
-           power(2, coalesce(t.importance, 3) + case when x.mine then (w->>'topYours')::float8 else 0 end + case when t.friends_n > 0 then 1 else 0 end
+           power(2, coalesce(t.importance, 3)
+                    + (w->>'topYours')::float8 * case when t.matched is not null then 1
+                                                      else t.learned_pts / (w->>'interest')::float8 end
+                    + case when t.friends_n > 0 then 1 else 0 end
                     + coalesce(t.going_n, 0)::float8 / (coalesce(t.going_n, 0) + 10))
              * power(0.5, t.days_away / (w->>'topSoonHalf')::float8)
-             * t.acted * t.hidden_x * t.meeting_x * t.town_x * t.seen_x * t.facts_x
+             * t.acted * t.hidden_x * t.meeting_x * t.town_x * t.seen_x * t.facts_x * t.learned_x
              * case when lb.recurrence is not null then (w->>'topRepeat')::float8 else 1 end as weight
     from totals t
     left join labels lb on lb.series = t.series
     cross join weights
     cross join town
-    cross join lateral (select t.matched is not null or t.tags && (select k.kinds from my_kinds k) as mine) x
+    cross join lateral (select t.matched is not null or t.learned_pts > 0 as mine) x
     where p_top_seed is not null and p_only is null and not p_later
       and t.live_kind and t.final_score is null
       and t.event_date <= town.today + (w->>'topDays')::int
@@ -867,7 +845,7 @@ as $$
     from pool p
   ),
   ordered as (
-    select s.id, s.spacing, s.live, s.top, s.creator,
+    select s.id, s.spacing, s.live, s.top, s.creator, s.base * s.spacing as score,
            -- Later Events (town-feed 23) by their start, not their points. Live, then the top five (town-feed 73).
            row_number() over (order by case when p_later then s.sort_at end, s.live nulls last, s.top nulls last,
                                        s.base * s.spacing desc,
@@ -876,28 +854,46 @@ as $$
   ),
   first_cards as (
     select (select (w->>'newsEvery')::int from weights) as every, (select count(*) from ordered) as events,
-           -- With no roll, none: live cards count toward the 5th spot, as they always have.
-           case when exists (select 1 from ordered o where o.top is not null)
-                then (select count(*) from ordered o where o.live is not null or o.top is not null) else 0 end as k
+           -- Live cards and the top five lead, with no News between them.
+           (select count(*) from ordered o where o.live is not null or o.top is not null) as k
   ),
-  -- Events and posts leave every 5th spot open for News you haven't seen; with none left the next card moves up. Live
-  -- cards and the top five (`k` of them, town-feed 73) come first with no News between them, and the count starts
-  -- after them. They share the live lane, so the creator rule below never moves one out of the top.
+  -- News by its score among the Events (feed-learns 05): each story goes after the Events that score higher, but at most one
+  -- card in 5 is News (`every`), so a story the cap pushes down waits for the next open spot, never two together. Story i
+  -- (by score) lands at spot every * i + the most of (want_j - every * j) over the stories at or above it, `want` being
+  -- its spot with no cap. One whose spot falls past the last Event waits for a later open; a town with next to no Events
+  -- shows what it has.
+  news_want as (
+    select n.id, n.source_name, n.i,
+           c.k + (select count(*) from ordered o where o.live is null and o.top is null and o.score > n.score) + n.i as want
+    from (select n.id, n.source_name, n.score,
+                 row_number() over (order by n.score desc, n.published_at desc, n.id) as i
+          from news_scored n where not n.must_know) n
+    cross join first_cards c
+  ),
+  news_spots as (
+    select w.id, w.source_name, w.i, w.spot
+    from (select w.*, c.every * w.i + max(w.want - c.every * w.i) over (order by w.i) as spot
+          from news_want w cross join first_cards c) w
+    cross join first_cards c
+    where w.spot - w.i <= c.events or c.events - c.k < c.every - 1
+  ),
+  -- A must-know (feed-learns 05) goes first, the newest first, outside the cap. Then Events and posts, each after the
+  -- stories placed above it.
   spots as (
     select x.id, x.spacing, x.lane, x.creator, row_number() over (order by x.place, x.id)::int as spot
     from (
-      select o.id, o.spacing, case when o.live is null and o.top is null then 1 else 0 end as lane, o.creator,
-             case when o.nth <= c.k then o.nth
-                  else o.nth + (o.nth - c.k - 1) / (c.every - 1) end as place
-      from ordered o
-      cross join first_cards c
-      union all
-      -- Only as many as the Events leave spots for, so never two together; the rest wait for a later open. A
-      -- town with next to no Events shows what it has.
-      select n.id, 1::float8, 2, lower(btrim(n.source_name)), c.k + n.nth * c.every
+      -- Its own lane (3), so the creator rule never moves it off the top.
+      select n.id, 1::float8 as spacing, 3 as lane, lower(btrim(n.source_name)) as creator,
+             row_number() over (order by n.published_at desc, n.id) - 1000000 as place
       from news_scored n
-      cross join first_cards c
-      where c.events - c.k < c.every - 1 or n.nth <= (c.events - c.k) / (c.every - 1)
+      where n.must_know
+      union all
+      select o.id, o.spacing, case when o.live is null and o.top is null then 1 else 0 end, o.creator,
+             o.nth + (select count(*) from news_spots ns where ns.spot - ns.i < o.nth)
+      from ordered o
+      union all
+      select ns.id, 1::float8, 2, lower(btrim(ns.source_name)), ns.spot
+      from news_spots ns
     ) x
   ),
   -- The same creator never twice in a row (town-feed 66, Jesse 2026-11-13): the Town feed only. The Block Party tab
@@ -930,14 +926,15 @@ as $$
               when e.lift = 'follow' then e.followed
               when e.lift = 'interest' then e.matched[1]
               when e.lift = 'friend' then e.friends_people->0->>'name'
-              when e.lift = 'tapped' then coalesce(e.tapped_team, c.name, e.source_name) end,
+              when e.lift = 'learned' then e.learned_name end,
          -- The Score line (ticket 18): the keys the shipped app reads stay, the dropped parts at 0.
          case when public.is_admin() then jsonb_build_object(
            'interest', e.interest_pts, 'gender', e.gender_pts, 'yours', e.friend_pts + e.follow_pts, 'new', e.new_pts,
            'friend', e.friend_pts,
-           -- A Sports pick's own-team game counts as a follow (onboarding 48), never as tapped.
-           'follow', case when e.followed is null and e.tapped_n > 0 and coalesce(e.importance, 3) <> 1 then 0 else e.follow_pts end,
-           'tapped', case when e.followed is null and e.tapped_n > 0 and coalesce(e.importance, 3) <> 1 then e.follow_pts else 0 end,
+           'follow', e.follow_pts, 'tapped', 0,
+           -- What your taps taught (feed-learns 06): its points, its sink and its key, as "tag: poetry".
+           'learned', round(e.learned_pts::numeric, 4), 'learnedX', round(e.learned_x::numeric, 4),
+           'learnedKey', e.learned_kind || ': ' || e.learned_name,
            'town', e.town_x, 'seen', e.seen_x, 'facts', e.facts_x, 'live', e.live_ok,
            'popular', 0, 'size', 0, 'sizeStep', 1, 'importance', e.importance_pts,
            'daysAway', round(e.days_away::numeric, 2), 'soon', round(e.soon::numeric, 4),
@@ -981,9 +978,14 @@ as $$
   -- post has several (private.news_photo, town-feed 77).
   select n.id, n.title, null::text, np.url, n.source_name, n.published_at,
          null::text, n.leaves_at,
-         case when n.matched is not null then 'interest' end, n.matched[1],
+         case when n.matched is not null then 'interest' when n.learned_name is not null then 'learned' end,
+         coalesce(n.matched[1], n.learned_name),
          -- Its hearts, every account's, and whether the caller gave one (inside-cards 22), as an Event's card says.
-         null::jsonb, private.news_heart_count(n.id),
+         -- The Score line (feed-learns 05): its importance, must-know and score.
+         case when public.is_admin() then jsonb_build_object(
+           'importance', coalesce(n.importance, 3), 'mustKnow', n.must_know, 'total', round(n.score::numeric, 4),
+           'spot', s.spot, 'of', count(*) over ()) end,
+         private.news_heart_count(n.id),
          exists (select 1 from public.news_likes h where h.item_id = n.id and h.user_id = auth.uid()), false,
          -- The place's logo first, as its Search tile and Instagram's avatars show a place; else its
          -- photo (place_picture).
@@ -1002,7 +1004,8 @@ as $$
          null::text, p.created_at + interval '7 days',
          -- From you or someone you follow it says so, with their name, as an Event's row does (daily-tab 23: the
          -- Block Party tab's Following shows these); a stranger's says nothing.
-         case when p.followed then 'follow' end, case when p.followed then pp.poster->>'name' end, null::jsonb,
+         case when p.followed then 'follow' when p.learned_name is not null then 'learned' end,
+         case when p.followed then pp.poster->>'name' else p.learned_name end, null::jsonb,
          private.heart_count(p.id),
          exists (select 1 from public.event_likes h where h.event_id = p.id and h.user_id = auth.uid()),
          false, null::jsonb,

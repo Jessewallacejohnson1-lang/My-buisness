@@ -128,7 +128,7 @@ struct NotificationsPage: View {
             } else if notices.failed {
                 // The Town feed's words for a read that failed.
                 ContentUnavailableView("Couldn't load", systemImage: "bell",
-                                       description: Text("Check your connection and try again."))
+                                       description: Text(FeedStateCopy.retryMessage))
                     .allowsHitTesting(false)
             }
         }
@@ -156,7 +156,7 @@ private struct NoticeRow: View {
         NavigationLink(value: NoticeEventRoute(item: FeedCardItem(notice.event))) {
             HStack(spacing: NoticeMetric.gap) {
                 NoticeFace(url: notice.picture)
-                Text("\(Text(notice.name).font(.sansSemibold(15))) \(notice.words(now: now)) \(Text(PostingCard.relativeLabel(for: notice.changedAt, now: now)).foregroundStyle(Hue.inkSecondary))")
+                Text("\(Text(notice.name).font(.sansSemibold(15))) \(notice.words(now: now)) \(Text(DateHelpers.ago(notice.changedAt, now: now)).foregroundStyle(Hue.inkSecondary))")
                     .font(.sans(15))
                     .foregroundStyle(Hue.ink)
                     .multilineTextAlignment(.leading)
@@ -180,7 +180,7 @@ private struct NamedRow: View {
         NavigationLink(value: PostRoute(post: named.post, comments: named.opensComments)) {
             HStack(spacing: NoticeMetric.gap) {
                 Avatar(named.photo, size: NoticeMetric.face, outlined: true)
-                Text("\(who) \(named.words) \(Text(PostingCard.relativeLabel(for: named.when, now: now)).foregroundStyle(Hue.inkSecondary))")
+                Text("\(who) \(named.words) \(Text(DateHelpers.ago(named.when, now: now)).foregroundStyle(Hue.inkSecondary))")
                     .font(.sans(15))
                     .foregroundStyle(Hue.ink)
                     .multilineTextAlignment(.leading)
@@ -241,7 +241,7 @@ private struct HelloItemRow: View {
         let row = item.row(now: now)
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
-            Text("\(Text(row.name).font(.sansSemibold(15))) \(row.words) \(Text(PostingCard.relativeLabel(for: item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
+            Text("\(Text(row.name).font(.sansSemibold(15))) \(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.leading)

@@ -220,7 +220,7 @@ struct GroupPage: View {
 
     /// Every list that shows the Group reads it again.
     private func refresh() {
-        Task { if let groups = await you?.refreshGroups() { actions.read(groups) } }
+        Task { await you?.refreshGroups() }
     }
 
     // MARK: Pictures
@@ -252,11 +252,7 @@ struct GroupPage: View {
                         .frame(width: proxy.size.width, height: proxy.size.height + Event.heroUnderlap)
                     }
                 }
-                // Pulling the page down past its top stretches the picture from its bottom edge.
-                .visualEffect { content, proxy in
-                    let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                    return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-                }
+                .pullStretch()
                 .overlay(alignment: .bottomLeading) { credit }
                 .overlay(alignment: .bottomTrailing) { counter }
         }

@@ -545,17 +545,7 @@ enum ChatWords {
         return said
     }
 
-    /// When, short, as Instagram's rows say it: now, 5m, 3h, 2d, 3w.
-    static func ago(_ date: Date, now: Date = .now) -> String {
-        let seconds = now.timeIntervalSince(date)
-        if seconds < 60 { return "now" }
-        if seconds < 3600 { return "\(Int(seconds / 60))m" }
-        if seconds < 24 * 3600 { return "\(Int(seconds / 3600))h" }
-        let days = Int(seconds / (24 * 3600))
-        return days < 7 ? "\(days)d" : "\(days / 7)w"
-    }
-
-    /// The same for VoiceOver, said whole: "3 days ago".
+    /// When, for VoiceOver, said whole: "3 days ago" (the short one is `DateHelpers.ago`).
     static func agoSpoken(_ date: Date) -> String {
         date.timeIntervalSinceNow > -60 ? "now" : date.formatted(.relative(presentation: .numeric, unitsStyle: .wide))
     }

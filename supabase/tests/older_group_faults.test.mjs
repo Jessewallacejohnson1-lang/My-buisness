@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -19,17 +20,7 @@ for (const [who, name] of [[SAM, 'Sam Rivera'], [ANA, 'Ana Lee'], [STAN, 'Stan G
 await db.query('insert into private.friendships (a, b, requested_by) values ($1, $2, $1)', [SAM, STAN].sort());
 await db.exec(`insert into storage.buckets (id, name, public) values ('event-images', 'event-images', true) on conflict (id) do nothing`);
 
-const roles = { service: 'service_role', watch: 'watch' };
-async function as(who, sql, params = []) {
-  if (roles[who]) await db.exec(`discard plans; set role ${roles[who]}; set request.jwt.claims = '{"role": "${roles[who]}"}'`);
-  else if (who === null) await db.exec('set role anon');
-  else await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: who, is_anonymous: false })}'`);
-  try {
-    return (await db.query(sql, params)).rows;
-  } finally {
-    await db.exec('reset role; reset request.jwt.claims');
-  }
-}
+const as = signedIn(db);
 const tomorrow = (await db.query(`select ((now() at time zone 'America/Chicago')::date + 1)::text as d`)).rows[0].d;
 const URL_ = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/event-images/';
 const first = (who, club) => `${who}/group-${club}.jpg`;

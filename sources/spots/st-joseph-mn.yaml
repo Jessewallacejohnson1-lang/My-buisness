@@ -8,6 +8,8 @@
 "Downtown": [45.56455, -94.31825]  # Minnesota St at College Ave N
 "Downtown St. Cloud": [45.5603, -94.1604]  # W St. Germain St, halfway from Mexican Village (509) to the White Horse (809)
 
+"Lions Building, Millstream Park": [45.57007, -94.32874]  # Millstream Park's door: the Lions calendar says "Millstream Park, Lions Building"
+
 # Away places Overture and OpenStreetMap don't agree on.
 "VA Medical Center, St. Cloud": [45.57437, -94.21328]  # 4801 Veterans Dr: Overture's pin, inside OpenStreetMap's grounds
 "St Cloud State University": [45.55222, -94.15238]  # the campus: Overture's pin, inside OpenStreetMap's; its Plymouth site makes the name agree in two towns

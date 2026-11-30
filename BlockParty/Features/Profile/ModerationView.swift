@@ -30,7 +30,7 @@ enum ReviewRow {
     /// "found Oct 19"). Nil when the card doesn't say.
     static func age(createdAt: String?, found: Bool, now: Date) -> String? {
         guard let at = DateHelpers.timestamp(createdAt) else { return nil }
-        guard found else { return PostingCard.relativeLabel(for: at, now: now) }
+        guard found else { return DateHelpers.ago(at, now: now) }
         return Town.gregorian.isDate(at, inSameDayAs: now) ? "found today" : "found \(short(at))"
     }
 
@@ -191,75 +191,49 @@ final class ModerationModel: ObservableObject {
 
     /// `reason` nil approves. The row leaves at once; a failed write brings it back.
     func decidePost(_ api: CommunityAPI, _ post: PendingPost, reason: DeclineReason?) async {
-        guard !acting.contains(post.id), let i = posts.firstIndex(of: post) else { return }
-        acting.insert(post.id); defer { acting.remove(post.id) }
-        withAnimation(Self.leave) { _ = posts.remove(at: i) }
-        do {
-            try await write {
-                if let reason { try await api.declinePost(post.id, reason: reason) }
-                else { try await api.approvePost(post.id) }
-            }
-        } catch {
-            withAnimation(Self.leave) { posts.insert(post, at: min(i, posts.count)) }
-                completion: { self.rollback(post.id) }
-            Log.network("Moderation.decidePost: \(error)")
+        await decide(post, in: \.posts, "decidePost") {
+            if let reason { try await api.declinePost(post.id, reason: reason) }
+            else { try await api.approvePost(post.id) }
         }
     }
 
     func decideClub(_ api: CommunityAPI, _ club: ClubRow, approve: Bool) async {
-        guard !acting.contains(club.id), let i = clubs.firstIndex(where: { $0.id == club.id }) else { return }
-        acting.insert(club.id); defer { acting.remove(club.id) }
-        withAnimation(Self.leave) { _ = clubs.remove(at: i) }
-        do {
-            try await write { try await api.setClubStatus(club.id, status: approve ? .approved : .rejected) }
-        } catch {
-            withAnimation(Self.leave) { clubs.insert(club, at: min(i, clubs.count)) }
-                completion: { self.rollback(club.id) }
-            Log.network("Moderation.decideClub: \(error)")
+        await decide(club, in: \.clubs, "decideClub") {
+            try await api.setClubStatus(club.id, status: approve ? .approved : .rejected)
         }
     }
 
     /// Keep (the reports go) or take down. The row leaves at once; a failed write brings it back.
     func decideReport(_ api: CommunityAPI, _ report: ReportedEvent, takeDown: Bool) async {
-        guard !acting.contains(report.id), let i = reports.firstIndex(of: report) else { return }
-        acting.insert(report.id); defer { acting.remove(report.id) }
-        withAnimation(Self.leave) { _ = reports.remove(at: i) }
-        do {
-            try await write { try await api.resolveReports(report.id, takeDown: takeDown) }
-        } catch {
-            withAnimation(Self.leave) { reports.insert(report, at: min(i, reports.count)) }
-                completion: { self.rollback(report.id) }
-            Log.network("Moderation.decideReport: \(error)")
-        }
+        await decide(report, in: \.reports, "decideReport") { try await api.resolveReports(report.id, takeDown: takeDown) }
     }
 
     /// A reported chat message: keep it (the report goes) or hide it from the chat. The row leaves at once;
     /// a failed write brings it back.
     func decideMessage(_ api: CommunityAPI, _ report: ReportedMessage, hide: Bool) async {
-        guard !acting.contains(report.id), let i = messages.firstIndex(of: report) else { return }
-        acting.insert(report.id); defer { acting.remove(report.id) }
-        withAnimation(Self.leave) { _ = messages.remove(at: i) }
-        do {
-            try await write { try await ChatAPI(api.db).resolve(report: report.id, hide: hide) }
-        } catch {
-            withAnimation(Self.leave) { messages.insert(report, at: min(i, messages.count)) }
-                completion: { self.rollback(report.id) }
-            Log.network("Moderation.decideMessage: \(error)")
-        }
+        await decide(report, in: \.messages, "decideMessage") { try await ChatAPI(api.db).resolve(report: report.id, hide: hide) }
     }
 
     /// A reported comment: keep it (the report goes) or hide it from every read. The row leaves at once; a failed write
     /// brings it back.
     func decideComment(_ api: CommunityAPI, _ report: ReportedComment, hide: Bool) async {
-        guard !acting.contains(report.id), let i = comments.firstIndex(of: report) else { return }
-        acting.insert(report.id); defer { acting.remove(report.id) }
-        withAnimation(Self.leave) { _ = comments.remove(at: i) }
+        await decide(report, in: \.comments, "decideComment") { try await api.resolveCommentReport(report.id, hide: hide) }
+    }
+
+    /// Every decision, whatever its list: a double tap does nothing while the write is out, the row leaves at once,
+    /// and a write that fails puts it back where it was, then shakes it once it has landed. `name` goes in the log.
+    private func decide<Item: Identifiable>(_ item: Item, in list: ReferenceWritableKeyPath<ModerationModel, [Item]>,
+                                            _ name: String, _ op: () async throws -> Void) async where Item.ID == String {
+        let id = item.id
+        guard !acting.contains(id), let i = self[keyPath: list].firstIndex(where: { $0.id == id }) else { return }
+        acting.insert(id); defer { acting.remove(id) }
+        withAnimation(Self.leave) { _ = self[keyPath: list].remove(at: i) }
         do {
-            try await write { try await api.resolveCommentReport(report.id, hide: hide) }
+            try await write(op)
         } catch {
-            withAnimation(Self.leave) { comments.insert(report, at: min(i, comments.count)) }
-                completion: { self.rollback(report.id) }
-            Log.network("Moderation.decideComment: \(error)")
+            withAnimation(Self.leave) { self[keyPath: list].insert(item, at: min(i, self[keyPath: list].count)) }
+                completion: { self.rollback(id) }
+            Log.network("Moderation.\(name): \(error)")
         }
     }
 
@@ -433,7 +407,7 @@ struct ModerationView: View {
                                     title: report.body ?? "Photo", titleLines: nil,
                                     when: report.eventTitle.map { "In the Going chat of \($0)" },
                                     tag: .init(symbol: "flag",
-                                               text: "Reported: \(ReportReason(rawValue: report.reason)?.label ?? report.reason)"),
+                                               text: ReviewRow.reportTag(reasons: [report.reason], reports: 1, firstAt: nil)),
                                     line: i > 0,
                                     shakes: model.rollbacks[report.id, default: 0],
                                     onOpen: report.photoPath.map { path in { openPhoto(path) } },
@@ -453,7 +427,7 @@ struct ModerationView: View {
                                     title: report.body, titleLines: nil,
                                     when: report.postWords.map { "On the post \(ReviewRow.quoted($0))" },
                                     tag: .init(symbol: "flag",
-                                               text: "Reported: \(ReportReason(rawValue: report.reason)?.label ?? report.reason)"),
+                                               text: ReviewRow.reportTag(reasons: [report.reason], reports: 1, firstAt: nil)),
                                     line: i > 0,
                                     shakes: model.rollbacks[report.id, default: 0],
                                     onOpen: nil,
@@ -745,18 +719,8 @@ struct ReviewQueueRow: View {
         .overlay(alignment: .top) {
             if line { Hue.hairline.frame(height: 1).padding(.leading, ReviewMetric.side) }
         }
-        .keyframeAnimator(initialValue: CGFloat.zero, trigger: shakes) { [reduceMotion] row, x in
-            row.offset(x: reduceMotion ? 0 : x)
-        } keyframes: { _ in
-            // Join's shake on the event page (guessed there too): out 6 pt, dying away, 0.32 s.
-            KeyframeTrack {
-                CubicKeyframe(6, duration: 0.06)
-                CubicKeyframe(-5, duration: 0.08)
-                CubicKeyframe(3, duration: 0.07)
-                CubicKeyframe(-1.5, duration: 0.06)
-                CubicKeyframe(0, duration: 0.05)
-            }
-        }
+        // Join's shake on the event page.
+        .turnBackShake(failures: shakes, shakes: !reduceMotion)
     }
 
     private var summary: some View {

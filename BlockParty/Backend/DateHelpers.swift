@@ -1,50 +1,13 @@
 //
 //  DateHelpers.swift
-//  Block Party — timezone-correct date helpers, ported from packages/core/src/db.ts.
+//  Block Party — reading the server's dates, writing the timestamps the app sends, and the short time-ago words.
 //
-//  THE most important correctness rule: dates are computed in the device-LOCAL
-//  timezone, never UTC. An evening event must stay on "today".
+//  An evening event must stay on "today": a plain date is the Town's day, never UTC's.
 //
 
 import Foundation
 
 enum DateHelpers {
-    /// Now ± n days.
-    static func addDays(_ n: Int) -> Date {
-        Calendar.current.date(byAdding: .day, value: n, to: Date()) ?? Date()
-    }
-
-    /// Friendly label ("Sat, Jul 5") for a YYYY-MM-DD string, parsed as local.
-    static func prettyDate(_ ymd: String) -> String {
-        let parts = ymd.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return ymd }
-        var c = DateComponents()
-        c.year = parts[0]; c.month = parts[1]; c.day = parts[2]
-        guard let date = Calendar.current.date(from: c) else { return ymd }
-        return prettyFormatter.string(from: date)
-    }
-
-    /// Display only (text on screen), built once: "Sat, Jul 5" in the phone's own zone.
-    private static let prettyFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = "EEE, MMM d"
-        return f
-    }()
-
-    /// Whole-day difference between two YYYY-MM-DD strings (b − a), parsed local.
-    /// nil on parse failure. Used to detect an event's recurrence cadence.
-    nonisolated static func daysBetween(_ a: String, _ b: String) -> Int? {
-        let pa = a.split(separator: "-").compactMap { Int($0) }
-        let pb = b.split(separator: "-").compactMap { Int($0) }
-        guard pa.count == 3, pb.count == 3 else { return nil }
-        var ca = DateComponents(); ca.year = pa[0]; ca.month = pa[1]; ca.day = pa[2]
-        var cb = DateComponents(); cb.year = pb[0]; cb.month = pb[1]; cb.day = pb[2]
-        let cal = Calendar.current
-        guard let da = cal.date(from: ca), let db = cal.date(from: cb) else { return nil }
-        return cal.dateComponents([.day], from: cal.startOfDay(for: da), to: cal.startOfDay(for: db)).day
-    }
-
     // MARK: - Reading the server's dates
     //
     // The one owner of turning the server's date strings into `Date`s, and of writing the
@@ -104,5 +67,19 @@ enum DateHelpers {
         let read = calendar.dateComponents([.year, .month, .day], from: date)
         guard read.year == year, read.month == month, read.day == day else { return nil }
         return date
+    }
+
+    // MARK: - Time ago, short
+
+    /// When, short, as Instagram's rows say it: "now" / "5m" / "4h" / "3d" / "2w", and a future date is "now". The
+    /// app's one copy: feed cards, News, comments, Notifications, Review and Messages rows. Deliberately not
+    /// `RelativeDateTimeFormatter`, which says "4 hours ago" and wraps the header at Dynamic Type sizes.
+    nonisolated static func ago(_ date: Date, now: Date = .now) -> String {
+        let seconds = now.timeIntervalSince(date)
+        if seconds < 60 { return "now" }
+        if seconds < 3600 { return "\(Int(seconds / 60))m" }
+        if seconds < 24 * 3600 { return "\(Int(seconds / 3600))h" }
+        let days = Int(seconds / (24 * 3600))
+        return days < 7 ? "\(days)d" : "\(days / 7)w"
     }
 }
