@@ -289,19 +289,6 @@ as $$
   series_ok as materialized (
     select s.id from window_ids w, private.events_shown_to(w.ids, p_now, true, false) s(id)
   ),
-  -- The games that stay in the caller's Town feed though they follow neither team (game-card 38): Going or Hearted lets
-  -- every rule but the age ones through (inside-cards 16), and a friend Going, as it does a middle school game.
-  games_kept as materialized (
-    select r.event_id as id from public.event_rsvps r where r.user_id = auth.uid()
-    union
-    select l.event_id from public.event_likes l where l.user_id = auth.uid()
-    union
-    select f.event_id
-    from window_ids w,
-         private.friends_going(array(select e.id from public.club_events e
-                                     where e.id = any(w.ids) and e.team_ids is not null)) f
-    where auth.uid() is not null
-  ),
   real_events as (
     select e.*,
            coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
@@ -382,13 +369,14 @@ as $$
       and e.id in (select a.id from series_ok a)
       -- Followers only (a JV game, an away game, a banquet): only for those following its activity
       -- or its school (Jesse, 2026-10-25). In the Town feed a game is too, unless it is a Big game, Importance 4 or 5,
-      -- which everyone sees, far away or not, or one you're Going to or hearted or a friend is Going to (BP app
-      -- game-card 38, Jesse 2026-11-30). Middle school's and a Knowledge Bowl keep their own rule
-      -- (private.events_shown_to); the Block Party tab's Event of the day (p_only) keeps today's.
-      and (case when e.team_ids is not null and p_only is null
+      -- which everyone sees, far away or not (BP app game-card 38, Jesse 2026-11-30); Going, a Heart or a friend Going
+      -- doesn't keep one ("town feed is more new things"). Middle school's and a Knowledge Bowl keep their own rule
+      -- (private.events_shown_to); Later Events (p_later) and the Block Party tab's Event of the day (p_only) keep
+      -- every game, as before ("they stay").
+      and (case when e.team_ids is not null and p_only is null and not p_later
                      and not (coalesce('middle_school' = any(e.interests), false)
                               or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
-                then coalesce(e.importance, 0) >= 4 or e.id in (select k.id from games_kept k)
+                then coalesce(e.importance, 0) >= 4
                 else not e.followers_only end
            or fl.followed is not null)
   ),

@@ -104,6 +104,14 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(spotReads, [["bingo"]], "tomorrow's spot isn't read")
     }
 
+    /// Today's games stay on the map though they left the Town feed (BP app game-card 38): from Search's calendar,
+    /// once each when the feed has one too, and never another day's.
+    func testTodaysCalendarGamesJoinTheFeedsCards() {
+        model.games = { [self] in [card("hockey"), card("bingo"), card("football", on: "2026-11-08")] }
+        model.show([card("bingo")])
+        XCTAssertEqual(model.today.events.map(\.id), ["bingo", "hockey"])
+    }
+
     /// Midnight rolls the map over to the new day and reads the Town feed again, with no one
     /// touching it: tomorrow's card goes on.
     func testMidnightRollsTheDayOverAndReadsAgain() async {

@@ -37,6 +37,7 @@ struct SJMapView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TownFeed.self) private var townFeed
+    @Environment(SearchModel.self) private var searchModel
     @Environment(LiveGames.self) private var liveGames
     // The map's clock decides which day is today, so `-map-now` can move it in DEBUG.
     @StateObject private var model = MapModel(now: { TodayBubbleClock.now() })
@@ -124,6 +125,11 @@ struct SJMapView: View {
             if let ask = request?.ask {
                 arrive(ask)
                 request?.ask = nil
+            }
+            // Today's games stay on the map though they left the Town feed (BP app game-card 38); one you hid or whose
+            // host you muted stays off it, as on Town.
+            model.games = { [searchModel, townFeed] in
+                (searchModel.calendar ?? []).map(\.item).filter { $0.game != nil && !townFeed.hides.isHidden($0) }
             }
             model.start(auth: auth, feed: townFeed, live: liveGames)
             Haptics.prepare()

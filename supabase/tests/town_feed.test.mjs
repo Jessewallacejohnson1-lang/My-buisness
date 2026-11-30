@@ -546,7 +546,7 @@ test("a team's games on two days lift its next game in that sport and name it; n
             'Augsburg and Bethel were in one tapped game each: a little');
 });
 
-test("a Sports pick follows the town's own teams' Big games and says its interest; it brings no other game in (onboarding 48, game-card 38)", async () => {
+test("a Sports pick follows the town's own teams' Big games and says its interest; no other game comes in by it or a Heart (onboarding 48, game-card 38)", async () => {
   await reset();
   await teams(['saint-johns', "Saint John's"], ['augsburg', 'Augsburg'], ['bethel', 'Bethel']);
   const sports = { source_name: SJU, category: 'watch_sports' };
@@ -571,16 +571,13 @@ test("a Sports pick follows the town's own teams' Big games and says its interes
   assert.equal(withSports['Augsburg Soccer vs Bethel'].score.yours, 0);
   // A followers-only game stays for its followers.
   assert.equal(withSports['SJU JV Soccer at Bethel'], undefined);
-  // An own team's game that isn't Big stays out of the Town feed, Sports pick or not (game-card 38): the Block Party
-  // tab offers it.
+  // An own team's game that isn't Big stays out of the Town feed, Sports pick or Heart or not (game-card 38): the
+  // Block Party tab offers it. Routine business (importance 1) gets no follow points, which only Event of the day reads.
   await db.exec('reset role');
   const routine = await game('SJU Soccer scrimmage', '2026-10-10', 'Soccer', ['saint-johns', 'augsburg'],
                              { ...sports, importance: 1 });
-  assert.equal((await read(['watch_sports']))['SJU Soccer scrimmage'], undefined);
-  // Routine business (importance 1) gets no follow points, own team or not: it shows here only through your own Heart.
-  await db.exec('reset role');
   await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [routine, YOU]);
-  assert.equal((await read(['watch_sports']))['SJU Soccer scrimmage'].score.follow, 0);
+  assert.equal((await read(['watch_sports']))['SJU Soccer scrimmage'], undefined);
 });
 
 test('one tapped game lifts its team only a little, and its own day\'s JV game is another card', async () => {
@@ -2972,7 +2969,7 @@ test('Event of the day is never a followers-only Event, even for its followers',
 
 // Games leave the Town feed (BP app game-card 38, Jesse 2026-11-30: "leaves town feed but people can find games in bp
 // tab"): a game reaches it only for whoever follows one of its teams, or that sport of one, unless it is a Big game.
-test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too, or you or a friend go; middle school and Event of the day keep their rules (game-card 38)', async () => {
+test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too; Going or a friend never keeps one; middle school, Later Events and Event of the day keep their rules (game-card 38)', async () => {
   await reset();
   await schools();
   const plain = await game('Cathedral Volleyball vs Sartell', day(1), 'Volleyball', ['cathedral', 'sartell'],
@@ -2999,17 +2996,18 @@ test('a game reaches the Town feed only for its teams\' followers unless it is B
   await db.exec('reset role; delete from public.town_follows');
   assert.deepEqual(await seen(['middle_school']), plus('Sartell 7th Grade Volleyball vs Apollo'),
                    'middle school by its own rule: whoever picked it');
-  // Going, a Heart, a friend Going: each keeps a game (inside-cards 16).
+  // Going, a Heart, a friend Going: none keeps a game (Jesse: "town feed is more new things").
   await goes(plain, ME);
   await neighbour(ANNA, 'Anna Lee');
   await befriend(ME, ANNA);
   await goes(hockey, ANNA);
-  assert.deepEqual(await seen(), plus('Apollo Hockey vs Sartell', 'Cathedral Volleyball vs Sartell'),
-                   'your Going and a friend\'s');
-  await db.exec('reset role; delete from public.event_rsvps');
   await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [plain, ME]);
-  assert.deepEqual(await seen(), plus('Cathedral Volleyball vs Sartell'), 'your Heart');
-  await db.exec('reset role; delete from public.event_likes');
+  assert.deepEqual(await seen(), BIG, 'Going, a friend Going, a Heart');
+  await db.exec('reset role; delete from public.event_rsvps; delete from public.event_likes');
+  // Later Events keep every game (Jesse: "they stay"): one past its show-from day is there, Big or not.
+  await game('Cathedral Volleyball vs Apollo', day(30), 'Volleyball', ['cathedral', 'apollo'], { importance: 3 });
+  await signIn(ME);
+  assert.ok((await later(nowTown())).includes('Cathedral Volleyball vs Apollo'), 'Later Events');
   // Event of the day still offers the day's standout game to anyone (the Block Party tab keeps every game).
   await standouts(day(1), [plain]);
   await signIn(ME);
