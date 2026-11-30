@@ -16,7 +16,11 @@ waitlist website.
 - `tests/`: fixed stories for the database functions, run in PGlite (Postgres compiled to
   WASM, so no Docker): `npm install && npm test` there. The Town feed's are in
   `town_feed.test.mjs`. Every story file starts from `realDatabase()` in `fixture.mjs`: every
-  migration, oldest first (under half a second), over stand-ins for what the platform provides. A
+  migration, oldest first, over stand-ins for what the platform provides. `npm test` builds that
+  once (`globalSetup` in `fixture.mjs`) and each story file starts from a saved copy, with the
+  session the build left; a file run on its own (`node --test <file>`) builds its own. The bar is
+  1.5 s of CPU per story file's start. Measured 2026-11-29 on the M4 Air at 455 migrations: a copy
+  0.18 s (0.38 s CPU), a build 1.1 to 1.4 s (2.4 to 3.2 s CPU). A
   story adds only its rows, and they meet the real required fields, foreign keys and read rules
   (`status` defaults to pending; `people()` adds whoever a row names). Don't copy a table, rule or
   function into a story: a copy keeps passing after the real one changes. Only something the

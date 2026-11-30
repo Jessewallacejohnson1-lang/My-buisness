@@ -1,6 +1,8 @@
 // The real database for a story: what a Supabase project has before any migration, then every
-// migration, oldest first. A story keeps only its rows.
-import { readFileSync, readdirSync } from 'node:fs';
+// migration, oldest first. A story keeps only its rows. npm test builds it once (globalSetup) and each
+// story file starts from a saved copy; a file run on its own builds its own.
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -8,6 +10,36 @@ import { PGlite } from '@electric-sql/pglite';
 export const migrations = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
 export async function realDatabase() {
+  const copy = process.env.BP_DB_COPY;
+  if (!copy) return build();
+  const db = await PGlite.create({ loadDataDir: new Blob([readFileSync(join(copy, 'data.tar'))]) });
+  // A saved copy keeps the data but not the session the build left (UTC, function bodies unchecked).
+  for (const { name, setting } of JSON.parse(readFileSync(join(copy, 'session.json'), 'utf8'))) {
+    await db.query('select set_config($1, $2, false)', [name, setting]);
+  }
+  return db;
+}
+
+// Run once by npm test (--test-global-setup) before any story file: the copy every file starts from.
+export async function globalSetup() {
+  const db = await build();
+  // A copy starts as after a crash (PGlite saves a running database), and the recovery's progress timer
+  // would keep every story file's node running forever.
+  await db.exec('alter system set log_startup_progress_interval = 0');
+  await db.exec('checkpoint'); // or each copy replays the build's log as it starts
+  const copy = mkdtempSync(join(tmpdir(), 'bp-db-'));
+  const { rows } = await db.query(`select name, setting from pg_settings where source = 'session'`);
+  writeFileSync(join(copy, 'session.json'), JSON.stringify(rows));
+  writeFileSync(join(copy, 'data.tar'), new Uint8Array(await (await db.dumpDataDir('none')).arrayBuffer()));
+  await db.close();
+  process.env.BP_DB_COPY = copy;
+}
+
+export function globalTeardown() {
+  rmSync(process.env.BP_DB_COPY, { recursive: true, force: true });
+}
+
+async function build() {
   const db = await PGlite.create();
   await db.exec(`set timezone = 'UTC'`);
   // The API roles (service_role skips row security), their grants and the owner's default grants, and
