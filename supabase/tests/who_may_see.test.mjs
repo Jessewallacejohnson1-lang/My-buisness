@@ -137,3 +137,13 @@ test('a muted host and every date of a series said Not interested to leave the f
   const joetown = (await as(ADULT, `select public.town_page('st-joseph-mn', 'town') as p`))[0].p.events.map((e) => e.title);
   assert.deepEqual(joetown, ['Tree lighting']);
 });
+
+test("in the feed a series' first date stands for the series: one an under-18 may not see keeps its later dates out too", async () => {
+  await reset();
+  await add('Trivia night', { ages: '19+' });
+  const later = await add('Trivia night');
+  await db.query(`update public.club_events set event_date = event_date + 7 where id = $1`, [later]);
+  const feed = async (who) => (await readers.feed(who)).filter((t) => t === 'Trivia night').length;
+  assert.equal(await feed(ADULT), 1, 'the series shows once, at its first date');
+  assert.equal(await feed(TEEN), 0, 'its first date is 19+, so the series stays out for an under-18');
+});

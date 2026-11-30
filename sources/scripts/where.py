@@ -7,9 +7,12 @@ place rule is one edit with one test.
   - The place line's name is the part before its first comma, unless a parish's name runs to its own " – Town"
     ("St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7": watch-every-place 53). A line outside the
     home town ends with its town.
-  - One town list, NEAR_TOWNS: the towns the readers count as near (20 miles), ours included. Each is a bare town to
-    every step, so "…, Rice" never lands on a St. Joseph Place and a line that is only "Rice" is no one place.
-  - Online: a title naming virtual, online, Zoom, a webinar or a livestream, or a place line of nothing else.
+  - The town lists, as main had them: NEAR_TOWNS, the towns the readers count as near (20 miles), ours included; and
+    TOWN_KEYS, the towns that are no one place to every step. Joining them (Freeport near, 11 more towns bare) is a
+    proposal in codebase-health-3 03: Freeport near would retitle the Joes' "vs Freeport Black Sox" games.
+  - Online: a card shows Online for a title naming virtual, Zoom or a webinar, or a place line "Online" or "Virtual".
+    A place line of online words only ("Zoom webinar", "Livestream") is no one place. The diocese reader drops an
+    Event whose title or place line names virtual, online, Zoom or a webinar (IN_PERSON_NOT).
   - The Place a line names (place_for): the line whole, else the longest known name inside it, else none; the Event's
     poster stands in for its picture.
   - The spot's Ladder, first rung that answers:
@@ -38,7 +41,7 @@ NOWHERE = "nowhere"  # a line that names no one place, as opposed to one nothing
 # --- the place line -------------------------------------------------------------------------------------
 
 # The towns within 20 miles that a reader names: read_events.NEARBY's, the diocese's parish towns 7 to 14 miles off, ours.
-NEAR_TOWNS = {"Albany", "Avon", "Clearwater", "Cold Spring", "Collegeville", "Eden Valley", "Freeport", "Holdingford",
+NEAR_TOWNS = {"Albany", "Avon", "Clearwater", "Cold Spring", "Collegeville", "Eden Valley", "Holdingford",
               "Kimball", "Luxemburg", "Rice", "Richmond", "Rockville", "Royalton", "Sartell", "Sauk Rapids",
               "St. Augusta", "St. Cloud", "St. Joseph", "St. Stephen", "Waite Park"}
 STREET_WORDS = {"street": "st", "saint": "st", "avenue": "ave", "road": "rd", "drive": "dr", "lane": "ln",
@@ -63,16 +66,18 @@ def venue_of(address):
 
 
 def place_key(text):
-    """A place line or name reduced to what tells places apart: its name (venue_of; the town comes after it),
-    saint/street/ordinals spelled one way, no leading "the", letters and digits."""
-    t = venue_of(text)[0].lower().replace("’", "'").replace("&", " and ")
+    """A place line or name reduced to what tells places apart: the part before its first comma (the town comes
+    after it), saint/street/ordinals spelled one way, no leading "the", letters and digits. A parish's " – Town"
+    stays in its key, as every registry key and Event was keyed: venue_of is the reader's, not the key's."""
+    t = (text or "").lower().split(",")[0].replace("’", "'").replace("&", " and ")
     t = " ".join(STREET_WORDS.get(w, w) for w in re.findall(r"[a-z0-9']+", t))
     return re.sub(r"[^a-z0-9]", "", re.sub(r"^the ", "", t))
 
 
 # A town is no one place: an address that reads only "St Joseph" must not claim every "St. Joseph ..." place line
 # (Bloom Styling's did, 2026-10-16).
-TOWN_KEYS = {place_key(t) for t in NEAR_TOWNS} | {"stjosephmn", "minnesota", "mn"}
+TOWN_KEYS = {"stjoseph", "collegeville", "stcloud", "sartell", "waitepark", "avon", "coldspring", "albany",
+             "freeport", "saukrapids", "stjosephmn", "minnesota", "mn"}
 
 
 def town_key(name):
@@ -91,9 +96,17 @@ def place_line(line, town, home):
 
 # --- online and no one place ----------------------------------------------------------------------------
 
-ONLINE_WORDS = {"online", "virtual", "zoom", "webinar", "livestream"}
+ONLINE_WORDS = {"online", "virtual", "zoom", "webinar", "livestream"}  # a place line of these only is no one place
 ONLINE_TOO = {"event", "only", "via", "on", "meeting", "class", "and", "or", "the"}  # "Online via Zoom", not "Zoom Room"
-ONLINE = re.compile(r"\b(?:" + "|".join(sorted(ONLINE_WORDS)) + r")\b", re.I)  # in a title
+# A title the card shows Online for: not "online" or "livestream", so "Silent Auction – bid online" and "Mass with
+# Livestream" keep their place.
+ONLINE = re.compile(r"\b(?:virtual|webinar|zoom)\b", re.I)
+IN_PERSON_NOT = re.compile(r"\b(?:virtual|online|zoom|webinar)\b", re.I)  # the diocese reader's, on title and place
+
+
+def online(title, line):
+    """The card says Online: its title names virtual, Zoom or a webinar, or its place line is "Online" or "Virtual"."""
+    return bool(ONLINE.search(title or "")) or (line or "").strip().lower() in ("online", "virtual")
 
 
 def words(text):
@@ -244,9 +257,9 @@ class Where:
         home = self.town["label"] if self.town else town
         full = f"{line or ''}, {town}" if town and not town_part(line) else line
         ids, named = place_for(full or "", None, self.names, self.home)
-        online = is_online(line)
-        return {"line": "Online" if online else place_line(line, town or home, home),
-                "place": (ids or [None])[0] if named else poster, "named": named, "online": online,
+        on = online("", line)
+        return {"line": "Online" if on else place_line(line, town or home, home),
+                "place": (ids or [None])[0] if named else poster, "named": named, "online": on,
                 "spot": self.spot_of(full, poster, ids if named else None)}
 
     def spot_of(self, line, poster, ids):
@@ -329,17 +342,31 @@ def selftest():
           f"a nearby town's namesake is not the home town's Place (nothing-scheduled 07): {w}")
     w = real.where("SJU", None, "csbsju-events")
     check(w["place"] == "sju" and w["spot"] == [45.57967, -94.39362], f"a Place's short name: {w}")
-    # One town list: a parish town the paper reads is a town to every step, and a town the matcher knows is near.
-    w = real.where("Rice", None, "st-joseph-lions-club")
+    # The town lists as main had them: NEARBY's towns and the parish towns are near, Freeport is not, so the Joes'
+    # games keep "vs Freeport Black Sox" (codebase-health-3 review).
+    w = real.where("Collegeville", None, "sju")
     check(w["spot"] == NOWHERE and not w["named"], f"a bare nearby town is no one place: {w}")
-    from read_events import NEARBY
-    check({t for t, _ in NEARBY.values()} <= NEAR_TOWNS and {place_key(t) for t in NEAR_TOWNS} <= TOWN_KEYS
-          and {"Waite Park", "Freeport", "St. Augusta"} <= NEAR_TOWNS, "one town list: NEARBY's towns, the parish towns, ours")
-    # One Online.
-    for line, want in (("Online via Zoom", True), ("Zoom webinar", True), ("Virtual", True), ("Zoom Room", False),
-                       ("Online Store Pickup Lot", False)):
-        w = real.where(line, None, "sju")
-        check(w["online"] == want and (w["line"] == "Online") == want, f"{line!r} online is {want}: {w}")
+    from read_events import NEARBY, nickname
+    check({t for t, _ in NEARBY.values()} <= NEAR_TOWNS and {"Waite Park", "St. Augusta", "Luxemburg"} <= NEAR_TOWNS
+          and "Freeport" not in NEAR_TOWNS and "rice" not in TOWN_KEYS, "the town lists are main's")
+    check(nickname("Freeport Black Sox") == "Freeport Black Sox", f"a Freeport team keeps its town: {nickname('Freeport Black Sox')!r}")
+    # One Online, as main had it (codebase-health-3 review): the card's words are virtual, Zoom and webinar.
+    for title, line, want in (("Book club", "Online", True), ("Book club", "Virtual", True), ("Zoom book club", "", True),
+                              ("Grief webinar", "Library", True), ("Silent Auction – bid online", "Parish Hall", False),
+                              ("Mass with Livestream", "Church of Saint Joseph", False),
+                              ("Book club", "Online via Zoom", False), ("Book club", "Zoom Room", False)):
+        check(online(title, line) == want, f"{title!r} at {line!r}: Online is {want}")
+    w = real.where("Online", None, "boutique-peony-white")
+    check(w["online"] and w["line"] == "Online", f"an Online line shows Online: {w}")
+    check(not IN_PERSON_NOT.search("Mass with Livestream — St. Joseph, Church of St. Joseph"),
+          "the diocese reader keeps a Mass with Livestream")
+    check(IN_PERSON_NOT.search("Silent Auction – bid online") and IN_PERSON_NOT.search("Zoom rosary"),
+          "the diocese reader drops what main's dropped: online, Zoom")
+    # A " – Town" stays in a name's key, as main keyed it: venue_of cuts it for the reader only.
+    for name, want in (("St. Wendelin Parish – Luxemburg, 22714 State Highway 15, St. Cloud", "stwendelinparishluxemburg"),
+                       ("St. Mary, Help of Christians Parish – St. Augusta, 24588 Co Rd 7", "stmary"),
+                       ("Church of St. Joseph, 12 College Ave N", "churchofstjoseph")):
+        check(place_key(name) == want, f"place_key({name!r}) is {place_key(name)!r}, want {want!r}")
 
     # The address rung: a Place with an address and no `at` gets a spot where the Census and Overture agree.
     from find_spots import Maps
@@ -410,6 +437,18 @@ def selftest():
                        ("Online Store Pickup Lot", False), ("Virtual Reality Center", False),
                        ("St. Cloud, Lake George Park", False), ("", False)):
         check(is_nowhere(line) == want, f"is_nowhere({line!r}) is {not want}")
+    # registry.py's three, from a checkout's registry loaded by file path (photos.py retag): that checkout's where.py.
+    import importlib.util
+    import shutil
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copy(Path(__file__).with_name("registry.py"), tmp)
+        Path(tmp, "where.py").write_text("def place_key(t): return 'branch'\nnames_index = place_for = None\n")
+        spec = importlib.util.spec_from_file_location("registry_branch", Path(tmp) / "registry.py")
+        branch = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(branch)
+        check(branch.place_key("SJU") == "branch" and registry.place_key("SJU") == "sju",
+              "a checkout's registry asks its own where.py, main's asks main's")
     try:
         got = hand_spots(root)
         check(bool(got) and all(v == NOWHERE or len(v) == 2 for v in got.values()), "sources/spots/ reads: a spot or null")
