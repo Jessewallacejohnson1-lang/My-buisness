@@ -62,6 +62,9 @@ enum YouMetric {
     /// it, https://claude.ai/artifact/VdKZpF5NX8n4hdLVpKAY6J), faded under the ink number. The fade is picked.
     static let dayLogo: CGFloat = 38
     static let dayLogoOpacity: Double = 0.45
+    /// The light shade over a day's photo, so its white number reads on a white flyer or snow (Jesse, five-tabs 13
+    /// Check-in 2: "yes merge" to the pick; its strength picked).
+    static let photoShade: Double = 0.2
     /// The fold's handle, Structured's measured 50 x 5 (BP app `references/profile-middle/SPEC.md`,
     /// "The folded Calendar"), centred in `calendarToLabel`'s 26 pt so it adds no height. The width it
     /// takes a touch across is picked.
@@ -476,6 +479,7 @@ struct YouDay: View {
             if !events.isEmpty {
                 if let photo {
                     FeedCardURLPhoto(url: photo, loadingFill: dayFill)
+                        .overlay { Color.black.opacity(YouMetric.photoShade) }
                 } else if let group {
                     // Faded under an ink number: the logo's own letters fought a white one (review).
                     YouGroupPicture(group: group, logoSide: YouMetric.dayLogo)
