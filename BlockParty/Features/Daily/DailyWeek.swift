@@ -152,6 +152,8 @@ final class DailyDayPicks {
 /// calendar button and the seven days in eight columns 6 pt apart inside the page's 15 pt margin, 41.25 pt each there.
 private nonisolated enum DailyWeekMetric {
     static let side: CGFloat = 15
+    /// The mock's week starts 2 pt under the old bubbles' top; the topics under it stay where they were.
+    static let top: CGFloat = 2
     static let gap: CGFloat = 6
     /// A day's circle and number, the Event calendar's day at a place page's size; smaller only where a column is
     /// narrower (a 375 pt iPhone).
@@ -166,8 +168,9 @@ private nonisolated enum DailyWeekMetric {
     static let buttonRadius: CGFloat = 21
     /// The calendar glyph, as big as the mock's.
     static let glyph: CGFloat = 17
-    /// From the circles to the faces: the row stays the old bubbles' 88 pt, so the topics under it don't move.
-    static let facesTop: CGFloat = 10
+    /// From the circles to the faces: the row stays the old bubbles' 88 pt, so the topics under it don't move, and
+    /// today's dot (the Event calendar's, 3 to 7 pt under its circle) clears them.
+    static let facesTop: CGFloat = 8
     /// The faces under a day: 18pt circles overlapping by 7, at most two and a count, so they fit the narrower day.
     static let face: CGFloat = 18
     static let faceOverlap: CGFloat = 7
@@ -215,6 +218,7 @@ struct DailyWeekRow: View {
         .frame(minWidth: 0, maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(.horizontal, DailyWeekMetric.side)
+        .padding(.top, DailyWeekMetric.top)
     }
 
     private var calendarButton: some View {

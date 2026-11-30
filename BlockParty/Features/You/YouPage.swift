@@ -463,7 +463,7 @@ struct YouDay: View {
     /// An empty day is its number alone, grey, today's too, ink while it's picked: no disc (the Block Party tab's
     /// week, five-tabs 13: Jesse, "i want the dates to be blank").
     var bare = false
-    /// The plans count and today's dot.
+    /// The plans count's sizes.
     var marks = YouDayMarks.calendar
 
     var body: some View {
@@ -523,13 +523,14 @@ struct YouDay: View {
                 Circle()
                     .fill(Hue.ink)
                     .frame(width: YouMetric.todayDot, height: YouMetric.todayDot)
-                    .offset(y: marks.dotDrop)
+                    .offset(y: YouMetric.todayDotDrop)
             }
         }
         .overlay(alignment: .bottomTrailing) {
             if events.count > 1 {
+                // At its exact size: the week's 9 pt snapped to the 11 pt text style (the run's first frames).
                 Text("\(events.count)")
-                    .font(.sansBold(marks.digits))
+                    .appleFont(marks.digits, weight: .bold)
                     .monospacedDigit()
                     .foregroundStyle(Hue.paper)
                     .padding(.horizontal, YouMetric.countEdge)
@@ -551,21 +552,18 @@ struct YouDay: View {
     }
 }
 
-/// A day's plans count and today's dot: the Calendar's 17 pt count with 11 pt digits; on the Block Party tab's 40 pt
-/// day, 14 and 9, scaled down so it leaves the number clear, and the dot a little lower (the mock Jesse approved,
-/// BP app five-tabs 13, round 4).
+/// A day's plans count: the Calendar's 17 pt with 11 pt digits; on the Block Party tab's 40 pt day, 14 and 9, scaled
+/// down so it leaves the number clear (the mock Jesse approved, BP app five-tabs 13, round 4).
 struct YouDayMarks {
     var count: CGFloat
     var digits: CGFloat
     /// The rim of the page's colour round the count.
     var rim: CGFloat
     var offset: CGSize
-    /// Today's dot, below the circle's bottom edge.
-    var dotDrop: CGFloat
 
     static let calendar = YouDayMarks(count: YouMetric.count, digits: 11, rim: YouMetric.countEdge,
-                                      offset: YouMetric.countOffset, dotDrop: YouMetric.todayDotDrop)
-    static let week = YouDayMarks(count: 14, digits: 9, rim: 1.5, offset: CGSize(width: 3, height: 3), dotDrop: 11)
+                                      offset: YouMetric.countOffset)
+    static let week = YouDayMarks(count: 14, digits: 9, rim: 1.5, offset: CGSize(width: 3, height: 3))
 }
 
 /// You's Coming up (BP app rsvp-and-groups 09): the next get-togethers of your Groups that aren't on
