@@ -3,8 +3,8 @@
 //  Block Party — a Group's own link and code (BP app docs/plans/start-a-group, ticket 07; Figma frame 5 Jesse said
 //  yes to on 2026-11-21). Invite friends shows Share link, Copy link and Code as the Friends card's round buttons;
 //  Code is Your code's sheet with the Group's link. The link is the website's `/g/<id>`, which shows the Group to
-//  someone without the app and hands it to the app with `blockparty://group/<id>`. It opens the app by itself once
-//  Apple's paid developer account turns on app links (BP app backlog 10); the app reads both forms.
+//  someone without the app and hands it to the app with `blockparty://group/<id>`. On a phone with the app it opens
+//  the app by itself (Associated Domains in BlockParty.entitlements, 2026-11-30); the app reads both forms.
 //
 
 import SwiftUI
