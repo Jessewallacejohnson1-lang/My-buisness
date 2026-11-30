@@ -12,12 +12,13 @@
 
 import SwiftUI
 
+/// Settings, the You tab's own page on the shell's stack.
+struct SettingsRoute: Hashable {}
+
 struct ProfileView: View {
     /// Your name, photo and switches, kept in the shell (`AppSession`) so coming back to You
     /// shows them at once while they read again.
     let model: ProfileModel
-    /// You's Liked list, kept in the shell so a second visit shows the last list at once.
-    let likes: YouModel
     @EnvironmentObject private var auth: AuthStore
     /// Where a tap goes: the shell's stack, and the map as the Town bar's yellow disc opens it.
     @Environment(Opener.self) private var opener
@@ -33,7 +34,8 @@ struct ProfileView: View {
 
     @State private var revealed = false
     @State private var editing = ProfileView.debugEdit()
-    @State private var settings = ProfileView.debugSettings()
+    /// `-profile-settings` has opened Settings once.
+    @State private var debugSettingsOpened = false
     @State private var showAbout = false
     @State private var showModeration = ProfileView.debugModeration()
     @State private var confirmSignOut = false
@@ -71,7 +73,7 @@ struct ProfileView: View {
                 }
                 ProfileGlassButton(glyph: Image(systemName: "gearshape"), label: "Settings", flat: true) {
                     Haptics.selection()
-                    settings = true
+                    opener.push(SettingsRoute())
                 }
             }
         } side: {
@@ -91,9 +93,17 @@ struct ProfileView: View {
         }
         // On every visit, and for another account while You is open (`AppSession` has cleared the last one's).
         .task(id: auth.accountKey) { await model.load() }
-        .navigationDestination(isPresented: $settings) { settingsPage.timesOpen("settings") }
+        // A value on the shell's stack, as every page is, so Liked's and Following's pages push over it (codebase-health-3
+        // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
+        // page is made here.
+        .navigationDestination(for: SettingsRoute.self) { _ in settingsPage.timesOpen("settings") }
+        .onAppear {
+            guard ProfileView.debugSettings(), !debugSettingsOpened else { return }
+            debugSettingsOpened = true
+            opener.push(SettingsRoute())
+        }
         #if DEBUG
-        .onChange(of: OpenCycle.shared.settings) { _, on in settings = on }
+        .onChange(of: OpenCycle.shared.settings) { _, on in if on { opener.push(SettingsRoute()) } else { closeSettings() } }
         #endif
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
         .sheet(isPresented: $startingGroup) {
@@ -122,6 +132,11 @@ struct ProfileView: View {
     // MARK: - Settings
 
     /// Today's rows, pushed from the gear under Liked's top (`LikedPage`), on the shell's stack.
+    /// Settings off the stack: it is the top page when its back, Log out or Delete account is pressed.
+    private func closeSettings() {
+        if !opener.path.isEmpty { opener.path.removeLast() }
+    }
+
     private var settingsPage: some View {
         ScrollViewReader { proxy in
             // The rows a moment after the push starts: making them first held the tap 87 ms (tab-lag 02).
@@ -159,7 +174,7 @@ struct ProfileView: View {
                     debugScrollBottom(proxy)
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Settings") { settings = false } }
+            .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Settings") { closeSettings() } }
         }
         // While a delete runs nothing here takes a tap, so its answer can't go unseen.
         .disabled(model.deletingAccount)
@@ -180,7 +195,7 @@ struct ProfileView: View {
         }
         .confirmationDialog("Log out of Block Party?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             // Back to You, which starts over for the account that follows (`AppSession`).
-            Button("Log out", role: .destructive) { Task { await model.signOut(); settings = false } }
+            Button("Log out", role: .destructive) { Task { await model.signOut(); closeSettings() } }
             Button("Cancel", role: .cancel) {}
         }
         // Superlist's words (BP app references/delete-account): one question, no second screen (Jesse,
@@ -188,7 +203,7 @@ struct ProfileView: View {
         // only button in sight is the one that can't be undone.
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) {
-                Task { if await model.deleteAccount() { settings = false } }
+                Task { if await model.deleteAccount() { closeSettings() } }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -227,7 +242,8 @@ struct ProfileView: View {
                 // Apple's push, as Instagram's and Facebook's Saved open (Mobbin, BP app
                 // references/saved-in-profile). Instagram's word and the app's own heart, in ink as
                 // every row's icon is (BP app inside-cards 16).
-                NavigationLink { LikedPage(model: likes) } label: {
+                // On the shell's stack, so a card's Event page pushes over it (codebase-health-3 06).
+                NavigationLink(value: LikedRoute()) {
                     ProfileRow(icon: FeedActionGlyphView(glyph: .heart, size: 20), title: "Liked")
                 }
                 .buttonStyle(.press(.squish))

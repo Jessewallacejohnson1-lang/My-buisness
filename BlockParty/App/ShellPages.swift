@@ -66,6 +66,8 @@ struct ShellPages: ViewModifier {
                 TownPageView(shown: $0).timesOpen("town-page").modifier(ShellPage(session: session))
             }
             .navigationDestination(for: TownBoardRoute.self) { TownBoardPage(route: $0).modifier(ShellPage(session: session)) }
+            // Settings' Liked (inside-cards 16).
+            .navigationDestination(for: LikedRoute.self) { _ in LikedPage(model: session.likes).modifier(ShellPage(session: session)) }
             // Settings' Following list (follows 02).
             .navigationDestination(for: FollowingRoute.self) { _ in FollowingPage().modifier(ShellPage(session: session)) }
             // The bell's page (school-activities 04), and an Event from it, which isn't counted as a Town feed open.

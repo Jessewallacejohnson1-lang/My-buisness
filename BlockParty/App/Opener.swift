@@ -16,6 +16,9 @@ import SwiftUI
 /// Settings' Following list on the shell's stack (follows 02), so a row's page pushes on top of it.
 struct FollowingRoute: Hashable {}
 
+/// Settings' Liked on the shell's stack (inside-cards 16), so a card's Event page pushes on top of it.
+struct LikedRoute: Hashable {}
+
 @MainActor @Observable
 final class Opener {
     /// What a neighbour tapped.

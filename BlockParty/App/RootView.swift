@@ -693,7 +693,7 @@ struct MainTabsView: View {
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
             // Its Map button opens the map as the Town bar's yellow disc does.
-            ProfileView(model: session.profile, likes: likes)
+            ProfileView(model: session.profile)
                 // Settings' Calendar switch, and what Muted and Following read.
                 .environment(calendarSync)
                 .environment(townFeed)
