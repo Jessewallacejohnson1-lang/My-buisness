@@ -127,7 +127,7 @@ final class OpenerTests: XCTestCase {
     func testASchoolOpensAsSearchHasIt() async throws {
         let (opener, _, search, _, _) = await made()
         let school = try XCTUnwrap(search.schools.compactMap(\.team).first)
-        opener.open(.host(row(.team, school.id, "Cathedral", picture: "https://x/c.png", pictureKind: "logo"), picture: .zero))
+        opener.open(.host(row(.team, try XCTUnwrap(school.id), "Cathedral", picture: "https://x/c.png", pictureKind: "logo"), picture: .zero))
         XCTAssertEqual(opener.last, .push(school))
         let other = row(.team, "u-other", "Other")
         opener.open(.host(other, picture: .zero))
