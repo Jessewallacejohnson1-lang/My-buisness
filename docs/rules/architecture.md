@@ -72,14 +72,18 @@ seeder, and mounts `RootView` inside `LaunchHost`.
   entitlement): there the session lives in UserDefaults (`Keychain.simulatorKey`), so it
   survives relaunches but not eyes.py's uninstall.
 - **One `NavigationStack` wraps the whole shell** (`MainTabsView.body`, `RootView.swift`)
-  `[prose]`, with `.navigationDestination(for: FeedCardItem.self)` opening the event page,
-  so a pushed page covers the tab bar and the edge swipe brings Town back under the finger.
+  `[prose]`, so a pushed page covers the tab bar and the edge swipe brings Town back under the finger.
   Its bar is hidden with `.toolbar(.hidden, for: .navigationBar)`, never
   `navigationBarBackButtonHidden`, which kills the swipe; `SwipeBack` keeps the swipe alive
   with the bar hidden (`DECISIONS.md`, 2026-09-26). **Never nest a second `NavigationStack`
-  inside a tab or a pushed page:** push onto this one with `NavigationLink(value:)` and add
-  a destination beside the existing one. A sheet is its own presentation and may carry its
-  own stack.
+  inside a tab or a pushed page.** **Where a tap goes is the `Opener`** (`App/Opener.swift`,
+  held by `AppSession`, BP app codebase-health-3 06) `[test]`: it owns the stack's path, the map
+  and the business page over the app, and opens each target (`OpenerTests`). Every page the
+  stack shows is one line in `ShellPages` (`App/ShellPages.swift`), which hands each page the
+  Town feed and Search's places; pages read them as required models. A new page: a target in
+  the opener and a line in `ShellPages`, never a `navigationDestination` of a feature's own on
+  the shell's stack. Push with `NavigationLink(value:)` or `opener.open(...)`. A sheet is its own
+  presentation and may carry its own stack.
 - **The target uses a checked-in `BlockParty/Info.plist`**, not `GENERATE_INFOPLIST_FILE`,
   with a file-system-synchronized **membership exception** so the plist isn't also copied as
   a bundle resource. `[prose]`
