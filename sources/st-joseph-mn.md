@@ -2247,7 +2247,7 @@ tier: watched
 category: nonprofits-charities
 added_by: agent:discover
 sources:
-  - url: https://sbm.osb.org/events/?ical=1
+  - url: https://sbm.osb.org/events/list/?ical=1
     kind: ical
     method: fetch
     trust: official
@@ -2262,7 +2262,7 @@ venue_at:
   "Saint Scholastica Convent": [45.5385, -94.12902]
   "scholastica convent": [45.5385, -94.12902]
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-30: the list feed is read; `/events/?ical=1` had come to give only the day's Event, so five virtual Lenten Wednesdays never came in (BP app watch-every-place 55).
 
 ## Speedway
 ```yaml

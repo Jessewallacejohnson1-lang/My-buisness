@@ -1157,6 +1157,7 @@ def bound_items(text, entry, src, today):
             # it. A team sport's is a game with no opponent yet. A meet sport's level says only who goes:
             # a meet of many schools (Sartell's "Girls Varsity" wrestling, Dec 18-19: eight schools on
             # its Bound page; Jesse, 2026-10-29).
+            level = level or shown  # Bound's brackets with its level field empty: "Theatre:  vs  (Musical)" (62)
             who = BOUND_WHO.fullmatch(level.strip())
             if who and BOUND_MEET.search(get("X-BND-ACTIVITYNAME")):
                 sport = bound_sport(get("X-BND-ACTIVITYNAME"))
@@ -1167,7 +1168,9 @@ def bound_items(text, entry, src, today):
             elif not level or key not in BOUND_ARTS or BOUND_LEVEL.fullmatch(f" ({level})"):
                 continue
             else:
-                name = level
+                # A show named only by its kind says whose it is: "Cathedral Musical" (Jesse, 2026-11-30).
+                name = f"{short_team(re.sub(r' (High|Community) School$', '', entry['_name']))} {level}" \
+                    if level.lower() in ("musical", "play") else level
         name = re.sub(r"^.*\bpresents:\s*", "", name, flags=re.I)  # "Apollo Theater Presents: The SpongeBob Musical"
         quoted = re.search(r'"([^"]+)"', name)
         if quoted and len(name) > 40:  # 'SRRHS Fall Musical, "Disney, The Little Mermaid"': the show's own name
@@ -1217,9 +1220,9 @@ def bound_items(text, entry, src, today):
         elif key:
             # A banquet, a meeting: for those following its activity or school. The school's own days
             # with no activity ("No School", "Mass", "Conferences") stay out.
-            out.append(judged(entry, src, title=bound_meet_title(name, get("X-BND-ACTIVITYNAME"), level), start=start_at,
+            out.append(judged(entry, src, title=bound_meet_title(name, get("X-BND-ACTIVITYNAME"), level or shown), start=start_at,
                               all_day=all_day, place=place, followers_only=True,
-                              same=(start_at, key or name, level, place[:25]), **mark))
+                              same=(start_at, key or name, level or shown, place[:25]), **mark))
     # Bound posts a JV game as varsity at times: two varsity games of one activity between the same two schools on one
     # day, the earlier is the JV (BP app data-audit 05, GM-05: St. Cloud at Roseau on Jan 9, 11 AM and 1 PM; the league
     # lists the 1 PM game alone). Not baseball or softball, whose doubleheaders are two varsity games.
@@ -2777,6 +2780,14 @@ def t_gobound():
         "SUMMARY:", "DESCRIPTION:Robotics Robotics - Competition\r\nSUMMARY:"), {"_name": "Cathedral High School"}, src,
         date(2026, 10, 25))
     assert robot[0]["title"] == "Robotics Competition", robot[0]["title"]
+    # The same with no name at all: Cathedral's musical, Feb 25-27, was skipped; a meet lost "(C Team)" (62).
+    empty = lambda uid, summary, key, act, words: bound_items(ev(uid, summary, key, "", act).replace(
+        "SUMMARY:", f"DESCRIPTION:{words}\r\nSUMMARY:"), {"_name": "St. Cloud Cathedral High School"}, src, date(2026, 10, 25))
+    show = empty("m9", "Theatre:  vs  (Musical)", "theatre", "Theatre", "Musical Theatre -  vs")
+    assert [i["title"] for i in show if "title" in i] == ["Cathedral Musical"], show
+    quad = empty("q9", "Wrestling: Sauk Rapids-Rice\\, Zimmerman\\, & Milaca Quad (C Team)", "wrestling", "Wrestling",
+                 "C Team Wrestling - Sauk Rapids-Rice\\, Zimmerman\\, & Milaca Quad")
+    assert quad[0]["title"] == "Sauk Rapids-Rice, Zimmerman, & Milaca Wrestling Quad · C-squad", quad[0]["title"]
     game = one("Basketball\\, Boys: Osseo vs St. Cloud Tech (B) (Time TBA)", "basketball", "B", "Basketball\\, Boys")
     assert game["game"]["teams"][0] == "Tech" and "TBA" not in game["title"], game["title"]
     assert one("Nordic Ski Racing\\, Girls: (JV) (Time TBA)", "nordic", "JV", "Nordic Ski Racing\\, Girls") is None, \
