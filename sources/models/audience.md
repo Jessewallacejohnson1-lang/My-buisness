@@ -26,8 +26,10 @@ Rules:
 
 1. Read the title first, then the host, then the About. A word in the title ("Kids", "Youth", "Seniors", "Family")
    decides it unless the About says otherwise.
-2. Not sure: `Everyone` (Jesse, 2026-11-17: "if it's not certain, it can be more broad, like for everyone"). Never a
-   narrow word from a weak hint.
+2. When the Event's own words name who it is for, give that word: a grade ("grades 6-8", "K-5"), youth, kids,
+   children, students, teens, family, parents, seniors, an age ("ages 3-5", "55+"), or a 21+, 18+ or ID rule (Jesse,
+   2026-11-30, owner-judge 08). A list above that fits it gives its word too. Nothing names anyone and nothing
+   above fits: `Everyone`.
 3. Judge each Event on its own, from its line only.
 
 Answer with one JSON line per Event, nothing else: {"id": "<id>", "for": "<word>"}
