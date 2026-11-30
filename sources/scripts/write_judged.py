@@ -388,9 +388,10 @@ def two_hosts(a, b):
 def joins(g, f):
     """A copy joins a group by same_event with its first copy, or by two_hosts with every copy in it: a
     shared address is all its shops, so JoeTown's "Holiday Open House" at 25 First Ave NW must not make
-    White Peony's and W|R Home's, each at its own shop, one."""
+    White Peony's and W|R Home's, each at its own shop, one. Or it is a copy already in it posted twice (own_ids_differ)."""
     return same_event(g["facts"], f) or all(same_event(x, f) or two_hosts(x, f) == "one" or renamed(x, f)
-                                            for x in [g["facts"], *(ev["facts"] for _, ev in g["items"])])
+                                            for x in [g["facts"], *(ev["facts"] for _, ev in g["items"])]) \
+        or any(posted_twice(ev["facts"], f) for _, ev in g["items"])
 
 
 def renamed(a, b):
@@ -463,11 +464,15 @@ def place_facts(place, poster):
 
 
 def own_ids_differ(g, source, uid, facts):
-    """The source itself gave the two their own ids: two events, however alike, unless posted or listed twice."""
+    """The source itself gave the two their own ids: two events, however alike, unless posted or listed twice. Posted
+    twice beside this morning's copy counts too: a listed row whose title was fixed by hand ("SJU Swim and Dive vs
+    Gustavus") still gets the campus portal's copy by its id, and SIDEARM's copy of the very same listing joins it
+    (BP app sourcing-costs 04)."""
     seen = ([g["old"]] if g["old"] else []) + g["mentions"]
     return real_uid(uid) and any(m["source_name"] == source and real_uid(m.get("source_uid"))
                                  and m["source_uid"] != uid for m in seen) \
-        and not posted_twice(g["facts"], facts) and not listed_twice(g["facts"], facts)
+        and not posted_twice(g["facts"], facts) and not listed_twice(g["facts"], facts) \
+        and not any(posted_twice(ev["facts"], facts) for _, ev in g["items"])
 
 
 # Title and place wording (.claude/skills/title-and-place). Every posting passes through here,
@@ -1607,6 +1612,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
     schedules, catalogs, called_off = [], [], set()
+    read_uids = {str(it.get("source_uid")) for it in items if isinstance(it, dict) and it.get("source_uid")}
     # A host's Facebook event this read gives one start (the same event read twice is still one): known by its number.
     # One page with a matinee and an evening show, or several dates, keeps an id per start.
     starts = {}
@@ -1846,8 +1852,11 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                 out["restored"].append(old)
             continue
         day, uid = str(old["event_date"])[:10], str(old.get("source_uid") or "")
+        # A shared Bound id is read under one school a morning (read_events.one_each): another school's copy of it is
+        # still listed, not called off (BP app data-audit 05, the Dec 4 Defender meets).
         if not old.get("cancelled_at") and old.get("status") != "rejected" and (any(
                 uid.startswith(s.get("uid_prefix") or "\0") and old["source_name"] in (s.get("sources") or ())
+                and uid not in read_uids
                 and str(s.get("from")) <= day <= str(s.get("through")) for s in schedules)
                 or any((m["source_name"], facebook_event(m.get("source_url"))) in called_off
                        for m in g["mentions"] if m["source_name"] == old["source_name"])):
@@ -2565,6 +2574,14 @@ def t_posted_twice():
                 all_day=True, end=None, area="game", interest="watch_sports", size="everyday")
     days = [item(source_uid="mshsl:12", start="2026-11-12", **meet), item(source_uid="mshsl:13", start="2026-11-13", **meet)]
     assert len(run(days)["events"]) == 2, "a meet's two days are two"
+    # A listed row whose title was fixed by hand: the portal's copy finds it by its id, and SIDEARM's copy of the very
+    # same listing joins that copy, not a second card (sourcing-costs 04).
+    swim = dict(game, title="SJU Swimming and Diving vs Gustavus Adolphus", place="Warner Palaestra Pool, Collegeville",
+                start="2027-01-30T13:00:00-06:00")
+    fixed = listed(title="SJU Swim and Dive vs Gustavus", event_date="2027-01-30", start_time="1 PM",
+                   location=swim["place"], source_name="SJU Athletics", source_uid="4075151")
+    both = run([item(source_uid="4075151", **swim), item(source_uid="sidearm:vcal_9590-gojohnnies.com", **swim)], [fixed])
+    assert [e["id"] for e in both["events"]] == [fixed["id"]], both["outcomes"]
 
 
 def t_same_time_no_place():
@@ -2776,6 +2793,13 @@ def t_cancelled():
                   dict(game, cancelled_at="2026-10-15T11:00:00Z"), dict(game, status="rejected")):
         assert not run([line], [listed(**other)])["cancelled"], other
     assert not run([], [gone])["cancelled"], "no schedule line, a school not read: nothing called off"
+    # Bound lists a meet on each school entered, under one id, and the reader keeps one school's read a morning: the
+    # other school's copy is still listed (data-audit 05: the Dec 4 Defender meets, called off on Nov 30).
+    theirs = listed(**dict(game, source_name="Sartell High School"))
+    read = item(title="Sartell Volleyball vs ROCORI", start="2026-10-20T19:00:00-05:00", end=None, place="ROCORI High School",
+                town="Cold Spring", area="game", source_name="Sartell High School", source_uid=game["source_uid"],
+                interest="watch_sports", size="everyday")
+    assert not run([read, line], [gone, theirs])["cancelled"], "an id read this morning under another school stays"
     back = listed(**dict(game, cancelled_at="2026-10-15T11:00:00Z"))
     seen = item(title="Sartell Volleyball vs ROCORI", start="2026-10-20T19:00:00-05:00", end=None, place="ROCORI High School",
                 town="Cold Spring", area="game", source_name="ROCORI High School", source_uid=game["source_uid"],

@@ -16,17 +16,21 @@ two titles share, and not a social page, a game's, or a calendar built by script
 "if", "until" or "early", one about another thing (a waitlist, a tour, parking), or a page that doesn't name the Event
 says nothing.
 
-  python3 sources/scripts/signups.py look            every own page read, what it would do; nothing written
+The same read looks for a series' missed nights (BP app watch-every-place 63): an own page with two Events or more (on
+Ticket Tailor, its select-date page too) whose dates include one the app holds no Event for gives a `Missing date` line
+under the report's own heading. Report only; nothing is written.
+
+  python3 sources/scripts/signups.py look           every own page read, what it would do; nothing written
   python3 sources/scripts/signups.py --selftest
 """
 
 import argparse, json, re, sys, urllib.parse
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402
-from event_parts import MONTHS, SOCIAL, polite  # noqa: E402
+from event_parts import MONTHS, SOCIAL, days_in, polite  # noqa: E402
 from write_judged import words  # noqa: E402
 
 # Pages built by script, or a game's: nothing about sign-ups in what the polite fetch reads.
@@ -84,6 +88,61 @@ def says(text, title, day, today):
             if last < today:
                 return None if live else ln
     return ""
+
+
+# A ticket site whose Event page says "Multiple dates" and lists them on another page (watch-every-place 63).
+# ponytail: one site's rule; add a site here when a series' dates are on another of its pages.
+DATES_PAGE = ((re.compile(r"^https?://(?:www\.)?buytickets\.at/([^/?#]+)/(\d+)", re.I),
+               r"https://www.tickettailor.com/events/\1/\2/select-date"),)
+# A line whose date is a deadline or a notice, never a night of the series.
+NOT_A_NIGHT = re.compile(r"\b(deadlines?|due|closes?|closed|until|refunds?|refundable|before|register by|order by|posted|updated)\b", re.I)
+LATER = timedelta(days=60)  # a date this far past the series' last night is another season's
+
+
+def dates_page(url):
+    """The page a ticket site lists an Event's dates on, when that isn't its own page; else None."""
+    return next((rx.sub(to, url, count=1) for rx, to in DATES_PAGE if rx.match(url)), None)
+
+
+def missing_dates(text, have, today):
+    """The days the page lists from today to LATER past the series' last night that have no Event: `have` is every
+    day the app holds for the page, in any state."""
+    last, out = max(have) + LATER, set()
+    for ln in (text or "").splitlines():
+        if NOT_A_NIGHT.search(ln):
+            continue
+        for month, d in days_in(ln):
+            for year in (today.year, today.year + 1):  # the next one to come
+                try:
+                    day = date(year, month, d)
+                except ValueError:
+                    continue
+                if day >= today:
+                    break
+            else:
+                continue
+            if day <= last:
+                out.add(day)
+    return sorted(out - set(have))
+
+
+def missing_lines(db, url, events, text, today, read):
+    """A series' page (two Events or more): each date it lists that the app has no Event for (watch-every-place 63).
+    Report only: nothing writes a missed night yet (Jesse, 2026-11-30)."""
+    if len(events) < 2 or not text:
+        return []
+    lines = text.splitlines()
+    text = "\n".join(lines[:next((i for i, ln in enumerate(lines) if OTHERS.match(" ".join(ln.split()))), None)])  # not "Related Events"
+    if more := dates_page(url):
+        try:
+            text += "\n" + (read(more) or "")
+        except Exception as e:  # the own page's dates still count
+            print(f"[missing dates] {more}: {' '.join(str(e).split())[:120]}")
+    held = db.rest("GET", f"club_events?select=event_date,source_url&source_url=eq.{urllib.parse.quote(url, safe='')}"
+                          f"&event_date=gte.{today}") or []  # any state: a hidden or not-yet-showing night is no missed one
+    have = {date.fromisoformat(str(r["event_date"])[:10]) for r in held + events if r.get("source_url") == url}
+    name = min((r["title"] for r in events), key=len)
+    return [f"- Missing date: {name}, {d:%a %b} {d.day}, on its page, not in the app" for d in missing_dates(text, have, today)]
 
 
 def one_name(rows):
@@ -163,6 +222,7 @@ def kept_lines(run_, dry_run, read):
                         {"signups_closed_by": to}, prefer="return=minimal")
         part.saved["lines"] += ([line("Sign-ups closed, out of the Town feed", shut, why, url)] if shut else []) \
             + ([line("Sign-ups open again, back in the Town feed", opened, "", url)] if opened else [])
+        part.saved.setdefault("missing", []).extend(missing_lines(db, url, events, text, today, read))
         part.saved["done"].append(url)
         part.save()
     # A page closed them, and no page of their own is left to read (the registry watches it now): open, not shut for good.
@@ -174,6 +234,8 @@ def kept_lines(run_, dry_run, read):
         part.saved["lines"] += [line("Its page is no longer its own, back in the Town feed", [r], "", r["source_url"]) for r in lost]
     failed = part.saved["failed"]
     part.saved["lines"].insert(0, f"- Sign-up pages: {len(pages) - failed} of {len(pages)} read")
+    if part.saved.get("missing"):
+        part.saved["lines"] += ["Missing dates:"] + part.saved["missing"]
     part.saved["over"] = True
     part.save()
     return part.saved["lines"]
@@ -255,6 +317,36 @@ def selftest():
         ok(keep(late, False, read)[0].startswith("[morning] run again"), "a part out of time carries on in the next")
         refused = FakeDb(answers={"club_events?select": lambda *a: 1 / 0})
         ok(keep(Run(Path(tmp) / "x", today, refused))[0].startswith("[morning] sign-ups failed"), "a step that breaks is a line")
+
+    # watch-every-place 63: the Trobec's Express ticket page as the polite fetch read it on 2026-11-30, cut short.
+    own = "https://buytickets.at/trobecsbusservice/2542539"
+    trobec = {own: "Trobec's Express - Holiday Lights Tour\nMultiple dates and times\nBuy tickets\n"
+                   "💙 Sensory-Friendly Night: Tuesday, December 22\nTickets are refundable up to 7 days before your tour date.",
+              "https://www.tickettailor.com/events/trobecsbusservice/2542539/select-date":
+                  "Select occurrence\n" + "".join(f"{d} , 2026 6:00 PM - 8:30 PM\nClear date selection\n{d} , 2026\n" for d in
+                                                  ("Sun Dec 13", "Thu Dec 17", "Tue Dec 22", "Wed Dec 23", "Sat Dec 26"))}
+    nights = lambda *days: [ev(f"t{d}", "The Trobec’s Express", own, day=f"2026-12-{d}") for d in days]
+    lines = lambda events, held=(), text=trobec: missing_lines(FakeDb(answers={"club_events?select": list(held)}), own, events,
+                                                               text[own], today, text.__getitem__)
+    ok(lines(nights(13, 17, 22, 23)) == ["- Missing date: The Trobec’s Express, Sat Dec 26, on its page, not in the app"],
+       "the Trobec's page without the Dec 26 night names it")
+    ok(lines(nights(13, 17, 22, 23, 26)) == [], "and with it, nothing")
+    ok(lines(nights(13, 17, 22, 23), held=nights(26)) == [], "a night the app holds but doesn't show yet is no missed one")
+    ok(lines(nights(13)) == [], "one Event is no series")
+    quarry = "https://h/free-holiday-movies/"
+    movies = [ev(f"q{d}", "Free Holiday Movies at Quarry Cinema", quarry, day=d) for d in
+              ("2026-11-27", "2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26")]
+    ok(missing_lines(FakeDb(), quarry, movies, "Free Holiday Movies\nNov 27, Dec 5, Dec 12, Dec 19 and Dec 26 at 10 AM\n"
+                     "Posted Nov 2\nTickets free; reserve by Dec 1 · RSVP closes Dec 24\nRelated Events\nAdvent Retreat\nDecember 4",
+                     today, None) == [],
+       "a series whose dates are all in the app, and a page's other dates, name nothing")
+    ok(missing_dates("Jan 9 and Jan 16, 2027\nAlso Mar 30", {date(2026, 12, 12)}, today) == [date(2027, 1, 9), date(2027, 1, 16)],
+       "a date after New Year is next year's; one months past the last night is another season's")
+    with tempfile.TemporaryDirectory() as tmp:
+        db = FakeDb(answers={"club_events?select=event_date": [], "club_events?select": nights(13, 17, 22, 23), "sources?": []})
+        got = keep(Run(Path(tmp), today, db), True, trobec.__getitem__)
+        ok(got[-2:] == ["Missing dates:", "- Missing date: The Trobec’s Express, Sat Dec 26, on its page, not in the app"],
+           "the morning report shows them under their own heading")
     failed = [why for good, why in checks if not good]
     for why in failed:
         print(f"FAIL {why}")

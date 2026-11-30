@@ -1177,12 +1177,13 @@ status: active
 tier: watched
 added_by: agent:discover
 sources:
-  - url: https://gobennies.com
-    kind: website
+  - url: https://gobennies.com/calendar.ashx/calendar.ics
+    kind: ical
     method: fetch
     trust: official
+    reader: sidearm
 ```
-Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-30: SIDEARM's calendar feed in place of the home page the model read (BP app sourcing-costs 04): every game's exact time, away games for followers.
 
 ## CSB Events and Catering
 ```yaml
@@ -2090,15 +2091,16 @@ status: active
 tier: watched
 added_by: agent:discover
 sources:
-  - url: https://gojohnnies.com/calendar
-    kind: website
+  - url: https://gojohnnies.com/calendar.ashx/calendar.ics
+    kind: ical
     method: fetch
     trust: official
+    reader: sidearm
 venue_at:
   "St. Catherine University (Butler Center)": [44.92484, -93.1818]
   "st. catherine university": [44.92484, -93.1818]
 ```
-Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-30: SIDEARM's calendar feed in place of the calendar page the model read (BP app sourcing-costs 04).
 
 ## Sacred Heart Chapel
 ```yaml

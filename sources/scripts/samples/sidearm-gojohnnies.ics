@@ -1,0 +1,83 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//SIDEARM Sports//NONSGML SIDEARM//EN
+X-WR-CALNAME:Saint John's University Athletics
+X-PUBLISHED-TTL:PT120M
+BEGIN:VEVENT
+UID:vcal_9555-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20261031T003000Z
+DTEND:20261031T033000Z
+LOCATION:Municipal Athletic Complex - St. Cloud\, Minn.
+SUMMARY:[W] Saint John's University Hockey vs Marian
+DESCRIPTION:[W] Saint John's University Hockey vs Marian\nW 4-2\nStreaming Video: https://www.miacsportsnetwork.com/saintjohns/?B=4324367\nTickets: https://tickets.csbsju.edu/section/sju-athletics-wsd0\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9555&amp;sport_id=7
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_9434-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20261203T010000Z
+DTEND:20261203T030000Z
+LOCATION:Collegeville\, Minn., Sexton Arena
+SUMMARY:Saint John's University Basketball vs Hamline
+DESCRIPTION:Saint John's University Basketball vs Hamline\nStreaming Video: https://miacsportsnetwork.com/saintjohns/\nStreaming Audio: https://www.660wbhr.com/\nTickets: https://tickets.csbsju.edu/section/sju-athletics-wsd0\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9434&amp;sport_id=4
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_9565-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20261206T010000Z
+DTEND:20261206T040000Z
+LOCATION:Mars Lakeview Arena - Duluth\, Minn.
+SUMMARY:Saint John's University Hockey at St. Scholastica
+DESCRIPTION:Saint John's University Hockey at St. Scholastica\nStreaming Video: https://www.miacsportsnetwork.com/saintjohns/\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9565&amp;sport_id=7
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_9671-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20261205T180000Z
+DTEND:20261205T210000Z
+LOCATION:Collegeville\, Minn., Clemens Stadium
+SUMMARY:Saint John's University Football vs DePauw (NCAA Third Round)
+DESCRIPTION:Saint John's University Football vs DePauw (NCAA Third Round)\nStreaming Audio: https://www.660wbhr.com/\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9671&amp;sport_id=2
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_9546-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20261213T200000Z
+DTEND:20261213T220000Z
+LOCATION:Stevens Point\, Wis.
+SUMMARY:Saint John's University Basketball vs Trine
+DESCRIPTION:Saint John's University Basketball vs Trine\nStreaming Audio: https://www.660wbhr.com/\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9546&amp;sport_id=4
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_9450-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20270224T010000Z
+DTEND:20270224T030000Z
+LOCATION:TBD
+SUMMARY:Saint John's University Basketball vs (MIAC Quarterfinals)
+DESCRIPTION:Saint John's University Basketball vs (MIAC Quarterfinals)\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9450&amp;sport_id=4
+PRIORITY:3
+END:VEVENT
+BEGIN:VEVENT
+UID:vcal_9586-gojohnnies.com
+DTSTAMP:20261130T143141Z
+DTSTART:20261120T164500Z
+DTEND:20261122T000000Z
+LOCATION:Rochester\, Minn.
+SUMMARY:[N] Saint John's University Swimming and Diving at Rochester Diving Invitational
+DESCRIPTION:[N] Saint John's University Swimming and Diving at Rochester Diving Invitational\n\n
+URL:https://gojohnnies.com/calendar.aspx?game_id=9586&amp;sport_id=9
+PRIORITY:3
+END:VEVENT
+END:VCALENDAR
