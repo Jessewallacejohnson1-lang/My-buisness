@@ -47,7 +47,6 @@ WEEKLY_MOST, CITY_LEAST = 3, 2
 MUST_KNOW_LEAST = 4
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
 NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
-NEWS_KINDS = ("business", "announcement", "campus", "school", "road")  # as the Town feed shows (supabase/town_feed.sql)
 
 
 def series_key(r):
@@ -129,11 +128,11 @@ def news_todo(db, now):
     """Published News the Town feed can still show, with no level yet: one line each."""
     since = quote((now - timedelta(days=30)).isoformat())
     rows = pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,ends_on"
-                     f"&status=eq.published&importance=is.null&category=in.({','.join(NEWS_KINDS)})&published_at=gte.{since}&order=id")
+                     f"&status=eq.published&importance=is.null&category=in.({','.join(sorted(write_judged.NEWS_CATEGORIES))})&published_at=gte.{since}&order=id")
     return [{"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
              "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
              **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
-            for r in rows if write_judged.news_lasts_until(r) > now]
+            for r in rows if write_judged.news_times(r)[1] > now]
 
 
 def message(events):

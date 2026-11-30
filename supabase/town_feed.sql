@@ -625,52 +625,30 @@ as $$
                 when c.interest_pts > 0 then 'interest' end as lift
     from scored c
   ),
-  -- Town news (ticket 35): a place's specials, deals and new things, and town news, published in the
-  -- last 7 days, road work and closures too, only with a post to open. It leaves after 7 days, or at the end
-  -- of the day it's about when that day isn't behind its publish day. Only for an app that asks
-  -- (p_news): an older one can't read a row without a date.
+  -- Town news (ticket 35): a place's specials, deals and new things, and town news, road work and closures too. Its
+  -- card, the time it shows and when it leaves are the News card's (private.news_cards, codebase-health-3 02), as
+  -- Following and Liked read them. Only for an app that asks (p_news): an older one can't read a row without a date.
   news as (
-    -- Its time is when the place posted it, when the social watch knew (town-feed 70; Jesse, 2026-11-16: it leaves 7
-    -- days after the post and sorts newest post first), else when it went up. A story held back to go up later (a
-    -- closing that waits for its day) counts from that day, so it never reads old on its first day.
-    select b.id, b.title, b.blurb, b.category, b.source_name, b.source_url, a.at as published_at, b.place_entry_id,
-           l.leaves_at, b.importance,
+    select n.id, n.title, n.blurb, n.category, n.source_name, n.source_url, n.shows_at as published_at, n.place_entry_id,
+           n.leaves_at, n.importance, n.image_url, n.poster, n.place_picture, n.heart_count, n.hearted,
            -- Must-know (feed-learns 05): both agents marked it a real alert, and it went up in the last 24 hours.
-           b.must_know and p_now < a.at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
-           (select array_agg(x order by x) from unnest(b.interests) x where x = any(me.interests)) as matched
-    from public.board_items b
+           n.must_know and p_now < n.shows_at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
+           (select array_agg(x order by x) from unnest(n.interests) x where x = any(me.interests)) as matched
+    from private.news_cards(array(select b.id from public.board_items b
+                                  where p_news and not p_later and b.status = 'published'
+                                    and b.published_at > p_now - interval '30 days' and b.published_at <= p_now), p_now) n
     cross join weights
-    cross join town
     cross join me
-    -- A story stays until midnight after the day its words end, else the day it is about, up to 30 days. With neither,
-    -- 7 days (Jesse, 2026-11-06; BP app town-feed 49). write_judged.news_lasts_until says the same for its repeats.
-    cross join lateral (
-      select case when b.published_at > b.created_at + interval '1 hour' then b.published_at
-                  else least(b.posted_at, b.published_at) end as at
-    ) a
-    cross join lateral (
-      select case when d.last_day is null then a.at + interval '7 days'
-                  else least(a.at + interval '30 days', (d.last_day + 1)::timestamp at time zone town.zone) end as leaves_at
-      from (select coalesce(b.ends_on,
-                            case when (b.starts_at at time zone town.zone)::date >= (b.published_at at time zone town.zone)::date
-                                 then (b.starts_at at time zone town.zone)::date end) as last_day) d
-    ) l
-    where p_news and not p_later
-      and b.status = 'published'
-      and b.category in ('business', 'announcement', 'campus', 'school', 'road')
-      and nullif(btrim(b.source_url), '') is not null
-      -- Not from a host you muted (ticket 21): a found Event's host is its place's name, as news's is.
-      and not exists (select 1 from muted m where m.host = b.source_name)
+    -- Not from a host you muted (ticket 21): a found Event's host is its place's name, as news's is.
+    where not exists (select 1 from muted m where m.host = n.source_name)
       -- Nor one you said Not interested to (news-menu).
-      and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = b.id)
-      and b.published_at > p_now - interval '30 days' and b.published_at <= p_now
-      and l.leaves_at > p_now
-      and (me.adult or not private.adults_only(b.place_entry_id, null, b.title || ' ' || coalesce(b.blurb, '')))
+      and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = n.id)
+      and (me.adult or not private.adults_only(n.place_entry_id, null, n.title || ' ' || coalesce(n.blurb, '')))
       -- Routine business (importance 1, feed-learns 05; Jesse, 2026-11-22) reaches only those who follow its place or page,
       -- as a level 1 Event does.
-      and (coalesce(b.importance, 3) <> 1 or b.must_know
-           or exists (select 1 from my_places pl where pl.entry_id = b.place_entry_id)
-           or exists (select 1 from my_pages pg where pg.source = lower(b.source_name)))
+      and (coalesce(n.importance, 3) <> 1 or n.must_know
+           or exists (select 1 from my_places pl where pl.entry_id = n.place_entry_id)
+           or exists (select 1 from my_pages pg where pg.source = lower(n.source_name)))
   ),
   -- A neighbour's post (town-feed 29, BP app references/post-screen): their own words, maybe a photo and a
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as
@@ -957,11 +935,8 @@ as $$
   left join public.clubs c on c.id = e.group_id
   left join labels l on l.series = e.series
   union all
-  -- A news item's row: its own columns, nulls and zeros for the rest. Its post's own photo, when the photo step
-  -- kept one (town-feed 53), is its image_url, and its shape rides in poster as {"aspect": w / h}, so the card
-  -- takes the photo's shape before it loads; with "flyer" when it is the post's own graphic and "photos" when the
-  -- post has several (private.news_photo, town-feed 77).
-  select n.id, n.title, null::text, np.url, n.source_name, n.published_at,
+  -- A news item's row: its News card's columns (private.news_cards), nulls and zeros for the rest.
+  select n.id, n.title, null::text, n.image_url, n.source_name, n.published_at,
          null::text, n.leaves_at,
          case when n.matched is not null then 'interest' when n.learned_name is not null then 'learned' end,
          coalesce(n.matched[1], n.learned_name),
@@ -970,18 +945,13 @@ as $$
          case when public.is_admin() then jsonb_build_object(
            'importance', coalesce(n.importance, 3), 'mustKnow', n.must_know, 'total', round(n.score::numeric, 4),
            'spot', s.spot, 'of', count(*) over ()) end,
-         private.news_heart_count(n.id),
-         exists (select 1 from public.news_likes h where h.item_id = n.id and h.user_id = auth.uid()), false,
-         -- The place's logo first, as its Search tile and Instagram's avatars show a place; else its
-         -- photo (place_picture).
-         private.entry_picture(n.place_entry_id),
+         n.heart_count, n.hearted, false, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
-         np.poster,
+         n.poster,
          null::jsonb, s.spot
   from news_scored n
   join placed s on s.id = n.id
-  left join lateral private.news_photo(n.id) np on true
   union all
   -- A post's row (town-feed 29): its words as the title, its Place and photo, its hearts, and who
   -- posted it; nulls and zeros for the rest.
