@@ -28,6 +28,7 @@ then puts it first for 24 hours from when it went up.
 import argparse
 import collections
 import json
+import re
 import shutil
 import sys
 from datetime import date, datetime, timedelta
@@ -47,13 +48,14 @@ WEEKLY_MOST, CITY_LEAST = 3, 2
 MUST_KNOW_LEAST = 4
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
 NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
-NEWS_KINDS = ("business", "announcement", "campus", "school", "road")  # as the Town feed shows (supabase/town_feed.sql)
 
 
 def series_key(r):
-    """An Event's series as the Town feed keys it: its title and who puts it on."""
-    return (" ".join((r.get("title") or "").split()).lower(),
-            r.get("club_id") or r.get("source_name") or r.get("submitted_by") or "")
+    """An Event's Series as private.series_key keys it: its title, any run of spaces, tabs or line breaks as one space, and who puts
+    it on, the first of Group, source and poster that is there ('' counts). supabase/tests/series_cases.json holds the two
+    to the same answers."""
+    title = re.sub(r"[ \t\n\r\f\v\u00a0]+", " ", r.get("title") or "").strip(" ").lower()
+    return title, next((r[k] for k in ("club_id", "source_name", "submitted_by") if r.get(k) is not None), "")
 
 
 def is_weekly(days):
@@ -129,11 +131,11 @@ def news_todo(db, now):
     """Published News the Town feed can still show, with no level yet: one line each."""
     since = quote((now - timedelta(days=30)).isoformat())
     rows = pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,ends_on"
-                     f"&status=eq.published&importance=is.null&category=in.({','.join(NEWS_KINDS)})&published_at=gte.{since}&order=id")
+                     f"&status=eq.published&importance=is.null&category=in.({','.join(sorted(write_judged.NEWS_CATEGORIES))})&published_at=gte.{since}&order=id")
     return [{"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
              "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
              **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
-            for r in rows if write_judged.news_lasts_until(r) > now]
+            for r in rows if write_judged.news_times(r)[1] > now]
 
 
 def message(events):
@@ -358,6 +360,9 @@ def selftest():
 
     far = FakeDb(answers={"club_events?": [{"title": "Market", "source_name": "Farm", "event_date": f"2027-05-{n:02}"} for n in (1, 8, 15, 22)]})
     ok(weekly_series(far, date(2026, 11, 17)) == {("market", "Farm")} and "event_date=lte" not in far.calls[0][1], "a summer's market is weekly in November")
+    cases = json.loads((Path(__file__).resolve().parents[2] / "supabase/tests/series_cases.json").read_text())["cases"]
+    wrong = [c["why"] for c in cases if "|".join(series_key(c)) != c["key"]]
+    ok(not wrong, f"the Series key is the database's (private.series_key, supabase/tests/series_cases.json): {wrong}")
     d = lambda *off: [date(2026, 11, 1) + timedelta(days=o) for o in off]
     ok(is_weekly(d(0, 7, 14, 21)) and is_weekly(d(0, 3, 7, 10, 14, 17, 21, 24)) and not is_weekly(d(0, 1, 7, 8))
        and not is_weekly(d(0, 28, 56)) and not is_weekly(d(0, 7, 14)), "weekly: 3 dates or more over 3 weeks, a week apart")

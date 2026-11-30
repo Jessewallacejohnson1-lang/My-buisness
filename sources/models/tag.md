@@ -62,7 +62,7 @@ What some interests cover (BP app docs/plans/onboarding, tickets 14, 15 and 21):
 
 ## What it is
 
-One to three words naming the kind of thing it is, as a neighbour would say it, sentence case:
+One to three words naming the kind of thing it is, 24 characters at most, as a neighbour would say it, sentence case:
 "Lecture", "Concert", "Cross country meet", "Volleyball game", "Craft sale", "Mass", "Art exhibit",
 "Book club", "Fish fry", "Board meeting". It sits beside the title on the card (BP app event-card
 05), so it says what kind of thing, never its name, host or place: "Koch Chair Lecture" is

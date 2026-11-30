@@ -245,7 +245,7 @@ def rereads(db, today):
 def listing(row):
     """What a Facebook event's own page says that the app keeps beside its Event (club_events.source_words): its words
     and its cover, each as a short fingerprint, "words.cover". A change in the words gives the Event its newest About,
-    and a new cover gets the photo picker's look (apply_judged; BP app watch-every-place 24). A cover is known by its
+    and a new cover gets the photo picker's look (writer_wins; BP app watch-every-place 24). A cover is known by its
     file name: its address's signature changes on every read."""
     words = " ".join(str(row.get("description") or "").split())
     cover = urlsplit(str(row.get("imageUrl") or "")).path.rsplit("/", 1)[-1]

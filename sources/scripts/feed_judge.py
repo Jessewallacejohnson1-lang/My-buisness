@@ -74,7 +74,7 @@ def to_judge(db, now):
         events += [e for e in named if e["id"] not in have and (e["title"], e["event_date"]) in checks]
     events = showing(events, today)
     news = [n for n in db.rest("GET", f"board_items?select={NEWS}&status=eq.published&created_at=gte.{since}&{SOCIAL}") or []
-            if now < write_judged.news_lasts_until(n)]
+            if now < write_judged.news_times(n)[1]]
     ids = [e["id"] for e in events]
     posts = {}
     for m in (db.rest("GET", "event_mentions?select=event_id,source_name,source_url,host_words,first_seen"
@@ -88,7 +88,7 @@ def to_judge(db, now):
         also += [("Event", e) for e in showing(db.rest("GET", f"club_events?select={EVENT}&{LIVE}&source_name=in.{in_list(hosts)}"
                  f"&or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}&order=event_date&limit=1000") or [], today)]
         also += [("News", n) for n in db.rest("GET", f"board_items?select={NEWS}&status=eq.published&source_name=in.{in_list(hosts)}"
-                 f"&published_at=gte.{quote((now - timedelta(days=30)).isoformat())}") or [] if now < write_judged.news_lasts_until(n)]
+                 f"&published_at=gte.{quote((now - timedelta(days=30)).isoformat())}") or [] if now < write_judged.news_times(n)[1]]
     return out, also
 
 
