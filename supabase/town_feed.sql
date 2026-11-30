@@ -368,8 +368,15 @@ as $$
       -- Sign-ups closed, college only, a City meeting.
       and e.id in (select a.id from series_ok a)
       -- Followers only (a JV game, an away game, a banquet): only for those following its activity
-      -- or its school (Jesse, 2026-10-25).
-      and (not e.followers_only or fl.followed is not null)
+      -- or its school (Jesse, 2026-10-25). In the Town feed a game is too, at every level but middle school's (its own
+      -- rule, private.events_shown_to), unless it is a Big game, Importance 4 or 5, which everyone sees, far away or
+      -- not (BP app game-card 38, Jesse 2026-11-30). The Block Party tab's Event of the day (p_only) keeps today's rule.
+      -- The cheap half first, so the follow is worked out only for what it decides.
+      and (case when e.team_ids is not null and p_only is null
+                     and not coalesce('middle_school' = any(e.interests), false)
+                then coalesce(e.importance, 0) >= 4
+                else not e.followers_only end
+           or fl.followed is not null)
   ),
   timed as (
     select r.*,
