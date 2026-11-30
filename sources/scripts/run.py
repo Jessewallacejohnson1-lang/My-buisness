@@ -14,7 +14,7 @@ Usage:
   python3 run.py --write              # prod: needs SUPABASE_URL and a key (db.py)
   python3 run.py --selftest           # when a page goes through Firecrawl, with fake sites
 """
-import argparse, hashlib, html, json, os, re, shutil, socket, ssl, sys, threading, time, zlib
+import argparse, contextlib, hashlib, html, json, os, re, shutil, socket, ssl, sys, threading, time, zlib
 import urllib.request, urllib.error, urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -323,12 +323,14 @@ def decoded(body, encoding):
     return body
 
 
-def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
-    """GET, or POST when `data` is given (511's GraphQL). Robots and Crawl-delay either way,
-    and one request at a time to any one server, a second apart: parallel requests made
-    stjosephmn.gov drop connections, which then read as a robots refusal. `owner_allows`: the
-    site's owner said yes to this one URL in words its robots.txt doesn't carry, as the registry
-    records (Kennedy's calendar feed); Crawl-delay still holds."""
+@contextlib.contextmanager
+def polite_turn(url, owner_allows=False, refused=None):
+    """One request's turn at its server, the request made inside the `with`: one at a time to any
+    one server, a second apart (parallel requests made stjosephmn.gov drop connections, which then
+    read as a robots refusal), then robots.txt and Crawl-delay. `owner_allows`: the site's owner
+    said yes to this one URL in words its robots.txt doesn't carry, as the registry records
+    (Kennedy's calendar feed); Crawl-delay still holds. `refused`: the words for any robots
+    refusal (a picture's download); without them, a page says why it stays out."""
     p = urlparse(url)
     server = server_of(p.netloc)
     with _host_lock[server]:
@@ -337,11 +339,19 @@ def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
             time.sleep(wait)
         _server_hit[server] = time.monotonic()
         if not owner_allows and not robots_ok(url):
+            if refused:
+                raise RuntimeError(refused)
             why = _unreadable.get(f"{p.scheme}://{p.netloc}")
             if why:
                 raise RuntimeError(f"robots.txt could not be read ({why}); staying out this run, try again next run")
             raise RuntimeError("robots.txt disallows -> switch method to search_snippet")
         _respect_crawl_delay(url)
+        yield
+
+
+def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
+    """GET, or POST when `data` is given (511's GraphQL), in its polite_turn."""
+    with polite_turn(url, owner_allows):
         req = urllib.request.Request(url, data=data,
                                      headers={"User-Agent": UA, "Accept": "text/html,*/*", **(headers or {})})
         with _open(req, timeout) as r:
@@ -370,14 +380,53 @@ JS_HOSTS = ("churchcenter.com",)  # built by JavaScript though its empty calenda
 FEED_KINDS = {"ical", "rss"}             # read raw through Firecrawl, so the feed parser still sees items
 SOCIAL_KINDS = {"facebook", "instagram"}  # Firecrawl refuses them ("we do not support this site"); Apify reads them (ADR-020)
 GONE = re.compile(r"HTTP Error (404|410)")  # the page is gone: Firecrawl gets the same 404 and spends a credit
+# The Bound feeds behind most games (gobound.com, robots.txt keeps our fetch off) have first claim on the credits:
+# once the credits left only cover them until the reset, nothing else is read through Firecrawl (BP app data-audit 07).
+FIRST_CLAIM = re.compile(r"gobound\.com/.+/calendar/ical")
+FIRST_CLAIM_A_MORNING = 8  # the 7 Bound feeds, one spare
 _firecrawl_used = 0
 _firecrawl_lock = threading.Lock()
+_credits = None  # (left, the period's end) asked once a process, or False when the ask failed
+
+
+def held_back(url, now=None):
+    """True when `url` must wait for the reset: it is not a Bound feed, and the credits left are what the Bound
+    feeds need each morning until then. A failed ask holds nothing back."""
+    global _credits
+    if FIRST_CLAIM.search(url):
+        return False
+    if _credits is None:
+        try:
+            c = firecrawl_credits()
+            _credits = (c["remainingCredits"], datetime.fromisoformat(c["billingPeriodEnd"].replace("Z", "+00:00")))
+        except Exception:
+            _credits = False
+    if not _credits:
+        return False
+    left, end = _credits
+    mornings = max((end - (now or datetime.now(timezone.utc))).days + 1, 1)
+    return left - _firecrawl_used <= mornings * FIRST_CLAIM_A_MORNING
 
 
 def firecrawl(url, fmt="markdown"):
     """One Firecrawl scrape, through FIRECRAWL_API_KEY (the cloud routine) or Composio (the Mac).
-    Link query strings are cut: GoDaddy's banner link carries a fresh timestamp on every read."""
+    Link query strings are cut: GoDaddy's banner link carries a fresh timestamp on every read.
+    With PAGE_CACHE (the morning job's folder for the day) a page read once is not paid for again
+    that morning: the watch and the feed reader both read each Bound feed (BP app data-audit 07)."""
+    kept = _kept(f"firecrawl {fmt} {url}", "txt")
+    if kept and kept.exists():
+        return kept.read_text(encoding="utf-8")
+    text = _scrape(url, fmt)
+    if kept:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(text, encoding="utf-8")
+    return text
+
+
+def _scrape(url, fmt):
     global _firecrawl_used
+    if held_back(url):
+        raise RuntimeError("Firecrawl credits kept for the Bound feeds until the reset")
     with _firecrawl_lock:
         if _firecrawl_used >= FIRECRAWL_CAP:
             raise RuntimeError(f"Firecrawl cap of {FIRECRAWL_CAP} pages reached this run")
@@ -416,11 +465,29 @@ def firecrawl_credits():
     return d.get("data", d)
 
 
+def _kept(key, ext):
+    """Where this morning keeps a read (PAGE_CACHE, set by morning.py), or None outside the morning job."""
+    cache = os.environ.get("PAGE_CACHE")
+    return cache and Path(cache) / f"{hashlib.md5(key.encode()).hexdigest()}.{ext}"
+
+
 def read_page(url, kind, get=None, scrape=None):
     """One page as (http status, text, via), via "fetch" or "firecrawl". Our fetch first; Firecrawl
     when it is refused (robots.txt included) or reads under JS_TEXT characters. Raises when the page
     is gone, is social, or neither can read it. `get` and `scrape` stand in for fetch and firecrawl
-    in the self-test."""
+    in the self-test. In the morning job each page is read once: the feed readers and the time-slots step
+    take the watch's copy (PAGE_CACHE; BP app data-audit 07, OPS-01 and OPS-04)."""
+    kept = None if get else _kept(f"page {url}", "json")  # a self-test's stand-in fetch is never kept
+    if kept and kept.exists():
+        return tuple(json.loads(kept.read_text(encoding="utf-8")))
+    got = _read_page(url, kind, get, scrape)
+    if kept:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps(got), encoding="utf-8")
+    return got
+
+
+def _read_page(url, kind, get, scrape):
     get, scrape = get or fetch, scrape or firecrawl
     try:
         status, raw = get(url)
@@ -440,6 +507,66 @@ def read_page(url, kind, get=None, scrape=None):
         except Exception:
             pass  # keep the little the plain fetch read
     return status, text, "fetch"
+
+
+def firecrawl_once():
+    """A page read twice in one morning is one credit; with the credits left only for the Bound feeds, another
+    page is refused and a Bound feed still read (BP app data-audit 07)."""
+    import io, tempfile
+    global _credits, _firecrawl_used
+    sent, saved = [], (urllib.request.urlopen, _credits, _firecrawl_used, dict(os.environ))
+
+    def answer(req, timeout=None):
+        sent.append(req.full_url and json.loads(req.data)["url"])
+        return io.BytesIO(json.dumps({"data": {"rawHtml": "BEGIN:VEVENT", "metadata": {"statusCode": 200}}}).encode())
+    bound = "https://www.gobound.com/mn/schools/rocori/calendar/ical"
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            urllib.request.urlopen, _firecrawl_used = answer, 0
+            os.environ.update(FIRECRAWL_API_KEY="k", PAGE_CACHE=d)
+            end = datetime.now(timezone.utc).replace(microsecond=0)
+            _credits = (500, end)  # plenty
+            twice = [firecrawl(bound, "rawHtml"), firecrawl(bound, "rawHtml")]
+            once = sent == [bound] and twice == ["BEGIN:VEVENT"] * 2
+            _credits, sent[:] = (FIRST_CLAIM_A_MORNING, end), []  # only the Bound feeds' share is left
+            try:
+                firecrawl("https://other.example/events", "rawHtml")
+                refused = False
+            except RuntimeError as ex:
+                refused = "kept for the Bound feeds" in str(ex)
+            firecrawl("https://www.gobound.com/mn/schools/sartellhs/calendar/ical", "rawHtml")
+            return once and refused and sent == ["https://www.gobound.com/mn/schools/sartellhs/calendar/ical"]
+    finally:
+        urllib.request.urlopen, _credits, _firecrawl_used = saved[:3]
+        os.environ.clear()
+        os.environ.update(saved[3])
+
+
+def page_read_once():
+    """In the morning job a page the watch read is the feed readers' and the time-slots step's copy: one fetch."""
+    import tempfile
+    global fetch
+    asked, was, saved = [], fetch, dict(os.environ)
+    fetch = lambda url: asked.append(url) or (200, "<p>" + "Craft Fair Nov. 12, 4-8 PM. " * 20 + "</p>")
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["PAGE_CACHE"] = d
+            first, again = read_page("https://hall.example/", "website"), read_page("https://hall.example/", "website")
+            return asked == ["https://hall.example/"] and first == again and first[2] == "fetch"
+    finally:
+        fetch = was
+        os.environ.clear()
+        os.environ.update(saved)
+
+
+def retires_gone_pages():
+    """A sources row whose page left the registry is retired; the registry's own rows are left alone."""
+    from morning_run import FakeDb
+    db = FakeDb(answers={"sources?select=entry_id,url&status=neq.retired": [
+        {"entry_id": "joetown", "url": "https://www.joetown.org/event-calendar"},
+        {"entry_id": "joetown", "url": "https://www.joetown.org/events"}]})
+    n = db.retire_missing({("joetown", "https://www.joetown.org/event-calendar")})
+    return n == 1 and db.rows == {"joetown|https://www.joetown.org/events": {"status": "retired"}}
 
 
 def selftest():
@@ -492,6 +619,9 @@ def selftest():
         (failing(1, None, False, counted=False) == (1, None) and failing(3, "2026-10-20", False, counted=False) == (3, None),
          "a read not counted changes nothing"),
         (failing(3, "2026-10-20", False) == (3, "still"), "a set-aside page that fails again stays set aside"),
+        (page_read_once(), "a page read once in the morning is not fetched again by a later step"),
+        (retires_gone_pages(), "a page that left the registry is retired by the sync, the others left as they are"),
+        (firecrawl_once(), "a page read twice in a morning is one Firecrawl credit, and the Bound feeds keep the last ones"),
     ]
     failed = [why for ok, why in checks if not ok]
     for why in failed:
@@ -628,6 +758,16 @@ class Supabase(Db):
         self.rest("POST", "sources?on_conflict=entry_id,url", rows,
                   prefer="resolution=merge-duplicates,return=minimal")
 
+    def retire_missing(self, keep):
+        """Each row whose page has left the registry (`keep`: every registry page's (entry_id, url)) is retired: the
+        sync only adds and updates, so 34 old pages read as active, and the time-slots step still fetched them (BP app
+        data-audit 07, OPS-07). Returns how many."""
+        rows = self.rest("GET", "sources?select=entry_id,url&status=neq.retired") or []
+        gone = [r for r in rows if (r["entry_id"], r["url"]) not in keep]
+        for r in gone:
+            self.record(r["entry_id"], r["url"], {"status": "retired"})
+        return len(gone)
+
     def state(self):
         """Yesterday's fingerprints, which pages were ever checked (a cleared fingerprint
         forces a read; a page never checked is new and only gets its starting copy), and each
@@ -756,8 +896,9 @@ def fetch_watched(entries, db, picked=None, workers=6, done=(), stop=None, run_d
                                               if k not in ("url", "kind", "method", "trust")}}}
                 for e in entries for s in e["sources"] if not is_todo(s["url"])]
         db.upsert_registry(rows)
+        retired = db.retire_missing({(r["entry_id"], r["url"]) for r in rows})
         prev, seen, failing = db.state()
-        print(f"synced {len(rows)} source rows")
+        print(f"synced {len(rows)} source rows" + (f", {retired} no longer in the registry retired" if retired else ""))
     else:
         prev = json.loads(local_state_path.read_text()) if local_state_path.exists() else {}
         seen, failing = set(prev), {}

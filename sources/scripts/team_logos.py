@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
+from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 
 MAX = 6        # teams looked up a morning: about 5 league reads each, a second apart
@@ -376,12 +377,8 @@ READINGS = ("logos.jsonl", "logos-2.jsonl")
 def answers_in(text):
     """The helper's JSON lines, by team key; a line that isn't one is skipped."""
     out = {}
-    for ln in text.splitlines():
-        try:
-            a = json.loads(ln.strip().strip(","))
-        except ValueError:
-            continue
-        if isinstance(a, dict) and isinstance(a.get("team"), str):
+    for a in json_lines(text):
+        if isinstance(a.get("team"), str):
             out[a["team"]] = a
     return out
 

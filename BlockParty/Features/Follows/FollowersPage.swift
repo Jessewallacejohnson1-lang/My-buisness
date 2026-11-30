@@ -21,26 +21,9 @@ struct FollowersPage: View {
                 if let rows {
                     ForEach(rows) { ResultRow(person: $0) }
                 } else if failed {
-                    // The Town feed's words for a read that failed.
-                    Text("Check your connection and try again.")
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .padding(.horizontal, FriendsMetric.side)
-                        .padding(.top, FriendsMetric.noteTop)
+                    FailedLine()
                 } else {
-                    ForEach(0..<FriendsMetric.loadingRows, id: \.self) { _ in
-                        HStack(spacing: FriendsMetric.avatarGap) {
-                            SkeletonBlock(cornerRadius: FriendsMetric.neighborFace * Radius.faceShare)
-                                .frame(width: FriendsMetric.neighborFace, height: FriendsMetric.neighborFace)
-                            SkeletonBlock(cornerRadius: FriendsMetric.loadingLine / 2)
-                                .frame(width: FriendsMetric.loadingName, height: FriendsMetric.loadingLine)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, FriendsMetric.side)
-                        .frame(height: FriendsMetric.row)
-                        .shimmering()
-                        .accessibilityHidden(true)
-                    }
+                    LoadingRows()
                 }
             }
             .padding(.top, FriendsMetric.resultsTop)

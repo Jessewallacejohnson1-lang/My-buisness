@@ -889,9 +889,10 @@ def free_round(folder):
 # place's own pictures of its own people (Jesse, 2026-11-07: "thats were the accuracy is"). Last, since it alone costs
 # money: at most 10¢ a place and $5 in Apify's month (dig-deeper 07); at the limit the rest stay with the free rungs.
 
-POSTS_ACTORS = {"facebook": "apify~facebook-posts-scraper", "instagram": "apify~instagram-post-scraper"}
-POSTS_SHARE = {"facebook": 0.06, "instagram": 0.04}  # a place's 10¢: a Facebook post costs about 0.4¢, an Instagram
-                                                       # one 0.2¢ (dig-deeper 16's runs)
+# The social watch's own cheaper actors (social.ACTORS, BP app sourcing-costs 02): a Facebook post 0.18¢, an Instagram one
+# 0.04¢, so a place's 12 posts cost about 2¢ and 0.5¢, well inside its share
+POSTS_ACTORS = {"facebook": social.ACTORS[("busy", "facebook")][0], "instagram": social.ACTORS[("busy", "instagram")][0]}
+POSTS_SHARE = {"facebook": 0.06, "instagram": 0.04}  # a place's 10¢ at most
 PER_PLACE = sum(POSTS_SHARE.values())
 POSTS_READ = 12             # posts read on one page, inside its share
 POSTS_MONTH = 5.0           # the dig's Apify dollars in Apify's month, the 21st to the 20th
@@ -948,12 +949,12 @@ def dig_spend(now):
 def start_posts(kind, urls, cap, now):
     """One run of the dig's task for `kind` (made the first time) on these pages, capped at `cap` dollars; its id."""
     name = f"bp-dig-{kind}"
-    task = social.by_name("/actor-tasks").get(name)
-    tid = task["id"] if task else social.api("POST", "/actor-tasks", {"actId": POSTS_ACTORS[kind], "name": name,
-                                                                       "options": {"timeoutSecs": 600}})["data"]["id"]
+    tasks = social.by_name("/actor-tasks")
+    task = tasks.get(name)
+    tid = (task["id"] if task and social.on_actor(task, POSTS_ACTORS[kind])  # made the first time, again on a new actor
+           else social.put_task(tasks, name, POSTS_ACTORS[kind], {"options": {"timeoutSecs": 600}}))
     since = (now - timedelta(days=365)).astimezone(LOCAL).date().isoformat()
-    body = ({"startUrls": [{"url": u} for u in urls], "resultsLimit": POSTS_READ, "onlyPostsNewerThan": since}
-            if kind == "facebook" else {"username": urls, "resultsLimit": POSTS_READ, "onlyPostsNewerThan": since})
+    body = dict(social.actor_input(kind, urls, since), resultsLimit=POSTS_READ)
     return social.api("POST", f"/actor-tasks/{tid}/runs?waitForFinish=0&maxTotalChargeUsd={cap:.2f}", body)["data"]["id"]
 
 
@@ -1909,7 +1910,7 @@ def selftest():
               "the posts runs start once; a part out of time says run again, and the next part waits on the same runs")
         fb, ig = dict(starts)["/actor-tasks/tf/runs?waitForFinish=0&maxTotalChargeUsd=0.06"], next(b for p, b in starts if "/ti/" in p)
         check(fb["startUrls"] == [{"url": "https://www.facebook.com/sals"}] and fb["onlyPostsNewerThan"] == "2025-11-07"
-              and "onlyPostsOlderThan" not in fb and ig["username"] == ["https://www.instagram.com/sals"]
+              and "onlyPostsOlderThan" not in fb and ig["usernames"] == ["https://www.instagram.com/sals"]
               and any(p == "/actor-tasks" and b["actId"] == POSTS_ACTORS["instagram"] for m, p, b in fake_apify.calls),
               "a title with only a site photo goes on to its place's posts (the newest of the year), 10 cents a place, "
               "the dig's own tasks (made the first time)")

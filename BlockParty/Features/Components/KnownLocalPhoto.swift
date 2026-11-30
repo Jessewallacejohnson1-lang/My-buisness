@@ -3,7 +3,7 @@
 //  Block Party — bundled photos for specific real St. Joe / Collegeville trails and
 //  events, picked by hand; an event without one shows its place's saved picture.
 //  Dropped into Resources/Images via the same Higgsfield pipeline as
-//  wobegon-trail.jpg; PhotoView resolves them by base name.
+//  wobegon-trail.jpg; the feed card and Search look them up in the bundle by base name.
 //
 
 enum KnownLocalPhoto {

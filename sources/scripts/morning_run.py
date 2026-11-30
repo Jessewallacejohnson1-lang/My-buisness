@@ -11,7 +11,7 @@ check this is, the part's clock and the database. Part is the one way a step rem
   python3 sources/scripts/morning_run.py --selftest
 """
 
-import json, os, shutil, sys
+import json, os, shutil, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -83,7 +83,8 @@ class Run:
             if self.folder.exists():
                 shutil.rmtree(self.folder)
             (self.folder / "batches").mkdir(parents=True)
-            part.saved = {"today": str(self.today), "run": self.check, **empty}
+            # When the run began, for the report's run-length line (BP app data-audit 07)
+            part.saved = {"today": str(self.today), "run": self.check, "started": time.time(), **empty}
             return "new", part
         return "carrying on", part
 
@@ -128,7 +129,7 @@ class FakeDb(Supabase):
         steps call over POST aren't writes."""
         return [c for c in self.calls if c[0] != "GET" and c[1].startswith(start)
                 and c[1] not in ("rpc/listed_for_writer", "rpc/event_picture", "rpc/live_marks",
-                                                          "rpc/activities_next")]
+                                                          "rpc/activities_next", "rpc/place_ratings_now", "rpc/email_runs_failed")]
 
 
 def selftest():
@@ -190,7 +191,9 @@ def selftest():
             folder = Path(tmp) / "town" / "morning"
             run = Run(folder, day, check=None)
             state, part = run.begin("prepare-part.json", {"pages": []})
+            started = part.saved.pop("started", None)
             checks.append((state == "new" and part.saved == {"today": "2026-11-03", "run": None, "pages": []}
+                           and abs(started - time.time()) < 60
                            and (folder / "batches").is_dir(), "the first part of a morning starts it"))
             part.saved["pages"].append("p1")
             part.save()

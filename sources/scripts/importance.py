@@ -6,14 +6,22 @@ turns out), from two helpers that rate it apart (BP app feed-learns 04; Jesse, 2
 The level goes in club_events.importance: the Town feed's score, the top five, what is live, the board pages. When the
 helpers disagree the lower level wins, so a 4 or 5 needs both. Held on top of that, whatever they say: a weekly Event is a 3
 at most (town-feed 74), and a City's Event is a 1 only when it is a meeting (from a City, 1 hides it as one). An Event with
-no level yet counts as 3 in the feed.
+no level yet counts as 3 in the feed. Each line also carries `good`, its Place's community value (1 to 5, BP app community-value
+06), read from the database for the run and never written here: something good for the Town can rise even when few go.
 
 `prepare` lays out the upcoming Events with no level, the same thing on several dates once, in batches of BATCH for two
 helpers each (sources/models/importance.md). `keep`, a step of `morning.py finish`, saves the levels both answered; one either
 left out waits for tomorrow. A level once saved is never written again here.
 
+News showing in the Town feed is rated the same way (BP app feed-learns 05; Jesse, 2026-11-29), on its own brief
+(sources/models/news-importance.md), the lower level winning. Its helpers also say whether it is must-know, a real alert
+(a snow emergency, a boil-water notice, a school closing): only when both say so is it saved as one, and the Town feed
+then puts it first for 24 hours from when it went up.
+
   python3 sources/scripts/importance.py prepare
   python3 sources/scripts/importance.py keep --dry-run
+  python3 sources/scripts/importance.py news-prepare      the social watch: the News alone
+  python3 sources/scripts/importance.py news-keep
   python3 sources/scripts/importance.py --selftest
 """
 
@@ -36,7 +44,10 @@ BATCH = 40
 SAVE = 100  # Events to a save: their ids are in its address
 LEVELS = (1, 2, 3, 4, 5)
 WEEKLY_MOST, CITY_LEAST = 3, 2
+MUST_KNOW_LEAST = 4
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
+NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
+NEWS_KINDS = ("business", "announcement", "campus", "school", "road")  # as the Town feed shows (supabase/town_feed.sql)
 
 
 def series_key(r):
@@ -76,8 +87,19 @@ def weekly_series(db, today):
     return {k for k, d in days.items() if is_weekly(d)}
 
 
-def lay(rows, weeks):
+def goods(db):
+    """{Place entry id: its community value}, from the private ratings; {} when they can't be read (the morning goes on)."""
+    try:
+        levels = db.rest("POST", "rpc/place_ratings_now", {}) or {}
+        places = pages(db, "places?select=id,entry_id&entry_id=not.is.null&order=id")
+    except DbError:
+        return {}
+    return {p["entry_id"]: levels[p["id"]]["level"] for p in places if (levels.get(p["id"]) or {}).get("level")}
+
+
+def lay(rows, weeks, good=None):
     """The Events as the helpers read them, the same thing on several dates once (its other dates are its `same`)."""
+    good = good or {}
     things = {}
     for r in rows:
         host = (r.get("clubs") or {}).get("name") or r.get("source_name") or ""
@@ -89,40 +111,66 @@ def lay(rows, weeks):
         things[key] = {"id": r["id"], "title": r["title"], "host": host, "place": r.get("location") or "", "about": about,
                        "category": r.get("category"), **({"game": True} if write_judged.is_game(r) else {}),
                        **({"weekly": True} if series_key(r) in weeks else {}),
-                       **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {}), "same": []}
+                       **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {}),
+                       **({"good": good[r["place_entry_id"]]} if r.get("place_entry_id") in good else {}), "same": []}
     return list(things.values())
 
 
 def todo(db, today):
     """Approved upcoming Events with no level, but a private Group's and a friends-only one."""
     rows = pages(db, "club_events?select=id,title,location,description,category,sport,source_name,club_id,"
-                     "submitted_by,clubs(name,status,private)&status=eq.approved&kind=eq.event&importance=is.null"
+                     "submitted_by,place_entry_id,clubs(name,status,private)&status=eq.approved&kind=eq.event&importance=is.null"
                      f"&friends_only=is.false&and={quote(f'(or(event_date.gte.{today},end_at.gte.{today}))')}&order=event_date,id")
     rows = [r for r in rows if not (r.get("clubs") or {}).get("private")]
-    return lay(rows, weekly_series(db, today)) if rows else []
+    return lay(rows, weekly_series(db, today), goods(db)) if rows else []
+
+
+def news_todo(db, now):
+    """Published News the Town feed can still show, with no level yet: one line each."""
+    since = quote((now - timedelta(days=30)).isoformat())
+    rows = pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,ends_on"
+                     f"&status=eq.published&importance=is.null&category=in.({','.join(NEWS_KINDS)})&published_at=gte.{since}&order=id")
+    return [{"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
+             "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
+             **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
+            for r in rows if write_judged.news_lasts_until(r) > now]
 
 
 def message(events):
     return "".join(json.dumps({k: v for k, v in e.items() if k != "same"}, ensure_ascii=False) + "\n" for e in events)
 
 
-def prepare(run_):
+def prepare(run_, now=None, events=True):
+    """Lays out the Events and the News with no level; `events` False (the social watch's `news-prepare`): the News
+    alone, so a post found in the evening is rated that evening, not the next morning."""
     folder = run_.folder / "importance"
-    for name in READINGS:  # an earlier prepare's answers
+    for name in (*READINGS, *NEWS_READINGS):  # an earlier prepare's answers
         (run_.folder / name).unlink(missing_ok=True)
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
+    if events:
+        try:
+            events = todo(run_.db, run_.today)
+        except DbError as e:  # the morning goes on without levels
+            (folder / "skipped.txt").write_text(why := f"[importance] skipped: {' '.join(str(e).split())[:150]}")
+            return print(why)
+        (folder / "events.json").write_text(json.dumps(events, indent=1, ensure_ascii=False))
+        for i in range(0, len(events), BATCH):
+            (folder / f"batch-{i // BATCH + 1}.txt").write_text(message(events[i:i + BATCH]))
+        print(f"[importance] {sum(1 + len(e['same']) for e in events)} Events to rate in {len(events)} lines, "
+              f"{len(list(folder.glob('batch-*.txt')))} batches ({folder})")
     try:
-        events = todo(run_.db, run_.today)
-    except DbError as e:  # the morning goes on without levels
-        (folder / "skipped.txt").write_text(why := f"[importance] skipped: {' '.join(str(e).split())[:150]}")
-        return print(why)
-    (folder / "events.json").write_text(json.dumps(events, indent=1, ensure_ascii=False))
-    for i in range(0, len(events), BATCH):
-        (folder / f"batch-{i // BATCH + 1}.txt").write_text(message(events[i:i + BATCH]))
-    print(f"[importance] {sum(1 + len(e['same']) for e in events)} Events to rate in {len(events)} lines, "
-          f"{len(list(folder.glob('batch-*.txt')))} batches ({folder})")
+        news = news_todo(run_.db, now or datetime.now(write_judged.LOCAL))
+    except DbError as e:  # no column yet: the Events still go on
+        return print(f"[importance] News skipped: {' '.join(str(e).split())[:150]}")
+    (folder / "news.json").write_text(json.dumps(news, indent=1, ensure_ascii=False))
+    for i in range(0, len(news), BATCH):
+        (folder / f"news-batch-{i // BATCH + 1}.txt").write_text(message(news[i:i + BATCH]))
+    print(f"[importance] {len(news)} News to rate, {len(list(folder.glob('news-batch-*.txt')))} batches")
+    if events:  # the morning's re-rate (feed-learns 08): the cards whose signals changed
+        import importance_moves
+        importance_moves.prepare(run_, now)
 
 
 def answers_in(text):
@@ -135,6 +183,32 @@ def answers_in(text):
             continue
         if isinstance(a, dict) and isinstance(a.get("id"), str) and type(a.get("importance")) is int and a["importance"] in LEVELS:
             out[a["id"]] = a["importance"]
+    return out
+
+
+def news_answers_in(text):
+    """A News helper's JSON lines, {News id: (level, must-know)}; a line without both is skipped."""
+    out = {}
+    for ln in text.splitlines():
+        try:
+            a = json.loads(ln.strip().strip(","))
+        except ValueError:
+            continue
+        if (isinstance(a, dict) and isinstance(a.get("id"), str) and type(a.get("importance")) is int
+                and a["importance"] in LEVELS and type(a.get("must_know")) is bool):
+            out[a["id"]] = (a["importance"], a["must_know"])
+    return out
+
+
+def decide_news(news, first, second):
+    """{News id: (level, must-know)}: the lower level, and must-know only when both helpers say so, then a 4 at least (the
+    brief's rule 3: a level 1 would reach only followers). One either left out waits."""
+    out = {}
+    for n in news:
+        if n["id"] in first and n["id"] in second:
+            must = first[n["id"]][1] and second[n["id"]][1]
+            level = min(first[n["id"]][0], second[n["id"]][0])
+            out[n["id"]] = (max(level, MUST_KNOW_LEAST) if must else level, must)
     return out
 
 
@@ -189,6 +263,43 @@ def levels(folder):
     return decide(given(folder), *readings(folder))
 
 
+def news_readings(folder):
+    return [news_answers_in(f.read_text() if f.exists() else "") for f in (folder / n for n in NEWS_READINGS)]
+
+
+def news_given(folder):
+    f = folder / "importance" / "news.json"
+    return json.loads(f.read_text()) if f.exists() else []
+
+
+def save_news(db, by_id):
+    """Writes each News's level and must-know, a News that has a level already left alone."""
+    for pair in sorted(set(by_id.values())):
+        ids = sorted(i for i, v in by_id.items() if v == pair)
+        for at in range(0, len(ids), SAVE):
+            db.rest("PATCH", f"board_items?id=in.({','.join(ids[at:at + SAVE])})&importance=is.null",
+                    {"importance": pair[0], "must_know": pair[1]}, prefer="return=minimal")
+
+
+def news_lines(run_, dry_run):
+    news = news_given(run_.folder)
+    if not news:
+        return []
+    first, second = news_readings(run_.folder)
+    by_id = decide_news(news, first, second)
+    if not dry_run:
+        save_news(run_.db, by_id)
+    n = collections.Counter(v[0] for v in by_id.values())
+    both = [i for i in (x["id"] for x in news) if i in first and i in second]
+    same = sum(first[i][0] == second[i][0] for i in both)
+    title = {x["id"]: x["title"] for x in news}
+    must = [i for i, v in by_id.items() if v[1]]
+    return [f"[importance] rated {len(by_id)} News (5/4/3/2/1: {'/'.join(str(n[v]) for v in reversed(LEVELS))}); the helpers "
+            f"agreed on {same} of {len(both)}" + (f" ({same / len(both):.0%})" if both else "")
+            + f", {len(news) - len(by_id)} wait for tomorrow; must-know: {len(must)}" + (" (dry run: nothing written)" if dry_run else ""),
+            *(f"- must-know: {title[i]}" for i in must)]
+
+
 def save(db, by_id):
     """Writes the levels, an Event that has one already left alone."""
     for level in LEVELS:
@@ -199,11 +310,13 @@ def save(db, by_id):
 
 
 def keep(run_, dry_run=False):
-    """Saves the levels; its report lines. Anything that breaks is one line."""
+    """Saves the levels, then the morning's moves; its report lines. Anything that breaks is one line."""
+    import importance_moves
     try:
-        return kept_lines(run_, dry_run)
+        lines = kept_lines(run_, dry_run)
     except Exception as e:
-        return [f"[morning] importance failed: {' '.join(str(e).split())[:200]}"]
+        lines = [f"[morning] importance failed: {' '.join(str(e).split())[:200]}"]
+    return lines + importance_moves.keep(run_, dry_run)
 
 
 def kept_lines(run_, dry_run):
@@ -211,11 +324,15 @@ def kept_lines(run_, dry_run):
     if skipped.exists():
         return [skipped.read_text()]
     events = given(run_.folder)
-    if not events:
+    if not events and not news_given(run_.folder):
         return []
     done = run_.part(f"importance/kept{'-dry-run' if dry_run else ''}.json")
     if done.saved is not None:
         return done.saved
+    if not events:
+        lines = news_lines(run_, dry_run)
+        done.save(lines)
+        return lines
     first, second = readings(run_.folder)
     cities = [e["id"] for e in events if e.get("city")]
     rows = run_.db.rest("GET", f"club_events?select=id,interests,interests_tagged_at,what&id=in.({','.join(cities)})") or [] if cities else []
@@ -228,6 +345,7 @@ def kept_lines(run_, dry_run):
              f"agreed on {same} of {both} lines" + (f" ({same / both:.0%})" if both else "")
              + f", {sum(e['id'] not in by_id for e in events)} wait for tomorrow" + (" (dry run: nothing written)" if dry_run else "")]
     lines += [f"- {e['title']}: {by_id[e['id']]}" for e in events if by_id.get(e["id"], 0) >= 4]
+    lines += news_lines(run_, dry_run)
     done.save(lines)
     return lines
 
@@ -265,17 +383,20 @@ def selftest():
 
     row = lambda i, title, day, **more: {"id": i, "title": title, "event_date": day, "source_name": "Sal's", "club_id": None,
                                          "submitted_by": None, "clubs": None, "description": " Win\n meat ", **more}
-    raffle = [row(f"r{n}", "Meat Raffle", f"2026-11-{7 * n:02}") for n in range(1, 5)]
+    raffle = [row(f"r{n}", "Meat Raffle", f"2026-11-{7 * n:02}", place_entry_id="sals") for n in range(1, 5)]
     with tempfile.TemporaryDirectory() as tmp:
         db = FakeDb(answers={"club_events?select=id,title": [
             raffle[2], raffle[3], row("s", "Secret", "2026-11-18", clubs={"name": "Hush", "private": True}),
             row("p", "Pilates Class", "2026-11-19", source_name="City of St. Joseph")],
-            "club_events?select=title,club_id": raffle, "club_events?select=id,interests": [{"id": "p", "interests": ["health"], "interests_tagged_at": "x"}]})
+            "club_events?select=title,club_id": raffle, "club_events?select=id,interests": [{"id": "p", "interests": ["health"], "interests_tagged_at": "x"}],
+            "rpc/place_ratings_now": {"P1": {"level": 4}, "P2": {"level": 2}}, "places?": [{"id": "P1", "entry_id": "sals"}, {"id": "P3", "entry_id": "x"}]})
         r = Run(Path(tmp), date(2026, 11, 17), db)
         prepare(r)
         laid = given(r.folder)
         ok([(e["id"], e["same"], e.get("weekly"), e.get("city")) for e in laid] == [("r3", ["r4"], True, None), ("p", [], None, True)],
            f"one line for the same thing on two dates, weekly and city marked, a private Group's left out: {laid}")
+        ok([e.get("good") for e in laid] == [4, None] and '"good": 4' in (r.folder / "importance/batch-1.txt").read_text(),
+           f"a line carries its Place's community value, none without a rated Place: {laid}")
         ok('"same"' not in (r.folder / "importance/batch-1.txt").read_text() and "importance=is.null" in db.calls[0][1]
            and "friends_only=is.false" in db.calls[0][1], "the helpers never see the other dates; only Events with no level")
         ok(keep(r, dry_run=True)[0].startswith("[importance] rated 0 Events") and not db.writes("club_events"), "no answers, nothing rated")
@@ -290,11 +411,48 @@ def selftest():
         ok("(5/4/3/2/1: 0/0/2/1/0)" in lines[0] and "2 of 2 lines (100%)" in lines[0] and keep(r) == lines
            and len(db.writes("club_events")) == 2, f"a finish run again neither writes nor counts twice: {lines}")
 
+    # News (feed-learns 05): the lower level wins, must-know needs both helpers, one left out waits.
+    news = [{"id": i, "title": i} for i in ("snow", "deal", "late", "one", "low")]
+    first = {"snow": (4, True), "deal": (3, False), "one": (3, True), "low": (1, True)}
+    second = {"snow": (5, True), "deal": (2, False), "late": (3, False), "one": (3, False), "low": (5, True)}
+    ok(decide_news(news, first, second) == {"snow": (4, True), "deal": (2, False), "one": (3, False), "low": (4, True)},
+       f"News: the lower level, must-know only from both: {decide_news(news, first, second)}")
+    ok(news_answers_in('{"id": "a", "importance": 4, "must_know": true}\n{"id": "b", "importance": 4}\n'
+                       '{"id": "c", "importance": 4, "must_know": "yes"}\n{"id": "d", "importance": 0, "must_know": false}') == {"a": (4, True)},
+       "a News answer needs a level and a yes or no")
+    with tempfile.TemporaryDirectory() as tmp:
+        item = lambda i, at, **more: {"id": i, "title": i, "blurb": " Roads\n closed ", "category": "announcement",
+                                      "source_name": "City of St. Joseph", "published_at": at, "created_at": at, **more}
+        now = datetime(2026, 11, 29, 8, 0, tzinfo=write_judged.LOCAL)
+        db = FakeDb(answers={"board_items?": [item("snow", "2026-11-29T06:00:00-06:00"), item("gone", "2026-11-10T06:00:00-06:00")]})
+        r = Run(Path(tmp), date(2026, 11, 29), db)
+        prepare(r, now)
+        laid = news_given(r.folder)
+        read = next(c[1] for c in db.calls if c[1].startswith("board_items?"))
+        ok([n["id"] for n in laid] == ["snow"] and laid[0]["city"] and laid[0]["about"] == "Roads closed"
+           and "importance=is.null" in read and "status=eq.published" in read,
+           f"only News still showing and with no level is laid out: {laid}")
+        ok((r.folder / "importance/news-batch-1.txt").exists(), "News has batches of its own")
+        calls = len(db.calls)
+        prepare(r, now, events=False)
+        ok(not (r.folder / "importance/events.json").exists() and news_given(r.folder) == laid
+           and not any(c[1].startswith("club_events") for c in db.calls[calls:]),
+           "the social watch's prepare lays out the News alone and reads no Events")
+        (r.folder / NEWS_READINGS[0]).write_text('{"id": "snow", "importance": 4, "must_know": true}\n')
+        (r.folder / NEWS_READINGS[1]).write_text('{"id": "snow", "importance": 4, "must_know": true}\n')
+        lines = keep(r)
+        w = db.writes("board_items")
+        ok([(c[1], c[2]) for c in w] == [("board_items?id=in.(snow)&importance=is.null", {"importance": 4, "must_know": True})],
+           f"News saved with its must-know, never over a level it has: {w}")
+        ok("rated 1 News" in lines[0] and "must-know: 1" in lines[0] and lines[1] == "- must-know: snow" and keep(r) == lines
+           and len(db.writes("board_items")) == 1, f"the report names each must-know; a second finish writes nothing: {lines}")
+
     with tempfile.TemporaryDirectory() as tmp:
         class Down:
             def rest(self, *a, **k):
                 raise DbError("GET", "club_events", 400, "column club_events.importance does not exist")
         r = Run(Path(tmp), date(2026, 11, 17), Down())
+        ok(goods(Down()) == {}, "no ratings to read: the lines go without `good`")
         prepare(r)
         ok(keep(r)[0].startswith("[importance] skipped: "), "no column yet: the morning goes on, and says so")
 
@@ -307,7 +465,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("step", nargs="?", choices=["prepare", "keep"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "keep", "news-prepare", "news-keep"])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -316,9 +474,9 @@ def main():
     from morning_run import Run
     from read_events import LOCAL
     r = Run(registry.find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
-    if a.step == "prepare":
-        prepare(r)
-    elif a.step == "keep":
+    if a.step in ("prepare", "news-prepare"):
+        prepare(r, events=a.step == "prepare")
+    elif a.step in ("keep", "news-keep"):  # the same: a News-only prepare left no Events to save
         print("\n".join(keep(r, a.dry_run)))
     else:
         ap.print_help()

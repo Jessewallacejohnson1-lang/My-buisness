@@ -34,7 +34,8 @@ Give one verdict per item:
     still-true one. Two days of one run, or two levels of one game, are not copies;
   - `not open`: an **Event** only its own school's, class's, team's or staff's people could go to, though it is shown as open to
     all. Never a News: every area school's news to its families stays (a yearbook deadline, an award, a spirit week told as News);
-  - `over`: its only day or days have passed;
+  - `over`: it ended before the item's `now` (Chicago's time when it was laid out): an Event still running, or still to
+    come today, is not over;
   - `not an event or news`: no words support it, and its title makes no sense.
 - **unsure**: something is off, but the words don't settle it: they name one place and `place` another, or the words are plainly
   another post's and the right ones aren't here. Say what.

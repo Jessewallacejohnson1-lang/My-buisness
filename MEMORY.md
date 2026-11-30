@@ -88,7 +88,8 @@ or its `docs/rules/` file and leaves here.
 - 2026-11-06 — **News with a date stays in the Town feed until that date, up to 30 days; with none, 7 days** (Jesse: "yes to both"; BP app town-feed 49). The date is the writer's `news_end`, from the judge or the story's own words, or the day the story is about. A story that has left doesn't come back. A calendar's closing or no-school day shows from 7 days before its day until midnight after its last, with its day on the card (BP app town-feed 50): `read_events.judged` sets `shows_from`, and `apply_judged` makes that its `published_at`.
 - 2026-11-05 — **The Town feed sinks what you've seen** (Jesse; BP app town-feed 41, `supabase/town_feed.sql`). Each open you've
   seen a card counts × 0.6, down to × 0.3, by series. It comes back once on its own day (a real happening only) and when a friend
-  taps Going. Up to 3 live cards lead, then points; every 5th card is News you haven't seen. A fresh order comes after 10 minutes.
+  taps Going. Up to 3 live cards lead, then points; News you haven't seen is placed by its own score, at most one card in 5
+  (2026-11-29, BP app feed-learns 05). A fresh order comes after 10 minutes.
 - 2026-11-05 — **Live and "Now" mean a real happening** (Jesse: "has to be like an event or actually action"; the talk at the
   gallery could be live, the gallery shouldn't last 5 days): `private.is_live_kind`, on every Event card as `live_kind`. Exhibits,
   sales, open houses, promotions, routine meetings and runs over days never are. **Supersedes** "the whole of something that
@@ -102,6 +103,10 @@ or its `docs/rules/` file and leaves here.
   business, 2 small (a class, bingo), 3 a normal public Event, 4 many people plan for it, 5 the whole Town turns out. Two Sonnet
   helpers rate each Event apart and the lower level wins (`sources/scripts/importance.py`). A weekly Event is 3 at most; a City's
   Event is 1 only when it is a meeting.
+- 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
+  Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's
+  followers. Must-know needs both helpers and only a real alert (snow emergency, boil-water, a school closing for weather):
+  first in every Feed for 24 hours, the normal News card, no push; a hide removes it.
 - 2026-11-19 — **A church's own round stays on its page; its special days go in the Town feed** (Jesse: "yes to all", BP app town-feed 78): an ordinary Mass or service, Adoration, practices, classes, groups and socials are importance 1, and an importance 1 Event reaches only those who follow its place, host or page, have a friend Going, or are Going or Hearted it. Holy days, holidays, breakfasts, retreats and concerts reach everyone. **An Event that says little sits lower**: no About to speak of (under 30 characters, a game aside) or no place, × 0.5 each (`supabase/town_feed.sql`). A title names only its own day (`write_judged.own_day`).
 - 2026-11-05 — **Every game between two teams draws the white card, at every level, and says its level**
   (Jesse: "create the teams profile and card whenever theres a new one that comes up. they should all be white
