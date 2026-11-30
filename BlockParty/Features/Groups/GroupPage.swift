@@ -45,8 +45,8 @@ struct GroupPage: View {
     @State private var settingMeets = false
     /// An Event opens on the stack this page is on: the shell's (architecture.md, The shell), or Start a group's sheet's.
     @Environment(\.hostOpener) private var opener
-    @Environment(SearchModel.self) private var search: SearchModel?
-    @Environment(ProfileModel.self) private var profile: ProfileModel?
+    @Environment(SearchModel.self) private var search
+    @Environment(ProfileModel.self) private var profile
     /// Private Groups (start-a-group 03): who asked, shared with Groups to join; the Admin's waiting asks.
     private var asks: GroupAsks { GroupAsks.shared }
     @State private var waiting: Int?
@@ -55,7 +55,7 @@ struct GroupPage: View {
     @State private var editing = false
     /// Leave group? on a Group that asks first (`GroupAsks.asksToLeave`).
     @State private var leaving = false
-    @Environment(YouModel.self) private var you: YouModel?
+    @Environment(YouModel.self) private var you
 
     /// A private Group you aren't in: Ask to join, and none of its time, place, members or chat.
     private var locked: Bool { GroupAsks.locked(group, member: actions.member(group).isMember) }
@@ -141,13 +141,11 @@ struct GroupPage: View {
             }
         }
         .sheet(isPresented: $newEvent) {
-            if let profile {
-                NewPostSheet(places: places, me: profile, onShared: {
-                    HelloInbox.shared.add(.posted($0))
-                    Task { await loadCalendar() }
-                }, group: group)
-                .presentationDragIndicator(.visible)
-            }
+            NewPostSheet(places: places, me: profile, onShared: {
+                HelloInbox.shared.add(.posted($0))
+                Task { await loadCalendar() }
+            }, group: group)
+            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $settingMeets) {
             GroupMeetsSheet(group: group, rule: calendar.rule, places: places) { schedule, place in
@@ -159,7 +157,7 @@ struct GroupPage: View {
         }
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
         // Its checks end while this is open; or, left, the Groups were read again without it.
-        .onChange(of: you?.groups.map { all in all.first { $0.id == group.id }?.status ?? "" }) { _, status in
+        .onChange(of: you.groups.map { all in all.first { $0.id == group.id }?.status ?? "" }) { _, status in
             guard let status else { return }
             if !status.isEmpty { group.status = status } else if shut { dismiss() }
         }
@@ -178,7 +176,7 @@ struct GroupPage: View {
     }
 
     /// New event's Place list, and Add when you meet's: Search's places.
-    private var places: [SearchItem] { NewEventPlaces.ordered(search?.items ?? []) }
+    private var places: [SearchItem] { NewEventPlaces.ordered(search.items) }
 
     /// The Calendar's two reads at once. A failed or cut-off read keeps what's shown.
     private func loadCalendar() async {
@@ -220,7 +218,7 @@ struct GroupPage: View {
 
     /// Every list that shows the Group reads it again.
     private func refresh() {
-        Task { await you?.refreshGroups() }
+        Task { await you.refreshGroups() }
     }
 
     // MARK: Pictures
