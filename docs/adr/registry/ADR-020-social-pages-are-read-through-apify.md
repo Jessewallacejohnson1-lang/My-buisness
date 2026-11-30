@@ -10,8 +10,10 @@ exception. Posts, their photos and their words still wait for the place's yes.
 - **Budget.** Jesse is on Apify's $19-a-month plan, so "free monthly credit only, never
   upgraded" below no longer holds: the budget is the monthly cap set in Apify, whatever
   `social.py spend` reports. It was the plan's $19; Jesse raised it to $25 on 2026-10-28 and $40 on
-  2026-11-03 (the plan's $19 of credit stays, so up to $21 is overage). Scheduled checks run on their own within
-  it. One-off jobs (a Google Maps pass, logo fetches) still show their price first. Each morning
+  2026-11-03; it reads $46 on 2026-11-29. The plan's $19 of credit stays, and past $39 in a month (the credit
+  plus Apify's $20 overage line) Apify charges the card at once: an unpaid charge turned every run off on
+  2026-11-16. Scheduled checks run on their own within it. One-off jobs (a Google Maps pass, logo fetches)
+  still show their price first, and chats' one-off runs share $5 a month (Jesse, 2026-11-29; BP app CLAUDE.md). Each morning
   report carries one line ("Apify: $X of $Y"), with a heads-up past 3/4 of the cap and at the
   cap, and the 8 AM email says so the morning it first passes either (Jesse, 2026-11-04). There
   is no automatic slowdown; Jesse decides what to change.
