@@ -34,6 +34,14 @@
    "key": "trivia night|Bad Habit"
   },
   {
+   "why": "a vertical tab and a form feed are spaces; a v is a letter",
+   "title": "Vinyl\u000b\fnight",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "vinyl night|Bad Habit"
+  },
+  {
    "why": "a no-break space is a space",
    "title": "Trivia  Night",
    "club_id": null,

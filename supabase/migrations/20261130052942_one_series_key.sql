@@ -15,7 +15,11 @@ returns text
 language sql
 immutable parallel safe
 as $$
-  select pg_catalog.lower(pg_catalog.btrim(pg_catalog.regexp_replace(p_title, '[ \t\n\r\f\v ]+', ' ', 'g')))
+  -- Runs of spaces, tabs, line breaks and no-break spaces are one space. Most titles have none: one test, and only a
+  -- title that has one pays for the replace. One expression, no `from`, so it inlines.
+  select pg_catalog.lower(pg_catalog.btrim(
+           case when p_title ~ '[\t\n\r\f\v\u00a0]|  ' then pg_catalog.regexp_replace(p_title, '[ \t\n\r\f\v\u00a0]+', ' ', 'g')
+                else p_title end))
          || '|' || coalesce(p_club_id::text, p_source_name, p_submitted_by::text, '')
 $$;
 revoke execute on function private.series_key(text, uuid, text, uuid) from public;
