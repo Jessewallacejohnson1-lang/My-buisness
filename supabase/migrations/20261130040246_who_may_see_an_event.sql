@@ -9,8 +9,7 @@
 -- What changes on screen: a middle school Knowledge Bowl the feed hides leaves the calendar for the same neighbours; an
 -- Event marked adults only or with an age mark from 18 up leaves a Town page for under-18s; in the calendar a middle
 -- school game or Knowledge Bowl now also stays for whoever follows its school, place, page or Group, or has a friend
--- Going, as in the feed. In the feed, a series' date someone may not see no longer stands for the series: its next date
--- they may see does (the rules were read after the series' first date was picked).
+-- Going, as in the feed. In the feed a series' first date still stands for the series, as before.
 
 -- What a neighbour said Not interested to or reported, found without reading their views (private.my_not_interested):
 -- the feed and events_hidden_by both ask, and a neighbour has thousands of views.
@@ -18,9 +17,10 @@ create index if not exists feed_actions_user_hides on public.feed_actions (user_
   where action in ('not_interested', 'reported');
 
 -- Of p_events, the ones whose own state and audience let the caller see them. p_reach false (a host's own page) leaves
--- out the rules of who an Event is for: college only, middle school, a City meeting.
+-- out the rules of who an Event is for: college only, middle school, a City meeting. p_dated false leaves out the rules
+-- the feed reads only on the date that stands for a series: the two age rules and middle school.
 create or replace function private.events_shown_to(p_events uuid[], p_now timestamptz default now(),
-                                                   p_reach boolean default true)
+                                                   p_reach boolean default true, p_dated boolean default true)
 returns setof uuid
 -- plpgsql with a generic plan, so a session plans it once: planning the rules took longer than reading them.
 language plpgsql
@@ -80,8 +80,9 @@ begin
   where (e.signups_closed_by is null or x.mine)
     -- Under 18 never sees what its place keeps to 18+ or 21+ (ticket 19), nor an age mark from 18 up: a host's Filter can
     -- say 19+ or Ages 18–30 (town-feed 52). Going or not.
-    and (me.adult or not private.adults_only(e.place_entry_id, e.club_id, e.title || ' ' || coalesce(e.description, '')))
-    and (me.adult or coalesce((regexp_match(e.ages, '^(?:Ages )?(\d+)(?:\+|–)'))[1]::int, 0) < 18)
+    and (me.adult or not p_dated
+         or not private.adults_only(e.place_entry_id, e.club_id, e.title || ' ' || coalesce(e.description, '')))
+    and (me.adult or not p_dated or coalesce((regexp_match(e.ages, '^(?:Ages )?(\d+)(?:\+|–)'))[1]::int, 0) < 18)
     and (not p_reach or (
       -- For college students (onboarding 21): only for those who picked College.
       (not ('college' = any(e.interests) and e.interests_tagged_at is not null)
@@ -95,7 +96,7 @@ begin
            or x.mine)
       -- Middle school: only for those who picked it, follow it (its school or activity, its place, page or Group, the
       -- neighbour who posted it), or have a friend Going. Asked only of the few that are, in this order: cheap first.
-      and (not y.young or 'middle_school' = any(me.interests) or x.mine
+      and (not p_dated or not y.young or 'middle_school' = any(me.interests) or x.mine
            or exists (select 1 from private.friends_going(array[e.id]))
            or exists (select 1 from public.town_follows f join public.teams t on t.uuid = f.target_id
                       where f.follower_id = auth.uid() and f.target_type = 'team'
@@ -155,8 +156,8 @@ begin
 end
 $$;
 
-revoke execute on function private.events_shown_to(uuid[], timestamptz, boolean) from public;
-grant execute on function private.events_shown_to(uuid[], timestamptz, boolean) to anon, authenticated;
+revoke execute on function private.events_shown_to(uuid[], timestamptz, boolean, boolean) from public;
+grant execute on function private.events_shown_to(uuid[], timestamptz, boolean, boolean) to anon, authenticated;
 revoke execute on function private.events_hidden_by(uuid[]) from public;
 grant execute on function private.events_hidden_by(uuid[]) to anon, authenticated;
 
@@ -256,9 +257,9 @@ as $$
   where p.town = p_town and p.slug = p_slug
 $$;
 
--- The Town feed: its rules of who may see an Event are the two functions, asked once for the Events in its window
--- before a series' date is picked (`allowed`); `shown` and `scored` no longer read the age, mute, Not interested and
--- middle school rules themselves.
+-- The Town feed: its rules of who may see an Event are the two functions: sign-ups closed, college and a City meeting
+-- before a series' date is picked (`series_ok`), the rest on the picked date (`allowed`); `shown` and `scored` no
+-- longer read the age, mute, Not interested and middle school rules themselves.
 -- The same creator never twice in a row (BP app town-feed 66, Jesse 2026-11-13). Takes the Town feed's cards in their
 -- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News, 3 a must-know), and gives
 -- back the order to show them in, as places in that list. Every spot keeps its lane, so live stays on top and News keeps
@@ -533,17 +534,22 @@ as $$
   cities as (
     select lower(pg.source_name) as source from public.town_pages pg where pg.slug = 'city'
   ),
-  -- Who may see it (codebase-health-3 01): one rule the Event calendar and the Town pages ask too, asked once for the
-  -- Events in the window before a series' date is picked. Its time window, order and score stay the feed's own.
+  -- Who may see it (codebase-health-3 01): one rule the Event calendar and the Town pages ask too. Its time window,
+  -- order and score stay the feed's own. A series' first date stands for the series, as before: its date is picked
+  -- from the Events in the window that pass sign-ups closed, college and a City meeting (`series_ok`), and only then
+  -- does the picked date meet the age, middle school, Mute and Not interested rules (`allowed`).
   window_ids as materialized (
     select array(select e.id from public.club_events e, town
                  where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
-                   and (e.event_date >= town.today - 60 or e.end_at > p_now)) as ids
+                   and (e.event_date >= town.today - 60 or e.end_at > p_now)
+                   and (p_only is null
+                        or case when 'campus' = any(case when e.interests_tagged_at is not null then e.interests
+                                                         else array[e.category] end) then 'campus'
+                                else coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') end
+                           = any((select h.hosts from only_hosts h)::text[]))) as ids
   ),
-  allowed as materialized (
-    select s.id from window_ids w, private.events_shown_to(w.ids, p_now) s(id)
-    except
-    select h.id from window_ids w, private.events_hidden_by(w.ids) h(id)
+  series_ok as materialized (
+    select s.id from window_ids w, private.events_shown_to(w.ids, p_now, true, false) s(id)
   ),
   real_events as (
     select e.*,
@@ -621,8 +627,8 @@ as $$
       -- Called off: out of the feed, Hearted or not. Whoever Hearted it or is Going hears it in the bell
       -- (BP app inside-cards 16; until then a Heart kept it here).
       and e.cancelled_at is null
-      -- Sign-ups closed, college only, a City meeting, middle school, the age rules, Mute and Not interested.
-      and e.id in (select a.id from allowed a)
+      -- Sign-ups closed, college only, a City meeting.
+      and e.id in (select a.id from series_ok a)
       -- Followers only (a JV game, an away game, a banquet): only for those following its activity
       -- or its school (Jesse, 2026-10-25).
       and (not e.followers_only or fl.followed is not null)
@@ -668,6 +674,14 @@ as $$
     from timed t
     where t.leaves_at > p_now
   ),
+  picked as materialized (
+    select array(select n.id from next_up n where n.nth = 1) as ids
+  ),
+  allowed as materialized (
+    select s.id from picked w, private.events_shown_to(w.ids, p_now) s(id)
+    except
+    select h.id from picked w, private.events_hidden_by(w.ids) h(id)
+  ),
   shown as (
     select e.*,
            coalesce(e.starts_at, e.event_date::timestamp at time zone town.zone) as sort_at,
@@ -692,6 +706,8 @@ as $$
                                     else array[e.category] end as t,
                                concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl' as named) kb) tg
     where e.nth = 1
+      -- The age rules, middle school, Mute and Not interested, on the date that stands for its series.
+      and e.id in (select a.id from allowed a)
       -- After the best (town-feed 23): p_later asks for the Events not yet in, past their show-from day.
       and (town.today >= coalesce(e.shows_from, e.event_date - 14)) <> p_later
     -- Later Events come 20 at a time, soonest first, so the per-Event reads below run for those only.

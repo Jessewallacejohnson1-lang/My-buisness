@@ -150,7 +150,18 @@ def validate(entries):
     return errs
 
 
-# Where an event happens is where.py's (BP app codebase-health-3 03). BP app's place-photos/photos.py still asks
-# here for these three, from main's registry and from a branch's by file; it moves to where.py, then this goes.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from where import names_index, place_for, place_key  # noqa: E402,F401
+# Where an event happens is where.py's (BP app codebase-health-3 03). BP app's place-photos/photos.py asks here for
+# these three, from main's registry and from a checkout's by file path, so where.py is read from this file's own
+# folder: `import where` would hand back whichever where.py was loaded first.
+def _where():
+    import importlib.util
+    path = Path(__file__).resolve().parent / "where.py"
+    if (loaded := sys.modules.get("where")) and Path(getattr(loaded, "__file__", "")).resolve() == path:
+        return loaded
+    spec = importlib.util.spec_from_file_location(f"where_{abs(hash(str(path)))}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+names_index, place_for, place_key = (lambda w: (w.names_index, w.place_for, w.place_key))(_where())

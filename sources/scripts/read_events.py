@@ -86,7 +86,7 @@ from registry import find_root, load
 from run import fetch, read_page, to_text, deadline, late, part_state, resume_part
 from morning_run import Part
 from towns import TOWNS
-from where import NEAR_TOWNS, ONLINE, town_of, venue_of
+from where import IN_PERSON_NOT, NEAR_TOWNS, town_of, venue_of
 
 DAYS_AHEAD = 90
 LOCAL = ZoneInfo("America/Chicago")
@@ -1294,7 +1294,7 @@ def diocese_items(text, entry, src, today):
         where, geo = get(ev, "LOCATION"), re.fullmatch(r"(-?[\d.]+);(-?[\d.]+)", ev.get("GEO", ("", ""))[1].strip())
         near = miles(HOME, (float(geo[1]), float(geo[2]))) <= 20 if geo else town_of(where) in NEAR_TOWNS
         start, all_day = when(ev["DTSTART"])
-        if near and not ONLINE.search(f"{get(ev, 'SUMMARY')} {where}") and ahead(start if all_day else start.date(), today):
+        if near and not IN_PERSON_NOT.search(f"{get(ev, 'SUMMARY')} {where}") and ahead(start if all_day else start.date(), today):
             url = page_url(ev, src["url"])
             series.setdefault(re.sub(r"\d{4}-\d\d-\d\d/?$", "", url), []).append((start, all_day, ev, url))
     out = []

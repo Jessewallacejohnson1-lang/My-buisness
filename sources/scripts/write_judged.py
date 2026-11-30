@@ -201,7 +201,7 @@ from db import DbError
 from run import Supabase
 from towns import TOWNS, DEFAULT, lookup
 import registry
-from where import ONLINE, TOWN_KEYS, Where, is_online, longest_inside, place_key, town_key
+from where import TOWN_KEYS, Where, longest_inside, online, place_key, town_key
 import where as places_at
 
 LEAD = {"everyday": 14, "notable": 28, "big": 56}
@@ -998,19 +998,19 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     # True, False when its source says sign-ups are open (the catalog does), else None: it says nothing either way.
     closed = True if it.get("closed") is True or signup and signup < today else False if it.get("closed") is False else None
     shows = show_from(day, size, None if closed else signup)
-    online = ONLINE.search(it["title"]) or is_online(place)
+    is_online = online(it["title"], place)
     # ponytail: a source with no ids of its own gets one from the start and title, so when its
     # page moves an event to another day the moved one is added and the old one stays. Fix
     # by reading a whole page's events as a set when sources like that start moving dates.
     # The id comes from the title as the source wrote it, so rewording never orphans a row.
     entry, found = place_of(place, it["source_name"], it.get("town"), home)
-    if place and not found and not online:
+    if place and not found and not is_online:
         notes.append(f"place not in the registry: {place!r} ({it['source_name']}'s picture stands in)")
     uid = str(it.get("source_uid") or "").strip() or \
         f"page:{day}{at.strftime('T%H%M') if at else ''}:{'-'.join(sorted(words(it['title'])))}"
     row = {"status": None, "title": title, "event_date": day.isoformat(),
            "start_time": at and clock(at), "end_at": end and end.isoformat(), "all_day": at is None,
-           "location": "Online" if online else place_line(place, it.get("town") or home, home),
+           "location": "Online" if is_online else place_line(place, it.get("town") or home, home),
            "description": clip(it.get("blurb"), 1000) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
            "ages": ages_of(it.get("ages")),
            "gender": gender_of(it.get("gender")),
