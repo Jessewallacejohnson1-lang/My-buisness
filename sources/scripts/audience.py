@@ -34,7 +34,7 @@ from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
 
 BATCH = 40
-WORDS = ("Older adults", "Families", "Kids", "Teens", "Adults")  # club_events_ages_shape takes these; Everyone shows nothing
+WORDS = writer_wins.FIELDS["ages"]["words"]  # club_events_ages_shape takes these; Everyone shows nothing
 READINGS = ("audience.jsonl", "audience-2.jsonl")  # the two helpers' answers, in the run's folder
 
 

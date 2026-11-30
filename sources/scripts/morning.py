@@ -121,8 +121,6 @@ DESCRIBE_MAX = 30  # Events a morning; the rest wait for tomorrow
 BACKFILL = "2026-10-24"  # every Event found before this was researched once (to_describe)
 DESCRIBE_BATCH = 10
 PAGE_MAX = 3000    # characters of an Event's own page its helper reads
-ABOUT_MAX = 1000   # as write_judged.clip
-PRICE_MAX = write_judged.PRICE_MAX  # characters: a price is one short line under the place ("$22, $20 seniors, $15 students")
 # An About naming a cost: its helper moves the cost to `price` (inside-cards 14), so the judge's blurbs come clean too.
 AMOUNT = re.compile(r"\$\s?\d")  # a line saying what something costs
 # "To get tickets, visit spirit929.com" names a cost too, with no $ in it (watch-every-place 59).
@@ -926,7 +924,6 @@ def tag_message(events, interests):
                         for e in events) + "\n")
 
 
-WHAT_MAX = 24  # characters, as club_events_what_short
 
 
 def what_words(what):
@@ -935,7 +932,8 @@ def what_words(what):
     if not isinstance(what, str):
         return None
     w = " ".join(what.split()).strip(" .")
-    if not w or len(w) > WHAT_MAX or len(w.split()) > 3:
+    what_ = writer_wins.FIELDS["what"]
+    if not w or len(w) > what_["max"] or len(w.split()) > what_["most_words"]:
         return None
     return w[0].upper() + w[1:]
 
@@ -1174,9 +1172,9 @@ def plan_descriptions(lines, events):
         about, price = words("about"), words("price")
         write = {}
         if about and about != " ".join(e["about"].split()) and (len(about) > len(e["about"]) or price or ln.get("cleaned") is True):
-            write["description"] = write_judged.clip(about, ABOUT_MAX)
+            write["description"] = write_judged.clip(about, write_judged.ABOUT_MAX)
         if price:
-            write["price"] = write_judged.clip(price, PRICE_MAX)
+            write["price"] = write_judged.clip(price, write_judged.PRICE_MAX)
         # Who it's for by age when a source says it, in the app's one shape (inside-cards 30).
         if ages := write_judged.ages_of(words("ages")):
             write["ages"] = ages
