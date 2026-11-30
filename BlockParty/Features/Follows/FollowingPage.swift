@@ -9,8 +9,8 @@
 //  1). Pushed from Settings' Following row, under Blocked's top. Groups aren't listed:
 //  the You tab's Groups row holds them. A row opens what it follows, as Instagram's list does
 //  (ticket 05): a person's page, a Place's business page as Search opens it, a team's page, the
-//  City's or Joetown's page, a board's meetings (follows 04); a
-//  Place Search can't open (no logo) doesn't open here either.
+//  City's or Joetown's page, a board's meetings (follows 04), through the shell's host opener, as an
+//  Event page's host row opens (codebase-health-3 06); a Place Search can't open doesn't open here either.
 //
 //  The host line: Eventbrite's "Organized by", under where an Event is: the Place or person who
 //  hosts it, "Host · 128 followers", and Follow. Its picture and name open the host's own page, as an
@@ -24,30 +24,16 @@ struct FollowingPage: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(SearchModel.self) private var places
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What a row opens: the shell's host opener, the same one an Event page's host row uses (codebase-health-3 06,
+    /// deep-modules 10). The page is only ever on the shell's stack, so it is always there.
+    @Environment(\.hostOpener) private var opener
     @State private var rows: [FollowRow]?
     @State private var failed = false
-    @State private var opener = BusinessOpener()
-    @State private var person: FollowRow?
-    @State private var team: Game.Team?
-    @State private var page: TownPageKind?
-    @State private var board: TownBoardRoute?
 
     var body: some View {
-        ZStack {
-            list
-            BusinessPage()
-        }
-        .environment(opener)
-        // Open over the sheet, a business closes by its own drag, not the sheet's.
-        .interactiveDismissDisabled(opener.isOpen)
-        .navigationDestination(item: $person) { FollowedNeighborPage(row: $0) }
-        .navigationDestination(item: $team) { TeamPage(team: $0) }
-        .navigationDestination(item: $page) { TownPageView(shown: $0) }
-        .navigationDestination(item: $board) { TownBoardPage(route: $0) }
-        .onAppear { opener.reduceMotion = reduceMotion }
-        // Search's places, for a Place's page, read here when Search hasn't been opened yet.
-        .task { if !places.placesLoaded { await places.load() } }
+        list
+            // Search's places, for a Place's page, read here when Search hasn't been opened yet.
+            .task { if !places.placesLoaded { await places.load() } }
     }
 
     private var list: some View {
@@ -55,7 +41,7 @@ struct FollowingPage: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let rows {
                     ForEach(rows) { row in
-                        FollowingRow(row: row, item: item(row)) { open(row, item: $0, from: $1) }
+                        FollowingRow(row: row, opens: opener?.opens(row) == true) { opener?.open(row, $0) }
                     }
                 } else if failed {
                     FailedLine()
@@ -124,29 +110,6 @@ struct FollowingPage: View {
                            picture: nil, pictureKind: nil)]
         }
     }
-
-    /// A Place's page as Search has it; nil for anyone else, or a Place Search can't open.
-    private func item(_ row: FollowRow) -> SearchItem? {
-        guard row.targetType == .place else { return nil }
-        return places.items.first { $0.placeID == row.targetId && $0.opens }
-    }
-
-    private func open(_ row: FollowRow, item: SearchItem?, from picture: CGRect) {
-        switch row.targetType {
-        case .profile: person = row
-        case .team: team = Game.Team(followed: row)
-        case .page: page = TownPageKind.of(row)
-        case .board:
-            board = TownBoardRoute(board: .init(id: row.targetId, name: row.name, following: true, next: nil),
-                                   city: Town.cityPage)
-        default:
-            guard let item, let logo = item.logo else { return }
-            // From its round picture: a logo flies out of it; a photo lets the logo fade in, as a
-            // Search photo card does.
-            opener.open(item, from: .init(logo: picture, box: picture, radius: picture.width / 2, shadow: logo.shadow,
-                                          fades: row.pictureKind != "logo"))
-        }
-    }
 }
 
 /// One Following row: its picture and name open what it follows, pressed with the Friends rows'
@@ -154,19 +117,11 @@ struct FollowingPage: View {
 /// row draws one Following button and its picture and words let the finger through to it.
 private struct FollowingRow: View {
     let row: FollowRow
-    let item: SearchItem?
-    let open: (SearchItem?, CGRect) -> Void
+    /// A person, a team, the Town's pages and boards, or a Place Search can open (`HostOpener.opens`). Anything else
+    /// (an activity) has no page here.
+    let opens: Bool
+    let open: (CGRect) -> Void
     @State private var picture = FrameBox()
-
-    /// A person, a team, the Town's pages and boards, or a Place Search can open. Anything else (an
-    /// activity) has no page here.
-    private var opens: Bool {
-        switch row.targetType {
-        case .profile, .team, .page, .board: true
-        case .place: item != nil
-        default: false
-        }
-    }
 
     var body: some View {
         HStack(spacing: FriendsMetric.avatarGap) {
@@ -189,7 +144,7 @@ private struct FollowingRow: View {
                 .accessibilityElement(children: .combine)
                 // VoiceOver presses the row here; the button behind is for fingers.
                 .accessibilityAddTraits(opens ? .isButton : [])
-                .accessibilityAction { if opens { open(item, picture.rect) } }
+                .accessibilityAction { if opens { open(picture.rect) } }
             }
             .allowsHitTesting(false)
             FollowButton(target: row.target, name: row.name, size: .row, minWidth: FollowMetric.listWidth)
@@ -198,7 +153,7 @@ private struct FollowingRow: View {
         .frame(height: FriendsMetric.row)
         .background {
             if opens {
-                Button { open(item, picture.rect) } label: { Color.clear.contentShape(Rectangle()) }
+                Button { open(picture.rect) } label: { Color.clear.contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
                     .accessibilityHidden(true)
             }

@@ -19,9 +19,9 @@ struct LikedPage: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    /// The event page a card opened. Held here, outside the list, so unhearting the last
-    /// Event on its own page empties the list without closing the page.
-    @State private var pushed: FeedCardItem?
+    /// A card opens its Event page on the shell's stack, outside the list, so unhearting the last Event on its own
+    /// page empties the list without closing the page.
+    @Environment(Opener.self) private var opener
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -38,7 +38,6 @@ struct LikedPage: View {
         .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Liked") { dismiss() } }
         .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(item: $pushed) { EventPage(item: $0) }
         // On every visit, the list on screen staying meanwhile; no account, nothing to read.
         .task { if actions.canAct { await refresh() } }
         .onChange(of: scenePhase) { _, phase in
@@ -68,7 +67,7 @@ struct LikedPage: View {
             if stories.isEmpty || liked?.isEmpty == false {
                 AgendaList(events: liked, failed: model.failed, empty: "Nothing liked yet",
                            loading: "Loading your liked Events", now: now, withDay: true,
-                           retry: { Task { await refresh() } }, open: { pushed = $0 })
+                           retry: { Task { await refresh() } }, open: { opener.open(.event($0)) })
             }
             ForEach(stories) { TownNewsCard(news: $0, inset: 0) }
         }
