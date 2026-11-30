@@ -604,8 +604,12 @@ def tidy_title(title, host="", event=True):
 
 # The game card (game-card 01): a game's sport, two teams and special night, for its card. CSB's
 # and SJU's Athletics calendars write games the title-and-place way, "SJU Football vs Concordia:
-# Homecoming"; the host's team is the college whose calendar it is.
-CAMPUS_TEAMS = {"SJU Athletics": ("SJU", "Saint John's"), "CSB Athletics": ("CSB", "Saint Benedict")}
+# Homecoming"; the host's team is the college whose calendar it is. The colleges' own Facebook pages (the registry's
+# "SJU Athletic Activities", "CSB Athletic Activities") post games the same way, so a re-read of a post keeps its game
+# (BP app data-audit 05, GM-04); only the calendars make a team (CAMPUS_CALENDARS).
+CAMPUS_CALENDARS = {"SJU Athletics": ("SJU", "Saint John's"), "CSB Athletics": ("CSB", "Saint Benedict")}
+CAMPUS_TEAMS = {**CAMPUS_CALENDARS, "SJU Athletic Activities": CAMPUS_CALENDARS["SJU Athletics"],
+                "CSB Athletic Activities": CAMPUS_CALENDARS["CSB Athletics"]}
 CAMPUS_GAME = re.compile(r"^(?P<host>CSB|SJU) (?P<sport>.+?) vs\.? (?P<them>.+?)(?:: (?P<night>.+))?$")
 # An opponent that names an event, not a team: a meet, a finale, a championship.
 NOT_A_TEAM = re.compile(r"\b(meet|finale|invitational|invite|championships?|tournament|classic|relays|open)\b", re.I)
@@ -1028,7 +1032,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     game = game_of(it, title)
     if game:
         # A name from a schedule can make a team; the judge's stays a normal card until someone adds it.
-        may_make = str(it.get("source_uid") or "").startswith(("mshsl:", "bound:")) or row["source_name"] in CAMPUS_TEAMS
+        may_make = str(it.get("source_uid") or "").startswith(("mshsl:", "bound:")) or row["source_name"] in CAMPUS_CALENDARS
         found = [(team_id(t), t, False) if teams is None else team_of(t, teams, may_make, made) for t in game["teams"]]
         for t, f in zip(game["teams"], found):
             if not f:
@@ -3996,7 +4000,24 @@ def t_news_cases_are_the_databases():
     assert {c["category"] for c in cases if c["shows_at"]} == NEWS_CATEGORIES, "each kind the reads show has a case"
 
 
-TESTS = [t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
+def t_college_page_game():
+    """SJU's own Facebook page (the registry's "SJU Athletic Activities") posted "SJU Football vs DePauw: NCAA Third Round"
+    (Dec 5): a game, read off the title as the Athletics calendar's are, so its next read keeps the game card (BP app
+    data-audit 05, GM-04: the 7:30 PM social read on Nov 29 wrote it back to a plain Event). A page's name makes no
+    team: an opponent no team goes by stays a plain card."""
+    teams = {"saint-johns": "saint-johns", "saint-johns-university": "saint-johns", "depauw": "depauw"}
+    post = lambda title: item(title=title, start="2026-12-05T12:00:00-06:00", end=None, place="Clemens Stadium",
+                              town="Collegeville", area="campus", source_name="SJU Athletic Activities",
+                              source_url="https://www.facebook.com/SJUJohnnies/posts/1", interest="watch_sports")
+    r = plan([post("SJU Football vs DePauw: NCAA Third Round"), post("SJU Hockey vs Bethel")], [], TODAY, INTERESTS,
+             teams=teams)
+    rows = {e["row"]["title"]: e["row"] for e in r["events"]}
+    game = rows["SJU Football vs DePauw: NCAA Third Round"]
+    assert (game["sport"], game["team_ids"], game["occasion"]) == ("Football", ["saint-johns", "depauw"], "NCAA Third Round"), game
+    assert rows["SJU Hockey vs Bethel"]["team_ids"] is None and "bethel" not in teams, "a page's name makes no team"
+
+
+TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
@@ -4005,7 +4026,7 @@ TESTS = [t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_pr
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
-         t_moved_meet_from_another_school]
+         t_moved_meet_from_another_school, t_college_page_game]
 
 
 def selftest():

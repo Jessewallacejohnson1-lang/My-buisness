@@ -823,8 +823,9 @@ NEARBY = {
     "Municipal Athletic Complex": ("St. Cloud", None),
     "Powder Ridge": ("Kimball", None),
     "Radio Tower Field": ("Collegeville", None),
-    "River Lakes Arena": ("Richmond", None),
-    "River Lakes Civic Arena": ("Richmond", None),
+    # The River Lakes co-op's rink: ROCORI's league page lists its games from River Lakes' side (BP app data-audit 05, GM-02).
+    "River Lakes Arena": ("Richmond", "ROCORI High School"),
+    "River Lakes Civic Arena": ("Richmond", "ROCORI High School"),
     "River Oaks Golf Course": ("Cold Spring", None),
     "Riverview Intermediate School": ("Sartell", "Sartell High School"),
     "ROCORI High School": ("Cold Spring", "ROCORI High School"),
@@ -856,7 +857,7 @@ SPORT_WORDS = {"Cross Country Running": "Cross Country", "Swimming and Diving": 
 # A row naming an event rather than an opponent: a meet, a tournament, an invitational. "CLC" is the Central Lakes
 # Conference: "CLC Dance Team" is its dance meet, no team (BP app game-card 19).
 NAMED = re.compile(r"\b(meet|tournament|tourney|invite|invitational|championships?|classic|jamboree|scrimmage|"
-                   r"relays|section|conference|clc|true team|tri|triangular|quadrangular|individuals|race|festival|"
+                   r"relays|section|conference|clc|true team|tri|triangular|quad|quadrangular|individuals|race|festival|"
                    r"showcase|show|competition|state)\b", re.I)
 PLAYOFF = re.compile(r"\b(section|state|true team|championships?|playoffs?)\b", re.I)
 # The league lists varsity games; a row naming only a lower level, or a practice, is left out.
@@ -1221,6 +1222,18 @@ def bound_items(text, entry, src, today):
             out.append(judged(entry, src, title=bound_meet_title(name, get("X-BND-ACTIVITYNAME"), level), start=start_at,
                               all_day=all_day, place=place, followers_only=True,
                               same=(start_at, key or name, level, place[:25]), **mark))
+    # Bound posts a JV game as varsity at times: two varsity games of one activity between the same two schools on one
+    # day, the earlier is the JV (BP app data-audit 05, GM-05: St. Cloud at Roseau on Jan 9, 11 AM and 1 PM; the league
+    # lists the 1 PM game alone). Not baseball or softball, whose doubleheaders are two varsity games.
+    pair_day = lambda g: (g["activity_name"], frozenset(g["game"]["teams"]), g["start"][:10])
+    varsity = [g for g, words in games if g["same"][2] == "Varsity" and not re.search(r"baseball|softball", g["activity_name"], re.I)]
+    last = {}
+    for g in varsity:
+        last[pair_day(g)] = max(last.get(pair_day(g), ""), g["start"])
+    for n, (g, words) in enumerate(games):
+        if g in varsity and g["start"] < last[pair_day(g)]:
+            g["blurb"] = "JV" + g["blurb"].removeprefix("Varsity")
+            games[n] = (g, "JV")
     # The school's own team, which a title too long for both leaves out: its own name, or a co-op's
     # ("St. Cloud", "River Lakes") as the one team in more than half that activity's games here.
     played = Counter(g["activity_name"] for g, _ in games)
@@ -2410,8 +2423,51 @@ def t_parts():
     assert items == whole and items[-1]["kind"] == "schedule", "the same games and schedule line as one long read"
 
 
+def t_league_river_lakes_hosts():
+    """River Lakes Arena is the River Lakes co-op's home rink, in ROCORI's district (BP app data-audit 05, GM-02). Albany's
+    league page lists those games from the visitor's side and ROCORI's from River Lakes': River Lakes goes first."""
+    row = lambda lister, team, them: {
+        "lister": lister, "page": f"{LEAGUE}/group/1/full-schedule", "activity": 133, "family": "Hockey",
+        "sport": "Girls Hockey", "day": LEAGUE_DAY + timedelta(3), "time": "7:00 PM", "team": team, "opponent": them,
+        "named": False, "venue": "River Lakes Arena", "n": 1}
+    away = dict(row("ROCORI High School", "River Lakes", "Willmar"), venue="Willmar Civic Center", day=LEAGUE_DAY + timedelta(5))
+    got = games([row("Albany High School", "Bemidji", "River Lakes"), row("ROCORI High School", "River Lakes", "Bemidji"), away],
+                LEAGUE_DAY)[0]
+    assert [(i["title"], i["game"]["teams"], i["blurb"], i["source_name"]) for i in got] == [
+        ("River Lakes Girls Hockey vs Bemidji", ["River Lakes", "Bemidji"], "Varsity girls hockey: River Lakes hosts Bemidji.",
+         "ROCORI High School")], got
+
+
+def t_league_quad_is_a_meet():
+    """Sauk Rapids-Rice's league page lists its wrestling quad as the opponent, "Sauk Rapids-Rice Wrestling Quad" (Dec 15):
+    a meet, not a game against a team of that name (BP app data-audit 05, GM-07)."""
+    sports = {154: ("Wrestling", "Wrestling", "2026-11-16", "2027-03-07")}
+    rows = [{"mshsl_activity_id": 154, "event_date": "12/15/2026", "event_time": "5:00 PM", "school_name": "Sauk Rapids-Rice",
+             "opponent": "Sauk Rapids-Rice Wrestling Quad", "location": "Sauk Rapids-Rice High School"}]
+    listings = league_listings(rows, sports, {"_name": "Sauk Rapids-Rice High School"},
+                               {"url": f"{LEAGUE}/group/506/full-schedule"}, date(2026, 11, 29))
+    got = games(listings, date(2026, 11, 29))[0]
+    assert [(i["title"], "game" in i) for i in got] == [("Sauk Rapids-Rice Wrestling Quad", False)], got
+
+
+def t_bound_two_varsity_games_one_day():
+    """Bound posted St. Cloud's JV hockey at Roseau (Jan 9, 11 AM) as varsity beside the varsity game at 1 PM; the
+    league lists one varsity game that day (BP app data-audit 05, GM-05). Two varsity games of one activity between the
+    same two schools on one day: the earlier is the JV."""
+    def ev(uid, start):
+        return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:{start}\r\nGEO:48.846;-95.762\r\n"
+                f"LOCATION:Roseau Memorial Arena\r\nSTATUS:CONFIRMED\r\nSUMMARY:Hockey\\, Boys: St. Cloud vs Roseau (Varsity)\r\n"
+                f"UID:{uid}\r\nX-BND-ACTIVITYKEY:hockey\r\nX-BND-ACTIVITYLEVEL:Varsity\r\n"
+                f"X-BND-ACTIVITYNAME:Hockey\\, Boys\r\nEND:VEVENT\r\n")
+    got = bound_items(ev("j1", "20270109T110000") + ev("j2", "20270109T130000"), {"_name": "Apollo High School"},
+                      {"url": "u"}, date(2026, 11, 29))
+    assert [(i["title"], i["game"]["sport"], i["blurb"]) for i in got if "game" in i] == [
+        ("Roseau Boys Hockey vs St. Cloud · JV", "Boys Hockey · JV", "JV boys hockey: Roseau hosts St. Cloud."),
+        ("Roseau Boys Hockey vs St. Cloud", "Boys Hockey", "Varsity boys hockey: Roseau hosts St. Cloud.")], got
+
+
 def t_nearby_hosts_are_registry_schools():
-    names = {e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
+    names ={e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
              if s.get("reader") == "mshsl"}
     hosts = {h for _, h in NEARBY.values() if h}
     assert hosts <= set(names), hosts - set(names)
@@ -2819,16 +2875,18 @@ def t_games_complete():
     assert soccer["blurb"] == "Varsity girls soccer: Sartell hosts St. Cloud.", soccer["blurb"]
     for i in league:
         assert facts_only(i["blurb"], "varsity", i["title"], i["place"]), i["blurb"]
-    # Albany's girls play as River Lakes, which the league listed second at River Lakes Arena (Oct 29's
-    # dry run): the team Albany's host line names is River Lakes, not the first.
+    # Albany's girls play as River Lakes, which Albany's page listed second at River Lakes Arena (Oct 29's
+    # dry run); ROCORI's page lists River Lakes first, and River Lakes hosts (BP app data-audit 05, GM-02).
     row = lambda them, venue, n, team="River Lakes": {
         "lister": "Albany High School", "page": f"{LEAGUE}/group/1/full-schedule", "activity": 133, "family": "Hockey",
         "sport": "Girls Hockey", "day": LEAGUE_DAY + timedelta(n), "time": "7:00 PM", "team": team, "opponent": them,
         "named": False, "venue": venue, "n": 1}
+    rocori = lambda them, venue, n: dict(row(them, venue, n), lister="ROCORI High School")
     hockey = games([row("River Lakes", "River Lakes Arena", 1, team="Detroit Lakes"), row("Fergus Falls", "Fergus Falls Ice Arena", 2),
-                    row("Brainerd", "Essentia Health Sports Center", 3)], LEAGUE_DAY)[0]
+                    row("Brainerd", "Essentia Health Sports Center", 3), rocori("Detroit Lakes", "River Lakes Arena", 1),
+                    rocori("Fergus Falls", "Fergus Falls Ice Arena", 2)], LEAGUE_DAY)[0]
     assert [(i["title"], i["blurb"]) for i in hockey] == [("Girls Hockey vs Detroit Lakes", "Varsity girls hockey: "
-                                                          "Detroit Lakes and River Lakes play.")], hockey
+                                                          "River Lakes hosts Detroit Lakes.")], hockey
     # A section game on a third school's ground: the venue's school plays in neither team, so nobody hosts
     # and both teams stay in the title (review of 06d3b8e0: "Eden Valley-Watkins hosts Albany" at Sartell).
     section = [dict(row("Eden Valley-Watkins", "Sartell High School", 4, team="Albany"), sport="Girls Basketball", activity=7),
@@ -2957,6 +3015,7 @@ def t_town_teams():
 
 TESTS = [t_closings_wait, t_games_complete, t_gobound, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
+         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_bound_two_varsity_games_one_day,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 
