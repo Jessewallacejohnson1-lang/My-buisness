@@ -116,16 +116,15 @@ enum FollowSuggestions {
         }
         var fromPlaces = places.map { poi in
             let fit = interests(ofKind: poi.primaryType)
-            var place = with(FollowSuggestion(target: .init(type: .place, id: poi.id), name: placeName(poi.name),
+            return with(FollowSuggestion(target: .init(type: .place, id: poi.id), name: placeName(poi.name),
                                          kind: poi.primaryType.flatMap(SearchModel.label),
                                          logo: poi.searchLogo.map { SearchLogo(placeId: poi.placeId ?? poi.id, row: $0) },
                                          picture: poi.logoURL,
                                          photo: photo(of: poi, live: poi.entryId.flatMap { photos[$0] } ?? []),
                                          line: poi.followSpot,
-                                         categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? []))),
+                                         categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? [])),
+                                         adultsOnly: poi.adultsOnly == true),
                         fit, poi.entryId.flatMap { byPlace[$0] } ?? [])
-            place.adultsOnly = poi.adultsOnly == true
-            return place
         }
         let fromSchools = schools.map { school in
             let crest = school.logoUrl.flatMap(URL.init(string:)), name = school.schoolName ?? school.name
