@@ -330,7 +330,8 @@ struct MainTabsView: View {
     /// never `navigationBarBackButtonHidden`, which kills the swipe back.
     /// `SwipeBack` keeps that swipe alive once the pushed page hides the bar too.
     var body: some View {
-        NavigationStack(path: Bindable(opener).path) {
+        @Bindable var open = opener
+        NavigationStack(path: $open.path) {
             shell
                 .toolbar(.hidden, for: .navigationBar)
                 .background { SwipeBack().frame(width: 0, height: 0) }
@@ -344,7 +345,7 @@ struct MainTabsView: View {
         // The map is a destination, not a tab: full screen, with its own close, and its card opens the Event page on
         // the map's own stack (BP app references/map-reset). Out here, not on the stack's root, so it rises over a
         // pushed Event page too (inside-cards 19), and closing it lands back on that page where it was.
-        .fullScreenCover(isPresented: Bindable(opener).showMap, onDismiss: { opener.mapDoor.ask = nil }) {
+        .fullScreenCover(isPresented: $open.showMap, onDismiss: { opener.mapDoor.ask = nil }) {
             SJMapView(onClose: { opener.showMap = false }, request: opener.mapDoor)
                 .environment(\.hostOpener, nil)
                 .environment(actions)
@@ -359,7 +360,7 @@ struct MainTabsView: View {
         .onChange(of: code.group, initial: true) { openWaitingCode() }
         .onChange(of: codeReady) { openWaitingCode() }
         // A Group's link the Town can't see yet (start-a-group 07).
-        .alert("This group isn't ready yet", isPresented: Bindable(opener).groupNotReady) {}
+        .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
