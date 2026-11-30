@@ -216,7 +216,8 @@ struct EventCalendarView: View {
             let months = EventCalendar.months(now: now)
             let month = shown.flatMap { months.contains($0) ? $0 : nil } ?? months[0]
             let events = model.calendar
-            let byDay = YouCalendar.byDay(events ?? [])
+            // By day once per read (`SearchModel.calendarDays`), not on every redraw (the run's review).
+            let byDay = model.calendarDays ?? [:]
             let planned = byDay.keys.sorted()
             let day = picked.flatMap { EventCalendar.days(months).contains($0) ? $0 : nil } ?? today
             let reach = EventCalendar.reach(step)

@@ -261,7 +261,9 @@ private struct DailyWeekDayButton: View {
                     .foregroundStyle(isShown ? Hue.ink : Hue.inkSecondary)
                 YouDay(date: day.start, month: nil, events: events ?? [], isToday: isToday, isPast: false,
                        isPicked: isShown, ring: ring, disc: true, side: side, number: DailyWeekMetric.number,
-                       bare: true, marks: .week)
+                       // Before the read lands, the calendar's plain discs: grey numbers alone said "nothing on all
+                       // week" (the run's review).
+                       bare: events != nil, marks: .week)
             }
             .frame(maxWidth: .infinity)
             // Into half of each gap, so the finger gets Apple's 44 pt.
@@ -305,6 +307,8 @@ private struct DailyWeekFaces: View {
                     .frame(width: DailyWeekMetric.face, height: DailyWeekMetric.face)
                     .background(FaceShape().fill(Hue.fill))
                     .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: DailyWeekMetric.faceRing))
+                    // Over the faces: at the 7 pt overlap the face before it hid the "+" (the run's frames).
+                    .zIndex(Double(DailyWeekMetric.faces + 1))
             }
         }
         .frame(height: DailyWeekMetric.face)
