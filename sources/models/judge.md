@@ -30,7 +30,7 @@ Read these first:
    - `page`: the flag's page id, copied. On a social check the item links to that page's post whatever `source_url` you
      write, and save stops on an item with no word of its own on it: the Black Friday News of Nov 23 was typed beside
      another post's link, and showed that post's words (BP app watch-every-place 52).
-   - `kind`, `title`, `place` (the skill's rules), `town` ("St. Joseph" or the town it is in).
+   - `kind`, `title` (40 characters at most, a News title 30 characters at most), `place` (the skill's rules), `town` ("St. Joseph" or the town it is in).
    - `start` and `end`: ISO 8601 with Chicago's offset, `-05:00` through Nov 1, 2026 and
      `-06:00` from Nov 1, 2026 to Mar 14, 2027; a date alone with `all_day: true` when the page
      gives no time. Give `end` whenever the page gives one ("10:00 am – 4:00 pm"), and never
@@ -51,10 +51,10 @@ Read these first:
      `campus` or `business`). Both: `interest` (one id from the list, or null when none fits: a
      taco night is `dining`, a new latte `coffee`, a road closure null; the Town feed shows News to
      the neighbours who picked it first, town-feed 35), and `blurb` in plain words. An Event's
-     `blurb` is its Event page's About: 2 to 4 sentences, about 300 to 500 characters, that
+     `blurb` is its Event page's About: 2 to 4 sentences, about 300 to 500 characters (1,000 characters at most), that
      answer "should I go?": what it is, who it is for, what to bring or know. The app shows the
      date, time, place and price beside the About, each on its own line, so the blurb never repeats
-     them (Jesse, 2026-11-06, BP app inside-cards 14): what it costs goes in `price`, one short line in
+     them (Jesse, 2026-11-06, BP app inside-cards 14): what it costs goes in `price`, one short line (100 characters at most) in
      the page's words ("Free", "$10 at the door", "$22, $20 seniors"), left out when the page says
      nothing. A fee for a run of days says so ("$80 for the series"). A price for some names the group in
      the page's words ("Free for CSB+SJU students", not cut to "students"), never a group the page doesn't

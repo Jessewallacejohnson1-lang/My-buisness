@@ -41,7 +41,8 @@ from urllib.parse import quote, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
 from db import Db, DbError  # noqa: E402
-from registry import STREET_WORDS, find_root, load, place_key  # noqa: E402
+from registry import find_root, load  # noqa: E402
+from where import STREET_WORDS, place_key  # noqa: E402
 from towns import DEFAULT, load_towns, lookup  # noqa: E402
 
 SOURCE = "registry"  # places.source for a row this script made
