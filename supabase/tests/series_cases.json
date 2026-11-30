@@ -1,0 +1,93 @@
+{
+ "about": "An Event's Series key: its title and host. private.series_key (supabase/tests/series_key.test.mjs) and the watch's importance.series_key (its self-test) both answer every case.",
+ "cases": [
+  {
+   "why": "title case is one series",
+   "title": "Trivia Night",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "trivia night|Bad Habit"
+  },
+  {
+   "why": "spaces at the ends are one series",
+   "title": "  trivia NIGHT ",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "trivia night|Bad Habit"
+  },
+  {
+   "why": "a doubled space inside is one series",
+   "title": "Trivia  Night",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "trivia night|Bad Habit"
+  },
+  {
+   "why": "a tab or a line break is a space",
+   "title": "Trivia\tNight\n",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "trivia night|Bad Habit"
+  },
+  {
+   "why": "a no-break space is a space",
+   "title": "Trivia  Night",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "trivia night|Bad Habit"
+  },
+  {
+   "why": "letters past ASCII lower too",
+   "title": "CAFÉ Night",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": null,
+   "key": "café night|Bad Habit"
+  },
+  {
+   "why": "a Group's Event is the Group's, whatever source it was found at",
+   "title": "Book Club",
+   "club_id": "00000000-0000-0000-0000-0000000000c1",
+   "source_name": "Bad Habit",
+   "submitted_by": "00000000-0000-0000-0000-0000000000a1",
+   "key": "book club|00000000-0000-0000-0000-0000000000c1"
+  },
+  {
+   "why": "a found Event is its source's",
+   "title": "Book Club",
+   "club_id": null,
+   "source_name": "Bad Habit",
+   "submitted_by": "00000000-0000-0000-0000-0000000000a1",
+   "key": "book club|Bad Habit"
+  },
+  {
+   "why": "a neighbour's own posting is theirs",
+   "title": "Book Club",
+   "club_id": null,
+   "source_name": null,
+   "submitted_by": "00000000-0000-0000-0000-0000000000a1",
+   "key": "book club|00000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "why": "an empty source is still the host, as the database keeps it",
+   "title": "Book Club",
+   "club_id": null,
+   "source_name": "",
+   "submitted_by": "00000000-0000-0000-0000-0000000000a1",
+   "key": "book club|"
+  },
+  {
+   "why": "no host at all",
+   "title": "Book Club",
+   "club_id": null,
+   "source_name": null,
+   "submitted_by": null,
+   "key": "book club|"
+  }
+ ]
+}

@@ -194,7 +194,7 @@ as $$
   ),
   -- By series, so seeing one date of a repeating Event is seeing them all; a post goes by its own id.
   my_seen as materialized (
-    select lower(btrim(e.title)) || '|' || coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as series,
+    select private.series_key(e.title, e.club_id, e.source_name, e.submitted_by) as series,
            sum(v.times)::int as times,
            coalesce(sum(v.times) filter (where v.day = town.today), 0)::int as today,
            max(v.last_at) as last_at
@@ -292,7 +292,7 @@ as $$
   real_events as (
     select e.*,
            coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
-           lower(btrim(e.title)) || '|' || coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as series,
+           private.series_key(e.title, e.club_id, e.source_name, e.submitted_by) as series,
            -- The free-text start: "7 PM", "7:00 PM", "7pm", "noon", "19:00".
            case
              when e.all_day then null
@@ -528,7 +528,7 @@ as $$
     left join private.event_cards(array(select x.id from shown x)) ec on ec.id = s.id
     left join private.gender_lean(array(select x.id from shown x)) gl on gl.event_id = s.id
     left join labels lb on lb.series = s.series
-    left join my_seen sn on sn.series = lower(btrim(s.title)) || '|' || s.host
+    left join my_seen sn on sn.series = s.series
     left join lateral (select pl.lat, pl.lon from public.places pl where pl.entry_id = s.place_entry_id limit 1) pt on true
     -- Read as the Event page reads them (get_event_parts): only a live part, a real happening by its title under 12
     -- hours (town-feed 41); one that is an Event of its own (same_as) has its own card; no stated end, 1 hour.
