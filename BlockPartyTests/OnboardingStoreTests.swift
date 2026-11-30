@@ -483,7 +483,7 @@ final class OnboardingStoreTests: XCTestCase {
         // Search and a follow's pull work over the teen's order, so neither brings one back.
         let all = FollowSuggestions.build(places: places, schools: [], pages: [], events: [])
         let grid = FollowSuggestions.ordered(all, picked: [], under18: true), grill = grid[0].target
-        XCTAssertEqual(FollowSuggestions.search(grid, "bar").map(\.name), [])
+        XCTAssertEqual(FollowSuggestions.search(grid, "bar").map(\.name), ["Grill"], "a bar and grill by its kind")
         XCTAssertEqual(FollowSuggestions.pull(grid, after: grill, follows: [grill]).moved, [])
         let adults = FollowSuggestions.ordered(all, picked: [])
         XCTAssertTrue(FollowSuggestions.pull(adults, after: grill, follows: [grill]).moved.contains(all.first { $0.name == "V-Twin Tavern" }!.target), "an adult's pull still brings bars")
