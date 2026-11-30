@@ -1660,6 +1660,8 @@ def tix_items(data, entry, src, today):
             continue
         items.append(team_game(entry, src, f"tix:{e['EventId']}", at.replace(tzinfo=LOCAL).isoformat(), False, me,
                                other, e.get("VenueName") or src["venue"], src["town"], "Hockey"))
+        if src.get("page"):  # the game's own ticket page, not the list's data (watch-every-place 51)
+            items[-1]["source_url"] = f"{src['page'].rstrip('/')}/event/{e['EventId']}"
     return items
 
 
@@ -2964,6 +2966,11 @@ def t_town_teams():
     assert (n[0]["blurb"], lj[0]["blurb"]) == ("Hockey: Norsemen host Austin Bruins.", "Hockey: Lumberjacks host MN Vulcans."), \
         (n[0]["blurb"], lj[0]["blurb"])
     assert all(i["game"]["teams"][0] == "Granite City Lumberjacks" for i in lj)
+    page = tix_items(json.loads(sample("lumberjacks-tix.json")), {"_name": "Granite City Lumberjacks"},
+                     {"url": "https://t", "page": "https://www.tix.com/ticket-sales/granitecity/6478", "team":
+                      "Granite City Lumberjacks", "venue": "Sports Arena East", "town": "Sauk Rapids"}, nov)
+    assert page[0]["source_url"] == "https://www.tix.com/ticket-sales/granitecity/6478/event/" + \
+        page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
 TESTS = [t_closings_wait, t_games_complete, t_gobound, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,

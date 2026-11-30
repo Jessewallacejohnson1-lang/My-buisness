@@ -1380,6 +1380,7 @@ tier: listed
 category: shop=variety_store
 added_by: agent:discover
 address: "604 Elm Ct E"
+at: [45.56875, -94.30891]  # Overture's point; the Census geocoder's is 58 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.dollargeneral.com/store-directory/mn/saint-joseph/25416
     kind: website
@@ -1396,6 +1397,7 @@ tier: listed
 category: office=financial_advisor
 added_by: agent:discover
 address: "24 W Birch Street"
+at: [45.56705, -94.3194]  # Overture's point; the Census geocoder's is 52 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.edwardjones.com/us-en/financial-advisor/beau-hanowski?y_source=1_MjU1MTUxOC00ODMtbG9jYXRpb24ud2Vic2l0ZQ%3D%3D
     kind: website
@@ -1470,6 +1472,8 @@ aka: ["Golden Hour Wellness"]
 status: active
 tier: watched
 category: hospitality-tourism
+address: "109 W Ash St, Suite B"
+at: [45.56567, -94.32055]  # OpenStreetMap's 109 W Ash St; the Census geocoder's is 7 m off (two checks, watch-every-place 60)
 added_by: agent:discover
 sources:
   - url: https://www.goldenhourwellnessmn.com/blog
@@ -1590,6 +1594,7 @@ tier: listed
 category: shop=massage
 added_by: agent:discover
 address: "33 W Minnesota St"
+at: [45.56453, -94.31959]  # Overture's point; the Census geocoder's is 45 m off (two checks, watch-every-place 60)
 sources:
   - url: https://youniquewellnessllc.massagetherapy.com/
     kind: website
@@ -1677,6 +1682,7 @@ tier: watched
 category: amenity=fuel
 added_by: agent:discover
 address: "200 2nd Ave NW"
+at: [45.56691, -94.32188]  # Overture's point; the Census geocoder's is 61 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.kwiktrip.com/savings/daily-deals
     kind: website
@@ -2023,6 +2029,7 @@ tier: listed
 category: church
 added_by: agent:discover
 address: "1300 Jade Rd"
+at: [45.54218, -94.305]  # Overture's point; the Census geocoder's is 273 m off (two checks, watch-every-place 60)
 sources:
   - url: https://rlcmn.church/st-joseph
     kind: website
@@ -2181,7 +2188,8 @@ status: active
 tier: listed
 category: amenity=police
 added_by: agent:discover
-address: "25 N College Ave"
+# No address: it sits inside the Government Center, 75 Callaway St E (the City's page), whose entry owns that address; 25 N College Ave was its old home (watch-every-place 60).
+at: [45.56173, -94.31605]  # OpenStreetMap's station; the Census geocoder's 75 Callaway St E is 150 m off (two checks, watch-every-place 60)
 sources:
   - url: TODO
     kind: website
@@ -2467,6 +2475,7 @@ sources:
     method: fetch
     trust: official
     reader: tix
+    page: https://www.tix.com/ticket-sales/granitecity/6478  # the page a person opens; the url is its data
     team: Granite City Lumberjacks
     venue: Sports Arena East
     town: Sauk Rapids
@@ -2500,6 +2509,7 @@ tier: listed
 category: professional-services
 added_by: agent:discover
 address: "29643 Frontage Rd"
+at: [45.55165, -94.33514]  # Overture's point; the Census geocoder's is 280 m off (two checks, watch-every-place 60)
 sources:
   - url: http://www.stearnselectric.org/
     kind: website
@@ -2565,6 +2575,7 @@ tier: listed
 category: amenity=fast_food
 added_by: agent:discover
 address: "211 County Road 75"
+at: [45.56811, -94.32009]  # Overture's point; the Census geocoder's is 40 m off (two checks, watch-every-place 60)
 sources:
   - url: https://locations.tacojohns.com/mn/st-joseph/211-county-rd-75-w/
     kind: website
@@ -2627,6 +2638,7 @@ aka: ["The La", "La Playette Bar"]
 added_by: agent:discover
 sources:
   - url: https://laplayette.com/api/trpc/events.list
+    page: https://laplayette.com/  # the page a person opens; the url is its data
     kind: website
     method: fetch
     trust: official
@@ -2872,6 +2884,7 @@ status: active
 tier: watched
 place_type: "Business"
 address: "17 2nd Ave NW"
+at: [45.5644, -94.32215]  # Overture's point; the Census geocoder's is 25 m off (two checks, watch-every-place 60)
 phone: "3207611089"
 aka: ["Danzl's Barber Shop"]
 added_by: agent:town-verify
@@ -2909,6 +2922,7 @@ tier: watched
 category: "financial_service"
 place_type: "Business"
 address: "15 E Minnesota St Ste 105A"
+at: [45.56501, -94.31719]  # Overture's point; the Census geocoder's is 34 m off (two checks, watch-every-place 60)
 phone: "+13202519144"
 aka: ["Adam McArthur Agency LLC American Family Insurance"]
 added_by: agent:town-verify
@@ -2998,6 +3012,7 @@ tier: watched
 category: "technical_service"
 place_type: "Business"
 address: "736 19th Ave NE"
+at: [45.5733, -94.29171]  # Overture's point; the Census geocoder's is 55 m off (two checks, watch-every-place 60)
 phone: "13203637273"
 aka: ["American Manufacturing Inc"]
 added_by: agent:town-verify
@@ -3134,6 +3149,7 @@ tier: watched
 category: "behavioral_or_mental_health_clinic"
 place_type: "Business"
 address: "1511 E Minnesota St"
+at: [45.56602, -94.29697]  # Overture's point; the Census geocoder's is 24 m off (two checks, watch-every-place 60)
 phone: "+13202603471"
 added_by: agent:town-verify
 sources:
@@ -3152,6 +3168,7 @@ tier: watched
 category: "wellness_service"
 place_type: "Business"
 address: "1511 E Minnesota St"
+at: [45.56602, -94.29698]  # Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 phone: "+13203637460"
 added_by: agent:town-verify
 sources:
@@ -3205,6 +3222,7 @@ tier: watched
 category: "senior_living_facility"
 place_type: "Business"
 address: "21 16th Ave SE"
+at: [45.56515, -94.2965]  # Overture's point; the Census geocoder's is 49 m off (two checks, watch-every-place 60)
 phone: "+13203631313"
 aka: ["Arlington Place Assisted Living"]
 added_by: agent:town-verify
@@ -3306,6 +3324,7 @@ tier: watched
 category: "electronics_store"
 place_type: "Business"
 address: "718 19th Ave NE"
+at: [45.57236, -94.29186]  # Overture's point; the Census geocoder's is 84 m off (two checks, watch-every-place 60)
 phone: "+13202175877"
 added_by: agent:town-verify
 sources:
@@ -3571,6 +3590,7 @@ tier: watched
 category: "professional_service"
 place_type: "Business"
 address: "641 15th Ave NE"
+at: [45.57106, -94.29835]  # Overture's point; the Census geocoder's is 115 m off (two checks, watch-every-place 60)
 phone: "13202711600"
 added_by: agent:town-verify
 sources:
@@ -3641,6 +3661,7 @@ tier: watched
 category: "historic_site"
 place_type: "Business"
 address: "535 Northland Dr"
+at: [45.56959, -94.31041]  # Overture's point; the Census geocoder's is 62 m off (two checks, watch-every-place 60)
 phone: "+13203634900"
 added_by: agent:town-verify
 sources:
@@ -3659,6 +3680,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "8053 Sterling Dr  Ste 101"
+at: [45.56728, -94.27611]  # Overture's point; the Census geocoder's is 45 m off (two checks, watch-every-place 60)
 phone: "13203630900"
 added_by: agent:town-verify
 sources:
@@ -3692,6 +3714,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "206 9th Ave SE"
+at: [45.56201, -94.30442]  # Overture's point; the Census geocoder's is 28 m off (two checks, watch-every-place 60)
 phone: "3204202625"
 added_by: agent:town-verify
 sources:
@@ -3741,6 +3764,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "7939 Ridgewood Rd"
+at: [45.56392, -94.27338]  # Overture's point; the Census geocoder's is 160 m off (two checks, watch-every-place 60)
 phone: "13203631221"
 added_by: agent:town-verify
 sources:
@@ -3759,6 +3783,7 @@ tier: watched
 category: "storage_facility"
 place_type: "Business"
 address: "8850 Ridgewood Ct"
+at: [45.56642, -94.29079]  # Overture's point; the Census geocoder's is 25 m off (two checks, watch-every-place 60)
 phone: "+13202533488"
 aka: ["Ridgewood Storage"]
 added_by: agent:town-verify
@@ -3778,6 +3803,7 @@ tier: watched
 category: "coffee_shop"
 place_type: "Business"
 address: "1500 Elm St E"
+at: [45.56806, -94.29717]  # Overture's point; the Census geocoder's is 286 m off (two checks, watch-every-place 60)
 phone: "+13203630011"
 added_by: agent:town-verify
 sources:
@@ -3796,6 +3822,7 @@ tier: watched
 category: "real_estate_service"
 place_type: "Business"
 address: "912 E Baker St"
+at: [45.56203, -94.30295]  # Overture's point; the Census geocoder's is 66 m off (two checks, watch-every-place 60)
 phone: "+13205570195"
 aka: ["Cloverdale Townhouses"]
 added_by: agent:town-verify
@@ -4047,6 +4074,7 @@ tier: watched
 category: "farm"
 place_type: "Business"
 address: "15517 Fruit Farm Rd"
+at: [45.57753, -94.42982]  # Overture's point; the Census geocoder's is 150 m off (two checks, watch-every-place 60)
 phone: "+13203567609"
 added_by: agent:town-verify
 sources:
@@ -4065,6 +4093,7 @@ tier: watched
 category: "event_or_party_service"
 place_type: "Business"
 address: "8274 Delta Cir"
+at: [45.56765, -94.27933]  # Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 phone: "3204120623"
 added_by: agent:town-verify
 sources:
@@ -4083,6 +4112,7 @@ tier: watched
 category: "technical_service"
 place_type: "Business"
 address: "24 W Birch St"
+at: [45.56705, -94.31946]  # Overture's point; the Census geocoder's is 53 m off (two checks, watch-every-place 60)
 phone: "+13203098645"
 added_by: agent:town-verify
 sources:
@@ -4211,6 +4241,7 @@ tier: watched
 category: "flowers_and_gifts_store"
 place_type: "Business"
 address: "32716 Pamela Ln"
+at: [45.59716, -94.30632]  # Overture's point; the Census geocoder's is 7 m off (two checks, watch-every-place 60)
 phone: "+13203637557"
 added_by: agent:town-verify
 sources:
@@ -4291,6 +4322,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "36271 County Road 2"
+at: [45.64957, -94.2907]  # Overture's point; the Census geocoder's is 128 m off (two checks, watch-every-place 60)
 phone: "(320) 333-8387"
 added_by: agent:town-verify
 sources:
@@ -4378,6 +4410,7 @@ tier: watched
 category: "family_service"
 place_type: "Business"
 address: "120 College Ave S"
+at: [45.56269, -94.31666]  # Overture's point; the Census geocoder's is 69 m off (two checks, watch-every-place 60)
 phone: "+13203637783"
 added_by: agent:town-verify
 sources:
@@ -4519,6 +4552,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "31820 Cedar Ridge Rd"
+at: [45.58439, -94.30238]  # Overture's point; the Census geocoder's is 58 m off (two checks, watch-every-place 60)
 phone: "+13205570043"
 added_by: agent:town-verify
 sources:
@@ -4602,6 +4636,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "8232 Delta Cir"
+at: [45.56853, -94.27957]  # Overture's point; the Census geocoder's is 123 m off (two checks, watch-every-place 60)
 phone: "+13202509337"
 added_by: agent:town-verify
 sources:
@@ -4657,6 +4692,7 @@ tier: watched
 category: "media_service"
 place_type: "Business"
 address: "602 2nd Ave NE"
+at: [45.5705, -94.31497]  # Overture's point; the Census geocoder's is 82 m off (two checks, watch-every-place 60)
 phone: "+13204202105"
 added_by: agent:town-verify
 sources:
@@ -4727,6 +4763,7 @@ tier: watched
 category: "supplier_or_distributor"
 place_type: "Business"
 address: "600 15th Ave"
+at: [45.56959, -94.29644]  # Overture's point; the Census geocoder's is 51 m off (two checks, watch-every-place 60)
 phone: "+19295217326"
 added_by: agent:town-verify
 sources:
@@ -4780,6 +4817,7 @@ tier: watched
 category: "event_or_party_service"
 place_type: "Business"
 address: "109 17th Ave SE"
+at: [45.5641, -94.29517]  # Overture's point; the Census geocoder's is 28 m off (two checks, watch-every-place 60)
 phone: "+13204286064"
 added_by: agent:town-verify
 sources:
@@ -4798,6 +4836,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "628 19th Ave NE"
+at: [45.57109, -94.2917]  # Overture's point; the Census geocoder's is 60 m off (two checks, watch-every-place 60)
 phone: "+17634935288"
 added_by: agent:town-verify
 sources:
@@ -4816,6 +4855,7 @@ tier: watched
 category: "travel_service"
 place_type: "Business"
 address: "617 19th Ave NE"
+at: [45.57064, -94.29309]  # Overture's point; the Census geocoder's is 110 m off (two checks, watch-every-place 60)
 phone: "3204334391"
 added_by: agent:town-verify
 sources:
@@ -4852,6 +4892,7 @@ tier: watched
 category: "food_and_beverage_store"
 place_type: "Business"
 address: "14715 Co Rd 51"
+at: [45.564, -94.41171]  # Overture's point; the Census geocoder's is 198 m off (two checks, watch-every-place 60)
 phone: "+13203637956"
 added_by: agent:town-verify
 sources:
@@ -4918,6 +4959,7 @@ tier: watched
 category: "b2b_service"
 place_type: "Business"
 address: "30801 Pearl Dr"
+at: [45.57102, -94.27336]  # Overture's point; the Census geocoder's is 42 m off (two checks, watch-every-place 60)
 phone: "3205294035"
 aka: ["Avista"]
 added_by: agent:town-verify
@@ -5043,6 +5085,7 @@ tier: watched
 category: "animal_or_pet_service"
 place_type: "Business"
 address: "10474 Norway Rd"
+at: [45.59095, -94.32481]  # Overture's point; the Census geocoder's is 138 m off (two checks, watch-every-place 60)
 phone: "3202605717"
 added_by: agent:town-verify
 sources:
@@ -5062,6 +5105,7 @@ place_type: "Business"
 aka: ["Dan DeMark Realtor"]
 added_by: agent:town-verify
 address: "38 E Birch St"
+at: [45.56728, -94.31695]  # Overture's point; the Census geocoder's is 86 m off (two checks, watch-every-place 60)
 sources:
   - url: https://goldenrulerealestateservices.com/feed/
     kind: rss
@@ -5115,6 +5159,7 @@ tier: watched
 category: "hardware_home_and_garden_store"
 place_type: "Business"
 address: "8850 Ridgewood Ct"
+at: [45.566, -94.29]  # Overture's point; the Census geocoder's is 79 m off (two checks, watch-every-place 60)
 phone: "3203634435"
 added_by: agent:town-verify
 sources:
@@ -5187,6 +5232,7 @@ tier: watched
 category: "supplier_or_distributor"
 place_type: "Business"
 address: "30736 Pearl Dr"
+at: [45.56958, -94.27391]  # Overture's point; the Census geocoder's is 49 m off (two checks, watch-every-place 60)
 phone: "13203634640"
 added_by: agent:town-verify
 sources:
@@ -5240,6 +5286,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "8856 Ridgewood Ct"
+at: [45.56617, -94.29084]  # Overture's point; the Census geocoder's is 24 m off (two checks, watch-every-place 60)
 phone: "3205601100"
 added_by: agent:town-verify
 sources:
@@ -5321,6 +5368,7 @@ tier: watched
 category: "building_or_construction_service"
 place_type: "Business"
 address: "703 19th Ave NE"
+at: [45.57169, -94.29376]  # Overture's point; the Census geocoder's is 294 m off (two checks, watch-every-place 60)
 phone: "13203634733"
 added_by: agent:town-verify
 sources:
@@ -5393,6 +5441,7 @@ tier: watched
 category: "animal_or_pet_service"
 place_type: "Business"
 address: "28982 Kelp Rd"
+at: [45.54394, -94.33809]  # Overture's point; the Census geocoder's is 98 m off (two checks, watch-every-place 60)
 phone: "+13207615856"
 added_by: agent:town-verify
 sources:
@@ -5429,6 +5478,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "833 19th Ave NE"
+at: [45.57489, -94.29294]  # Overture's point; the Census geocoder's is 36 m off (two checks, watch-every-place 60)
 phone: "13203638808"
 added_by: agent:town-verify
 sources:
@@ -5447,6 +5497,7 @@ tier: watched
 category: "flowers_and_gifts_store"
 place_type: "Business"
 address: "33026 Nettle Rd"
+at: [45.60218, -94.32255]  # Overture's point; the Census geocoder's is 85 m off (two checks, watch-every-place 60)
 added_by: agent:town-verify
 sources:
   - url: https://www.holisticflowerfarm.com/events
@@ -5467,6 +5518,7 @@ tier: watched
 category: "travel_and_transportation"
 place_type: "Business"
 address: "13266 Collegeville Rd"
+at: [45.59884, -94.38247]  # Overture's point; the Census geocoder's is 64 m off (two checks, watch-every-place 60)
 phone: "+13203637915"
 added_by: agent:town-verify
 sources:
@@ -5485,6 +5537,7 @@ tier: watched
 category: "b2b_office_and_professional_service"
 place_type: "Business"
 address: "38 E Birch St"
+at: [45.56719, -94.31691]  # Overture's point; the Census geocoder's is 81 m off (two checks, watch-every-place 60)
 phone: "+13203330865"
 added_by: agent:town-verify
 sources:
@@ -5644,6 +5697,7 @@ tier: watched
 category: "family_service"
 place_type: "Business"
 address: "34194 83rd Ave"
+at: [45.61818, -94.27759]  # Overture's point; the Census geocoder's is 235 m off (two checks, watch-every-place 60)
 phone: "3203872350"
 added_by: agent:town-verify
 sources:
@@ -5761,6 +5815,7 @@ tier: watched
 category: "automotive_service"
 place_type: "Business"
 address: "30659 Pearl Dr #2"
+at: [45.56883, -94.27644]  # Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 phone: "+13202376004"
 added_by: agent:town-verify
 sources:
@@ -5796,6 +5851,7 @@ tier: watched
 category: "behavioral_or_mental_health_clinic"
 place_type: "Business"
 address: "1511 E Minnesota St"
+at: [45.56612, -94.29702]  # Overture's point; the Census geocoder's is 27 m off (two checks, watch-every-place 60)
 phone: "+13202161654"
 added_by: agent:town-verify
 sources:
@@ -5814,6 +5870,7 @@ tier: watched
 category: "animal_or_pet_service"
 place_type: "Business"
 address: "12564 County Road 160"
+at: [45.5265, -94.36936]  # Overture's point; the Census geocoder's is 54 m off (two checks, watch-every-place 60)
 phone: "+13202606519"
 added_by: agent:town-verify
 sources:
@@ -5868,6 +5925,7 @@ tier: watched
 category: "animal_or_pet_service"
 place_type: "Business"
 address: "14797 325th St"
+at: [45.59376, -94.41266]  # Overture's point; the Census geocoder's is 142 m off (two checks, watch-every-place 60)
 phone: "+13202490465"
 added_by: agent:town-verify
 sources:
@@ -5886,6 +5944,7 @@ tier: watched
 category: "building_or_construction_service"
 place_type: "Business"
 address: "15703 Fruit Farm Rd"
+at: [45.57759, -94.43309]  # Overture's point; the Census geocoder's is 94 m off (two checks, watch-every-place 60)
 phone: "+13203567233"
 added_by: agent:town-verify
 sources:
@@ -6121,6 +6180,7 @@ tier: watched
 category: "financial_service"
 place_type: "Business"
 address: "235 Cedar St E Ste 103"
+at: [45.56773, -94.31258]  # Overture's point; the Census geocoder's is 162 m off (two checks, watch-every-place 60)
 phone: "+13203586000"
 added_by: agent:town-verify
 sources:
@@ -6364,6 +6424,7 @@ tier: watched
 category: "building_or_construction_service"
 place_type: "Business"
 address: "109 Iris Ln E"
+at: [45.57431, -94.31453]  # Overture's point; the Census geocoder's is 289 m off (two checks, watch-every-place 60)
 phone: "+13209053499"
 added_by: agent:town-verify
 sources:
@@ -6401,6 +6462,7 @@ tier: watched
 category: "social_or_community_service"
 place_type: "Business"
 address: "601 Elm St E E"
+at: [45.56925, -94.30934]  # Overture's point; the Census geocoder's is 21 m off (two checks, watch-every-place 60)
 phone: "+13202710909"
 aka: ["Minnesota Assn of Farm Mutual", "Minnesota Association of Farm Mutual"]
 added_by: agent:town-verify
@@ -6559,6 +6621,7 @@ status: active
 tier: watched
 place_type: "Business"
 address: "30593 Pearl Dr Ste 3"
+at: [45.5684, -94.27733]  # Overture's point; the Census geocoder's is 115 m off (two checks, watch-every-place 60)
 phone: "3202305297"
 added_by: agent:town-verify
 sources:
@@ -6784,6 +6847,7 @@ tier: watched
 category: "rental_service"
 place_type: "Business"
 address: "205 Hickory St E"
+at: [45.57326, -94.31452]  # Overture's point; the Census geocoder's is 40 m off (two checks, watch-every-place 60)
 phone: "+13202930670"
 added_by: agent:town-verify
 sources:
@@ -6853,6 +6917,7 @@ tier: watched
 category: "family_service"
 place_type: "Business"
 address: "1403 E Minnesota St"
+at: [45.56589, -94.29866]  # Overture's point; the Census geocoder's is 19 m off (two checks, watch-every-place 60)
 phone: "+16128069695"
 added_by: agent:town-verify
 sources:
@@ -7022,6 +7087,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "628 19th Ave NE"
+at: [45.57109, -94.2917]  # Overture's point; the Census geocoder's is 60 m off (two checks, watch-every-place 60)
 phone: "13203637401"
 aka: ["Precise Refrigeration", "Precise Refrigeration Heating"]
 added_by: agent:town-verify
@@ -7041,6 +7107,7 @@ tier: watched
 category: "vehicle_parts_store"
 place_type: "Business"
 address: "109 Cedar St E"
+at: [45.56793, -94.31658]  # Overture's point; the Census geocoder's is 28 m off (two checks, watch-every-place 60)
 phone: "+13203634637"
 aka: ["Precision Motor Sports", "Precision Propeller & Cycle"]
 added_by: agent:town-verify
@@ -7096,6 +7163,7 @@ tier: watched
 category: "vehicle_dealer"
 place_type: "Business"
 address: "32653 County Road 2"
+at: [45.59612, -94.31122]  # Overture's point; the Census geocoder's is 70 m off (two checks, watch-every-place 60)
 phone: "3203637474"
 added_by: agent:town-verify
 sources:
@@ -7114,6 +7182,7 @@ tier: watched
 category: "professional_service"
 place_type: "Business"
 address: "702 19th Ave NE"
+at: [45.57185, -94.29219]  # Overture's point; the Census geocoder's is 97 m off (two checks, watch-every-place 60)
 phone: "+18663630177"
 added_by: agent:town-verify
 sources:
@@ -7149,6 +7218,7 @@ tier: watched
 category: "legal_service"
 place_type: "Business"
 address: "30844 1st Ave NE"
+at: [45.57124, -94.31658]  # Overture's point; the Census geocoder's is 31 m off (two checks, watch-every-place 60)
 phone: "3206403271"
 aka: ["Patents Minnesota"]
 added_by: agent:town-verify
@@ -7283,6 +7353,7 @@ tier: watched
 category: "vehicle_dealer"
 place_type: "Business"
 address: "9 17th Ave SE"
+at: [45.56563, -94.29522]  # Overture's point; the Census geocoder's is 12 m off (two checks, watch-every-place 60)
 phone: "+13203638430"
 added_by: agent:town-verify
 sources:
@@ -7301,6 +7372,7 @@ tier: watched
 category: "media_service"
 place_type: "Business"
 address: "23 W Minnesota St"
+at: [45.56466, -94.31879]  # Overture's point; the Census geocoder's is 8 m off (two checks, watch-every-place 60)
 phone: "+13203631000"
 added_by: agent:town-verify
 sources:
@@ -7354,6 +7426,7 @@ tier: watched
 category: "professional_service"
 place_type: "Business"
 address: "203 Cedar St E"
+at: [45.56782, -94.31509]  # Overture's point; the Census geocoder's is 6 m off (two checks, watch-every-place 60)
 phone: "+13203637406"
 aka: ["R Tamm Photography"]
 added_by: agent:town-verify
@@ -7374,6 +7447,7 @@ tier: watched
 category: "event_or_party_service"
 place_type: "Business"
 address: "31101 Co Rd 133"
+at: [45.57517, -94.29386]  # Overture's point; the Census geocoder's is 66 m off (two checks, watch-every-place 60)
 phone: "+13202577755"
 added_by: agent:town-verify
 sources:
@@ -7443,6 +7517,7 @@ tier: watched
 category: "farm"
 place_type: "Business"
 address: "29765 156th Ave"
+at: [45.55493, -94.43377]  # Overture's point; the Census geocoder's is 133 m off (two checks, watch-every-place 60)
 phone: "+13203639499"
 added_by: agent:town-verify
 sources:
@@ -7461,6 +7536,7 @@ tier: watched
 category: "manufacturer"
 place_type: "Business"
 address: "30753 Pearl Dr"
+at: [45.57025, -94.27481]  # Overture's point; the Census geocoder's is 42 m off (two checks, watch-every-place 60)
 phone: "13205570707"
 added_by: agent:town-verify
 sources:
@@ -7497,6 +7573,7 @@ tier: watched
 category: "fashion_and_apparel_store"
 place_type: "Business"
 address: "636 19th Ave NE"
+at: [45.57142, -94.2917]  # Overture's point; the Census geocoder's is 56 m off (two checks, watch-every-place 60)
 phone: "3203631065"
 added_by: agent:town-verify
 sources:
@@ -7552,6 +7629,7 @@ tier: watched
 category: "travel_and_transportation"
 place_type: "Business"
 address: "1007 E Minnesota St"
+at: [45.56623, -94.30169]  # Overture's point; the Census geocoder's is 122 m off (two checks, watch-every-place 60)
 phone: "+13203638846"
 added_by: agent:town-verify
 sources:
@@ -7585,6 +7663,7 @@ tier: watched
 category: "financial_service"
 place_type: "Business"
 address: "9047 Crestview Dr"
+at: [45.60041, -94.2953]  # Overture's point; the Census geocoder's is 29 m off (two checks, watch-every-place 60)
 phone: "(320) 363-7559"
 added_by: agent:town-verify
 sources:
@@ -7654,6 +7733,7 @@ tier: watched
 category: "senior_living_facility"
 place_type: "Business"
 address: "329 7th Ave SE"
+at: [45.55942, -94.30723]  # Overture's point; the Census geocoder's is 50 m off (two checks, watch-every-place 60)
 phone: "+13202713400"
 added_by: agent:town-verify
 sources:
@@ -7726,6 +7806,7 @@ tier: watched
 category: "gym"
 place_type: "Business"
 address: "708 Elm St E"
+at: [45.56846, -94.30829]  # Overture's point; the Census geocoder's is 64 m off (two checks, watch-every-place 60)
 phone: "+13203637757"
 aka: ["Snap Fitness St. Joseph", "St. Joseph, MN"]
 added_by: agent:town-verify
@@ -7797,6 +7878,7 @@ tier: watched
 category: "hardware_home_and_garden_store"
 place_type: "Business"
 address: "700 15th Ave NE"
+at: [45.5716, -94.29598]  # Overture's point; the Census geocoder's is 121 m off (two checks, watch-every-place 60)
 phone: "3202533305"
 added_by: agent:town-verify
 sources:
@@ -7815,6 +7897,7 @@ tier: watched
 category: "hardware_home_and_garden_store"
 place_type: "Business"
 address: "833 19th Ave NE"
+at: [45.57491, -94.29269]  # Overture's point; the Census geocoder's is 25 m off (two checks, watch-every-place 60)
 phone: "8552082830"
 added_by: agent:town-verify
 sources:
@@ -7903,6 +7986,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "217 16th Ave SE"
+at: [45.56235, -94.29656]  # Overture's point; the Census geocoder's is 22 m off (two checks, watch-every-place 60)
 phone: "(320) 363-7224"
 aka: ["St. Joseph Plumbing & Heating"]
 added_by: agent:town-verify
@@ -7990,6 +8074,7 @@ tier: watched
 category: "building_or_construction_service"
 place_type: "Business"
 address: "715 15th Ave NE"
+at: [45.57192, -94.29779]  # Overture's point; the Census geocoder's is 76 m off (two checks, watch-every-place 60)
 phone: "13202515933"
 added_by: agent:town-verify
 sources:
@@ -8008,6 +8093,7 @@ tier: watched
 category: "vehicle_parts_store"
 place_type: "Business"
 address: "30659 Pearl Dr  Ste 3"
+at: [45.56909, -94.27653]  # Overture's point; the Census geocoder's is 37 m off (two checks, watch-every-place 60)
 phone: "13203634107"
 added_by: agent:town-verify
 sources:
@@ -8041,6 +8127,7 @@ tier: watched
 category: "b2b_service"
 place_type: "Business"
 address: "417 1st Ave NE"
+at: [45.56899, -94.31728]  # Overture's point; the Census geocoder's is 63 m off (two checks, watch-every-place 60)
 phone: "18003283841"
 aka: ["Sunset Equipment And Supply", "Sunset Equipment Supply", "Sunset Equipment and Supply", "Sunset Manufacturing Co"]
 added_by: agent:town-verify
@@ -8097,6 +8184,7 @@ tier: watched
 category: "manufacturer"
 place_type: "Business"
 address: "625 19th Ave NE"
+at: [45.57102, -94.29327]  # Overture's point; the Census geocoder's is 112 m off (two checks, watch-every-place 60)
 phone: "+18004616454"
 added_by: agent:town-verify
 sources:
@@ -8503,6 +8591,7 @@ tier: watched
 category: "real_estate_service"
 place_type: "Business"
 address: "111 College Ave N"
+at: [45.56645, -94.31919]  # Overture's point; the Census geocoder's is 60 m off (two checks, watch-every-place 60)
 phone: "+13209805920"
 aka: ["Wendy Loso Central MN Realty"]
 inside: central-mn-realty
@@ -8575,6 +8664,7 @@ tier: watched
 category: "complementary_and_alternative_medicine"
 place_type: "Business"
 address: "32 1st Ave NW #72"
+at: [45.56549, -94.31991]  # Overture's point; the Census geocoder's is 30 m off (two checks, watch-every-place 60)
 phone: "+13204062888"
 aka: ["The Whole You Wellness Collective-Trisha Kubasek LLC"]
 added_by: agent:town-verify
@@ -8627,6 +8717,7 @@ tier: watched
 category: "complementary_and_alternative_medicine"
 place_type: "Business"
 address: "1511 E Minnesota St"
+at: [45.566, -94.29697]  # Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 phone: "+13202020284"
 added_by: agent:town-verify
 sources:
@@ -8645,6 +8736,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "33117 CR-2"
+at: [45.6031, -94.30186]  # Overture's point; the Census geocoder's is 207 m off (two checks, watch-every-place 60)
 phone: "+13203634159"
 added_by: agent:town-verify
 sources:
@@ -8663,6 +8755,7 @@ tier: watched
 category: "animal_or_pet_service"
 place_type: "Community group"
 address: "30593 Pearl Dr"
+at: [45.56858, -94.27774]  # Overture's point; the Census geocoder's is 125 m off (two checks, watch-every-place 60)
 phone: "+13202246156"
 added_by: agent:town-verify
 sources:
@@ -8684,6 +8777,7 @@ tier: watched
 category: "social_or_community_service"
 place_type: "Community group"
 address: "29495 Kraemer Lake Rd"
+at: [45.55178, -94.35861]  # Overture's point; the Census geocoder's is 121 m off (two checks, watch-every-place 60)
 aka: ["St. Joe Rod and Gun Club boat launch"]
 added_by: agent:town-verify
 sources:
@@ -8854,6 +8948,7 @@ tier: watched
 category: "day_care_center"
 place_type: "School / college"
 address: "1300 Jade Rd"
+at: [45.54218, -94.305]  # Overture's point; the Census geocoder's is 273 m off (two checks, watch-every-place 60)
 phone: "(320) 363-4737"
 aka: ["Kids Stop"]
 inside: kennedy-community-school
@@ -8919,6 +9014,7 @@ tier: watched
 category: "place_of_learning"
 place_type: "School / college"
 address: "32 W Minnesota St"
+at: [45.56404, -94.31939]  # Overture's point; the Census geocoder's is 46 m off (two checks, watch-every-place 60)
 phone: "+13203637769"
 aka: ["St Joseph Laboratory School", "St. Joseph Laboratory School"]
 added_by: agent:town-verify
@@ -9157,6 +9253,7 @@ tier: watched
 category: "real_estate_service"
 place_type: "Park / historic"
 address: "407 1st Ave NW"
+at: [45.5707, -94.32115]  # Overture's point; the Census geocoder's is 47 m off (two checks, watch-every-place 60)
 phone: "+13203631004"
 aka: ["W J Properties"]
 added_by: agent:town-verify
