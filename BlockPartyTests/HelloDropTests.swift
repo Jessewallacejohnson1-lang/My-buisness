@@ -589,6 +589,36 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(none.row(now: now).picture, .logo(nil), "the bell's white disc, with its letter")
     }
 
+    /// Your follow's picture is a logo only when the Following list says "logo"; any other kind is a photo, as that
+    /// list draws it. The Town's own page ("town", no picture) is the app's own Town logo, read from nowhere
+    /// (added-pill review).
+    func testYourFollowsPictureIsALogoOnlyWhenItSaysSo() {
+        let now = town("2026-10-21 09:00")
+        func found(_ row: FollowRow) -> HelloItem.Added? {
+            HelloItem.Added.found([hosted("a", followed: row.name, host: "")], now: now, follows: [row]).first
+        }
+        let kay = FollowRow(targetType: .profile, targetId: "k", name: "Kay Lindqvist", kind: nil,
+                            picture: "https://x/kay.jpg", pictureKind: nil)
+        XCTAssertEqual(found(kay)?.pictureIsPhoto, true, "no kind: a photo")
+        let porch = FollowRow(targetType: .place, targetId: "p", name: "The Porch", kind: "cafe",
+                              picture: "https://x/porch.jpg", pictureKind: "cover")
+        XCTAssertEqual(found(porch)?.pictureIsPhoto, true, "any kind but a logo: a photo")
+        let logo = FollowRow(targetType: .place, targetId: "b", name: "Bad Habit Brewing", kind: "bar",
+                             picture: "https://x/bad-habit.png", pictureKind: "logo")
+        XCTAssertEqual(found(logo)?.pictureIsPhoto, false)
+
+        let joetown = FollowRow(targetType: .page, targetId: "joetown", name: Town.townPage, kind: nil, picture: nil,
+                                pictureKind: FollowPicture.townKind)
+        let added = found(joetown)
+        XCTAssertEqual(added?.picture, Town.logoURL, "the app's own Town logo")
+        XCTAssertEqual(added?.pictureIsPhoto, false)
+        let item = HelloItem(what: .added(added!), at: now)
+        let line = item.message(town: feed([hosted("a", followed: Town.townPage, host: "")]), now: now)
+        XCTAssertEqual(line?.logo, Town.logoURL)
+        XCTAssertEqual(line?.pictures(), FeedPictures(), "in the app: nothing to read")
+        XCTAssertEqual(item.row(now: now).picture, .logo(Town.logoURL), "the bell's row, the same")
+    }
+
     /// One saved before this change with no picture (a photo, by its old default) still gets the letter on the bell.
     func testAnOldItemWithNoPictureShowsTheLetter() {
         let old = HelloItem(what: .added(HelloItem.Added(name: "Clemens Library", day: "2026-10-21", eventId: "e",

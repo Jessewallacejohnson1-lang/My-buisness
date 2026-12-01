@@ -106,7 +106,8 @@ enum HelloDrop {
                     guard let url = listed.picture else { continue }
                     if listed.logo { pictures.logos.append(url) } else { pictures.photos.append(.init(url: url, box: row)) }
                 }
-            } else if let logo {
+            } else if let logo, logo != Town.logoURL {
+                // The Town's own logo is in the app: nothing to read.
                 let side = CGSize(width: HelloDropView.picture, height: HelloDropView.picture)
                 if photo { pictures.photos.append(.init(url: logo, box: side)) } else { pictures.logos.append(logo) }
             }
