@@ -59,8 +59,8 @@ struct NoPhotoCard: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.eventDisplay(19))
-                    .lineSpacing(-1)
+                    .font(.display(19))
+                    .lineSpacing(Font.titleLineSpacing(19))
                     .foregroundStyle(Hue.ink.onLightCanvas)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : titleLines)
                     .fixedSize(horizontal: false, vertical: true)

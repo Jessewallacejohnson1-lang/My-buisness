@@ -55,10 +55,16 @@ final class TypographyScalingGuardTests: XCTestCase {
     /// back to the system font with no error, and the screens quietly lose their type.
     func testEveryFaceIsBundled() {
         registerBlockPartyFonts()
-        for face in [Face.displaySemi, Face.displayBold,
-                     Face.eventHeadline] {
+        for face in [Face.displaySemi, Face.title] {
             XCTAssertNotNil(UIFont(name: face, size: 17), face)
         }
+    }
+
+    /// Card titles sit 1.08 em apart off Font Dubai's own 1.19 em line, to the half point (font-dubai 01).
+    func testTitleLineSpacingSetsCardTitlesAt108Em() {
+        XCTAssertEqual(Font.titleLineSpacing(28), -3)
+        XCTAssertEqual(Font.titleLineSpacing(24), -2.5)
+        XCTAssertEqual(Font.titleLineSpacing(19), -2)
     }
 
     func testNoColourLiterals() throws {

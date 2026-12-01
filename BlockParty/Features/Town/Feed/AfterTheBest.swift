@@ -129,8 +129,8 @@ struct PlaceCard: View {
         .overlay(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(place.name)
-                    .font(.eventDisplay(28))
-                    .lineSpacing(-2)
+                    .font(.display(28))
+                    .lineSpacing(Font.titleLineSpacing(28))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

@@ -2,10 +2,12 @@
 //  BlockPartyFont.swift
 //  Block Party — design tokens (typography)
 //
-//  Two bundled faces and Apple's. Inter Tight is the header and button-word face (`display`,
-//  `displaySemi`; Jesse, 2026-11-02: "all headers besides events"); BP Event Heading is scoped
-//  to the one role it was drawn for, the event headline (`eventDisplay`); everything else is SF
-//  Pro, Apple's face, through the sans, mono and apple helpers and `glyph` for symbols. BP Body,
+//  Two bundled faces and Apple's. Font Dubai, the app's own, sets every title and heading
+//  (`display`: Event, News and game card titles, the Event page's, page names, section titles;
+//  Jesse, 2026-12-01: "switch over and retire the current font", BP app font-dubai 01). Inter
+//  Tight SemiBold sets button words and the smaller headers (`displaySemi`; Jesse, 2026-11-02).
+//  Everything else is SF Pro, Apple's face, through the sans, mono and apple helpers and `glyph`
+//  for symbols. BP Event Heading and Inter Tight Bold left the app on 2026-12-01. BP Body,
 //  Fraunces and Jost left the app on 2026-11-18 (Jesse: "cut bp body frauces and jost", BP app
 //  backlog 35). Numbers keep tabular figures by pairing the mono helpers with
 //  `.monospacedDigit()` at the call site.
@@ -31,13 +33,12 @@ import CoreText
 
 /// Verified PostScript names of the bundled faces.
 enum Face {
-    /// Inter Tight (OFL, `InterTight-OFL.txt`), static SemiBold and Bold cut from the Google
-    /// Fonts variable font with fontTools' instancer: headers and button words.
+    /// Inter Tight SemiBold (OFL, `InterTight-OFL.txt`), cut from the Google Fonts variable font
+    /// with fontTools' instancer: button words and the smaller headers.
     static let displaySemi    = "InterTight-SemiBold"
-    static let displayBold    = "InterTight-Bold"
 
-    /// BP Event Heading — the event headline, and nothing else.
-    static let eventHeadline  = "BPEventHeading-Regular"
+    /// Font Dubai Black, the app's own (`scripts/font-dubai/`): every title and heading.
+    static let title          = "FontDubai-Black"
 }
 
 /// Register every bundled .ttf so its PostScript name resolves. Idempotent.
@@ -84,39 +85,30 @@ extension Font {
         }
     }
 
-    // MARK: - Headers and button words — Inter Tight
+    // MARK: - Titles and headings — Font Dubai; button words — Inter Tight
 
-    /// Inter Tight Bold at an exact size, scaling against the nearest text style: headers.
+    /// Font Dubai at an exact size, scaling against the nearest text style: every title and
+    /// heading, Event, News and game card titles included. One weight, Black. Its line is
+    /// 1.19 em (ascent 0.95, descent 0.24), so a call site that sets `lineSpacing` from a target
+    /// line height takes that as the font's own.
     ///
     /// The size survives verbatim here — a custom face can do what the system face
     /// cannot — so pass `relativeTo:` only when a heading should grow at a rate its
     /// own size does not imply.
     static func display(_ size: CGFloat, relativeTo style: TextStyle? = nil) -> Font {
-        .custom(Face.displayBold, size: size, relativeTo: style ?? nearestTextStyle(to: size))
+        .custom(Face.title, size: size, relativeTo: style ?? nearestTextStyle(to: size))
+    }
+
+    /// The `lineSpacing` that sets a card title's lines 1.08 em apart, off Font Dubai's own 1.19 em
+    /// (Jesse, 2026-12-01, BP app font-dubai 01), to the half point: -3 at 28, -2 at 19.
+    static func titleLineSpacing(_ size: CGFloat) -> CGFloat {
+        ((1.08 - 1.19) * size * 2).rounded() / 2
     }
 
     /// Inter Tight SemiBold at an exact size, scaling against the nearest text style: button
     /// words and the smaller headers.
     static func displaySemi(_ size: CGFloat, relativeTo style: TextStyle? = nil) -> Font {
         .custom(Face.displaySemi, size: size, relativeTo: style ?? nearestTextStyle(to: size))
-    }
-
-    /// Event headline face — BP Event Heading, the app's own.
-    ///
-    /// Scoped on purpose: the headline that sits ON an event photograph, and the same headline
-    /// on the event's detail page. Neither of the faces already here was right for it
-    /// — SF Pro Bold and Jost SemiBold both read light over a picture — and neither
-    /// was a released typeface the reference could be matched to. Measured, the
-    /// reference runs about 15% wider per letter than any grotesque on hand, so this
-    /// one is drawn rather than licensed.
-    ///
-    /// It is built from `scripts/event-font/alphabet-sheet.png`; that folder's README
-    /// is how to rebuild it and, more usefully, what it still lacks. The short version
-    /// for anyone reading a crash or a screenshot: accented characters are NOT in the
-    /// font, so a title containing one falls back to the system face for that
-    /// character alone.
-    static func eventDisplay(_ size: CGFloat, relativeTo style: TextStyle? = nil) -> Font {
-        .custom(Face.eventHeadline, size: size, relativeTo: style ?? nearestTextStyle(to: size))
     }
 
     // MARK: - UI / body — SF Pro

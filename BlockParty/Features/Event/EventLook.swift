@@ -55,18 +55,19 @@ enum EventLook {
     static let side: CGFloat = 16
     static let title: CGFloat = 34
     static let titleLine: CGFloat = 41
-    /// What `lineSpacing` adds to BP Event Heading's own line to make 41 at 34 pt and 48 at the yellow page's 42
-    /// (measured on the simulator: 41.3 and 48).
-    static let titleSpacing: CGFloat = 8
-    static let sunTitleSpacing: CGFloat = 11
+    /// What `lineSpacing` adds to Font Dubai's own line (1.19 em: 40.5 at 34, 50 at 42) to make 41 at 34 pt
+    /// and 48 at the yellow page's 42.
+    static let titleSpacing: CGFloat = 0.5
+    static let sunTitleSpacing: CGFloat = -2
     static let linesTop: CGFloat = 10
     static let line: CGFloat = 17
     static let lineHeight: CGFloat = 24.5
     /// A one-line SF Pro 17 `Text`'s frame (20.33 pt on the simulator, measured: tighter than the body style's
     /// 22 pt line), which the 24.5 pt lines space from.
     static let lineNatural: CGFloat = 20.33
-    /// The title's caps start this far under the picture's foot: the mock's half-leading (41 less 34, halved).
-    static let titleTop: CGFloat = 3.5
+    /// The title's line starts this far under the picture's foot, so its caps sit 5.7 pt under it, where BP Event
+    /// Heading's did: Font Dubai's line starts 8.5 pt over its caps at 34 (BP Event Heading's 2.2).
+    static let titleTop: CGFloat = -3
     /// A photo's credit chip, level with the heart: its bottom 22 pt above the foot, so its top sits about 40 up.
     static let creditAboveFoot: CGFloat = 22
     /// A flyer's credit sits under it at the right, 12 pt, in a 29 pt line.
@@ -129,13 +130,13 @@ enum EventLook {
     static let scheduleDayRowPad: CGFloat = 10
     /// The day's list never shorter than this, so tapping a lighter day doesn't pull the page up (mock B).
     static let scheduleDayFloor: CGFloat = 128
-    /// About: 18 under the row, Inter Tight Bold 20, 8 to its words at 17 on 22.
+    /// About: 18 under the row, Font Dubai 20, 8 to its words at 17 on 22.
     static let aboutTop: CGFloat = 18
     static let aboutHeading: CGFloat = 20
     static let aboutGap: CGFloat = 8
     static let aboutWords: CGFloat = 17
     /// The Attend bar (inside-cards 18), off the approved mock's CSS: faces 14 pt in (words alone 24, today's), 8 pt
-    /// from the words; the words Inter Tight Bold 15 over SF Pro 13; a 46 pt see-through send with a 20 pt glyph,
+    /// from the words; the words Font Dubai 15 over SF Pro 13; a 46 pt see-through send with a 20 pt glyph,
     /// 6 pt from Attend, folding 60 pt right into Invite as it shrinks to 40% and fades.
     static let barFacesInset: CGFloat = 14
     static let barFacesGap: CGFloat = 8
@@ -148,9 +149,9 @@ enum EventLook {
     /// Once the page scrolls, the top colour fades in under the clock: whole to 45% of 118 pt, gone at its end.
     static let topFade: CGFloat = 118
     static let topFadeSolid: CGFloat = 0.45
-    /// No picture and no logo: the exact yellow, the title 42 on 48 starting 158 pt down, the heart 110 down
-    /// at the right.
-    static let sunTitleTop: CGFloat = 158
+    /// No picture and no logo: the exact yellow, the title 42 on 48 with its caps 161 pt down (its line from 150:
+    /// Font Dubai's line starts 10.5 pt over its caps at 42), the heart 110 down at the right.
+    static let sunTitleTop: CGFloat = 150
     static let sunTitle: CGFloat = 42
     static let sunTitleLine: CGFloat = 48
     static let sunHeartTop: CGFloat = 110

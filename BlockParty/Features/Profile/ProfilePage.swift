@@ -428,7 +428,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
         .accessibilityHidden(true)
     }
 
-    /// A list's title, the Event page's About: Inter Tight Bold 20.
+    /// A list's title, the Event page's About: Font Dubai 20.
     private func section(_ title: String) -> some View {
         Text(title)
             .font(.display(20))
