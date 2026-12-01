@@ -385,7 +385,7 @@ struct HelloDropView: View {
     /// A final's confetti colours (empty: BP's).
     @State private var confettiColors: [UInt32] = []
     @Environment(\.scenePhase) private var scenePhase
-    /// The launch plays over the app first (`LaunchBall`): the pill waits for it, or it dropped,
+    /// The launch plays over the app first (`LaunchHost`): the pill waits for it, or it dropped,
     /// spoke and used up the day's hello under the yellow (review, 2026-11-01).
     private let launch = LaunchStage.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

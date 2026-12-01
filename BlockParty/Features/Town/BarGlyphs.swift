@@ -412,8 +412,7 @@ struct DailyMarkGlyph: View {
     /// `DailyMark.svg`'s paths. The squashes pivot there, so neither foot slides.
     nonisolated static let lineFoot = UnitPoint(x: 0.86, y: 0.517)
     nonisolated static let dotBase = UnitPoint(x: 0.859, y: 0.787)
-    /// The line's crouch, the hop's first beat. The launch grows the line out of the dot over
-    /// it (`LaunchBall`), since the ! has no line before it hops there.
+    /// The line's crouch, the hop's first beat.
     nonisolated static let crouch = 0.07
     /// The mock's two curves: a lift that starts fast and eases into the top, and a
     /// fall that speeds up into the landing.
