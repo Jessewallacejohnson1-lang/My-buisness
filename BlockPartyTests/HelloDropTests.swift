@@ -985,9 +985,12 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(single?.target, .event(one.item), "one Event opens straight to it")
     }
 
+    /// A final opens its game; once that has left the Town feed, its school's page (added-pill 03).
     func testAFinalOpensItsGame() {
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
-        XCTAssertEqual(score.message()?.target, .eventID("debug"))
+        guard case .eventID(let id, let page)? = score.message()?.target else { return XCTFail("a final opens its game") }
+        XCTAssertEqual(id, "debug")
+        XCTAssertEqual(page?.id, "65ff8993-eb57-4c99-bdf9-94e8523ce960", "gone from the Town feed: Saint John's page")
     }
 
     // MARK: The pill's model (`HelloPill`, codebase-health-2 14)

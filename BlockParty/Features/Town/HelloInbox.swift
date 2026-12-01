@@ -184,9 +184,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .joined(let person): HelloDrop.joined(person)
         case .accepted(let person): HelloDrop.accepted(person)
         case .final(let final):
-            // Its game's page while the Town feed has it, else Town (hello-drop 10).
-            HelloDrop.Message(text: final.text, target: .eventID(final.eventId), logo: final.logo, tint: final.tint,
-                              confetti: final.confetti)
+            // Its game's page while the Town feed has it, else its school's, else Town (hello-drop 10, added-pill 03).
+            HelloDrop.Message(text: final.text, target: .eventID(final.eventId, page: final.teamPage), logo: final.logo,
+                              tint: final.tint, confetti: final.confetti)
         case .moment: nil
         case .added(let added):
             // Its Events still on the Town feed: the words count them and a tap opens them, more than one down on the

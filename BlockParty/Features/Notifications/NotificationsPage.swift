@@ -232,6 +232,20 @@ struct PostPage: View {
     }
 }
 
+extension HostOpener {
+    /// Where the bell's "added" row goes (BP app added-pill 04; Jesse, 2026-12-01): "ROCORI added 6 events." opens the
+    /// page of what you follow (`followed`), whose Events card lists them; "added an event: …", or with no page known,
+    /// its newest Event while the Town feed has it. nil: nowhere, and the row stays still.
+    func bellRow(_ added: HelloItem.Added, feed: [FeedCardItem], follows: [FollowRow]?) -> ((CGRect) -> Void)? {
+        if added.count > 1,
+           let page = followed(added.name, in: feed.filter { added.ids.contains($0.id) }, follows: follows) {
+            return page
+        }
+        guard let card = feed.first(where: { $0.id == added.eventId }) else { return nil }
+        return { _ in push(NoticeEventRoute(item: card)) }
+    }
+}
+
 /// "**Sam Rivera** joined Block Party. 2h" with Add friend beside it, as Instagram's Follow back;
 /// "**Johnnies** beat Gusties 33–23. 5h"; "**You** attended your first event! 1d" by the green
 /// tick (hello-drop 05); "**Kate Moore** accepted your friend request. 3d" (06). A person opens their
@@ -239,20 +253,26 @@ struct PostPage: View {
 private struct HelloItemRow: View {
     let item: HelloItem
     let now: Date
-    /// The Event an added row opens, while the Town feed has it; for your own Event, the card read for it.
+    /// An added row's newest Event, while the Town feed has it; for your own Event, the card read for it.
     var card: FeedCardItem?
+    /// What an added row opens (added-pill 04): the shell's host opener, as the Following list's rows.
+    @Environment(\.hostOpener) private var opener
+    @Environment(TownFeed.self) private var townFeed
+    /// The round picture's frame, where a Place's page flies out of.
+    @State private var face = FrameBox()
 
     var body: some View {
         let row = item.row(now: now)
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
+                .trackFrame(face)
             Text("\(Text(row.name).font(.sansSemibold(15))) \(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             // Instagram's post thumbnail at the right: the Event's own picture.
-            // Shown only while it opens its Event, so the thumbnail never sits on a dead row. A flyer whole, as
+            // Shown only while the Town feed has its Event, so the thumbnail never sits on a dead row. A flyer whole, as
             // Following's square on the Block Party tab (BP app event-photos 18). The row keeps the picture it was
             // made with, so it's whole only while that is still the card's flyer.
             if case .added(let added) = item.what, let photo = added.photo, let card {
@@ -298,9 +318,10 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
-        case .added:
-            if let card {
-                NavigationLink(value: NoticeEventRoute(item: card)) { padded(words).contentShape(Rectangle()) }
+        // "ROCORI added 6 events." opens ROCORI's page; one Event, or no page known, its Event (added-pill 04).
+        case .added(let added):
+            if let open = opener?.bellRow(added, feed: townFeed.cards, follows: HelloInbox.shared.follows) {
+                Button { open(face.rect) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)
