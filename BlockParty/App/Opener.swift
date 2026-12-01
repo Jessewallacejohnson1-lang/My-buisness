@@ -122,7 +122,7 @@ final class Opener {
         hostDoor = HostOpener(
             opens: { [unowned self] in opens(.host($0, picture: .zero)) },
             open: { [unowned self] in open(.host($0, picture: $1)) },
-            group: { id in search.groups.lazy.compactMap(\.townGroup).first { $0.id == id } },
+            group: { key in search.groups.lazy.compactMap(\.townGroup).first { $0.id == key || $0.name == key } },
             push: { [unowned self] in push($0) })
         newsDoor = NewsOpener { [unowned self] in open(.news($0)) }
         mapDoor = EventMapOpener(open: { [unowned self] in open(.map($0)) }, show: { [unowned self] ask in

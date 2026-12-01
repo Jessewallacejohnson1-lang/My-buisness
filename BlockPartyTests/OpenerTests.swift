@@ -231,6 +231,108 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(box.selected, [.town])
     }
 
+    // MARK: What you follow, by its name (added-pill 04)
+
+    /// A card of what you follow, with its host as the Town feed names it.
+    private func hosted(_ id: String, host: String, game: Game? = nil) -> FeedCardItem {
+        var made = card(id)
+        made.hostName = host
+        made.game = game
+        return made
+    }
+
+    private func game(_ json: String) -> Game {
+        try! JSONDecoder().decode(Game.self, from: Data(json.utf8))
+    }
+
+    /// Albany at home to ROCORI, read from Albany's calendar, so Albany hosts it. Only ROCORI has a page.
+    private var awayGame: Game {
+        game("""
+        {"sport": "Boys Basketball", "occasion": null,
+         "teams": [{"name": "Albany", "short": "Albany", "logo": "https://x/albany.png", "id": "u-albany"},
+                   {"name": "ROCORI", "short": "ROCORI", "logo": "https://x/rocori.png", "id": "u-rocori", "local": true}]}
+        """)
+    }
+
+    private var rocori: FollowRow {
+        row(.team, "u-rocori", "ROCORI", kind: "team", picture: "https://x/rocori-crest.png", pictureKind: "logo")
+    }
+
+    /// ROCORI's page, also when its Event is an away game read from Albany's calendar with Albany as its host: your own
+    /// follow of ROCORI opens as its Following row does; with the follows read failed, your side of the game. Never
+    /// Albany's.
+    func testWhatYouFollowOpensYourSchoolsPageForAnAwayGame() async throws {
+        let (opener, _, _, _, _) = await made()
+        let away = hosted("away", host: "Albany High School", game: awayGame)
+        try XCTUnwrap(opener.hostDoor.followed("ROCORI", in: [away], follows: [rocori]))(.zero)
+        XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
+        try XCTUnwrap(opener.hostDoor.followed("ROCORI", in: [away], follows: nil))(.zero)
+        let side = try XCTUnwrap(awayGame.teams.last)
+        XCTAssertEqual(side.id, "u-rocori")
+        XCTAssertEqual(opener.last, .push(side), "no follows: your side of the game, not Albany")
+    }
+
+    /// A starred activity isn't in the Following list: its game's own side opens its school's page.
+    func testAStarredActivityOpensItsSchoolsPage() async throws {
+        let (opener, _, _, _, _) = await made()
+        let volleyball = game("""
+        {"sport": "Volleyball", "occasion": null,
+         "teams": [{"name": "Sartell", "short": "Sartell", "logo": "https://x/sartell.png", "id": "u-sartell"},
+                   {"name": "Cathedral", "short": "Cathedral", "logo": "https://x/cathedral.png", "id": "u-cathedral",
+                    "local": true}]}
+        """)
+        let match = hosted("v1", host: "Sartell High School", game: volleyball)
+        try XCTUnwrap(opener.hostDoor.followed("Cathedral Volleyball (girls)", in: [match], follows: []))(.zero)
+        XCTAssertEqual(opener.last, .push(volleyball.teams[1]))
+    }
+
+    /// A followed Place, person and Town page open their pages as their Following rows do, a Place flying out of the
+    /// picture; a Group you're in, which the Following list doesn't hold, opens from its Event. A Place Search can't
+    /// open, or a Group's name on an Event the Group doesn't host, is no page.
+    func testWhatYouFollowOpensItsOwnPage() async throws {
+        let (opener, _, search, _, _) = await made()
+        let place = row(.place, "place-logo", "Bruno Press")
+        let person = row(.profile, sam.userId, "Sam")
+        let city = row(.page, "p-city", Town.cityPage)
+        let follows = [place, person, city, row(.place, "place-unknown", "Gone")]
+        try XCTUnwrap(opener.hostDoor.followed("Bruno Press", in: [], follows: follows))(CGRect(x: 16, y: 300, width: 44, height: 44))
+        let shop = try XCTUnwrap(search.items.first { $0.placeID == "place-logo" })
+        XCTAssertEqual(opener.last, .place(shop.id))
+        opener.business.close()
+        try XCTUnwrap(opener.hostDoor.followed("Sam", in: [], follows: follows))(.zero)
+        XCTAssertEqual(opener.last, .push(FollowedPersonRoute(row: person)))
+        try XCTUnwrap(opener.hostDoor.followed(Town.cityPage, in: [], follows: follows))(.zero)
+        XCTAssertEqual(opener.last, .push(TownPageKind.city))
+        search.show([sewing])
+        try XCTUnwrap(opener.hostDoor.followed(sewing.name, in: [hosted("knit", host: sewing.name)], follows: follows))(.zero)
+        XCTAssertEqual(opener.last, .push(sewing))
+        XCTAssertNil(opener.hostDoor.followed("Gone", in: [hosted("g1", host: "Gone")], follows: follows))
+        XCTAssertNil(opener.hostDoor.followed(sewing.name, in: [card("e1")], follows: follows))
+    }
+
+    /// The bell's "ROCORI added 2 events." opens ROCORI's page; with no page known, its newest Event while the Town
+    /// feed has it, else nothing. "added an event: …" opens its Event, though ROCORI's page is known.
+    func testTheBellsAddedRowOpensWhatItNames() async throws {
+        let (opener, _, _, _, _) = await made()
+        let away = hosted("away", host: "Albany High School", game: awayGame)
+        let concert = hosted("concert", host: "Paramount Center")
+        let feed = [concert, away]
+        func added(_ name: String, _ ids: [String]) -> HelloItem.Added {
+            HelloItem.Added(name: name, day: "2026-12-01", eventId: ids[0], title: "", eventDate: nil, startTime: nil,
+                            count: ids.count, picture: nil, pictureIsPhoto: false, photo: nil, eventIds: ids)
+        }
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), feed: feed, follows: [rocori]))(.zero)
+        XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
+        let unknown = [row(.place, "place-unknown", "Paramount Center")]
+        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), feed: feed,
+                                              follows: unknown))(.zero)
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)), "no page known: the newest Event")
+        XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), feed: feed, follows: unknown),
+                     "the newest has left the Town feed: nothing")
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), feed: feed, follows: [rocori]))(.zero)
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: away)), "one Event: that Event")
+    }
+
     // MARK: A code or a Group's link from the camera
 
     /// A neighbour's code waits for the app to be ready, then opens their page once, over the map.

@@ -265,7 +265,7 @@ struct HostOpener {
     let opens: (FollowRow) -> Bool
     /// Pushes its page, or flies a Place's business page out of `picture` (its frame on screen).
     let open: (_ host: FollowRow, _ picture: CGRect) -> Void
-    /// A Group from Search's read, by id.
+    /// A Group from Search's read, by id, or by its name as the Town feed names it (added-pill 04).
     let group: (String) -> TownGroup?
     /// Pushes onto the shell's stack: a Group, a game's school, or the Event's own page, where a
     /// card's host goes when it has no page of its own.
@@ -282,6 +282,21 @@ extension HostOpener {
     /// push shows nothing; its hosts' pages are there, so none opens from here.
     static func inSheet(push: @escaping (any Hashable) -> Void) -> HostOpener {
         HostOpener(opens: { _ in false }, open: { _, _ in }, group: { _ in nil }, push: push)
+    }
+
+    /// The page of what you follow, by the name the Town feed gives it (BP app added-pill 04; Jesse, 2026-12-01: "open
+    /// ROCORI's page"): your own follow of that name, opening as its Following row does; else your side's school in a
+    /// game among `cards` that has a page (a starred activity, which the Following list doesn't hold); else the Group,
+    /// when one of `cards` is its Event. Never another school's or Place's page: an away game read from the other
+    /// school's calendar has that school as its host. nil: none known. The bell's "added" row and the pill's tap on an
+    /// Event gone from the Town feed ask here; the answer takes the picture's frame, where a Place's page flies from.
+    func followed(_ name: String, in cards: [FeedCardItem], follows: [FollowRow]?) -> ((CGRect) -> Void)? {
+        if let row = follows?.first(where: { $0.name == name }), opens(row) { return { open(row, $0) } }
+        if let school = cards.lazy.compactMap({ $0.game?.sides(followed: name)?.mine }).first(where: { $0.hasPage }) {
+            return { _ in push(school) }
+        }
+        if cards.contains(where: { $0.hostName == name }), let club = group(name) { return { _ in push(club) } }
+        return nil
     }
 }
 
