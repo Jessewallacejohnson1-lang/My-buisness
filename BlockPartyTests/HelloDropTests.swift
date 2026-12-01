@@ -1154,6 +1154,7 @@ final class HelloDropTests: XCTestCase {
         /// While true, that read doesn't answer.
         var attendedHangs = false
         var finalsHang = false
+        var followsHang = false
         /// The pictures the pill asked the loaders for (added-pill 05), and those never in memory.
         var asked: Set<URL> = []
         var missing: Set<URL> = []
@@ -1202,6 +1203,7 @@ final class HelloDropTests: XCTestCase {
             },
             follows: {
                 fakes.followsReads += 1
+                while fakes.followsHang { await Task.yield() }
                 return fakes.follows
             },
             load: { fakes.asked.formUnion($0.photos.map(\.url) + $0.logos + $0.faces) },
@@ -1312,6 +1314,30 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(said.text, "ROCORI added an event")
         XCTAssertEqual(said.logo, URL(string: "https://x/rocori.png"))
         XCTAssertEqual(said.photo, false)
+    }
+
+    /// The bell's page reads what you follow on every visit through the pill's own read, on the session's account, not
+    /// once a session as the pill does; a read that lands after the account changed is dropped (added-pill review).
+    func testTheBellReadsWhatYouFollowThroughThePillAndAStaleReadIsDropped() async {
+        let rig = pillRig()
+        let rocori = FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
+                               picture: "https://x/rocori.png", pictureKind: "logo")
+        rig.fakes.follows = [rocori]
+        await rig.pill.readLater()
+        await rig.pill.readFollows(again: true)
+        XCTAssertEqual(rig.fakes.followsReads, 2, "the bell's visit reads again")
+
+        rig.fakes.followsHang = true
+        let late = Task { await rig.pill.readFollows(again: true) }
+        while rig.fakes.followsReads < 3 { await Task.yield() }
+        rig.inbox.forgetAccount()
+        rig.fakes.followsHang = false
+        await late.value
+        XCTAssertNil(rig.inbox.follows, "the last account's follows aren't this one's")
+
+        await rig.pill.readLater()
+        XCTAssertEqual(rig.fakes.followsReads, 4)
+        XCTAssertEqual(rig.inbox.follows, [rocori], "the new account reads its own")
     }
 
     /// The pill says an "added" item as the Town feed has its Events now (added-pill 02): all 6 there say 6 and open

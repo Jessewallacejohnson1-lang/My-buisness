@@ -46,6 +46,8 @@ struct PostRoute: Hashable {
 }
 
 struct NotificationsPage: View {
+    /// The session's hello pill, whose read of what you follow the "added" rows' pictures take.
+    let pill: HelloPill
     @Environment(Notices.self) private var notices
     /// For an Event from something you follow: its card, while the feed has it (hello-drop 07).
     @Environment(TownFeed.self) private var townFeed
@@ -142,11 +144,10 @@ struct NotificationsPage: View {
         }
         // Your own Events' cards, read again on every visit, so their rows open with today's hearts.
         .task { await inbox.freshen() }
-        // What you follow, read on every visit, so an "added" row shows its own follow's picture, as the pill does
-        // (added-pill 01). A failed read keeps the pictures the rows have.
-        .task {
-            if let follows = try? await CommunityAPI(auth: AuthStore.shared).myFollows() { inbox.know(follows: follows) }
-        }
+        // What you follow, read on every visit through the pill's own read (the session's client and account), so an
+        // "added" row shows its own follow's picture, as the pill does (added-pill 01). A failed read keeps the
+        // pictures the rows have.
+        .task { await pill.readFollows(again: true) }
         // One found while the page was up was shown on it too.
         .onDisappear { if looking { inbox.toldAll() } }
     }

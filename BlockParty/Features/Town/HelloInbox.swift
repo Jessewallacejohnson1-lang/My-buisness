@@ -374,6 +374,9 @@ final class HelloInbox {
     /// follow's. Read by the pill once a session and by the bell's page on each visit, never kept on the phone;
     /// nil before a read that worked.
     private(set) var follows: [FollowRow]?
+    /// How many times another account came (`forgetAccount`): a follows read that began under an earlier one is
+    /// dropped (added-pill review).
+    private(set) var accountChanges = 0
     /// When the pill dropped, oldest first: the last day's.
     private var pills: [Date]
     private let keep: UserDefaults
@@ -477,6 +480,7 @@ final class HelloInbox {
             }
         }
         follows = nil
+        accountChanges += 1
         keep.removeObject(forKey: Self.seenKey)
         save()
     }

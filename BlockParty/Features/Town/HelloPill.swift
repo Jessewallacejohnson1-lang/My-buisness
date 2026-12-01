@@ -270,13 +270,16 @@ final class HelloPill {
         moments.attended(count)
     }
 
-    /// What you follow, once a session (a new account reads again): an "added" item kept, or found after, takes its
-    /// own follow's picture. A failed read leaves the pictures as found and tries again on the next open.
-    private func readFollows() async {
-        guard inbox.follows == nil, !askingFollows else { return }
+    /// What you follow, through the session's one client and account (`Reads.follows`): once a session for the pill
+    /// (a new account reads again), and on every visit to the bell's page (`again`). An "added" item kept, or found
+    /// after, takes its own follow's picture. A failed read leaves the pictures as found and tries again on the next
+    /// open; one that lands after the account changed is dropped (added-pill review).
+    func readFollows(again: Bool = false) async {
+        guard again || inbox.follows == nil, !askingFollows else { return }
         askingFollows = true
         defer { askingFollows = false }
-        guard let read = await reads.follows() else { return }
+        let account = inbox.accountChanges
+        guard let read = await reads.follows(), inbox.accountChanges == account else { return }
         inbox.know(follows: read)
         askPictures()
     }
