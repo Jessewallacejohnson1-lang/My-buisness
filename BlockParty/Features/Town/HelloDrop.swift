@@ -217,12 +217,9 @@ enum HelloDrop {
         var counts: [(message: Message, events: Set<String>)] = []
         func count(_ events: [DailyEvent], _ words: (Int) -> String) {
             let ids = Set(events.map(\.item.id))
-            guard !ids.isEmpty, !counts.contains(where: { $0.events == ids }) else { return }
-            // Each Event once, soonest first: one opens straight to it, more open the pill down (hello-drop 10).
-            var seen = Set<String>()
-            let listed = events.sorted { $0.starts < $1.starts }.filter { seen.insert($0.item.id).inserted }
-            let target: Target = listed.count == 1 ? .event(listed[0].item) : .events(listed.map { Listed($0, now: now) })
-            counts.append((Message(text: words(ids.count), target: target), ids))
+            guard !counts.contains(where: { $0.events == ids }),
+                  let (number, target) = opens(events, now: now) else { return }
+            counts.append((Message(text: words(number), target: target), ids))
         }
         if let lastSeen {
             let overnight = Town.day(lastSeen) == Town.day(calendar.date(byAdding: .day, value: -1, to: now) ?? now)
@@ -245,6 +242,16 @@ enum HelloDrop {
         }
         count(upcoming.filter { week.contains(Town.day($0.starts)) }) { "\($0) event\($0 == 1 ? "" : "s") this week" }
         return counts.map(\.message).first { $0.text != yesterday }
+    }
+
+    /// What a tap on a line about these Events opens, and how many: each Event once, soonest first; one opens straight
+    /// to it, more open the pill down into them (hello-drop 10). nil for none.
+    static func opens(_ events: [DailyEvent], now: Date) -> (count: Int, target: Target)? {
+        var seen = Set<String>()
+        let listed = events.sorted { $0.starts < $1.starts }.filter { seen.insert($0.item.id).inserted }
+        guard let first = listed.first else { return nil }
+        let target: Target = listed.count == 1 ? .event(first.item) : .events(listed.map { Listed($0, now: now) })
+        return (listed.count, target)
     }
 
     /// A team you follow plays today and hasn't finished: the hello says "Happy game day" (hello-drop 09).

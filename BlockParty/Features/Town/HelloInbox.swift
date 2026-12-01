@@ -51,7 +51,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         }
     }
 
-    /// "Clemens Library added an event": the newest of the day's, and how many.
+    /// "Clemens Library added an event": the newest of the day's, how many, and every one's id.
     struct Added: Codable, Hashable {
         /// What you follow it's of, as the Town feed names it: in bold on the bell.
         let name: String
@@ -68,6 +68,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         let pictureIsPhoto: Bool
         /// The Event's own picture, the bell row's thumbnail.
         let photo: URL?
+        /// Every new Event's id, the newest found first (added-pill 02). nil in one saved before: optional, so the
+        /// pill's memory, read as one array, still loads.
+        var eventIds: [String]?
     }
 
     /// A final as the pill says it.
@@ -174,8 +177,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         }
     }
 
-    /// The pill's line; nil for a first or milestone, which the pill draws with its tick.
-    var message: HelloDrop.Message? {
+    /// The pill's line; nil for a first or milestone, which the pill draws with its tick, and for an "added" one with
+    /// none of its Events in `town`, the Town feed's Events as the screen shows them (added-pill 02).
+    func message(town: [DailyEvent] = [], now: Date = Date()) -> HelloDrop.Message? {
         switch what {
         case .joined(let person): HelloDrop.joined(person)
         case .accepted(let person): HelloDrop.accepted(person)
@@ -185,10 +189,14 @@ struct HelloItem: Codable, Hashable, Identifiable {
                               confetti: final.confetti)
         case .moment: nil
         case .added(let added):
-            // One saved with no picture said photo by its old default: the letter's white disc all the same.
-            HelloDrop.Message(text: "\(added.name) added \(added.count == 1 ? "an event" : "\(added.count) events")",
-                              target: .eventID(added.eventId), logo: added.picture,
-                              photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
+            // Its Events still on the Town feed: the words count them and a tap opens them, more than one down on the
+            // pill (added-pill 02); none left says nothing. One saved with no picture said photo by its old default:
+            // the letter's white disc all the same.
+            HelloDrop.opens(town.filter { added.ids.contains($0.item.id) }, now: now).map { count, target in
+                HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
+                                  target: target, logo: added.picture,
+                                  photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
+            }
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : NewEventCopy.waiting,
                               target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
@@ -228,6 +236,9 @@ extension HelloItem.Added {
     /// The white disc's letter when there's no picture: the name's first, as the bell's disc draws it.
     var letter: String { String(name.prefix(1)) }
 
+    /// Its Events' ids: every one found that day, else the one an item saved before kept.
+    var ids: [String] { eventIds ?? [eventId] }
+
     /// New cards on the Town feed: each of something you follow, grouped by what it's of, the
     /// newest found first within. `follows`: what you follow, as the Following list read it; nil before a read.
     static func found(_ cards: [FeedCardItem], now: Date, follows: [FollowRow]? = nil) -> [HelloItem.Added] {
@@ -242,7 +253,7 @@ extension HelloItem.Added {
                                    eventDate: newest.eventDate, startTime: newest.startTime, count: group.count,
                                    picture: picture?.url, pictureIsPhoto: picture?.photo ?? false,
                                    // Not the same picture on both sides of the bell's row.
-                                   photo: own == picture?.url ? nil : own)
+                                   photo: own == picture?.url ? nil : own, eventIds: group.map(\.id))
         }
     }
 
@@ -250,7 +261,7 @@ extension HelloItem.Added {
     func picturing(_ picture: (url: URL, photo: Bool)) -> HelloItem.Added {
         HelloItem.Added(name: name, day: day, eventId: eventId, title: title, eventDate: eventDate, startTime: startTime,
                         count: count, picture: picture.url, pictureIsPhoto: picture.photo,
-                        photo: photo == picture.url ? nil : photo)
+                        photo: photo == picture.url ? nil : photo, eventIds: eventIds)
     }
 
     /// Whose picture, for what you follow (BP app added-pill 01; Jesse, 2026-12-01: "ROCORI's own logo every
@@ -460,12 +471,17 @@ final class HelloInbox {
         for added in HelloItem.Added.found(cards.filter { !seen.contains($0.id) }, now: now, follows: follows) {
             let id = HelloItem(what: .added(added), at: now).id
             if let index = items.firstIndex(where: { $0.id == id }) {
-                // More the same day, not yet said: one item, the newest and the count added up.
+                // More the same day, not yet said: one item, the newest, every Event's id, and the picture picked
+                // again over them all (added-pill 02); with none known now, the earlier one's.
                 // ponytail: once said, the rest of that day's are left for the feed to show.
                 guard !items[index].told, case .added(let earlier) = items[index].what else { continue }
                 var both = added
-                both.count += earlier.count
-                items[index] = HelloItem(what: .added(both), at: now)
+                both.eventIds = added.ids + earlier.ids.filter { !added.ids.contains($0) }
+                both.count = both.ids.count
+                let picture = HelloItem.Added.picture(of: added.name, in: cards.filter { both.ids.contains($0.id) },
+                                                      follows: follows)
+                    ?? earlier.picture.map { (url: $0, photo: earlier.pictureIsPhoto) }
+                items[index] = HelloItem(what: .added(picture.map { both.picturing($0) } ?? both), at: now)
                 save()
             } else {
                 add(.added(added), at: now)

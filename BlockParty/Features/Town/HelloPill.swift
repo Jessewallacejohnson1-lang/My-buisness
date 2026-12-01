@@ -142,20 +142,21 @@ final class HelloPill {
             waited += 1
         }
         guard !Task.isCancelled else { return nil }
-        let waiting = inbox.next
+        let day = reads.day()
+        let waiting = next(town: day.town)
+        let waitingLine = waiting?.message(town: day.town, now: clock())
         if let waiting, !waiting.waitsForYourDay {
-            phone.set(waiting.message?.text ?? "", forKey: Self.lastLineKey)
+            phone.set(waitingLine?.text ?? "", forKey: Self.lastLineKey)
             return say(waiting)
         }
-        let day = reads.day()
         guard let line = HelloDrop.message(now: clock(), lastSeen: seen, going: day.going, groups: day.groups,
-                                           town: day.town, news: day.news, waiting: waiting?.message,
+                                           town: day.town, news: day.news, waiting: waitingLine,
                                            yesterday: phone.string(forKey: Self.lastLineKey) ?? "") else {
             phone.set("", forKey: Self.lastLineKey)
             return nil
         }
         phone.set(line.text, forKey: Self.lastLineKey)
-        if let waiting, line == waiting.message { return say(waiting) }
+        if let waiting, line == waitingLine { return say(waiting) }
         return .line(line)
     }
 
@@ -163,7 +164,7 @@ final class HelloPill {
     /// straight to it while today's 3 aren't used and the last was an hour ago. A first you made
     /// with a tap doesn't wait.
     func drop() -> Say? {
-        guard let item = inbox.next else { return nil }
+        guard let item = next(town: reads.day().town) else { return nil }
         let now = clock()
         guard item.yours || inbox.mayDrop(now: now) else { return nil }
         if !item.yours { inbox.dropped(now: now) }
@@ -177,7 +178,18 @@ final class HelloPill {
         // Your own Event: its card is read while the pill is up, so a tap opens it whole (inside-cards 29).
         if case .posted = item.what { Task { await inbox.freshen() } }
         if case .moment(let moment) = item.what { return .moment(moment) }
-        return item.message.map(Say.line)
+        return item.message(town: reads.day().town, now: clock()).map(Say.line)
+    }
+
+    /// The next item it can say. An "added" one none of whose Events is still on the Town feed is told unsaid
+    /// (added-pill 02), so the one after comes; while the feed isn't in yet (none of it), it waits.
+    private func next(town: [DailyEvent]) -> HelloItem? {
+        while let item = inbox.next {
+            guard case .added = item.what, item.message(town: town, now: clock()) == nil else { return item }
+            guard !town.isEmpty else { return nil }
+            inbox.tell(item.id)
+        }
+        return nil
     }
 
     /// A later open's reads, one after the other; what they find drops when it may.
