@@ -157,7 +157,7 @@ enum HelloDrop {
         let calendar = Town.gregorian
         let today = Town.day(now)
         let tomorrow = Town.day(calendar.date(byAdding: .day, value: 1, to: now) ?? now)
-        let mine = going.filter { !$0.item.cancelled && $0.ends > now }
+        let mine = going.filter { !$0.isOver(now) }
         func when(_ starts: Date) -> String { calendar.component(.hour, from: starts) >= 17 ? "tonight" : "today" }
 
         if let event = mine.filter({ Town.day($0.starts) == today }).min(by: { $0.starts < $1.starts }) {
@@ -173,7 +173,7 @@ enum HelloDrop {
             let text = starts.map { "\(group.name) meets \(when($0)) at \(clock($0))" } ?? "\(group.name) meets today"
             return Message(text: text, target: .group(group))
         }
-        let todays = town.filter { Town.day($0.starts) == today && $0.ends > now && !$0.item.cancelled }
+        let todays = town.filter { Town.day($0.starts) == today && !$0.isOver(now) }
         if let event = todays.filter({ !$0.item.friendsGoing.isEmpty }).min(by: { $0.starts < $1.starts }) {
             let friends = event.item.friendsGoing
             let others = friends.count - 1
@@ -233,7 +233,7 @@ enum HelloDrop {
         let weekend = Set(days.prefix { calendar.component(.weekday, from: $0) != 2 }
             .filter { [6, 7, 1].contains(calendar.component(.weekday, from: $0)) }.map(Town.day))
         let week = Set(days.map(Town.day))
-        let upcoming = town.filter { $0.ends > now && !$0.item.cancelled }
+        let upcoming = town.filter { !$0.isOver(now) }
         if [5, 6, 7, 1].contains(weekday) {
             count(upcoming.filter { weekend.contains(Town.day($0.starts)) }) { "\($0) event\($0 == 1 ? "" : "s") this weekend" }
         }
@@ -243,7 +243,7 @@ enum HelloDrop {
 
     /// A team you follow plays today and hasn't finished: the hello says "Happy game day" (hello-drop 09).
     static func gameDay(now: Date, town: [DailyEvent]) -> Bool {
-        town.contains { sides($0) != nil && !$0.item.cancelled && Town.day($0.starts) == Town.day(now) && $0.ends > now }
+        town.contains { sides($0) != nil && Town.day($0.starts) == Town.day(now) && !$0.isOver(now) }
     }
 
     /// A game of a team you follow: your side and theirs; nil for any other card.

@@ -177,15 +177,7 @@ final class TownPageModel {
 
     /// `board-next-meeting`: "Next meeting Tue, Oct 28 · 6 PM"; nil with none set.
     static func nextMeeting(_ next: TownPageInfo.Board.Next?) -> String? {
-        next.map { "Next meeting " + when(date: $0.date, time: $0.time) }
-    }
-
-    /// "Tue, Oct 28 · 6 PM": the day, and its time when it has one.
-    static func when(date: String, time: String?) -> String {
-        var parts: [String] = []
-        if let day = Town.midnight(date) { parts.append(Town.format(day, "EEEMMMd")) }
-        if let minutes = EventWhen.minutes(time) { parts.append(Town.clock(minutes: minutes)) }
-        return parts.joined(separator: " · ")
+        next.map { "Next meeting " + EventWhen.dated(date: $0.date, time: $0.time) }
     }
 
     /// A board's tile: "City Council" is "CC", "Economic Development Authority" "EDA".

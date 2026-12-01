@@ -3,7 +3,8 @@
 //  BlockPartyTests — one "on now" and one "over" for an Event on every screen (BP app codebase-health-3 09, from
 //  deep-modules 12). A finished game, a called-off Event inside its hours, an exhibit whose live talk is on, an
 //  all-day Event with a time and a sale that began yesterday, through every small list, Search, the map, a Profile,
-//  Chat and the hello. Written first to the app as it was; each line Jesse said yes to flipping says so.
+//  Chat and the hello. Written first to the app as it was (7e0f3ffc); each line that flipped says which of Jesse's
+//  yeses it is (2026-12-01): 1 a finished game is over, 2 a live part is Now, 3 a sale says "Until".
 //
 
 import XCTest
@@ -78,20 +79,21 @@ final class EventNowRuleTests: XCTestCase {
     // MARK: The small lists: the Block Party tab, the Event calendar, a place page, the Agenda
 
     func testTheSmallListsTime() {
-        XCTAssertEqual(plain(event(finishedGame).startTime(now: now)), "Now", "today: a finished game is Now")
-        XCTAssertEqual(plain(event(calledOff).startTime(now: now)), "Now", "today: a called-off Event is Now")
-        XCTAssertEqual(plain(event(exhibitWithTalk).startTime(now: now)), "10 AM", "today: the talk on isn't Now")
-        XCTAssertEqual(plain(event(allDayWithTime).startTime(now: now)), "Now", "today: an all-day Event is timed")
-        XCTAssertEqual(event(card("Music")).startSpoken(now: now), "Now", "today: VoiceOver says Now")
+        XCTAssertEqual(plain(event(finishedGame).startTime(now: now)), "7 PM", "flip 1: a finished game isn't Now")
+        XCTAssertEqual(plain(event(calledOff).startTime(now: now)), "7 PM", "flip: a called-off Event isn't Now")
+        XCTAssertEqual(plain(event(exhibitWithTalk).startTime(now: now)), "Now", "flip 2: the talk on is Now")
+        XCTAssertEqual(plain(event(allDayWithTime).startTime(now: now)), "7 PM", "flip: all day, as its Town card")
+        XCTAssertEqual(event(card("Music")).startSpoken(now: now), "Happening now", "flip: VoiceOver as the Town card")
     }
 
     func testTheAgenda() {
-        XCTAssertEqual(AgendaCards.when(event(finishedGame), now: now, withDay: false, pill: nil).text, "Now")
+        XCTAssertEqual(plain(AgendaCards.when(event(finishedGame), now: now, withDay: false, pill: nil).text), "7 PM",
+                       "flip 1")
     }
 
     func testAProfilesGoingRows() {
-        XCTAssertEqual(plain(ProfileFace.goingLine(event(finishedGame), now: now)), "Sun, Nov 15 · Now")
-        XCTAssertEqual(ProfileFace.nextPlans([event(finishedGame)], now: now).count, 1, "today: a finished game is next")
+        XCTAssertEqual(plain(ProfileFace.goingLine(event(finishedGame), now: now)), "Sun, Nov 15 · 7 PM", "flip 1")
+        XCTAssertEqual(ProfileFace.nextPlans([event(finishedGame)], now: now).count, 0, "flip 1: a finished game is over")
     }
 
     // MARK: What's still to come
@@ -99,28 +101,27 @@ final class EventNowRuleTests: XCTestCase {
     func testTheBlockPartyTabsLists() {
         let day = "2026-11-15"
         XCTAssertEqual(DailyEvent.suggestions(from: [finishedGame], day: day, interests: [], now: now, without: [],
-                                              left: { _ in true }).count, 1, "today: For you keeps a finished game")
+                                              left: { _ in true }).count, 0, "flip 1: For you leaves a finished game")
         let following = DailyFollowing.today(from: [finishedGame], day: day, now: now)
-        XCTAssertEqual(DailyFollowing.showing(following, now: now, limit: 5).count, 1, "today: Following keeps it")
+        XCTAssertEqual(DailyFollowing.showing(following, now: now, limit: 5).count, 0, "flip 1: Following leaves it")
     }
 
     func testLikedAndChat() {
         XCTAssertEqual(YouCalendar.liked(read: [event(finishedGame)], tapped: [], isLiked: { _ in true },
-                                         now: now).count, 1, "today: Liked keeps a finished game")
-        XCTAssertEqual(ChatLook.eventsToSend(going: [event(finishedGame)], liked: [], town: [], now: now).count, 1,
-                       "today: Chat's + offers it")
+                                         now: now).count, 0, "flip 1: Liked leaves it")
+        XCTAssertEqual(ChatLook.eventsToSend(going: [event(finishedGame)], liked: [], town: [], now: now).count, 0,
+                       "flip 1: Chat's + doesn't offer it")
     }
 
     func testTheHello() {
-        XCTAssertTrue(HelloDrop.gameDay(now: now, town: [event(finishedGame)]), "today: Happy game day after the final")
+        XCTAssertFalse(HelloDrop.gameDay(now: now, town: [event(finishedGame)]), "flip 1: no Happy game day after the final")
     }
 
     // MARK: Search
 
     func testSearch() {
-        XCTAssertEqual(SearchModel.events(from: [finishedGame], now: now).first?.sub, "Now",
-                       "today: Search's Events list a finished game as Now")
-        XCTAssertEqual(SearchModel.when(sale, now: now), "Now", "today: a sale that began yesterday is Now")
+        XCTAssertTrue(SearchModel.events(from: [finishedGame], now: now).isEmpty, "flip 1: Search's Events leave it")
+        XCTAssertEqual(SearchModel.when(sale, now: now), "Until Sat", "flip 3: a sale that began yesterday, as the map")
         XCTAssertEqual(SearchModel.when(exhibitWithTalk, now: now), "Now", "the talk on, as its Town card")
     }
 
@@ -129,7 +130,7 @@ final class EventNowRuleTests: XCTestCase {
     func testTheMapBubble() {
         XCTAssertEqual(TodayBubbleRules.phase(finishedGame, now: now), .ended)
         XCTAssertEqual(TodayBubbleRules.phase(calledOff, now: now), .ended)
-        XCTAssertEqual(TodayBubbleRules.phase(exhibitWithTalk, now: now), .untimed, "today: the talk on isn't live")
+        XCTAssertEqual(TodayBubbleRules.phase(exhibitWithTalk, now: now), .live, "flip 2: the talk on is live, as its card")
     }
 
     // MARK: The Town card, the one rule's source, unchanged
@@ -140,5 +141,14 @@ final class EventNowRuleTests: XCTestCase {
         XCTAssertTrue(exhibitWithTalk.isNow(at: now))
         XCTAssertFalse(allDayWithTime.isNow(at: now))
         XCTAssertFalse(sale.isNow(at: now))
+    }
+
+    /// One with no date (a sample) is never over; Event of the day's list keeps its own leave time.
+    func testOverEdges() {
+        XCTAssertFalse(card("No date", date: "").isOver(at: now))
+        var pick = event(finishedGame)
+        pick.item.game = nil
+        pick.ends = at(23)
+        XCTAssertEqual(DailyEvent.showing([pick], now: at(22), limit: 3).count, 1, "on the feed until it leaves")
     }
 }
