@@ -129,7 +129,8 @@ def by_source(row, f):
     judge = row.get("judge_was") or {}
     kept = lambda k: k in judge and same(f.get(k), judge[k])  # the source still says what the judge replaced
     run = str(row.get("source_uid") or "").startswith("run:")
-    out = {"source_url": f["source_url"], "sport": f.get("sport"), "team_ids": f.get("team_ids"), "occasion": f.get("occasion"),
+    # A game's own name: the source's when it gives one, else the listed one (the Importance helpers name a Big game, game-card 39).
+    out = {"source_url": f["source_url"], "sport": f.get("sport"), "team_ids": f.get("team_ids"), "occasion": f.get("occasion") or row.get("occasion"),
            "status": f["status"]}
     title, old_title = f["title"], row.get("title") or ""
     out["title"] = old_title if (len(title) > TITLE_MAX >= len(old_title)) or kept("title") else title
