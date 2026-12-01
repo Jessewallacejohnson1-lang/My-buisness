@@ -10,10 +10,9 @@
 //  references/friends-tab-ideas/refs). The sheet's sizes are the draft Jesse approved on
 //  2026-10-21; mock Jesse said yes to on 2026-10-29: https://claude.ai/artifact/FQ4mw4QbZvGYq8SzTshGvE
 //
-//  The code holds the app link (`blockparty://neighbor/<id>`) until Apple's paid developer account
-//  turns on app links for blockpartymn.com; then `link(for:)` switches to the website's
-//  `/n/<id>`, which `userID(from:)` already reads, so codes made before still work (BP app
-//  backlog 10).
+//  The code holds the website's `/n/<id>`, which opens the app for people who have it (Associated
+//  Domains, BP app backlog 10) and the website for people who don't. `userID(from:)` still reads
+//  the app link (`blockparty://neighbor/<id>`) of codes made before 2026-11-30.
 //
 
 import AVFoundation
@@ -53,7 +52,7 @@ extension FriendsMetric {
 nonisolated enum YourCode {
     static let scheme = "blockparty"
     static let host = "neighbor"
-    /// The website's form, once app links are on (BP app backlog 10).
+    /// The website's form, which the code holds.
     static let webHost = "blockpartymn.com"
     static let webHosts: Set<String> = [webHost, "www.\(webHost)"]
     static let webPath = "n"
@@ -61,9 +60,9 @@ nonisolated enum YourCode {
     /// Your link, the code's words.
     static func link(for userID: String) -> URL {
         var parts = URLComponents()
-        parts.scheme = scheme
-        parts.host = host
-        parts.path = "/" + userID.lowercased()
+        parts.scheme = "https"
+        parts.host = webHost
+        parts.path = "/\(webPath)/\(userID.lowercased())"
         return parts.url!
     }
 
