@@ -128,8 +128,9 @@ struct SJMapView: View {
             }
             // Today's games stay on the map though they left the Town feed (BP app game-card 38); one you hid or whose
             // host you muted stays off it, as on Town.
-            model.games = { [searchModel, townFeed] in
-                (searchModel.calendar ?? []).map(\.item).filter { $0.game != nil && !townFeed.hides.isHidden($0) }
+            model.games = { [searchModel, townFeed] day in
+                (Town.midnight(day).flatMap { searchModel.calendarDays?[$0] } ?? []).map(\.item)
+                    .filter { $0.game != nil && !townFeed.hides.isHidden($0) }
             }
             model.start(auth: auth, feed: townFeed, live: liveGames)
             Haptics.prepare()
@@ -143,6 +144,8 @@ struct SJMapView: View {
             }
         }
         .onChange(of: townFeed.cards) { _, cards in model.show(cards) }
+        // Search's calendar read can land after the map opens: its games come on then.
+        .onChange(of: searchModel.calendar?.count) { model.show(townFeed.cards) }
     }
 
     // MARK: Map

@@ -373,7 +373,8 @@ as $$
       -- doesn't keep one ("town feed is more new things"). Middle school's and a Knowledge Bowl keep their own rule
       -- (private.events_shown_to); Later Events (p_later) and the Block Party tab's Event of the day (p_only) keep
       -- every game, as before ("they stay").
-      and (case when e.team_ids is not null and p_only is null and not p_later
+      -- A game is what draws the game card: two teams and a sport (private.event_game).
+      and (case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
                      and not (coalesce('middle_school' = any(e.interests), false)
                               or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                 then coalesce(e.importance, 0) >= 4

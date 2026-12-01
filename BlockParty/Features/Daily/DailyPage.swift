@@ -217,11 +217,9 @@ struct DailyPage: View {
         func lists(_ topic: String?) -> DailyLists {
             DailyLists.make(day: day, week: days, now: now, picks: isToday ? events : dayPicks.picks[day.id] ?? [],
                             cards: cards, posts: posts, news: news, feed: feed,
-                            // The day's games, for a Sports pick (BP app game-card 38); one you hid or whose host you
-                            // muted stays out, as on Town.
-                            games: (calendar?[day.start] ?? []).filter {
-                                $0.item.game != nil && !townFeed.hides.isHidden($0.item)
-                            },
+                            // The day's Events, for a Sports pick's games (BP app game-card 38); one you hid or whose
+                            // host you muted stays out, as on Town.
+                            games: (calendar?[day.start] ?? []).filter { !townFeed.hides.isHidden($0.item) },
                             interests: interests, topic: topic,
                             isGoing: { actions.going($0).isGoing }, isHearted: { actions.heart($0).isHearted })
         }
