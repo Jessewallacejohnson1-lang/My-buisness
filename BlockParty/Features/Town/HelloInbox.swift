@@ -288,10 +288,11 @@ extension HelloItem.Added {
         return (url, row.pictureKind == "photo")
     }
 
-    /// The host is what you follow: by its name, or the longer one a school's own calendar gives ("ROCORI High
-    /// School" for ROCORI), as a Group's Events carry its name.
-    private static func hosts(_ card: FeedCardItem, _ name: String) -> Bool {
-        card.hostName == name || card.hostName.hasPrefix(name + " ")
+    /// The host is what you follow: by its exact name, as a Group's Events carry it. The one rule the picture and the
+    /// page (`HostOpener.followed`) both ask (added-pill review): a school's own calendar names it "ROCORI High
+    /// School", which isn't ROCORI, so a school's own Events take its picture from your follow (step 1).
+    static func hosts(_ card: FeedCardItem, _ name: String) -> Bool {
+        card.hostName == name
     }
 
     /// Who puts it on, as a pill's picture: its host's, else its place's, else its own photo. Whose picture for

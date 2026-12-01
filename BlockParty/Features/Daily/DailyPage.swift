@@ -106,10 +106,11 @@ struct DailyLists {
     /// `day`'s sections, `week` being today and the six days after it. Each leaves out what one
     /// above it shows (SPEC.md); a topic keeps only its own. `picks` are the day's Event of the day
     /// picks, `cards` the Town feed's, `posts` its neighbours' posts, `news` the followed places' News,
-    /// `feed` the Town feed's whole list in its order, for For you.
+    /// `feed` the Town feed's whole list in its order, for For you, `follows` what you follow as the hello pill read
+    /// it, for Following's pictures (nil before that read).
     static func make(day: DailyWeekDay, week: [DailyWeekDay], now: Date, picks: [DailyEvent],
                      cards: [FeedCardItem], posts: [TownPost] = [], news: [TownNews] = [],
-                     feed: [TownFeedEntry] = [], interests: [String], topic: String?,
+                     feed: [TownFeedEntry] = [], follows: [FollowRow]? = nil, interests: [String], topic: String?,
                      isGoing: (FeedCardItem) -> Bool, isHearted: (FeedCardItem) -> Bool) -> DailyLists {
         let isToday = day == week.first
         // Another day's sections read from its midnight, so all of that day is still to come.
@@ -121,7 +122,7 @@ struct DailyLists {
         // What you follow is Following's: what that section shows, no section above takes
         // (school-activities 03).
         let following = DailyFollowing.showing(
-            DailyFollowing.today(from: cards, day: day.id, now: clock)
+            DailyFollowing.today(from: cards, day: day.id, now: clock, follows: follows)
                 .filter { row in topic.map { DailyTopic.matches(row, $0) } ?? true },
             now: clock, without: events, limit: 10)
         // The cards under the rows: today's page under Best of only; a topic, or another day in the week,
@@ -202,7 +203,8 @@ struct DailyPage: View {
         let interests = Interests.get()
         func lists(_ topic: String?) -> DailyLists {
             DailyLists.make(day: day, week: days, now: now, picks: isToday ? events : dayPicks.picks[day.id] ?? [],
-                            cards: cards, posts: posts, news: news, feed: feed, interests: interests, topic: topic,
+                            cards: cards, posts: posts, news: news, feed: feed, follows: HelloInbox.shared.follows,
+                            interests: interests, topic: topic,
                             isGoing: { actions.going($0).isGoing }, isHearted: { actions.heart($0).isHearted })
         }
         let all = lists(nil)

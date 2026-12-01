@@ -295,7 +295,7 @@ extension HostOpener {
         if let school = cards.lazy.compactMap({ $0.game?.sides(followed: name)?.mine }).first(where: { $0.hasPage }) {
             return { _ in push(school) }
         }
-        if cards.contains(where: { $0.hostName == name }), let club = group(name) { return { _ in push(club) } }
+        if cards.contains(where: { HelloItem.Added.hosts($0, name) }), let club = group(name) { return { _ in push(club) } }
         return nil
     }
 }
