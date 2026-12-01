@@ -19,6 +19,11 @@ struct FollowingRoute: Hashable {}
 /// Settings' Liked on the shell's stack (inside-cards 16), so a card's Event page pushes on top of it.
 struct LikedRoute: Hashable {}
 
+/// The Event calendar on its own page, open on `day` (five-tabs 13).
+struct CalendarRoute: Hashable {
+    let day: Date
+}
+
 @MainActor @Observable
 final class Opener {
     /// What a neighbour tapped.
@@ -36,6 +41,8 @@ final class Opener {
         case friends(FriendsRoute)
         case following
         case notifications
+        /// The Event calendar, open on a day: the Block Party tab's week's button (five-tabs 13).
+        case calendar(Date)
         /// Its News page when its post's words are read (town-feed 65), else its post.
         case news(TownNews)
         /// A Place's business page over the whole app (place-pages 05).
@@ -154,6 +161,7 @@ final class Opener {
         case .friends(let route): push(route)
         case .following: push(FollowingRoute())
         case .notifications: push(NotificationsRoute())
+        case .calendar(let day): push(CalendarRoute(day: day))
         case .place(let item, let source):
             business.open(item, from: source)
             last = .place(item.id)

@@ -182,9 +182,13 @@ struct DailyPage: View {
     var news: [TownNews] = []
     /// The Town feed's whole list in its order, for For you (daily-tab 25).
     var feed: [TownFeedEntry] = []
-    /// The Event calendar's Events (Search's read), for a Sports pick's games (BP app game-card 38).
-    var games: [DailyEvent] = []
+    /// The Event calendar's Events by day (`SearchModel.calendarDays`), the week's photo circles; nil until read.
+    var calendar: [Date: [DailyEvent]]? = nil
+    /// The week's calendar button: the Event calendar on its own page, on the day the week shows (five-tabs 13).
+    var openCalendar: (Date) -> Void = { _ in }
     @Environment(RealLifeActions.self) private var actions
+    /// Its hides and mutes, for the calendar's games (BP app game-card 38).
+    @Environment(TownFeed.self) private var townFeed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far the page has scrolled, held only up to `edgeFade`.
     @State private var scrolled: CGFloat = 0
@@ -212,8 +216,13 @@ struct DailyPage: View {
         let interests = Interests.get()
         func lists(_ topic: String?) -> DailyLists {
             DailyLists.make(day: day, week: days, now: now, picks: isToday ? events : dayPicks.picks[day.id] ?? [],
-                            cards: cards, posts: posts, news: news, feed: feed, games: games, interests: interests,
-                            topic: topic,
+                            cards: cards, posts: posts, news: news, feed: feed,
+                            // The day's games, for a Sports pick (BP app game-card 38); one you hid or whose host you
+                            // muted stays out, as on Town.
+                            games: (calendar?[day.start] ?? []).filter {
+                                $0.item.game != nil && !townFeed.hides.isHidden($0.item)
+                            },
+                            interests: interests, topic: topic,
                             isGoing: { actions.going($0).isGoing }, isHearted: { actions.heart($0).isHearted })
         }
         let all = lists(nil)
@@ -232,10 +241,13 @@ struct DailyPage: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     DailyMasthead()
-                    DailyWeekRow(days: days, shown: shown, friends: friends) { tapped in
+                    DailyWeekRow(days: days, shown: shown, friends: friends,
+                                 events: DailyWeek.photoFirst(days, in: calendar)) { tapped in
                         withAnimation(reduceMotion ? nil : Motion.select) {
                             picked = tapped == days[0] ? nil : tapped.id
                         }
+                    } openCalendar: {
+                        openCalendar(day.start)
                     }
                     .padding(.top, DailyTopMetric.toWeek)
                     // The system's selection tick on a tap, and only then (not at midnight).

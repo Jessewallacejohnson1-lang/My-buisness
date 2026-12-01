@@ -156,7 +156,7 @@ set search_path = public
 as $$
   with weights as (
     -- The recipe's weights (town-feed 36, 41). Changing one is a migration.
-    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"mustKnowHours":24}'::jsonb as w
+    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24}'::jsonb as w
   ),
   town as (
     select 'America/Chicago'::text as zone,
@@ -518,6 +518,8 @@ as $$
            -- How much it is for the caller's gender, 0 to 1 (town-feed 52): its host's or page's mark, else its
            -- Going crowd against the town's mix. No answer, nothing.
            coalesce(gl.lean, 0) as gender_lean,
+           -- Whether it is made for the caller's age, 0 or 1 (BP app owner-judge 06): from their birthday.
+           coalesce(af.fit, 0) as age_fit,
            -- The part of a long Event on now, else its next (happening-now 04): an artist talk at 3 PM.
            prt.title as part_title, prt.starts_at as part_start, prt.ends_at as part_end
     from shown s
@@ -548,6 +550,7 @@ as $$
     -- The Event card, friends Going (ticket 28) with it: asked once for every shown Event.
     left join private.event_cards(array(select x.id from shown x)) ec on ec.id = s.id
     left join private.gender_lean(array(select x.id from shown x)) gl on gl.event_id = s.id
+    left join private.age_fit(array(select x.id from shown x), p_now) af on af.event_id = s.id
     left join labels lb on lb.series = s.series
     left join my_seen sn on sn.series = s.series
     left join lateral (select pl.lat, pl.lon from public.places pl where pl.entry_id = s.place_entry_id limit 1) pt on true
@@ -568,6 +571,8 @@ as $$
            case when c.friends_n > 0 then (w->>'friend')::float8 else 0 end as friend_pts,
            -- For the caller's gender (town-feed 52): up to an interest's points, and never a reason on the card.
            (w->>'interest')::float8 * c.gender_lean as gender_pts,
+           -- For the caller's age (owner-judge 06): 2 points, under a picked Interest's 3, and never a reason on the card.
+           (w->>'age')::float8 * c.age_fit as age_pts,
            -- Something you follow (school-activities 03, town-feed 37). A Sports pick follows the town's own teams'
            -- games (BP app onboarding 48, Jesse 2026-11-19: "yes add fix"), never routine business (importance 1); their
            -- followers-only games stay followers only. The host you've been into (ticket 30) is the learned lift now.
@@ -614,7 +619,7 @@ as $$
   ),
   totals as (
     select c.*,
-           (1 + c.friend_pts + c.follow_pts + c.interest_pts + c.gender_pts + c.new_pts + c.importance_pts + c.learned_pts)
+           (1 + c.friend_pts + c.follow_pts + c.interest_pts + c.gender_pts + c.age_pts + c.new_pts + c.importance_pts + c.learned_pts)
              * c.soon * c.acted * c.hidden_x * c.meeting_x * c.town_x * c.seen_x * c.facts_x * c.learned_x as base,
            -- Which pool it is in, for the Score line: yours or discovery; your own Going in neither.
            case when c.going then null
@@ -742,7 +747,7 @@ as $$
   live_now as (
     select t.id, row_number() over (order by t.live_ok desc, case when not t.live_ok then case when p_now < t.part_start then t.part_start else t.starts_at end end,
                                              t.going desc,
-                                             (1 + t.friend_pts + t.follow_pts + t.interest_pts + t.gender_pts + t.learned_pts) * t.town_x desc,
+                                             (1 + t.friend_pts + t.follow_pts + t.interest_pts + t.gender_pts + t.age_pts + t.learned_pts) * t.town_x desc,
                                              t.going_n desc, coalesce(t.importance, 3) desc, t.starts_at desc, t.id) as nth
     from totals t
     where t.live_ok or t.soon_ok
@@ -913,7 +918,7 @@ as $$
               when e.lift = 'learned' then e.learned_name end,
          -- The Score line (ticket 18): the keys the shipped app reads stay, the dropped parts at 0.
          case when public.is_admin() then jsonb_build_object(
-           'interest', e.interest_pts, 'gender', e.gender_pts, 'yours', e.friend_pts + e.follow_pts, 'new', e.new_pts,
+           'interest', e.interest_pts, 'gender', e.gender_pts, 'age', e.age_pts, 'yours', e.friend_pts + e.follow_pts, 'new', e.new_pts,
            'friend', e.friend_pts,
            'follow', e.follow_pts, 'tapped', 0,
            -- What your taps taught (feed-learns 06): its points, its sink and its key, as "tag: poetry".

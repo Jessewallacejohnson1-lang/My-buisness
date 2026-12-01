@@ -96,6 +96,8 @@ final class OpenerTests: XCTestCase {
             (.friends(.followers), FriendsRoute.followers),
             (.following, FollowingRoute()),
             (.notifications, NotificationsRoute()),
+            // The Block Party tab's calendar button, on the week's day (five-tabs 13).
+            (.calendar(Date(timeIntervalSince1970: 1_792_558_800)), CalendarRoute(day: Date(timeIntervalSince1970: 1_792_558_800))),
         ]
         for (count, (target, page)) in cases.enumerated() {
             XCTAssertTrue(opener.opens(target))
