@@ -28,7 +28,8 @@ struct ProfileView: View {
     @Environment(TownFeed.self) private var townFeed
     @Environment(FriendsBook.self) private var friendsBook
     @Environment(RealLifeActions.self) private var actions
-    /// The Town's Groups, for yours.
+    /// Your three weeks of Going, the You tab's (`RootView`), and the Town's Groups, for yours.
+    @Environment(YouModel.self) private var you
     @Environment(GroupsModel.self) private var groups
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

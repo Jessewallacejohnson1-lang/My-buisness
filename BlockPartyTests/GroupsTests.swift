@@ -226,7 +226,7 @@ final class GroupsTests: XCTestCase {
         await waitForReads(1)
         await groups.toggleAsk(bible)
         server.gate.open()
-        await before.value
+        _ = await before.value
         XCTAssertTrue(groups.isAsked(bible), "a read from before the tap says nothing of it")
         server.held = false
         await groups.read()
