@@ -73,6 +73,24 @@ enum HelloDrop {
         var isPerson: Bool {
             if case .person = target { true } else { false }
         }
+
+        /// What the pill draws of it from the network, as `HelloDropView` draws it (added-pill 05): a count's rows
+        /// (the first `count`; three sit on the closed pill), else its photo round or its logo on the white disc. A
+        /// row's photo is read at the open list's size, which serves the closed pill's smaller one too.
+        func pictures(rows count: Int = .max) -> FeedPictures {
+            var pictures = FeedPictures()
+            if case .events(let rows) = target {
+                let row = CGSize(width: HelloDropView.rowPhoto, height: HelloDropView.rowPhoto)
+                for listed in rows.prefix(count) {
+                    guard let url = listed.picture else { continue }
+                    if listed.logo { pictures.logos.append(url) } else { pictures.photos.append(.init(url: url, box: row)) }
+                }
+            } else if let logo {
+                let side = CGSize(width: HelloDropView.picture, height: HelloDropView.picture)
+                if photo { pictures.photos.append(.init(url: logo, box: side)) } else { pictures.logos.append(logo) }
+            }
+            return pictures
+        }
     }
 
     /// A contact who joined, as the pill says it: their photo round at the left, when they have one.
@@ -823,6 +841,10 @@ extension HelloDropView {
     /// One answer on the pill, from the hello or straight down: a first or milestone with its
     /// tick, else its line, a win with its team's confetti.
     private func show(_ next: HelloPill.Say, fromHello: Bool) async {
+        // Its picture in memory first, 0.5 s at most, so it comes down drawn (added-pill 05); sent away meanwhile,
+        // it stays away.
+        await pill.waitForPicture(next)
+        guard !Task.isCancelled else { return }
         let comeIn = reduceMotion ? Motion.smooth : fromHello ? Motion.bentoExpand : Motion.sheet
         switch next {
         case .moment(let shown):

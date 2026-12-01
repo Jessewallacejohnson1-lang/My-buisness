@@ -5,11 +5,11 @@
 //  the pure rules stay in `HelloDrop`, `HelloSchedule` and `HelloInbox`.
 //
 
-import Foundation
+import UIKit
 
 /// The hello pill's decisions: the day's first open, a later open, and what it remembers. The
 /// session holds one. Nothing of its own is drawn, so it isn't observed: the view's one watch,
-/// `waiting`, reads the inbox, which is.
+/// `waiting`, reads the inbox and the Town feed, which are.
 @MainActor
 final class HelloPill {
     /// What it reads from outside, so a test hands it fakes (`live` for the app).
@@ -34,6 +34,11 @@ final class HelloPill {
         /// What you follow, as the Following list reads it (`my_follows`): an "added" line's picture is its own
         /// follow's (added-pill 01). nil when the read failed.
         var follows: @MainActor () async -> [FollowRow]?
+        /// Asks the feed's own loaders for pictures the pill will draw (the logo cache, the photo loader): an item's as
+        /// it's found, a line's as it's decided (added-pill 05).
+        var load: @MainActor (_ pictures: FeedPictures) -> Void
+        /// Whether they're all in memory (a logo that failed counts): a line waits for it, 0.5 s at most.
+        var loaded: @MainActor (_ pictures: FeedPictures) -> Bool
     }
 
     /// What the day's line is worked out from: your Going, your groups, and the Town feed's cards
@@ -97,8 +102,20 @@ final class HelloPill {
     }
 
     /// The next item in the pill's memory; the view watches it, so one found while the app is open
-    /// drops when it may.
-    var waiting: HelloItem? { inbox.next }
+    /// drops when it may. An "added" one isn't waiting while the Town feed isn't in (`next(town:)`), so on a later
+    /// open the feed landing drops it (added-pill 05).
+    var waiting: HelloItem? {
+        guard let item = inbox.next else { return nil }
+        if case .added = item.what, reads.day().town.isEmpty { return nil }
+        return item
+    }
+
+    /// The Town feed's cards, as they land: what you follow added since the last look joins the pill's memory
+    /// (hello-drop 07), and asks for its pictures (added-pill 05).
+    func look(at cards: [FeedCardItem]) {
+        inbox.look(at: cards, now: clock())
+        askPictures()
+    }
 
     /// The day's first open says the hello once, as the day's first pill; nil when this open isn't
     /// it (a later open, or the last pill under an hour ago). A yes marks the day said, so the view
@@ -157,7 +174,7 @@ final class HelloPill {
         }
         phone.set(line.text, forKey: Self.lastLineKey)
         if let waiting, line == waitingLine { return say(waiting) }
-        return .line(line)
+        return .line(asked(line))
     }
 
     /// Something waiting, on a later open, once it's found, or once a pill goes back up: it drops
@@ -178,7 +195,35 @@ final class HelloPill {
         // Your own Event: its card is read while the pill is up, so a tap opens it whole (inside-cards 29).
         if case .posted = item.what { Task { await inbox.freshen() } }
         if case .moment(let moment) = item.what { return .moment(moment) }
-        return item.message(town: reads.day().town, now: clock()).map(Say.line)
+        return item.message(town: reads.day().town, now: clock()).map { Say.line(asked($0)) }
+    }
+
+    /// Before a line shows, what the closed pill draws of it is in memory: its photo or logo, a count's first three
+    /// (added-pill 05). At most 0.5 s, so a slow picture never holds the pill up; sent away meanwhile, it stops.
+    func waitForPicture(_ said: Say) async {
+        guard case .line(let line) = said else { return }
+        let drawn = line.pictures(rows: 3)
+        var waited = 0
+        while !reads.loaded(drawn), waited < 10, !Task.isCancelled {
+            await pause(.milliseconds(50))
+            waited += 1
+        }
+    }
+
+    /// A line decided asks for its pictures at once: its own, or a count's and its list's rows.
+    private func asked(_ line: HelloDrop.Message) -> HelloDrop.Message {
+        reads.load(line.pictures())
+        return line
+    }
+
+    /// Every item waiting asks for its line's pictures as it's found, so the pill comes down with them drawn, also on
+    /// a later open after the app let go of its logos (added-pill 05). The loaders skip what they have.
+    private func askPictures() {
+        let town = reads.day().town
+        let now = clock()
+        for item in inbox.items where !item.told {
+            if let line = item.message(town: town, now: now) { reads.load(line.pictures()) }
+        }
     }
 
     /// The next item it can say. An "added" one none of whose Events is still on the Town feed is told unsaid
@@ -231,7 +276,9 @@ final class HelloPill {
         guard inbox.follows == nil, !askingFollows else { return }
         askingFollows = true
         defer { askingFollows = false }
-        if let read = await reads.follows() { inbox.know(follows: read) }
+        guard let read = await reads.follows() else { return }
+        inbox.know(follows: read)
+        askPictures()
     }
 
     /// New finals since the last read, into the pill's memory, newest first.
@@ -240,6 +287,7 @@ final class HelloPill {
         guard let read = await reads.finals(schedule.finalsSince(now: started)) else { return }
         schedule.finalsRead(at: started)
         for final in read { if let said = HelloItem.Final(final) { inbox.add(.final(said), at: clock()) } }
+        askPictures()
     }
 
     /// Friend requests you sent that were accepted, into the pill's memory at when they were, at
@@ -253,6 +301,7 @@ final class HelloPill {
         for person in read {
             inbox.add(.accepted(person), at: DateHelpers.timestamp(person.friendsSince) ?? now, now: now)
         }
+        askPictures()
     }
 
     /// Today's check of who in your contacts joined this past week, into the pill's memory, newest
@@ -276,6 +325,7 @@ final class HelloPill {
         for person in read {
             inbox.add(.joined(person), at: DateHelpers.timestamp(person.since) ?? started, now: started)
         }
+        askPictures()
     }
 }
 
@@ -310,6 +360,18 @@ extension HelloPill.Reads {
                 await friendsBook.refresh()
                 return friendsBook.loaded && !friendsBook.failed ? friendsBook.accepted : nil
             },
-            follows: { try? await CommunityAPI(supabase).myFollows() })
+            follows: { try? await CommunityAPI(supabase).myFollows() },
+            // The Town cards' own read-ahead, at the phone's scale (added-pill 05).
+            load: { pictures in
+                let window = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow
+                pictures.readAhead(scale: window?.traitCollection.displayScale ?? 3)
+            },
+            loaded: { pictures in
+                let cache = POILogoCache.shared
+                return pictures.logos.allSatisfy { cache.images[$0] != nil || cache.failed.contains($0) }
+                    && (pictures.photos.map(\.url) + pictures.faces).allSatisfy {
+                        FeedCardImageLoader.shared.largest(for: $0) != nil
+                    }
+            })
     }
 }

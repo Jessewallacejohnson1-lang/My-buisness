@@ -1014,6 +1014,9 @@ final class HelloDropTests: XCTestCase {
         /// While true, that read doesn't answer.
         var attendedHangs = false
         var finalsHang = false
+        /// The pictures the pill asked the loaders for (added-pill 05), and those never in memory.
+        var asked: Set<URL> = []
+        var missing: Set<URL> = []
         /// Runs at each pause, with how many there have been.
         var onPause: @MainActor (Int) -> Void = { _ in }
         init(now: Date) { self.now = now }
@@ -1060,9 +1063,13 @@ final class HelloDropTests: XCTestCase {
             follows: {
                 fakes.followsReads += 1
                 return fakes.follows
+            },
+            load: { fakes.asked.formUnion($0.photos.map(\.url) + $0.logos + $0.faces) },
+            loaded: { pictures in
+                (pictures.photos.map(\.url) + pictures.logos + pictures.faces).allSatisfy { !fakes.missing.contains($0) }
             })
-        let pill = HelloPill(reads: reads, inbox: inbox, phone: phone, now: { fakes.now }, pause: { _ in
-            fakes.now.addTimeInterval(0.1)
+        let pill = HelloPill(reads: reads, inbox: inbox, phone: phone, now: { fakes.now }, pause: { wait in
+            fakes.now.addTimeInterval(Double(wait.components.seconds) + Double(wait.components.attoseconds) / 1e18)
             fakes.pauses += 1
             fakes.onPause(fakes.pauses)
             await Task.yield()
@@ -1206,6 +1213,96 @@ final class HelloDropTests: XCTestCase {
         let early = rig("added.early", on: [])
         XCTAssertNil(early.pill.drop())
         XCTAssertEqual(early.inbox.next?.id, "added:ROCORI:2026-10-21", "the feed isn't in yet: it waits")
+    }
+
+    // MARK: The picture comes down with the pill (added-pill 05)
+
+    /// An Event today with its own photo, "https://x/<id>.jpg".
+    private func photographed(_ id: String, _ time: String) -> DailyEvent {
+        YouCalendar.event(from: FeedCardItem(UpcomingEvent(id: id, title: id, eventDate: "2026-10-21", startTime: time,
+                                                           location: nil, goingCount: 1, createdAt: "",
+                                                           imageUrl: "https://x/\(id).jpg")))!
+    }
+
+    /// What the pill will say asks for its pictures before it drops: an "added" item as the Town feed lands with it, a
+    /// final as its read comes back, and the day's count for every row of its list, so nothing pops in once it's down.
+    func testFoundItemsAndTheDaysLineAskForTheirPictures() async {
+        let rig = pillRig()
+        let old = card("old", followed: nil, found: "2026-10-01 06:00")
+        let away = hosted("away", followed: "ROCORI", host: "Albany High School", picture: albanyHigh, game: awayGame())
+        rig.pill.look(at: [old])
+        rig.fakes.day = HelloPill.Day(town: feed([old, away]))
+        rig.pill.look(at: [old, away])
+        XCTAssertEqual(rig.inbox.next?.id, "added:ROCORI:2026-10-21")
+        XCTAssertEqual(rig.fakes.asked, [URL(string: "https://x/rocori.png")!], "ROCORI's logo, as it's found")
+
+        rig.fakes.finals = [final([33, 23], mine: 0)]
+        await rig.pill.readLater()
+        XCTAssertTrue(rig.fakes.asked.contains(URL(string: "https://x/sju.png")!), "a final's logo, as its read lands")
+
+        let morning = pillRig("asks.count")
+        morning.fakes.day = HelloPill.Day(town: [photographed("a", "1 PM"), photographed("b", "2 PM"),
+                                                 photographed("c", "3 PM"), photographed("d", "4 PM")])
+        let said = await wholeMorning(morning)
+        XCTAssertEqual(words(said), "4 things happening today")
+        XCTAssertEqual(morning.fakes.asked, Set(["a", "b", "c", "d"].map { URL(string: "https://x/\($0).jpg")! }),
+                       "every row of its list, as the line is decided")
+    }
+
+    /// Before a line shows, its picture is in memory, waited for 0.5 s at most: one there shows at once, one landing
+    /// while it waits shows as it lands, one that never lands shows after 0.5 s. A count waits only for the three
+    /// photos on the closed pill.
+    func testALineWaitsForItsPictureHalfASecondAtMost() async {
+        let rig = pillRig()
+        let fakes = rig.fakes
+        let face = URL(string: "https://x/sam.jpg")!
+        rig.inbox.add(.joined(sam), at: fakes.now)
+        guard let said = rig.pill.drop() else { return XCTFail("Sam joined") }
+        XCTAssertTrue(fakes.asked.contains(face), "asked for as the line is decided")
+
+        var started = fakes.now
+        await rig.pill.waitForPicture(said)
+        XCTAssertEqual(fakes.now, started, "in memory: at once")
+
+        fakes.missing = [face]
+        started = fakes.now
+        await rig.pill.waitForPicture(said)
+        XCTAssertEqual(fakes.now.timeIntervalSince(started), 0.5, accuracy: 0.001, "never lands: the line after 0.5 s")
+
+        let before = fakes.pauses
+        fakes.onPause = { if $0 == before + 3 { fakes.missing = [] } }
+        fakes.missing = [face]
+        started = fakes.now
+        await rig.pill.waitForPicture(said)
+        XCTAssertEqual(fakes.now.timeIntervalSince(started), 0.15, accuracy: 0.001, "the line as it lands")
+
+        let count = pillRig("wait.count")
+        count.fakes.day = HelloPill.Day(town: [photographed("a", "1 PM"), photographed("b", "2 PM"),
+                                               photographed("c", "3 PM"), photographed("d", "4 PM")])
+        guard let four = await wholeMorning(count) else { return XCTFail("the day's count") }
+        count.fakes.missing = [URL(string: "https://x/d.jpg")!]
+        started = count.fakes.now
+        await count.pill.waitForPicture(four)
+        XCTAssertEqual(count.fakes.now, started, "the fourth row's photo isn't on the closed pill")
+        count.fakes.missing = [URL(string: "https://x/c.jpg")!]
+        await count.pill.waitForPicture(four)
+        XCTAssertEqual(count.fakes.now.timeIntervalSince(started), 0.5, accuracy: 0.001, "the third is")
+    }
+
+    /// A later open before the Town feed is in: the "added" item isn't waiting yet; once the feed lands it is, so the
+    /// view drops it then, the day's 3 an hour apart as ever.
+    func testAnAddedItemDropsOnceTheTownFeedLands() {
+        let rig = pillRig()
+        rig.inbox.add(.added(HelloItem.Added.found(rocoriSix, now: rig.fakes.now)[0]), at: rig.fakes.now)
+        rig.inbox.dropped(now: rig.fakes.now.addingTimeInterval(-1800))
+        XCTAssertNil(rig.pill.waiting, "the feed isn't in: nothing to drop yet")
+        XCTAssertNil(rig.pill.drop())
+
+        rig.fakes.day = HelloPill.Day(town: feed(rocoriSix))
+        XCTAssertEqual(rig.pill.waiting?.id, "added:ROCORI:2026-10-21", "the feed landed: the view drops it")
+        XCTAssertNil(rig.pill.drop(), "the last pill was half an hour ago")
+        rig.fakes.now.addTimeInterval(1800)
+        XCTAssertEqual(words(rig.pill.drop()), "ROCORI added 6 events")
     }
 
     /// Left the app with an item on the pill: still new, for the bell's dot and the next pill.

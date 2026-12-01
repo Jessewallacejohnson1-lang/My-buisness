@@ -446,9 +446,9 @@ struct MainTabsView: View {
         // The friend sheet and its refusals (follows 05).
         .friendSurfaces(friendsBook, actions: actions)
         // Each list the Town feed lands, kept or read: Events of what you follow found since the
-        // last look go to the hello pill and the bell (hello-drop 07).
+        // last look go to the hello pill and the bell (hello-drop 07), and ask for their pictures (added-pill 05).
         .onChange(of: townFeed.entries?.map(\.id)) {
-            HelloInbox.shared.look(at: townFeed.entries?.compactMap(\.card) ?? [])
+            session.helloPill.look(at: townFeed.entries?.compactMap(\.card) ?? [])
         }
         // Another account, none, or the same one logged in for real: the session resets every
         // model, then reads for this one, so Join comes up at once even on an event page already
