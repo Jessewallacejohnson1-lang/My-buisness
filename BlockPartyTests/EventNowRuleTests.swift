@@ -89,6 +89,8 @@ final class EventNowRuleTests: XCTestCase {
     func testTheAgenda() {
         XCTAssertEqual(plain(AgendaCards.when(event(finishedGame), now: now, withDay: false, pill: nil).text), "7 PM",
                        "flip 1")
+        XCTAssertEqual(AgendaCards.when(event(card("Music")), now: now, withDay: false, pill: nil).spoken,
+                       "Happening now", "flip: VoiceOver as the Town card")
     }
 
     func testAProfilesGoingRows() {
@@ -106,6 +108,11 @@ final class EventNowRuleTests: XCTestCase {
         XCTAssertEqual(DailyFollowing.showing(following, now: now, limit: 5).count, 0, "flip 1: Following leaves it")
     }
 
+    func testAPlacePagesList() {
+        XCTAssertEqual(PlaceEvents.rows([event(finishedGame), event(calledOff)], now: now).count, 0,
+                       "flip 1: a place page leaves a finished game and one called off")
+    }
+
     func testLikedAndChat() {
         XCTAssertEqual(YouCalendar.liked(read: [event(finishedGame)], tapped: [], isLiked: { _ in true },
                                          now: now).count, 0, "flip 1: Liked leaves it")
@@ -121,8 +128,8 @@ final class EventNowRuleTests: XCTestCase {
 
     func testSearch() {
         XCTAssertTrue(SearchModel.events(from: [finishedGame], now: now).isEmpty, "flip 1: Search's Events leave it")
-        XCTAssertEqual(SearchModel.when(sale, now: now), "Until Sat", "flip 3: a sale that began yesterday, as the map")
-        XCTAssertEqual(SearchModel.when(exhibitWithTalk, now: now), "Now", "the talk on, as its Town card")
+        XCTAssertEqual(SearchItem.when(sale, now: now), "Until Sat", "flip 3: a sale that began yesterday, as the map")
+        XCTAssertEqual(SearchItem.when(exhibitWithTalk, now: now), "Now", "the talk on, as its Town card")
     }
 
     // MARK: The map
