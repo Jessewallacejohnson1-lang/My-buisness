@@ -189,8 +189,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
     }
 
     /// The pill's line; nil for a first or milestone, which the pill draws with its tick, and for an "added" one with
-    /// none of its Events in `town`, the Town feed's Events as the screen shows them (added-pill 02).
-    func message(town: [DailyEvent] = [], now: Date = Date()) -> HelloDrop.Message? {
+    /// none of its Events in `town`, the Town feed's Events as the screen shows them (added-pill 02). `town` has no
+    /// default, so no caller drops an "added" line by leaving it out (added-pill review).
+    func message(town: [DailyEvent], now: Date = Date()) -> HelloDrop.Message? {
         switch what {
         case .joined(let person): HelloDrop.joined(person)
         case .accepted(let person): HelloDrop.accepted(person)

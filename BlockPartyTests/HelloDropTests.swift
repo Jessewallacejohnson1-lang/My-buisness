@@ -270,10 +270,10 @@ final class HelloDropTests: XCTestCase {
 
     func testAnAcceptedRequestAsThePillAndTheBellSayIt() {
         let item = HelloItem(what: .accepted(kate), at: Date())
-        XCTAssertEqual(item.message()?.text, "Kate accepted your friend request")
-        XCTAssertEqual(item.message()?.target, .person(kate))
-        XCTAssertEqual(item.message()?.logo, URL(string: "https://x/kate.jpg"))
-        XCTAssertEqual(item.message()?.photo, true)
+        XCTAssertEqual(item.message(town: [])?.text, "Kate accepted your friend request")
+        XCTAssertEqual(item.message(town: [])?.target, .person(kate))
+        XCTAssertEqual(item.message(town: [])?.logo, URL(string: "https://x/kate.jpg"))
+        XCTAssertEqual(item.message(town: [])?.photo, true)
         XCTAssertEqual(item.row().name, "Kate Moore")
         XCTAssertEqual(item.row().words, "accepted your friend request.")
         XCTAssertEqual(item.row().picture, .photo("https://x/kate.jpg"))
@@ -767,20 +767,20 @@ final class HelloDropTests: XCTestCase {
     /// Each kind as the pill and the bell say it.
     func testThePillAndTheBellSayEachKind() {
         let joined = HelloItem(what: .joined(sam), at: Date())
-        XCTAssertEqual(joined.message()?.text, "Sam joined Block Party")
+        XCTAssertEqual(joined.message(town: [])?.text, "Sam joined Block Party")
         XCTAssertEqual(joined.row().name, "Sam Rivera")
         XCTAssertEqual(joined.row().words, "joined Block Party.")
         XCTAssertEqual(joined.row().picture, .photo("https://x/sam.jpg"))
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
-        XCTAssertEqual(score.message()?.text, "Johnnies beat Gusties 33–23")
-        XCTAssertEqual(score.message()?.tint, 0xBC0E33)
+        XCTAssertEqual(score.message(town: [])?.text, "Johnnies beat Gusties 33–23")
+        XCTAssertEqual(score.message(town: [])?.tint, 0xBC0E33)
         XCTAssertEqual(score.row().name, "Johnnies")
         XCTAssertEqual(score.row().words, "beat Gusties 33–23.")
         XCTAssertEqual(HelloItem.Final(final([33, 23], mine: 0))?.teamPage?.id, "4f0b2c1e-0000-4000-8000-000000000001",
                        "a final opens its team's page")
         XCTAssertNil(HelloItem.Final(final([23, 33], mine: 1))?.teamPage, "a team from away has none")
         let first = HelloItem(what: .moment(.firstEvent), at: Date())
-        XCTAssertNil(first.message(), "drawn with its tick")
+        XCTAssertNil(first.message(town: []), "drawn with its tick")
         XCTAssertEqual(first.row().name, "You")
         XCTAssertEqual(first.row().words, "attended your first event!")
         XCTAssertEqual(first.row().picture, .tick)
@@ -1125,7 +1125,7 @@ final class HelloDropTests: XCTestCase {
     /// A final opens its game; once that has left the Town feed, its school's page (added-pill 03).
     func testAFinalOpensItsGame() {
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
-        guard case .eventID(let id, let page)? = score.message()?.target else { return XCTFail("a final opens its game") }
+        guard case .eventID(let id, let page)? = score.message(town: [])?.target else { return XCTFail("a final opens its game") }
         XCTAssertEqual(id, "debug")
         XCTAssertEqual(page?.id, "65ff8993-eb57-4c99-bdf9-94e8523ce960", "gone from the Town feed: Saint John's page")
     }
@@ -1145,6 +1145,8 @@ final class HelloDropTests: XCTestCase {
         /// What you follow (added-pill 01); nil: the read failed.
         var follows: [FollowRow]? = []
         var followsReads = 0
+        /// How many times the pill built the day (`Reads.day`).
+        var dayReads = 0
         var attendedReads = 0
         var acceptedReads = 0
         var finalsSince: [Date] = []
@@ -1181,7 +1183,11 @@ final class HelloDropTests: XCTestCase {
         let reads = HelloPill.Reads(
             prepare: { fakes.prepares += 1 },
             ready: { fakes.ready },
-            day: { fakes.day },
+            day: {
+                fakes.dayReads += 1
+                return fakes.day
+            },
+            feedIn: { !fakes.day.town.isEmpty },
             name: { "Jesse" },
             attended: {
                 fakes.attendedReads += 1
@@ -1503,6 +1509,17 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(words(said), "Kate accepted your friend request")
         morning.pill.gone()
         XCTAssertEqual(morning.inbox.next?.id, "accepted:kate", "the hello swiped away during the wait: still new")
+    }
+
+    /// The view asks `waiting` on every body pass: it looks only whether the Town feed is in, never building the day
+    /// (added-pill review).
+    func testWaitingDoesNotBuildTheDay() {
+        let rig = pillRig()
+        rig.inbox.add(.added(HelloItem.Added.found(rocoriSix, now: rig.fakes.now)[0]), at: rig.fakes.now)
+        rig.fakes.day = HelloPill.Day(town: feed(rocoriSix))
+        let built = rig.fakes.dayReads
+        XCTAssertEqual(rig.pill.waiting?.id, "added:ROCORI:2026-10-21")
+        XCTAssertEqual(rig.fakes.dayReads, built, "the day wasn't built")
     }
 
     /// Left the app with an item on the pill: still new, for the bell's dot and the next pill.

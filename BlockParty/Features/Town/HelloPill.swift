@@ -19,6 +19,9 @@ final class HelloPill {
         /// Whether the Going and the Town feed are in.
         var ready: @MainActor () -> Bool
         var day: @MainActor () -> Day
+        /// Whether the Town feed is in with an Event on it: a cheap look, as `waiting` asks it on every body pass of
+        /// the view, where building the whole `day` would cost (added-pill review).
+        var feedIn: @MainActor () -> Bool
         /// Your first name; nil before you've given one.
         var name: @MainActor () -> String?
         /// Events attended (hello-drop 02), read on each open; nil when the read failed.
@@ -106,10 +109,10 @@ final class HelloPill {
 
     /// The next item in the pill's memory; the view watches it, so one found while the app is open
     /// drops when it may. An "added" one isn't waiting while the Town feed isn't in (`next(town:)`), so on a later
-    /// open the feed landing drops it (added-pill 05).
+    /// open the feed landing drops it (added-pill 05). Read on every body pass, so it never builds the day.
     var waiting: HelloItem? {
         guard let item = inbox.next else { return nil }
-        if case .added = item.what, reads.day().town.isEmpty { return nil }
+        if case .added = item.what, !reads.feedIn() { return nil }
         return item
     }
 
@@ -363,6 +366,7 @@ extension HelloPill.Reads {
                                   if case .news(let post) = entry.item { post } else { nil }
                               })
             },
+            feedIn: { townFeed.entries?.contains { $0.card != nil } == true },
             name: { YouPage.firstName(Interests.displayName()) },
             // Every Going this account has had, counted once over (hello-drop 02).
             attended: {

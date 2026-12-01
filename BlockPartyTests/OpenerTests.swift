@@ -238,7 +238,7 @@ final class OpenerTests: XCTestCase {
     func testAFinalGoneFromTheTownFeedOpensItsSchoolsPage() async throws {
         let (opener, _, _, _, box) = await made(tab: .search)
         let final = try XCTUnwrap(HelloItem.Final(TeamFinal.sample(won: true)))
-        let tap = try XCTUnwrap(HelloItem(what: .final(final), at: now).message()?.target)
+        let tap = try XCTUnwrap(HelloItem(what: .final(final), at: now).message(town: [])?.target)
         opener.open(hello: tap)
         let page = try XCTUnwrap(final.teamPage)
         XCTAssertEqual(page.id, "65ff8993-eb57-4c99-bdf9-94e8523ce960")
