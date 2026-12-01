@@ -68,6 +68,37 @@ final class EventCardTests: XCTestCase {
                        "Instagram's step: a third of a mark each way (8 of 24 pt)")
     }
 
+    /// The card carries its host (codebase-health-3 10): a host says whose page its mark opens, null says none, a card from
+    /// before says nothing (a read decides then), and a host that doesn't read is none, never a lost Event. The Event
+    /// page's rows come from the card, its host first, each business once.
+    func testACardCarriesItsHost() throws {
+        let with = { (host: String) in
+            self.card.replacingOccurrences(of: #""recurrence":"Every Thursday"}"#, with: #""recurrence":"Every Thursday","host":"# + host + "}")
+        }
+        let decode = { (json: String) in try Supabase.decode(Data(json.utf8), as: UpcomingEvent.self) }
+        let page = try decode(with(#"{"target_type":"page","target_id":"p1","name":"CSB Athletics","kind":"College","picture":"https://x/csb-logo.webp","picture_kind":"logo"}"#))
+        XCTAssertTrue(page.hostKnown)
+        XCTAssertEqual(page.host, FollowRow(targetType: .page, targetId: "p1", name: "CSB Athletics", kind: "College",
+                                            picture: "https://x/csb-logo.webp", pictureKind: "logo"))
+        assertIsTheCard(page)
+        let none = try decode(with("null"))
+        XCTAssertTrue(none.hostKnown, "a Group's Event or one with no host: known, none")
+        XCTAssertNil(none.host)
+        let before = try decode(card)
+        XCTAssertFalse(before.hostKnown, "a card from before it said")
+        let odd = try decode(with(#"{"target_type":"spaceship","target_id":"x","name":"?"}"#))
+        XCTAssertTrue(odd.hostKnown)
+        XCTAssertNil(odd.host, "a host that doesn't read is none")
+        assertIsTheCard(odd)
+
+        var item = FeedCardItem(page)
+        XCTAssertEqual(item.host?.target, FollowTarget(type: .page, id: "p1"))
+        item.collabs = [EventCollab(id: "p1", name: "CSB Athletics"), EventCollab(id: "p2", name: "Milk & Honey Ciders")]
+        XCTAssertEqual(EventHostRow.carried(item)?.map(\.id), ["p1", "p2"], "its host, then each business once")
+        XCTAssertNil(EventHostRow.carried(FeedCardItem(before)), "a card from before: the page reads it")
+        XCTAssertEqual(EventHostRow.carried(FeedCardItem(none)), [])
+    }
+
     /// The Town feed's Event rows are their card; the feed's own extras (reason, hearts, leaving time) stay
     /// the row's, and the old `saved` column builds before inside-cards 16 read is passed over. An Event row with no card, or one that doesn't decode, is left out, never the feed; news and
     /// posts carry no card.

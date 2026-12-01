@@ -200,6 +200,26 @@ test("an Event's host: who posted it if they may be found, else its Place, never
   await db.exec('reset role');
 });
 
+// The card carries its host (BP app codebase-health-3 10): the row `event_host` names first, so a tap opens it with no read.
+test("an Event's card carries the host its page names first, and a Group's or a hostless Event's carries none", async () => {
+  await reset();
+  const cardHost = async (event, who = ANA) => (await as(who, 'select card from private.event_cards($1)', [[event]]))[0].card.host;
+  const first = async (event, who = ANA) => {
+    const [r] = await as(who, 'select target_type, target_id, name, kind, picture, picture_kind from public.event_host($1)', [event]);
+    return r ?? null;
+  };
+  for (const [event, who, want] of [[AT_KREWE, ANA, 'place:Krewe'], [BY_BEN, ANA, 'profile:Ben Ortiz'],
+                                    [BY_BEN, BEN, 'place:Krewe'], [BY_GROUP, ANA, null], [NOWHERE, ANA, null]]) {
+    const host = await cardHost(event, who);
+    assert.equal(host && `${host.target_type}:${host.name}`, want);
+    assert.deepEqual(host, await first(event, who), 'the same row the Event page reads first');
+  }
+  await db.exec('set role anon');
+  const [{ card }] = (await db.query('select card from private.event_cards($1)', [[AT_KREWE]])).rows;
+  assert.equal(card.host.name, 'Krewe', 'signed out too');
+  await db.exec('reset role');
+});
+
 // Two businesses, one Event (town-feed 58): its host, then each business it was made with, each followable; its card
 // names them with their pictures, in order.
 test("an Event made with another business names its host, then that business, and its card carries them", async () => {

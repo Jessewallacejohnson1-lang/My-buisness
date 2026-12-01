@@ -22,6 +22,9 @@ struct FeedCardItem: Identifiable, Hashable {
     /// The businesses it was made with besides its host (`UpcomingEvent.collabs`, town-feed 58): their logos stack with
     /// the host's on the photo, Instagram's collab avatars.
     var collabs: [EventCollab] = []
+    /// Whose page the host's mark opens, and whether the card said (`UpcomingEvent.host`, codebase-health-3 10).
+    var host: FollowRow? = nil
+    var hostKnown = false
     /// Going as the read gave it. What a card and its page show is
     /// `RealLifeActions.going`, which lays the neighbour's own taps over this.
     let goingCount: Int

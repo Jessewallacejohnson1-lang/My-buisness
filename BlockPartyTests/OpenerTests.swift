@@ -157,6 +157,26 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 0)
     }
 
+    /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with
+    /// no page of its own, or none, opens the Event; a card from before it said leaves it to the read.
+    func testACardOpensTheHostItCarriesWithNoRead() async {
+        let (opener, _, _, _, _) = await made()
+        let door = opener.hostDoor
+        var item = card("e1")
+        XCTAssertNil(door.openCarried(item, picture: .zero), "a card from before it said: a read decides")
+        XCTAssertEqual(opener.last, .nothing)
+        item.hostKnown = true
+        item.host = row(.page, "p-city", Town.cityPage)
+        XCTAssertEqual(door.openCarried(item, picture: .zero), true)
+        XCTAssertEqual(opener.last, .push(TownPageKind.city))
+        item.host = row(.place, "place-unknown", "Gone")
+        XCTAssertEqual(door.openCarried(item, picture: .zero), false, "no page of its own")
+        XCTAssertEqual(opener.last, .push(item))
+        item.host = nil
+        XCTAssertEqual(door.openCarried(item, picture: .zero), false, "no host")
+        XCTAssertEqual(opener.last, .push(item))
+    }
+
     /// The shell's host door is the opener's, so a card, an Event page and Following all ask the same rule.
     func testTheHostDoorIsTheOpeners() async {
         let (opener, _, _, _, _) = await made()
