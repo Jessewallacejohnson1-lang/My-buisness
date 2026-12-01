@@ -87,8 +87,11 @@ final class HelloPill {
     private var acceptedAt = Date.distantPast
     /// The follows read is out: launch's first task and its active phase ask at once.
     private var askingFollows = false
-    /// The item on the pill now, told once it's up.
+    /// The item on the pill now, or coming down once its picture is in: told once its line shows (`shown`).
     private var saying: String?
+    /// It came down by itself (`drop`), not with the morning's hello or as yours: it counts toward the day's 3 once
+    /// its line shows.
+    private var spends = false
 
     init(reads: Reads, inbox: HelloInbox, phone: UserDefaults, now: @escaping @MainActor () -> Date = { Date() },
          pause: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
@@ -178,20 +181,21 @@ final class HelloPill {
     }
 
     /// Something waiting, on a later open, once it's found, or once a pill goes back up: it drops
-    /// straight to it while today's 3 aren't used and the last was an hour ago. A first you made
-    /// with a tap doesn't wait.
+    /// straight to it while today's 3 aren't used and the last was an hour ago, and counts toward them once its line
+    /// shows (`shown`). A first you made with a tap doesn't wait.
     func drop() -> Say? {
         guard let item = next(town: reads.day().town) else { return nil }
-        let now = clock()
-        guard item.yours || inbox.mayDrop(now: now) else { return nil }
-        if !item.yours { inbox.dropped(now: now) }
-        return say(item)
+        guard item.yours || inbox.mayDrop(now: clock()) else { return nil }
+        let said = say(item)
+        spends = !item.yours
+        return said
     }
 
-    /// One item on the pill, told as it comes up.
+    /// One item for the pill. It's told once its line shows (`shown`), so one sent away while its picture loads is
+    /// still new (added-pill review).
     func say(_ item: HelloItem) -> Say? {
         saying = item.id
-        inbox.tell(item.id)
+        spends = false
         // Your own Event: its card is read while the pill is up, so a tap opens it whole (inside-cards 29).
         if case .posted = item.what { Task { await inbox.freshen() } }
         if case .moment(let moment) = item.what { return .moment(moment) }
@@ -255,9 +259,19 @@ final class HelloPill {
         return true
     }
 
+    /// Its line is up: the item is told, and a drop counts toward the day's 3 (added-pill review). Sent away while its
+    /// picture loaded, neither happened, so it waits for the next pill.
+    func shown() {
+        guard let saying else { return }
+        inbox.tell(saying)
+        if spends { inbox.dropped(now: clock()) }
+        spends = false
+    }
+
     /// The pill is back up, so leaving the app now un-tells nothing.
     func gone() {
         saying = nil
+        spends = false
     }
 
     // MARK: The reads

@@ -864,9 +864,10 @@ extension HelloDropView {
     /// tick, else its line, a win with its team's confetti.
     private func show(_ next: HelloPill.Say, fromHello: Bool) async {
         // Its picture in memory first, 0.5 s at most, so it comes down drawn (added-pill 05); sent away meanwhile,
-        // it stays away.
+        // it stays away, and its item stays new (added-pill review). Down, it's told.
         await pill.waitForPicture(next)
         guard !Task.isCancelled else { return }
+        pill.shown()
         let comeIn = reduceMotion ? Motion.smooth : fromHello ? Motion.bentoExpand : Motion.sheet
         switch next {
         case .moment(let shown):

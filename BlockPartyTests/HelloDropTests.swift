@@ -1219,14 +1219,24 @@ final class HelloDropTests: XCTestCase {
         return PillRig(pill: pill, inbox: inbox, fakes: fakes, phone: phone)
     }
 
-    /// A morning with every read back: the hello, then what goes on after it.
+    /// A morning with every read back: the hello, then what goes on after it, up as the view puts it once its
+    /// picture is in.
     private func wholeMorning(_ rig: PillRig) async -> HelloPill.Say? {
         guard let morning = rig.pill.morning() else {
             XCTFail("no hello")
             return nil
         }
         await morning.reads.value
-        return await rig.pill.afterHello()
+        let said = await rig.pill.afterHello()
+        if said != nil { rig.pill.shown() }
+        return said
+    }
+
+    /// What drops, up as the view puts it once its picture is in: told, and counted toward the day's 3.
+    private func dropShown(_ rig: PillRig) -> HelloPill.Say? {
+        let said = rig.pill.drop()
+        if said != nil { rig.pill.shown() }
+        return said
     }
 
     private func words(_ said: HelloPill.Say?) -> String? {
@@ -1373,7 +1383,7 @@ final class HelloDropTests: XCTestCase {
         let pint = card("pint", followed: "Bad Habit Brewing", found: "2026-10-21 08:00")
         let next = rig("added.next", on: [pint])
         next.inbox.add(.added(HelloItem.Added.found([pint], now: next.fakes.now)[0]), at: next.fakes.now)
-        XCTAssertEqual(words(next.pill.drop()), "Bad Habit Brewing added an event", "the next one comes down")
+        XCTAssertEqual(words(dropShown(next)), "Bad Habit Brewing added an event", "the next one comes down")
         XCTAssertNil(next.inbox.next)
 
         let early = rig("added.early", on: [])
@@ -1471,11 +1481,35 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(words(rig.pill.drop()), "ROCORI added 6 events")
     }
 
+    /// A swipe while a line waits for its picture loses nothing (added-pill review): the item is told, and a drop
+    /// counted toward the day's 3, only once its line shows; sent away first, it comes again.
+    func testAnItemIsToldAndCountedOnlyOnceItsLineShows() async {
+        let rig = pillRig()
+        rig.inbox.add(.accepted(kate), at: rig.fakes.now)
+        XCTAssertNotNil(rig.pill.drop())
+        XCTAssertEqual(rig.inbox.next?.id, "accepted:kate", "waiting for its picture: not told yet")
+        XCTAssertTrue(rig.inbox.mayDrop(now: rig.fakes.now), "nor counted")
+        rig.pill.gone()
+        XCTAssertEqual(words(rig.pill.drop()), "Kate accepted your friend request", "sent away first: it comes again")
+        rig.pill.shown()
+        XCTAssertNil(rig.inbox.next, "told once it shows")
+        XCTAssertFalse(rig.inbox.mayDrop(now: rig.fakes.now), "and counted")
+
+        let morning = pillRig("shown.morning")
+        morning.inbox.add(.accepted(kate), at: morning.fakes.now)
+        guard let hello = morning.pill.morning() else { return XCTFail("no hello") }
+        await hello.reads.value
+        let said = await morning.pill.afterHello()
+        XCTAssertEqual(words(said), "Kate accepted your friend request")
+        morning.pill.gone()
+        XCTAssertEqual(morning.inbox.next?.id, "accepted:kate", "the hello swiped away during the wait: still new")
+    }
+
     /// Left the app with an item on the pill: still new, for the bell's dot and the next pill.
     func testAPillGoneBeforeItWasReadStaysNew() {
         let rig = pillRig()
         rig.inbox.add(.accepted(kate), at: rig.fakes.now)
-        XCTAssertEqual(words(rig.pill.drop()), "Kate accepted your friend request")
+        XCTAssertEqual(words(dropShown(rig)), "Kate accepted your friend request")
         XCTAssertNil(rig.inbox.next, "told as it came up")
 
         XCTAssertTrue(rig.pill.wentAway(), "the view sends it away")
@@ -1487,7 +1521,7 @@ final class HelloDropTests: XCTestCase {
     func testAPillThatWentBackUpStaysTold() {
         let rig = pillRig()
         rig.inbox.add(.accepted(kate), at: rig.fakes.now)
-        _ = rig.pill.drop()
+        _ = dropShown(rig)
         rig.pill.gone()
         XCTAssertFalse(rig.pill.wentAway())
         XCTAssertNil(rig.inbox.next)
@@ -1680,30 +1714,30 @@ final class HelloDropTests: XCTestCase {
     func testDropKeepsThePillsLimitsAndWhatYouMadeDoesNotWait() {
         let rig = pillRig()
         rig.inbox.add(.accepted(kate), at: rig.fakes.now)
-        XCTAssertNotNil(rig.pill.drop())
+        XCTAssertNotNil(dropShown(rig))
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(600)
         rig.inbox.add(.joined(sam), at: rig.fakes.now)
-        XCTAssertNil(rig.pill.drop(), "ten minutes on")
+        XCTAssertNil(dropShown(rig), "ten minutes on")
         XCTAssertEqual(rig.pill.waiting?.id, "joined:sam", "kept for later")
 
         rig.inbox.add(.moment(.firstFriend), at: rig.fakes.now)
-        XCTAssertEqual(rig.pill.drop(), .moment(.firstFriend), "yours, at once")
+        XCTAssertEqual(dropShown(rig), .moment(.firstFriend), "yours, at once")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3000)
-        XCTAssertEqual(words(rig.pill.drop()), "Sam joined Block Party", "an hour after the last that counted")
+        XCTAssertEqual(words(dropShown(rig)), "Sam joined Block Party", "an hour after the last that counted")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3600)
         rig.inbox.add(.accepted(sam), at: rig.fakes.now)
-        XCTAssertEqual(words(rig.pill.drop()), "Sam accepted your friend request", "the day's third")
+        XCTAssertEqual(words(dropShown(rig)), "Sam accepted your friend request", "the day's third")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3600)
         rig.inbox.add(.joined(kate), at: rig.fakes.now)
-        XCTAssertNil(rig.pill.drop(), "3 a day")
+        XCTAssertNil(dropShown(rig), "3 a day")
         XCTAssertEqual(rig.pill.waiting?.id, "joined:kate", "kept for tomorrow")
     }
 }
