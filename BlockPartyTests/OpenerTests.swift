@@ -319,7 +319,9 @@ final class OpenerTests: XCTestCase {
         try XCTUnwrap(opener.hostDoor.followed(Town.cityPage, in: [], follows: follows))(.zero)
         XCTAssertEqual(opener.last, .push(TownPageKind.city))
         search.show([sewing])
-        try XCTUnwrap(opener.hostDoor.followed(sewing.name, in: [hosted("knit", host: sewing.name)], follows: follows))(.zero)
+        var knit = hosted("knit", host: sewing.name)
+        knit.groupID = sewing.id
+        try XCTUnwrap(opener.hostDoor.followed(sewing.name, in: [knit], follows: follows))(.zero)
         XCTAssertEqual(opener.last, .push(sewing))
         XCTAssertNil(opener.hostDoor.followed("Gone", in: [hosted("g1", host: "Gone")], follows: follows))
         XCTAssertNil(opener.hostDoor.followed(sewing.name, in: [card("e1")], follows: follows))
@@ -346,6 +348,31 @@ final class OpenerTests: XCTestCase {
                      "the newest has left the Town feed: nothing")
         try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), feed: feed, follows: [rocori]))(.zero)
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: away)), "one Event: that Event")
+    }
+
+    /// The bell's "added" row is never dead (added-pill review): once its Events have left the Town feed it opens the
+    /// page kept on the item when they were found, your own follow of it still first; a one-Event row too.
+    func testTheBellsAddedRowOpensItsKeptPageOnceItsEventsHaveGone() async throws {
+        let (opener, _, search, _, _) = await made()
+        var away = hosted("away", host: "Albany High School", game: awayGame)
+        away.followed = "ROCORI"
+        var concert = hosted("concert", host: "Paramount Center")
+        concert.followed = "ROCORI"
+        let rocoriItem = try XCTUnwrap(HelloItem.Added.found([away, concert], now: now).first)
+        XCTAssertEqual(rocoriItem.count, 2)
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: nil))(.zero)
+        let side = try XCTUnwrap(awayGame.teams.last)
+        XCTAssertEqual(opener.last, .push(side), "gone from the feed: ROCORI's page, kept")
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: [rocori]))(.zero)
+        XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)), "your own follow first")
+
+        var knit = hosted("knit", host: sewing.name)
+        knit.followed = sewing.name
+        knit.groupID = sewing.id
+        let sewingItem = try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)
+        search.show([sewing])
+        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, feed: [], follows: []))(.zero)
+        XCTAssertEqual(opener.last, .push(sewing), "one Event gone from the feed: its Group's page")
     }
 
     // MARK: A code or a Group's link from the camera

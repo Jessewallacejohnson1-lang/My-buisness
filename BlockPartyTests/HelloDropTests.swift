@@ -460,6 +460,39 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(Set(rows.map(\.id)), ["away", "concert", "recital"])
     }
 
+    /// The page of what you follow is kept on the item as its Events show it when found, and picked again when a later
+    /// batch joins, keeping the one known before once those Events have left the Town feed: your side's school in one
+    /// of its games, else the Group putting one on (added-pill review). Never another's Group.
+    func testAnAddedItemKeepsThePageItsEventsShowed() throws {
+        let (inbox, _) = inbox()
+        let json = """
+        {"sport": "Boys Basketball", "occasion": null,
+         "teams": [{"name": "Albany", "short": "Albany", "logo": "https://x/albany.png", "id": "u-albany"},
+                   {"name": "ROCORI", "short": "ROCORI", "logo": "https://x/rocori.png", "id": "u-rocori", "local": true}]}
+        """
+        let game = try JSONDecoder().decode(Game.self, from: Data(json.utf8))
+        let old = card("old", followed: nil, found: "2026-10-01 06:00")
+        let away = hosted("away", followed: "ROCORI", host: "Albany High School", game: game, found: "2026-10-21 08:00")
+        let concert = hosted("concert", followed: "ROCORI", host: "Paramount Center", found: "2026-10-21 10:00")
+        let school = HelloItem.Added.Page.school(id: "u-rocori", name: "ROCORI", logo: URL(string: "https://x/rocori.png"))
+        inbox.look(at: [old], now: town("2026-10-21 07:00"))
+        inbox.look(at: [old, away], now: town("2026-10-21 09:00"))
+        guard case .added(let found) = inbox.next?.what else { return XCTFail("found") }
+        XCTAssertEqual(found.page, school, "ROCORI's page, from your side of the game")
+        inbox.look(at: [old, concert], now: town("2026-10-21 11:00"))
+        guard case .added(let both) = inbox.next?.what else { return XCTFail("one item") }
+        XCTAssertEqual(both.count, 2)
+        XCTAssertEqual(both.page, school, "the game has left the Town feed: the page known before")
+
+        var knit = hosted("knit", followed: "Joetown Knitters", host: "Joetown Knitters")
+        knit.groupID = "g-knit"
+        XCTAssertEqual(HelloItem.Added.found([knit], now: town("2026-10-21 09:00")).first?.page, .group(id: "g-knit"))
+        var atTheHouse = hosted("house", followed: "The House", host: "Joetown Knitters")
+        atTheHouse.groupID = "g-knit"
+        XCTAssertNil(HelloItem.Added.found([atTheHouse], now: town("2026-10-21 09:00")).first?.page,
+                     "a Group's Event at the Place you follow: not the Place's page")
+    }
+
     /// The pill's memory saved before this change (no ids) still loads, and its item acts as its one Event.
     func testAPillMemorySavedBeforeStillLoads() {
         let (_, keep) = inbox()

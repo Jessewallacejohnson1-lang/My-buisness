@@ -71,6 +71,17 @@ struct HelloItem: Codable, Hashable, Identifiable {
         /// Every new Event's id, the newest found first (added-pill 02). nil in one saved before: optional, so the
         /// pill's memory, read as one array, still loads.
         var eventIds: [String]?
+        /// The page of what you follow as its Events showed it when found or merged (`page(of:in:)`, added-pill
+        /// review): the bell's row opens it once they have left the Town feed. nil in one saved before, and when none
+        /// was known.
+        var page: Page?
+
+        enum Page: Codable, Hashable {
+            /// Your side's school in one of its games, opened as a final's school is.
+            case school(id: String, name: String, logo: URL?)
+            /// The Group putting one of them on, by its id.
+            case group(id: String)
+        }
     }
 
     /// A final as the pill says it.
@@ -253,7 +264,8 @@ extension HelloItem.Added {
                                    eventDate: newest.eventDate, startTime: newest.startTime, count: group.count,
                                    picture: picture?.url, pictureIsPhoto: picture?.photo ?? false,
                                    // Not the same picture on both sides of the bell's row.
-                                   photo: own == picture?.url ? nil : own, eventIds: group.map(\.id))
+                                   photo: own == picture?.url ? nil : own, eventIds: group.map(\.id),
+                                   page: Self.page(of: name, in: group))
         }
     }
 
@@ -261,7 +273,7 @@ extension HelloItem.Added {
     func picturing(_ picture: (url: URL, photo: Bool)) -> HelloItem.Added {
         HelloItem.Added(name: name, day: day, eventId: eventId, title: title, eventDate: eventDate, startTime: startTime,
                         count: count, picture: picture.url, pictureIsPhoto: picture.photo,
-                        photo: photo == picture.url ? nil : photo, eventIds: eventIds)
+                        photo: photo == picture.url ? nil : photo, eventIds: eventIds, page: page)
     }
 
     /// Whose picture, for what you follow (BP app added-pill 01; Jesse, 2026-12-01: "ROCORI's own logo every
@@ -278,6 +290,17 @@ extension HelloItem.Added {
             if let face = card.hostAvatar { return (face, true) }
         }
         return nil
+    }
+
+    /// The page of what you follow among `cards`, as the bell's row opens it: your side's school in one of its games
+    /// when it has a page (a starred activity's too), else the Group putting on one it hosts (`hosts`). Never another
+    /// school's, Place's or Group's. nil: none known.
+    static func page(of name: String, in cards: [FeedCardItem]) -> Page? {
+        if let school = cards.lazy.compactMap({ $0.game?.sides(followed: name)?.mine }).first(where: \.hasPage),
+           let id = school.id {
+            return .school(id: id, name: school.name, logo: school.logo)
+        }
+        return cards.first { hosts($0, name) && $0.groupID != nil }?.groupID.map { Page.group(id: $0) }
     }
 
     /// Your own follow of that name, as the Following list shows it: the Town feed names a school by the short name
@@ -475,13 +498,15 @@ final class HelloInbox {
         for added in HelloItem.Added.found(cards.filter { !seen.contains($0.id) }, now: now, follows: follows) {
             let id = HelloItem(what: .added(added), at: now).id
             if let index = items.firstIndex(where: { $0.id == id }) {
-                // More the same day, not yet said: one item, the newest, every Event's id, and the picture picked
-                // again over them all (added-pill 02); with none known now, the earlier one's.
+                // More the same day, not yet said: one item, the newest, every Event's id, and the picture and the
+                // page picked again over them all (added-pill 02); with none known now, the earlier one's.
                 // ponytail: once said, the rest of that day's are left for the feed to show.
                 guard !items[index].told, case .added(let earlier) = items[index].what else { continue }
                 var both = added
                 both.eventIds = added.ids + earlier.ids.filter { !added.ids.contains($0) }
                 both.count = both.ids.count
+                both.page = HelloItem.Added.page(of: added.name, in: cards.filter { both.ids.contains($0.id) })
+                    ?? earlier.page
                 let picture = HelloItem.Added.picture(of: added.name, in: cards.filter { both.ids.contains($0.id) },
                                                       follows: follows)
                     ?? earlier.picture.map { (url: $0, photo: earlier.pictureIsPhoto) }

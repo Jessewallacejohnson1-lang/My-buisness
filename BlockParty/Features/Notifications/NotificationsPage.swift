@@ -233,16 +233,19 @@ struct PostPage: View {
 }
 
 extension HostOpener {
-    /// Where the bell's "added" row goes (BP app added-pill 04; Jesse, 2026-12-01): "ROCORI added 6 events." opens the
-    /// page of what you follow (`followed`), whose Events card lists them; "added an event: …", or with no page known,
-    /// its newest Event while the Town feed has it. nil: nowhere, and the row stays still.
+    /// Where the bell's "added" row goes (BP app added-pill 04; Jesse, 2026-12-01), never nowhere while anything is
+    /// known (added-pill review): "ROCORI added 6 events." opens the page of what you follow (`followed`: your own
+    /// follow of it, else the page kept on the item), whose Events card lists them, else its newest Event while the
+    /// Town feed has it; "added an event: …" opens that Event, else the page. nil: neither is known, and the row
+    /// stays still.
     func bellRow(_ added: HelloItem.Added, feed: [FeedCardItem], follows: [FollowRow]?) -> ((CGRect) -> Void)? {
-        if added.count > 1,
-           let page = followed(added.name, in: feed.filter { added.ids.contains($0.id) }, follows: follows) {
-            return page
+        let page = followed(added.name, in: feed.filter { added.ids.contains($0.id) }, page: added.page,
+                            follows: follows)
+        var newest: ((CGRect) -> Void)?
+        if let card = feed.first(where: { $0.id == added.eventId }) {
+            newest = { _ in push(NoticeEventRoute(item: card)) }
         }
-        guard let card = feed.first(where: { $0.id == added.eventId }) else { return nil }
-        return { _ in push(NoticeEventRoute(item: card)) }
+        return added.count > 1 ? page ?? newest : newest ?? page
     }
 }
 
