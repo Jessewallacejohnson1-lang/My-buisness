@@ -94,10 +94,61 @@ final class ShareSheetTests: XCTestCase {
 
     // MARK: Copy link
 
-    /// Events have no web page yet, so Copy link copies the share's words and the website (Jesse, round 2).
+    /// A sample Event has no web page, so Copy link copies the share's words and the website (Jesse, round 2).
     func testCopyLinkCopiesTheWordsAndTheWebsite() {
         let payload = SharePayload.event(item(imageUrl: nil))
         XCTAssertEqual(payload.copied, payload.shareText + " blockpartymn.com")
+    }
+
+    // MARK: An Event's own link (share-sheet 03)
+
+    private static let realID = "263e5bba-dc2e-4261-91e9-055f412e5edd"
+
+    private func real(groupID: String? = nil) -> FeedCardItem {
+        var card = FeedCardItem(UpcomingEvent(id: Self.realID.uppercased(), title: "Santa and Mrs. Claus Arrive",
+                                              eventDate: "2033-12-02", startTime: "4 PM", location: "College Ave",
+                                              goingCount: 0, createdAt: "2033-11-01T12:00:00Z", imageUrl: nil,
+                                              rsvpd: false))
+        card.groupID = groupID
+        return card
+    }
+
+    /// An Event's share sends its own page and nothing else: Messages, Copy link, WhatsApp and More all get the link.
+    func testAnEventsShareSendsItsOwnLinkAlone() throws {
+        let payload = SharePayload.event(real())
+        let link = try XCTUnwrap(payload.link)
+        XCTAssertEqual(link.absoluteString, "https://blockpartymn.com/e/\(Self.realID)")
+        XCTAssertTrue(payload.sendsLinkAlone)
+        XCTAssertEqual(payload.copied, link.absoluteString)
+        let whatsApp = try XCTUnwrap(ShareCenter.OtherApp.whatsApp.url(for: payload))
+        XCTAssertEqual(URLComponents(url: whatsApp, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, link.absoluteString)
+        XCTAssertTrue(ShareCenter.OtherApp.messenger.url(for: payload)!.absoluteString.contains("blockpartymn.com%2Fe%2F"))
+    }
+
+    /// A Group's Event has a link only when the Town's list says its Group is public and approved.
+    func testAGroupsEventHasALinkOnlyWhenTheGroupIsPublic() {
+        var open = TownGroup(id: "sewing", name: "Sewing", photos: [])
+        var closed = TownGroup(id: "quilts", name: "Quilts", photos: [])
+        closed.isPrivate = true
+        XCTAssertNil(SharePayload.event(real(groupID: "sewing")).link, "not known yet: no link")
+        XCTAssertNotNil(SharePayload.eventLink(real(groupID: "SEWING"), groups: [open, closed]))
+        XCTAssertNil(SharePayload.eventLink(real(groupID: "quilts"), groups: [open, closed]))
+        open.status = "pending"
+        XCTAssertNil(SharePayload.eventLink(real(groupID: "sewing"), groups: [open]))
+        XCTAssertNil(SharePayload.eventLink(real(groupID: "gone"), groups: [open, closed]))
+    }
+
+    /// The link reads back as its Event; nothing else does.
+    func testAnEventsLinkNamesItAndNothingElse() {
+        XCTAssertEqual(EventLink.eventID(from: URL(string: "https://www.blockpartymn.com/e/\(Self.realID.uppercased())")!), Self.realID)
+        XCTAssertEqual(EventLink.eventID(from: URL(string: "blockparty://event/\(Self.realID)")!), Self.realID)
+        for words in ["https://blockpartymn.com/g/\(Self.realID)", "http://blockpartymn.com/e/\(Self.realID)",
+                      "https://evil.com/e/\(Self.realID)", "https://blockpartymn.com/e/share-1"] {
+            XCTAssertNil(EventLink.eventID(from: URL(string: words)!), words)
+        }
+        XCTAssertNil(EventLink.link(for: "share-1"), "a sample has no page")
+        XCTAssertNil(GroupLink.groupID(from: EventLink.link(for: Self.realID)!))
+        XCTAssertNil(YourCode.userID(from: EventLink.link(for: Self.realID)!))
     }
 
     // MARK: A place (BP app place-pages 11)

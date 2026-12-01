@@ -361,6 +361,7 @@ struct MainTabsView: View {
         // Done island are over, so it opens where it can be seen (Jesse, 2026-11-06).
         .onChange(of: code.id, initial: true) { openWaitingCode() }
         .onChange(of: code.group, initial: true) { openWaitingCode() }
+        .onChange(of: code.event, initial: true) { openWaitingCode() }
         .onChange(of: codeReady) { openWaitingCode() }
         // A Group's link the Town can't see yet (start-a-group 07).
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}

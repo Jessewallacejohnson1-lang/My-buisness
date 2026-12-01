@@ -128,14 +128,20 @@ nonisolated struct WaitingCode {
     private(set) var hadNoAccount = false
     /// A Group's link (start-a-group 07): its page once the tabs are up.
     private(set) var group: String?
+    /// An Event's link (share-sheet 03): its page once the tabs are up.
+    private(set) var event: String?
 
     /// `signedOut`: the launch has looked and found no account. While it's still looking that's
     /// false, and `foundNoAccount` puts it right.
-    /// Whether the URL was a neighbour's code or a Group's link; anything else is let go.
+    /// Whether the URL was a neighbour's code, a Group's link or an Event's; anything else is let go.
     @discardableResult
     mutating func opened(_ url: URL, signedOut: Bool) -> Bool {
         if let read = GroupLink.groupID(from: url) {
             group = read
+            return true
+        }
+        if let read = EventLink.eventID(from: url) {
+            event = read
             return true
         }
         guard let read = YourCode.userID(from: url) else { return false }
@@ -164,6 +170,13 @@ nonisolated struct WaitingCode {
         guard ready, let group else { return nil }
         self.group = nil
         return group
+    }
+
+    /// The Event to open now, once. Nothing until `ready`, and it stays till then.
+    mutating func takeEvent(ready: Bool) -> String? {
+        guard ready, let event else { return nil }
+        self.event = nil
+        return event
     }
 
     /// An account ended: what it was waiting for isn't the next person's.

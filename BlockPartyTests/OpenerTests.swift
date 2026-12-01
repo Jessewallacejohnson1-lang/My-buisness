@@ -273,6 +273,24 @@ final class OpenerTests: XCTestCase {
         XCTAssertFalse(offline.groupNotReady)
     }
 
+    /// An Event's link (share-sheet 03) waits for the app to be ready, then opens its page once while the feed has it,
+    /// else Town.
+    func testAnEventsLinkWaitsThenOpensItsPageOrTown() async {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        var code = WaitingCode()
+        XCTAssertFalse(code.opened(URL(string: "https://blockpartymn.com/e/e2")!, signedOut: false), "not an id: let go")
+        let id = "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+        XCTAssertTrue(code.opened(EventLink.link(for: id.uppercased())!, signedOut: false))
+        _ = opener.openWaiting(&code, ready: false)
+        XCTAssertEqual(opener.path.count, 0)
+        _ = opener.openWaiting(&code, ready: true)
+        XCTAssertEqual(box.selected, [.town], "the feed doesn't have it")
+        _ = opener.openWaiting(&code, ready: true)
+        XCTAssertEqual(box.selected, [.town], "once")
+        opener.open(.eventLink("e2"))
+        XCTAssertEqual(opener.last, .push(card("e2")))
+    }
+
     // MARK: Back where you left off, and the Event page's open count
 
     /// The Event page put back after a restart is on the stack and isn't counted again; the next open from Town is,

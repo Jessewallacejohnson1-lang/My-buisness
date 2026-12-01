@@ -40,12 +40,18 @@ struct SharePayload: Identifiable {
         self.shareText = shareText
     }
 
-    /// Its own page on the website, already in `shareText`: a Group's (start-a-group 07).
+    /// Its own page on the website: a Group's, already in `shareText` (start-a-group 07), or an Event's (share-sheet 03).
     var link: URL?
 
-    /// What Copy link copies: the words and the website, since an Event has no page of its own on it yet
-    /// (Jesse, share-sheet round 2); a share with its own link, just the words.
-    var copied: String { link == nil ? shareText + " " + FriendsInvite.link.host()! : shareText }
+    /// An Event with its own page sends that link and nothing else: Messages, WhatsApp and Messenger draw it as one
+    /// bubble with the Event's photo and title, as Partiful's does (Jesse, share-sheet 03, 2026-12-01).
+    var sendsLinkAlone: Bool { isEvent && link != nil }
+
+    /// What Copy link copies: an Event's link; a Group's words with its link; else the words and the website.
+    var copied: String {
+        if sendsLinkAlone, let link { return link.absoluteString }
+        return link == nil ? shareText + " " + FriendsInvite.link.host()! : shareText
+    }
 }
 
 @MainActor
@@ -73,6 +79,9 @@ final class ShareCenter: ObservableObject {
 
     func present(_ payload: SharePayload) {
         guard self.payload == nil else { return }   // one at a time
+        var payload = payload
+        // A Group's Event has its link only when the Group is public, which only the Town's list of Groups knows.
+        if payload.isEvent, let card = payload.card { payload.link = SharePayload.eventLink(card, groups: you?.groups) }
         self.payload = payload
         shownLook = .charcoal
         shownPhoto = nil
@@ -134,6 +143,7 @@ final class ShareCenter: ObservableObject {
 
     private func activityItems() -> [Any] {
         guard let payload else { return [] }
+        if payload.sendsLinkAlone, let link = payload.link { return [link] }
         var items: [Any] = [payload.shareText]
         if let img = renderedImage() { items.insert(img, at: 0) }
         return items
@@ -156,21 +166,22 @@ final class ShareCenter: ObservableObject {
         presenter.present(vc, animated: true)
     }
 
-    /// "Messages": Apple's composer with the card and the words.
+    /// "Messages": Apple's composer with an Event's link alone, else the card and the words.
     func sendMessages() {
-        guard let presenter else { return }
+        guard let presenter, let payload else { return }
         Haptics.light()
-        let event = isEvent, id = payload?.eventID
+        let event = isEvent, id = payload.eventID
+        let alone = payload.sendsLinkAlone
         MessagesComposer.present(from: presenter,
-                                 text: payload?.shareText ?? "",
-                                 image: renderedImage(),
+                                 text: alone ? payload.copied : payload.shareText,
+                                 image: alone ? nil : renderedImage(),
                                  sent: {
                                      if event { HelloMoments.shared.reach(.firstShare) }
                                      Self.recordShare(id)
                                  })
     }
 
-    /// "Copy link": the words and the website.
+    /// "Copy link": an Event's link, else the words and the website.
     func copyLink() {
         guard let payload else { return }
         UIPasteboard.general.string = payload.copied
@@ -253,7 +264,18 @@ extension SharePayload {
         payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: photo(item.image))
         payload.eventID = item.id
         payload.card = item
+        payload.link = eventLink(item, groups: nil)
         return payload
+    }
+
+    /// An Event's own page, for one anyone may see (share-sheet 03): none for a Group's Event unless that Group is
+    /// public and approved, since its page would show nothing to anyone outside it.
+    static func eventLink(_ item: FeedCardItem, groups: [TownGroup]?) -> URL? {
+        if let groupID = item.groupID?.lowercased() {
+            guard let group = groups?.first(where: { $0.id.lowercased() == groupID }),
+                  !group.isPrivate, group.status == "approved" else { return nil }
+        }
+        return EventLink.link(for: item.id)
     }
 
     /// A group, from its Group page or Invite friends: what it is, when and where it meets, and its own link
@@ -292,5 +314,27 @@ extension SharePayload {
         case .eventPhoto(let url), .placePhoto(let url, _, _, _): url
         case .placeLogo, .fallback: nil
         }
+    }
+}
+
+/// An Event's own link, the website's `/e/<id>` (share-sheet 03): its page for someone without the app, the Event in
+/// the app for someone with it (Associated Domains, BP app backlog 10).
+nonisolated enum EventLink {
+    static let host = "event"
+    static let webPath = "e"
+
+    /// nil for an id that isn't a real Event's (a sample's).
+    static func link(for eventID: String) -> URL? {
+        guard let id = UUID(uuidString: eventID)?.uuidString.lowercased() else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = YourCode.webHost
+        parts.path = "/\(webPath)/\(id)"
+        return parts.url
+    }
+
+    /// The Event a link names, as a lowercase id. Anything else is nil.
+    static func eventID(from url: URL) -> String? {
+        YourCode.id(in: url, appHost: host, webPath: webPath)
     }
 }
