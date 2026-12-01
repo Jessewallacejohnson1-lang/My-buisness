@@ -19,8 +19,9 @@ enum HelloDrop {
         case news(TownNews)
         /// A contact who just joined, or a friend who accepted: their page (hello-drop 04, 06).
         case person(Neighbor)
-        /// An Event by its id, from the Town feed's cards; Town when it has gone (hello-drop 07).
-        case eventID(String)
+        /// A final's game by its id, from the Town feed's cards; once it has gone, `page`, its school's page, else Town
+        /// (hello-drop 07, added-pill 03).
+        case eventID(String, page: Game.Team? = nil)
         /// A count's Events: a tap opens the pill down into them (hello-drop 10).
         case events([Listed])
     }

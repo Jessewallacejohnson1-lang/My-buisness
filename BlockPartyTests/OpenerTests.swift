@@ -222,13 +222,28 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(feed.views.unsent.last, FeedAction(itemID: "n1", kind: .link, onNews: true))
     }
 
-    /// The hello pill: an Event while the feed has it, else Town.
+    /// The hello pill: an Event while the Town feed has it, at once with no read, though a page is known; gone, with no
+    /// page known, Town (added-pill 03).
     func testTheHelloPillOpensWhatItNames() async {
         let (opener, _, _, _, box) = await made(tab: .search)
-        opener.open(hello: .eventID("e2"))
-        XCTAssertEqual(opener.last, .push(card("e2")))
-        opener.open(hello: .eventID("gone"))
+        let school = Game.Team(followed: row(.team, "u-cathedral", "Cathedral"))
+        opener.open(hello: .eventID("e2", page: school))
+        XCTAssertEqual(opener.last, .push(card("e2")), "on the Town feed: its Event")
+        opener.open(hello: .eventID("gone", page: nil))
         XCTAssertEqual(box.selected, [.town])
+    }
+
+    /// A final whose game has left the Town feed opens its school's page, the one the bell's final row opens, not Town
+    /// (added-pill 03).
+    func testAFinalGoneFromTheTownFeedOpensItsSchoolsPage() async throws {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        let final = try XCTUnwrap(HelloItem.Final(TeamFinal.sample(won: true)))
+        let tap = try XCTUnwrap(HelloItem(what: .final(final), at: now).message()?.target)
+        opener.open(hello: tap)
+        let page = try XCTUnwrap(final.teamPage)
+        XCTAssertEqual(page.id, "65ff8993-eb57-4c99-bdf9-94e8523ce960")
+        XCTAssertEqual(opener.last, .push(page), "Saint John's page")
+        XCTAssertEqual(box.selected, [], "not Town")
     }
 
     // MARK: What you follow, by its name (added-pill 04)
