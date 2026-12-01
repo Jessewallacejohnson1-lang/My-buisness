@@ -170,6 +170,10 @@ struct DailyPage: View {
     var news: [TownNews] = []
     /// The Town feed's whole list in its order, for For you (daily-tab 25).
     var feed: [TownFeedEntry] = []
+    /// The Event calendar's Events by day (`SearchModel.calendarDays`), the week's photo circles; nil until read.
+    var calendar: [Date: [DailyEvent]]? = nil
+    /// The week's calendar button: the Event calendar on its own page, on the day the week shows (five-tabs 13).
+    var openCalendar: (Date) -> Void = { _ in }
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far the page has scrolled, held only up to `edgeFade`.
@@ -217,10 +221,13 @@ struct DailyPage: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     DailyMasthead()
-                    DailyWeekRow(days: days, shown: shown, friends: friends) { tapped in
+                    DailyWeekRow(days: days, shown: shown, friends: friends,
+                                 events: DailyWeek.photoFirst(days, in: calendar)) { tapped in
                         withAnimation(reduceMotion ? nil : Motion.select) {
                             picked = tapped == days[0] ? nil : tapped.id
                         }
+                    } openCalendar: {
+                        openCalendar(day.start)
                     }
                     .padding(.top, DailyTopMetric.toWeek)
                     // The system's selection tick on a tap, and only then (not at midnight).

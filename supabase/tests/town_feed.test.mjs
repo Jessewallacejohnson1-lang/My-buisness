@@ -967,7 +967,7 @@ test('the score breakdown is filled for the admin and null for everyone else', a
   await db.exec(`set request.jwt.claims = '${ADMIN}'`);
   const { score } = (await feed('2026-10-08 12:00'))[0];
   assert.deepEqual(score, {
-    interest: 3, gender: 0, yours: 0, new: 0, friend: 0, follow: 0, tapped: 0, town: 1, seen: 1, facts: 1, live: false,
+    interest: 3, gender: 0, age: 0, yours: 0, new: 0, friend: 0, follow: 0, tapped: 0, town: 1, seen: 1, facts: 1, live: false,
     learned: 0, learnedX: 1, learnedKey: null,
     popular: 0, size: 0, sizeStep: 1, importance: 1.5, daysAway: 1,
     soon: 0.9057, acted: 1, notInterested: 1, spacing: 1, newSpot: false, pool: 'discovery', total: 4.9815, spot: 1, of: 1,
@@ -2688,8 +2688,8 @@ test("a group's Event mutes the group by the name its card shows; signed out can
 });
 
 // Onboarding ticket 19: under 18 never sees what its place keeps to 18+ or 21+.
-async function born(id, birthday) {
-  await signIn(id);
+async function born(id, birthday, interests = []) {
+  await signIn(id, interests);
   await db.exec('reset role');
   await db.query('update public.town_profiles set birthday = $2 where user_id = $1', [id, birthday]);
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${id}'`);
@@ -5007,4 +5007,53 @@ test("a place's better story leads its others, whatever came first, and a must-k
   await rateNews('Water main break', 1, true);
   await db.exec('set role anon');
   assert.equal((await newsTitles('2026-10-08 18:00'))[0], 'Water main break', 'a must-know is never held back as level 1');
+});
+
+// BP app owner-judge 06: the age lift.
+async function aged(title, date, ages) {
+  const id = await add(title, date, { start_time: '3 PM' });
+  await db.query('update public.club_events set ages = $2 where id = $1', [id, ages]);
+  return id;
+}
+
+test('a teen never gets a 21+ Event, and a Teens one moves up for them (owner-judge 06)', async () => {
+  await reset();
+  await add('Book club', '2026-10-12', { start_time: '3 PM' });
+  await aged('Youth night', '2026-10-14', 'Teens');
+  await aged('Wine tasting', '2026-10-13', '21+');
+  await signIn(ME);
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Book club', 'Wine tasting', 'Youth night'], 'no birthday: as before');
+  await born(ME, '2011-03-01');   // 15
+  const rows = await feed('2026-10-08 12:00');
+  assert.deepEqual(rows.map((r) => r.title), ['Youth night', 'Book club']);
+  assert.notEqual(rows[0].reason, 'interest', 'the card says no reason for it');
+});
+
+test("a parent's Kids Event moves up; an adult who didn't pick Families & kids loses nothing (owner-judge 06)", async () => {
+  await reset();
+  await add('Book club', '2026-10-12', { start_time: '3 PM' });
+  await aged('Story time', '2026-10-14', 'Kids');
+  await aged('Lego club', '2026-10-15', 'Ages 6–14');
+  await born(ME, '1990-05-05');
+  const before = ['Book club', 'Story time', 'Lego club'];
+  assert.deepEqual(await titles('2026-10-08 12:00'), before, 'an adult: everything, as before');
+  await born(ME, '1990-05-05', ['families_kids']);
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Story time', 'Lego club', 'Book club'], 'a parent');
+  await born(ME, '2011-03-01', ['families_kids']);
+  assert.deepEqual(await titles('2026-10-08 12:00'), before, 'a teen who picked it is no parent');
+});
+
+test('Older adults move up from 65; Adults, All ages and "10+" lift nobody (owner-judge 06, 08)', async () => {
+  await reset();
+  await add('Book club', '2026-10-12', { start_time: '3 PM' });
+  await aged('Meat raffle', '2026-10-14', 'Adults');
+  await aged('Balance class', '2026-10-15', 'Older adults');
+  await aged('Robotics', '2026-10-13', '10+');
+  const plain = ['Book club', 'Robotics', 'Meat raffle', 'Balance class'];
+  await born(ME, '1962-01-01');   // 64
+  assert.deepEqual(await titles('2026-10-08 12:00'), plain);
+  await born(ME, '1960-01-01');   // 66
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Balance class', 'Book club', 'Robotics', 'Meat raffle']);
+  await born(ME, '2011-03-01');   // 15: no lift, and an Adults word hides nothing
+  assert.deepEqual(await titles('2026-10-08 12:00'), plain);
 });
