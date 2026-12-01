@@ -142,6 +142,8 @@ struct DailyEvent: Identifiable {
         )
         item.what = what
         item.whole = flyer != nil
+        // Its card's Now runs to the same end as its row's (BP app codebase-health-3 09).
+        item.endAt = ends
         return DailyEvent(item: item, starts: starts, ends: ends)
     }
     #endif
