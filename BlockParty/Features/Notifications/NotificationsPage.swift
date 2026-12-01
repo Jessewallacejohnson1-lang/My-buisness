@@ -142,6 +142,11 @@ struct NotificationsPage: View {
         }
         // Your own Events' cards, read again on every visit, so their rows open with today's hearts.
         .task { await inbox.freshen() }
+        // What you follow, read on every visit, so an "added" row shows its own follow's picture, as the pill does
+        // (added-pill 01). A failed read keeps the pictures the rows have.
+        .task {
+            if let follows = try? await CommunityAPI(auth: AuthStore.shared).myFollows() { inbox.know(follows: follows) }
+        }
         // One found while the page was up was shown on it too.
         .onDisappear { if looking { inbox.toldAll() } }
     }

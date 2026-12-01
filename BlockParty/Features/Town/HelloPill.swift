@@ -31,6 +31,9 @@ final class HelloPill {
         /// Friend requests you sent that were accepted since your last Friends page visit
         /// (hello-drop 06); nil when it can't read.
         var accepted: @MainActor () async -> [Neighbor]?
+        /// What you follow, as the Following list reads it (`my_follows`): an "added" line's picture is its own
+        /// follow's (added-pill 01). nil when the read failed.
+        var follows: @MainActor () async -> [FollowRow]?
     }
 
     /// What the day's line is worked out from: your Going, your groups, and the Town feed's cards
@@ -77,6 +80,8 @@ final class HelloPill {
     private var readsIn = false
     private var attendedAt = Date.distantPast
     private var acceptedAt = Date.distantPast
+    /// The follows read is out: launch's first task and its active phase ask at once.
+    private var askingFollows = false
     /// The item on the pill now, told once it's up.
     private var saying: String?
 
@@ -119,7 +124,8 @@ final class HelloPill {
             async let finals: Void = readFinals()
             async let accepted: Void = readAccepted()
             async let joined: Void = readJoined()
-            _ = await (attended, finals, accepted, joined)
+            async let follows: Void = readFollows()
+            _ = await (attended, finals, accepted, joined, follows)
             readsIn = true
         }
         return Morning(hello: greeting.text, first: seen == nil, reads: reading)
@@ -176,6 +182,7 @@ final class HelloPill {
 
     /// A later open's reads, one after the other; what they find drops when it may.
     func readLater() async {
+        await readFollows()
         await readAttended()
         await readFinals()
         await readAccepted()
@@ -204,6 +211,15 @@ final class HelloPill {
         attendedAt = clock()
         guard let count = await reads.attended() else { return }
         moments.attended(count)
+    }
+
+    /// What you follow, once a session (a new account reads again): an "added" item kept, or found after, takes its
+    /// own follow's picture. A failed read leaves the pictures as found and tries again on the next open.
+    private func readFollows() async {
+        guard inbox.follows == nil, !askingFollows else { return }
+        askingFollows = true
+        defer { askingFollows = false }
+        if let read = await reads.follows() { inbox.know(follows: read) }
     }
 
     /// New finals since the last read, into the pill's memory, newest first.
@@ -281,6 +297,7 @@ extension HelloPill.Reads {
             accepted: {
                 await friendsBook.refresh()
                 return friendsBook.loaded && !friendsBook.failed ? friendsBook.accepted : nil
-            })
+            },
+            follows: { try? await CommunityAPI(supabase).myFollows() })
     }
 }

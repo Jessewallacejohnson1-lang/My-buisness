@@ -46,11 +46,12 @@ struct DailyFollowing: Identifiable {
         }
     }
 
-    /// Your side's logo for a game (`Game.sides`, a co-op's too), else who puts it on, and whether it's a logo.
+    /// Whose picture, as the hello pill's "added" line picks it (BP app added-pill 01), without the follows read:
+    /// your side's logo for a game (`Game.sides`, a co-op's too), else the host's when it is what you follow, and
+    /// whether it's a logo. None: the name's initial.
     static func avatar(of card: FeedCardItem, name: String) -> (url: URL?, logo: Bool) {
-        if let logo = card.game?.sides(followed: name)?.mine.logo { return (logo, true) }
-        if let picture = card.hostPicture { return (picture.url, picture.kind == .logo) }
-        return (card.hostAvatar, false)
+        let face = HelloItem.Added.picture(of: name, in: [card], follows: nil)
+        return (face?.url, face.map { !$0.photo } ?? false)
     }
 
     /// After the name: "vs Sartell." for a game (Jesse, 2026-10-26), else the Event's own title without the name

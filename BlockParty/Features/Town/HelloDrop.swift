@@ -40,7 +40,10 @@ enum HelloDrop {
             if let photo = event.photo {
                 picture = photo
             } else {
-                let found = HelloItem.Added.picture(event.item)
+                // Whose picture for what you follow, as the "added" line's (added-pill 01): a game of your team
+                // shows your side's logo. Else, and for anything else, who puts it on.
+                let found = event.item.followed.flatMap { HelloItem.Added.picture(of: $0, in: [event.item], follows: nil) }
+                    ?? HelloItem.Added.picture(event.item)
                 picture = found?.url
                 logo = found.map { !$0.photo } ?? false
             }
@@ -62,6 +65,9 @@ enum HelloDrop {
         var photo = false
         var tint: UInt32? = nil
         var confetti: [UInt32]? = nil
+        /// With no picture, this letter on the white disc: what you follow added, when Block Party has no picture
+        /// of it (added-pill 01). nil: no picture at all.
+        var letter: String? = nil
 
         /// Its picture is a person's (a contact who joined, a request accepted), so it is the squircle.
         var isPerson: Bool {
@@ -591,8 +597,8 @@ struct HelloDropView: View {
         }
     }
 
-    /// The picture at the line's left: a person or a news photo round, a logo on its white disc, a count's
-    /// first Events overlapping, three at most (hello-drop 10).
+    /// The picture at the line's left: a person or a news photo round, a logo on its white disc (with none, the
+    /// letter of what you follow, added-pill 01), a count's first Events overlapping, three at most (hello-drop 10).
     @ViewBuilder
     private func picture(_ said: HelloDrop.Message, photos: Int) -> some View {
         if let rows {
@@ -606,12 +612,14 @@ struct HelloDropView: View {
                 }
             }
             .accessibilityHidden(true)
-        } else if let logo = said.logo {
+        } else if said.logo != nil || said.letter != nil {
             Group {
-                if said.photo {
+                if said.photo, let logo = said.logo {
                     Avatar(logo, size: Self.picture, blank: said.isPerson ? .figure : .initial(""))
                 } else {
-                    LogoDisc(logo: logo, initial: "", logoSide: Self.logoSide, letter: .sansSemibold(12))
+                    // The letter only with no picture: one loading stays the plain white disc.
+                    LogoDisc(logo: said.logo, initial: said.logo == nil ? said.letter ?? "" : "", logoSide: Self.logoSide,
+                             letter: .sansSemibold(12))
                 }
             }
             .frame(width: Self.picture, height: Self.picture)

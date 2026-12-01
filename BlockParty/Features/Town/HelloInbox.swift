@@ -62,7 +62,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
         let eventDate: String?
         let startTime: String?
         var count: Int
-        /// The host's picture, else its place's, else the Event's, and whether it's a photo.
+        /// Whose picture: what you follow's own (`picture(of:in:follows:)`), and whether it's a photo; nil leaves the
+        /// name's first letter on the white disc.
         let picture: URL?
         let pictureIsPhoto: Bool
         /// The Event's own picture, the bell row's thumbnail.
@@ -184,8 +185,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
                               confetti: final.confetti)
         case .moment: nil
         case .added(let added):
+            // One saved with no picture said photo by its old default: the letter's white disc all the same.
             HelloDrop.Message(text: "\(added.name) added \(added.count == 1 ? "an event" : "\(added.count) events")",
-                              target: .eventID(added.eventId), logo: added.picture, photo: added.pictureIsPhoto)
+                              target: .eventID(added.eventId), logo: added.picture,
+                              photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : NewEventCopy.waiting,
                               target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
@@ -208,7 +211,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             (added.name, added.count == 1
                 ? "added an event: \(added.title)" + (added.when(now: now).map { ", \($0)" } ?? "") + "."
                 : "added \(added.count) events.",
-             added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
+             added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
         case .posted(let posted):
             ("You", "shared \(posted.title)." + (posted.live ? "" : " It goes up once it's checked."),
              posted.photo.map { Picture.place($0) } ?? Picture.tick)
@@ -222,25 +225,66 @@ extension HelloItem.Added {
         EventWhen.short(date: eventDate, time: startTime, now: now)
     }
 
+    /// The white disc's letter when there's no picture: the name's first, as the bell's disc draws it.
+    var letter: String { String(name.prefix(1)) }
+
     /// New cards on the Town feed: each of something you follow, grouped by what it's of, the
-    /// newest found first within.
-    static func found(_ cards: [FeedCardItem], now: Date) -> [HelloItem.Added] {
+    /// newest found first within. `follows`: what you follow, as the Following list read it; nil before a read.
+    static func found(_ cards: [FeedCardItem], now: Date, follows: [FollowRow]? = nil) -> [HelloItem.Added] {
         let fresh = cards.filter { !$0.cancelled && $0.followed != nil }
         let byName = Dictionary(grouping: fresh) { $0.followed ?? "" }
         return byName.keys.sorted().compactMap { name in
             let group = (byName[name] ?? []).sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
             guard let newest = group.first else { return nil }
             let own = url(newest.image)
-            let picture = Self.picture(newest)
+            let picture = Self.picture(of: name, in: group, follows: follows)
             return HelloItem.Added(name: name, day: Town.day(now), eventId: newest.id, title: newest.title,
                                    eventDate: newest.eventDate, startTime: newest.startTime, count: group.count,
-                                   picture: picture?.0, pictureIsPhoto: picture?.1 ?? true,
+                                   picture: picture?.url, pictureIsPhoto: picture?.photo ?? false,
                                    // Not the same picture on both sides of the bell's row.
-                                   photo: own == picture?.0 ? nil : own)
+                                   photo: own == picture?.url ? nil : own)
         }
     }
 
-    /// Who it's of, as a pill's picture: its host's, else its place's, else its own photo.
+    /// The same, with `picture` its own follow's (`followed(_:in:)`).
+    func picturing(_ picture: (url: URL, photo: Bool)) -> HelloItem.Added {
+        HelloItem.Added(name: name, day: day, eventId: eventId, title: title, eventDate: eventDate, startTime: startTime,
+                        count: count, picture: picture.url, pictureIsPhoto: picture.photo,
+                        photo: photo == picture.url ? nil : photo)
+    }
+
+    /// Whose picture, for what you follow (BP app added-pill 01; Jesse, 2026-12-01: "ROCORI's own logo every
+    /// time"): the "added" line, its bell row, a count list's row and Daily's Following all ask here. In order: your
+    /// own follow of that name; your side's logo in a game among `cards` (`Game.sides`, a starred activity's too);
+    /// the host's logo, photo or face when the host is what you follow. nil: none known, and the name's first
+    /// letter goes on the white disc. Never another school's or Place's picture: an away game read from the other
+    /// school's calendar has that school as its host. `follows` nil: not read, or the read failed.
+    static func picture(of name: String, in cards: [FeedCardItem], follows: [FollowRow]?) -> (url: URL, photo: Bool)? {
+        if let own = followed(name, in: follows) { return own }
+        if let logo = cards.lazy.compactMap({ $0.game?.sides(followed: name)?.mine.logo }).first { return (logo, false) }
+        for card in cards where hosts(card, name) {
+            if let picture = card.hostPicture { return (picture.url, picture.kind == .photo) }
+            if let face = card.hostAvatar { return (face, true) }
+        }
+        return nil
+    }
+
+    /// Your own follow of that name, as the Following list shows it: the Town feed names a school by the short name
+    /// `my_follows` does ("ROCORI"), anything else by its own name. nil when it has no picture.
+    static func followed(_ name: String, in follows: [FollowRow]?) -> (url: URL, photo: Bool)? {
+        guard let row = follows?.first(where: { $0.name == name }),
+              let url = row.picture.flatMap(URL.init(string:)) else { return nil }
+        return (url, row.pictureKind == "photo")
+    }
+
+    /// The host is what you follow: by its name, or the longer one a school's own calendar gives ("ROCORI High
+    /// School" for ROCORI), as a Group's Events carry its name.
+    private static func hosts(_ card: FeedCardItem, _ name: String) -> Bool {
+        card.hostName == name || card.hostName.hasPrefix(name + " ")
+    }
+
+    /// Who puts it on, as a pill's picture: its host's, else its place's, else its own photo. Whose picture for
+    /// what you follow is `picture(of:in:follows:)`.
     static func picture(_ card: FeedCardItem) -> (url: URL, photo: Bool)? {
         if let hosted = card.hostPicture { return (hosted.url, hosted.kind == .photo) }
         let placeIsPhoto = if case .placeLogo = card.place { false } else { true }
@@ -288,6 +332,10 @@ final class HelloInbox {
     /// Your own live Events' cards as the database has them (inside-cards 29), by id: their heart, count and
     /// map spot. Read while the pill or the bell shows them, never kept on the phone.
     private(set) var cards: [String: FeedCardItem] = [:]
+    /// What you follow, as the Following list read it (added-pill 01): an "added" item's picture is its own
+    /// follow's. Read by the pill once a session and by the bell's page on each visit, never kept on the phone;
+    /// nil before a read that worked.
+    private(set) var follows: [FollowRow]?
     /// When the pill dropped, oldest first: the last day's.
     private var pills: [Date]
     private let keep: UserDefaults
@@ -322,6 +370,20 @@ final class HelloInbox {
             guard case .posted(let posted) = item.what, posted.live, let card = await read(posted.eventId) else { continue }
             cards[posted.eventId] = card
         }
+    }
+
+    /// What you follow, read: each "added" item kept takes its own follow's picture, so the pill and the bell show
+    /// the same one. One with no picture there keeps the one it was found with.
+    func know(follows rows: [FollowRow]) {
+        follows = rows
+        var changed = false
+        for index in items.indices {
+            guard case .added(let added) = items[index].what, let own = HelloItem.Added.followed(added.name, in: rows),
+                  own.url != added.picture || own.photo != added.pictureIsPhoto else { continue }
+            items[index] = HelloItem(what: .added(added.picturing(own)), at: items[index].at, told: items[index].told)
+            changed = true
+        }
+        if changed { save() }
     }
 
     /// The card an Event's door opens: the Town feed's, else the one read for it, else the one it came with.
@@ -376,6 +438,7 @@ final class HelloInbox {
             case .joined, .final, .moment: false
             }
         }
+        follows = nil
         keep.removeObject(forKey: Self.seenKey)
         save()
     }
@@ -394,7 +457,7 @@ final class HelloInbox {
         // Only what's on the feed now, so the list stays the feed's size.
         keep.set(cards.map(\.id), forKey: Self.seenKey)
         guard stored != nil || debugSince != nil else { return }
-        for added in HelloItem.Added.found(cards.filter { !seen.contains($0.id) }, now: now) {
+        for added in HelloItem.Added.found(cards.filter { !seen.contains($0.id) }, now: now, follows: follows) {
             let id = HelloItem(what: .added(added), at: now).id
             if let index = items.firstIndex(where: { $0.id == id }) {
                 // More the same day, not yet said: one item, the newest and the count added up.
