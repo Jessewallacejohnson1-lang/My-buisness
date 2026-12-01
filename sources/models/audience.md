@@ -26,8 +26,13 @@ Rules:
 
 1. Read the title first, then the host, then the About. A word in the title ("Kids", "Youth", "Seniors", "Family")
    decides it unless the About says otherwise.
-2. Not sure: `Everyone` (Jesse, 2026-11-17: "if it's not certain, it can be more broad, like for everyone"). Never a
-   narrow word from a weak hint.
-3. Judge each Event on its own, from its line only.
+2. Give the word the Event's own words point to, even when they don't say it outright (BP app owner-judge 08; Jesse,
+   2026-11-30): a grade or school level ("grades 1 and 2", "K-5", "elementary", "middle school", "high school"), youth,
+   kids, children, teens, family, parents, seniors, an age ("ages 3-5", "55+"), retirees, a 21+, 18+ or ID rule. A list
+   above that fits it gives its word too. A school's own concert, play or open house for grades up to 5 is `Families`;
+   for grades 6 to 12, `Teens`. A league, camp, clinic or sign-up for children is `Kids`.
+3. Nothing in its words names who it is for and nothing above fits: `Everyone`. Never a narrow word from the host or
+   place alone: a church's Mass, a bar's live music and a college concert are `Everyone`.
+4. Judge each Event on its own, from its line only.
 
 Answer with one JSON line per Event, nothing else: {"id": "<id>", "for": "<word>"}

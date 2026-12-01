@@ -62,6 +62,9 @@ enum YouMetric {
     /// it, https://claude.ai/artifact/VdKZpF5NX8n4hdLVpKAY6J), faded under the ink number. The fade is picked.
     static let dayLogo: CGFloat = 38
     static let dayLogoOpacity: Double = 0.45
+    /// The light shade over a day's photo, so its white number reads on a white flyer or snow (Jesse, five-tabs 13
+    /// Check-in 2: "yes merge" to the pick; its strength picked).
+    static let photoShade: Double = 0.2
     /// The fold's handle, Structured's measured 50 x 5 (BP app `references/profile-middle/SPEC.md`,
     /// "The folded Calendar"), centred in `calendarToLabel`'s 26 pt so it adds no height. The width it
     /// takes a touch across is picked.
@@ -439,7 +442,7 @@ struct YouGroupPicture: View {
 /// plan with no photo of its own, a light grey circle (picked, 2026-10-11: a Google photo
 /// can't carry its credit in a circle this size); today with nothing planned, a filled ink
 /// disc; any other day, its number in grey, on a grey disc where every day is one (Search's Event calendar,
-/// BP app five-tabs 10).
+/// BP app five-tabs 10), or alone where an empty day is blank (the Block Party tab's week, five-tabs 13).
 struct YouDay: View {
     let date: Date
     /// "NOV" on the 1st of a new month, over a smaller number (ticket 10); nil on every other day.
@@ -460,6 +463,11 @@ struct YouDay: View {
     /// Its circle and number: You's and Search's 48.3 and 20; a place's page draws 40 and 16 (place-pages 05).
     var side: CGFloat = YouMetric.day
     var number: CGFloat = 20
+    /// An empty day is its number alone, grey, today's too, ink while it's picked: no disc (the Block Party tab's
+    /// week, five-tabs 13: Jesse, "i want the dates to be blank").
+    var bare = false
+    /// The plans count's sizes.
+    var marks = YouDayMarks.calendar
 
     var body: some View {
         // The first Event with a photo, so a day whose first has none still shows one (the plan's review).
@@ -471,6 +479,7 @@ struct YouDay: View {
             if !events.isEmpty {
                 if let photo {
                     FeedCardURLPhoto(url: photo, loadingFill: dayFill)
+                        .overlay { Color.black.opacity(YouMetric.photoShade) }
                 } else if let group {
                     // Faded under an ink number: the logo's own letters fought a white one (review).
                     YouGroupPicture(group: group, logoSide: YouMetric.dayLogo)
@@ -481,6 +490,8 @@ struct YouDay: View {
                 } else {
                     dayFill
                 }
+            } else if bare {
+                EmptyView()
             } else if isToday {
                 Hue.ink
             } else if disc {
@@ -521,16 +532,17 @@ struct YouDay: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if events.count > 1 {
+                // At its exact size: the week's 9 pt snapped to the 11 pt text style (the run's first frames).
                 Text("\(events.count)")
-                    .font(.sansBold(11))
+                    .appleFont(marks.digits, weight: .bold)
                     .monospacedDigit()
                     .foregroundStyle(Hue.paper)
                     .padding(.horizontal, YouMetric.countEdge)
-                    .frame(minWidth: YouMetric.count, minHeight: YouMetric.count)
+                    .frame(minWidth: marks.count, minHeight: marks.count)
                     .background(Capsule().fill(Hue.ink))
-                    .padding(YouMetric.countEdge)
+                    .padding(marks.rim)
                     .background(Capsule().fill(gapColor))
-                    .offset(YouMetric.countOffset)
+                    .offset(marks.offset)
             }
         }
         .opacity(isPast ? YouMetric.pastOpacity : 1)
@@ -539,8 +551,23 @@ struct YouDay: View {
     private func numberInk(photo: Bool) -> Color {
         if photo { return .white }
         if !events.isEmpty { return Hue.ink }
+        if bare { return isPicked ? Hue.ink : Hue.inkSecondary }
         return isToday ? Hue.paper : Hue.inkSecondary
     }
+}
+
+/// A day's plans count: the Calendar's 17 pt with 11 pt digits; on the Block Party tab's 40 pt day, 14 and 9, scaled
+/// down so it leaves the number clear (the mock Jesse approved, BP app five-tabs 13, round 4).
+struct YouDayMarks {
+    var count: CGFloat
+    var digits: CGFloat
+    /// The rim of the page's colour round the count.
+    var rim: CGFloat
+    var offset: CGSize
+
+    static let calendar = YouDayMarks(count: YouMetric.count, digits: 11, rim: YouMetric.countEdge,
+                                      offset: YouMetric.countOffset)
+    static let week = YouDayMarks(count: 14, digits: 9, rim: 1.5, offset: CGSize(width: 3, height: 3))
 }
 
 /// You's Coming up (BP app rsvp-and-groups 09): the next get-togethers of your Groups that aren't on
