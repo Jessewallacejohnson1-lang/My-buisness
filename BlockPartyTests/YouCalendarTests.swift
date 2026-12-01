@@ -475,25 +475,6 @@ final class YouCalendarTests: XCTestCase {
         XCTAssertEqual(shown(), ["lions", "yarnovers"])
     }
 
-    /// The groups read fills the list and a failed one keeps it, but hands back nothing, so an
-    /// old list never overwrites who's in what; a new account starts from none.
-    func testTheModelKeepsItsGroupsThroughAFailedRead() async {
-        var fail = false
-        let model = YouModel(read: { _, _ in [] }, groups: {
-            if fail { throw URLError(.notConnectedToInternet) }
-            return [self.group("legion", joined: true)]
-        })
-        let fresh = await model.refreshGroups()
-        XCTAssertEqual(fresh?.map(\.id), ["legion"])
-        XCTAssertEqual(model.groups?.map(\.id), ["legion"])
-        fail = true
-        let failed = await model.refreshGroups()
-        XCTAssertNil(failed)
-        XCTAssertEqual(model.groups?.map(\.id), ["legion"])
-        model.accountChanged()
-        XCTAssertNil(model.groups)
-    }
-
     #if DEBUG
     /// The samples sit in the three weeks around today, today busy, and their photos are bundled.
     func testSamplesFallInTheThreeWeeks() {

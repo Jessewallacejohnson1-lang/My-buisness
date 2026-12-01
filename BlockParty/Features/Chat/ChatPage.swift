@@ -41,7 +41,7 @@ struct ChatPage: View {
     /// A Group chat's Group, from its page, before the chat reaches the list.
     var club: TownGroup? = nil
 
-    @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var townGroups
     @Environment(ChatBook.self) private var chats
     @Environment(FriendsBook.self) private var book
     @Environment(RealLifeActions.self) private var actions
@@ -89,7 +89,7 @@ struct ChatPage: View {
     private var clubID: String? { club?.id ?? current?.clubId ?? chat?.clubId }
 
     private var townGroup: TownGroup? {
-        club ?? clubID.flatMap { id in you.groups?.first { $0.id == id } }
+        club ?? clubID.flatMap { townGroups.group($0) }
     }
 
     private var isGroup: Bool {
@@ -130,7 +130,7 @@ struct ChatPage: View {
             }
             guard let thread else { return }
             // The first read of the Groups failed: the bar's Group, its count and leaving it need them.
-            if clubID != nil, you.groups == nil { await you.refreshGroups() }
+            if clubID != nil, townGroups.all == nil { await townGroups.read() }
             chats.open = thread
             // Back from the Profile of someone you've just blocked: their words go, the newest too.
             for person in thread.messages.compactMap(\.sender) where book.relation(person) == .blocked {

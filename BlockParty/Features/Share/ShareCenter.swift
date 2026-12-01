@@ -64,7 +64,7 @@ final class ShareCenter: ObservableObject {
     /// Who the people row lists and sends through; the shell sets them. Signed out, or without them, the row hides.
     weak var chats: ChatBook?
     weak var friends: FriendsBook?
-    weak var you: YouModel?
+    weak var groups: GroupsModel?
     weak var actions: RealLifeActions?
 
     /// The card as the sheet shows it now, which is what Messages, Save image and More send.
@@ -260,7 +260,7 @@ extension SharePayload {
     /// (start-a-group 07), the one link in the words. When and where a private Group meets, or one still waiting on its
     /// checks, is its members' to know (Jesse, 2026-11-23, start-a-group 09).
     static func group(_ group: TownGroup) -> SharePayload {
-        let detail = group.isPrivate || group.status != "approved" ? nil : GroupPage.whenLine(group)
+        let detail = group.isPrivate || group.status != .approved ? nil : GroupPage.whenLine(group)
         let link = GroupLink.link(for: group.id)
         var text = "Come to \(group.name) with me"
         if let detail { text += ": \(detail)" }

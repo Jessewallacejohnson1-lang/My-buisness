@@ -424,7 +424,7 @@ struct MainTabsView: View {
             // Who the share sheet's people row lists and sends through (BP app share-sheet 01).
             ShareCenter.shared.chats = chats
             ShareCenter.shared.friends = friendsBook
-            ShareCenter.shared.you = you
+            ShareCenter.shared.groups = session.groups
             ShareCenter.shared.actions = actions
             // The pencil's sheet and a Profile open a chat on the shell's stack.
             chats.push = { opener.push($0) }
@@ -443,6 +443,8 @@ struct MainTabsView: View {
         }
         // A neighbour's page lays their groups and your shared plans over the You tab's reads.
         .environment(you)
+        // The Town's Groups, for every screen that shows one.
+        .environment(session.groups)
         // The friend sheet and its refusals (follows 05).
         .friendSurfaces(friendsBook, actions: actions)
         // Each list the Town feed lands, kept or read: Events of what you follow found since the

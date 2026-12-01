@@ -78,8 +78,8 @@ struct FriendsHomePage: View {
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
     @Environment(ChatBook.self) private var chats
-    /// The Town's groups, each saying whether you're in it (`get_groups`), read here and on You.
-    @Environment(YouModel.self) private var you
+    /// The Town's Groups, each saying whether you're in it (`get_groups`).
+    @Environment(GroupsModel.self) private var townGroups
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
@@ -149,7 +149,7 @@ struct FriendsHomePage: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $starting) {
-            StartGroupSheet(groups: you.groups ?? []) { group in opener?.push(group) }
+            StartGroupSheet(groups: townGroups.all ?? []) { group in opener?.push(group) }
         }
         .onChange(of: words, initial: true) { search.search(words) }
         // Another account asks again, as itself.
@@ -158,7 +158,7 @@ struct FriendsHomePage: View {
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
             // An account change lets go of the last one's groups (AppSession): read them again.
-            Task { await you.refreshGroups() }
+            Task { await townGroups.read() }
         }
         // Read on every visit; once drawn, the dot clears and accepted lines count as seen.
         // The tab stays built (TabPages.swift): a visit is the tab coming on screen.
@@ -167,7 +167,7 @@ struct FriendsHomePage: View {
             await book.seen()
         }
         .visitTask { await book.refreshSuggestions() }
-        .visitTask { await you.refreshGroups() }
+        .visitTask { await townGroups.read() }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
 
@@ -186,7 +186,7 @@ struct FriendsHomePage: View {
             FriendsWaysCard()
             if !book.loaded {
                 if book.failed { FailedLine() } else { LoadingRows() }
-            } else if book.isEmpty, you.groups != nil, groups.mine.isEmpty, groups.open.isEmpty, book.suggested.isEmpty {
+            } else if book.isEmpty, townGroups.all != nil, groups.mine.isEmpty, groups.open.isEmpty, book.suggested.isEmpty {
                 // Nothing at all to show once the groups have been read: the page that invites, in
                 // place of Apple's empty page. A new neighbour otherwise gets Groups to join and
                 // Suggested for you (Jesse, five-tabs mock round 1).
@@ -326,7 +326,7 @@ struct FriendsHomePage: View {
     /// Your groups, in Search's order, and the rest, invited first, then soonest get-together; one just joined
     /// stays with the rest while it shows Joined.
     private var groups: (mine: [TownGroup], open: [TownGroup]) {
-        Self.groups(you.groups ?? [], member: { actions.member($0).isMember && !holding.contains($0.id) }, now: Date())
+        Self.groups(townGroups.all ?? [], member: { actions.member($0).isMember && !holding.contains($0.id) }, now: Date())
     }
 
     static func groups(_ all: [TownGroup], member: (TownGroup) -> Bool, now: Date) -> (mine: [TownGroup], open: [TownGroup]) {
@@ -671,8 +671,9 @@ struct NeighborPage: View {
     @Environment(ChatBook.self) private var chats
     @Environment(FriendsBook.self) private var book
     @Environment(RealLifeActions.self) private var actions
-    /// Your Going and the Town's groups, the You tab's (`RootView`).
+    /// Your Going, the You tab's (`RootView`), and the Town's Groups.
     @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var townGroups
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var extras: ProfileExtras?
@@ -727,7 +728,7 @@ struct NeighborPage: View {
                               isGoing: { actions.going($0).isGoing }, first: YouCalendar.firstDay(of: now))
                 .filter { extras.bothGoing.contains($0.item.id) }
         }
-        let byId = Dictionary((you.groups ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byId = Dictionary((townGroups.all ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ProfileFace(
             name: neighbor.displayName,
             avatarUrl: neighbor.avatarUrl,
@@ -757,7 +758,7 @@ struct NeighborPage: View {
         let samples = LaunchFlags.backend != .live
         if samples { extras = sampleExtras }
         #endif
-        if you.groups == nil { await you.refreshGroups() }
+        if townGroups.all == nil { await townGroups.read() }
         if you.going == nil { await you.refresh() }
         #if DEBUG
         if samples {
@@ -774,7 +775,7 @@ struct NeighborPage: View {
 
     #if DEBUG
     private var sampleExtras: ProfileExtras {
-        .sampleNeighbor(groups: you.groups ?? [], friend: book.relation(neighbor) == .friends)
+        .sampleNeighbor(groups: townGroups.all ?? [], friend: book.relation(neighbor) == .friends)
     }
     #endif
 }

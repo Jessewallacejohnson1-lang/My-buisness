@@ -654,13 +654,13 @@ struct ChatGroupFace: View {
 struct ChatFace: View {
     let chat: Chat
     var size = ChatMetric.face
-    @Environment(YouModel.self) private var you: YouModel?
+    @Environment(GroupsModel.self) private var townGroups: GroupsModel?
 
     var body: some View {
         if let card = chat.card {
             ChatEventFace(card: card, size: size)
         } else if let club = chat.clubId {
-            ChatGroupFace(group: you?.groups?.first { $0.id == club }, size: size)
+            ChatGroupFace(group: townGroups?.group(club), size: size)
         } else if chat.kind == .direct || chat.others.count < 2 {
             Avatar(avatarUrl: chat.others.first?.avatarUrl, size: size)
         } else {

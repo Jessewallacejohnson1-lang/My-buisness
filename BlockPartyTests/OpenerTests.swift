@@ -53,13 +53,14 @@ final class OpenerTests: XCTestCase {
                                           schoolName: "Cathedral High School", logoUrl: "https://x/cathedral.webp",
                                           shortName: "Cathedral", colors: ["#002F6C", "#FFFFFF"])],
                     activities: [])
-        let you = YouModel(read: { _, _ in [] }, groups: {
-            guard let groups else { throw URLError(.notConnectedToInternet) }
-            return groups
-        })
+        let groupsServer = FakeServer()
+        if let groups { groupsServer.answers["rpc/get_groups"] = .groups(groups) } else {
+            groupsServer.failure = URLError(.notConnectedToInternet)
+        }
+        let townGroups = GroupsModel(supabase: Supabase(auth: FakeTokenProvider(), send: groupsServer.send))
         let friends = FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { _, _ in .stranger },
                                   hasAccount: { true })
-        let opener = Opener(search: search, feed: feed, actions: actions, you: you, friends: friends)
+        let opener = Opener(search: search, feed: feed, actions: actions, groups: townGroups, friends: friends)
         let box = Box(tab: tab)
         opener.tab = { box.tab }
         opener.select = { box.selected.append($0); box.tab = $0 }

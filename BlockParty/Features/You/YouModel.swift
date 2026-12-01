@@ -20,47 +20,34 @@ final class YouModel {
     private(set) var news: [TownNews] = []
     /// The last read failed. With no list the page shows its retry; with one, it keeps it.
     private(set) var failed = false
-    /// The Town's groups, each saying whether the neighbour is in it (`get_groups`), nil until
-    /// the first read lands. The page shows the ones they're in (ticket 09).
-    private(set) var groups: [TownGroup]?
-    /// Told each fresh Groups read, so `RealLifeActions` knows who's in what (the session sets it).
-    @ObservationIgnored var groupsRead: (([TownGroup]) -> Void)?
 
     /// Numbers each read, so only the newest one's answer is kept.
     @ObservationIgnored private var latestRead = 0
-    @ObservationIgnored private var latestGroups = 0
     private let read: (_ from: String, _ to: String) async throws -> (events: [UpcomingEvent], news: [TownNews])
-    private let readGroups: () async throws -> [TownGroup]
 
     /// `read` takes the first and last Town days, "yyyy-MM-dd", both included.
-    convenience init(read: @escaping (_ from: String, _ to: String) async throws -> [UpcomingEvent],
-                     groups: @escaping () async throws -> [TownGroup] = { [] }) {
-        self.init(reads: { (try await read($0, $1), []) }, groups: groups)
+    convenience init(read: @escaping (_ from: String, _ to: String) async throws -> [UpcomingEvent]) {
+        self.init(reads: { (try await read($0, $1), []) })
     }
 
     /// A read of Events and stories both: Liked's (inside-cards 22).
-    init(reads: @escaping (_ from: String, _ to: String) async throws -> (events: [UpcomingEvent], news: [TownNews]),
-         groups: @escaping () async throws -> [TownGroup] = { [] }) {
+    init(reads: @escaping (_ from: String, _ to: String) async throws -> (events: [UpcomingEvent], news: [TownNews])) {
         self.read = reads
-        self.readGroups = groups
     }
 
     /// The live read, or under DEBUG `-town-samples` sample Going, so design work has
     /// photos on the Calendar and never reads the live database; `-town-offline` fails
-    /// every read. The groups are the Town's real ones under `-town-samples` too, as in
-    /// Search, where Join group then writes nowhere. Live, through `supabase`, the session's one
-    /// client (`AppSession`).
+    /// every read. Live, through `supabase`, the session's one client (`AppSession`). The
+    /// Groups are `GroupsModel`'s.
     convenience init(supabase: Supabase) {
         let api = CommunityAPI(supabase)
-        let groups = { try await api.getGroups() }
         #if DEBUG
         switch LaunchFlags.backend {
         case .offline:
-            self.init(read: { _, _ in throw URLError(.notConnectedToInternet) },
-                      groups: { throw URLError(.notConnectedToInternet) })
+            self.init(read: { _, _ in throw URLError(.notConnectedToInternet) })
             return
         case .samples:
-            self.init(read: { _, _ in YouCalendar.samples(now: Date()) }, groups: groups)
+            self.init(read: { _, _ in YouCalendar.samples(now: Date()) })
             return
         case .live:
             break
@@ -68,7 +55,7 @@ final class YouModel {
         #endif
         self.init(read: { from, to in
             try await api.getMyGoing(from: from, to: to)
-        }, groups: groups)
+        })
     }
 
     /// You's Liked list (inside-cards 16, Saved's before it), kept the same way: `get_my_likes` from this
@@ -115,27 +102,11 @@ final class YouModel {
         }
     }
 
-    /// Reads the groups again behind whatever is on screen; a failed read keeps the last list.
-    /// Only a fresh one tells `groupsRead` who's in what, so an old list never overwrites it.
-    /// Returns the fresh list, nil when the read failed or a newer one overtook it.
-    @discardableResult
-    func refreshGroups() async -> [TownGroup]? {
-        latestGroups += 1
-        let mine = latestGroups, asks = GroupAsks.shared.taps
-        guard let read = try? await readGroups(), mine == latestGroups else { return nil }
-        groups = read
-        GroupAsks.shared.read(read, asOf: asks)
-        groupsRead?(read)
-        return read
-    }
-
-    /// A new account sees none of the last one's Going or groups.
+    /// A new account sees none of the last one's Going.
     func accountChanged() {
         latestRead += 1
-        latestGroups += 1
         going = nil
         news = []
-        groups = nil
         failed = false
     }
 }

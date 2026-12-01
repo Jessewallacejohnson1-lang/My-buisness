@@ -352,6 +352,7 @@ struct CodeScanner: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(GroupsModel.self) private var groups
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -445,15 +446,12 @@ struct CodeScanner: View {
         reading = true
         Task {
             defer { reading = false }
-            do {
-                if let group = try await CommunityAPI(auth: AuthStore.shared).getGroups().first(where: { $0.id.lowercased() == id }) {
-                    Haptics.success()
-                    found(group)
-                } else {
-                    say("This group isn't ready yet")
-                }
-            } catch {
-                say(FeedStateCopy.retryMessage)
+            guard let all = await groups.read(fresh: true) else { return say(FeedStateCopy.retryMessage) }
+            if let group = all.first(where: { $0.id.lowercased() == id }) {
+                Haptics.success()
+                found(group)
+            } else {
+                say("This group isn't ready yet")
             }
         }
     }
