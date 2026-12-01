@@ -643,6 +643,64 @@ final class HelloDropTests: XCTestCase {
         XCTAssertTrue(theirs.logo)
     }
 
+    /// A count's row of something you follow (added-pill review): the Event's own photo, else whose picture as the
+    /// "added" line picks it, else the name's first letter on white; never its Place's photo or another host's
+    /// picture. A row of nothing you follow keeps its photo (its Place's too), else who puts it on, with its title's
+    /// letter under a logo that can't be drawn.
+    func testACountsRowOfWhatYouFollowNeverShowsItsPlaceOrAnotherHost() {
+        func listed(_ title: String, followed: String?, photo: String? = nil, place: PlacePicture? = nil,
+                    host: String = "", hostPicture: PlacePicture? = nil, game: Game? = nil) -> HelloDrop.Listed {
+            var made = FeedCardItem(UpcomingEvent(id: title, title: title, eventDate: "2026-10-23", startTime: "6 PM",
+                                                  location: nil, goingCount: 0, createdAt: "", imageUrl: photo,
+                                                  placePicture: place))
+            made.followed = followed
+            made.hostName = host
+            made.hostPicture = hostPicture
+            made.game = game
+            return HelloDrop.Listed(YouCalendar.event(from: made)!, now: town("2026-10-21 09:00"))
+        }
+        let arena = PlacePicture(url: URL(string: "https://x/albany-arena.jpg")!, kind: .photo)
+        let paramount = PlacePicture(url: URL(string: "https://x/paramount.png")!, kind: .logo)
+
+        let concert = listed("Winter Concert", followed: "ROCORI", photo: "https://x/concert.jpg", place: arena)
+        XCTAssertEqual(concert.picture, URL(string: "https://x/concert.jpg"), "the Event's own photo")
+        XCTAssertFalse(concert.logo)
+
+        let away = listed("Albany vs ROCORI", followed: "ROCORI", place: arena, host: "Albany High School",
+                          hostPicture: albanyHigh, game: awayGame())
+        XCTAssertEqual(away.picture, URL(string: "https://x/rocori.png"), "your side's logo, not Albany's arena")
+        XCTAssertTrue(away.logo)
+        XCTAssertEqual(away.letter, "R", "ROCORI's letter while its logo can't be drawn")
+
+        let recital = listed("Spring Recital", followed: "ROCORI", place: arena, host: "Paramount Center",
+                             hostPicture: paramount)
+        XCTAssertNil(recital.picture, "never its Place's photo or another host's logo")
+        XCTAssertTrue(recital.logo, "the white square")
+        XCTAssertEqual(recital.letter, "R")
+
+        let fair = listed("Fall Fair", followed: nil, place: arena)
+        XCTAssertEqual(fair.picture, arena.url, "nothing you follow: as before")
+        XCTAssertFalse(fair.logo)
+        let trivia = listed("Trivia Night", followed: nil, host: "Paramount Center", hostPicture: paramount)
+        XCTAssertEqual(trivia.picture, paramount.url)
+        XCTAssertTrue(trivia.logo)
+        XCTAssertEqual(trivia.letter, "T", "its title's letter")
+    }
+
+    /// Never an empty white disc on the pill: a logo that can't be drawn shows a letter, what you follow's, else the
+    /// line's own first, which names whose picture it is.
+    func testALogoThatCantBeDrawnShowsALetter() {
+        let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
+        XCTAssertEqual(score.message(town: [])?.initial, "J", "Johnnies")
+        let pint = event("e", "2026-10-23", "6 PM")
+        let added = HelloItem(what: .added(HelloItem.Added(name: "Bad Habit Brewing", day: "2026-10-21", eventId: "e",
+                                                           title: "Pint Night", eventDate: nil, startTime: nil, count: 1,
+                                                           picture: URL(string: "https://x/bad-habit.png"),
+                                                           pictureIsPhoto: false, photo: nil)),
+                              at: Date())
+        XCTAssertEqual(added.message(town: [pint])?.initial, "B")
+    }
+
     /// Each kind as the pill and the bell say it.
     func testThePillAndTheBellSayEachKind() {
         let joined = HelloItem(what: .joined(sam), at: Date())

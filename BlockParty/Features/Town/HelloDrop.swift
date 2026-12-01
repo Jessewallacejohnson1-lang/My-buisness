@@ -30,23 +30,39 @@ enum HelloDrop {
     struct Listed: Hashable, Identifiable {
         let item: FeedCardItem
         let picture: URL?
-        /// The picture is a logo, drawn whole on white rather than filling the square.
+        /// The picture is a logo, drawn whole on white rather than filling the square; with no picture, `letter` on
+        /// the white.
         var logo = false
+        /// On the white while its logo can't be drawn: what you follow's first letter, else its title's.
+        let letter: String
         /// "6 PM · The Middy", another day's "Sat 6 PM", an untimed one's "Sunday".
         let line: String
         var id: String { item.id }
 
         init(_ event: DailyEvent, now: Date) {
             item = event.item
-            if let photo = event.photo {
-                picture = photo
+            if let name = event.item.followed {
+                // What you follow (added-pill review): the Event's own photo, else whose picture as the "added" line
+                // picks it without the follows (a game of your team shows your side's logo), else the name's first
+                // letter on white. Never its Place's photo or another host's picture.
+                letter = String(name.prefix(1))
+                if case .eventPhoto(let own) = event.item.image {
+                    picture = own
+                } else {
+                    let found = HelloItem.Added.picture(of: name, in: [event.item], follows: nil)
+                    picture = found?.url
+                    logo = found.map { !$0.photo } ?? true
+                }
             } else {
-                // Whose picture for what you follow, as the "added" line's (added-pill 01): a game of your team
-                // shows your side's logo. Else, and for anything else, who puts it on.
-                let found = event.item.followed.flatMap { HelloItem.Added.picture(of: $0, in: [event.item], follows: nil) }
-                    ?? HelloItem.Added.picture(event.item)
-                picture = found?.url
-                logo = found.map { !$0.photo } ?? false
+                // Anything else: its photo (its Place's too), else who puts it on.
+                letter = String(event.item.title.prefix(1))
+                if let photo = event.photo {
+                    picture = photo
+                } else {
+                    let found = HelloItem.Added.picture(event.item)
+                    picture = found?.url
+                    logo = found.map { !$0.photo } ?? false
+                }
             }
             let when = Town.day(event.starts) == Town.day(now) ? event.startTime(now: now)
                 : event.timed ? "\(Town.format(event.starts, "EEE")) \(Town.clock(event.starts))"
@@ -69,6 +85,10 @@ enum HelloDrop {
         /// With no picture, this letter on the white disc: what you follow added, when Block Party has no picture
         /// of it (added-pill 01). nil: no picture at all.
         var letter: String? = nil
+
+        /// On the white disc while its logo can't be drawn, so it's never empty (added-pill review): `letter`, else the
+        /// line's own first, which names whose picture it is ("Johnnies beat Gusties").
+        var initial: String { letter ?? String(text.prefix(1)) }
 
         /// Its picture is a person's (a contact who joined, a request accepted), so it is the squircle.
         var isPerson: Bool {
@@ -643,9 +663,8 @@ struct HelloDropView: View {
                 if said.photo, let logo = said.logo {
                     Avatar(logo, size: Self.picture, blank: said.isPerson ? .figure : .initial(""))
                 } else {
-                    // The letter only with no picture: one loading stays the plain white disc.
-                    LogoDisc(logo: said.logo, initial: said.logo == nil ? said.letter ?? "" : "", logoSide: Self.logoSide,
-                             letter: .sansSemibold(12))
+                    // Its letter while the logo can't be drawn (none, or one that failed): never an empty disc.
+                    LogoDisc(logo: said.logo, initial: said.initial, logoSide: Self.logoSide, letter: .sansSemibold(12))
                 }
             }
             .frame(width: Self.picture, height: Self.picture)
@@ -774,16 +793,17 @@ private struct HelloListRow: View {
     }
 }
 
-/// An Event's picture in the pill: its photo filling the frame, or its logo whole on white.
+/// An Event's picture in the pill: its photo filling the frame, or its logo whole on white, its letter while the logo
+/// can't be drawn or when it has none.
 private struct HelloRowPicture: View {
     let row: HelloDrop.Listed
     let logoSide: CGFloat
 
     var body: some View {
-        if row.logo, let url = row.picture {
+        if row.logo {
             Hue.surface.onLightCanvas
                 .overlay {
-                    LogoDisc(logo: url, initial: String(row.item.title.prefix(1)), logoSide: logoSide,
+                    LogoDisc(logo: row.picture, initial: row.letter, logoSide: logoSide,
                              letter: .sansSemibold(14), fits: true, disc: false)
                 }
         } else {
