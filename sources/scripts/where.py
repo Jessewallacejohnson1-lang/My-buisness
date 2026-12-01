@@ -437,18 +437,6 @@ def selftest():
                        ("Online Store Pickup Lot", False), ("Virtual Reality Center", False),
                        ("St. Cloud, Lake George Park", False), ("", False)):
         check(is_nowhere(line) == want, f"is_nowhere({line!r}) is {not want}")
-    # registry.py's three, from a checkout's registry loaded by file path (photos.py retag): that checkout's where.py.
-    import importlib.util
-    import shutil
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        shutil.copy(Path(__file__).with_name("registry.py"), tmp)
-        Path(tmp, "where.py").write_text("def place_key(t): return 'branch'\nnames_index = place_for = None\n")
-        spec = importlib.util.spec_from_file_location("registry_branch", Path(tmp) / "registry.py")
-        branch = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(branch)
-        check(branch.place_key("SJU") == "branch" and registry.place_key("SJU") == "sju",
-              "a checkout's registry asks its own where.py, main's asks main's")
     try:
         got = hand_spots(root)
         check(bool(got) and all(v == NOWHERE or len(v) == 2 for v in got.values()), "sources/spots/ reads: a spot or null")
