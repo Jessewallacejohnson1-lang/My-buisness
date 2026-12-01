@@ -53,12 +53,14 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
     for r in rows:
         at = places.where(r["location"], None, r["place_entry_id"])["spot"]
         why = "the registry" if at is None or at == NOWHERE or tuple(at) in given else "its Place's address (Census, Overture)"
+        if at is None and r.get("spot_looked_at") and r.get("lat") is not None:
+            # Placed by its street address (venue_spots.py): only the registry moves it. The maps neither empty it nor
+            # move it: a common name agrees far off ("Heritage Hall" in St. Joseph went 107 km, codebase-health-3 20).
+            continue
         if at is None and maps is not None:
             if r["location"] not in found:
                 found[r["location"]] = maps.find(r["location"])
             at, why = found[r["location"]]
-        if at is None and r.get("spot_looked_at") and r.get("lat") is not None:
-            continue  # placed by its street address (venue_spots.py): the registry and the maps needn't give it, and don't empty it
         if at is None and maps is None and (r.get("no_place") or r.get("lat") is not None
                                             and (r["lat"], r["lng"]) not in given):
             continue  # the maps placed it (or found it a town) on an earlier morning: kept until they're read again
@@ -153,6 +155,9 @@ def selftest():
     fill(db, date(2026, 10, 30), True, entries, FakeMaps(), hand)
     checks.append(("e10" not in [i for i, _ in db.patched],
                    f"a spot placed by street address is kept when the maps are read and don't agree: {db.patched}"))
+    db = FakeDb([dict(row("e12", "Craft Sale", "Pierz High School", None, 45.56557, -94.31863), spot_looked_at="2026-11-29T13:05:47+00:00")])
+    fill(db, date(2026, 10, 30), True, entries, FakeMaps(), hand)
+    checks.append((not db.patched, f"nor moved when the maps agree somewhere else (Heritage Hall, 107 km): {db.patched}"))
     # A Place with an address and no `at`: with the maps and the Census read, its Event gets the spot they agree on.
     from find_spots import Names
     gym = {"id": "gym", "_name": "Granite City Gymnastics", "address": "922 21st Ave NE", "_extra": {}}
