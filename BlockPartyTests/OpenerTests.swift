@@ -38,12 +38,16 @@ final class OpenerTests: XCTestCase {
 
     /// An opener over the session's models, the Town feed holding e1 and e2, Search a Place with a logo, one with none
     /// and Cathedral's school, and `groups` what a Groups read answers, read once when it holds any (nil: no signal).
-    private func made(groups: [TownGroup]? = [], tab: Tab = .town) async -> (Opener, TownFeed, SearchModel, RealLifeActions, Box) {
+    /// `later`: Events the feed's reads after the first add.
+    private func made(groups: [TownGroup]? = [], tab: Tab = .town,
+                      later: [String] = []) async -> (Opener, TownFeed, SearchModel, RealLifeActions, Box) {
         let actions = RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
                                       setGoing: { _, _ in }, setHeart: { _, _ in })
-        let entries = ["e1", "e2"].map { TownFeedEntry(card: card($0), leavesAt: now.addingTimeInterval(86_400)) }
+        let entry = { [self] (id: String) in TownFeedEntry(card: card(id), leavesAt: now.addingTimeInterval(86_400)) }
+        var entries = ["e1", "e2"].map(entry)
         let feed = TownFeed(read: { entries }, actions: actions)
         await feed.refresh()
+        entries += later.map(entry)
         let defaults = UserDefaults(suiteName: "OpenerTests")!
         defaults.removePersistentDomain(forName: "OpenerTests")
         let search = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: FakeServer().send),
@@ -435,6 +439,35 @@ final class OpenerTests: XCTestCase {
         await offline.open(.groupLink("sewing"))?.value
         XCTAssertEqual(offline.last, .nothing)
         XCTAssertFalse(offline.groupNotReady)
+    }
+
+    /// An Event's link (share-sheet 03) waits for the app to be ready, then opens its page once while the feed has it,
+    /// else Town.
+    func testAnEventsLinkWaitsThenOpensItsPageOrTown() async {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        var code = WaitingCode()
+        XCTAssertFalse(code.opened(URL(string: "https://blockpartymn.com/e/e2")!, signedOut: false), "not an id: let go")
+        let id = "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+        XCTAssertTrue(code.opened(EventLink.link(for: id.uppercased())!, signedOut: false))
+        _ = opener.openWaiting(&code, ready: false)
+        XCTAssertEqual(opener.path.count, 0)
+        for read in opener.openWaiting(&code, ready: true) { await read.value }
+        XCTAssertEqual(box.selected, [.town], "the feed doesn't have it")
+        XCTAssertTrue(opener.openWaiting(&code, ready: true).isEmpty, "once")
+        XCTAssertNil(opener.open(.eventLink("e2")), "the feed has it: no read")
+        XCTAssertEqual(opener.last, .push(card("e2")))
+        XCTAssertEqual(opener.path.count, 1)
+        await opener.open(.eventLink(id))?.value
+        XCTAssertEqual(opener.path.count, 0, "the Town feed, not the last Event page")
+    }
+
+    /// At a cold start the list on screen is the one kept on the phone: a link to an Event it lacks reads the feed
+    /// once more, and opens its page when that read has it.
+    func testAnEventsLinkReadsTheFeedOnceMoreFirst() async {
+        let (opener, _, _, _, box) = await made(tab: .search, later: ["e9"])
+        await opener.open(.eventLink("e9"))?.value
+        XCTAssertEqual(opener.last, .push(card("e9")))
+        XCTAssertFalse(box.selected.contains(.town), "its page, not Town")
     }
 
     // MARK: Back where you left off, and the Event page's open count
