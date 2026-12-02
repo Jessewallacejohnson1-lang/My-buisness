@@ -476,7 +476,7 @@ struct GroupPage: View {
             if isMember {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("You're in!")
-                        .font(.display(size.top))
+                        .font(.displaySemi(size.top))
                         .foregroundStyle(Hue.ink)
                     RSVPArea.leave("Leave group?", size: size, hint: "Takes you out of the group",
                                    action: toggle)

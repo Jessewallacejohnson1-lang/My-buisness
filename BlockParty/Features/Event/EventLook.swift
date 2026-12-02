@@ -132,7 +132,7 @@ enum EventLook {
     static let aboutGap: CGFloat = 8
     static let aboutWords: CGFloat = 17
     /// The Attend bar (inside-cards 18), off the approved mock's CSS: faces 14 pt in (words alone 24, today's), 8 pt
-    /// from the words; the words Font Dubai 15 over SF Pro 13; a 46 pt see-through send with a 20 pt glyph,
+    /// from the words; the words Inter Tight SemiBold 15 over SF Pro 13; a 46 pt see-through send with a 20 pt glyph,
     /// 6 pt from Attend, folding 60 pt right into Invite as it shrinks to 40% and fades.
     static let barFacesInset: CGFloat = 14
     static let barFacesGap: CGFloat = 8
@@ -895,7 +895,7 @@ struct EventBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let top = words.top {
                         Text(top)
-                            .font(.display(EventLook.barWords))
+                            .font(.displaySemi(EventLook.barWords))
                             .foregroundStyle(ink)
                             .monospacedDigit()
                             .contentTransition(.numericText())
