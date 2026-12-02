@@ -183,12 +183,17 @@ final class Opener {
         case .code(let id, let addFriend): return openCode(id, addFriend: addFriend)
         case .groupLink(let id): return openGroupLink(id)
         case .eventLink(let id):
-            // Not in the feed: the Town feed itself, not whatever page was on top.
-            guard let card = feed.cards.first(where: { $0.id.lowercased() == id }) else {
-                path = NavigationPath(); showMap = false
-                return open(.tab(.town))
+            business.close(); showMap = false
+            let inFeed = { [unowned self] in feed.cards.first(where: { $0.id.lowercased() == id }) }
+            if let card = inFeed() { push(card); return nil }
+            // The list on screen may be the one kept on the phone (a cold start): one live read first. Still not
+            // there: the Town feed itself, not whatever page was on top.
+            return Task {
+                await feed.refresh()
+                if let card = inFeed() { push(card); return }
+                path = NavigationPath()
+                open(.tab(.town))
             }
-            open(.event(card))
         }
         return nil
     }
@@ -225,7 +230,7 @@ final class Opener {
             reads.append(read)
         }
         if let group = code.takeGroup(ready: ready), let read = open(.groupLink(group)) { reads.append(read) }
-        if let event = code.takeEvent(ready: ready) { open(.eventLink(event)) }
+        if let event = code.takeEvent(ready: ready), let read = open(.eventLink(event)) { reads.append(read) }
         return reads
     }
 

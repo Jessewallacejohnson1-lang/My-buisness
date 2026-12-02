@@ -73,7 +73,7 @@ final class ShareCenter: ObservableObject {
     weak var you: YouModel?
     weak var actions: RealLifeActions?
 
-    /// The card as the sheet shows it now, which is what Messages, Save image and More send.
+    /// The card as the sheet shows it now: what Save image sends, and Messages and More for all but an Event with a link.
     var shownLook = ShareLook.charcoal
     var shownPhoto: CGImage?
 
@@ -264,7 +264,6 @@ extension SharePayload {
         payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: photo(item.image))
         payload.eventID = item.id
         payload.card = item
-        payload.link = eventLink(item, groups: nil)
         return payload
     }
 

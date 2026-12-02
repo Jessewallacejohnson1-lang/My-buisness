@@ -115,7 +115,9 @@ final class ShareSheetTests: XCTestCase {
 
     /// An Event's share sends its own page and nothing else: Messages, Copy link, WhatsApp and More all get the link.
     func testAnEventsShareSendsItsOwnLinkAlone() throws {
-        let payload = SharePayload.event(real())
+        var payload = SharePayload.event(real())
+        XCTAssertNil(payload.link, "present(_:) gives it, from the Town's Groups")
+        payload.link = SharePayload.eventLink(real(), groups: nil)
         let link = try XCTUnwrap(payload.link)
         XCTAssertEqual(link.absoluteString, "https://blockpartymn.com/e/\(Self.realID)")
         XCTAssertTrue(payload.sendsLinkAlone)
@@ -131,7 +133,7 @@ final class ShareSheetTests: XCTestCase {
         var open = TownGroup(id: "sewing", name: "Sewing", photos: [])
         var closed = TownGroup(id: "quilts", name: "Quilts", photos: [])
         closed.isPrivate = true
-        XCTAssertNil(SharePayload.event(real(groupID: "sewing")).link, "not known yet: no link")
+        XCTAssertNil(SharePayload.eventLink(real(groupID: "sewing"), groups: nil), "not known yet: no link")
         XCTAssertNotNil(SharePayload.eventLink(real(groupID: "SEWING"), groups: [open, closed]))
         XCTAssertNil(SharePayload.eventLink(real(groupID: "quilts"), groups: [open, closed]))
         open.status = "pending"
