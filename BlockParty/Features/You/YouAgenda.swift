@@ -258,7 +258,7 @@ struct AgendaCards: View {
                                    now: now, relative: pill == nil) {
             return (line.text, line.spoken)
         }
-        let time = event.startTime(now: now), spoken = event.startSpoken(now: now)
+        let time = event.startTime(now: now), spoken = event.isNow(now) ? FeedWhenLine.now.spoken : time
         // A Group get-together says whose it is: its title is only "Meeting" or "Bingo" (rsvp-and-groups 09).
         if let group = event.group { return ("\(time) · \(group.name)", "\(spoken), \(group.name)") }
         return (time, spoken)
