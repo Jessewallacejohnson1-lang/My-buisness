@@ -275,3 +275,15 @@ test('News from a place you often open takes your interests\' rank and says so',
   assert.deepEqual(rows.map((r) => [r.title, r.reason, r.reason_name]).slice(0, 1),
                    [['New scoop', 'learned', 'Milk & Honey']], 'newer, but a place you never opened waits');
 });
+
+// feed-learns 19: the rebuild reads everyone's 60 days of taps, so it runs hourly, not every 10 minutes.
+test("the Town's rates rebuild hourly, and the hourly job still refreshes them", async () => {
+  await reset();
+  const { rows: [job] } = await db.query(`select sched, cmd from fake.schedules where name = 'town-key-rates'`);
+  assert.equal(job.sched, '5 * * * *', 'five past every hour');
+  await did('open', await past(3, ['poetry']), { who: OTHER, at: `(now() - interval '2 days')` });
+  const poetry = async () => (await db.query(`select cards from private.town_key_rates where key = 'poetry'`)).rows[0]?.cards;
+  assert.equal(await poetry(), undefined, 'not in the rates before the job runs');
+  await db.exec(`reset role; ${job.cmd}`);
+  assert.equal(await poetry(), 3, "the job's own command puts the new opens in");
+});

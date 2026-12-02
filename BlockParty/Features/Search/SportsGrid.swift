@@ -165,6 +165,9 @@ struct SportsFade: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background(Hue.paper)
             .clipped()
+            // Only a picture: its 640 pt gradient, clipped to a header's slice, still took every touch below it
+            // (the Event calendar's page, five-tabs 13).
+            .allowsHitTesting(false)
     }
 }
 
