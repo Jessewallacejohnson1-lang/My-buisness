@@ -795,7 +795,7 @@ struct CommunityAPI {
         return await withTaskGroup(of: Bool?.self) { group in
             group.addTask {
                 let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", query))
-                return rows.map { $0.count >= Self.dayLimit } ?? false
+                return rows.map { $0.count >= Self.dayLimit }
             }
             group.addTask {
                 try? await Task.sleep(for: .seconds(3))
@@ -803,6 +803,7 @@ struct CommunityAPI {
             }
             let first = await group.next() ?? nil
             group.cancelAll()
+            if first == nil { Log.network("CommunityAPI: the day's posts not counted in 3 s; Post goes as before") }
             return first ?? false
         }
     }
