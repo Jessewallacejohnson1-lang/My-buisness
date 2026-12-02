@@ -66,17 +66,24 @@ enum DailyWeek {
     /// count. Nil until the read lands.
     static func photoFirst(_ days: [DailyWeekDay], in calendar: [Date: [DailyEvent]]?) -> [String: [DailyEvent]]? {
         guard let calendar else { return nil }
+        let picked = photoFirst(days.map(\.start), in: calendar)
+        return Dictionary(uniqueKeysWithValues: days.map { ($0.id, picked[$0.start] ?? []) })
+    }
+
+    /// The same rule over any days, walked in the order given: the week's, and each month of the Event calendar's
+    /// (`EventCalendar.photoFirst`, five-tabs 15).
+    static func photoFirst(_ days: [Date], in calendar: [Date: [DailyEvent]]) -> [Date: [DailyEvent]] {
         var shown = Set<String>()
-        var week: [String: [DailyEvent]] = [:]
+        var picked: [Date: [DailyEvent]] = [:]
         for day in days {
-            var events = calendar[day.start] ?? []
+            var events = calendar[day] ?? []
             if let fresh = events.firstIndex(where: { $0.photo.map { !shown.contains(photoKey($0)) } ?? false }) {
                 events.insert(events.remove(at: fresh), at: 0)
             }
             if let photo = events.lazy.compactMap(\.photo).first { shown.insert(photoKey(photo)) }
-            week[day.id] = events
+            picked[day] = events
         }
-        return week
+        return picked
     }
 
     /// A photo's own name, the hash our storage ends each file with, so one photo copied into an Event's folder counts
