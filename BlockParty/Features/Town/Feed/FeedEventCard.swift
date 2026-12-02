@@ -279,9 +279,9 @@ struct FeedEventCard: View {
         }
     }
 
-    /// The host's own page (follows 08): the card's Group, else whatever `event_host` names; one
-    /// with no page of its own opens the Event's. Asking who the host is waits a second at most,
-    /// then opens the Event; a card scrolled away meanwhile opens nothing.
+    /// The host's own page (follows 08): the card's Group, else the host the card carries (codebase-health-3 10), with no
+    /// read; one with no page of its own opens the Event's. A card from before it carried one asks `event_host`, waiting a
+    /// second at most, then opens the Event; a card scrolled away meanwhile opens nothing.
     private func openHost() {
         guard let opener = hostOpener, Date().timeIntervalSince(hostTapped) > HostOpener.again else { return }
         hostTapped = Date()
@@ -295,6 +295,10 @@ struct FeedEventCard: View {
             return
         }
         let picture = hostFrame.rect
+        if let opened = opener.openCarried(item, picture: picture) {
+            if opened { taps?.tapped(item.id, .place) }
+            return
+        }
         hostRead?.cancel()
         hostRead = Task {
             let reading = Task { try? await EventHostRow.read(item) }

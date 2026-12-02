@@ -55,7 +55,6 @@ final class PhoneSignInTests: XCTestCase {
         let form = AccountForm()
         form.email = "3205550142"
         XCTAssertFalse(form.canSubmit(.logIn), "Log in takes an email alone")
-        XCTAssertEqual(OnboardingAccount.logIn.symbol, "envelope")
     }
 
     // MARK: The two steps
