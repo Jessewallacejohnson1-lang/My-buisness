@@ -130,17 +130,11 @@ struct MapEventCard: View {
         return HStack(spacing: Self.circleGap - (44 - Self.circle)) {
             Button {
                 heartTappedAt = failures
-                withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
-                    actions.toggleHeart(item)
-                }
+                actions.toggleHeart(item)
             } label: {
                 circle {
-                    FeedActionGlyphView(glyph: .heart, size: 18, filled: hearted)
-                        .foregroundStyle(hearted ? Hue.heart : Hue.ink.onLightCanvas)
-                        // The Town card's pop, out to 1.3 and back.
-                        .phaseAnimator([1, 1.3], trigger: hearted) { glyph, scale in
-                            glyph.scaleEffect(reduceMotion ? 1 : scale)
-                        } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) }
+                    // The Town card's pump.
+                    HeartPumpGlyph(hearted: hearted, size: 18, tint: Hue.ink.onLightCanvas)
                 }
             }
             .buttonStyle(MenuPressStyle())

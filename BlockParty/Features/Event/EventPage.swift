@@ -931,16 +931,12 @@ struct EventPage: View {
                 }
 
                 // The heart where the bookmark was: a heart is a save now (BP app inside-cards 16), and lands
-                // the Event in You's Liked. The Town card's heart, red and filled once yours, popping to 1.3.
+                // the Event in You's Liked. The Town card's heart, red and filled once yours, pumping on a like.
                 // A game's page keeps it here for good (inside-cards 21), red too.
                 let heart = actions.heart(item)
                 let failures = actions.heartFailureCount(item.id)
                 Self.circleButton(
-                    glyph: FeedActionGlyphView(glyph: .heart, size: Metric.heart, filled: heart.isHearted)
-                        .foregroundStyle(heart.isHearted ? Hue.heart : game != nil ? .white : Hue.ink)
-                        .phaseAnimator([1, 1.3], trigger: heart.isHearted) { glyph, scale in
-                            glyph.scaleEffect(reduceMotion ? 1 : scale)
-                        } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) },
+                    glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: game != nil ? .white : Hue.ink),
                     label: "Like", onColor: game != nil, action: toggleHeart)
                     .turnBackShake(failures: failures, shakes: !reduceMotion && heartTappedAt != failures)
                     .accessibilityValue(heart.isHearted ? "Liked" : "Not liked")
@@ -965,13 +961,10 @@ struct EventPage: View {
         .padding(.top, Metric.buttonTop - (Metric.tapBox - Metric.button) / 2)
     }
 
-    /// A heart gets the light tap (taste.md, from `RealLifeActions`); the fill springs in, as on the
-    /// Town card.
+    /// A heart gets the light tap (taste.md, from `RealLifeActions`) and pumps, as on the Town card.
     private func toggleHeart() {
         heartTappedAt = actions.heartFailureCount(item.id)
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
-            actions.toggleHeart(item)
-        }
+        actions.toggleHeart(item)
     }
 
     /// A white circle with an ink glyph, lifted by the map's floating-button shadow
