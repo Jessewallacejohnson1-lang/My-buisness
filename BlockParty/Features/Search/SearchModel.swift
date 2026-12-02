@@ -90,7 +90,7 @@ struct SearchItem: Identifiable, Hashable {
     /// time is worked out at `now`, as `SearchModel.events` first wrote it, so "In 20 min" ticks down to Now
     /// (BP app happening-now 07).
     func line(_ now: Date) -> String? {
-        let when = kind == .event ? card.flatMap(YouCalendar.event(from:)).map(SearchModel.eventLine(now: now)) : nil
+        let when = kind == .event ? card.flatMap { YouCalendar.event(from: $0) }.map(SearchModel.eventLine(now: now)) : nil
         let parts = [when ?? sub, next.flatMap { Self.day($0, now: now) }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
