@@ -51,7 +51,7 @@ struct ProfileFace {
     /// The next plans of a list in the Calendar's order (`YouCalendar.going`): those not over
     /// yet, three at most.
     static func nextPlans(_ events: [DailyEvent], now: Date) -> [DailyEvent] {
-        Array(events.filter { $0.ends > now }.prefix(3))
+        Array(events.filter { !$0.isOver(now) }.prefix(3))
     }
 
     /// A row's line: "Sat, Oct 31 · 9 AM", the Group page's words with the card's time.

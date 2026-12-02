@@ -126,4 +126,84 @@ extension EventWhen {
         let day = when.dayWord(now) ?? Town.format(when.start, "EEE")
         return minutes(time).map { "\(day) \(Town.clock(minutes: $0))" } ?? day
     }
+
+    /// The dated form, never "Today" and never a year: "Tue, Oct 28 · 6 PM", the day alone when its time can't be
+    /// read. A City board's next meeting and a Group's get-together say it (BP app codebase-health-3 09).
+    static func dated(date: String, time: String?) -> String {
+        var parts: [String] = []
+        if let day = Town.midnight(date) { parts.append(Town.format(day, "EEEMMMd")) }
+        if let minutes = minutes(time) { parts.append(Town.clock(minutes: minutes)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The dated form, relative when it can be: when an Event is as its Town card prints it ("Tonight · 7 PM",
+/// "Fri, Jul 24 · 11 AM") and as VoiceOver reads it ("Friday, July 24 at 11 AM"). Its countdown and its "Now" too.
+struct FeedWhenLine: Equatable {
+    let text: String
+    let spoken: String
+
+    /// On right now: "Now", spoken "Happening now", on every screen that says it (BP app codebase-health-3 09).
+    static let now = FeedWhenLine(text: "Now", spoken: "Happening now")
+
+    /// "In 20 min" (spoken "Starts in 20 minutes") from 60 minutes before `start` until its start minute; nil
+    /// otherwise (happening-now 01). With a part's name, "Artist talk in 20 min" (happening-now 04). The Event page's
+    /// Schedule says its next part's the same way (happening-now 06).
+    static func countdown(to start: Date, at now: Date, named name: String? = nil) -> FeedWhenLine? {
+        let minutes = Int((start.timeIntervalSince(now) / 60).rounded(.up))
+        guard (1...60).contains(minutes) else { return nil }
+        let unit = "minute\(minutes == 1 ? "" : "s")"
+        guard let name else { return FeedWhenLine(text: "In \(minutes) min", spoken: "Starts in \(minutes) \(unit)") }
+        return FeedWhenLine(text: "\(name) in \(minutes) min", spoken: "\(name) starts in \(minutes) \(unit)")
+    }
+
+    init(text: String, spoken: String) {
+        self.text = text
+        self.spoken = spoken
+    }
+
+    /// `eventDate` is `yyyy-MM-dd`. `startTime` is the free-text display time that
+    /// `EventWhen` reads. A time it can't read is shown as written rather
+    /// than dropped. `fallbackDate` is the old uppercase chip, used only when the item
+    /// has no `eventDate` (fixtures). nil when there is neither a date nor a time. `relative`
+    /// false always writes the date, never "Today" or "Tomorrow", for a card whose pill already
+    /// says how far off it is (You's next plan, ticket 11). In the Town's time.
+    init?(
+        eventDate: String?,
+        startTime: String?,
+        fallbackDate: String = "",
+        now: Date = .now,
+        relative: Bool = true
+    ) {
+        let rawTime = startTime?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let timeRaw = (rawTime?.isEmpty ?? true) ? nil : rawTime
+        let minutes = EventWhen.minutes(timeRaw)
+        let timeText = minutes.map { Town.clock(minutes: $0) } ?? timeRaw
+
+        var dayText: String?
+        var daySpoken: String?
+        if let when = EventWhen(date: eventDate, time: timeRaw, endAt: nil) {
+            if relative, let word = when.dayWord(now) {
+                dayText = word
+            } else {
+                let withYear = abs(Town.days(from: now, to: when.start)) > 183
+                dayText = Town.format(when.start, withYear ? "EEEMMMdyyyy" : "EEEMMMd")
+                daySpoken = Town.format(when.start, withYear ? "EEEEMMMMdyyyy" : "EEEEMMMMd")
+            }
+        } else if !fallbackDate.isEmpty {
+            dayText = fallbackDate.capitalized
+        }
+        daySpoken = daySpoken ?? dayText
+
+        guard dayText != nil || timeText != nil else { return nil }
+        text = [dayText, timeText].compactMap { $0 }.joined(separator: " · ")
+        switch (daySpoken, timeText) {
+        case let (day?, time?):
+            spoken = minutes != nil ? "\(day) at \(time)" : "\(day), \(time)"
+        case let (day?, nil):
+            spoken = day
+        default:
+            spoken = timeText ?? ""
+        }
+    }
 }
