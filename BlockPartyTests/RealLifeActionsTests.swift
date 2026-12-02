@@ -1013,45 +1013,6 @@ final class RealLifeActionsTests: XCTestCase {
         XCTAssertFalse(actions.member(groupID: Self.groupID, inGroup: true).isMember)
     }
 
-    /// You's Groups read says who's in what by itself, from a fresh read only: a failed one, or one a
-    /// newer read overtook, never hands on its old list.
-    func testOnlyAFreshGroupsReadTellsWhosInWhat() async throws {
-        let actions = actions(Server())
-        var fail = false
-        var slow = false
-        var started = false
-        let you = YouModel(read: { _, _ in [] }, groups: {
-            if fail { throw URLError(.notConnectedToInternet) }
-            if slow {
-                slow = false
-                started = true
-                try await Task.sleep(for: .milliseconds(100))
-                return [self.group(members: 3)]
-            }
-            return [self.group(members: 9, joined: true)]
-        })
-        var told: [Int] = []
-        you.groupsRead = { told.append($0[0].memberCount); actions.read($0) }
-
-        await you.refreshGroups()
-        XCTAssertEqual(told, [9])
-        XCTAssertEqual(actions.member(group()), .init(isMember: true, count: 9), "the read's joined and count")
-
-        fail = true
-        await you.refreshGroups()
-        XCTAssertEqual(told, [9], "a failed read tells nothing")
-
-        fail = false
-        slow = true
-        let overtaken = Task { await you.refreshGroups() }
-        try await waitWhile(!started)
-        await you.refreshGroups()
-        let late = await overtaken.value
-        XCTAssertNil(late)
-        XCTAssertEqual(told, [9, 9], "the overtaken read tells nothing")
-        XCTAssertEqual(actions.member(group()), .init(isMember: true, count: 9))
-    }
-
     /// A refused join from a card turns back and shakes the card while it's on screen; scrolled
     /// away, it turns back with no shake.
     func testAFailedJoinFromACardShakesOnlyWhileTheCardIsOnScreen() async throws {

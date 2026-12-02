@@ -321,7 +321,7 @@ struct EventOfTheDayPoster: View {
     /// ("Lecture") and where, and who's going.
     private var spoken: String {
         let when = item.partOn(at: now).map { "Now, \($0.title)" }
-            ?? (item.isNow(at: now) ? "Happening now" : item.whenLine(at: now)?.spoken)
+            ?? (item.isNow(at: now) ? FeedWhenLine.now.spoken : item.whenLine(at: now)?.spoken)
         return ["Event of the day", item.title, when, item.whatLine, item.whereLine,
                 actions.rsvp(item)?.top].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }

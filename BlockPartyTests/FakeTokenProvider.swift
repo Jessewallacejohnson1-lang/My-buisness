@@ -61,3 +61,22 @@ final class FakeServer {
         requests.last?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }
     }
 }
+
+extension FakeServer.Answer {
+    /// `get_groups`' answer for these Groups, as the server sends them.
+    static func groups(_ groups: [TownGroup]) -> Self {
+        let rows: [[String: Any]] = groups.map { g in
+            var row: [String: Any] = ["id": g.id, "name": g.name, "member_count": g.memberCount, "joined": g.joined,
+                                      "status": g.status.rawValue, "private": g.isPrivate, "asked": g.asked]
+            if let kind = g.kind { row["kind"] = kind }
+            if let about = g.about { row["about"] = about }
+            if let schedule = g.schedule { row["schedule"] = schedule }
+            if let location = g.location { row["location"] = location }
+            if let who = g.invitedBy { row["invited_by"] = who }
+            if let requests = g.requests { row["requests"] = requests }
+            return row
+        }
+        let data = (try? JSONSerialization.data(withJSONObject: rows)) ?? Data("[]".utf8)
+        return Self(body: String(decoding: data, as: UTF8.self))
+    }
+}

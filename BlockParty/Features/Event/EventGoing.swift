@@ -431,7 +431,8 @@ private struct EventGoingCard: View {
 
 /// Luma's sizes (BP app `references/whos-going/SPEC.md`), and the list's, off the approved mock.
 enum GoingMetric {
-    static func count(_ total: Int) -> String { "\(total) going" }
+    /// "6 going": the Event page, the Town card, Chat and the map say it (BP app codebase-health-3 09).
+    nonisolated static func count(_ total: Int) -> String { "\(total) going" }
     /// The section: the count, 9 to the hairline, 16 to the faces, 11 to the names.
     static let top: CGFloat = 14
     static let word: CGFloat = 16

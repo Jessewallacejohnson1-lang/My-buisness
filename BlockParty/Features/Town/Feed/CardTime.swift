@@ -30,7 +30,8 @@ struct CardTime: View {
         // sees `now` change, so it would cut.
         ZStack(alignment: .leading) {
             if now {
-                words(part.map { "Now · \($0)" } ?? "Now", spoken: part.map { "Now, \($0)" } ?? "Happening now", dot: Hue.now)
+                words(part.map { "\(FeedWhenLine.now.text) · \($0)" } ?? FeedWhenLine.now.text,
+                      spoken: part.map { "\(FeedWhenLine.now.text), \($0)" } ?? FeedWhenLine.now.spoken, dot: Hue.now)
                     .transition(.opacity)
             } else {
                 words(text, spoken: spoken ?? text, dot: nil).transition(.opacity)

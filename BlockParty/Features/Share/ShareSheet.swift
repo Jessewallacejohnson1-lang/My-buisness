@@ -20,7 +20,7 @@ struct ShareHost: View {
             .sheet(isPresented: $center.showing, onDismiss: center.sheetGone) {
                 if let payload = center.payload {
                     ShareSheet(payload: payload, height: center.sheetHeight)
-                        .environment(center.you)
+                        .environment(center.groups)
                 }
             }
     }
@@ -160,7 +160,7 @@ struct ShareSheet: View {
         guard withPeople, let card = payload.card, let chats = center.chats, let book = center.friends else { return }
         let list = ChatSendList(card: card, chats: chats, book: book)
         self.list = list
-        await list.load(you: center.you, actions: center.actions)
+        await list.load(groups: center.groups, actions: center.actions)
     }
 
     private var people: some View {

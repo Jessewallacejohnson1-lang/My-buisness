@@ -52,7 +52,7 @@ enum PlaceEvents {
     static func rows(_ events: [DailyEvent], now: Date) -> [PlaceEventRow] {
         var rows: [PlaceEventRow] = []
         var index: [String: Int] = [:]
-        for event in events where event.ends > now {
+        for event in events where !event.isOver(now) {
             let key = repeatKey(event)
             let day = calendar.startOfDay(for: event.starts)
             if let at = index[key], calendar.startOfDay(for: (rows[at].more.last ?? rows[at].event).starts) < day {
