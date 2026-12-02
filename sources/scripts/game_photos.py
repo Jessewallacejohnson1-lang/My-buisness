@@ -84,7 +84,8 @@ def wants(games, local, names):
         key = (team, what, sex)
         if key not in out:
             out[key] = {"team": team, "name": names.get(team, team), "subjects": [s for s in (what, sex) if s],
-                        "sport": g["sport"], "game": g.get("title"), "day": g["event_date"]}
+                        "sport": re.sub(r"#\d+\s*", "", g["sport"]), "game": g.get("title"),
+                        "day": g["event_date"]}  # "#15 Hockey": a ranking, not the sport
     return list(out.values())
 
 
