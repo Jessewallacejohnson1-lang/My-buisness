@@ -57,6 +57,8 @@ async function build() {
       encrypted_password text, raw_app_meta_data jsonb,
       banned_until timestamptz, email_confirmed_at timestamptz, phone_confirmed_at timestamptz,
       created_at timestamptz default now());
+    create table auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users on delete cascade,
+      provider text not null, provider_id text not null, identity_data jsonb not null default '{}', unique (provider_id, provider));
     create function auth.jwt() returns jsonb language sql stable as
       $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
     create function auth.uid() returns uuid language sql stable as
