@@ -352,15 +352,16 @@ final class HelloPill {
 extension HelloPill.Reads {
     /// The session's models and its one client. Contacts read through `ContactsMatch`, as the
     /// Contacts page does.
-    static func live(you: YouModel, townFeed: TownFeed, friendsBook: FriendsBook, supabase: Supabase) -> Self {
+    static func live(you: YouModel, groups: GroupsModel, townFeed: TownFeed, friendsBook: FriendsBook,
+                     supabase: Supabase) -> Self {
         Self(
             prepare: {
                 if you.going == nil { await you.refresh() }
-                if you.groups == nil { await you.refreshGroups() }
+                if groups.all == nil { await groups.read() }
             },
             ready: { townFeed.entries != nil && you.going != nil },
             day: {
-                HelloPill.Day(going: you.going ?? [], groups: you.groups ?? [],
+                HelloPill.Day(going: you.going ?? [], groups: groups.all ?? [],
                               town: townFeed.cards.compactMap(YouCalendar.event(from:)),
                               news: townFeed.shown.compactMap { entry -> TownNews? in
                                   if case .news(let post) = entry.item { post } else { nil }

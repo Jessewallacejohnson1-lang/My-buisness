@@ -364,8 +364,10 @@ final class SearchModel {
     let people = NeighborSearch()
 
     private let defaults: UserDefaults
-    /// Told every groups read, so a Group page knows who is in what (rsvp-and-groups 06).
+    /// Told the stars read, so an activity's star shows followed.
     private let actions: RealLifeActions?
+    /// The session's Groups read (`GroupsModel`), which shows them here (`show(_:)`) as it lands.
+    @ObservationIgnored var readGroups: () async -> Void = {}
     /// Every read goes through the session's one client (`AppSession`).
     private let api: CommunityAPI
     private var fixed = SearchModel.parks()
@@ -456,17 +458,16 @@ final class SearchModel {
             async let readCity = needPages ? try? await api.townPage(.city) : nil
             async let readPlaces = needPlaces ? try? await api.getPlaces() : nil
             async let readPhotos = needPhotos ? try? await api.getPlacePhotos() : nil
-            async let readGroups = needGroups ? try? await api.getGroups() : nil
+            async let groupsRead: Void = needGroups ? await readGroups() : ()
             async let readNames = needPlaces ? try? await api.getPlaceNames() : nil
             async let readSchools = needSchools ? try? await api.schoolsAndActivities() : nil
             async let readNext = needNext ? try? await api.activitiesNext() : nil
-            let (newPlaces, newPhotos, newGroups) = await (readPlaces, readPhotos, readGroups)
+            let (newPlaces, newPhotos, _) = await (readPlaces, readPhotos, groupsRead)
             if let newSchools = await readSchools { show(schools: newSchools.schools, activities: newSchools.activities) }
             if let newNames = await readNames { names = newNames }
             if let newPlaces { pois = newPlaces }
             if let newPhotos { savedPhotos = newPhotos }
             if newPlaces != nil || (newPhotos != nil && placesLoaded) { show(pois, photos: savedPhotos) }
-            if let newGroups { show(newGroups) }
             if needPages, case let (town?, city?) = await (readTown, readCity) { show(town: town, city: city) }
             pagesTried = true
             await readCalendar
@@ -490,10 +491,10 @@ final class SearchModel {
         Task { await LogoReveal.shared.open(after: logos) }
     }
 
+    /// The Groups' list, each time it changes (`GroupsModel.onChange`).
     func show(_ groups: [TownGroup]) {
         self.groups = Self.groups(from: groups)
         groupsLoaded = true
-        actions?.read(groups)
     }
 
     /// The Town feed's cards once it has read them (nil before): Search's Events. The Town feed
@@ -591,12 +592,6 @@ final class SearchModel {
     func readStars() async {
         guard let ids = try? await api.followedActivities() else { return }
         actions?.read(following: ids.map { FollowTarget(type: .activity, id: $0) })
-    }
-
-    /// The groups again for a new account, so whether you're in is this one's. The shelf keeps
-    /// the last read meanwhile, and keeps it if this one fails.
-    func readGroupsAgain() async {
-        if let groups = try? await api.getGroups() { show(groups) }
     }
 
     // MARK: Rows

@@ -80,7 +80,7 @@ final class EditGroupTests: XCTestCase {
         XCTAssertFalse(g.isAdmin, "requests come only to the Admin")
         g.requests = 0
         XCTAssertTrue(g.isAdmin)
-        g.status = "rejected"
+        g.status = .rejected
         XCTAssertFalse(g.isAdmin, "a turned-down Group has nothing to edit")
     }
 }
