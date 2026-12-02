@@ -84,7 +84,9 @@ struct LaunchHost<Content: View>: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
                     .sensoryFeedback(.impact(weight: .light), trigger: frame.landed) { _, landed in landed }
                     .onChange(of: frame.tabDip) { _, dip in stage.tabDip = dip }
-                    .onChange(of: frame.done, initial: true) { _, done in if done { stage.finish() } }
+                    // A held DEBUG frame never ends: its first frames come before the tab bar has
+                    // measured its Bp!, and ending there showed the app in place of the drop.
+                    .onChange(of: frame.done, initial: true) { _, done in if done, stage.frozenAt == nil { stage.finish() } }
             }
             // Done, it goes, from here. It stays in the tree: taken out when done, SwiftUI kept it
             // on screen and ticking, an invisible layer over the app taking every tap (traced,
