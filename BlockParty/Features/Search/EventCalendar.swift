@@ -190,8 +190,9 @@ struct EventCalendarPage: View {
             .padding(.leading, PageMetric.backLead)
             .frame(height: PageMetric.bar)
             // The bar keeps its own touches: the fade behind it is only a picture now (five-tabs 14), and a tap here
-            // fell through to a row scrolled under the bar's grey.
-            .contentShape(Rectangle())
+            // fell through to a row scrolled under the bar's grey. Behind the arrow, so VoiceOver's arrow stays its own
+            // size (a shape on the bar itself stretched it across the bar).
+            .background { Color.clear.contentShape(Rectangle()) }
             // The fade's own top slice, drawn from the screen's top as the page's is, so the two meet unseen.
             .background { SportsFade.calendar.ignoresSafeArea(edges: .top) }
         }
