@@ -584,15 +584,11 @@ struct FeedEventCard: View {
                     // 28, the `.title` step. 22 measured ~20% smaller than the Apple News
                     // reference relative to card width, and the token scale has nothing
                     // between the two (`nearestTextStyle` snaps 24–31 to `.title`).
-                    .font(.eventDisplay(28))
-                    // No `.tracking` here any more. It used to pull a system face in to
-                    // where Apple sets its headlines; this face carries the sheet's own
-                    // spacing, tuned so a set line matches the drawing, and tightening it
-                    // again would just double-count that.
-                    // A two-line headline at this size sits ~1.21em apart by default,
-                    // which reads airy next to the reference's ~1.1em. Negative spacing
-                    // is how this codebase has always tightened a heading.
-                    .lineSpacing(-2)
+                    .font(.display(28))
+                    // No `.tracking`: Font Dubai carries its own tight spacing.
+                    // Its own line is 1.19 em, airy next to the reference's ~1.1 em; card
+                    // titles sit 1.08 em apart (BP app font-dubai 01).
+                    .lineHeight(Font.cardTitleLine)
                     .foregroundStyle(.white)
                     // Two lines on a photo wider than 3:2: with the time under it, a third ran up into the
                     // credit on a 1.91:1 photo (BP app inside-cards 26's review). A square at accessibility

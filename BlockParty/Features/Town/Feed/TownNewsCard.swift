@@ -215,8 +215,8 @@ private struct NewsPhotoFace: View {
         return VStack(alignment: .leading, spacing: 4) {
             if !flyer {
                 Text(news.headline)
-                    .font(.eventDisplay(28))
-                    .lineSpacing(-2)
+                    .font(.display(28))
+                    .lineHeight(Font.cardTitleLine)
                     .foregroundStyle(.white)
                     .lineLimit(!dynamicTypeSize.isAccessibilitySize && photo.cardAspect > 1.5 ? 2 : 3)
                     .fixedSize(horizontal: false, vertical: true)
