@@ -111,6 +111,9 @@ nonisolated enum LaunchFlags {
         case townPart = "-town-part"
         case townPartDay = "-town-part-day"
         case townPhoto = "-town-photo"
+        /// `-town-game-photo <url>` (with `-town-games`): every sample game shows that photo as its team's action photo,
+        /// credited "Saint John's Athletics" (BP app game-card 41).
+        case townGamePhoto = "-town-game-photo"
         case townPosts = "-town-posts"
         case townOffline = "-town-offline"
         case townOfflineFor = "-town-offline-for"

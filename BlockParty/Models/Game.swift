@@ -401,6 +401,13 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         return game
     }
 
+    /// The same game with this action photo (`-town-game-photo`'s samples, game-card 41).
+    func with(photo: PlacePicture?) -> Game {
+        var game = self
+        game.photo = photo
+        return game
+    }
+
     /// The same game with these player lines, its scores untouched.
     func with(players: [Box]?) -> Game {
         var game = self
