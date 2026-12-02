@@ -40,6 +40,23 @@ test('a card\'s signals count each person once, and the admin is not the Town', 
   ], 'a tap older than 60 days, a Not interested and the admin count for nothing');
 });
 
+// feed-learns 12: a screenshot run, a proof account or an account made on a simulator signs up marked `test`.
+test('a test install is not the Town either', async () => {
+  const SIM = '00000000-0000-0000-0000-00000000000e';
+  await people(db, SIM);
+  await db.query(`update auth.users set raw_user_meta_data = '{"test": true}' where id = $1`, [SIM]);
+  const { rows: [{ id: ev }] } = await db.query(`insert into public.club_events (title, event_date, source_name, status)
+                                                values ('Tuba night', '2026-12-05', 'Tuba club', 'approved') returning id`);
+  await db.query('insert into public.event_rsvps (event_id, user_id) values ($1, $2)', [ev, SIM]);
+  await db.query('insert into public.event_likes (event_id, user_id) values ($1, $2)', [ev, SIM]);
+  await db.query(`insert into public.event_comments (event_id, user_id, body) values ($1, $2, 'Test')`, [ev, SIM]);
+  await db.query(`insert into public.feed_actions (user_id, item_id, action, at) values ($1, $2, 'open', now())`, [SIM, ev]);
+  await db.exec(`set role watch; set request.jwt.claims = '{"role": "watch"}'`);
+  const { rows } = await db.query('select * from public.importance_signals($1::uuid[])', [[ev]]);
+  await db.exec('reset role; reset request.jwt.claims');
+  assert.deepEqual(rows.map(({ id, ...r }) => r), [{ going: 0, hearts: 0, comments: 0, places: 0, seen: 0, tapped: 0 }]);
+});
+
 test('only the Watch key and the service key read the signals', async () => {
   for (const role of ['anon', 'authenticated']) {
     await db.exec(`set role ${role}`);
