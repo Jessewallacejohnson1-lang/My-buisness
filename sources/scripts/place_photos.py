@@ -354,7 +354,7 @@ def season(d):
 # Which Events the picture steps leave out (BP app codebase-health-2 07). Not write_judged.is_game, the writer's
 # "a game between two teams": a game whose other team isn't in `teams` is a game there and a plain card here.
 # The game card: a sport and both teams known, as private.event_game decides (the self-test fails when its newest
-# migration says otherwise). It is white and shows no photo. The read-only query role can't call private.event_game,
+# migration says otherwise). It never takes an Event photo: only its team's action photo (game_photos.py). The read-only query role can't call private.event_game,
 # so the skill's SQL says GAME_CARD_SQL, for a club_events row named e.
 GAME_CARD_SQL = 'coalesce(cardinality(e.team_ids) = 2 and e.sport is not null, false)'
 GAME_CARD_RULE = 'cardinality(p_team_ids) = 2 and p_sport is not null'  # private.event_game's own words
