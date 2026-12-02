@@ -148,7 +148,7 @@ struct GameMatchup: View {
         return VStack(spacing: 0) {
             if let score {
                 Text("\(score[side])")
-                    .font(.eventDisplay(Metric.number))
+                    .font(.display(Metric.number))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     // "102" still fits beside the clock on a 375 pt phone.
@@ -161,7 +161,7 @@ struct GameMatchup: View {
                     .transition(.opacity)
             }
             // Bare in its white edge, lifted; a letter flat and white (game-card 26).
-            LogoDisc(logo: team.logo, initial: team.initial, logoSide: Metric.logo, letter: .eventDisplay(40), disc: false,
+            LogoDisc(logo: team.logo, initial: team.initial, logoSide: Metric.logo, letter: .display(40), disc: false,
                      lift: .page)
                 .frame(width: Metric.logo, height: Metric.logo)
                 .momentPop(side)
@@ -211,7 +211,7 @@ struct GameMatchup: View {
             } else {
                 if let when { NightChip(text: when).frame(width: Metric.when) }
                 Text("VS")
-                    .font(.eventDisplay(26))
+                    .font(.display(26))
                     .foregroundStyle(.white)
             }
         }
@@ -282,7 +282,7 @@ struct GameMatchup: View {
     /// down to `splitDepth` so the white line and the white names show on it. Two close ones keep their own,
     /// the away side `awayShade` as bright (Jesse picked it over the page's swap, 2026-11-18). None known is nil.
     static func splitColors(_ teams: [Game.Team]) -> [UInt32?] {
-        let own = teams.map { vivid($0).map(splitTone) }
+        let own = teams.map { vivid($0).map { splitTone($0) } }
         guard own.count == 2, let home = own[0], let away = own[1], close(home, away) else { return own }
         return [home, TeamPage.brighter(away, by: awayShade)]
     }
@@ -1024,7 +1024,7 @@ struct SplitGameCard: View {
                         .position(x: size.width * (score == nil ? Metric.teamX : Metric.scoredTeamX)[side], y: size.height / 2)
                     if let score {
                         Text("\(score[side])")
-                            .font(.eventDisplay(Metric.number))
+                            .font(.display(Metric.number))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             // A basketball "102" shrinks to stay clear of its logo and the line.
@@ -1038,7 +1038,7 @@ struct SplitGameCard: View {
                     }
                 }
                 Text(game.sport)
-                    .font(.eventDisplay(18))
+                    .font(.display(18))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -1062,7 +1062,7 @@ struct SplitGameCard: View {
         let team = game.teams[side]
         let logo = scored ? Metric.scoredLogo : Metric.logo
         return VStack(spacing: Metric.nameGap) {
-            LogoDisc(logo: team.logo, initial: team.initial, logoSide: logo, letter: .eventDisplay(40), disc: false, lift: .page)
+            LogoDisc(logo: team.logo, initial: team.initial, logoSide: logo, letter: .display(40), disc: false, lift: .page)
                 .frame(width: logo, height: logo)
                 .momentPop(side)
             Text(team.short)

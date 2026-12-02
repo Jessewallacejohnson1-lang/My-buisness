@@ -1002,8 +1002,8 @@ struct OnboardingWelcome: View {
     static let headlineTop: CGFloat = 150
     static let headlineSize: CGFloat = 32
     static let headlineLine: CGFloat = 37
-    /// Inter Tight's own line at 32 pt (its ascent and descent, 1.21 em), which `headlineLine` spaces from.
-    static let headlineNatural: CGFloat = 38.72
+    /// Font Dubai's own line at 32 pt (its ascent and descent, 1.19 em), which `headlineLine` spaces from.
+    static let headlineNatural: CGFloat = 38.08
 
     /// The patio dogs at Bad Habit Brewing or the Millstream street fair, one at random for each new
     /// person (Jesse, 2026-11-22, onboarding 54). Both © Rubinski Visual for joetown.org, used with
@@ -1056,8 +1056,8 @@ struct OnboardingWelcome: View {
         .padding(.top, Self.markTop)
     }
 
-    /// "Love where" / "you live." in Inter Tight Bold, the app's header face (Jesse, 2026-11-18,
-    /// onboarding 38), -1% tracking. One `Text` a line, so the lines sit 37 pt apart: a negative
+    /// "Love where" / "you live." in Font Dubai, the app's header face (Jesse, 2026-12-01, BP app
+    /// font-dubai 01; Inter Tight Bold from 2026-11-18, onboarding 38), -1% tracking. One `Text` a line, so the lines sit 37 pt apart: a negative
     /// `lineSpacing` does nothing, and the font's own line would stand.
     private var headline: some View {
         VStack(alignment: .leading, spacing: Self.headlineLine - Self.headlineNatural) {

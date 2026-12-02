@@ -26,6 +26,35 @@ final class EventCalendarTests: XCTestCase {
                       goingCount: 0, createdAt: "")
     }
 
+    // MARK: The photos (five-tabs 15)
+
+    /// Morning Mass's church photo on most days of a month: each day with another photo shows it, a day with only Mass
+    /// shows Mass, a photo saved under two names counts once, and the month walks from today, so today's photo is the
+    /// week's. Each month starts fresh.
+    func testAMonthRepeatsAPhotoOnlyWhenADayHasNoOther() throws {
+        func event(_ id: String, _ date: String, _ photo: String?) throws -> DailyEvent {
+            var item = row(id, date, "8:30 AM")
+            item.imageUrl = photo.map { "https://example.com/places/st-joseph/\($0).webp" }
+            return try XCTUnwrap(YouCalendar.event(from: item))
+        }
+        let mass = "events/event-cdd9893be1", church = "church-jospehs-st/photo-cdd9893be1"
+        let byDay: [Date: [DailyEvent]] = [
+            day("2026-12-01"): [try event("past-mass", "2026-12-01", mass), try event("past-fair", "2026-12-01", "fair-1a")],
+            day("2026-12-02"): [try event("today-mass", "2026-12-02", mass), try event("today-bingo", "2026-12-02", "bingo-2b")],
+            day("2026-12-03"): [try event("mass-3", "2026-12-03", church), try event("choir", "2026-12-03", "choir-3c")],
+            day("2026-12-04"): [try event("mass-4", "2026-12-04", mass), try event("no-photo", "2026-12-04", nil)],
+            day("2027-01-01"): [try event("jan-mass", "2027-01-01", mass), try event("jan-skate", "2027-01-01", "skate-4d")],
+        ]
+        let picked = EventCalendar.photoFirst(byDay, today: day("2026-12-02"))
+        func first(_ date: String) -> String? { picked[day(date)]?.first?.item.id }
+        XCTAssertEqual(first("2026-12-02"), "today-mass", "today walks first: nothing is shown yet, its first photo")
+        XCTAssertEqual(first("2026-12-03"), "choir", "the church under its other name is Mass: the choir comes first")
+        XCTAssertEqual(first("2026-12-04"), "mass-4", "Mass is the day's only photo: it repeats")
+        XCTAssertEqual(first("2026-12-01"), "past-fair", "the month's earlier days walk last")
+        XCTAssertEqual(first("2027-01-01"), "jan-mass", "a new month starts fresh")
+        XCTAssertEqual(picked[day("2026-12-03")]?.count, 2, "every Event stays, for the count")
+    }
+
     // MARK: The months
 
     /// This month and the 11 after it, each its 1st at Town midnight, across the new year.
