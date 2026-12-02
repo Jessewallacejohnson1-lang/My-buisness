@@ -1046,3 +1046,17 @@ Guessed, with no Reference: a letter's 45% and 12° and 0.20 s, the burst's 0.15
 A later open's ending (the leap, or the zoom with no tab bar) is the one in place as it starts
 (`LaunchClock.ending`): the ending now starts about 1 s in, not 3, and a tab bar measured after
 that would have turned a zoom under way into a leap.
+
+## Decided 2026-12-01 — every heart pumps on a like, with the clip's lines (BP app references/heart-pump)
+
+One view, `HeartPumpGlyph` (`Features/Components/HeartPump.swift`), draws every heart button's mark:
+the Town card's (and so the Event page's photo, the Event of the day poster and News cards), the
+Event page's round heart, the map card's, the Search calendar's and a post's grey pill. It replaces
+the pop to 1.3 that each of them carried as its own copy. Jesse picked the mock's "Slight" take
+with the lines of his clip: the outline dips to 0.85 by 70 ms, turns red and filled there, pumps
+to 1.15 at 200 ms, 0.98 at 340, rests at 1 from 460; ten lines, long `Hue.heartBurst` and short
+`Hue.heartBurstPink` by turns, shoot out at 133 ms and are gone by 533 (`HeartPump`, pinned by
+`HeartPumpTests`). The lines' reach, widths and timing are measured from his clip's 61 frames;
+the pump's numbers are the mock's picks he said yes to. An unlike fades back to the outline in
+0.12 s with no pump. Reduce Motion fades both ways in 0.15 s. The photo's double-tap heart
+(`FeedCardLikeBurst`) is unchanged; the small heart under it pumps as its state turns.

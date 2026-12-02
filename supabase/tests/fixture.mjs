@@ -54,7 +54,7 @@ async function build() {
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
     create table auth.users (id uuid primary key, email text, phone text, is_anonymous boolean not null default false,
-      encrypted_password text, raw_app_meta_data jsonb,
+      encrypted_password text, raw_app_meta_data jsonb, raw_user_meta_data jsonb,
       banned_until timestamptz, email_confirmed_at timestamptz, phone_confirmed_at timestamptz,
       created_at timestamptz default now());
     create table auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users on delete cascade,
