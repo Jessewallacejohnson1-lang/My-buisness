@@ -736,7 +736,7 @@ struct EventPage: View {
             }
             Text(item.title)
                 .font(.display(sun ? EventLook.sunTitle : EventLook.title))
-                .lineHeight(Font.titleLine(sun ? EventLook.sunTitleLine : EventLook.titleLine))
+                .lineHeight(Font.titleLine(sun ? EventLook.sunTitleLine / EventLook.sunTitle : EventLook.titleLine / EventLook.title))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(ink)
                 .fixedSize(horizontal: false, vertical: true)

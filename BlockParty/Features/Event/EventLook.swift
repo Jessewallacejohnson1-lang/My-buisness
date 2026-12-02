@@ -55,9 +55,6 @@ enum EventLook {
     static let side: CGFloat = 16
     static let title: CGFloat = 34
     static let titleLine: CGFloat = 41
-    /// The title's line, in em: 41 at 34 pt and 48 at the yellow page's 42 (Font Dubai's own is 40.5 and 50).
-    static let titleLine: CGFloat = 41.0 / 34
-    static let sunTitleLine: CGFloat = 48.0 / 42
     static let linesTop: CGFloat = 10
     static let line: CGFloat = 17
     static let lineHeight: CGFloat = 24.5
