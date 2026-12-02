@@ -54,7 +54,7 @@ final class AppSessionTests: XCTestCase {
             you: YouModel(read: { _, _ in
                 let who = try await self.read("get_my_going")
                 return [self.event("going-\(who)")]
-            }, groups: { _ = try await self.read("get_groups"); return groups }),
+            }),
             likes: YouModel(read: { _, _ in
                 let who = try await self.read("get_my_likes")
                 return [self.event("liked-\(who)")]
@@ -71,7 +71,10 @@ final class AppSessionTests: XCTestCase {
             // client like the rest.
             profile: ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone),
             hello: HelloInbox(keep: phone),
-            supabase: Supabase(auth: auth, send: server.send), phone: phone)
+            supabase: Supabase(auth: auth, send: server.send), groups: {
+                server.answers["rpc/get_groups"] = .groups(groups)
+                return GroupsModel(supabase: Supabase(auth: auth, send: server.send))
+            }(), phone: phone)
     }
 
     private func signIn(_ id: String) {
@@ -100,7 +103,7 @@ final class AppSessionTests: XCTestCase {
         phone.set(["e1"], forKey: HelloInbox.seenKey)
         XCTAssertEqual(session.you.going?.map(\.id), ["going-a"])
         XCTAssertEqual(session.likes.going?.map(\.id), ["liked-a"])
-        XCTAssertNotNil(session.you.groups)
+        XCTAssertNotNil(session.groups.all)
         XCTAssertNotNil(session.notices.list)
         XCTAssertTrue(session.friendsBook.dot)
         XCTAssertFalse(session.eventOfTheDay.needsRead(now: Date()))
@@ -117,7 +120,7 @@ final class AppSessionTests: XCTestCase {
         XCTAssertFalse(session.actions.heart(card).isHearted, "a's Heart")
         XCTAssertTrue(session.actions.likedTapped.isEmpty, "a's Hearts this session")
         XCTAssertNil(session.you.going, "a's You tab")
-        XCTAssertNil(session.you.groups, "a's groups")
+        XCTAssertNil(session.groups.all, "a's groups")
         XCTAssertNil(session.likes.going, "a's Liked list")
         XCTAssertTrue(session.eventOfTheDay.needsRead(now: Date()), "a's Event of the day reads again")
         XCTAssertTrue(session.followingNews.items.isEmpty, "a's followed places' News")
@@ -300,16 +303,22 @@ final class AppSessionTests: XCTestCase {
         XCTAssertEqual(written, [picked])
     }
 
-    /// The session wires You's Groups read to its actions: a fresh read says who's in what, with no
-    /// caller passing it on.
+    /// The session wires the Groups read to its actions and to Search: a fresh read says who's in what, and an
+    /// Admin's edit reaches Search's shelf at once, with no caller passing either on (codebase-health-3 08).
     func testAGroupsReadTellsTheSessionWhosInWhat() async {
         signIn("a")
         var lions = TownGroup(id: "lions", name: "Lions Club", memberCount: 9)
         lions.joined = true
         let session = session(groups: [lions])
         XCTAssertFalse(session.actions.member(groupID: "lions", inGroup: false).isMember, "the card's word, before a read")
-        await session.you.refreshGroups()
+        await session.searchModel.readGroups()
         XCTAssertTrue(session.actions.member(groupID: "lions", inGroup: false).isMember, "the read's word")
+        XCTAssertEqual(session.searchModel.groups.map(\.name), ["Lions Club"], "Search's shelf, from the same read")
+        XCTAssertEqual(functions(from: 0), ["get_groups"])
+
+        lions.name = "St. Joe Lions"
+        session.groups.saved(lions)
+        XCTAssertEqual(session.searchModel.groups.map(\.name), ["St. Joe Lions"], "an edit, on Search at once")
     }
 
     /// The shell's real models, not stand-ins, handed the session's one client: after a switch
@@ -321,9 +330,6 @@ final class AppSessionTests: XCTestCase {
         let session = AppSession(profile: ProfileModel(supabase: client, phone: phone), supabase: client,
                                  phone: phone)
         addTeardownBlock { TownFeedCache.clear() }
-        // Search has read its groups, so it reads them again for the next account.
-        session.searchModel.show([TownGroup]())
-
         signIn("b")
         await session.accountChanged(from: "a", to: "b", signedIn: true).value
         // The reads a switch doesn't start: the Liked list, a day in Daily's week, a hide.

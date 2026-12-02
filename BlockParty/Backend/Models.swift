@@ -8,7 +8,9 @@
 
 import Foundation
 
-enum ClubStatus: String, Codable { case pending, approved, rejected }
+/// A Group's or a post's review state. A Group is `pending` while its checks run (only its starter, members and the
+/// invited see it), `rejected` (only its starter) or `closed` by its Admin (`clubs_status_check`).
+nonisolated enum ClubStatus: String, Codable, Sendable { case pending, approved, rejected, closed }
 /// A `club_events` row's kind: an Event, a trail, or a neighbour's post (BP app town-feed 29).
 enum PostKind: String, Codable { case event, trail, post }
 
@@ -62,9 +64,9 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var meetings: [Meeting] = []
     var memberCount = 0
     var joined = false
-    /// "approved", or, for a Group a neighbour started (BP app start-a-group 02), "pending" while its checks run
-    /// (only its starter, members and the invited see it) or "rejected" (only its starter).
-    var status = "approved"
+    /// Approved, or for a Group a neighbour started (BP app start-a-group 02) pending or rejected; a word the app
+    /// doesn't know reads as approved.
+    var status = ClubStatus.approved
     /// "Sam": who invited you, while you aren't in it yet.
     var invitedBy: String? = nil
     /// The photo its starter picked; a Group from the town's list has none.
@@ -82,7 +84,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var alwaysPrivate = false
 
     /// You run it (start-a-group 04): its Admin, who edits, hands over and closes it. A turned-down Group has none.
-    var isAdmin: Bool { requests != nil && status != "rejected" }
+    var isAdmin: Bool { requests != nil && status != .rejected }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
@@ -120,7 +122,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         meetings = ((try? c.decodeIfPresent([Lenient<Meeting>].self, forKey: .meetings)) ?? []).compactMap(\.value)
         memberCount = (try? c.decodeIfPresent(Int.self, forKey: .memberCount)) ?? 0
         joined = (try? c.decodeIfPresent(Bool.self, forKey: .joined)) ?? false
-        status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? "approved"
+        status = (try? c.decodeIfPresent(ClubStatus.self, forKey: .status)) ?? .approved
         invitedBy = try? c.decodeIfPresent(String.self, forKey: .invitedBy)
         imageUrl = (try? c.decodeIfPresent(String.self, forKey: .imageUrl)).flatMap { $0.flatMap(URL.init(string:)) }
         isPrivate = (try? c.decodeIfPresent(Bool.self, forKey: .isPrivate)) ?? false

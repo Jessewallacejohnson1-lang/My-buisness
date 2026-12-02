@@ -26,13 +26,13 @@ final class StartGroupTests: XCTestCase {
     }
 
     func testLikeNamesShareAWordMostSharedFirstUpToThreeLiveOnly() {
-        func group(_ name: String, _ status: String = "approved") -> TownGroup {
+        func group(_ name: String, _ status: ClubStatus = .approved) -> TownGroup {
             var g = TownGroup(id: name, name: name)
             g.status = status
             return g
         }
         let town = [group("Spinning and Knitting Bee"), group("St. Joseph Lions Club"), group("Knit Night"),
-                    group("Knitting Circle of Friends"), group("Knitters waiting", "pending"), group("Book Discussion Group")]
+                    group("Knitting Circle of Friends"), group("Knitters waiting", .pending), group("Book Discussion Group")]
         XCTAssertEqual(StartGroupDraft.similar(to: "Joetown Knitters", in: town).map(\.name),
                        ["Spinning and Knitting Bee", "Knit Night", "Knitting Circle of Friends"], "knit, in the Town's order")
         XCTAssertEqual(StartGroupDraft.similar(to: "Friends who knit", in: town).first?.name, "Knitting Circle of Friends",
@@ -60,10 +60,11 @@ final class StartGroupTests: XCTestCase {
          {"id": "h", "name": "Lions"}]
         """
         let groups: [TownGroup] = try Supabase.decode(Data(json.utf8))
-        XCTAssertEqual(groups[0].status, "pending")
+        XCTAssertEqual(groups[0].status, .pending)
         XCTAssertEqual(groups[0].invitedBy, "Sam")
         XCTAssertEqual(groups[0].imageUrl?.absoluteString, "https://x/group-g.jpg")
         XCTAssertEqual(groups[0].photos.count, 1)
-        XCTAssertEqual([groups[1].status, groups[1].invitedBy ?? "none"], ["approved", "none"], "a Group from before reads as live")
+        XCTAssertEqual(groups[1].status, .approved, "a Group from before reads as live")
+        XCTAssertNil(groups[1].invitedBy)
     }
 }
