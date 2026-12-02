@@ -116,9 +116,12 @@ jobs:
       # and naming it again is just another thing that can go stale.
       # Built once, with a Swift warning as an error: the repo's 0-warning bar, held here because
       # parallel chats can each let one in, and this runner's older Xcode warns where the Mac's may not
-      # (BP app faster-ships 06). Then the unit tests, then the UI tests. A UI test that fails gets one
-      # more try before the run goes red: EventCardPhotoTapTests failed twice on 2026-10-19
-      # with no app change between green runs. Unit tests get no retry.
+      # (BP app faster-ships 06). BP_CI_WARNINGS_AS_ERRORS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for this
+      # project's own targets only: set directly, it reached Mapbox's package targets too, which Xcode
+      # builds with -suppress-warnings, and the compiler refuses the two together. Then the unit tests,
+      # then the UI tests. A UI test that fails gets one more try before the run goes red:
+      # EventCardPhotoTapTests failed twice on 2026-10-19 with no app change between green runs.
+      # Unit tests get no retry.
       # Piped through xcbeautify only when the runner has it, so a runner image
       # change cannot fail the build for a cosmetic reason.
       - name: Build and test
@@ -132,7 +135,7 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           }
           run_tests() {
-            xcb build-for-testing SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+            xcb build-for-testing BP_CI_WARNINGS_AS_ERRORS=YES
             xcb test-without-building -only-testing:BlockPartyTests -resultBundlePath Unit.xcresult
             xcb test-without-building -only-testing:BlockPartyUITests -resultBundlePath UI.xcresult \
               -retry-tests-on-failure -test-iterations 2
