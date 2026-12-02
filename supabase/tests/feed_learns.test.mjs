@@ -151,9 +151,11 @@ test("a card's own taps never teach it, even when it names a team twice or a wor
   await db.exec('reset role');
   const { rows: [{ id: game }] } = await db.query(
     `insert into public.club_events (title, event_date, source_name, start_time, status, sport, team_ids, location,
-                                     description, created_at)
+                                     description, created_at, importance)
      values ('SJU Soccer intrasquad', '2026-10-10', 'SJU Athletics', '7 PM', 'approved', 'Soccer',
-             array['saint-johns', 'saint-johns'], 'Field', 'Blue against white.', '2026-09-01 12:00-05') returning id`);
+             array['saint-johns', 'saint-johns'], 'Field', 'Blue against white.', '2026-09-01 12:00-05',
+             -- Big, so it reaches a Feed that follows no team (game-card 38).
+             4) returning id`);
   const poem = await add('Poetry night', '2026-10-10', { tags: ['poetry', 'poetry'], interests: ['books', 'books'] });
   await did('heart', [game, poem]);
   const rows = await byTitle();
