@@ -18,12 +18,13 @@ final class EventCalendarPageTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 20), "the week's calendar button isn't on the Block Party tab")
         button.tap()
         let next = app.buttons["Next month"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10), "the Event calendar didn't open")
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "the Event calendar didn't open")
         let previous = app.buttons["Previous month"]
         XCTAssertFalse(previous.isEnabled, "the calendar opens on this month, where Previous month is off")
         next.tap()
-        // Previous month is there on every month, off on the first: it comes on once the month has turned.
+        // Previous month is there on every month, off on the first: it comes on once the month has turned. 15 s: on a
+        // busy Mac the month turned on screen at once while the button read stayed off past 5 s (2026-12-02).
         let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: previous)
-        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 5), .completed, "Next month didn't turn the month")
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 15), .completed, "Next month didn't turn the month")
     }
 }
