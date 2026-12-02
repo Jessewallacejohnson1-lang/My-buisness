@@ -105,6 +105,7 @@ nonisolated enum LaunchFlags {
         case townLevel = "-town-level"
         case townLive = "-town-live"
         case townMenuOpen = "-town-menu-open"
+        case townPress = "-town-press"
         case townNews = "-town-news"
         case townNewsFlyer = "-town-news-flyer"
         case townNow = "-town-now"

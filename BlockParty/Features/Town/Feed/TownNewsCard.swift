@@ -67,6 +67,14 @@ struct TownNewsCard: View {
             words.want(news.id)
         }
         .onDisappear { actions.cardClosed(news.id) }
+        #if DEBUG
+        // `-town-press <id>`: held pressed a second after launch, for stills (framed-card 01).
+        .task {
+            guard LaunchFlags.value(.townPress) == news.id else { return }
+            try? await Task.sleep(for: .seconds(1))
+            pressed = true
+        }
+        #endif
         .sheet(item: $link) { link in SafariView(url: link.url).ignoresSafeArea() }
     }
 

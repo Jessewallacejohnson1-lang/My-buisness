@@ -163,6 +163,7 @@ struct FeedEventCard: View {
         }
         .task { await runDebugAutoplay() }
         .task { await openMenuForDebug() }
+        .task { await pressForDebug() }
     }
 
     // MARK: - Host
@@ -659,6 +660,16 @@ struct FeedEventCard: View {
         guard item.id == "e1", LaunchFlags.has(.townMenuOpen) else { return }
         try? await Task.sleep(for: .seconds(1))
         menuPresented = true
+        #endif
+    }
+
+    /// DEBUG-only: `-town-press <id>` holds that card pressed a second after launch, its picture grown and the rest of the
+    /// screen dimmed, for stills: a simulator's held touch goes to the hold menu (framed-card 01).
+    private func pressForDebug() async {
+        #if DEBUG
+        guard LaunchFlags.value(.townPress) == item.id else { return }
+        try? await Task.sleep(for: .seconds(1))
+        linkPressed = true
         #endif
     }
 
