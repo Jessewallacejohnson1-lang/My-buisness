@@ -31,7 +31,9 @@ Screens here get built in passes, with Jesse directing. A UI request is a step i
 **One red, and it is state, not chrome.** `Hue.heart` #FF3040 fills a heart you have
 tapped, and nothing else — never a border, never a background, never an error colour.
 A heart that stays ink reads as a shape; a heart that turns red reads as something you
-did, which is the control's whole job.
+did, which is the control's whole job. The lines a heart sends out as it is liked
+(`HeartPump`) are their own red and pink, `Hue.heartBurst` and `Hue.heartBurstPink`,
+measured from Jesse's clip (BP app references/heart-pump, 2026-12-01), and only those lines.
 
 **Accents are small by rule.** The yellow marks the Town bar's map
 disc, a 50pt circle in `Hue.brandDisc` — the brand yellow at FULL strength, solid, with
@@ -83,6 +85,8 @@ All values are sRGB hex from `Hue` (`BlockPartyColor.swift`). Six tokens, and no
 | `Hue.brandDisc` | `#FCE804` | The Town bar's map disc, Daily's top and the poster's date — the same yellow, solid, each scoped in by Jesse |
 | `Hue.onBrandDisc` | `#111111` | Ink ON the map disc, pinned to the light ramp (the disc is a fixed canvas) |
 | `Hue.heart` | `#FF3040` | A heart once yours, which is a save too (BP app inside-cards 16), and nothing else. State, not chrome |
+| `Hue.heartBurst` | `#FE002E` | The long lines a heart sends out as it is liked (`HeartPump`), and nothing else |
+| `Hue.heartBurstPink` | `#F62482` | The short lines between them, and nothing else |
 
 > Note the surface/page swap in the rebrand: `Hue.paper` used to mean "white card" and
 > `Hue.canvas` meant "page background". `Hue.paper` **is** the page background now, and

@@ -132,9 +132,14 @@ nonisolated enum Hue {
     /// this control (Jesse, 2026-09-19). Same value in both appearances: it is a
     /// small filled glyph, not text, so it does not need the dark ramp's lift.
     ///
-    /// This is the one red in the app. It is state, not chrome: never a border, never
-    /// a background, never an error colour.
+    /// This is the one red in the app, but for the like's lines below. It is state, not chrome:
+    /// never a border, never a background, never an error colour.
     static let heart         = Color(hex: 0xFF3040)
+    /// The lines a heart sends out as it's liked (`HeartPump`): long ones red, short ones pink, by
+    /// turns, the two colours measured from the lines in Jesse's clip (BP app references/heart-pump).
+    /// Only ever those lines.
+    static let heartBurst     = Color(hex: 0xFE002E)
+    static let heartBurstPink = Color(hex: 0xF62482)
     /// The dot on the Friends tab's paper plane for an unread message, the mock's red (BP app five-tabs 05).
     static let unread        = heart
 
