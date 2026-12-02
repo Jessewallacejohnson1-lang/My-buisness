@@ -868,7 +868,9 @@ struct TownCardHeart: View {
         let failures = failures
         Button {
             tappedAt = failures
-            toggle()
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
+                toggle()
+            }
         } label: {
             HeartPumpGlyph(hearted: hearted, size: Self.glyph, tint: onWhite ? Hue.ink.onLightCanvas : .white)
                 .frame(width: Self.side, height: Self.side)

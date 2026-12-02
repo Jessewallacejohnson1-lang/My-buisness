@@ -155,7 +155,10 @@ struct FeedEventCardActionRow: View {
 
     private func performHeartTap() {
         heartTappedAt = heartFailures
-        _ = state.toggleLike()
+        // The spring moves the count and the pill's width; the heart keeps its own clock.
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
+            _ = state.toggleLike()
+        }
         onLike?(state.isLiked)
     }
 }

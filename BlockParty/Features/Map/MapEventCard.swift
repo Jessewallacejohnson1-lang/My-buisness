@@ -130,7 +130,9 @@ struct MapEventCard: View {
         return HStack(spacing: Self.circleGap - (44 - Self.circle)) {
             Button {
                 heartTappedAt = failures
-                actions.toggleHeart(item)
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
+                    actions.toggleHeart(item)
+                }
             } label: {
                 circle {
                     // The Town card's pump.

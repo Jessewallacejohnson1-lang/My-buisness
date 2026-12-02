@@ -155,6 +155,9 @@ struct HeartPumpGlyph: View {
                 LinearKeyframe(HeartPump.end, duration: pumps ? HeartPump.end / 1000 : 0.001)
             }
         }
+        // The tap's spring (a post's count, the pill's width) stays out: the heart runs its own clock,
+        // and only the fade above answers to `hearted`.
+        .transaction { $0.animation = nil }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }

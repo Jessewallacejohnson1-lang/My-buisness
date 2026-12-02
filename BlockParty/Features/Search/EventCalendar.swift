@@ -562,7 +562,9 @@ struct CalendarRow: View {
         let failures = actions.heartFailureCount(event.item.id)
         return Button {
             heartTappedAt = failures
-            actions.toggleHeart(event.item)
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
+                actions.toggleHeart(event.item)
+            }
         } label: {
             // The Town card's pump.
             HeartPumpGlyph(hearted: hearted, size: CalendarMetric.heart)

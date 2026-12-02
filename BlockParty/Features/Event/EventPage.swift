@@ -964,7 +964,9 @@ struct EventPage: View {
     /// A heart gets the light tap (taste.md, from `RealLifeActions`) and pumps, as on the Town card.
     private func toggleHeart() {
         heartTappedAt = actions.heartFailureCount(item.id)
-        actions.toggleHeart(item)
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
+            actions.toggleHeart(item)
+        }
     }
 
     /// A white circle with an ink glyph, lifted by the map's floating-button shadow
