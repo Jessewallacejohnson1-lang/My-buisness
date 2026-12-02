@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-11-30 · `TownFeedEventsTests.testAStuckSendDoesNotHoldThePull` · red once on GitHub on where-a-tap-goes
+  (no feed code): 19.6 s against its own 10 s wall-clock limit · green on rerun · no fix yet: its wait counts the
+  runner's speed
 - 2026-11-23 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` · red once on the Mac in a full run on
   feat/new-tab-pops-in: the double tap did nothing ("Not liked", no page pushed) · main 10716d7's own code fails the same
   way, 3 of 40 repeats (the branch 1 of 40), at load 2 to 12 · no fix yet: a lost double tap, not a slow one
@@ -37,7 +40,9 @@ flake moves to Fixed, dated, and stays there.
   in a full run on feat/profile-left (Profile only) and once alone, passed alone on the next try · red again 2026-11-30
   in a full run on feat/bp-tab-calendar (the Block Party tab's week; no @ names code) and once alone, passed alone on
   the next try · red again 2026-12-02 in a full run on feat/google-sign-in (onboarding only) at load about 3, passed
-  alone straight after · no fix yet
+  alone straight after · red three times in a row on 2026-11-19 about 19:25 on the Mac (a full run on
+  feat/business-profile-look, then twice alone, once on main a6a6c5c), green in big-art-shared's run at 19:09 and
+  on GitHub · no fix yet
 - 2026-11-08 · `YouCalendarTests.testRealLifeActionsDriveLiked` (red at 0b154f22, a three-number
   shadow change in `CastLogo` that can't reach it; the test is heart-replaces-save's, c573cbba, the
   same day) · `["card"]` still shown where `[]` was expected after two heart toggles behind a fixed

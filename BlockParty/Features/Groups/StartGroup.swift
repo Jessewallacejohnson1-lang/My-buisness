@@ -184,6 +184,9 @@ struct StartGroupSheet: View {
                         .background(Hue.surface, in: RoundedRectangle(cornerRadius: Metric.fieldCorner, style: .continuous))
                         .overlay { RoundedRectangle(cornerRadius: Metric.fieldCorner, style: .continuous).strokeBorder(Hue.hairline) }
                         .onChange(of: draft.name) { _, name in if name.count > 60 { draft.name = String(name.prefix(60)) } }
+                        // Not Create: it comes back in the spinner's place as the shake is asked for, so none played
+                        // there (BP app backlog 20). The reason shows under the name.
+                        .turnBackShake(failures: failures, shakes: !reduceMotion)
                     if let limited {
                         caption(limited)
                     }
@@ -219,7 +222,6 @@ struct StartGroupSheet: View {
                     Button("Create") { Task { await create() } }
                         .fontWeight(.semibold)
                         .disabled(!draft.ready)
-                        .turnBackShake(failures: failures, shakes: !reduceMotion)
                 }
             }
         }

@@ -161,7 +161,6 @@ struct EditGroupSheet: View {
                             Button("Save") { Task { await save() } }
                                 .fontWeight(.semibold)
                                 .disabled(!draft.canSave(from: start))
-                                .turnBackShake(failures: failures, shakes: !reduceMotion)
                         }
                     }
                 }
@@ -203,6 +202,9 @@ struct EditGroupSheet: View {
                             held = nil
                             if name.count > 60 { draft.name = String(name.prefix(60)) }
                         }
+                        // Not Save: it comes back in the spinner's place as the shake is asked for, so none played
+                        // there (BP app backlog 20). The reason shows under the name.
+                        .turnBackShake(failures: failures, shakes: !reduceMotion)
                 }
                 Picker("Kind", selection: $draft.kind) {
                     Text("None").tag(String?.none)
@@ -338,7 +340,7 @@ struct EditGroupSheet: View {
     }
 
     /// Private and Who can add events land at once; a new name, kind, About or photo shows only once both checks say
-    /// yes. A held edit keeps the sheet open with the reason under the name, and shakes Save.
+    /// yes. A held edit keeps the sheet open with the reason under the name, and shakes the name.
     private func save() async {
         guard draft.canSave(from: start), !saving else { return }
         saving = true

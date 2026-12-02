@@ -27,6 +27,8 @@ nonisolated enum FeedStateCopy {
 
     /// Working words; Jesse writes the final ones.
     static let townEventsUnavailable = "Events didn’t load."
+    /// VoiceOver, once the cards come in after it (BP app backlog 20).
+    static let townEventsLoaded = "Events loaded"
     /// The Town feed's pill when a read fails over a kept list: the map sheet's words
     /// (Jesse, 2026-10-09).
     static let offline = "You’re offline."

@@ -319,6 +319,17 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(store.tooYoung)
     }
 
+    /// Under 18, Fun & games hands on no bars; a birthday put right gives them back (BP app backlog 20).
+    func testUnder18KeepsNoBars() throws {
+        let fun = try XCTUnwrap(Interests.circles.first { $0.label == "Fun & games" })
+        let store = onBirthday()
+        store.interests = Interests.toggled(fun, in: [])
+        store.birthday = Calendar.current.date(byAdding: .year, value: -15, to: .now)
+        XCTAssertEqual(store.picks, ["games", "festivals"])
+        store.birthday = Calendar.current.date(byAdding: .year, value: -30, to: .now)
+        XCTAssertEqual(store.picks, ["games", "festivals", "bars"])
+    }
+
     func testBirthdaySurvivesRelaunch() {
         let store = onBirthday()
         store.birthday = day("2001-10-24")

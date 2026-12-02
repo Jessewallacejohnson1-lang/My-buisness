@@ -820,16 +820,18 @@ struct HostMarkDisc: View {
     static let ring: CGFloat = 1.5
     /// The circle a logo's ink stays inside: within the ring.
     static let logoSide: CGFloat = side - 2 * ring
+    /// A failed logo's letter grows with its disc: 14 pt on a Town card, 21 on a game page's 52 pt (BP app backlog 20).
+    private var letterSize: CGFloat { (size * 0.4).rounded() }
 
     var body: some View {
         Group {
             if photo == nil, let picture, picture.kind == .logo {
-                LogoDisc(logo: picture.url, initial: name.first(where: \.isLetter).map { String($0).uppercased() } ?? "",
-                         logoSide: size - 2 * Self.ring, letter: .sansSemibold(14), fits: true)
+                LogoDisc(logo: picture.url, initial: name.initial,
+                         logoSide: size - 2 * Self.ring, letter: .sansSemibold(letterSize), fits: true)
                     .frame(width: size, height: size)
                     .overlay(Circle().strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))
             } else {
-                Avatar(photo ?? picture?.url, size: size, blank: .initial(name))
+                Avatar(photo ?? picture?.url, size: size, blank: .initial(name, font: letterSize))
             }
         }
         .overlay(Circle().strokeBorder(ringColor, lineWidth: Self.ring))
