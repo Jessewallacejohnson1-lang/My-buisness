@@ -452,10 +452,7 @@ final class NewPostModel {
             return input
         }
         if case .refused = answer { refused = input }
-        problem = why
-        failures += 1
-        Haptics.error()
-        AccessibilityNotification.Announcement(why).post()
+        fail(why)
         return nil
     }
 

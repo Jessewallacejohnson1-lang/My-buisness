@@ -803,7 +803,7 @@ struct CommunityAPI {
             }
             let first = await group.next() ?? nil
             group.cancelAll()
-            if first == nil { Log.network("CommunityAPI: the day's posts not counted in 3 s; Post goes as before") }
+            if first == nil { Log.network("CommunityAPI: the day's posts not counted (the read failed or took over 3 s); Post goes as before") }
             return first ?? false
         }
     }
