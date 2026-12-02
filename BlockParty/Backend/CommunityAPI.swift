@@ -777,6 +777,37 @@ struct CommunityAPI {
         }
     }
 
+    /// Posts and Events the instant check takes from one account in any 24 hours (`claim_submit`, BP app feed-learns 17).
+    nonisolated static let dayLimit = 10
+
+    /// `claim_submit`'s count, read as your own rows the check took since `now` less a day, at most `dayLimit` of them.
+    nonisolated static func checkedQuery(uid: String, now: Date) -> Supabase.Query {
+        [("select", "id"), ("submitted_by", "eq.\(uid)"),
+         ("checked_at", "gt.\(now.addingTimeInterval(-86_400).ISO8601Format())"), ("limit", "\(dayLimit)")]
+    }
+
+    /// Whether you've used the day's 10, so New post can say so before anything goes up (Jesse, 2026-12-02). False when
+    /// it can't tell within 3 s: the post goes as before, and the database still holds the limit.
+    func usedDay(now: Date = Date()) async -> Bool {
+        struct Row: Decodable { let id: String }
+        guard let uid = try? db.userID else { return false }
+        let query = Self.checkedQuery(uid: uid, now: now)
+        return await withTaskGroup(of: Bool?.self) { group in
+            group.addTask {
+                let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", query))
+                return rows.map { $0.count >= Self.dayLimit }
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(3))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            if first == nil { Log.network("CommunityAPI: the day's posts not counted (the read failed or took over 3 s); Post goes as before") }
+            return first ?? false
+        }
+    }
+
     /// The instant check on your own pending Event (`moderate-post` `submit`, BP app town-plus): live,
     /// or no with the reason. Anything else, the day's 10 used or no answer, leaves it waiting
     /// for Review.

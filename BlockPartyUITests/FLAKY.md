@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full
+  run on the Mac on feat/post-day-limit (New post's day limit; no sign-in code), at load over 20 with three runs building,
+  and the run was interrupted · passed alone straight after, and the other 1,399 passed without it · no fix yet
 - 2026-11-30 · `TownFeedEventsTests.testAStuckSendDoesNotHoldThePull` · red once on GitHub on where-a-tap-goes
   (no feed code): 19.6 s against its own 10 s wall-clock limit · green on rerun · no fix yet: its wait counts the
   runner's speed
