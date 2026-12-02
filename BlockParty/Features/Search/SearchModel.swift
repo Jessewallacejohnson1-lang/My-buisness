@@ -175,7 +175,7 @@ struct SearchItem: Identifiable, Hashable {
     }
 
     /// The letter its disc shows while it has no logo: the first letter of its name, as a young team's.
-    var initial: String { name.first(where: \.isLetter).map { String($0).uppercased() } ?? "" }
+    var initial: String { name.initial }
 
     /// The shadow its mark casts as it flies to its page: the logo's own hue, or the studio's neutral one.
     var markShadow: Color { logo?.shadow ?? Hue.hsl(Hue.searchStudioHue, 15, 18) }

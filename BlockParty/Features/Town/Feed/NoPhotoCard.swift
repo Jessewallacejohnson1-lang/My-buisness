@@ -121,7 +121,7 @@ struct NoPhotoCardMark: View {
     }
 
     private var initial: String {
-        name.first(where: \.isLetter).map { String($0).uppercased() } ?? ""
+        name.initial
     }
 }
 

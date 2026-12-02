@@ -243,7 +243,7 @@ final class ProfileModel {
     /// finish from the server's word needs nothing here: `arrived` saves what waits.
     @discardableResult
     func finished(_ onboarding: OnboardingStore) -> Task<Void, Never> {
-        answered(name: onboarding.displayName, interests: onboarding.interests)
+        answered(name: onboarding.displayName, interests: onboarding.picks)
         return Task {
             if onboardedAt == nil {
                 let wait = Task {
@@ -283,7 +283,7 @@ final class ProfileModel {
     /// The onboarded stamp with the birthday, the gender and the picks. On the account, the birthday
     /// and gender leave the phone, so another account signing in here later can't take them.
     private func stamp(_ onboarding: OnboardingStore) async {
-        let interests = onboarding.interests
+        let interests = onboarding.picks
         turn += 1
         guard (try? await profiles.markOnboarded(birthday: onboarding.birthday, gender: onboarding.gender,
                                                       interests: interests)) != nil else { return }
@@ -306,7 +306,7 @@ final class ProfileModel {
     private func sendAnswers(_ onboarding: OnboardingStore) async {
         guard onboarding.finished else { return }
         await onboarding.saveAnswers { name, bio, photo in
-            try await saveAnswers(name: name, bio: bio, photo: photo, interests: onboarding.interests)
+            try await saveAnswers(name: name, bio: bio, photo: photo, interests: onboarding.picks)
         }
         guard auth.hasAccount else { return }
         let community = CommunityAPI(supabase)

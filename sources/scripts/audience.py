@@ -39,13 +39,16 @@ READINGS = ("audience.jsonl", "audience-2.jsonl")  # the two helpers' answers, i
 
 
 def todo(db, today):
-    """Approved upcoming Events with no age and not judged yet, games aside, as the helpers read them."""
-    rows = every_row(db, "club_events?select=id,title,location,description,category,sport,source_name,clubs(name)"
+    """Approved upcoming Events with no age and not judged yet, games and a private Group's aside, as the helpers
+    read them."""
+    rows = every_row(db, "club_events?select=id,title,location,description,category,sport,source_name,club_id,"
+                         "clubs(name,status,private)"
                          "&status=eq.approved&kind=eq.event&ages=is.null&audience_at=is.null"
                          f"&and={quote(f'(or(event_date.gte.{today},end_at.gte.{today}))')}&order=event_date,id")
     return [{"id": r["id"], "title": r["title"], "host": (r.get("clubs") or {}).get("name") or r.get("source_name") or "",
              "place": r.get("location") or "", "about": " ".join((r.get("description") or "").split())[:300],
-             "category": r.get("category")} for r in rows if not write_judged.is_game(r)]
+             "category": r.get("category")} for r in rows
+            if not write_judged.is_game(r) and write_judged.town_sees(r)]
 
 
 def prepare(folder, db, today):
@@ -133,11 +136,12 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         db = FakeDb(answers={"club_events?select=": [
             {"id": "a", "title": "Enhanced Fitness", "description": "  A weekly\nclass ", "clubs": {"name": "Church"}},
-            {"id": "g", "title": "Cathedral vs Sauk Rapids", "sport": "hockey", "category": "watch_sports"}]})
+            {"id": "g", "title": "Cathedral vs Sauk Rapids", "sport": "hockey", "category": "watch_sports"},
+            {"id": "p", "title": "Book club", "club_id": "c1", "clubs": {"name": "Ours", "status": "approved", "private": True}}]})
         r = Run(Path(tmp), datetime(2026, 11, 17).date(), db)
         got = prepare(r.folder / "audience", db, r.today)
         ok([e["id"] for e in got] == ["a"] and got[0]["about"] == "A weekly class" and got[0]["host"] == "Church",
-           f"a game is left out, the About is one line: {got}")
+           f"a game and a private Group's Event are left out, the About is one line: {got}")
         ok((r.folder / "audience" / "batch-1.txt").exists() and "ages=is.null&audience_at=is.null" in db.calls[0][1],
            "one batch, only Events with no age and not judged")
         (r.folder / READINGS[0]).write_text('{"id": "a", "for": "Older adults"}\n')

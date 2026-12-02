@@ -31,6 +31,8 @@ struct TownView: View {
     /// setup, so without it the scrolled state — where the top glass fade actually
     /// does anything — cannot be screenshotted at all.
     @State private var feedPosition = ScrollPosition()
+    /// "Events didn't load" showed, so VoiceOver hears when the cards come in after it (BP app backlog 20).
+    @State private var feedFailed = false
     /// Fixed for this view's life: whether the Town feed's first cards rise in. Not
     /// when it comes back partway down (`TownFeed.returnY`).
     @State private var entrance: Bool
@@ -393,6 +395,12 @@ struct TownView: View {
         // And again once the live list is in: on a first launch the jump landed on the skeleton.
         .onChange(of: townFeedPhase) { _, phase in
             if forcedScroll, phase == 2 { feedPosition.scrollTo(y: Self.forcedScrollY) }
+            // Try again goes 1, 0, 2: the skeleton between.
+            if phase == 1 { feedFailed = true }
+            if phase == 2, feedFailed {
+                feedFailed = false
+                AccessibilityNotification.Announcement(FeedStateCopy.townEventsLoaded).post()
+            }
         }
         .onAppear {
             if forcedScroll { feedPosition.scrollTo(y: Self.forcedScrollY) }

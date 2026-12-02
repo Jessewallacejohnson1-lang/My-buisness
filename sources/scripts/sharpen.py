@@ -21,7 +21,8 @@ WEIGHTS = Path(__file__).resolve().parent.parent / "models" / "weights"
 FINE_PX = 13      # a text line under this tall at the source, padded as found, comes out re-lettered (the SpongeBob
                   # poster's credits were 9 to 12 px, its dates and prices 14 and up)
 TILE, OVERLAP = 192, 12  # the 4x model runs a tile at a time: the whole of a 1000 px flyer would want gigabytes
-LONG_SIDE = 1600  # as place_photos.save_picture keeps a picture
+LONG_SIDE = 1600  # enough: a flyer shows at most 420 pt, 1,260 px on a 3x phone; place_photos keeps 2000 since
+                  # (BP app backlog 20), and a 4x run to 2000 would cost more for nothing seen
 PLAIN_FROM = 700  # a flyer this wide reads as it is in the card; the 4x model on it took 57 s of an M4's CPU at
                   # 999 px, minutes on the cloud's, and 4 s at the poster's 379
 _sessions = {}
