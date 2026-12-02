@@ -88,6 +88,8 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(try shrunk(0.08), 0.157, accuracy: 0.02)
         XCTAssertEqual(try shrunk(0.18), 0.553, accuracy: 0.02)
         XCTAssertEqual(try shrunk(0.28), 0.917, accuracy: 0.02)
+        XCTAssertEqual(start.dressing, 1, accuracy: 0.01, "the still's glass edge and signature")
+        XCTAssertEqual(close.frame(at: LaunchMotion.hold + 0.1).dressing, 0, "gone once the circle shows")
         let mid = close.frame(at: LaunchMotion.hold + 0.18)
         XCTAssertEqual((mid.centre.y - 260) / (Self.tab.midY - 260), 0.65, accuracy: 0.03)
         XCTAssertEqual(mid.centre, try XCTUnwrap(mid.disc).centre, "the word rides in the circle's middle")

@@ -187,12 +187,15 @@ private struct LaunchDrawing: View {
                 // own corners clip it).
                 Rectangle()   // a shape, not `Color`: a Color here reached 120 pt above the screen (measured, 2026-11-08)
                     .fill(Hue.brandDisc)
-                Image("LaunchGlass")
-                    .resizable(capInsets: Self.glassCaps, resizingMode: .stretch)
-                // "Made by Jesse" alone since 2026-11-14 (Jesse: "keep made by jesse", 2026-12-01).
-                Image("LaunchFooter")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, Self.footerLift)
+                Group {
+                    Image("LaunchGlass")
+                        .resizable(capInsets: Self.glassCaps, resizingMode: .stretch)
+                    // "Made by Jesse" alone since 2026-11-14 (Jesse: "keep made by jesse", 2026-12-01).
+                    Image("LaunchFooter")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, Self.footerLift)
+                }
+                .opacity(frame.dressing)
             }
             .mask {
                 // The yellow drawn in to its circle, or the whole screen.

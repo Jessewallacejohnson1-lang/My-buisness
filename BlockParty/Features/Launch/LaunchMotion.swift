@@ -95,6 +95,9 @@ nonisolated struct LaunchMotion {
         var squeeze: CGFloat = 0
         /// Bp! has taken over from the word.
         var bp = false
+        /// The yellow's glass edge and Jesse's signature, 1 to 0: they go as the yellow draws in,
+        /// so the circle is plain yellow, as Cash App's is plain green.
+        var dressing = 1.0
         /// Bp! is in the tab bar (one buzz).
         var landed = false
         var done = false
@@ -136,6 +139,8 @@ nonisolated struct LaunchMotion {
         f.disc = Disc(centre: f.centre, radius: radius)
         f.yellow = Double(radius * radius / (full * full))
         f.height = Self.nameInk.height + (target.height - Self.nameInk.height) * g
+        // Guessed: gone by 15% of the way, about as the circle first shows at the corners.
+        f.dressing = Double(max(0, 1 - g / 0.15))
         let c = CGFloat(min(1, max(0, (e - Self.clickAt) / Self.click)))
         f.squeeze = c * c * c
         f.bp = c >= 1
