@@ -165,8 +165,10 @@ struct MapEventCard: View {
     private func circle<Glyph: View>(@ViewBuilder _ glyph: () -> Glyph) -> some View {
         glyph()
             .frame(width: Self.circle, height: Self.circle)
-            .background(Color.white, in: Circle())
-            .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 1)
+            // The shadow on the circle alone, so a liked heart's lines cross the photo clean.
+            .background {
+                Circle().fill(Color.white).shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 1)
+            }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
     }
