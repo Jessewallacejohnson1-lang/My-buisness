@@ -125,7 +125,8 @@ final class OnboardingStore {
     /// and photo.
     var interests: [String] {
         didSet {
-            if under18 { interests.removeAll { $0 == Self.adultsOnly } }
+            // @Observable sends a set made here through this didSet again: the guard ends it.
+            if under18, interests.contains(Self.adultsOnly) { interests.removeAll { $0 == Self.adultsOnly } }
             keep(interests, Self.interestsKey)
         }
     }

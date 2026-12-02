@@ -331,9 +331,9 @@ final class OnboardingStoreTests: XCTestCase {
         teen.interests = Interests.toggled(fun, in: [])
         teen.birthday = Calendar.current.date(byAdding: .year, value: -15, to: .now)
         XCTAssertEqual(teen.interests, ["games", "festivals"], "a birthday that makes you 15 takes bars off")
-        teen.interests = Interests.toggled(fun, in: [])
+        teen.interests = Interests.toggled(fun, in: teen.interests)
         XCTAssertEqual(teen.interests, [], "the circle still turns off")
-        teen.interests = Interests.toggled(fun, in: [])
+        teen.interests = Interests.toggled(fun, in: teen.interests)
         XCTAssertEqual(teen.interests, ["games", "festivals"])
     }
 
