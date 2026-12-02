@@ -941,6 +941,8 @@ struct SplitGameCard: View {
     let game: Game
     /// The place, for VoiceOver: the card itself shows none.
     let place: [String]
+    /// Under a finger: the card keeps its size and both logos rise off their cast (BP app framed-card 03).
+    var raised = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1062,8 +1064,12 @@ struct SplitGameCard: View {
         let team = game.teams[side]
         let logo = scored ? Metric.scoredLogo : Metric.logo
         return VStack(spacing: Metric.nameGap) {
-            LogoDisc(logo: team.logo, initial: team.initial, logoSide: logo, letter: .display(40), disc: false, lift: .page)
+            LogoDisc(logo: team.logo, initial: team.initial, logoSide: logo, letter: .display(40), disc: false, lift: .page,
+                     raised: raised)
                 .frame(width: logo, height: logo)
+                .scaleEffect(raised ? FeedMotion.logoGrow : 1)
+                .offset(y: raised ? -FeedMotion.logoRise : 0)
+                .animation(FeedMotion.pictureAnimation(down: raised, reduceMotion: reduceMotion), value: raised)
                 .momentPop(side)
             Text(team.short)
                 .font(.sansSemibold(13))
@@ -1274,6 +1280,9 @@ struct LogoDisc: View {
     var blank: Color? = nil
     /// A game's logo lifted off what's under it, the picture alone (game-card 26): a letter stays flat.
     var lift: Lift? = nil
+    /// On a game's page lift, risen under a finger (`SplitGameCard.raised`): its cast stays where it fell on the card and
+    /// spreads as Search's logos' does in flight.
+    var raised = false
 
     enum Lift {
         /// Search's cast in the team's own hue, on the white card.
@@ -1332,7 +1341,10 @@ struct LogoDisc: View {
                         .shadow(color: .white, radius: GameMatchup.Metric.edge)
                         .shadow(color: .white, radius: GameMatchup.Metric.edge)
                         .shadow(color: .white, radius: GameMatchup.Metric.edge)
-                        .castShadow(.black, side: logoSide, strength: GameMatchup.Metric.cast)
+                        .castShadow(.black, side: logoSide,
+                                    stretch: raised ? 1 + FeedMotion.logoLift * SearchMetric.liftStretch : 1,
+                                    strength: GameMatchup.Metric.cast * (raised ? 1 - Double(FeedMotion.logoLift) * SearchMetric.liftFade : 1),
+                                    drop: raised ? FeedMotion.logoRise / FeedMotion.logoGrow : 0)
                         .transition(.opacity)
                 }
             } else {
