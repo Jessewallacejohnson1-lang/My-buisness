@@ -45,10 +45,10 @@ async function build() {
   // The API roles (service_role skips row security), their grants and the owner's default grants, and
   // stand-ins for the platform's auth, storage and Realtime (row security on, as live), cron, Vault and pgsql-http.
   // No other role may use schema auth, as live. A web call is kept in fake.calls and answered from the
-  // one row a story puts in fake.answer.
+  // one row a story puts in fake.answer. A pg_cron job is kept by its name in fake.schedules.
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-    create schema extensions; create schema auth; create schema storage; create schema cron;
+    create schema extensions; create schema auth; create schema storage; create schema cron; create schema fake;
     grant usage on schema public, extensions, auth, storage to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
@@ -71,13 +71,16 @@ async function build() {
     grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
     create function storage.foldername(name text) returns text[] language sql immutable as
       $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-    create function cron.schedule(name text, sched text, cmd text) returns bigint language sql as $$ select 1::bigint $$;
-    create function cron.unschedule(name text) returns boolean language sql as $$ select true $$;
+    create table fake.schedules (name text primary key, sched text, cmd text);
+    create function cron.schedule(name text, sched text, cmd text) returns bigint language sql as $$
+      insert into fake.schedules values (name, sched, cmd) on conflict (name) do update set sched = excluded.sched, cmd = excluded.cmd;
+      select 1::bigint $$;
+    create function cron.unschedule(name text) returns boolean language sql as $$
+      delete from fake.schedules where schedules.name = unschedule.name; select true $$;
     create table cron.job (jobid bigint, jobname text);
     create table cron.job_run_details (jobid bigint, status text, return_message text, start_time timestamptz);
     create schema vault;
     create table vault.decrypted_secrets (name text, decrypted_secret text);
-    create schema fake;
     create table fake.calls (uri text, headers text, content text);
     create table fake.answer (status int, content text);
     create type extensions.http_header as (field varchar, value varchar);

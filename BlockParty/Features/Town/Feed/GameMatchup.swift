@@ -282,7 +282,7 @@ struct GameMatchup: View {
     /// down to `splitDepth` so the white line and the white names show on it. Two close ones keep their own,
     /// the away side `awayShade` as bright (Jesse picked it over the page's swap, 2026-11-18). None known is nil.
     static func splitColors(_ teams: [Game.Team]) -> [UInt32?] {
-        let own = teams.map { vivid($0).map(splitTone) }
+        let own = teams.map { vivid($0).map { splitTone($0) } }
         guard own.count == 2, let home = own[0], let away = own[1], close(home, away) else { return own }
         return [home, TeamPage.brighter(away, by: awayShade)]
     }
