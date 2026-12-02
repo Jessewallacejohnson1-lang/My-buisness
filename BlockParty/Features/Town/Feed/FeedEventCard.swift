@@ -730,15 +730,49 @@ extension FeedCardItem {
 /// stopped the feed scrolling and turned a drag into a push (measured 2026-09-25),
 /// the pan-stealing `FeedMotion`'s header warns about. A slide past `slop` counts as
 /// letting go, so a drag that becomes a scroll releases the squish.
+///
+/// It reads the touches themselves and never leaves `.possible`: Apple's hold menu (`TownCardHold`) holds back every
+/// other recognizer's state until it knows the finger isn't holding, so a recognizer's action came only at the lift
+/// and never during a hold (BP app framed-card 06). Touches reach every recognizer at once whatever the others wait on.
 struct FeedTouchDownTracker: UIGestureRecognizerRepresentable {
     @Binding var isPressed: Bool
 
     /// UIKit's tap slop, the distance a tap stops being a tap.
     private static let slop: CGFloat = 10
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var start: CGPoint = .zero
+    final class Recognizer: UIGestureRecognizer {
+        var report: (Bool) -> Void = { _ in }
+        private var start: CGPoint?
 
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard start == nil, let touch = touches.first else { return }
+            start = touch.location(in: nil)
+            report(true)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let start, let point = touches.first?.location(in: nil) else { return }
+            // Past the slop it's a scroll: let go, and stop reading this touch.
+            if hypot(point.x - start.x, point.y - start.y) > FeedTouchDownTracker.slop { end() }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { end() }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { end() }
+
+        /// UIKit can reset it with no end or cancel (removed from its view, a system gesture): let go then too.
+        override func reset() {
+            super.reset()
+            if start != nil { report(false) }
+            start = nil
+        }
+
+        private func end() {
+            report(false)
+            state = .failed
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
@@ -751,26 +785,17 @@ struct FeedTouchDownTracker: UIGestureRecognizerRepresentable {
         Coordinator()
     }
 
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let recognizer = UILongPressGestureRecognizer()
-        recognizer.minimumPressDuration = 0
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let recognizer = Recognizer()
         recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
         recognizer.delegate = context.coordinator
+        recognizer.report = { isPressed = $0 }
         return recognizer
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-        let point = recognizer.location(in: nil)
-        switch recognizer.state {
-        case .began:
-            context.coordinator.start = point
-            isPressed = true
-        case .changed:
-            let start = context.coordinator.start
-            if isPressed, hypot(point.x - start.x, point.y - start.y) > Self.slop { isPressed = false }
-        default:
-            isPressed = false
-        }
+    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
+        recognizer.report = { isPressed = $0 }
     }
 }
 
@@ -795,16 +820,18 @@ struct HostMarkDisc: View {
     static let ring: CGFloat = 1.5
     /// The circle a logo's ink stays inside: within the ring.
     static let logoSide: CGFloat = side - 2 * ring
+    /// A failed logo's letter grows with its disc: 14 pt on a Town card, 21 on a game page's 52 pt (BP app backlog 20).
+    private var letterSize: CGFloat { (size * 0.4).rounded() }
 
     var body: some View {
         Group {
             if photo == nil, let picture, picture.kind == .logo {
-                LogoDisc(logo: picture.url, initial: name.first(where: \.isLetter).map { String($0).uppercased() } ?? "",
-                         logoSide: size - 2 * Self.ring, letter: .sansSemibold(14), fits: true)
+                LogoDisc(logo: picture.url, initial: name.initial,
+                         logoSide: size - 2 * Self.ring, letter: .sansSemibold(letterSize), fits: true)
                     .frame(width: size, height: size)
                     .overlay(Circle().strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))
             } else {
-                Avatar(photo ?? picture?.url, size: size, blank: .initial(name))
+                Avatar(photo ?? picture?.url, size: size, blank: .initial(name, font: letterSize))
             }
         }
         .overlay(Circle().strokeBorder(ringColor, lineWidth: Self.ring))

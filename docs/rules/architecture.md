@@ -39,16 +39,18 @@ This is the **native iOS / map** codebase and the **spec** the Android app is po
 unauthorized-response handler, injects `AuthStore.shared`, optionally runs the DEBUG place
 seeder, and mounts `RootView` inside `LaunchHost`.
 
-- **The launch** (Jesse, 2026-11-18, BP app `references/splash-fork/`; a launch came back on
-  2026-11-01, reversing 2026-09-18's no splash): a fresh process start shows a black dot in the
-  middle of BP yellow. On the day's first cold start the dot writes BlockParty. as The Fork's
-  splash writes its name and stops as the full stop, which opens as a circle into the app. On
-  every later open the dot pops into Bp, the Town's round logo drops in as the !'s dot, and Bp!
-  lands on the tab bar's own while the yellow opens as a circle (or zooms through over Welcome). Reduce Motion: the word fades in, then the
-  yellow fades. `LaunchScreen.storyboard` is the first frame of all three: the dot alone. The app
+- **The launch** (Jesse, 2026-12-01, BP app `references/robinhood-opening/`; a launch came back on
+  2026-11-01, reversing 2026-09-18's no splash): every fresh process start opens on Robinhood's
+  still. The BlockParty. wordmark stands on BP yellow, 275 pt wide with its middle 29.75% down the
+  screen, over "Made by Jesse", and holds 0.35 s; then (2026-12-02) the yellow closes as Cash App's
+  opening does, measured off Jesse's recording: it draws in to a circle around the word and carries
+  it, clicked together into Bp!, into the tab bar's own Bp!, shrinking to nothing there as the app
+  shows around it. With no tab bar (the first open, on the Welcome) the word comes forward to 6x and
+  fades as the yellow fades in 0.30 s, the old launch's zoom through; with Reduce Motion the yellow
+  only fades and nothing moves. `LaunchScreen.storyboard` is the same still (`LaunchName`). The app
   loads underneath from the first frame and never waits on it; a tap does nothing, UI tests skip
   it (`-ui-tests`) unless they ask (`-launch-play`), and the app shows within 6 s whatever
-  happens. The math is `LaunchMotion`, the drawing `LaunchBall`. Back within 10 minutes of iOS
+  happens. The math is `LaunchMotion`, the drawing `LaunchHost`. Back within 10 minutes of iOS
   shutting the app down it doesn't play, and the app opens as you left it (`LeftOff`, BP app
   backlog 21).
 - **Nobody gets past the Welcome without an account** (Jesse, 2026-11-02, BP app onboarding 27;

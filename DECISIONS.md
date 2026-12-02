@@ -994,6 +994,39 @@ reaches the wordmark's lower B 0.02 s later than it reached Bp's; its two hops a
 (`Flight.arc(…taking:)`) so p's hit and the landing come when they did, and from the jump on the
 show is unchanged, 3.80 s in all. `wordSwap` stays for a link that catches the show.
 
+## Decided 2026-12-01 — the launch is one still, Robinhood's way (BP app robinhood-opening 01)
+
+Jesse: "match the robin hood opening no animation just our BlockParty. Logo across the screen match
+robin hoods sizing", then "try 275" and "yes today and keep made by jesse". Every open, Reduce
+Motion or not, is what Reduce Motion was, with the word there from the first frame: the still holds
+0.35 s (`LaunchMotion.hold`, The Fork's measured word hold) and the yellow fades in 0.30 s on the
+mock's ease-out; nothing under it moves (Town's top bar and cards, Welcome's header, the tab bar).
+The still is one picture, `LaunchName` (305 x 90 pt: the wordmark 275 pt wide with the word's
+shade, BP app references/robinhood-opening/make_still.py), its middle at `nameDown` 0.2975 of the
+screen's height, Robinhood's feather's on Jesse's screenshot (260 of 874 pt); the launch screen
+holds the same as a 0.595 multiplier on the screen's middle. The yellow keeps the icon's glass edge
+(2026-11-02), now still: the tilt light went with the shows. Gone: `LaunchShows` and its
+`launch.fullShows` count (left on phones, unread), the fork and ball shows and their art
+(`LaunchDot`, `LaunchWord*`, `LaunchMarkB`/`P`, `LaunchCrest`), `-launch-kind`, `-launch-reduce`,
+and the tab bar's, Town's and Welcome's launch hooks (`launchLanding`, `launchCatch`,
+`launchSettle`, `headerUp`, `townSettles`). `LaunchBall.swift` is `LaunchHost.swift`.
+
+Then, at Check-in 2 (2026-12-02): "for refresh or fresh start openings, it does a quick animation at
+the end. where it drops down and compresses midair into the BP icon logo and falls into the icon
+place, and then that's where the circle opens up from", and on the mock "it just clicks together
+mid-air and then drops down"; then, on the built drop, "make it less bouncy copy the cashapp
+opening ref pretty closly change the circle opening to copy it too". So the close is Cash App's,
+fitted to his recording frame by frame (BP app references/robinhood-opening/cashapp): after the
+hold the yellow draws in to a circle around the word, starting 3% past the farthest corner and
+shrinking to nothing in 0.356 s on cubic-bezier(0.448, 0.168, 0.588, 1), while its middle carries
+the word down a gently bent path in 0.35 s on cubic-bezier(0.486, 0.778, 0.544, 1) into the tab
+bar's own Bp!, which shows when it arrives (`launchLanding`), with one light buzz. On the way the
+word shrinks with the circle and clicks together into Bp! 0.12 s in, in 0.06 s (guessed). No hop,
+squash, lean or tab bar dip. Then, with "yes merge": "make the first opening however (when you
+first open the app the original one that comes forward and fades": with no tab bar to go to (the
+first open, on the Welcome) the word comes forward to 6x on the old launch's glide spring and
+fades, as its zoom through did, while the yellow fades. Reduce Motion keeps the plain fade.
+
 ## Open — should the server decide which posts go live?
 
 Today the app decides: a post Claude clears is saved as `approved`, and nothing on the

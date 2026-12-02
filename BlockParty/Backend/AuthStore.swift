@@ -276,12 +276,30 @@ final class AuthStore: ObservableObject, TokenProviding {
             let data = try await gotrue("token?grant_type=id_token",
                                                    body: ["provider": "google", "id_token": token, "nonce": ask.nonce])
             try setSession(from: data)
+            await markIfMadeHere(data)
             return .signedIn(name: GoogleSignIn.name(in: token))
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             return .cancelled
         } catch {
             return .refused(Self.googleLine(for: error))
         }
+    }
+
+    /// Google's token swap takes no `data`, so an account it makes on a simulator gets the test mark just after
+    /// (BP app backlog 20). An account made elsewhere stays unmarked.
+    private func markIfMadeHere(_ answer: Data) async {
+        #if targetEnvironment(simulator)
+        guard Self.isNewAccount(answer), let token = session?.accessToken else { return }
+        _ = try? await gotrue("user", method: "PUT", body: ["data": Self.testMark], bearer: token)
+        #endif
+    }
+
+    /// The server made this account with this sign-in: its two times, read from the answer, never this phone's clock.
+    nonisolated static func isNewAccount(_ answer: Data) -> Bool {
+        let user = (try? JSONSerialization.jsonObject(with: answer) as? [String: Any])?["user"] as? [String: Any]
+        guard let made = DateHelpers.timestamp(user?["created_at"] as? String),
+              let signedIn = DateHelpers.timestamp(user?["last_sign_in_at"] as? String) else { return false }
+        return abs(signedIn.timeIntervalSince(made)) < 60
     }
 
     /// Deletes this account and everything tied to it on the server, then signs out: "Come back

@@ -349,4 +349,13 @@ final class NewEventTests: XCTestCase {
         draft.about = " "
         XCTAssertNil(draft.input(id: "e1", imageURL: nil).description)
     }
+
+    /// feed-learns 17: Post first reads claim_submit's own count, your rows the check took in the last 24 hours, ten at most.
+    func testTheDayLimitReadsYourCheckedRowsOfTheLastDay() {
+        let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
+        let query = CommunityAPI.checkedQuery(uid: "u1", now: now)
+        XCTAssertEqual(Supabase.encode(query),
+                       "select=id&submitted_by=eq.u1&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
+        XCTAssertEqual(NewEventCopy.dayLimit, "You've posted 10 times today. Try again later.")
+    }
 }

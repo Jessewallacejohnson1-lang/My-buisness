@@ -92,6 +92,8 @@ enum NewEventCopy {
     static let offline = "Couldn't share. Check your connection and try again."
     static let live = "Your event is live"
     static let waiting = "Shared. It goes up once it's checked."
+    /// The day's 10 used (BP app feed-learns 17; Jesse, 2026-12-02: "Try again later", as the limit runs 24 hours).
+    static let dayLimit = "You've posted \(CommunityAPI.dayLimit) times today. Try again later."
 }
 
 /// Place's list (Jesse, 2026-11-01: "Parks and places to eat or drink, then the rest"): Search's
@@ -145,6 +147,10 @@ final class NewEventModel {
         sharing = true
         problem = nil
         defer { sharing = false }
+        if !posted, await api.usedDay() {
+            fail(NewEventCopy.dayLimit)
+            return nil
+        }
         do {
             if !posted {
                 if let photo, photoURL == nil {
@@ -446,10 +452,7 @@ final class NewPostModel {
             return input
         }
         if case .refused = answer { refused = input }
-        problem = why
-        failures += 1
-        Haptics.error()
-        AccessibilityNotification.Announcement(why).post()
+        fail(why)
         return nil
     }
 
@@ -535,6 +538,10 @@ final class NewPostModel {
         saving = true
         problem = nil
         defer { saving = false }
+        if await api.usedDay() {
+            fail(NewEventCopy.dayLimit)
+            return nil
+        }
         do {
             // Three at a time (the debate round): ten one after another kept the sheet up on a slow line.
             var urls: [String] = []
@@ -549,12 +556,16 @@ final class NewPostModel {
             try await NewEventModel.once { try await api.addPost(input) }
             return input
         } catch {
-            problem = NewEventCopy.offline
-            failures += 1
-            Haptics.error()
-            AccessibilityNotification.Announcement(NewEventCopy.offline).post()
+            fail(NewEventCopy.offline)
             return nil
         }
+    }
+
+    private func fail(_ words: String) {
+        problem = words
+        failures += 1
+        Haptics.error()
+        AccessibilityNotification.Announcement(words).post()
     }
 
     /// Event on: town-plus's Share, with New post's words as its description.

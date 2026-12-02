@@ -321,7 +321,7 @@ private struct FollowingRow: View {
         HStack(spacing: DailyMetric.followingGap) {
             if item.logo {
                 // Its ink kept inside the edge line by a Town host mark's margin.
-                LogoDisc(logo: item.avatar, initial: item.name.first(where: \.isLetter).map { String($0).uppercased() } ?? "",
+                LogoDisc(logo: item.avatar, initial: item.name.initial,
                          logoSide: DailyMetric.followingPhoto - 2 * HostMarkDisc.ring, letter: .sansSemibold(14), fits: true)
                     .frame(width: DailyMetric.followingPhoto, height: DailyMetric.followingPhoto)
                     .overlay(Circle().strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))

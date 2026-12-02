@@ -155,6 +155,7 @@ final class AppSession {
             withAnimation(Motion.snappy) { actions.accountChanged(signedIn: signedIn) }
             // Views made before the first quiet account go up under it; another account's never do.
             if old != nil { townFeed.accountChanged() }
+            if old != nil { searchModel.accountChanged() }
             you.accountChanged()
             groups.accountChanged()
             likes.accountChanged()
@@ -175,6 +176,8 @@ final class AppSession {
             reads.append(Task { await eventOfTheDay.refresh() })
             reads.append(Task { await followingNews.refresh() })
             reads.append(Task { await notices.refresh() })
+            // The Event calendar's cards name this account's friends Going (BP app game-card 42) and its own Going.
+            reads.append(Task { await searchModel.loadCalendar() })
         }
         // Friends are a real account's, so the same one logging in for real starts them over too.
         friendsBook.reset()

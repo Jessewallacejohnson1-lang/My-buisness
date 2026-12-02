@@ -545,7 +545,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         }
 
         /// What the disc shows until the logo lands, or instead of one: the first letter.
-        var initial: String { short.first(where: \.isLetter).map { String($0).uppercased() } ?? "" }
+        var initial: String { short.initial }
     }
 
     /// The card's title as VoiceOver says it, naming the teams the discs show: "Football,
