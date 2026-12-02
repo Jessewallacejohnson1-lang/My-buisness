@@ -270,10 +270,10 @@ final class HelloDropTests: XCTestCase {
 
     func testAnAcceptedRequestAsThePillAndTheBellSayIt() {
         let item = HelloItem(what: .accepted(kate), at: Date())
-        XCTAssertEqual(item.message?.text, "Kate accepted your friend request")
-        XCTAssertEqual(item.message?.target, .person(kate))
-        XCTAssertEqual(item.message?.logo, URL(string: "https://x/kate.jpg"))
-        XCTAssertEqual(item.message?.photo, true)
+        XCTAssertEqual(item.message(town: [])?.text, "Kate accepted your friend request")
+        XCTAssertEqual(item.message(town: [])?.target, .person(kate))
+        XCTAssertEqual(item.message(town: [])?.logo, URL(string: "https://x/kate.jpg"))
+        XCTAssertEqual(item.message(town: [])?.photo, true)
         XCTAssertEqual(item.row().name, "Kate Moore")
         XCTAssertEqual(item.row().words, "accepted your friend request.")
         XCTAssertEqual(item.row().picture, .photo("https://x/kate.jpg"))
@@ -321,6 +321,11 @@ final class HelloDropTests: XCTestCase {
         return card
     }
 
+    /// The Town feed's Events as the screen shows them, as `HelloPill.Day.town` has them.
+    private func feed(_ cards: [FeedCardItem]) -> [DailyEvent] {
+        cards.compactMap(YouCalendar.event(from:))
+    }
+
     /// Only what you follow, not called off: one item a name, the newest found first.
     func testNewEventsOfWhatYouFollowAreOneItemEach() {
         let now = town("2026-10-21 09:00")
@@ -333,12 +338,11 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(found.first?.count, 2)
         XCTAssertEqual(found.first?.eventId, "b", "the newest")
         let item = HelloItem(what: .added(found[0]), at: now)
-        XCTAssertEqual(item.message?.text, "Clemens Library added 2 events")
-        XCTAssertEqual(item.message?.target, .eventID("b"))
+        XCTAssertEqual(item.message(town: feed(cards), now: now)?.text, "Clemens Library added 2 events")
         XCTAssertEqual(item.row(now: now).words, "added 2 events.")
         XCTAssertEqual(item.id, "added:Clemens Library:2026-10-21", "one item a day for each")
         let one = HelloItem(what: .added(HelloItem.Added.found(Array(cards.prefix(1)), now: now)[0]), at: now)
-        XCTAssertEqual(one.message?.text, "Clemens Library added an event")
+        XCTAssertEqual(one.message(town: feed(cards), now: now)?.text, "Clemens Library added an event")
         XCTAssertEqual(one.row(now: now).words, "added an event: Board Game Night, Fri 6 PM.")
     }
 
@@ -381,36 +385,402 @@ final class HelloDropTests: XCTestCase {
 
     /// On the morning open it comes after your own day, as a contact who joined does.
     func testWhatYouFollowAddedWaitsForYourDay() {
-        let added = HelloItem(what: .added(HelloItem.Added.found([card("a", followed: "Clemens Library",
-                                                                       found: "2026-10-21 06:00")],
-                                                                 now: town("2026-10-21 09:00"))[0]),
+        let night = card("a", followed: "Clemens Library", found: "2026-10-21 06:00")
+        let added = HelloItem(what: .added(HelloItem.Added.found([night], now: town("2026-10-21 09:00"))[0]),
                               at: town("2026-10-21 06:00"))
         XCTAssertTrue(added.waitsForYourDay)
         XCTAssertFalse(HelloItem(what: .accepted(kate), at: Date()).waitsForYourDay)
         let rock = event("Rocktoberfest", "2026-10-21", "4 PM")
+        let line = added.message(town: feed([night]), now: town("2026-10-21 09:00"))
         XCTAssertEqual(HelloDrop.message(now: town("2026-10-21 09:00"), lastSeen: nil, going: [rock], groups: [],
-                                         town: [], waiting: added.message)?.text, "Rocktoberfest is today at 4")
+                                         town: [], waiting: line)?.text, "Rocktoberfest is today at 4")
         XCTAssertEqual(HelloDrop.message(now: town("2026-10-21 09:00"), lastSeen: nil, going: [], groups: [],
-                                         town: [], waiting: added.message)?.text, "Clemens Library added an event")
+                                         town: [], waiting: line)?.text, "Clemens Library added an event")
+    }
+
+    // MARK: The "added" line opens its Events (added-pill 02)
+
+    /// ROCORI's 6 new Events, made in one order, on six days in another.
+    private var rocoriSix: [FeedCardItem] {
+        [("g1", "2026-10-27"), ("g2", "2026-10-23"), ("g3", "2026-10-25"), ("g4", "2026-10-22"), ("g5", "2026-10-26"),
+         ("g6", "2026-10-24")].enumerated().map { index, game in
+            card(game.0, followed: "ROCORI", found: "2026-10-21 0\(index + 1):00", day: game.1)
+        }
+    }
+
+    /// "ROCORI added 6 events" keeps all 6 and opens down into them, soonest first, as a count's list does; the words
+    /// count only those still on the Town feed: 2 left say 2 and list 2, 1 opens its Event, none says nothing.
+    func testAnAddedLineCountsAndOpensItsEventsStillOnTheFeed() {
+        let now = town("2026-10-21 09:00")
+        let six = rocoriSix
+        guard let added = HelloItem.Added.found(six, now: now).first else { return XCTFail("one item") }
+        XCTAssertEqual(Set(added.ids), ["g1", "g2", "g3", "g4", "g5", "g6"], "every Event's id")
+        let item = HelloItem(what: .added(added), at: now)
+
+        let all = item.message(town: feed(six), now: now)
+        XCTAssertEqual(all?.text, "ROCORI added 6 events")
+        guard case .events(let rows)? = all?.target else { return XCTFail("6 open the pill down") }
+        XCTAssertEqual(rows.map(\.id), ["g4", "g2", "g6", "g3", "g5", "g1"], "soonest first")
+
+        let two = item.message(town: feed([six[0], six[2]] + [card("z", followed: nil, found: "2026-10-21 08:00")]), now: now)
+        XCTAssertEqual(two?.text, "ROCORI added 2 events", "the words' number is the rows")
+        guard case .events(let left)? = two?.target else { return XCTFail("2 open the pill down") }
+        XCTAssertEqual(left.map(\.id), ["g3", "g1"])
+
+        let lone = feed([six[4]])
+        let one = item.message(town: lone, now: now)
+        XCTAssertEqual(one?.text, "ROCORI added an event")
+        XCTAssertEqual(one?.target, .event(lone[0].item), "one opens its Event")
+
+        XCTAssertNil(item.message(town: feed([card("z", followed: nil, found: "2026-10-21 08:00")]), now: now),
+                     "none left: not said")
+    }
+
+    /// More of ROCORI's found later the same day join the same item and the same list, and the picture is picked
+    /// again over them all: the morning's away game keeps ROCORI's logo though the later two give none.
+    func testASameDayBatchJoinsTheSameList() {
+        let (inbox, _) = inbox()
+        let old = card("old", followed: "Clemens Library", found: "2026-10-01 06:00")
+        let away = hosted("away", followed: "ROCORI", host: "Albany High School", picture: albanyHigh, game: awayGame())
+        let concert = hosted("concert", followed: "ROCORI", host: "Paramount Center", found: "2026-10-21 10:00")
+        let recital = hosted("recital", followed: "ROCORI", host: "Paramount Center", found: "2026-10-21 10:30")
+        inbox.look(at: [old], now: town("2026-10-21 07:00"))
+        inbox.look(at: [old, away], now: town("2026-10-21 09:00"))
+        inbox.look(at: [old, away, concert, recital], now: town("2026-10-21 11:00"))
+
+        XCTAssertEqual(inbox.items.count, 1, "one item a day")
+        guard let item = inbox.next, case .added(let both) = item.what else { return XCTFail("one item") }
+        XCTAssertEqual(Set(both.ids), ["away", "concert", "recital"])
+        XCTAssertEqual(both.count, 3)
+        XCTAssertEqual(both.eventId, "recital", "the newest")
+        XCTAssertEqual(both.picture, URL(string: "https://x/rocori.png"), "still ROCORI's")
+        let line = item.message(town: feed([old, away, concert, recital]), now: town("2026-10-21 11:00"))
+        XCTAssertEqual(line?.text, "ROCORI added 3 events")
+        guard case .events(let rows)? = line?.target else { return XCTFail("the same list") }
+        XCTAssertEqual(Set(rows.map(\.id)), ["away", "concert", "recital"])
+    }
+
+    /// The page of what you follow is kept on the item as its Events show it when found, and picked again when a later
+    /// batch joins, keeping the one known before once those Events have left the Town feed: your side's school in one
+    /// of its games, else the Group putting one on (added-pill review). Never another's Group.
+    func testAnAddedItemKeepsThePageItsEventsShowed() throws {
+        let (inbox, _) = inbox()
+        let json = """
+        {"sport": "Boys Basketball", "occasion": null,
+         "teams": [{"name": "Albany", "short": "Albany", "logo": "https://x/albany.png", "id": "u-albany"},
+                   {"name": "ROCORI", "short": "ROCORI", "logo": "https://x/rocori.png", "id": "u-rocori", "local": true}]}
+        """
+        let game = try JSONDecoder().decode(Game.self, from: Data(json.utf8))
+        let old = card("old", followed: nil, found: "2026-10-01 06:00")
+        let away = hosted("away", followed: "ROCORI", host: "Albany High School", game: game, found: "2026-10-21 08:00")
+        let concert = hosted("concert", followed: "ROCORI", host: "Paramount Center", found: "2026-10-21 10:00")
+        let school = HelloItem.Added.Page.school(id: "u-rocori", name: "ROCORI", logo: URL(string: "https://x/rocori.png"))
+        inbox.look(at: [old], now: town("2026-10-21 07:00"))
+        inbox.look(at: [old, away], now: town("2026-10-21 09:00"))
+        guard case .added(let found) = inbox.next?.what else { return XCTFail("found") }
+        XCTAssertEqual(found.page, school, "ROCORI's page, from your side of the game")
+        inbox.look(at: [old, concert], now: town("2026-10-21 11:00"))
+        guard case .added(let both) = inbox.next?.what else { return XCTFail("one item") }
+        XCTAssertEqual(both.count, 2)
+        XCTAssertEqual(both.page, school, "the game has left the Town feed: the page known before")
+
+        var knit = hosted("knit", followed: "Joetown Knitters", host: "Joetown Knitters")
+        knit.groupID = "g-knit"
+        XCTAssertEqual(HelloItem.Added.found([knit], now: town("2026-10-21 09:00")).first?.page, .group(id: "g-knit"))
+        var atTheHouse = hosted("house", followed: "The House", host: "Joetown Knitters")
+        atTheHouse.groupID = "g-knit"
+        XCTAssertNil(HelloItem.Added.found([atTheHouse], now: town("2026-10-21 09:00")).first?.page,
+                     "a Group's Event at the Place you follow: not the Place's page")
+    }
+
+    /// The pill's memory saved before this change (no ids) still loads, and its item acts as its one Event.
+    func testAPillMemorySavedBeforeStillLoads() {
+        let (_, keep) = inbox()
+        let at = town("2026-10-21 09:00")
+        let saved = """
+        [{"what": {"added": {"_0": {"name": "ROCORI", "day": "2026-10-21", "eventId": "g4",
+                                    "title": "Board Game Night", "eventDate": "2026-10-22", "startTime": "6 PM",
+                                    "count": 6, "picture": "https://x/albany-high.png", "pictureIsPhoto": false}}},
+          "at": \(at.timeIntervalSinceReferenceDate), "told": false}]
+        """
+        keep.set(Data(saved.utf8), forKey: HelloInbox.itemsKey)
+        let loaded = HelloInbox(keep: keep, now: town("2026-10-21 10:00"))
+        guard case .added(let old) = loaded.next?.what else { return XCTFail("nothing waiting is lost") }
+        XCTAssertEqual(old.ids, ["g4"], "one id")
+        let line = loaded.next?.message(town: feed(rocoriSix), now: town("2026-10-21 10:00"))
+        XCTAssertEqual(line?.text, "ROCORI added an event")
+        guard case .event(let opens)? = line?.target else { return XCTFail("its one Event") }
+        XCTAssertEqual(opens.id, "g4")
+    }
+
+    // MARK: Whose picture (added-pill 01)
+
+    /// Albany at home to ROCORI: on Albany's calendar, so Albany hosts it.
+    private func awayGame() -> Game {
+        let json = """
+        {"sport": "Boys Basketball", "occasion": null,
+         "teams": [{"name": "Albany", "short": "Albany", "logo": "https://x/albany.png"},
+                   {"name": "ROCORI", "short": "ROCORI", "logo": "https://x/rocori.png", "local": true}]}
+        """
+        return try! JSONDecoder().decode(Game.self, from: Data(json.utf8))
+    }
+
+    /// A card of what you follow, with its host as the Town feed names it.
+    private func hosted(_ id: String, followed: String?, host: String, picture: PlacePicture? = nil, game: Game? = nil,
+                        found: String = "2026-10-21 08:00") -> FeedCardItem {
+        var made = card(id, followed: followed, found: found)
+        made.hostName = host
+        made.hostPicture = picture
+        made.game = game
+        return made
+    }
+
+    private var albanyHigh: PlacePicture { PlacePicture(url: URL(string: "https://x/albany-high.png")!, kind: .logo) }
+
+    /// "ROCORI added 2 events" shows ROCORI's logo, also when its newest Event is an away game read from Albany's
+    /// calendar with Albany as its host: your own follow's picture first; with the follows read failed, your side's
+    /// logo; never another school's.
+    func testAnAwayGameFromTheOtherSchoolsCalendarShowsYourSchoolsLogo() {
+        let now = town("2026-10-21 09:00")
+        let rocori = URL(string: "https://x/rocori.png")
+        let cards = [hosted("concert", followed: "ROCORI", host: "ROCORI High School", found: "2026-10-21 06:00"),
+                     hosted("away", followed: "ROCORI", host: "Albany High School", picture: albanyHigh, game: awayGame())]
+        let failed = HelloItem.Added.found(cards, now: now, follows: nil)
+        XCTAssertEqual(failed.first?.eventId, "away", "the newest")
+        XCTAssertEqual(failed.first?.picture, rocori, "no follows: your side's logo, not Albany's")
+        let item = HelloItem(what: .added(failed[0]), at: now)
+        XCTAssertEqual(item.message(town: feed(cards), now: now)?.logo, rocori)
+        XCTAssertEqual(item.message(town: feed(cards), now: now)?.photo, false, "a logo, whole on its white disc")
+        XCTAssertEqual(item.row(now: now).picture, .logo(rocori), "the bell's row, the same")
+
+        let crest = FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
+                              picture: "https://x/rocori-crest.png", pictureKind: "logo")
+        XCTAssertEqual(HelloItem.Added.found(cards, now: now, follows: [crest]).first?.picture,
+                       URL(string: "https://x/rocori-crest.png"), "your own follow's picture first")
+        XCTAssertNil(HelloItem.Added.found([hosted("tourney", followed: "ROCORI", host: "Albany High School",
+                                                   picture: albanyHigh)], now: now, follows: nil).first?.picture,
+                     "another school's Event: never its picture")
+        let own = PlacePicture(url: URL(string: "https://x/rocori-high.png")!, kind: .logo)
+        let concert = hosted("concert", followed: "ROCORI", host: "ROCORI High School", picture: own)
+        XCTAssertNil(HelloItem.Added.found([concert], now: now, follows: nil).first?.picture,
+                     "a host is what you follow by its exact name only: ROCORI High School isn't ROCORI")
+        XCTAssertEqual(HelloItem.Added.found([concert], now: now, follows: [crest]).first?.picture,
+                       URL(string: "https://x/rocori-crest.png"), "its own school's Event: your follow's picture")
+    }
+
+    /// Daily's Following picks by the same rule, with the follows the pill read: ROCORI's own concert, hosted as
+    /// "ROCORI High School", shows your follow's logo; before the read, nothing of another name's.
+    func testDailysFollowingTakesTheFollowsThePillRead() {
+        let now = town("2026-10-23 09:00")
+        let own = PlacePicture(url: URL(string: "https://x/rocori-high.png")!, kind: .logo)
+        let concert = hosted("concert", followed: "ROCORI", host: "ROCORI High School", picture: own)
+        let crest = FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
+                              picture: "https://x/rocori-crest.png", pictureKind: "logo")
+        let read = DailyFollowing.today(from: [concert], day: "2026-10-23", now: now, follows: [crest])
+        XCTAssertEqual(read.first?.avatar, URL(string: "https://x/rocori-crest.png"))
+        XCTAssertEqual(read.first?.logo, true)
+        XCTAssertNil(DailyFollowing.today(from: [concert], day: "2026-10-23", now: now, follows: nil).first?.avatar)
+    }
+
+    /// A followed Place's, person's and Town page's Events show its own picture; with none known, the name's first
+    /// letter on the white disc, never another host's or Place's picture.
+    func testWhatYouFollowShowsItsOwnPictureElseItsLetter() {
+        let now = town("2026-10-21 09:00")
+        func added(_ card: FeedCardItem, follows: [FollowRow]? = nil) -> HelloItem.Added? {
+            HelloItem.Added.found([card], now: now, follows: follows).first
+        }
+        let badHabit = PlacePicture(url: URL(string: "https://x/bad-habit.png")!, kind: .logo)
+        let own = added(hosted("a", followed: "Bad Habit Brewing", host: "Bad Habit Brewing", picture: badHabit))
+        XCTAssertEqual(own?.picture, badHabit.url, "a Place putting on its own Event")
+        XCTAssertEqual(own?.pictureIsPhoto, false)
+
+        let drummers = PlacePicture(url: URL(string: "https://x/drummers.jpg")!, kind: .photo)
+        let atBadHabit = hosted("b", followed: "Bad Habit Brewing", host: "Cardio Drumming", picture: drummers)
+        XCTAssertNil(added(atBadHabit)?.picture, "another host at the Place you follow: never its picture")
+        let place = FollowRow(targetType: .place, targetId: "p", name: "Bad Habit Brewing", kind: "bar",
+                              picture: "https://x/bad-habit-follow.png", pictureKind: "logo")
+        XCTAssertEqual(added(atBadHabit, follows: [place])?.picture, URL(string: "https://x/bad-habit-follow.png"))
+
+        let kay = FollowRow(targetType: .profile, targetId: "k", name: "Kay Lindqvist", kind: nil,
+                            picture: "https://x/kay.jpg", pictureKind: "photo")
+        let porchNight = hosted("c", followed: "Kay Lindqvist", host: "")
+        let porch = HelloItem(what: .added(added(porchNight, follows: [kay])!), at: now)
+        XCTAssertEqual(porch.message(town: feed([porchNight]), now: now)?.logo, URL(string: "https://x/kay.jpg"))
+        XCTAssertEqual(porch.message(town: feed([porchNight]), now: now)?.photo, true, "a person's photo, round")
+        XCTAssertEqual(porch.row(now: now).picture, .place(URL(string: "https://x/kay.jpg")))
+
+        let city = FollowRow(targetType: .page, targetId: "city", name: "City of St. Joseph", kind: "City government",
+                             picture: "https://x/city.png", pictureKind: "logo")
+        XCTAssertEqual(added(hosted("d", followed: "City of St. Joseph", host: "City of St. Joseph"), follows: [city])?.picture,
+                       URL(string: "https://x/city.png"))
+
+        var library = hosted("e", followed: "Clemens Library", host: "Friends of the Library", picture: drummers)
+        library.place = .placePhoto(URL(string: "https://x/library.jpg")!, credit: nil)
+        let none = HelloItem(what: .added(added(library, follows: [kay, city])!), at: now)
+        XCTAssertNil(none.message(town: feed([library]), now: now)?.logo, "nothing known: no other host's or Place's picture")
+        XCTAssertEqual(none.message(town: feed([library]), now: now)?.letter, "C", "the name's first letter")
+        XCTAssertEqual(none.row(now: now).picture, .logo(nil), "the bell's white disc, with its letter")
+    }
+
+    /// Your follow's picture is a logo only when the Following list says "logo"; any other kind is a photo, as that
+    /// list draws it. The Town's own page ("town", no picture) is the app's own Town logo, read from nowhere
+    /// (added-pill review).
+    func testYourFollowsPictureIsALogoOnlyWhenItSaysSo() {
+        let now = town("2026-10-21 09:00")
+        func found(_ row: FollowRow) -> HelloItem.Added? {
+            HelloItem.Added.found([hosted("a", followed: row.name, host: "")], now: now, follows: [row]).first
+        }
+        let kay = FollowRow(targetType: .profile, targetId: "k", name: "Kay Lindqvist", kind: nil,
+                            picture: "https://x/kay.jpg", pictureKind: nil)
+        XCTAssertEqual(found(kay)?.pictureIsPhoto, true, "no kind: a photo")
+        let porch = FollowRow(targetType: .place, targetId: "p", name: "The Porch", kind: "cafe",
+                              picture: "https://x/porch.jpg", pictureKind: "cover")
+        XCTAssertEqual(found(porch)?.pictureIsPhoto, true, "any kind but a logo: a photo")
+        let logo = FollowRow(targetType: .place, targetId: "b", name: "Bad Habit Brewing", kind: "bar",
+                             picture: "https://x/bad-habit.png", pictureKind: "logo")
+        XCTAssertEqual(found(logo)?.pictureIsPhoto, false)
+
+        let joetown = FollowRow(targetType: .page, targetId: "joetown", name: Town.townPage, kind: nil, picture: nil,
+                                pictureKind: FollowPicture.townKind)
+        let added = found(joetown)
+        XCTAssertEqual(added?.picture, Town.logoURL, "the app's own Town logo")
+        XCTAssertEqual(added?.pictureIsPhoto, false)
+        let item = HelloItem(what: .added(added!), at: now)
+        let line = item.message(town: feed([hosted("a", followed: Town.townPage, host: "")]), now: now)
+        XCTAssertEqual(line?.logo, Town.logoURL)
+        XCTAssertEqual(line?.pictures(), FeedPictures(), "in the app: nothing to read")
+        XCTAssertEqual(item.row(now: now).picture, .logo(Town.logoURL), "the bell's row, the same")
+    }
+
+    /// One saved before this change with no picture (a photo, by its old default) still gets the letter on the bell.
+    func testAnOldItemWithNoPictureShowsTheLetter() {
+        let old = HelloItem(what: .added(HelloItem.Added(name: "Clemens Library", day: "2026-10-21", eventId: "e",
+                                                         title: "Board Game Night", eventDate: nil, startTime: nil,
+                                                         count: 1, picture: nil, pictureIsPhoto: true, photo: nil)),
+                            at: town("2026-10-21 09:00"))
+        XCTAssertEqual(old.row().picture, .logo(nil))
+        XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.photo, false)
+        XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.letter, "C")
+    }
+
+    /// Found while what you follow is known, an "added" item takes its own follow's picture; one found before takes
+    /// it once they're read, so the pill and the bell show the same; another account's are forgotten.
+    func testWhatYouFollowGivesAnAddedItemItsOwnPicture() {
+        let (inbox, _) = inbox()
+        let kay = FollowRow(targetType: .profile, targetId: "k", name: "Kay Lindqvist", kind: nil,
+                            picture: "https://x/kay.jpg", pictureKind: "photo")
+        let old = card("a", followed: "Kay Lindqvist", found: "2026-10-01 06:00")
+        let porch = card("b", followed: "Kay Lindqvist", found: "2026-10-21 08:00")
+        inbox.look(at: [old], now: town("2026-10-21 09:00"))
+        inbox.look(at: [old, porch], now: town("2026-10-21 10:00"))
+        guard case .added(let before) = inbox.next?.what else { return XCTFail("found") }
+        XCTAssertNil(before.picture, "nothing of Kay's on the card")
+
+        inbox.know(follows: [kay])
+        guard let item = inbox.next, case .added(let after) = item.what else { return XCTFail("still waiting") }
+        XCTAssertEqual(after.picture, URL(string: "https://x/kay.jpg"))
+        XCTAssertTrue(after.pictureIsPhoto)
+        XCTAssertEqual(item.at, town("2026-10-21 10:00"), "still when it reached you")
+
+        inbox.look(at: [old, porch, card("c", followed: "Kay Lindqvist", found: "2026-10-21 11:00")],
+                   now: town("2026-10-21 11:30"))
+        guard case .added(let both) = inbox.next?.what else { return XCTFail("one item") }
+        XCTAssertEqual(both.count, 2)
+        XCTAssertEqual(both.picture, URL(string: "https://x/kay.jpg"), "found with the follows known")
+
+        inbox.forgetAccount()
+        XCTAssertNil(inbox.follows, "another account's follows are read again")
+    }
+
+    /// A count's game row with no photo of its own shows your side's logo when you follow one of its teams, as the
+    /// "added" line does; a game you don't follow keeps who puts it on.
+    func testACountsGameRowShowsYourSidesLogo() {
+        let now = town("2026-10-21 09:00")
+        let yours = HelloDrop.Listed(YouCalendar.event(from: hosted("away", followed: "ROCORI", host: "Albany High School",
+                                                                     picture: albanyHigh, game: awayGame()))!, now: now)
+        XCTAssertEqual(yours.picture, URL(string: "https://x/rocori.png"))
+        XCTAssertTrue(yours.logo)
+        let theirs = HelloDrop.Listed(YouCalendar.event(from: hosted("other", followed: nil, host: "Albany High School",
+                                                                      picture: albanyHigh, game: awayGame()))!, now: now)
+        XCTAssertEqual(theirs.picture, albanyHigh.url, "as before")
+        XCTAssertTrue(theirs.logo)
+    }
+
+    /// A count's row of something you follow (added-pill review): the Event's own photo, else whose picture as the
+    /// "added" line picks it, else the name's first letter on white; never its Place's photo or another host's
+    /// picture. A row of nothing you follow keeps its photo (its Place's too), else who puts it on, with its title's
+    /// letter under a logo that can't be drawn.
+    func testACountsRowOfWhatYouFollowNeverShowsItsPlaceOrAnotherHost() {
+        func listed(_ title: String, followed: String?, photo: String? = nil, place: PlacePicture? = nil,
+                    host: String = "", hostPicture: PlacePicture? = nil, game: Game? = nil) -> HelloDrop.Listed {
+            var made = FeedCardItem(UpcomingEvent(id: title, title: title, eventDate: "2026-10-23", startTime: "6 PM",
+                                                  location: nil, goingCount: 0, createdAt: "", imageUrl: photo,
+                                                  placePicture: place))
+            made.followed = followed
+            made.hostName = host
+            made.hostPicture = hostPicture
+            made.game = game
+            return HelloDrop.Listed(YouCalendar.event(from: made)!, now: town("2026-10-21 09:00"))
+        }
+        let arena = PlacePicture(url: URL(string: "https://x/albany-arena.jpg")!, kind: .photo)
+        let paramount = PlacePicture(url: URL(string: "https://x/paramount.png")!, kind: .logo)
+
+        let concert = listed("Winter Concert", followed: "ROCORI", photo: "https://x/concert.jpg", place: arena)
+        XCTAssertEqual(concert.picture, URL(string: "https://x/concert.jpg"), "the Event's own photo")
+        XCTAssertFalse(concert.logo)
+
+        let away = listed("Albany vs ROCORI", followed: "ROCORI", place: arena, host: "Albany High School",
+                          hostPicture: albanyHigh, game: awayGame())
+        XCTAssertEqual(away.picture, URL(string: "https://x/rocori.png"), "your side's logo, not Albany's arena")
+        XCTAssertTrue(away.logo)
+        XCTAssertEqual(away.letter, "R", "ROCORI's letter while its logo can't be drawn")
+
+        let recital = listed("Spring Recital", followed: "ROCORI", place: arena, host: "Paramount Center",
+                             hostPicture: paramount)
+        XCTAssertNil(recital.picture, "never its Place's photo or another host's logo")
+        XCTAssertTrue(recital.logo, "the white square")
+        XCTAssertEqual(recital.letter, "R")
+
+        let fair = listed("Fall Fair", followed: nil, place: arena)
+        XCTAssertEqual(fair.picture, arena.url, "nothing you follow: as before")
+        XCTAssertFalse(fair.logo)
+        let trivia = listed("Trivia Night", followed: nil, host: "Paramount Center", hostPicture: paramount)
+        XCTAssertEqual(trivia.picture, paramount.url)
+        XCTAssertTrue(trivia.logo)
+        XCTAssertEqual(trivia.letter, "T", "its title's letter")
+    }
+
+    /// Never an empty white disc on the pill: a logo that can't be drawn shows a letter, what you follow's, else the
+    /// line's own first, which names whose picture it is.
+    func testALogoThatCantBeDrawnShowsALetter() {
+        let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
+        XCTAssertEqual(score.message(town: [])?.initial, "J", "Johnnies")
+        let pint = event("e", "2026-10-23", "6 PM")
+        let added = HelloItem(what: .added(HelloItem.Added(name: "Bad Habit Brewing", day: "2026-10-21", eventId: "e",
+                                                           title: "Pint Night", eventDate: nil, startTime: nil, count: 1,
+                                                           picture: URL(string: "https://x/bad-habit.png"),
+                                                           pictureIsPhoto: false, photo: nil)),
+                              at: Date())
+        XCTAssertEqual(added.message(town: [pint])?.initial, "B")
     }
 
     /// Each kind as the pill and the bell say it.
     func testThePillAndTheBellSayEachKind() {
         let joined = HelloItem(what: .joined(sam), at: Date())
-        XCTAssertEqual(joined.message?.text, "Sam joined Block Party")
+        XCTAssertEqual(joined.message(town: [])?.text, "Sam joined Block Party")
         XCTAssertEqual(joined.row().name, "Sam Rivera")
         XCTAssertEqual(joined.row().words, "joined Block Party.")
         XCTAssertEqual(joined.row().picture, .photo("https://x/sam.jpg"))
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
-        XCTAssertEqual(score.message?.text, "Johnnies beat Gusties 33–23")
-        XCTAssertEqual(score.message?.tint, 0xBC0E33)
+        XCTAssertEqual(score.message(town: [])?.text, "Johnnies beat Gusties 33–23")
+        XCTAssertEqual(score.message(town: [])?.tint, 0xBC0E33)
         XCTAssertEqual(score.row().name, "Johnnies")
         XCTAssertEqual(score.row().words, "beat Gusties 33–23.")
         XCTAssertEqual(HelloItem.Final(final([33, 23], mine: 0))?.teamPage?.id, "4f0b2c1e-0000-4000-8000-000000000001",
                        "a final opens its team's page")
         XCTAssertNil(HelloItem.Final(final([23, 33], mine: 1))?.teamPage, "a team from away has none")
         let first = HelloItem(what: .moment(.firstEvent), at: Date())
-        XCTAssertNil(first.message, "drawn with its tick")
+        XCTAssertNil(first.message(town: []), "drawn with its tick")
         XCTAssertEqual(first.row().name, "You")
         XCTAssertEqual(first.row().words, "attended your first event!")
         XCTAssertEqual(first.row().picture, .tick)
@@ -752,9 +1122,12 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(single?.target, .event(one.item), "one Event opens straight to it")
     }
 
+    /// A final opens its game; once that has left the Town feed, its school's page (added-pill 03).
     func testAFinalOpensItsGame() {
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
-        XCTAssertEqual(score.message?.target, .eventID("debug"))
+        guard case .eventID(let id, let page)? = score.message(town: [])?.target else { return XCTFail("a final opens its game") }
+        XCTAssertEqual(id, "debug")
+        XCTAssertEqual(page?.id, "65ff8993-eb57-4c99-bdf9-94e8523ce960", "gone from the Town feed: Saint John's page")
     }
 
     // MARK: The pill's model (`HelloPill`, codebase-health-2 14)
@@ -769,6 +1142,11 @@ final class HelloDropTests: XCTestCase {
         var finals: [TeamFinal]? = []
         var joined: [Neighbor]? = []
         var accepted: [Neighbor]? = []
+        /// What you follow (added-pill 01); nil: the read failed.
+        var follows: [FollowRow]? = []
+        var followsReads = 0
+        /// How many times the pill built the day (`Reads.day`).
+        var dayReads = 0
         var attendedReads = 0
         var acceptedReads = 0
         var finalsSince: [Date] = []
@@ -778,6 +1156,10 @@ final class HelloDropTests: XCTestCase {
         /// While true, that read doesn't answer.
         var attendedHangs = false
         var finalsHang = false
+        var followsHang = false
+        /// The pictures the pill asked the loaders for (added-pill 05), and those never in memory.
+        var asked: Set<URL> = []
+        var missing: Set<URL> = []
         /// Runs at each pause, with how many there have been.
         var onPause: @MainActor (Int) -> Void = { _ in }
         init(now: Date) { self.now = now }
@@ -801,7 +1183,11 @@ final class HelloDropTests: XCTestCase {
         let reads = HelloPill.Reads(
             prepare: { fakes.prepares += 1 },
             ready: { fakes.ready },
-            day: { fakes.day },
+            day: {
+                fakes.dayReads += 1
+                return fakes.day
+            },
+            feedIn: { !fakes.day.town.isEmpty },
             name: { "Jesse" },
             attended: {
                 fakes.attendedReads += 1
@@ -820,9 +1206,18 @@ final class HelloDropTests: XCTestCase {
             accepted: {
                 fakes.acceptedReads += 1
                 return fakes.accepted
+            },
+            follows: {
+                fakes.followsReads += 1
+                while fakes.followsHang { await Task.yield() }
+                return fakes.follows
+            },
+            load: { fakes.asked.formUnion($0.photos.map(\.url) + $0.logos + $0.faces) },
+            loaded: { pictures in
+                (pictures.photos.map(\.url) + pictures.logos + pictures.faces).allSatisfy { !fakes.missing.contains($0) }
             })
-        let pill = HelloPill(reads: reads, inbox: inbox, phone: phone, now: { fakes.now }, pause: { _ in
-            fakes.now.addTimeInterval(0.1)
+        let pill = HelloPill(reads: reads, inbox: inbox, phone: phone, now: { fakes.now }, pause: { wait in
+            fakes.now.addTimeInterval(Double(wait.components.seconds) + Double(wait.components.attoseconds) / 1e18)
             fakes.pauses += 1
             fakes.onPause(fakes.pauses)
             await Task.yield()
@@ -830,14 +1225,24 @@ final class HelloDropTests: XCTestCase {
         return PillRig(pill: pill, inbox: inbox, fakes: fakes, phone: phone)
     }
 
-    /// A morning with every read back: the hello, then what goes on after it.
+    /// A morning with every read back: the hello, then what goes on after it, up as the view puts it once its
+    /// picture is in.
     private func wholeMorning(_ rig: PillRig) async -> HelloPill.Say? {
         guard let morning = rig.pill.morning() else {
             XCTFail("no hello")
             return nil
         }
         await morning.reads.value
-        return await rig.pill.afterHello()
+        let said = await rig.pill.afterHello()
+        if said != nil { rig.pill.shown() }
+        return said
+    }
+
+    /// What drops, up as the view puts it once its picture is in: told, and counted toward the day's 3.
+    private func dropShown(_ rig: PillRig) -> HelloPill.Say? {
+        let said = rig.pill.drop()
+        if said != nil { rig.pill.shown() }
+        return said
     }
 
     private func words(_ said: HelloPill.Say?) -> String? {
@@ -882,7 +1287,8 @@ final class HelloDropTests: XCTestCase {
     /// What you follow added comes after your own day, and stays new for a day with room for it.
     func testWhatYouFollowAddedWaitsForYourOwnDay() async {
         let rig = pillRig()
-        rig.fakes.day = HelloPill.Day(going: [event("Rocktoberfest", "2026-10-21", "4 PM")])
+        let pint = event("e", "2026-10-24", "6 PM")
+        rig.fakes.day = HelloPill.Day(going: [event("Rocktoberfest", "2026-10-21", "4 PM")], town: [pint])
         rig.inbox.add(.added(HelloItem.Added(name: "Bad Habit Brewing", day: "2026-10-21", eventId: "e", title: "Pint Night",
                                              eventDate: nil, startTime: nil, count: 1, picture: nil,
                                              pictureIsPhoto: true, photo: nil)),
@@ -894,17 +1300,233 @@ final class HelloDropTests: XCTestCase {
 
         rig.pill.gone()
         rig.fakes.now = town("2026-10-22 09:00")
-        rig.fakes.day = HelloPill.Day()
+        rig.fakes.day = HelloPill.Day(town: [pint])
         let thursday = await wholeMorning(rig)
         XCTAssertEqual(words(thursday), "Bad Habit Brewing added an event")
         XCTAssertNil(rig.pill.waiting, "told")
+    }
+
+    /// The pill reads what you follow once a session, so an "added" line shows its own follow's picture; a failed
+    /// read leaves the picture as found and tries again on the next open (added-pill 01).
+    func testThePillReadsWhatYouFollowOnceASession() async {
+        let rig = pillRig()
+        rig.fakes.follows = nil
+        rig.inbox.add(.added(HelloItem.Added(name: "ROCORI", day: "2026-10-21", eventId: "e", title: "Winter Concert",
+                                             eventDate: nil, startTime: nil, count: 1, picture: nil,
+                                             pictureIsPhoto: false, photo: nil)),
+                      at: rig.fakes.now)
+        await rig.pill.readLater()
+        XCTAssertEqual(rig.fakes.followsReads, 1)
+        guard case .added(let found) = rig.inbox.next?.what else { return XCTFail("still waiting") }
+        XCTAssertNil(found.picture, "a failed read leaves it as found")
+
+        rig.fakes.follows = [FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
+                                       picture: "https://x/rocori.png", pictureKind: "logo")]
+        await rig.pill.readLater()
+        await rig.pill.readLater()
+        XCTAssertEqual(rig.fakes.followsReads, 2, "once it has them, not again")
+        rig.fakes.day = HelloPill.Day(town: [event("e", "2026-10-23", "6 PM")])
+        guard case .line(let said)? = rig.pill.drop() else { return XCTFail("the added line") }
+        XCTAssertEqual(said.text, "ROCORI added an event")
+        XCTAssertEqual(said.logo, URL(string: "https://x/rocori.png"))
+        XCTAssertEqual(said.photo, false)
+    }
+
+    /// The bell's page reads what you follow on every visit through the pill's own read, on the session's account, not
+    /// once a session as the pill does; a read that lands after the account changed is dropped (added-pill review).
+    func testTheBellReadsWhatYouFollowThroughThePillAndAStaleReadIsDropped() async {
+        let rig = pillRig()
+        let rocori = FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
+                               picture: "https://x/rocori.png", pictureKind: "logo")
+        rig.fakes.follows = [rocori]
+        await rig.pill.readLater()
+        await rig.pill.readFollows(again: true)
+        XCTAssertEqual(rig.fakes.followsReads, 2, "the bell's visit reads again")
+
+        rig.fakes.followsHang = true
+        let late = Task { await rig.pill.readFollows(again: true) }
+        while rig.fakes.followsReads < 3 { await Task.yield() }
+        rig.inbox.forgetAccount()
+        rig.fakes.followsHang = false
+        await late.value
+        XCTAssertNil(rig.inbox.follows, "the last account's follows aren't this one's")
+
+        await rig.pill.readLater()
+        XCTAssertEqual(rig.fakes.followsReads, 4)
+        XCTAssertEqual(rig.inbox.follows, [rocori], "the new account reads its own")
+    }
+
+    /// The pill says an "added" item as the Town feed has its Events now (added-pill 02): all 6 there say 6 and open
+    /// down into 6; 2 left say 2 and list 2; none left isn't said, is told and spends none of the day's 3, so the next
+    /// one comes down; while the feed isn't in, it waits.
+    func testThePillSaysAnAddedItemAsTheFeedHasItsEvents() {
+        let six = rocoriSix
+        func rig(_ name: String, on cards: [FeedCardItem]) -> PillRig {
+            let made = pillRig(name)
+            made.inbox.add(.added(HelloItem.Added.found(six, now: made.fakes.now)[0]), at: made.fakes.now)
+            made.fakes.day = HelloPill.Day(town: feed(cards))
+            return made
+        }
+        let all = rig("added.all", on: six)
+        guard case .line(let said)? = all.pill.drop(), case .events(let rows) = said.target else {
+            return XCTFail("6 open the pill down")
+        }
+        XCTAssertEqual(said.text, "ROCORI added 6 events")
+        XCTAssertEqual(rows.map(\.id), ["g4", "g2", "g6", "g3", "g5", "g1"])
+
+        let two = rig("added.two", on: [six[1], six[3]])
+        guard case .line(let left)? = two.pill.drop(), case .events(let still) = left.target else {
+            return XCTFail("2 open the pill down")
+        }
+        XCTAssertEqual(left.text, "ROCORI added 2 events")
+        XCTAssertEqual(still.map(\.id), ["g4", "g2"])
+
+        let none = rig("added.none", on: [card("z", followed: nil, found: "2026-10-21 08:00")])
+        XCTAssertNil(none.pill.drop(), "none left: not said")
+        XCTAssertNil(none.inbox.next, "told")
+        XCTAssertTrue(none.inbox.mayDrop(now: none.fakes.now), "no pill spent")
+
+        let pint = card("pint", followed: "Bad Habit Brewing", found: "2026-10-21 08:00")
+        let next = rig("added.next", on: [pint])
+        next.inbox.add(.added(HelloItem.Added.found([pint], now: next.fakes.now)[0]), at: next.fakes.now)
+        XCTAssertEqual(words(dropShown(next)), "Bad Habit Brewing added an event", "the next one comes down")
+        XCTAssertNil(next.inbox.next)
+
+        let early = rig("added.early", on: [])
+        XCTAssertNil(early.pill.drop())
+        XCTAssertEqual(early.inbox.next?.id, "added:ROCORI:2026-10-21", "the feed isn't in yet: it waits")
+    }
+
+    // MARK: The picture comes down with the pill (added-pill 05)
+
+    /// An Event today with its own photo, "https://x/<id>.jpg".
+    private func photographed(_ id: String, _ time: String) -> DailyEvent {
+        YouCalendar.event(from: FeedCardItem(UpcomingEvent(id: id, title: id, eventDate: "2026-10-21", startTime: time,
+                                                           location: nil, goingCount: 1, createdAt: "",
+                                                           imageUrl: "https://x/\(id).jpg")))!
+    }
+
+    /// What the pill will say asks for its pictures before it drops: an "added" item as the Town feed lands with it, a
+    /// final as its read comes back, and the day's count for every row of its list, so nothing pops in once it's down.
+    func testFoundItemsAndTheDaysLineAskForTheirPictures() async {
+        let rig = pillRig()
+        let old = card("old", followed: nil, found: "2026-10-01 06:00")
+        let away = hosted("away", followed: "ROCORI", host: "Albany High School", picture: albanyHigh, game: awayGame())
+        rig.pill.look(at: [old])
+        rig.fakes.day = HelloPill.Day(town: feed([old, away]))
+        rig.pill.look(at: [old, away])
+        XCTAssertEqual(rig.inbox.next?.id, "added:ROCORI:2026-10-21")
+        XCTAssertEqual(rig.fakes.asked, [URL(string: "https://x/rocori.png")!], "ROCORI's logo, as it's found")
+
+        rig.fakes.finals = [final([33, 23], mine: 0)]
+        await rig.pill.readLater()
+        XCTAssertTrue(rig.fakes.asked.contains(URL(string: "https://x/sju.png")!), "a final's logo, as its read lands")
+
+        let morning = pillRig("asks.count")
+        morning.fakes.day = HelloPill.Day(town: [photographed("a", "1 PM"), photographed("b", "2 PM"),
+                                                 photographed("c", "3 PM"), photographed("d", "4 PM")])
+        let said = await wholeMorning(morning)
+        XCTAssertEqual(words(said), "4 things happening today")
+        XCTAssertEqual(morning.fakes.asked, Set(["a", "b", "c", "d"].map { URL(string: "https://x/\($0).jpg")! }),
+                       "every row of its list, as the line is decided")
+    }
+
+    /// Before a line shows, its picture is in memory, waited for 0.5 s at most: one there shows at once, one landing
+    /// while it waits shows as it lands, one that never lands shows after 0.5 s. A count waits only for the three
+    /// photos on the closed pill.
+    func testALineWaitsForItsPictureHalfASecondAtMost() async {
+        let rig = pillRig()
+        let fakes = rig.fakes
+        let face = URL(string: "https://x/sam.jpg")!
+        rig.inbox.add(.joined(sam), at: fakes.now)
+        guard let said = rig.pill.drop() else { return XCTFail("Sam joined") }
+        XCTAssertTrue(fakes.asked.contains(face), "asked for as the line is decided")
+
+        var started = fakes.now
+        await rig.pill.waitForPicture(said)
+        XCTAssertEqual(fakes.now, started, "in memory: at once")
+
+        fakes.missing = [face]
+        started = fakes.now
+        await rig.pill.waitForPicture(said)
+        XCTAssertEqual(fakes.now.timeIntervalSince(started), 0.5, accuracy: 0.001, "never lands: the line after 0.5 s")
+
+        let before = fakes.pauses
+        fakes.onPause = { if $0 == before + 3 { fakes.missing = [] } }
+        fakes.missing = [face]
+        started = fakes.now
+        await rig.pill.waitForPicture(said)
+        XCTAssertEqual(fakes.now.timeIntervalSince(started), 0.15, accuracy: 0.001, "the line as it lands")
+
+        let count = pillRig("wait.count")
+        count.fakes.day = HelloPill.Day(town: [photographed("a", "1 PM"), photographed("b", "2 PM"),
+                                               photographed("c", "3 PM"), photographed("d", "4 PM")])
+        guard let four = await wholeMorning(count) else { return XCTFail("the day's count") }
+        count.fakes.missing = [URL(string: "https://x/d.jpg")!]
+        started = count.fakes.now
+        await count.pill.waitForPicture(four)
+        XCTAssertEqual(count.fakes.now, started, "the fourth row's photo isn't on the closed pill")
+        count.fakes.missing = [URL(string: "https://x/c.jpg")!]
+        await count.pill.waitForPicture(four)
+        XCTAssertEqual(count.fakes.now.timeIntervalSince(started), 0.5, accuracy: 0.001, "the third is")
+    }
+
+    /// A later open before the Town feed is in: the "added" item isn't waiting yet; once the feed lands it is, so the
+    /// view drops it then, the day's 3 an hour apart as ever.
+    func testAnAddedItemDropsOnceTheTownFeedLands() {
+        let rig = pillRig()
+        rig.inbox.add(.added(HelloItem.Added.found(rocoriSix, now: rig.fakes.now)[0]), at: rig.fakes.now)
+        rig.inbox.dropped(now: rig.fakes.now.addingTimeInterval(-1800))
+        XCTAssertNil(rig.pill.waiting, "the feed isn't in: nothing to drop yet")
+        XCTAssertNil(rig.pill.drop())
+
+        rig.fakes.day = HelloPill.Day(town: feed(rocoriSix))
+        XCTAssertEqual(rig.pill.waiting?.id, "added:ROCORI:2026-10-21", "the feed landed: the view drops it")
+        XCTAssertNil(rig.pill.drop(), "the last pill was half an hour ago")
+        rig.fakes.now.addTimeInterval(1800)
+        XCTAssertEqual(words(rig.pill.drop()), "ROCORI added 6 events")
+    }
+
+    /// A swipe while a line waits for its picture loses nothing (added-pill review): the item is told, and a drop
+    /// counted toward the day's 3, only once its line shows; sent away first, it comes again.
+    func testAnItemIsToldAndCountedOnlyOnceItsLineShows() async {
+        let rig = pillRig()
+        rig.inbox.add(.accepted(kate), at: rig.fakes.now)
+        XCTAssertNotNil(rig.pill.drop())
+        XCTAssertEqual(rig.inbox.next?.id, "accepted:kate", "waiting for its picture: not told yet")
+        XCTAssertTrue(rig.inbox.mayDrop(now: rig.fakes.now), "nor counted")
+        rig.pill.gone()
+        XCTAssertEqual(words(rig.pill.drop()), "Kate accepted your friend request", "sent away first: it comes again")
+        rig.pill.shown()
+        XCTAssertNil(rig.inbox.next, "told once it shows")
+        XCTAssertFalse(rig.inbox.mayDrop(now: rig.fakes.now), "and counted")
+
+        let morning = pillRig("shown.morning")
+        morning.inbox.add(.accepted(kate), at: morning.fakes.now)
+        guard let hello = morning.pill.morning() else { return XCTFail("no hello") }
+        await hello.reads.value
+        let said = await morning.pill.afterHello()
+        XCTAssertEqual(words(said), "Kate accepted your friend request")
+        morning.pill.gone()
+        XCTAssertEqual(morning.inbox.next?.id, "accepted:kate", "the hello swiped away during the wait: still new")
+    }
+
+    /// The view asks `waiting` on every body pass: it looks only whether the Town feed is in, never building the day
+    /// (added-pill review).
+    func testWaitingDoesNotBuildTheDay() {
+        let rig = pillRig()
+        rig.inbox.add(.added(HelloItem.Added.found(rocoriSix, now: rig.fakes.now)[0]), at: rig.fakes.now)
+        rig.fakes.day = HelloPill.Day(town: feed(rocoriSix))
+        let built = rig.fakes.dayReads
+        XCTAssertEqual(rig.pill.waiting?.id, "added:ROCORI:2026-10-21")
+        XCTAssertEqual(rig.fakes.dayReads, built, "the day wasn't built")
     }
 
     /// Left the app with an item on the pill: still new, for the bell's dot and the next pill.
     func testAPillGoneBeforeItWasReadStaysNew() {
         let rig = pillRig()
         rig.inbox.add(.accepted(kate), at: rig.fakes.now)
-        XCTAssertEqual(words(rig.pill.drop()), "Kate accepted your friend request")
+        XCTAssertEqual(words(dropShown(rig)), "Kate accepted your friend request")
         XCTAssertNil(rig.inbox.next, "told as it came up")
 
         XCTAssertTrue(rig.pill.wentAway(), "the view sends it away")
@@ -916,7 +1538,7 @@ final class HelloDropTests: XCTestCase {
     func testAPillThatWentBackUpStaysTold() {
         let rig = pillRig()
         rig.inbox.add(.accepted(kate), at: rig.fakes.now)
-        _ = rig.pill.drop()
+        _ = dropShown(rig)
         rig.pill.gone()
         XCTAssertFalse(rig.pill.wentAway())
         XCTAssertNil(rig.inbox.next)
@@ -1109,30 +1731,30 @@ final class HelloDropTests: XCTestCase {
     func testDropKeepsThePillsLimitsAndWhatYouMadeDoesNotWait() {
         let rig = pillRig()
         rig.inbox.add(.accepted(kate), at: rig.fakes.now)
-        XCTAssertNotNil(rig.pill.drop())
+        XCTAssertNotNil(dropShown(rig))
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(600)
         rig.inbox.add(.joined(sam), at: rig.fakes.now)
-        XCTAssertNil(rig.pill.drop(), "ten minutes on")
+        XCTAssertNil(dropShown(rig), "ten minutes on")
         XCTAssertEqual(rig.pill.waiting?.id, "joined:sam", "kept for later")
 
         rig.inbox.add(.moment(.firstFriend), at: rig.fakes.now)
-        XCTAssertEqual(rig.pill.drop(), .moment(.firstFriend), "yours, at once")
+        XCTAssertEqual(dropShown(rig), .moment(.firstFriend), "yours, at once")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3000)
-        XCTAssertEqual(words(rig.pill.drop()), "Sam joined Block Party", "an hour after the last that counted")
+        XCTAssertEqual(words(dropShown(rig)), "Sam joined Block Party", "an hour after the last that counted")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3600)
         rig.inbox.add(.accepted(sam), at: rig.fakes.now)
-        XCTAssertEqual(words(rig.pill.drop()), "Sam accepted your friend request", "the day's third")
+        XCTAssertEqual(words(dropShown(rig)), "Sam accepted your friend request", "the day's third")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3600)
         rig.inbox.add(.joined(kate), at: rig.fakes.now)
-        XCTAssertNil(rig.pill.drop(), "3 a day")
+        XCTAssertNil(dropShown(rig), "3 a day")
         XCTAssertEqual(rig.pill.waiting?.id, "joined:kate", "kept for tomorrow")
     }
 }
