@@ -188,7 +188,9 @@ def image(url, dest, owner_allows=False):
 
 # --- The two steps --------------------------------------------------------------------------------------------------
 
-def prepare(folder, db, today, days=1, site=from_site, social=None, scenes=from_scenes, grab=image):
+def prepare(folder, db, today, days=1, site=from_site, social=None, scenes=from_scenes, grab=image, stop=None):
+    """Lays out the photos found for each team and sport for the two helpers. Stops looking at the part's `stop` (the
+    sites' 30 s apart add up): the rest wait for another morning, their live photos still up."""
     for name in READINGS:  # an earlier prepare's answers: its keys were other photos
         (folder.parent / name).unlink(missing_ok=True)
     if folder.exists():
@@ -202,7 +204,7 @@ def prepare(folder, db, today, days=1, site=from_site, social=None, scenes=from_
                            f"&cancelled_at=is.null&sport=not.is.null&event_date=gte.{today + timedelta(days=1)}"
                            f"&event_date=lte.{today + timedelta(days=days)}&order=event_date")
     todo = wants(games, local, names)
-    todo, later = todo[:MAX_WANTS], len(todo) - MAX_WANTS
+    todo, later = todo[:MAX_WANTS], max(len(todo) - MAX_WANTS, 0)
     live = db.rest("GET", "place_photos?select=id,entry_id,subjects,source_url,url,status,added_at&kind=eq.action")
     if social is None:
         try:
@@ -212,7 +214,10 @@ def prepare(folder, db, today, days=1, site=from_site, social=None, scenes=from_
             posts = []
         social = lambda w: from_social(w, posts)
     found, missed = [], []
-    for w in todo:
+    for n, w in enumerate(todo):
+        if run.late(stop):
+            later += len(todo) - n
+            break
         mine = [r for r in live if r["entry_id"] == f"team-{w['team']}" and r["subjects"] == w["subjects"]]
         refused = {r["source_url"] for r in mine if r["status"] == "retired"} | {r["url"] for r in mine if r["status"] == "retired"}
         now = next((r for r in mine if r["status"] == "live"), None)
@@ -420,7 +425,7 @@ def main():
     from read_events import LOCAL
     r = Run(find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
     if a.step == "prepare":
-        prepare(r.folder / "game-photos", r.db, r.today, a.days)
+        prepare(r.folder / "game-photos", r.db, r.today, a.days, stop=r.stop)
     elif a.step == "keep":
         print("\n".join(keep(r, a.dry_run)))
     else:
