@@ -36,7 +36,7 @@ QUIET_SEEN = 20  # seen by this many people with no tap: the helpers may lower i
 SIGNALS = ("going", "hearts", "comments", "places", "tapped", "quiet")
 READINGS = ("importance-move.jsonl", "importance-move-2.jsonl")
 FOLDER = "importance-moves"
-ASK = 100  # ids to a signals call
+ASK = 25  # ids to a signals call: 100 took up to 10.5 s a call at 50,000 people, past the 8 s limit (BP app feed-learns 21)
 
 
 def signals_of(row):
