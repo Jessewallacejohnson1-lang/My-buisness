@@ -27,8 +27,18 @@ enum BigArt {
     static let glide: Animation = Motion.outQuint(0.42)
 }
 
-/// What lies behind every onboarding screen after the Welcome: Luma's pale grey, Log in and Create
-/// account included, so white cards stand off it (mock v8 `--canvas`). A step in the Big art look
+/// Hinge's grey fade, behind Phone and its code (onboarding 44, 45) and Log in, Create account and Forgot password
+/// (onboarding 39; Jesse, 2026-11-25: "the same background").
+struct OnboardingHingeFade: View {
+    var body: some View {
+        LinearGradient(stops: Hue.hingeFade.map { .init(color: $0.color, location: $0.y / 874) },
+                       startPoint: .top, endPoint: .bottom)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What lies behind every onboarding screen after the Welcome: Luma's pale grey, so white cards stand off it
+/// (mock v8 `--canvas`), or Hinge's fade on the account screens. A step in the Big art look
 /// passes its colour: solid for the top 150 pt, then fading into the near-white canvas by 440 pt.
 struct OnboardingBackdrop: View {
     var tint: Color? = nil
@@ -38,6 +48,8 @@ struct OnboardingBackdrop: View {
     var night = false
     /// Clubhouse's Name and Photo steps (onboarding 55): the colour all the way down, no fade.
     var flat = false
+    /// Log in, Create account and Forgot password, over the rest as they come and go.
+    var account = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -55,6 +67,7 @@ struct OnboardingBackdrop: View {
             // Mock v5: the top colour to 32% down, then into the bottom one.
             sky(Hue.deepTop, Hue.deepBottom).opacity(deep ? 1 : 0)
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
+            OnboardingHingeFade().opacity(account ? 1 : 0)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -70,10 +83,11 @@ struct OnboardingBackdrop: View {
 /// Where a scrolling step meets the top row: the colour behind it fading out over 16 pt.
 struct OnboardingScrollEdge: View {
     var color = Hue.onboardingCanvas
+    var top = FollowGridMetric.scrollTop
     var body: some View {
         LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom)
             .frame(height: 16)
-            .padding(.top, FollowGridMetric.scrollTop)
+            .padding(.top, top)
             .allowsHitTesting(false)
     }
 }
@@ -135,7 +149,8 @@ struct OnboardingProgressBar: View {
 /// What sits over a question in Luma's look: a 52 pt grey circle holding a small grey SF Symbol where
 /// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line.
 struct OnboardingHeading: View {
-    let symbol: String
+    /// nil on Log in, whose Google pill takes the circle's room (onboarding 39).
+    let symbol: String?
     let question: String
     @AccessibilityFocusState.Binding var focused: Bool
 
@@ -143,12 +158,14 @@ struct OnboardingHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: symbol)
-                .font(.glyph(24, weight: .regular))
-                .foregroundStyle(Hue.onboardingIcon)
-                .frame(width: Self.disc, height: Self.disc)
-                .background(Hue.onboardingField, in: Circle())
-                .accessibilityHidden(true)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.glyph(24, weight: .regular))
+                    .foregroundStyle(Hue.onboardingIcon)
+                    .frame(width: Self.disc, height: Self.disc)
+                    .background(Hue.onboardingField, in: Circle())
+                    .accessibilityHidden(true)
+            }
             OnboardingQuestion(question)
                 .accessibilityFocused($focused)
         }
@@ -230,11 +247,12 @@ private struct BigArtPop {
 /// The grey line under a question (mock v8 `.sub`): 15 pt, 6 pt under it.
 struct OnboardingSubline: View {
     let words: String
-    init(_ words: String) { self.words = words }
+    let color: Color
+    init(_ words: String, color: Color = Hue.inkSecondary) { self.words = words; self.color = color }
     var body: some View {
         Text(words)
             .font(.apple(15))
-            .foregroundStyle(Hue.inkSecondary)
+            .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
     }
@@ -272,6 +290,8 @@ struct OnboardingNextBar: View {
     var deep = false
     /// Its not-allowed fill is solid on Follow 3's night, where places scroll under it (onboarding 50).
     var night = false
+    /// Phone's not-allowed look on the account screens' fade, the black pill at 28% (onboarding 39): the grey one is lost there.
+    var account = false
     /// Clubhouse's "Next →" on the Name and Photo steps (onboarding 55): 20 pt words and an arrow, on the
     /// `narrow` pill. VoiceOver hears the title alone.
     var arrow = false
@@ -317,16 +337,8 @@ struct OnboardingNextBar: View {
                 }
             }
         }
-        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, height: arrow ? Self.narrowHeight : Self.height))
-        .keyframeAnimator(initialValue: CGFloat(0), trigger: shakes) { bar, x in
-            bar.offset(x: x)
-        } keyframes: { _ in
-            LinearKeyframe(-6, duration: 0.06)
-            LinearKeyframe(5, duration: 0.06)
-            LinearKeyframe(-3, duration: 0.06)
-            LinearKeyframe(1, duration: 0.06)
-            LinearKeyframe(0, duration: 0.06)
-        }
+        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, height: arrow ? Self.narrowHeight : Self.height))
+        .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
         .accessibilityLabel(title)   // the spinner too
@@ -334,10 +346,76 @@ struct OnboardingNextBar: View {
     }
 }
 
+extension View {
+    /// A pill's "no": 6 pt each way, settling over 0.3 s, each time `count` goes up.
+    fileprivate func noShake(_ count: Int) -> some View {
+        keyframeAnimator(initialValue: CGFloat(0), trigger: count) { pill, x in
+            pill.offset(x: x)
+        } keyframes: { _ in
+            LinearKeyframe(-6, duration: 0.06)
+            LinearKeyframe(5, duration: 0.06)
+            LinearKeyframe(-3, duration: 0.06)
+            LinearKeyframe(1, duration: 0.06)
+            LinearKeyframe(0, duration: 0.06)
+        }
+    }
+}
+
+/// A white 48 pt pill, the Welcome's and Log in's Google one: sinks to 97% and greys a touch under the finger.
+struct OnboardingWhitePill: View {
+    let title: String
+    /// An SF Symbol; nil for Google's four-colour G (onboarding 39).
+    var symbol: String? = nil
+    /// A spinner in the icon's place, taps ignored.
+    var busy = false
+    /// Bumped on a no: it shakes as the Next pill does.
+    var refused = 0
+    let action: () -> Void
+
+    var body: some View {
+        Button { if !busy { action() } } label: {
+            HStack(spacing: 10) {
+                icon.frame(width: 19, height: 19)
+                Text(title).font(.apple(17, weight: .semibold))
+            }
+            .foregroundStyle(Hue.onBrandDisc)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(WhitePillPress())
+        .noShake(refused)
+        .onChange(of: refused) { Haptics.error() }
+        .accessibilityLabel(title)   // the spinner too
+    }
+
+    @ViewBuilder private var icon: some View {
+        if busy {
+            ProgressView().tint(Hue.onBrandDisc)
+        } else if let symbol {
+            Image(systemName: symbol).font(.glyph(19, weight: .medium))
+        } else {
+            // 22 pt, 1.5 past the icon's spot on each side, so the words keep their place.
+            Image(.googleG).resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The squish, on a white pill that greys under the finger.
+private struct WhitePillPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .animation(.easeOut(duration: Press.inSeconds)) {
+                $0.background(configuration.isPressed ? Hue.welcomePillDown : Hue.welcomePill, in: Capsule())
+            }
+            .press(.squish, down: configuration.isPressed)
+    }
+}
+
 private struct NextBarStyle: ButtonStyle {
     let allowed: Bool
     let deep: Bool
     let night: Bool
+    let account: Bool
     let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
@@ -352,6 +430,7 @@ private struct NextBarStyle: ButtonStyle {
                     .animation(.easeOut(duration: Press.inSeconds), value: down)
             }
             .contentShape(Capsule())
+            .opacity(account && !allowed ? 0.28 : 1)
             .press(.squish, down: down)
             .animation(.easeOut(duration: 0.2), value: allowed)
             .onChange(of: down) { _, pressed in if pressed { Haptics.light() } }
@@ -360,12 +439,12 @@ private struct NextBarStyle: ButtonStyle {
 
     private var words: Color {
         if deep { return allowed ? Hue.deepPillWords : Hue.deepOffWords }
-        return allowed ? Hue.surface : Hue.nextOffWords
+        return allowed || account ? Hue.surface : Hue.nextOffWords
     }
 
     private func fill(down: Bool) -> Color {
         if deep { return allowed ? (down ? Hue.deepPressed : Color.white) : night ? Hue.nightOff : Hue.deepOff }
-        return allowed ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
+        return allowed || account ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
     }
 }
 

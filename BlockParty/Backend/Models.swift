@@ -182,6 +182,12 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// The businesses it was made with besides its host, in order (`club_events.collab_entry_ids`, BP app town-feed 58):
     /// an Instagram collab post's other authors. Empty for one host, and on a card read before it said so.
     var collabs: [EventCollab] = []
+    /// Whose page the host's mark opens (the card's `host`, BP app codebase-health-3 10): the row `event_host` names first,
+    /// so a tap opens it with no read. nil for a Group's Event (its card opens the Group) and one with no host.
+    var host: FollowRow? = nil
+    /// Whether the card said who its host is, `host` nil included. False on a card read before it carried one (a kept
+    /// feed, an older server): then a tap and the Event page still read `event_host`.
+    var hostKnown = false
     /// The organizer's own words (`club_events.description`), the Event page's About: nil for
     /// an event without them (a game), and on rows read before the feeds sent them.
     var description: String? = nil
@@ -547,7 +553,7 @@ nonisolated struct FeedFriend: Hashable, Sendable {
 /// (`public.places`, BP app docs/plans/follows ticket 02), a local team, or one of its activities
 /// (`team_activities`, BP app school-activities 02), or the City's or the Town's own page and one of
 /// the City's boards (`town_pages`, `city_boards`, follows 04).
-enum FollowTargetType: String, Codable { case club, profile, place, team, activity, page, board }
+nonisolated enum FollowTargetType: String, Codable, Sendable { case club, profile, place, team, activity, page, board }
 
 struct FollowTarget: Hashable, Codable {
     let type: FollowTargetType
@@ -789,7 +795,7 @@ nonisolated struct EventCollab: Decodable, Hashable, Sendable {
 
 /// Something you follow, in Profile's Following list (`my_follows`), or an Event's host
 /// (`event_host`): its name, a Place's Google type, and its picture, a photo or a logo.
-struct FollowRow: Decodable, Identifiable, Hashable {
+nonisolated struct FollowRow: Decodable, Identifiable, Hashable, Sendable {
     let targetType: FollowTargetType
     let targetId: String
     let name: String

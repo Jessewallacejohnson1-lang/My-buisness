@@ -10,7 +10,11 @@ OnboardingFlow.swift` holds the steps, the saved place (`OnboardingStore`) and t
 `OnboardingChrome.swift` the backdrop, back chevron, progress bar and Next bar;
 `OnboardingDone.swift` the Done island. Phone and its texted code (`OnboardingPhone.swift`, BP app onboarding
 17, 44 and 45) are built behind one switch, `PhoneSignIn`, off until Jesse's Twilio account is open; on, they
-come first, under "Continue with phone", on a screen over the Welcome that a relaunch never reopens. Seven
+come first, under "Continue with phone", on a screen over the Welcome that a relaunch never reopens. Continue
+with Google (BP app onboarding 39, 2026-11-25) is the Welcome's first pill and Log in's first row (ClassPass's order:
+the title, Google, "or", the boxes; no icon circle; like the other account screens, on Phone's grey fade): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
+no SDK. A Google email that already has an account is refused, never joined (the live trigger `google_never_joins`);
+a new account's Name box is filled with Google's name. Seven
 question steps follow, and Name and Photo are Clubhouse's two steps, "What Mom calls you"
 then "Add a photo?" (`OnboardingProfile.swift`, BP app onboarding 55; Bio left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
