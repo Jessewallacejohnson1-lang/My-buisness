@@ -49,10 +49,10 @@ extension DailyEvent {
                             without shown: [DailyEvent], left: (FeedCardItem) -> Bool) -> [DailyEvent] {
         let shownIDs = Set(shown.map(\.id))
         let mine = cards.filter { card in
-            card.eventDate == day && !card.cancelled && left(card) && !shownIDs.contains(card.id)
+            card.eventDate == day && left(card) && !shownIDs.contains(card.id)
                 && (interests.isEmpty || interests.contains { DailyTopic.matches(card, $0) })
         }
-        return Array(mine.compactMap { YouCalendar.event(from: $0) }.filter { $0.ends > now }
+        return Array(mine.compactMap { YouCalendar.event(from: $0) }.filter { !$0.isOver(now) }
             .prefix(DailyRowMetric.limit))
     }
 
@@ -65,11 +65,11 @@ extension DailyEvent {
                              without shown: [DailyEvent], soonestFirst: Bool = false) -> [DailyEvent] {
         let shownIDs = Set(shown.map(\.id))
         return Array(cards.filter { card in
-            !card.friendsGoing.isEmpty && !card.cancelled && card.eventDate.map(days.contains) == true
+            !card.friendsGoing.isEmpty && card.eventDate.map(days.contains) == true
                 && !shownIDs.contains(card.id)
         }
         .compactMap { YouCalendar.event(from: $0) }
-        .filter { $0.ends > now }
+        .filter { !$0.isOver(now) }
         .sorted { soonestFirst ? $0.starts < $1.starts
                                : ($0.item.friendsGoing.count, $1.starts) > ($1.item.friendsGoing.count, $0.starts) }
         .prefix(DailyRowMetric.limit))

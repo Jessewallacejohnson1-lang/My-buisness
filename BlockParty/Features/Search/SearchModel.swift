@@ -115,10 +115,12 @@ struct SearchItem: Identifiable, Hashable {
     static let goingShown = 3
 
     /// An Event's when on its row: "Now", "In 20 min", "Today 10 AM", "Tonight 7 PM", "Tomorrow 6:30 PM",
-    /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time.
+    /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time. One that began before today and isn't a
+    /// real happening says how long it runs, "Until Sat", as the map's bubble (Jesse, 2026-12-01, codebase-health-3 09).
     static func when(_ card: FeedCardItem, now: Date) -> String? {
         guard let when = card.when else { return nil }
-        if card.isNow(at: now) || (when.isOn(now) && Town.days(from: now, to: when.start) < 0) { return "Now" }
+        if card.isNow(at: now) { return FeedWhenLine.now.text }
+        if when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
         if let soon = card.startsIn(at: now) { return soon.text }
         guard let day = day(when, now: now) else { return nil }
         guard when.timed else { return day }
@@ -1049,12 +1051,12 @@ final class SearchModel {
     /// An Event's time on Search: "Now" while it's on (a long Event's part on too, as its Town card), another day's
     /// "Fri · 7 PM", else today's "7 PM", "In 20 min" (BP app happening-now 07) or "All day".
     static func eventLine(now: Date) -> (DailyEvent) -> String {
-        { $0.item.isNow(at: now) ? "Now" : $0.dayLine(now: now) ?? $0.startTime(now: now) }
+        { $0.dayLine(now: now) ?? $0.startTime(now: now) }
     }
 
     static func events(from cards: [FeedCardItem], now: Date) -> [SearchItem] {
         let timed = cards.compactMap { card in
-            YouCalendar.event(from: card).flatMap { !card.cancelled && $0.ends > now ? $0 : nil }
+            YouCalendar.event(from: card).flatMap { $0.isOver(now) ? nil : $0 }
         }
         return ranked(timed.sorted { $0.starts < $1.starts }.map { event in
             let card = event.item, days = Town.days(from: now, to: event.starts)
