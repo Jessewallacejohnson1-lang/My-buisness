@@ -107,10 +107,12 @@ struct DailyLists {
     /// above it shows (SPEC.md); a topic keeps only its own. `picks` are the day's Event of the day
     /// picks, `cards` the Town feed's, `posts` its neighbours' posts, `news` the followed places' News,
     /// `feed` the Town feed's whole list in its order, for For you. `games`: the Event calendar's (Search's read), where
-    /// a Sports pick finds the day's games the Town feed leaves out (BP app game-card 38).
+    /// a Sports pick finds the day's games the Town feed leaves out (BP app game-card 38). `follows`: what you follow
+    /// as the hello pill read it, for Following's pictures (nil before that read).
     static func make(day: DailyWeekDay, week: [DailyWeekDay], now: Date, picks: [DailyEvent],
                      cards: [FeedCardItem], posts: [TownPost] = [], news: [TownNews] = [],
-                     feed: [TownFeedEntry] = [], games: [DailyEvent] = [], interests: [String], topic: String?,
+                     feed: [TownFeedEntry] = [], games: [DailyEvent] = [], follows: [FollowRow]? = nil,
+                     interests: [String], topic: String?,
                      isGoing: (FeedCardItem) -> Bool, isHearted: (FeedCardItem) -> Bool) -> DailyLists {
         let isToday = day == week.first
         // Another day's sections read from its midnight, so all of that day is still to come.
@@ -122,7 +124,7 @@ struct DailyLists {
         // What you follow is Following's: what that section shows, no section above takes
         // (school-activities 03).
         let following = DailyFollowing.showing(
-            DailyFollowing.today(from: cards, day: day.id, now: clock)
+            DailyFollowing.today(from: cards, day: day.id, now: clock, follows: follows)
                 .filter { row in topic.map { DailyTopic.matches(row, $0) } ?? true },
             now: clock, without: events, limit: 10)
         // The cards under the rows: today's page under Best of only; a topic, or another day in the week,
@@ -220,6 +222,7 @@ struct DailyPage: View {
                             // The day's Events, for a Sports pick's games (BP app game-card 38); one you hid or whose
                             // host you muted stays out, as on Town.
                             games: (calendar?[day.start] ?? []).filter { !townFeed.hides.isHidden($0.item) },
+                            follows: HelloInbox.shared.follows,
                             interests: interests, topic: topic,
                             isGoing: { actions.going($0).isGoing }, isHearted: { actions.heart($0).isHearted })
         }
