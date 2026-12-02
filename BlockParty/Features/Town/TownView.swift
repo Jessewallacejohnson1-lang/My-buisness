@@ -674,7 +674,8 @@ private struct ScrollRunModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollPosition($position)
-            .task { await ScrollRun.run { position.scrollTo(y: $0) } }
+            // The tab on screen only: a tab made early, off screen, would run its own (BP app tab-lag 05).
+            .visitTask { await ScrollRun.run { position.scrollTo(y: $0) } }
     }
 }
 
