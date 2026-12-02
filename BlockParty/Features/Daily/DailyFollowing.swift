@@ -78,7 +78,7 @@ struct DailyFollowing: Identifiable {
         let calendar = Town.gregorian
         let shownIDs = Set(shown.map(\.id))
         return Array(items.filter {
-            $0.event.ends > now && calendar.isDate($0.event.starts, inSameDayAs: now) && !shownIDs.contains($0.event.id)
+            !$0.event.isOver(now) && calendar.isDate($0.event.starts, inSameDayAs: now) && !shownIDs.contains($0.event.id)
         }
         .sorted { $0.when < $1.when }.prefix(limit))
     }
