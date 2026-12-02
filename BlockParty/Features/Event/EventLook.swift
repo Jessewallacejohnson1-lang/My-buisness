@@ -683,7 +683,8 @@ struct EventPill: View {
             .frame(height: EventLook.pill)
             .background(lit ? Hue.ink : .clear, in: Capsule())
             .overlay { Capsule().strokeBorder(Hue.control.opacity(lit ? 0 : 1), lineWidth: 1) }
-            .animation(Motion.smooth, value: lit)
+            // It turns at once, as Instagram's Follow does: a fade passed through a grey that read as switched off.
+            .animation(nil, value: lit)
             .contentShape(Capsule().inset(by: (EventLook.pill - MeetupPillStyle.minTarget) / 2))
         }
         .buttonStyle(.press(.squish))
@@ -691,20 +692,21 @@ struct EventPill: View {
     }
 }
 
-/// Spotify's date tile over the host's picture (inside-cards 37), measured: black at 72%, so the picture shows through,
-/// the month over the day in white.
+/// Spotify's date tile over the host's picture (inside-cards 37), measured: black at 72% over a blur, so the picture shows
+/// through, the month over the day in white. A mark, not text, so it does not scale (as `HostMarkDisc`).
 struct EventDateTile: View {
     let month: String
     let day: String
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(month).font(.sansBold(EventLook.tileMonth))
-            Text(day).font(.sansBold(EventLook.tileDay))
+            Text(month).font(.glyph(EventLook.tileMonth, weight: .bold))
+            Text(day).font(.glyph(EventLook.tileDay, weight: .bold))
         }
         .foregroundStyle(.white)
         .frame(width: EventLook.tile, height: EventLook.tile)
         .background(.black.opacity(EventLook.tileDark), in: RoundedRectangle(cornerRadius: EventLook.tileCorner, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: EventLook.tileCorner, style: .continuous))
     }
 }
 

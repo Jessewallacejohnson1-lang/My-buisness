@@ -370,8 +370,9 @@ struct EventPage: View {
         }
         .animation(Motion.smooth, value: actions.canAct)
         // Light words on a game's dark and an Event's, its rows, buttons and bar with them, as a school's
-        // page (TeamPage); the white page keeps ink.
-        .environment(\.colorScheme, game != nil || !sun ? .dark : colorScheme)
+        // page (TeamPage); the white page is light whatever the phone's setting, as the yellow was (the app is light
+        // mode only today, DESIGN.md), so its ink words never land on a dark ground.
+        .environment(\.colorScheme, game != nil || !sun ? .dark : .light)
         // Hidden, never `navigationBarBackButtonHidden`. Hidden here, UIKit also turns
         // the swipe back off; `SwipeBack` (RootView) turns it back on.
         .toolbar(.hidden, for: .navigationBar)
@@ -398,13 +399,17 @@ struct EventPage: View {
     }
 
     /// No picture and no logo: a white page with Spotify's top (Jesse, 2026-12-01, BP app inside-cards 37).
-    private var sun: Bool { game == nil && !hasHero }
+    private var sun: Bool { game == nil && Self.noPicture(item, failed: failedPhotos) }
+
+    /// No photo to show, no logo and nothing to swipe through: what `sun` and `opensOnMap` both read.
+    static func noPicture(_ item: FeedCardItem, failed: Set<URL> = []) -> Bool {
+        item.pagePhotos(failed: failed).isEmpty && logo(item) == nil && heroPages(item, failed: failed).isEmpty
+    }
 
     /// An Event with no picture and no logo opens on its small map, when it has a spot (Jesse, 2026-12-01: "have them map
     /// open"). Read once, as the page opens, so a Map closed by hand stays closed.
     static func opensOnMap(_ item: FeedCardItem) -> Bool {
-        guard item.game == nil, item.pagePhotos().isEmpty, logo(item) == nil, item.pieces.isEmpty,
-              case .ourMap? = EventMapRoute.route(item) else { return false }
+        guard item.game == nil, noPicture(item), case .ourMap? = EventMapRoute.route(item) else { return false }
         return true
     }
 
@@ -480,8 +485,6 @@ struct EventPage: View {
     private static func logo(_ item: FeedCardItem) -> SearchLogo? {
         item.image.logo ?? item.place?.logo ?? item.hostPicture.map(FeedCardImageSource.init)?.logo
     }
-
-    private var hasHero: Bool { !photos.isEmpty || heroLogo != nil || !heroPages.isEmpty }
 
     /// The picture, when it shows as a flyer: a flyer (BP app event-photos 16), or a photo too small to fill
     /// the top without a blur, whole as a flyer is (Jesse, 2026-11-17, BP app event-photo-sharp), unless the
@@ -601,8 +604,13 @@ struct EventPage: View {
     /// The pictures the hero swipes through: the Event's own photo while it is on show, an exhibit's other pieces, then
     /// its flyer, skipping any that failed. None when there is only one, so the page shows it alone.
     private var heroPages: [HeroPage] {
-        guard !item.whole, item.image.url != nil, photos.first?.url == item.image.url || !item.pieces.isEmpty else { return [] }
-        return Self.heroPages(own: item.image, pieces: item.pieces, flyer: item.flyer, failed: failedPhotos)
+        Self.heroPages(item, failed: failedPhotos)
+    }
+
+    static func heroPages(_ item: FeedCardItem, failed: Set<URL>) -> [HeroPage] {
+        guard !item.whole, item.image.url != nil,
+              item.pagePhotos(failed: failed).first?.url == item.image.url || !item.pieces.isEmpty else { return [] }
+        return heroPages(own: item.image, pieces: item.pieces, flyer: item.flyer, failed: failed)
     }
 
     /// The flyer the hero ends on, when it has one.
