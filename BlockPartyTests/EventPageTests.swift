@@ -522,12 +522,38 @@ final class EventPageTests: XCTestCase {
         withLogo.placePicture = PlacePicture(url: Self.url("sals"), kind: .logo, hue: 7)
         var logo = FeedCardItem(withLogo)
         logo.spot = item.spot
-        XCTAssertFalse(EventPage.opensOnMap(logo), "a logo's page keeps Map closed")
+        XCTAssertTrue(EventPage.opensOnMap(logo), "a logo is the no-photo page's too, in its circle")
 
         item.spot = .noPlace
         XCTAssertFalse(EventPage.opensOnMap(item), "online: no map")
         item.spot = nil
         XCTAssertFalse(EventPage.opensOnMap(item), "no spot: Map opens Apple Maps, so nothing opens here")
+    }
+
+    /// The no-photo page's circle (inside-cards 37): the host's logo, else their photo, else none (just the date tile).
+    func testTheNoPhotoPageShowsTheHostsLogoElseTheirPhotoElseNoCircle() {
+        var withLogo = event(imageUrl: nil)
+        withLogo.placePicture = PlacePicture(url: Self.url("sals"), kind: .logo, hue: 7)
+        guard case .logo? = EventPage.face(FeedCardItem(withLogo)) else { return XCTFail("a logo goes in the circle") }
+
+        var person = FeedCardItem(event(imageUrl: nil))
+        person.hostAvatar = Self.url("ana")
+        guard case .photo(let url)? = EventPage.face(person) else { return XCTFail("a host's photo goes in the circle") }
+        XCTAssertEqual(url, Self.url("ana"))
+
+        XCTAssertNil(EventPage.face(FeedCardItem(event(imageUrl: nil))), "a host with no picture: no circle")
+    }
+
+    /// The no-photo page's colour (inside-cards 37): a logo's at Spotify's lightness and softness, else the host's own of
+    /// Spotify's two, the same every time.
+    func testTheNoPhotoPageTakesItsLogosColourAtSpotifysToneElseTheHostsOwn() {
+        XCTAssertEqual(EventLook.spotifyTone(0xE77C3B), 0xBC805C, "Joetown's orange, as the mock")
+        XCTAssertEqual(EventLook.spotifyTone(EventLook.grey), 0x8C8C8C, "a grey stays grey")
+        let host = EventLook.fade(for: "Lake Wobegon Trailhead")
+        XCTAssertTrue(EventLook.fades.contains(host))
+        XCTAssertEqual(EventLook.fade(for: "Lake Wobegon Trailhead"), host, "the same host, the same colour")
+        XCTAssertEqual(Set(["City Hall", "Lake Wobegon Trailhead", "Joetown", "Bad Habit", "Krewe"].map(EventLook.fade(for:))),
+                       Set(EventLook.fades), "hosts get both colours")
     }
 
     /// The date on the no-picture page's tile (inside-cards 37), Spotify's "Dec" over "14".
