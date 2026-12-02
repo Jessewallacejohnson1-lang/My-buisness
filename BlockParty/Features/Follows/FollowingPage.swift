@@ -265,7 +265,7 @@ struct HostOpener {
     let opens: (FollowRow) -> Bool
     /// Pushes its page, or flies a Place's business page out of `picture` (its frame on screen).
     let open: (_ host: FollowRow, _ picture: CGRect) -> Void
-    /// A Group from Search's read, by id.
+    /// A Group from Search's read, by id, or by its name as the Town feed names it (added-pill 04).
     let group: (String) -> TownGroup?
     /// Pushes onto the shell's stack: a Group, a game's school, or the Event's own page, where a
     /// card's host goes when it has no page of its own.
@@ -282,6 +282,30 @@ extension HostOpener {
     /// push shows nothing; its hosts' pages are there, so none opens from here.
     static func inSheet(push: @escaping (any Hashable) -> Void) -> HostOpener {
         HostOpener(opens: { _ in false }, open: { _, _ in }, group: { _ in nil }, push: push)
+    }
+
+    /// The page of what you follow, by the name the Town feed gives it (BP app added-pill 04; Jesse, 2026-12-01: "open
+    /// ROCORI's page"): your own follow of that name, opening as its Following row does; else `page`, the one kept on
+    /// the bell's item when its Events were found, or with none kept the one `cards` show (`HelloItem.Added.page`):
+    /// your side's school in a game (a starred activity, which the Following list doesn't hold), or the Group putting
+    /// one on. Never another school's or Place's page: an away game read from the other school's calendar has that
+    /// school as its host. nil: none known. The bell's "added" row asks here (`bellRow`); the pill's tap on a final
+    /// gone from the Town feed opens the final's own school page instead (added-pill 03). The answer takes the
+    /// picture's frame, where a Place's page flies from.
+    func followed(_ name: String, in cards: [FeedCardItem], page: HelloItem.Added.Page? = nil,
+                  follows: [FollowRow]?) -> ((CGRect) -> Void)? {
+        if let row = follows?.first(where: { $0.name == name }), opens(row) { return { open(row, $0) } }
+        switch page ?? HelloItem.Added.page(of: name, in: cards) {
+        case .school(let id, let school, let logo)?:
+            let team = Game.Team(followed: FollowRow(targetType: .team, targetId: id, name: school, kind: nil,
+                                                     picture: logo?.absoluteString, pictureKind: nil))
+            return { _ in push(team) }
+        case .group(let id)?:
+            guard let club = group(id) else { return nil }
+            return { _ in push(club) }
+        case nil:
+            return nil
+        }
     }
 }
 
