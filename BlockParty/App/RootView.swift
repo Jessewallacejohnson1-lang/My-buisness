@@ -465,7 +465,7 @@ struct MainTabsView: View {
         // Onboarding's answers landed after the tabs opened: the feed reads again, sorted to them.
         .onChange(of: profile.lateLandings) { Task { await townFeed.reload() } }
         .task { await session.launched() }
-        .task(id: launch.finished) { await buildTabsEarly() }
+        .task(id: codeReady) { await buildTabsEarly() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.wentAway() }
             if phase == .active { session.cameForward(on: tab) }
@@ -702,7 +702,7 @@ struct MainTabsView: View {
                 // Start a group's sheet: a Group page's New event and When you meet there.
                 .environment(searchModel)
                 // The Town tab reads the feed; a launch straight onto Friends reads it here.
-                .task { if townFeed.entries == nil { await townFeed.refresh() } }
+                .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Places, businesses and the Town feed's Events (five-tabs 04).
         case .search:
             // A failed read with nothing kept is no Events, not a shimmer for good.
@@ -710,7 +710,7 @@ struct MainTabsView: View {
                        cards: townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards,
                        news: townFeed.news)
                 // The Town tab reads the feed; a launch straight onto Search reads it here.
-                .task { if townFeed.entries == nil { await townFeed.refresh() } }
+                .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
             // Its Map button opens the map as the Town bar's yellow disc does.
@@ -806,14 +806,15 @@ struct MainTabsView: View {
     /// or a tab slides. What a page reads
     /// waits for its visit (`visitTask`, `onScreen`). A tap that comes first makes its page as before.
     private func buildTabsEarly() async {
-        guard launch.finished else { return }
+        // Not under onboarding's Welcome island either: it is still moving.
+        guard codeReady else { return }
         #if DEBUG
         if FrameGapLog.enabled { print("FrameGapLog: launch over +\(FrameGapLog.sinceStartMs)ms, \(FrameGapLog.memoryMB) MB") }
         if LaunchFlags.has(.tabsAtTap) { return }
         #endif
-        LastTouch.watch()
         while !Task.isCancelled, !tabs.allBuilt {
             try? await Task.sleep(for: .seconds(1))
+            LastTouch.watch()  // once there is a window
             // The run loop's default mode only: UIKit holds it off while a scroll moves.
             await withCheckedContinuation { done in RunLoop.main.perform(inModes: [.default]) { done.resume() } }
             guard !Task.isCancelled, CACurrentMediaTime() - LastTouch.at >= 1, let page = tabs.nextEarly() else { continue }
