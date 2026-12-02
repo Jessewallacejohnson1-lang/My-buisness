@@ -21,6 +21,8 @@ struct FramedFace<Words: View>: View {
     /// The logo it shows, its backdrop hue with it; nil, the yellow card.
     let logo: PlacePicture?
     let title: String
+    /// Whose it is: its first letter stands in for a logo still loading or that won't load.
+    let name: String
     /// The Picture press's grow, 1 at rest.
     var grow: CGFloat = 1
     @ViewBuilder let words: Words
@@ -29,7 +31,7 @@ struct FramedFace<Words: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let logo {
-                    FramedLogo(url: logo.url, grow: grow)
+                    FramedLogo(url: logo.url, name: name, grow: grow)
                         .padding(.top, FramedMetric.logoTop)
                 } else {
                     FramedTitle(title: title, grow: grow)
@@ -61,11 +63,16 @@ enum FramedMetric {
     /// The yellow's title, in from the top and the left, and clear of the host's mark on the right.
     static let titleInset: CGFloat = 18
     static let titleRight: CGFloat = 56
+    /// The first letter in place of a logo: PICKED, the white card's 56 pt mark and 22 pt letter at about 2.1 times.
+    static let letter: CGFloat = 120
+    static let letterFont: CGFloat = 48
 }
 
-/// The host's logo large, its empty border trimmed (`LogoFit`), fading in once it's read.
+/// The host's logo large, its empty border trimmed (`LogoFit`), fading in once it's read; until then, and if it can't be
+/// read, its first letter on the light fill, as the white card showed it.
 private struct FramedLogo: View {
     let url: URL
+    let name: String
     let grow: CGFloat
 
     @ObservedObject private var logos = POILogoCache.shared
@@ -79,6 +86,9 @@ private struct FramedLogo: View {
                     Image(Town.logo).resizable().interpolation(.high).scaledToFit()
                 } else if let image {
                     Image(uiImage: LogoFit.of(image, url: url).image).resizable().interpolation(.high).scaledToFit()
+                        .transition(.opacity)
+                } else {
+                    Avatar(nil, size: FramedMetric.letter, blank: .initial(name, font: FramedMetric.letterFont))
                         .transition(.opacity)
                 }
             }
@@ -153,11 +163,32 @@ extension FeedCardItem {
 
 // MARK: - The Picture press
 
+/// The dim comes in once the finger has stayed `FeedMotion.dimAfter`, and goes as soon as it lifts or moves.
+private struct PicturePressHold: ViewModifier {
+    let pressed: Bool
+    let reduceMotion: Bool
+    @State private var held = false
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(PicturePressSpotModifier(level: held ? 1 : 0))
+            .animation(FeedMotion.pictureAnimation(down: held, reduceMotion: reduceMotion), value: held)
+            .task(id: pressed) {
+                guard pressed else { held = false; return }
+                try? await Task.sleep(for: FeedMotion.dimAfter)
+                if !Task.isCancelled { held = true }
+            }
+    }
+}
+
 extension FeedMotion {
     /// The picture's size in its frame under a finger (Jesse: "grow 105").
     static let pictureGrow: CGFloat = 1.05
     /// How much darker everything else on the screen goes ("20 percent dim").
     static let pressDim: Double = 0.20
+    /// How long a finger stays still on a card before the rest of the screen dims, so a scroll that starts on a card
+    /// never flashes the whole screen and its bars (taste.md: bars never flicker). PICKED; the picture grows at once.
+    static let dimAfter: Duration = .milliseconds(100)
 
     /// 1 under Reduce Motion: the dim alone says it, a fade.
     static func pictureScale(isPressed: Bool, reduceMotion: Bool) -> CGFloat {
@@ -205,8 +236,7 @@ private struct PicturePressSpotModifier: ViewModifier, Animatable {
 extension View {
     /// A card with a picture under a finger: everything on the screen but it dims (`picturePressDim`, on the shell).
     func picturePress(_ pressed: Bool, reduceMotion: Bool) -> some View {
-        modifier(PicturePressSpotModifier(level: pressed ? 1 : 0))
-            .animation(FeedMotion.pictureAnimation(down: pressed, reduceMotion: reduceMotion), value: pressed)
+        modifier(PicturePressHold(pressed: pressed, reduceMotion: reduceMotion))
     }
 
     /// Dims everything here but the pressed card, the card's corners cut out: over the whole screen, its bars included.

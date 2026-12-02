@@ -325,7 +325,8 @@ struct FeedEventCard: View {
     /// No photo of its own: the whole square card, its host's logo on the logo's pale tint, else the yellow with the
     /// title; when and the small line at its foot as on a photo card, in ink.
     private var framedCard: some View {
-        FramedFace(logo: item.framedLogo, title: item.title, grow: pictureScale) {
+        FramedFace(logo: item.framedLogo, title: item.title, name: item.hostName.isEmpty ? item.title : item.hostName,
+                   grow: pictureScale) {
             copyRow
         }
         .feedCardLikeBurst(likeBurst, reduceMotion: motionIsReduced)

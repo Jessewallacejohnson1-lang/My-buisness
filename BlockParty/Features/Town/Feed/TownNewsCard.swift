@@ -215,7 +215,7 @@ private struct NewsPhotoFace: View {
                 .padding(-PhotoCredit.edgeInset)
                 .animation(reduceMotion ? nil : Motion.smooth, value: shown)
             if !news.place.isEmpty {
-                HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil, name: news.place)
+                HostMarkDisc(picture: news.logo, name: news.place)
                     .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
             }
         }
@@ -232,10 +232,10 @@ private struct NewsFramedFace: View {
     let heartRoom: CGFloat
     let grow: CGFloat
 
-    private var logo: PlacePicture? { news.picture?.kind == .logo ? news.picture : nil }
+    private var logo: PlacePicture? { news.logo }
 
     var body: some View {
-        FramedFace(logo: logo, title: news.headline, grow: grow) {
+        FramedFace(logo: logo, title: news.headline, name: news.place, grow: grow) {
             VStack(alignment: .leading, spacing: 4) {
                 if logo != nil {
                     Text(news.headline)
@@ -269,7 +269,7 @@ private struct NewsFramedFace: View {
 
 extension TownNews {
     /// The place's logo; a photo is its cover, which News never shows (BP app town-feed 40).
-    var logo: URL? { picture?.kind == .logo ? picture?.url : nil }
+    var logo: PlacePicture? { picture?.kind == .logo ? picture : nil }
 
     /// Its post's own photo as a Town card shows one, credited to its place (town-feed 53).
     var photoSource: FeedCardImageSource? {

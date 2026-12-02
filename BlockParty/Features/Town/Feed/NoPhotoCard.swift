@@ -16,28 +16,12 @@
 import SwiftUI
 
 struct NoPhotoCard: View {
-    /// The place's logo; without one, `photo` round, else the first letter of `name`.
+    /// The place's logo; without one, the first letter of `name`.
     let logo: URL?
-    /// A neighbour host's photo.
-    var photo: URL? = nil
     let name: String
-    /// The day and time under the title, or "News · 2d"; nil leaves the line out.
-    let when: String?
-    var whenSpoken: String? = nil
-    /// On right now: "Now" behind Apple's green dot in its place (event-card 04).
-    var now = false
-    /// A long Event's part on now: "Now · Artist talk" (happening-now 04).
-    var part: String? = nil
     let title: String
-    var titleLines = 2
     var facts: String? = nil
-    var factsLines = 1
-    /// An Event's small line, in place of `facts`.
-    var factsTries: [String] = []
-    /// Room kept on the right for a control laid over the card: the Event card's heart.
-    var trailingRoom: CGFloat = 0
-    /// Off when the Event card lays the mark over the card as its own button (the host's page),
-    /// leaving its room here.
+    /// Off when the card lays the mark over itself as its own button (the place's page), leaving its room here.
     var drawsMark = true
 
     /// The round 7 mock's measures.
@@ -46,7 +30,7 @@ struct NoPhotoCard: View {
         static let gap: CGFloat = 14
         static let vertical: CGFloat = 14
         static let horizontal: CGFloat = 16
-        /// Between the title, when and the small line (the inside-cards 25 page's 3 pt).
+        /// Between the title and the small line (the inside-cards 25 page's 3 pt).
         static let lineGap: CGFloat = 3
     }
 
@@ -55,7 +39,7 @@ struct NoPhotoCard: View {
     var body: some View {
         HStack(spacing: Metric.gap) {
             if drawsMark {
-                NoPhotoCardMark(logo: logo, photo: photo, name: name)
+                NoPhotoCardMark(logo: logo, name: name)
             } else {
                 Color.clear.frame(width: Metric.mark, height: Metric.mark)
             }
@@ -64,23 +48,13 @@ struct NoPhotoCard: View {
                     .font(.eventDisplay(19))
                     .lineSpacing(-1)
                     .foregroundStyle(Hue.ink.onLightCanvas)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : titleLines)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
-                // In the small line's grey, read after the title as on a photo card.
-                if now || !(when ?? "").isEmpty {
-                    CardTime(text: when ?? "", spoken: whenSpoken, now: now, part: part, color: Hue.inkSecondary.onLightCanvas, lines: 2)
-                        .padding(.top, Metric.lineGap)
-                }
-                if !factsTries.isEmpty {
-                    SmallLine(tries: factsTries, wraps: true)
-                        .font(.sans(13))
-                        .foregroundStyle(Hue.inkSecondary.onLightCanvas)
-                        .padding(.top, Metric.lineGap)
-                } else if let facts, !facts.isEmpty {
+                if let facts, !facts.isEmpty {
                     Text(facts)
                         .font(.sans(13))
                         .foregroundStyle(Hue.inkSecondary.onLightCanvas)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : factsLines)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, Metric.lineGap)
                 }
@@ -88,8 +62,7 @@ struct NoPhotoCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, Metric.vertical)
-        .padding(.leading, Metric.horizontal)
-        .padding(.trailing, Metric.horizontal + trailingRoom)
+        .padding(.horizontal, Metric.horizontal)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Hue.surface.onLightCanvas))
         // The white game card's hairline and soft shadow, so it stands off the paper.
         .overlay {
@@ -101,11 +74,10 @@ struct NoPhotoCard: View {
 }
 
 /// The white card's mark: the place's logo, clear, with no disc or tile of its own (Jesse: "dont put
-/// logo in its own card"), else a neighbour's photo, else the first letter on the light fill. Read as
+/// logo in its own card"), else the first letter on the light fill. Read as
 /// whose it is.
 struct NoPhotoCardMark: View {
     let logo: URL?
-    var photo: URL? = nil
     let name: String
 
     var body: some View {
@@ -114,7 +86,7 @@ struct NoPhotoCardMark: View {
                 LogoDisc(logo: logo, initial: initial, logoSide: NoPhotoCard.Metric.mark, letter: .sansSemibold(22),
                          fits: true, disc: false, blank: Hue.fill)
             } else {
-                Avatar(photo, size: NoPhotoCard.Metric.mark, blank: .initial(name, font: 22))
+                Avatar(nil, size: NoPhotoCard.Metric.mark, blank: .initial(name, font: 22))
             }
         }
         .frame(width: NoPhotoCard.Metric.mark, height: NoPhotoCard.Metric.mark)
