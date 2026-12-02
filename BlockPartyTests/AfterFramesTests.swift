@@ -50,6 +50,8 @@ final class TabSelectionTests: XCTestCase {
 
         let onSearch = TabSelection(.search)
         onSearch.visited = [.blockParty]
+        XCTAssertEqual(onSearch.nextEarly(), .town, "a launch onto another tab makes Town first")
+        onSearch.visited.insert(.town)
         XCTAssertEqual(onSearch.nextEarly(), .friends)
         XCTAssertFalse(onSearch.allBuilt)
     }
