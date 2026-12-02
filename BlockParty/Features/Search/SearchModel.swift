@@ -336,6 +336,9 @@ final class SearchModel {
     private(set) var calendarFailed = false
     /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
     private(set) var calendarDays: [Date: [DailyEvent]]?
+    /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
+    /// five-tabs 15), made once per read.
+    private(set) var calendarPhotos: [Date: [DailyEvent]]?
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
     /// Events its page shows. Read once per place per app open; a failed read shows no row.
     private(set) var placeEventIDs: [String: Set<String>] = [:]
@@ -517,6 +520,7 @@ final class SearchModel {
         let ordered = EventCalendar.ordered(events)
         calendar = ordered
         calendarDays = YouCalendar.byDay(ordered)
+        calendarPhotos = calendarDays.map { EventCalendar.photoFirst($0, today: EventCalendar.calendar.startOfDay(for: now)) }
         findCalendar(now: now)
     }
 

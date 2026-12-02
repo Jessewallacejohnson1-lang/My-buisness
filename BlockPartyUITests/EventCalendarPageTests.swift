@@ -1,0 +1,29 @@
+//
+//  EventCalendarPageTests.swift
+//  Block Party — the Event calendar opened from the Block Party tab's week answers a touch (BP app five-tabs 14): the
+//  grey fade behind its back arrow, 640 pt tall and clipped to the bar, took every touch under it, so Next month,
+//  the days and the scroll did nothing. A UI test because the fault was where touches land on screen.
+//
+
+import XCTest
+
+final class EventCalendarPageTests: XCTestCase {
+
+    func testNextMonthTurnsTheMonthOnTheBlockPartyTabsCalendar() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-tests", "-skip-onboarding", "-open-tab", "blockparty"]
+        app.launch()
+        let button = app.buttons["calendar"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "the week's calendar button isn't on the Block Party tab")
+        button.tap()
+        let next = app.buttons["Next month"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "the Event calendar didn't open")
+        let previous = app.buttons["Previous month"]
+        XCTAssertFalse(previous.isEnabled, "the calendar opens on this month, where Previous month is off")
+        next.tap()
+        // Previous month is there on every month, off on the first: it comes on once the month has turned.
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: previous)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 5), .completed, "Next month didn't turn the month")
+    }
+}

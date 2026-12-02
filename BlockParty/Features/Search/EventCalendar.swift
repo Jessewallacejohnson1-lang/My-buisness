@@ -148,6 +148,21 @@ enum EventCalendar {
         return Array(pages[...min(at + reach, pages.count - 1)])
     }
 
+    /// Each day's Events with the one whose photo its circle shows first: the week's rule (`DailyWeek.photoFirst`),
+    /// a month at a time, so a photo repeats only on a day of that month with no other (Jesse, five-tabs 15: "i dont
+    /// want reapeting photos on calender unless its our only option"). A month walks from today, then its earlier
+    /// days, so the Block Party tab's week and the calendar show the same photo on the same day.
+    static func photoFirst(_ byDay: [Date: [DailyEvent]], today: Date) -> [Date: [DailyEvent]] {
+        var months: [Date: [Date]] = [:]
+        for day in byDay.keys { months[month(of: day), default: []].append(day) }
+        var picked: [Date: [DailyEvent]] = [:]
+        for days in months.values {
+            let walk = days.filter { $0 >= today }.sorted() + days.filter { $0 < today }.sorted()
+            picked.merge(DailyWeek.photoFirst(walk, in: byDay)) { kept, _ in kept }
+        }
+        return picked
+    }
+
     /// "Friday, November 13, 3 Events"; "Today, …" for today. No count before the read is in (nil).
     static func spoken(_ date: Date, events: Int?, today: Bool) -> String {
         let name = (today ? "Today, " : "") + Town.format(date, "EEEEMMMMd")
@@ -233,7 +248,9 @@ struct EventCalendarView: View {
                     // for their photos: a year of them at once kept the month on screen waiting behind the rest.
                     if EventCalendar.drawn(page, shown: month, furthest: furthest, reach: reach.months, in: months) {
                         let near = EventCalendar.near(page, month, in: months, reach: reach.months)
-                        grid(page, byDay: near ? byDay : [:], today: today, day: day, loaded: events != nil)
+                        // Each circle's photo without repeats (five-tabs 15); the day card keeps the read's order.
+                        grid(page, byDay: near ? model.calendarPhotos ?? byDay : [:], today: today, day: day,
+                             loaded: events != nil)
                             .padding(.horizontal, CalendarMetric.gridInset)
                     } else {
                         Color.clear.frame(height: EventCalendar.gridHeight(page))
