@@ -520,6 +520,13 @@ final class SearchModel {
     @ObservationIgnored private var lastShown: (cards: [FeedCardItem], at: Date)?
 
     /// The Event calendar's year of public Events in its order (`loadCalendar`).
+    /// Another account, or none: the calendar's cards let the last one's friends Going go at once, before this
+    /// account's read lands or when it fails (BP app game-card 42: Friends are going reads them).
+    func accountChanged() {
+        guard let calendar else { return }
+        show(calendar: calendar.map { var event = $0; event.item.friendsGoing = []; return event })
+    }
+
     func show(calendar events: [DailyEvent], now: Date = .now) {
         let ordered = EventCalendar.ordered(events)
         calendar = ordered

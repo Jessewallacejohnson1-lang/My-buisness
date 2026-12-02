@@ -10,8 +10,9 @@
 //  contacts, which the test allows, from a fresh answer each run (23).
 //
 //  `-onboarding` shows the flow as a first launch would; the `-onboarding.*` pairs set its
-//  saved place and name, and `-bp.interests` its picks, through the launch arguments' defaults domain, so every run starts
-//  on the Welcome with no name even though the test runner keeps the app's data between runs.
+//  saved place and name, and `-bp.interests` and `-onboarding.schoolsOpened` its picks, through the
+//  launch arguments' defaults domain, so every run starts on the Welcome with no name and no picks
+//  even though the test runner keeps the app's data between runs.
 //
 //  Run on the "BlockParty Tests" simulator, never the screenshot one (`sim-guard.sh`).
 //
@@ -67,12 +68,15 @@ final class OnboardingNextBarTests: XCTestCase {
         // A refusal kept from an earlier run would end the flow on Find your friends.
         app.resetAuthorizationStatus(for: .contacts)
         // Follow 3's picks and Interests' stay saved between runs too: `<5b5d>` is "[]", so it starts on
-        // none, and `()` empties the interests a run before left under their own key. Starts on Profile:
+        // none, and `()` empties the interests a run before left under their own key. The Schools circle
+        // keeps its pick under a key of its own, and this test picks it first: without `NO` every later run
+        // opened Interests on "Pick 2 more" (BP app deep-modules 26). Starts on Profile:
         // Create account before it would make a live account (onboarding 27).
         app.launchArguments = ["-ui-tests", "-onboarding",
                                "-onboarding.step", "profile", "-onboarding.finished", "NO",
                                "-onboarding.name", "", "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24",
-                               "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>"]
+                               "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>",
+                               "-onboarding.schoolsOpened", "NO"]
         app.launch()
 
         let next = app.buttons["onboarding-next"]
