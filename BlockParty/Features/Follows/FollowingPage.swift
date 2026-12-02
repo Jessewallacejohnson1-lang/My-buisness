@@ -360,6 +360,8 @@ struct EventHostRow: View {
     /// `event_host` gives them. nil for a card from before it said who its host is.
     static func carried(_ item: FeedCardItem) -> [FollowRow]? {
         guard item.hostKnown else { return nil }
+        // A Group's Event names no host here, as `event_host` never did: its page is the Group's.
+        guard item.groupID == nil else { return [] }
         var seen = Set<String>()
         return ([item.host].compactMap { $0 } + item.collabs.map(\.row)).filter { seen.insert($0.id).inserted }
     }

@@ -94,7 +94,7 @@ extension UpcomingEvent: Decodable {
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
         hostKnown = c.contains(.host)
-        host = (try? c.decodeIfPresent(FollowRow.self, forKey: .host)) ?? nil
+        host = try? c.decodeIfPresent(FollowRow.self, forKey: .host)
         // A part that doesn't read is no part, never a lost Event (happening-now 04).
         part = try? c.decodeIfPresent(EventPart.self, forKey: .part)
         // Where it is (inside-cards 19): a card from before it said so has no spot, and its Map opens Apple Maps.

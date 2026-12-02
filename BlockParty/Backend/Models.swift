@@ -551,7 +551,7 @@ nonisolated struct FeedFriend: Hashable, Sendable {
 /// (`public.places`, BP app docs/plans/follows ticket 02), a local team, or one of its activities
 /// (`team_activities`, BP app school-activities 02), or the City's or the Town's own page and one of
 /// the City's boards (`town_pages`, `city_boards`, follows 04).
-enum FollowTargetType: String, Codable { case club, profile, place, team, activity, page, board }
+nonisolated enum FollowTargetType: String, Codable, Sendable { case club, profile, place, team, activity, page, board }
 
 struct FollowTarget: Hashable, Codable {
     let type: FollowTargetType
@@ -793,7 +793,7 @@ nonisolated struct EventCollab: Decodable, Hashable, Sendable {
 
 /// Something you follow, in Profile's Following list (`my_follows`), or an Event's host
 /// (`event_host`): its name, a Place's Google type, and its picture, a photo or a logo.
-struct FollowRow: Decodable, Identifiable, Hashable {
+nonisolated struct FollowRow: Decodable, Identifiable, Hashable, Sendable {
     let targetType: FollowTargetType
     let targetId: String
     let name: String

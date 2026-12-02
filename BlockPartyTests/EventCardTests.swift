@@ -97,6 +97,8 @@ final class EventCardTests: XCTestCase {
         XCTAssertEqual(EventHostRow.carried(item)?.map(\.id), ["p1", "p2"], "its host, then each business once")
         XCTAssertNil(EventHostRow.carried(FeedCardItem(before)), "a card from before: the page reads it")
         XCTAssertEqual(EventHostRow.carried(FeedCardItem(none)), [])
+        item.groupID = "g1"
+        XCTAssertEqual(EventHostRow.carried(item), [], "a Group's Event: its page is the Group's")
     }
 
     /// The Town feed's Event rows are their card; the feed's own extras (reason, hearts, leaving time) stay
