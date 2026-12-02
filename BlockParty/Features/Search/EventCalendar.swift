@@ -566,12 +566,8 @@ struct CalendarRow: View {
                 actions.toggleHeart(event.item)
             }
         } label: {
-            FeedActionGlyphView(glyph: .heart, size: CalendarMetric.heart, filled: hearted)
-                .foregroundStyle(hearted ? Hue.heart : Hue.ink)
-                // The Town card's pop, out to 1.3 and back.
-                .phaseAnimator([1, 1.3], trigger: hearted) { glyph, scale in
-                    glyph.scaleEffect(reduceMotion ? 1 : scale)
-                } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) }
+            // The Town card's pump.
+            HeartPumpGlyph(hearted: hearted, size: CalendarMetric.heart)
                 .frame(width: CalendarMetric.heartCircle, height: CalendarMetric.heartCircle)
                 .background(Circle().fill(heartFill))
                 .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)

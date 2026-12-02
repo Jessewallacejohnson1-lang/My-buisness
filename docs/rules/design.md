@@ -39,6 +39,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
   - **`heart`** #FF3040 — a liked heart and nothing else: state, not chrome. Pass it *into*
     `glyphIcon(_:filled:tint:)`, which sets `foregroundStyle` closer to the glyph; an
     outer style silently loses.
+  - **`heartBurst`** #FE002E and **`heartBurstPink`** #F62482 — the long and short lines a heart
+    sends out as it is liked (`HeartPumpGlyph`, BP app references/heart-pump), and nothing else.
   - **`brandYellowHex`** #FCE804 — the app's accent, taken from the logo's yellow field.
     **`brandDisc`** is that yellow at full strength, solid, for **the Town bar's map disc**
     (renamed from `createDisc` on 2026-09-24 when the tab bar's Create disc was removed; the

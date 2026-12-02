@@ -807,7 +807,7 @@ struct HostStack: View {
 /// A Town card's heart (event-card 06; inside-cards 24): one spot on every Town card, 12 pt in from
 /// the card's bottom right corner, and the poster's at the right of its Attend row. Over a picture,
 /// a 38 pt grey glass circle with the white heart; on white, the ink heart alone; red once yours.
-/// It pops out to 1.3 and back, and shakes once when the server turns a heart back. News has the white
+/// It pumps on a like (`HeartPumpGlyph`), and shakes once when the server turns a heart back. News has the white
 /// card's (inside-cards 22), written to the story's own table.
 struct TownCardHeart: View {
     private enum Target {
@@ -868,11 +868,7 @@ struct TownCardHeart: View {
                 toggle()
             }
         } label: {
-            FeedActionGlyphView(glyph: .heart, size: Self.glyph, filled: hearted)
-                .foregroundStyle(hearted ? Hue.heart : onWhite ? Hue.ink.onLightCanvas : .white)
-                .phaseAnimator([1, 1.3], trigger: hearted) { glyph, scale in
-                    glyph.scaleEffect(reduceMotion ? 1 : scale)
-                } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) }
+            HeartPumpGlyph(hearted: hearted, size: Self.glyph, tint: onWhite ? Hue.ink.onLightCanvas : .white)
                 .frame(width: Self.side, height: Self.side)
                 // Grey glass: the photo blurred through a dark tint, a line of light inside the top.
                 .background {

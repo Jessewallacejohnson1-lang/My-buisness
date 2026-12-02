@@ -135,12 +135,10 @@ struct MapEventCard: View {
                 }
             } label: {
                 circle {
-                    FeedActionGlyphView(glyph: .heart, size: 18, filled: hearted)
-                        .foregroundStyle(hearted ? Hue.heart : Hue.ink.onLightCanvas)
-                        // The Town card's pop, out to 1.3 and back.
-                        .phaseAnimator([1, 1.3], trigger: hearted) { glyph, scale in
-                            glyph.scaleEffect(reduceMotion ? 1 : scale)
-                        } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) }
+                    // The Town card's pump. A heart per Event: paging to one you've liked shows it still,
+                    // with no pump.
+                    HeartPumpGlyph(hearted: hearted, size: 18, tint: Hue.ink.onLightCanvas)
+                        .id(item.id)
                 }
             }
             .buttonStyle(MenuPressStyle())
@@ -167,8 +165,10 @@ struct MapEventCard: View {
     private func circle<Glyph: View>(@ViewBuilder _ glyph: () -> Glyph) -> some View {
         glyph()
             .frame(width: Self.circle, height: Self.circle)
-            .background(Color.white, in: Circle())
-            .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 1)
+            // The shadow on the circle alone, so a liked heart's lines cross the photo clean.
+            .background {
+                Circle().fill(Color.white).shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 1)
+            }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
     }

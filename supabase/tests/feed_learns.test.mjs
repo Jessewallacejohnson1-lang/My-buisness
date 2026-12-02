@@ -189,6 +189,23 @@ test("another person's taps move my Feed only through the Town's rates", async (
   assert.ok(after < before, `${after} after the Town's rates, ${before} before`);
 });
 
+// feed-learns 12: a screenshot run, a proof account or an account made on a simulator signs up marked `test`.
+test("a test install's taps never reach the Town's rates", async () => {
+  await reset();
+  const SIM = '00000000-0000-0000-0000-00000000006e';
+  await people(db, SIM);
+  await db.query(`update auth.users set raw_user_meta_data = '{"test": true}' where id = $1`, [SIM]);
+  await did('open', await past(8, ['poetry']), { who: SIM, at: `(now() - interval '2 days')` });
+  const town = async () => {
+    await db.exec('reset role; refresh materialized view private.town_key_rates');
+    return (await db.query(`select kind, key, cards from private.town_key_rates order by kind, key`)).rows;
+  };
+  assert.deepEqual(await town(), [{ kind: '', key: '', cards: 0 }], 'eight opens, none of them the Town\'s');
+  // The same opens from an account with no mark are the Town's.
+  await db.query(`update auth.users set raw_user_meta_data = '{}' where id = $1`, [SIM]);
+  assert.deepEqual((await town()).find((r) => r.key === 'poetry'), { kind: 'tag', key: 'poetry', cards: 8 });
+});
+
 test('the reason names the best key: a tag, a host, a place', async () => {
   await reset();
   await did('open', await past(4, ['poetry']));
