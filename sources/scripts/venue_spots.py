@@ -27,9 +27,7 @@ import argparse
 import json
 import re
 import sys
-import time
 import urllib.parse
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -38,11 +36,13 @@ import find_spots  # noqa: E402
 import registry  # noqa: E402
 import run  # noqa: E402
 import spots  # noqa: E402
-from db import DbError  # noqa: E402
+import where  # noqa: E402
+from where import geocode  # noqa: E402
+from batch import json_lines  # noqa: E402
+from db import DbError, every_row  # noqa: E402
 
 MAX = 8            # place lines looked up a morning: two helpers, about three searches each
 RETRY_DAYS = 14    # a line looked at and not found waits this long
-CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?"
 KINDS = ("venue", "school", "weak", "none")  # whose page the address is on: the venue's, its school's, a listing site's
 READINGS = ("venues.jsonl", "venues-2.jsonl")  # the two helpers' answers
 
@@ -80,23 +80,6 @@ def quoted(answer):
     return bool(num) and re.search(rf"\b{num}\b", q) is not None and (not words or any(w in q for w in words))
 
 
-def geocode(address, opener=urllib.request.urlopen):
-    """{"matched", "lat", "lng"} from the US Census geocoder, None when it knows no such address; a RuntimeError
-    when it didn't answer (a morning later is soon enough)."""
-    u = CENSUS + urllib.parse.urlencode({"address": address, "benchmark": "Public_AR_Current", "format": "json"})
-    for attempt in range(3):
-        try:
-            with opener(urllib.request.Request(u, headers={"User-Agent": run.UA}), timeout=30) as r:
-                m = json.load(r)["result"]["addressMatches"]
-            time.sleep(0.3)
-            return {"matched": m[0]["matchedAddress"], "lat": round(m[0]["coordinates"]["y"], 5),
-                    "lng": round(m[0]["coordinates"]["x"], 5)} if m else None
-        except Exception as e:
-            err = e
-            time.sleep(2 * (attempt + 1))
-    raise RuntimeError(f"the Census geocoder didn't answer ({' '.join(str(err).split())[:100]})")
-
-
 def judge(a, b, geo=geocode):
     """("keep", {...}), ("no", why) or ("later", why) for one venue's two answers."""
     if not a or not b:  # a helper that gave no line for it (it stopped, or the cloud refused it): tomorrow
@@ -126,7 +109,7 @@ def judge(a, b, geo=geocode):
             return "no", "the point is outside Minnesota"
         if not same_street(a["address"], b["address"]):
             other = geo(next(x for x in (a, b) if x is not main)["address"])
-            if not other or find_spots.metres((got["lat"], got["lng"]), (other["lat"], other["lng"])) > find_spots.NEAR:
+            if not other or where.metres((got["lat"], got["lng"]), (other["lat"], other["lng"])) > find_spots.NEAR:
                 return "no", f"the searches found different places: {a['address']!r} and {b['address']!r}"
     except RuntimeError as e:
         return "later", str(e)
@@ -136,23 +119,13 @@ def judge(a, b, geo=geocode):
 
 # --- Which lines ------------------------------------------------------------------------------------------------
 
-def pages(db, path):
-    """Every row of a read, PostgREST answering at most 1,000 at a time."""
-    rows = []
-    while True:
-        got = db.rest("GET", f"{path}&limit=1000&offset={len(rows)}") or []
-        rows += got
-        if len(got) < 1000:
-            return rows
-
-
 def todo(db, today, given, most=MAX):
     """(lines to look up, lines to copy, how many wait for another morning). `given(row)`: the registry or a hand file
     gives this Event a spot, so the morning's map step places it."""
-    rows = pages(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
-                     f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
+    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
+                         f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
     known = {}  # a line's spot where one of ours put it: the line, and only if every such Event agrees
-    for r in pages(db, "club_events?select=location,lat,lng&spot_looked_at=not.is.null&lat=not.is.null"):
+    for r in every_row(db, "club_events?select=location,lat,lng&spot_looked_at=not.is.null&lat=not.is.null"):
         known.setdefault(r["location"], set()).add((round(r["lat"], 5), round(r["lng"], 5)))
     lines = {}
     for r in rows:
@@ -183,9 +156,8 @@ def prepare(folder, db, today, given=None):
     if given is None:
         root = registry.find_root(Path(__file__).parent)
         entries = registry.load(root)[0]
-        hand, (venues, ats), names = spots.hand_spots(root), spots.spots_index(entries), registry.names_index(entries)
-        home = registry.home_of(entries, spots.TOWNS[spots.DEFAULT])
-        given = lambda r: spots.spot_for(r["location"], r["place_entry_id"], venues, ats, names, hand, home) is not None
+        places = where.Where(entries, spots.TOWNS[spots.DEFAULT], where.hand_spots(root))
+        given = lambda r: places.where(r["location"], None, r["place_entry_id"])["spot"] is not None
     try:
         lookups, copies, later = todo(db, today, given)
     except DbError as e:  # club_events.spot_looked_at isn't applied yet: the morning goes on without this step
@@ -211,12 +183,8 @@ def prepare(folder, db, today, given=None):
 def answers_in(text):
     """The helper's JSON lines, by venue key; a line that isn't one is skipped."""
     out = {}
-    for ln in text.splitlines():
-        try:
-            a = json.loads(ln.strip().strip(","))
-        except ValueError:
-            continue
-        if isinstance(a, dict) and isinstance(a.get("venue"), str):
+    for a in json_lines(text):
+        if isinstance(a.get("venue"), str):
             out[a["venue"]] = a
     return out
 

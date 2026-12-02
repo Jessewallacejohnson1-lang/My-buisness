@@ -115,10 +115,12 @@ struct SearchItem: Identifiable, Hashable {
     static let goingShown = 3
 
     /// An Event's when on its row: "Now", "In 20 min", "Today 10 AM", "Tonight 7 PM", "Tomorrow 6:30 PM",
-    /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time.
+    /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time. One that began before today and isn't a
+    /// real happening says how long it runs, "Until Sat", as the map's bubble (Jesse, 2026-12-01, codebase-health-3 09).
     static func when(_ card: FeedCardItem, now: Date) -> String? {
         guard let when = card.when else { return nil }
-        if card.isNow(at: now) || (when.isOn(now) && Town.days(from: now, to: when.start) < 0) { return "Now" }
+        if card.isNow(at: now) { return FeedWhenLine.now.text }
+        if when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
         if let soon = card.startsIn(at: now) { return soon.text }
         guard let day = day(when, now: now) else { return nil }
         guard when.timed else { return day }
@@ -332,6 +334,8 @@ final class SearchModel {
     /// and whether the last read failed. Kept across tab switches, as the rest is.
     private(set) var calendar: [DailyEvent]?
     private(set) var calendarFailed = false
+    /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
+    private(set) var calendarDays: [Date: [DailyEvent]]?
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
     /// Events its page shows. Read once per place per app open; a failed read shows no row.
     private(set) var placeEventIDs: [String: Set<String>] = [:]
@@ -360,8 +364,10 @@ final class SearchModel {
     let people = NeighborSearch()
 
     private let defaults: UserDefaults
-    /// Told every groups read, so a Group page knows who is in what (rsvp-and-groups 06).
+    /// Told the stars read, so an activity's star shows followed.
     private let actions: RealLifeActions?
+    /// The session's Groups read (`GroupsModel`), which shows them here (`show(_:)`) as it lands.
+    @ObservationIgnored var readGroups: () async -> Void = {}
     /// Every read goes through the session's one client (`AppSession`).
     private let api: CommunityAPI
     private var fixed = SearchModel.parks()
@@ -452,17 +458,16 @@ final class SearchModel {
             async let readCity = needPages ? try? await api.townPage(.city) : nil
             async let readPlaces = needPlaces ? try? await api.getPlaces() : nil
             async let readPhotos = needPhotos ? try? await api.getPlacePhotos() : nil
-            async let readGroups = needGroups ? try? await api.getGroups() : nil
+            async let groupsRead: Void = needGroups ? await readGroups() : ()
             async let readNames = needPlaces ? try? await api.getPlaceNames() : nil
             async let readSchools = needSchools ? try? await api.schoolsAndActivities() : nil
             async let readNext = needNext ? try? await api.activitiesNext() : nil
-            let (newPlaces, newPhotos, newGroups) = await (readPlaces, readPhotos, readGroups)
+            let (newPlaces, newPhotos, _) = await (readPlaces, readPhotos, groupsRead)
             if let newSchools = await readSchools { show(schools: newSchools.schools, activities: newSchools.activities) }
             if let newNames = await readNames { names = newNames }
             if let newPlaces { pois = newPlaces }
             if let newPhotos { savedPhotos = newPhotos }
             if newPlaces != nil || (newPhotos != nil && placesLoaded) { show(pois, photos: savedPhotos) }
-            if let newGroups { show(newGroups) }
             if needPages, case let (town?, city?) = await (readTown, readCity) { show(town: town, city: city) }
             pagesTried = true
             await readCalendar
@@ -486,10 +491,10 @@ final class SearchModel {
         Task { await LogoReveal.shared.open(after: logos) }
     }
 
+    /// The Groups' list, each time it changes (`GroupsModel.onChange`).
     func show(_ groups: [TownGroup]) {
         self.groups = Self.groups(from: groups)
         groupsLoaded = true
-        actions?.read(groups)
     }
 
     /// The Town feed's cards once it has read them (nil before): Search's Events. The Town feed
@@ -509,7 +514,9 @@ final class SearchModel {
 
     /// The Event calendar's year of public Events in its order (`loadCalendar`).
     func show(calendar events: [DailyEvent], now: Date = .now) {
-        calendar = EventCalendar.ordered(events)
+        let ordered = EventCalendar.ordered(events)
+        calendar = ordered
+        calendarDays = YouCalendar.byDay(ordered)
         findCalendar(now: now)
     }
 
@@ -585,12 +592,6 @@ final class SearchModel {
     func readStars() async {
         guard let ids = try? await api.followedActivities() else { return }
         actions?.read(following: ids.map { FollowTarget(type: .activity, id: $0) })
-    }
-
-    /// The groups again for a new account, so whether you're in is this one's. The shelf keeps
-    /// the last read meanwhile, and keeps it if this one fails.
-    func readGroupsAgain() async {
-        if let groups = try? await api.getGroups() { show(groups) }
     }
 
     // MARK: Rows
@@ -1045,12 +1046,12 @@ final class SearchModel {
     /// An Event's time on Search: "Now" while it's on (a long Event's part on too, as its Town card), another day's
     /// "Fri · 7 PM", else today's "7 PM", "In 20 min" (BP app happening-now 07) or "All day".
     static func eventLine(now: Date) -> (DailyEvent) -> String {
-        { $0.item.isNow(at: now) ? "Now" : $0.dayLine(now: now) ?? $0.startTime(now: now) }
+        { $0.dayLine(now: now) ?? $0.startTime(now: now) }
     }
 
     static func events(from cards: [FeedCardItem], now: Date) -> [SearchItem] {
         let timed = cards.compactMap { card in
-            YouCalendar.event(from: card).flatMap { !card.cancelled && $0.ends > now ? $0 : nil }
+            YouCalendar.event(from: card).flatMap { $0.isOver(now) ? nil : $0 }
         }
         return ranked(timed.sorted { $0.starts < $1.starts }.map { event in
             let card = event.item, days = Town.days(from: now, to: event.starts)

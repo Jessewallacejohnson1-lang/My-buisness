@@ -76,11 +76,6 @@ nonisolated enum Press {
                     : .spring(response: backResponse, dampingFraction: backDamping)
     }
 
-    /// Next and the interest chips push down like a key and come straight back.
-    static func push(down: Bool) -> Animation {
-        down ? .easeOut(duration: inSeconds) : .spring(response: 0.12, dampingFraction: 0.62)
-    }
-
     static let dimmed: Double = 0.45
     static let rowShade: Double = 0.05
 }

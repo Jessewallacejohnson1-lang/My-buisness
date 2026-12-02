@@ -1,11 +1,18 @@
 //
 //  POI.swift
-//  Block Party — a permanent town venue (food / business) read from Supabase `places` and
-//  rendered as a Mapbox POI marker. The map reads these ONCE from Supabase, so there
-//  is no live Google Places call per map load — categories are pre-seeded.
+//  Block Party — a permanent town venue (food / business) read from Supabase `places` for
+//  Search and onboarding's Follow. Categories are pre-seeded, so there is no live Google
+//  Places call.
 //
 
-import CoreLocation
+import Foundation
+
+/// Which of the two families a place belongs to. The raw values match the `places.family`
+/// text column, so a Supabase row decodes straight into this.
+enum PlaceFamily: String, Codable, Hashable {
+    case food
+    case business
+}
 
 /// Where a place or page stands in line in Follow 3, 1 first: its `spot`, and its `fit`, where it stands for somebody
 /// who picked an interest it fits. With only a `fit` it is in line for them alone. And the photo that fills its
@@ -70,16 +77,10 @@ struct POI: Identifiable, Decodable, Hashable {
     var category: String? = nil
     /// Its spot in line in onboarding's Follow 3 (`places.follow_spot`, BP app community-value 04); nil for many places.
     var followSpot: FollowSpot? = nil
-    /// 18 and over (`places.adults_only`): not in onboarding.
+    /// 18 and over (`places.adults_only`): in Follow 3 for adults only.
     var adultsOnly: Bool? = nil
 
-    var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
-
     var logoURL: URL? { logoUrl.flatMap(URL.init(string:)) }
-
-    /// SF Symbol glyph, derived from the raw `primaryType` (single source of truth =
-    /// PlaceCategoryMap) so no glyph column need be stored.
-    var glyph: String { PlaceCategoryMap.glyph(primaryType: primaryType, family: family) }
 
     static func == (l: POI, r: POI) -> Bool { l.id == r.id }
     func hash(into h: inout Hasher) { h.combine(id) }

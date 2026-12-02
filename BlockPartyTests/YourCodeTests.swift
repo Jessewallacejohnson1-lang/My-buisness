@@ -83,9 +83,10 @@ final class YourCodeTests: XCTestCase {
         XCTAssertTrue(RootView.tabsUp(hasAccount: true, onboardingUp: false))
     }
 
-    func testYourLinkIsTheAppLink() {
-        XCTAssertEqual(YourCode.link(for: id).absoluteString, "blockparty://neighbor/\(id)")
-        XCTAssertEqual(YourCode.link(for: id.uppercased()).absoluteString, "blockparty://neighbor/\(id)")
+    /// The website's `/n/<id>`: it opens the app for people who have it (BP app backlog 10).
+    func testYourLinkIsTheWebsitesLink() {
+        XCTAssertEqual(YourCode.link(for: id).absoluteString, "https://blockpartymn.com/n/\(id)")
+        XCTAssertEqual(YourCode.link(for: id.uppercased()).absoluteString, "https://blockpartymn.com/n/\(id)")
     }
 
     func testYourLinkNamesYou() {
@@ -94,7 +95,7 @@ final class YourCodeTests: XCTestCase {
         XCTAssertEqual(YourCode.userID(from: " blockparty://neighbor/\(id)\n"), id)
     }
 
-    /// The website's form, for when app links are on (BP app backlog 10).
+    /// Both hosts of the website's form.
     func testTheWebsitesLinkNamesThemToo() {
         XCTAssertEqual(YourCode.userID(from: "https://blockpartymn.com/n/\(id)"), id)
         XCTAssertEqual(YourCode.userID(from: "https://www.blockpartymn.com/n/\(id)"), id)

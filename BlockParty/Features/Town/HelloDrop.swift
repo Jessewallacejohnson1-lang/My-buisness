@@ -19,8 +19,9 @@ enum HelloDrop {
         case news(TownNews)
         /// A contact who just joined, or a friend who accepted: their page (hello-drop 04, 06).
         case person(Neighbor)
-        /// An Event by its id, from the Town feed's cards; Town when it has gone (hello-drop 07).
-        case eventID(String)
+        /// A final's game by its id, from the Town feed's cards; once it has gone, `page`, its school's page, else Town
+        /// (hello-drop 07, added-pill 03).
+        case eventID(String, page: Game.Team? = nil)
         /// A count's Events: a tap opens the pill down into them (hello-drop 10).
         case events([Listed])
     }
@@ -29,20 +30,39 @@ enum HelloDrop {
     struct Listed: Hashable, Identifiable {
         let item: FeedCardItem
         let picture: URL?
-        /// The picture is a logo, drawn whole on white rather than filling the square.
+        /// The picture is a logo, drawn whole on white rather than filling the square; with no picture, `letter` on
+        /// the white.
         var logo = false
+        /// On the white while its logo can't be drawn: what you follow's first letter, else its title's.
+        let letter: String
         /// "6 PM · The Middy", another day's "Sat 6 PM", an untimed one's "Sunday".
         let line: String
         var id: String { item.id }
 
         init(_ event: DailyEvent, now: Date) {
             item = event.item
-            if let photo = event.photo {
-                picture = photo
+            if let name = event.item.followed {
+                // What you follow (added-pill review): the Event's own photo, else whose picture as the "added" line
+                // picks it without the follows (a game of your team shows your side's logo), else the name's first
+                // letter on white. Never its Place's photo or another host's picture.
+                letter = String(name.prefix(1))
+                if case .eventPhoto(let own) = event.item.image {
+                    picture = own
+                } else {
+                    let found = HelloItem.Added.picture(of: name, in: [event.item], follows: nil)
+                    picture = found?.url
+                    logo = found.map { !$0.photo } ?? true
+                }
             } else {
-                let found = HelloItem.Added.picture(event.item)
-                picture = found?.url
-                logo = found.map { !$0.photo } ?? false
+                // Anything else: its photo (its Place's too), else who puts it on.
+                letter = String(event.item.title.prefix(1))
+                if let photo = event.photo {
+                    picture = photo
+                } else {
+                    let found = HelloItem.Added.picture(event.item)
+                    picture = found?.url
+                    logo = found.map { !$0.photo } ?? false
+                }
             }
             let when = Town.day(event.starts) == Town.day(now) ? event.startTime(now: now)
                 : event.timed ? "\(Town.format(event.starts, "EEE")) \(Town.clock(event.starts))"
@@ -62,10 +82,36 @@ enum HelloDrop {
         var photo = false
         var tint: UInt32? = nil
         var confetti: [UInt32]? = nil
+        /// With no picture, this letter on the white disc: what you follow added, when Block Party has no picture
+        /// of it (added-pill 01). nil: no picture at all.
+        var letter: String? = nil
+
+        /// On the white disc while its logo can't be drawn, so it's never empty (added-pill review): `letter`, else the
+        /// line's own first, which names whose picture it is ("Johnnies beat Gusties").
+        var initial: String { letter ?? String(text.prefix(1)) }
 
         /// Its picture is a person's (a contact who joined, a request accepted), so it is the squircle.
         var isPerson: Bool {
             if case .person = target { true } else { false }
+        }
+
+        /// What the pill draws of it from the network, as `HelloDropView` draws it (added-pill 05): a count's rows
+        /// (the first `count`; three sit on the closed pill), else its photo round or its logo on the white disc. A
+        /// row's photo is read at the open list's size, which serves the closed pill's smaller one too.
+        func pictures(rows count: Int = .max) -> FeedPictures {
+            var pictures = FeedPictures()
+            if case .events(let rows) = target {
+                let row = CGSize(width: HelloDropView.rowPhoto, height: HelloDropView.rowPhoto)
+                for listed in rows.prefix(count) {
+                    guard let url = listed.picture else { continue }
+                    if listed.logo { pictures.logos.append(url) } else { pictures.photos.append(.init(url: url, box: row)) }
+                }
+            } else if let logo, logo != Town.logoURL {
+                // The Town's own logo is in the app: nothing to read.
+                let side = CGSize(width: HelloDropView.picture, height: HelloDropView.picture)
+                if photo { pictures.photos.append(.init(url: logo, box: side)) } else { pictures.logos.append(logo) }
+            }
+            return pictures
         }
     }
 
@@ -91,10 +137,7 @@ enum HelloDrop {
     }
 
     /// White words on a dark tint, ink on a light one (Cathedral's gold).
-    nonisolated static func light(_ rgb: UInt32) -> Bool {
-        let r = Double((rgb >> 16) & 0xFF), g = Double((rgb >> 8) & 0xFF), b = Double(rgb & 0xFF)
-        return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62
-    }
+    nonisolated static func light(_ rgb: UInt32) -> Bool { TeamPage.luma(rgb) > 0.62 }
 
     /// The hello and the key kept for tomorrow's "never the same one two days running".
     struct Hello: Equatable {
@@ -160,7 +203,7 @@ enum HelloDrop {
         let calendar = Town.gregorian
         let today = Town.day(now)
         let tomorrow = Town.day(calendar.date(byAdding: .day, value: 1, to: now) ?? now)
-        let mine = going.filter { !$0.item.cancelled && $0.ends > now }
+        let mine = going.filter { !$0.isOver(now) }
         func when(_ starts: Date) -> String { calendar.component(.hour, from: starts) >= 17 ? "tonight" : "today" }
 
         if let event = mine.filter({ Town.day($0.starts) == today }).min(by: { $0.starts < $1.starts }) {
@@ -176,7 +219,7 @@ enum HelloDrop {
             let text = starts.map { "\(group.name) meets \(when($0)) at \(clock($0))" } ?? "\(group.name) meets today"
             return Message(text: text, target: .group(group))
         }
-        let todays = town.filter { Town.day($0.starts) == today && $0.ends > now && !$0.item.cancelled }
+        let todays = town.filter { Town.day($0.starts) == today && !$0.isOver(now) }
         if let event = todays.filter({ !$0.item.friendsGoing.isEmpty }).min(by: { $0.starts < $1.starts }) {
             let friends = event.item.friendsGoing
             let others = friends.count - 1
@@ -214,12 +257,9 @@ enum HelloDrop {
         var counts: [(message: Message, events: Set<String>)] = []
         func count(_ events: [DailyEvent], _ words: (Int) -> String) {
             let ids = Set(events.map(\.item.id))
-            guard !ids.isEmpty, !counts.contains(where: { $0.events == ids }) else { return }
-            // Each Event once, soonest first: one opens straight to it, more open the pill down (hello-drop 10).
-            var seen = Set<String>()
-            let listed = events.sorted { $0.starts < $1.starts }.filter { seen.insert($0.item.id).inserted }
-            let target: Target = listed.count == 1 ? .event(listed[0].item) : .events(listed.map { Listed($0, now: now) })
-            counts.append((Message(text: words(ids.count), target: target), ids))
+            guard !counts.contains(where: { $0.events == ids }),
+                  let (number, target) = opens(events, now: now) else { return }
+            counts.append((Message(text: words(number), target: target), ids))
         }
         if let lastSeen {
             let overnight = Town.day(lastSeen) == Town.day(calendar.date(byAdding: .day, value: -1, to: now) ?? now)
@@ -236,7 +276,7 @@ enum HelloDrop {
         let weekend = Set(days.prefix { calendar.component(.weekday, from: $0) != 2 }
             .filter { [6, 7, 1].contains(calendar.component(.weekday, from: $0)) }.map(Town.day))
         let week = Set(days.map(Town.day))
-        let upcoming = town.filter { $0.ends > now && !$0.item.cancelled }
+        let upcoming = town.filter { !$0.isOver(now) }
         if [5, 6, 7, 1].contains(weekday) {
             count(upcoming.filter { weekend.contains(Town.day($0.starts)) }) { "\($0) event\($0 == 1 ? "" : "s") this weekend" }
         }
@@ -244,9 +284,19 @@ enum HelloDrop {
         return counts.map(\.message).first { $0.text != yesterday }
     }
 
+    /// What a tap on a line about these Events opens, and how many: each Event once, soonest first; one opens straight
+    /// to it, more open the pill down into them (hello-drop 10). nil for none.
+    static func opens(_ events: [DailyEvent], now: Date) -> (count: Int, target: Target)? {
+        var seen = Set<String>()
+        let listed = events.sorted { $0.starts < $1.starts }.filter { seen.insert($0.item.id).inserted }
+        guard let first = listed.first else { return nil }
+        let target: Target = listed.count == 1 ? .event(first.item) : .events(listed.map { Listed($0, now: now) })
+        return (listed.count, target)
+    }
+
     /// A team you follow plays today and hasn't finished: the hello says "Happy game day" (hello-drop 09).
     static func gameDay(now: Date, town: [DailyEvent]) -> Bool {
-        town.contains { sides($0) != nil && !$0.item.cancelled && Town.day($0.starts) == Town.day(now) && $0.ends > now }
+        town.contains { sides($0) != nil && Town.day($0.starts) == Town.day(now) && !$0.isOver(now) }
     }
 
     /// A game of a team you follow: your side and theirs; nil for any other card.
@@ -594,8 +644,8 @@ struct HelloDropView: View {
         }
     }
 
-    /// The picture at the line's left: a person or a news photo round, a logo on its white disc, a count's
-    /// first Events overlapping, three at most (hello-drop 10).
+    /// The picture at the line's left: a person or a news photo round, a logo on its white disc (with none, the
+    /// letter of what you follow, added-pill 01), a count's first Events overlapping, three at most (hello-drop 10).
     @ViewBuilder
     private func picture(_ said: HelloDrop.Message, photos: Int) -> some View {
         if let rows {
@@ -609,12 +659,13 @@ struct HelloDropView: View {
                 }
             }
             .accessibilityHidden(true)
-        } else if let logo = said.logo {
+        } else if said.logo != nil || said.letter != nil {
             Group {
-                if said.photo {
+                if said.photo, let logo = said.logo {
                     Avatar(logo, size: Self.picture, blank: said.isPerson ? .figure : .initial(""))
                 } else {
-                    LogoDisc(logo: logo, initial: "", logoSide: Self.logoSide, letter: .sansSemibold(12))
+                    // Its letter while the logo can't be drawn (none, or one that failed): never an empty disc.
+                    LogoDisc(logo: said.logo, initial: said.initial, logoSide: Self.logoSide, letter: .sansSemibold(12))
                 }
             }
             .frame(width: Self.picture, height: Self.picture)
@@ -743,16 +794,17 @@ private struct HelloListRow: View {
     }
 }
 
-/// An Event's picture in the pill: its photo filling the frame, or its logo whole on white.
+/// An Event's picture in the pill: its photo filling the frame, or its logo whole on white, its letter while the logo
+/// can't be drawn or when it has none.
 private struct HelloRowPicture: View {
     let row: HelloDrop.Listed
     let logoSide: CGFloat
 
     var body: some View {
-        if row.logo, let url = row.picture {
+        if row.logo {
             Hue.surface.onLightCanvas
                 .overlay {
-                    LogoDisc(logo: url, initial: String(row.item.title.prefix(1)), logoSide: logoSide,
+                    LogoDisc(logo: row.picture, initial: row.letter, logoSide: logoSide,
                              letter: .sansSemibold(14), fits: true, disc: false)
                 }
         } else {
@@ -811,6 +863,11 @@ extension HelloDropView {
     /// One answer on the pill, from the hello or straight down: a first or milestone with its
     /// tick, else its line, a win with its team's confetti.
     private func show(_ next: HelloPill.Say, fromHello: Bool) async {
+        // Its picture in memory first, 0.5 s at most, so it comes down drawn (added-pill 05); sent away meanwhile,
+        // it stays away, and its item stays new (added-pill review). Down, it's told.
+        await pill.waitForPicture(next)
+        guard !Task.isCancelled else { return }
+        pill.shown()
         let comeIn = reduceMotion ? Motion.smooth : fromHello ? Motion.bentoExpand : Motion.sheet
         switch next {
         case .moment(let shown):

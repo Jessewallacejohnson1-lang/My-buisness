@@ -103,16 +103,25 @@ TOWN = DEFAULT  # the town whose page list is read: --town sets it
 API = "https://api.apify.com/v2"
 POSTS = 20  # most posts read per page per check; a busy page posts a few a day at most
 ACTORS = {  # (actor, spending cap in USD per run) for each kind of read; a weekly cap is one day's share
-    # Apify bills each page read, a post or none: Facebook half a cent, Instagram a fifth (Nov 2026).
-    ("busy", "facebook"): ("apify~facebook-posts-scraper", 0.60),
-    ("busy", "instagram"): ("apify~instagram-post-scraper", 0.30),
-    ("weekly", "facebook"): ("apify~facebook-posts-scraper", 1.50),  # the whole list was $2.41 on Thursday, Nov 5
-    ("weekly", "instagram"): ("apify~instagram-post-scraper", 0.60),  # the whole list was $0.75 on Nov 5
-    ("weekly", "events"): ("apify~facebook-events-scraper", 1.50),
-    # Each day's search pages, up to SEARCH_EVENTS each at a cent, and the Events read again (rereads), a cent each
+    # Cheaper no-login actors since 2026-11-29 (Jesse: "yes", BP app sourcing-costs 02: each matched a paid run on the
+    # same pages for $0.18 in all). They bill nothing for a page with nothing new: Facebook $0.0018 a post, Instagram
+    # $0.0004 a post, an event $0.0027, stories $0.009 an account (BRONZE, Nov 2026).
+    ("busy", "facebook"): ("alfalfa~facebook-posts-scraper", 0.60),
+    ("busy", "instagram"): ("topapi~instagram-scraper", 0.30),
+    ("weekly", "facebook"): ("alfalfa~facebook-posts-scraper", 1.50),
+    ("weekly", "instagram"): ("topapi~instagram-scraper", 0.60),
+    ("weekly", "events"): ("alfalfa~facebook-events-scraper", 1.50),
+    # The town's events page stays on Apify's own actor: the cheaper one gave only its first batch (12 events of 20,
+    # sourcing-costs 02). Up to SEARCH_EVENTS each at a cent, and the Events read again (rereads), a cent each.
     ("weekly", "search"): ("apify~facebook-events-scraper", 2.50),
-    ("busy", "stories"): ("datavoyantlab~advanced-instagram-stories-scraper", 0.20),  # $0.099 a run and $0.0028 an account (Nov 2026)
+    ("busy", "stories"): ("memo23~instagram-stories-highlights-scraper", 0.50),  # Apify refuses a cap under $0.50 on some actors
 }
+# The actors used until 2026-11-29, kept to switch back to in one line each (sourcing-costs 02).
+OFFICIAL = {"facebook": "apify~facebook-posts-scraper", "instagram": "apify~instagram-post-scraper",
+            "events": "apify~facebook-events-scraper", "stories": "datavoyantlab~advanced-instagram-stories-scraper"}
+# These write a billed `no_items` row for a page with nothing new, so a page with no row was not read. Every other actor
+# writes nothing for it, so there a page with no row read fine and posted nothing (tally). Apify's ids of OFFICIAL's.
+EMPTY_ROWS = {"KoJrdxJCTtpon81KY", "nH2AHrwxeTRJoN5hX", "UZBnerCFBo5FgGouO", "dLL7b34nRrgN6ZV24"}
 FB_EVENT = re.compile(r"facebook\.com/events/(\d+)")
 SEARCH_DAYS = ("mon", "sat")  # the town search's days (BP app watch-every-place 26)
 # Every upcoming Event linked to a Facebook event is read again in this day's search task: 2 reads on Mon and Sat found
@@ -236,7 +245,7 @@ def rereads(db, today):
 def listing(row):
     """What a Facebook event's own page says that the app keeps beside its Event (club_events.source_words): its words
     and its cover, each as a short fingerprint, "words.cover". A change in the words gives the Event its newest About,
-    and a new cover gets the photo picker's look (apply_judged; BP app watch-every-place 24). A cover is known by its
+    and a new cover gets the photo picker's look (writer_wins; BP app watch-every-place 24). A cover is known by its
     file name: its address's signature changes on every read."""
     words = " ".join(str(row.get("description") or "").split())
     cover = urlsplit(str(row.get("imageUrl") or "")).path.rsplit("/", 1)[-1]
@@ -265,13 +274,16 @@ def actor_input(kind, urls, window):
     """A task's input: the pages, and how far back to read (a UTC time, "2026-11-11T14:30:00", or "16 hours")."""
     if kind == "facebook":
         return {"startUrls": [{"url": u} for u in urls], "resultsLimit": POSTS, "onlyPostsNewerThan": window}
-    if kind == "instagram":
-        return {"username": urls, "resultsLimit": POSTS, "onlyPostsNewerThan": window}
+    if kind == "instagram":  # topapi's names; detailed data carries carousels, alt text and tags
+        return {"usernames": urls, "resultsLimit": POSTS, "onlyPostsNewerThan": window, "dataDetailLevel": "detailedData",
+                "includeVideoViewCount": False}
     if kind == "search":
         return {"startUrls": [{"url": u} for u in urls], "maxEvents": SEARCH_EVENTS}
     if kind == "stories":
-        return {"usernames": [m.group(1) for u in urls for m in [re.search(r"instagram\.com/([^/?#]+)", u)] if m]}
-    return {"startUrls": [{"url": events_tab(u)} for u in urls], "maxEvents": 10}
+        return {"usernames": [m.group(1) for u in urls for m in [re.search(r"instagram\.com/([^/?#]+)", u)] if m],
+                "dataToScrape": "stories"}
+    # An event already over is skipped and not billed (alfalfa); post_pages drops one anyway
+    return {"startUrls": [{"url": events_tab(u)} for u in urls], "maxEvents": 10, "onlyUpcoming": True}
 
 
 # ---- Apify: the REST API (the network secret, or APIFY_TOKEN), else Composio on a Mac ----
@@ -453,7 +465,12 @@ def since(task, began, now):
     """How far back a posts task reads, as a UTC time: OVERLAP before its last good read, so a run that the
     monthly cap, a usage limit or Facebook stopped is read up by the next (POSTS a page at most). A task
     that has never read reaches back to `began`, else a week."""
-    at = (task and last_good(task)) or began or now - timedelta(days=7)
+    at = task and last_good(task)
+    if task and task.get("id") and not at:  # a task made again on a new actor keeps the window it was made with until it reads
+        kept = (api("GET", f"/actor-tasks/{task['id']}/input") or {}).get("onlyPostsNewerThan")
+        if kept:
+            return kept
+    at = at or began or now - timedelta(days=7)
     return (at - OVERLAP).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
@@ -478,13 +495,28 @@ def sync_tasks(root, missed=None, now=None, again=()):
             window = since(tasks.get(name), began, now) if kind in ("facebook", "instagram") else None
             body = {"input": actor_input(kind, [p["url"] for p in share], window),
                     "options": {"timeoutSecs": 600, "maxTotalChargeUsd": cap}}
-            if name in tasks:
-                api("PUT", f"/actor-tasks/{tasks[name]['id']}", body)
-                ids[name] = tasks[name]["id"]
-            else:
-                ids[name] = api("POST", "/actor-tasks", {"actId": actor, "name": name, **body})["data"]["id"]
+            ids[name] = put_task(tasks, name, actor, body)
     # ponytail: a day's task left with no pages keeps its last ones until setup deletes it
     return ids
+
+
+def on_actor(task, actor):
+    """Whether a task (by_name's record) runs `actor` ("user~name"); one whose record names no actor counts as yes."""
+    return not task.get("actUsername") or f"{task['actUsername']}~{task.get('actName')}" == actor
+
+
+def put_task(tasks, name, actor, body):
+    """Updates the task `name` (`tasks`: by_name's), or makes it; its id. A task on another actor is made again, since
+    Apify keeps a task's actor, and setup points the schedules at the new id. Run setup right after a check, so no run of
+    the old task waits unread (sourcing-costs 02)."""
+    t = tasks.get(name)
+    if t and not on_actor(t, actor):
+        api("DELETE", f"/actor-tasks/{t['id']}")
+        t = None
+    if t:
+        api("PUT", f"/actor-tasks/{t['id']}", body)
+        return t["id"]
+    return api("POST", "/actor-tasks", {"actId": actor, "name": name, **body})["data"]["id"]
 
 
 def setup():
@@ -590,7 +622,8 @@ def picture_urls(kind, row, most=PICTURES):
         got = [((m.get("photo_image") or {}).get("uri") or m.get("thumbnail"), m.get("ocrText"))
                for m in row.get("media") or [] if isinstance(m, dict)]
     else:
-        got = ([(row.get("displayUrl"), row.get("alt"))] + [(u, None) for u in row.get("images") or []]
+        got = ([(row.get("displayUrl"), row.get("alt"))]
+               + [(u.get("url") if isinstance(u, dict) else u, None) for u in row.get("images") or []]
                + [(c.get("displayUrl"), c.get("alt")) for c in row.get("childPosts") or [] if isinstance(c, dict)])
     out, seen = [], set()
     for url, about in got:
@@ -673,7 +706,8 @@ def run_pages(run_id):
     """The pages an Apify run was given, from its own input (a schedule's run carries the task's
     pages as they were when it started)."""
     got = api("GET", f"/actor-runs/{run_id}/key-value-store/records/INPUT") or {}
-    urls = [u.get("url") if isinstance(u, dict) else u for u in got.get("startUrls") or []] + list(got.get("username") or [])
+    urls = ([u.get("url") if isinstance(u, dict) else u for u in got.get("startUrls") or []]
+            + list(got.get("username") or []) + list(got.get("usernames") or []))
     return [canon(u) for u in urls if isinstance(u, str)]
 
 
@@ -685,9 +719,11 @@ def tally(reads, missed, today, weekly=()):
     blocking Apify, a run stopped at its cap) counts against none. A page of the `weekly` list (canon addresses)
     that read fine with nothing new QUIET_AFTER reads in a row is set aside as quiet: read in the first week of
     each month, and back with its first new post (Jesse, 2026-11-11). `reads`: (finished, pages, rows, what) per
-    run. Returns the new state, the pages set aside and back, and a line per run not counted."""
+    run. A run whose actor writes no row for a page with nothing new (a fifth item, True: every actor but EMPTY_ROWS)
+    reads every page it names no fault for. Returns the new state, the pages set aside and back, and a line per run not
+    counted."""
     state, aside, back, uncounted = {u: dict(m) for u, m in missed.items()}, [], [], []
-    for _, pages, rows, what in sorted(reads, key=lambda x: x[0]):
+    for _, pages, rows, what, *quiet_ok in sorted(reads, key=lambda x: x[0]):
         found, posted, why, given = set(), set(), {}, {p: p for p in pages}
         for r in rows:
             u = page_of(src_of(r), given)
@@ -697,6 +733,8 @@ def tally(reads, missed, today, weekly=()):
                 found.add(u)
                 if not r.get("error"):
                     posted.add(u)
+        if quiet_ok and quiet_ok[0]:
+            found |= set(pages) - set(why)
         counted = (len(pages) - len(found & set(pages))) * 2 <= len(pages)
         if not counted:
             uncounted.append(f"{what}: {len(pages) - len(found & set(pages))} of {len(pages)} pages not read, not counted")
@@ -765,6 +803,8 @@ def collabs(row, host, by_url):
 
 def story_picture(row):
     """A story's one picture (a video's is its still), the largest Apify saved."""
+    if row.get("imageUrl"):  # memo23 gives one picture
+        return [{"url": row["imageUrl"], "about": ""}]
     got = [c for c in (row.get("image_versions2") or {}).get("candidates") or [] if isinstance(c, dict) and c.get("url")]
     best = max(got, key=lambda c: (c.get("width") or 0) * (c.get("height") or 0), default=None)
     return [{"url": best["url"], "about": ""}] if best else []
@@ -772,16 +812,18 @@ def story_picture(row):
 
 def story_shares(row):
     """The posts a story shares, as links: most of a town account's stories pass on a place's own post."""
-    return [f"https://www.instagram.com/p/{m['media_code']}/" for m in row.get("story_feed_media") or []
-            if isinstance(m, dict) and m.get("media_code")]
+    codes = ([m.get("media_code") for m in row.get("story_feed_media") or [] if isinstance(m, dict)]
+             + [m.get("shortCode") for m in row.get("sharedPosts") or [] if isinstance(m, dict)])  # memo23's
+    return [f"https://www.instagram.com/p/{c}/" for c in codes if c]
 
 
 def story_tags(row):
     """The accounts a story tags (its @ stickers), less its own."""
-    own = str(row.get("username") or "").lower()
+    own = str(row.get("username") or row.get("sourceUsername") or "").lower()
     out = []
-    for m in row.get("reel_mentions") or []:
-        u = str(((m or {}).get("user") or {}).get("username") or "").lower()
+    for m in (row.get("reel_mentions") or []) + (row.get("mentions") or []):  # memo23's: {"username": ...}
+        m = m if isinstance(m, dict) else {"username": m}
+        u = str(((m or {}).get("user") or m or {}).get("username") or "").lower()
         if u and u != own and u not in out:
             out.append(u)
     return out
@@ -790,7 +832,8 @@ def story_tags(row):
 def story_links(row):
     """A story's link stickers, as the page they open: Instagram's l.instagram.com wrapper and Facebook's click id off."""
     out = []
-    for s in row.get("story_link_stickers") or []:
+    memo23 = [{"story_link": {"url": x} if isinstance(x, str) else x} for x in row.get("links") or []]
+    for s in (row.get("story_link_stickers") or []) + memo23:
         link = (s or {}).get("story_link") or {}
         url = link.get("url") or ""
         if "l.instagram.com" in url:
@@ -802,7 +845,7 @@ def story_links(row):
 
 
 def story_text(row, who, shared, links):
-    when = when_text(datetime.fromtimestamp(row.get("taken_at") or 0, timezone.utc).isoformat())
+    when = when_text(row["takenAt"] if row.get("takenAt") else datetime.fromtimestamp(row.get("taken_at") or 0, timezone.utc).isoformat())
     lines = [f"{who} shared this in its Instagram story on {when}. A story's words are on its picture. When it passes on "
              "another account's post, that account's @name is on the picture, and the post is that place's."]
     if shared:
@@ -865,13 +908,13 @@ def post_pages(kind, rows, by_url):
                     pages.append({"file": f"cancelled-{pid}", "cancelled": True, "name": who, "url": url})
                 continue
         elif kind == "stories":
-            page = ig_page(r.get("username") or (r.get("user") or {}).get("username"), by_url) or page
+            page = ig_page(r.get("username") or (r.get("user") or {}).get("username") or r.get("sourceUsername"), by_url) or page
             who = page["name"] if page else who
             pics, shared, links = story_picture(r), story_shares(r), story_links(r)
             if not pics:  # a story is its picture
                 continue
             body = story_text(r, who, shared, links)
-            pid, url, words = r.get("pk") or r.get("id"), (shared + links or [None])[0], ""
+            pid, url, words = r.get("pk") or r.get("mediaPk") or r.get("id"), (shared + links or [None])[0], ""
         else:
             text = (r.get("text") if kind == "facebook" else r.get("caption")) or ""
             pics = picture_urls(kind, r) if needs_pictures(text) else []
@@ -1010,7 +1053,12 @@ def prepare(run, now):
                     hosts += [h for h in unlisted_hosts(rows, all_pages(root)) if h not in hosts]
                 elif kind != "stories" and r["status"] == "SUCCEEDED" and saved.get("missed") is not None:  # a day with no story is no miss
                     reads.append((r["finishedAt"], run_pages(r["id"]), rows,
-                                  f"{kind} run at {finished.astimezone(LOCAL):%a %-I:%M %p}"))
+                                  f"{kind} run at {finished.astimezone(LOCAL):%a %-I:%M %p}", r.get("actId") not in EMPTY_ROWS))
+                    if (check == "busy" and not rows and r["status"] == "SUCCEEDED" and r.get("actId") not in EMPTY_ROWS):
+                        # The canary: the busy list posts every day (14 Facebook and 32 Instagram posts on Nov 28), so a
+                        # read with none at all is an actor gone wrong, not a quiet town (sourcing-costs 02)
+                        failed.append(f"{kind} run at {finished.astimezone(LOCAL):%a %-I:%M %p}: no posts at all from the busy "
+                                      f"list; the actor may be broken (switch back: OFFICIAL in social.py)")
                 if r["status"] != "SUCCEEDED":
                     failed.append(f"{kind} run {r['id']} at {finished.astimezone(LOCAL):%a %-I:%M %p}: {r['status']}")
         unique = one_page_each(posts)
@@ -1198,8 +1246,39 @@ def selftest():
           and "words" not in got[0],
           f"a story is a page with its biggest picture, the post it shares as its link, its tags less its own and its link unwrapped; "
           f"one with no picture is none: {got}")
-    check(actor_input("stories", [jt["url"], "https://www.instagram.com/krewerestaurant/"], None) == {"usernames": ["joetownmn", "krewerestaurant"]},
-          "a stories task reads accounts by their handle")
+    check(actor_input("stories", [jt["url"], "https://www.instagram.com/krewerestaurant/"], None)
+          == {"usernames": ["joetownmn", "krewerestaurant"], "dataToScrape": "stories"},
+          "a stories task reads accounts by their handle, their live stories only")
+    memo = {"mediaPk": "4040", "sourceUsername": "joetownmn", "takenAt": "2026-11-28T17:34:55.000Z", "imageUrl": "https://cdn/m.jpg",
+            "sharedPosts": [{"shortCode": "DgX1", "url": "https://www.instagram.com/p/DgX1/"}],
+            "mentions": [{"username": "bloomingbudsmn"}, {"username": "joetownmn"}], "links": ["https://museum.org/e?fbclid=Z"]}
+    got, _ = post_pages("stories", [memo], {canon(jt["url"]): jt})
+    check(len(got) == 1 and got[0]["file"] == "stories-4040" and got[0]["pictures"] == [{"url": "https://cdn/m.jpg", "about": ""}]
+          and got[0]["url"] == "https://www.instagram.com/p/DgX1/" and "on Saturday, November 28 at 11:34 AM" in got[0]["text"]
+          and "It tags: @bloomingbudsmn\n" in got[0]["text"] and "Its link: https://museum.org/e" in got[0]["text"],
+          f"a memo23 story reads as the old actor's did: its picture, shared post, tags less its own, link (sourcing-costs 02): {got}")
+    ig = {"shortCode": "DgA", "caption": "hi", "displayUrl": "https://cdn/a.jpg", "images": [{"url": "https://cdn/b.jpg"}]}
+    check([p["url"] for p in picture_urls("instagram", ig)] == ["https://cdn/a.jpg", "https://cdn/b.jpg"],
+          "topapi's pictures come as {url}: each is read")
+    quiet = tally([("2026-11-29T01:00:00Z", ["https://www.facebook.com/a", "https://www.facebook.com/b"],
+                    [{"inputUrl": "https://www.facebook.com/a", "postId": "1", "text": "x"}], "busy run", True)], {}, date(2026, 11, 29))
+    old = tally([("2026-11-29T01:00:00Z", ["https://www.facebook.com/a", "https://www.facebook.com/b"],
+                  [{"inputUrl": "https://www.facebook.com/a", "postId": "1", "text": "x"}], "busy run")], {}, date(2026, 11, 29))
+    check(quiet[0] == {} and old[0].get("https://www.facebook.com/b", {}).get("misses") == 1,
+          f"with a cheaper actor a page with no row read fine; with the old one it missed: {quiet[0]} {old[0]}")
+    calls = []
+    fake = lambda m, path, body=None: calls.append((m, path)) or {"data": {"id": "new"}}
+    saved_api = globals()["api"]
+    globals()["api"] = fake
+    try:
+        moved = put_task({"t": {"id": "old", "actUsername": "apify", "actName": "facebook-posts-scraper"}}, "t",
+                         "alfalfa~facebook-posts-scraper", {"input": {}})
+        kept = put_task({"t": {"id": "old", "actUsername": "alfalfa", "actName": "facebook-posts-scraper"}}, "t",
+                        "alfalfa~facebook-posts-scraper", {"input": {}})
+    finally:
+        globals()["api"] = saved_api
+    check(moved == "new" and kept == "old" and calls == [("DELETE", "/actor-tasks/old"), ("POST", "/actor-tasks"), ("PUT", "/actor-tasks/old")],
+          f"a task on another actor is made again; one on its own actor is updated: {calls}")
     base = {"since": None, "run": "busy", "apify_runs": 2, "fetched": 9, "changed": 3, "batches": 1, "apify_usd": 0.3,
             "pictures": {"read": 0, "posts": 0, "tokens": 0, "failed": []}, "aside": [], "failed": []}
     lines = []
@@ -1582,6 +1661,8 @@ def set_aside_reads():
             return {"data": {"items": runs.get(bits[2], [])[::-1]}}
         if path.endswith("&status=SUCCEEDED"):  # last_good
             return {"data": {"items": [r for r in runs.get(bits[2], []) if r["status"] == "SUCCEEDED"][-1:]}}
+        if path.endswith("/input"):  # a task's own input (since, for a task that has not read yet)
+            return tasks.get(bits[2])
         if bits[1] == "actor-tasks":
             tasks[body.get("name") or bits[2]] = json.loads(json.dumps(body["input"]))
             return {"data": {"id": body.get("name") or bits[2]}}
@@ -1601,7 +1682,8 @@ def set_aside_reads():
                 for u in given]
         data[rid] = (tasks[task], rows)
         runs.setdefault(task, []).append({"id": rid, "status": "SUCCEEDED", "startedAt": at, "finishedAt": at,
-                                          "defaultDatasetId": rid, "usageTotalUsd": 0.01})
+                                          "defaultDatasetId": rid, "usageTotalUsd": 0.01,
+                                          "actId": "KoJrdxJCTtpon81KY"})  # an actor that writes no_items rows
 
     def check(name, when):
         now = datetime.fromisoformat(when)
@@ -1791,7 +1873,7 @@ def setup_alone():
          and not any("input" in a for s in schedules.values() for a in s.get("actions", [])),
          f"a schedule per day starts only that day's tasks (Krewe's Events tab on its Friday), and none overrides how far back: {weekly}"),
         ([a["actorTaskId"] for a in schedules["bp-busy-7pm"]["actions"]] == ["bp-busy-facebook", "bp-busy-instagram", "bp-busy-stories"]
-         and inputs["bp-busy-stories"] == {"usernames": ["jt"]},
+         and inputs["bp-busy-stories"] == {"usernames": ["jt"], "dataToScrape": "stories"},
          f"a page's stories are read once a day, by the 7pm busy run alone: {schedules['bp-busy-7pm']['actions']}"),
         (inputs["bp-weekly-tue-facebook"]["onlyPostsNewerThan"] == "2026-11-05T20:03:00"
          and inputs["bp-weekly-sat-facebook"]["onlyPostsNewerThan"] == "2026-11-05T20:03:00"

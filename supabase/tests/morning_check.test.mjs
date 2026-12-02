@@ -315,3 +315,22 @@ test('an email Composio refuses fails the run, so pg_cron records it', async () 
   await db.exec(`update fake.answer set status = 401, content = '{"error":{"message":"Invalid API key"}}'`);
   await assert.rejects(check(), /morning check email answered 401/);
 });
+
+test("the 8 AM emails' own failures since a time, for the next morning's report; the Watch key may read them (data-audit 07)", async () => {
+  await story();
+  await db.exec(`insert into cron.job values (7, 'morning-check'), (8, 'waitlist-email'), (9, 'weather')`);
+  await db.query(`insert into cron.job_run_details values
+    (7, 'failed', 'ERROR:  Composio answered 401:
+       {"error":"expired"}', '2026-11-02 14:00+00'),
+    (8, 'succeeded', '1 row', '2026-11-02 14:00+00'),
+    (9, 'failed', 'timeout', '2026-11-02 14:15+00'),
+    (8, 'failed', 'ERROR:  old', '2026-10-30 14:00+00')`);
+  try {
+    await db.exec(`discard plans; set role watch; set request.jwt.claims = '{"role": "watch"}'`);
+    const lines = (await db.query(`select public.email_runs_failed('2026-11-01 12:00+00') l`)).rows.map((r) => r.l);
+    assert.deepEqual(lines, ['morning-check failed at Nov 2 8:00 AM: ERROR: Composio answered 401: {"error":"expired"}']);
+  } finally {
+    await db.exec('reset role; reset request.jwt.claims');
+    await db.exec(`delete from cron.job where jobid in (7, 8, 9)`);
+  }
+});

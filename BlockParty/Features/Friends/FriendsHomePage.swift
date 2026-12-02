@@ -78,8 +78,8 @@ struct FriendsHomePage: View {
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
     @Environment(ChatBook.self) private var chats
-    /// The Town's groups, each saying whether you're in it (`get_groups`), read here and on You.
-    @Environment(YouModel.self) private var you
+    /// The Town's Groups, each saying whether you're in it (`get_groups`).
+    @Environment(GroupsModel.self) private var townGroups
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
@@ -149,7 +149,7 @@ struct FriendsHomePage: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $starting) {
-            StartGroupSheet(groups: you.groups ?? []) { group in opener?.push(group) }
+            StartGroupSheet(groups: townGroups.all ?? []) { group in opener?.push(group) }
         }
         .onChange(of: words, initial: true) { search.search(words) }
         // Another account asks again, as itself.
@@ -157,8 +157,6 @@ struct FriendsHomePage: View {
             search.search(words)
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
-            // An account change lets go of the last one's groups (AppSession): read them again.
-            Task { await refreshGroups() }
         }
         // Read on every visit; once drawn, the dot clears and accepted lines count as seen.
         // The tab stays built (TabPages.swift): a visit is the tab coming on screen.
@@ -167,7 +165,7 @@ struct FriendsHomePage: View {
             await book.seen()
         }
         .visitTask { await book.refreshSuggestions() }
-        .visitTask { await refreshGroups() }
+        .visitTask { await townGroups.read() }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
 
@@ -186,7 +184,7 @@ struct FriendsHomePage: View {
             FriendsWaysCard()
             if !book.loaded {
                 if book.failed { FailedLine() } else { LoadingRows() }
-            } else if book.isEmpty, you.groups != nil, groups.mine.isEmpty, groups.open.isEmpty, book.suggested.isEmpty {
+            } else if book.isEmpty, townGroups.all != nil, groups.mine.isEmpty, groups.open.isEmpty, book.suggested.isEmpty {
                 // Nothing at all to show once the groups have been read: the page that invites, in
                 // place of Apple's empty page. A new neighbour otherwise gets Groups to join and
                 // Suggested for you (Jesse, five-tabs mock round 1).
@@ -287,10 +285,6 @@ struct FriendsHomePage: View {
         }
     }
 
-    private func refreshGroups() async {
-        if let groups = await you.refreshGroups() { actions.read(groups) }
-    }
-
     private func rows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {
         // `friends-sections`, in the mock's order (five-tabs 02).
         var rows = book.accepted.map(Row.accepted)
@@ -330,7 +324,7 @@ struct FriendsHomePage: View {
     /// Your groups, in Search's order, and the rest, invited first, then soonest get-together; one just joined
     /// stays with the rest while it shows Joined.
     private var groups: (mine: [TownGroup], open: [TownGroup]) {
-        Self.groups(you.groups ?? [], member: { actions.member($0).isMember && !holding.contains($0.id) }, now: Date())
+        Self.groups(townGroups.all ?? [], member: { actions.member($0).isMember && !holding.contains($0.id) }, now: Date())
     }
 
     static func groups(_ all: [TownGroup], member: (TownGroup) -> Bool, now: Date) -> (mine: [TownGroup], open: [TownGroup]) {
@@ -574,11 +568,11 @@ private struct NameAndMutual: View {
 /// The one button that follows where you two stand (ticket 03): Add friend; Request sent
 /// with Cancel; Confirm and Delete when they asked you; Friends, which opens the friend
 /// sheet (ticket 04). Facebook's shape, black for blue (Jesse, 2026-10-13). On a row the
-/// buttons fill the row; a person's page has the one pill.
+/// buttons fill the row; a person's page has them beside the picture (BP app profile-left 02).
 struct RelationButtons: View {
     let person: Neighbor
-    /// The profile page's one pill at the bottom: Meetup's, as the Group page's Join group.
-    var pill = false
+    /// A person's page: the small capsules beside the picture (`SideCapsule`), where your Edit profile sits.
+    var side = false
     @Environment(FriendsBook.self) private var book
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -589,12 +583,12 @@ struct RelationButtons: View {
             case .stranger:
                 face("Add friend", ink: true) { tap(.add) }
             case .sent:
-                // `friend-request-sent`: a row's button says Cancel; a Person page's pill, with nothing
+                // `friend-request-sent`: a row's button says Cancel; a Person page's, with nothing
                 // beside it to say what's cancelled, Cancel request (Jesse, 2026-11-06).
-                face(pill ? "Cancel request" : "Cancel", ink: false, spoken: "Cancel request") { tap(.cancel) }
+                face(side ? "Cancel request" : "Cancel", ink: false, spoken: "Cancel request") { tap(.cancel) }
             case .received:
                 // `friend-respond`
-                HStack(spacing: FriendsMetric.buttonGap) {
+                HStack(spacing: side ? ProfileMetric.sideGap : FriendsMetric.buttonGap) {
                     face("Confirm", ink: true) { tap(.confirm) }
                     face("Delete", ink: false) { tap(.delete) }
                 }
@@ -613,17 +607,14 @@ struct RelationButtons: View {
     @ViewBuilder
     private func face(_ title: String, ink: Bool, spoken: String? = nil, icon: String? = nil, hint: String = "",
                       action: @escaping () -> Void) -> some View {
-        if pill {
+        if side {
             Button(action: action) {
-                HStack(spacing: FriendsMetric.iconGap) {
-                    if let icon { Image(systemName: icon).font(.glyph(15, weight: .bold)) }
+                SideCapsule(light: !ink) {
+                    if let icon { Image(systemName: icon).font(.glyph(13, weight: .bold)) }
                     Text(title)
                 }
-                .font(.displaySemi(17))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(MeetupPillStyle(height: GroupPage.Metric.pillHeight, light: !ink))
+            .buttonStyle(.press(.squish))
             .accessibilityLabel("\(spoken ?? title), \(person.displayName)")
             .accessibilityHint(hint)
         } else {
@@ -666,57 +657,55 @@ struct RelationButtons: View {
     }
 }
 
-/// A neighbour's page: the profile page (`ProfilePage`, BP app references/profile-remake) with
-/// their cover, bio, friends and groups, the Events you're both Going to when you're friends,
-/// and the one pill at the bottom. Never their plans beyond those (friends spec, 2026-10-13).
-/// The photo, name and pill show at once from what the list knew; the rest fades in once
+/// A neighbour's page: the profile page (`ProfilePage`, BP app references/profile-left) with
+/// their bio, friends and groups, the Events you're both Going to when you're friends,
+/// and the one button beside the picture. Never their plans beyond those (friends spec, 2026-10-13).
+/// The photo, name and button show at once from what the list knew; the rest fades in once
 /// `get_profile` answers, and stays away if it fails.
 struct NeighborPage: View {
     let neighbor: Neighbor
-    /// False while where you stand is still being read (a page opened from Following): the pill waits.
+    /// False while where you stand is still being read (a page opened from Following): the button waits.
     var settled = true
     @Environment(ChatBook.self) private var chats
     @Environment(FriendsBook.self) private var book
     @Environment(RealLifeActions.self) private var actions
-    /// Your Going and the Town's groups, the You tab's (`RootView`).
+    /// Your Going, the You tab's (`RootView`), and the Town's Groups.
     @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var townGroups
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var extras: ProfileExtras?
     /// `get_profile` has answered, or failed: the counts' skeleton goes either way.
     @State private var extrasAnswered = false
-    @State private var pushedEvent: FeedCardItem?
-    @State private var pushedGroup: TownGroup?
-    /// For a Group page pushed from here: its New event's places.
-    @Environment(SearchModel.self) private var search: SearchModel?
+    /// A plan or a Group opens on the shell's stack (codebase-health-3 06).
+    @Environment(Opener.self) private var opener
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             ProfilePage(face: face(now: context.date)) {
-                // Back and Message in white glass, ••• in dark glass (profile-middle).
+                // Back, Message and •••, flat white circles (profile-left).
                 HStack(spacing: ProfileMetric.glassBoxGap) {
-                    ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
+                    ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
                     Spacer(minLength: 0)
                     // Message: a friend's chat, or to anyone else a request (five-tabs 05).
                     if book.relation(neighbor) != .blocked, book.hasAccount() {
                         ProfileGlassButton(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.profileGlyph),
-                                           label: "Message \(neighbor.firstName)") { chats.push?(.person(neighbor)) }
+                                           label: "Message \(neighbor.firstName)", flat: true) { chats.push?(.person(neighbor)) }
                     }
                     ProfileGlassButton(glyph: Image(systemName: "ellipsis"),
-                                       label: "More options, \(neighbor.displayName)", dark: true) { book.menu = neighbor }
+                                       label: "More options, \(neighbor.displayName)", flat: true) { book.menu = neighbor }
                 }
-            } bar: {
-                ProfilePillBar {
+            } side: {
+                ZStack {
                     if settled {
-                        RelationButtons(person: neighbor, pill: true)
+                        RelationButtons(person: neighbor, side: true)
                             .transition(.opacity)
                     }
                 }
                 .animation(Motion.smooth, value: settled)
-            } openEvent: { pushedEvent = $0 } openGroup: { pushedGroup = $0 }
+            // Not a Town feed open: the route the bell and a Town page's rows use, as this page's own push was.
+            } openEvent: { opener.push(NoticeEventRoute(item: $0)) } openGroup: { opener.open(.group($0)) }
         }
-        .navigationDestination(item: $pushedEvent) { EventPage(item: $0) }
-        .navigationDestination(item: $pushedGroup) { GroupPage(group: $0).environment(search) }
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in
             if gone { dismiss() }
@@ -737,11 +726,10 @@ struct NeighborPage: View {
                               isGoing: { actions.going($0).isGoing }, first: YouCalendar.firstDay(of: now))
                 .filter { extras.bothGoing.contains($0.item.id) }
         }
-        let byId = Dictionary((you.groups ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byId = Dictionary((townGroups.all ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ProfileFace(
             name: neighbor.displayName,
             avatarUrl: neighbor.avatarUrl,
-            coverUrl: extras?.coverUrl,
             bio: extras?.bio,
             friends: extras?.friends,
             following: extras?.following,
@@ -749,7 +737,6 @@ struct NeighborPage: View {
             countsLoading: countsLoading,
             groups: (extras?.groupIds ?? []).compactMap { byId[$0] },
             going: shared.map { ProfileFace.nextPlans($0, now: now) },
-            coverKnown: extras != nil,
             now: now)
     }
 
@@ -769,7 +756,7 @@ struct NeighborPage: View {
         let samples = LaunchFlags.backend != .live
         if samples { extras = sampleExtras }
         #endif
-        if you.groups == nil { await you.refreshGroups() }
+        if townGroups.all == nil { await townGroups.read() }
         if you.going == nil { await you.refresh() }
         #if DEBUG
         if samples {
@@ -786,7 +773,7 @@ struct NeighborPage: View {
 
     #if DEBUG
     private var sampleExtras: ProfileExtras {
-        .sampleNeighbor(groups: you.groups ?? [], friend: book.relation(neighbor) == .friends)
+        .sampleNeighbor(groups: townGroups.all ?? [], friend: book.relation(neighbor) == .friends)
     }
     #endif
 }

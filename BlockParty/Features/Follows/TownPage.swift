@@ -177,15 +177,7 @@ final class TownPageModel {
 
     /// `board-next-meeting`: "Next meeting Tue, Oct 28 · 6 PM"; nil with none set.
     static func nextMeeting(_ next: TownPageInfo.Board.Next?) -> String? {
-        next.map { "Next meeting " + when(date: $0.date, time: $0.time) }
-    }
-
-    /// "Tue, Oct 28 · 6 PM": the day, and its time when it has one.
-    static func when(date: String, time: String?) -> String {
-        var parts: [String] = []
-        if let day = Town.midnight(date) { parts.append(Town.format(day, "EEEMMMd")) }
-        if let minutes = EventWhen.minutes(time) { parts.append(Town.clock(minutes: minutes)) }
-        return parts.joined(separator: " · ")
+        next.map { "Next meeting " + EventWhen.dated(date: $0.date, time: $0.time) }
     }
 
     /// A board's tile: "City Council" is "CC", "Economic Development Authority" "EDA".
@@ -374,10 +366,7 @@ private struct TownPagePhoto: View {
                     }
                 }
             }
-            .visualEffect { content, proxy in
-                let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                return content.scaleEffect(1 + pull / max(proxy.size.height, 1), anchor: .bottom)
-            }
+            .pullStretch()
             .overlay(alignment: .bottomLeading) {
                 PhotoCredit(names: credit.map { [$0] } ?? [])
                     .padding(.leading, Event.inset - PhotoCredit.edgeInset)
@@ -475,7 +464,7 @@ private struct TownPageLists: View {
                 ForEach(page.boards) { TownBoardRow(board: $0, city: page.name) }
             }
         } else if model.failed.contains(model.shown) {
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .font(.sans(15))
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.top, TownPageMetric.sectionTop)
@@ -518,12 +507,12 @@ private struct TownRowsLoading: View {
 /// A date tile ("NOV" over "29"), then what it is and when: "Sat, Nov 29 · 10 AM".
 struct TownEventRow: View {
     let event: TownPageInfo.Event
-    @Environment(TownFeed.self) private var feed: TownFeed?
+    @Environment(TownFeed.self) private var feed
 
     var body: some View {
         // Opens its Event page, as a Town card does; the route Notifications uses, so an open from
         // here doesn't count toward the Town feed's popularity.
-        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed?.cards ?? []))) { row }
+        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row }
             .buttonStyle(.press(.squish))
     }
 
@@ -557,7 +546,7 @@ struct TownEventRow: View {
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.ink)
                     .lineLimit(2)
-                Text([TownPageModel.when(date: event.date, time: event.time), event.location]
+                Text([EventWhen.dated(date: event.date, time: event.time), event.location]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.sans(13))
                     .foregroundStyle(Hue.inkSecondary)
@@ -676,7 +665,7 @@ struct TownBoardPage: View {
                 ForEach(meetings) { TownEventRow(event: $0) }
             }
         } else if failed {
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .font(.sans(15))
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.top, TownPageMetric.sectionTop)

@@ -22,10 +22,9 @@ final class ProfileModel {
     var isAdmin = false
     /// When this account finished onboarding, from its row (nil: not yet, or unread).
     private(set) var onboardedAt: String?
-    /// Profile's bio and cover photo, and the counts and groups `get_profile` sends (BP app
-    /// references/profile-remake). Nil until read; an anonymous account has none.
+    /// Profile's bio, and the counts and groups `get_profile` sends (BP app references/profile-remake).
+    /// Nil until read; an anonymous account has none.
     var bio = ""
-    var coverUrl: String?
     var extras: ProfileExtras?
     /// `get_profile` has answered, or failed, for this account: till then a real account's Profile
     /// holds the counts' place with a skeleton (`countsLoading`), and never after a failure.
@@ -70,9 +69,8 @@ final class ProfileModel {
     /// Where the phone's copy lives: `.standard`, or a test's own.
     @ObservationIgnored private let phone: UserDefaults
     @ObservationIgnored private let endSession: () async -> Void
-    @ObservationIgnored private var writePlans: ((Bool) async throws -> Void)?
-    @ObservationIgnored private var writeNeighbors: ((Bool) async throws -> Void)?
-    @ObservationIgnored private var writeSuggest: ((Bool) async throws -> Void)?
+    /// The switches' one write in place of the server's: set only by the DEBUG samples.
+    @ObservationIgnored private var sampleWrite: (() async throws -> Void)?
     /// The switches with a write out, so taps queue behind it.
     @ObservationIgnored private var writing: Set<PartialKeyPath<ProfileModel>> = []
     /// The account what's shown belongs to.
@@ -86,15 +84,11 @@ final class ProfileModel {
     // Default args are nil (not `.app`, `.shared`) so the main-actor singletons are only
     // touched inside this @MainActor init body — no cross-isolation warning.
     // `supabase` is the app's one client unless a test hands a fake (BP app codebase-health 22);
-    // `signOut` ends the session; `writePlans` stands in for the server in tests.
-    init(supabase: Supabase? = nil, phone: UserDefaults = .standard, signOut: (() async -> Void)? = nil,
-         writePlans: ((Bool) async throws -> Void)? = nil,
-         writeSuggest: ((Bool) async throws -> Void)? = nil) {
+    // `signOut` ends the session.
+    init(supabase: Supabase? = nil, phone: UserDefaults = .standard, signOut: (() async -> Void)? = nil) {
         self.supabase = supabase ?? .app
         self.phone = phone
         endSession = signOut ?? { await AuthStore.shared.signOut() }
-        self.writePlans = writePlans
-        self.writeSuggest = writeSuggest
         account = self.supabase.auth.userId
         // From the phone's copy at once, so nothing opens on "Add your name" and fades to it.
         displayName = Interests.displayName(phone) ?? ""
@@ -104,14 +98,12 @@ final class ProfileModel {
         // `-town-offline`: every tap fails, as with no network.
         // `-town-offline`: Save fails as with no signal too, and sends nothing.
         if LaunchFlags.backend == .offline { self.supabase.send = .offline }
-        if writePlans == nil, LaunchFlags.backend != .live {
+        if LaunchFlags.backend != .live {
             let offline = LaunchFlags.backend == .offline
             plansToFriends = true
-            self.writePlans = { _ in if offline { throw URLError(.notConnectedToInternet) } }
             plansToNeighbors = true
-            self.writeNeighbors = { _ in if offline { throw URLError(.notConnectedToInternet) } }
             suggestMe = true
-            self.writeSuggest = { _ in if offline { throw URLError(.notConnectedToInternet) } }
+            sampleWrite = { if offline { throw URLError(.notConnectedToInternet) } }
         }
         #endif
     }
@@ -161,7 +153,6 @@ final class ProfileModel {
         // Onboarding went away for a while; a row made then has only its own stamp.
         sinceLabel = ProfileModel.since(from: row.onboardedAt ?? row.createdAt)
         bio = row.bio ?? ""
-        coverUrl = row.coverUrl
         plansToFriends = row.plansToFriends ?? true
         plansToNeighbors = row.plansToNeighbors ?? true
         suggestMe = row.suggestMe ?? true
@@ -189,8 +180,7 @@ final class ProfileModel {
     }
 
     /// Another account, or none (`AppSession`): nothing of the last one's stays on the page. The
-    /// switches wait for the next one's row, unless a write of their own stands in for the server
-    /// (the DEBUG samples, tests).
+    /// switches wait for the next one's row, unless the DEBUG samples' write stands in for the server.
     func accountChanged() {
         // The root view's read for this account already let the last one go (it can go out first).
         guard auth.userId != account else { return }
@@ -204,13 +194,14 @@ final class ProfileModel {
         onboardedAt = nil
         isAdmin = false
         bio = ""
-        coverUrl = nil
         extras = nil
         extrasAnswered = false
         loaded = false
-        if writePlans == nil { plansToFriends = nil }
-        if writeNeighbors == nil { plansToNeighbors = nil }
-        if writeSuggest == nil { suggestMe = nil }
+        if sampleWrite == nil {
+            plansToFriends = nil
+            plansToNeighbors = nil
+            suggestMe = nil
+        }
     }
 
     // MARK: - Onboarding's answers
@@ -371,23 +362,18 @@ final class ProfileModel {
 
     /// Saves the edit; nil when the server took it, else why it didn't.
     func save(name: String, image: UIImage?, interests: [String],
-              bio: String? = nil, cover: UIImage? = nil) async -> SaveProblem? {
+              bio: String? = nil) async -> SaveProblem? {
         turn += 1
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let newBio = bio.map { Self.clampBio($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         var newUrl = avatarUrl
-        var newCover: String?
         do {
             // A newly picked photo must upload successfully; otherwise we'd save a
             // profile that silently dropped the avatar the user chose.
             if let image, let data = Self.avatarJPEG(image) { newUrl = try await profiles.uploadPhoto(data) }
-            // A cover, as wide as the phone at 3x (`coverJPEG`), into the same folder.
-            if let cover, let data = Self.coverJPEG(cover) {
-                newCover = try await profiles.uploadPhoto(data, name: "cover")
-            }
             try await profiles.upsert(displayName: trimmed.isEmpty ? nil : trimmed,
                                       avatarUrl: newUrl, interests: interests, onboarded: false,
-                                      bio: canDescribe ? newBio : nil, coverUrl: canDescribe ? newCover : nil)
+                                      bio: canDescribe ? newBio : nil)
         } catch {
             Log.network("Profile.save: \(error)")
             return SaveProblem.of(error)
@@ -399,7 +385,6 @@ final class ProfileModel {
         avatarUrl = newUrl
         interestIds = interests
         if canDescribe, let newBio { self.bio = newBio }
-        if let newCover { coverUrl = newCover }
         keep()
         return nil
     }
@@ -422,7 +407,7 @@ final class ProfileModel {
         return out
     }
 
-    /// The cover as it uploads: at most 1290 px wide (a 430 pt phone at 3x), as a JPEG.
+    /// A wide photo as it uploads, a post's (`NewPost`): at most 1290 px wide (a 430 pt phone at 3x), as a JPEG.
     nonisolated static func coverJPEG(_ image: UIImage) -> Data? {
         let wide = image.size.width
         guard wide > 0 else { return nil }
@@ -483,28 +468,21 @@ final class ProfileModel {
     /// write the server refuses flips the switch back, unless a newer tap moved it, then
     /// shakes it with an error buzz (taste.md, 2026-09-27), as the Calendar switch does.
     func setPlansToFriends(_ on: Bool) async {
-        await flip(\.plansToFriends, to: on, failures: \.plansFailures) { [self] in
-            if let writePlans { try await writePlans($0) } else { try await profiles.setSwitch("plans_to_friends", $0) }
-        }
+        await flip(\.plansToFriends, to: on, failures: \.plansFailures, column: "plans_to_friends")
     }
 
     /// "Show me to neighbors going": the same switch, its own column.
     func setPlansToNeighbors(_ on: Bool) async {
-        await flip(\.plansToNeighbors, to: on, failures: \.neighborsFailures) { [self] in
-            if let writeNeighbors { try await writeNeighbors($0) } else { try await profiles.setSwitch("plans_to_neighbors", $0) }
-        }
+        await flip(\.plansToNeighbors, to: on, failures: \.neighborsFailures, column: "plans_to_neighbors")
     }
 
     /// "Suggest me to people I may know": the same switch, its own column.
     func setSuggestMe(_ on: Bool) async {
-        await flip(\.suggestMe, to: on, failures: \.suggestFailures) { [self] in
-            if let writeSuggest { try await writeSuggest($0) } else { try await profiles.setSwitch("suggest_me", $0) }
-        }
+        await flip(\.suggestMe, to: on, failures: \.suggestFailures, column: "suggest_me")
     }
 
     private func flip(_ value: ReferenceWritableKeyPath<ProfileModel, Bool?>, to on: Bool,
-                      failures: ReferenceWritableKeyPath<ProfileModel, Int>,
-                      write: (Bool) async throws -> Void) async {
+                      failures: ReferenceWritableKeyPath<ProfileModel, Int>, column: String) async {
         guard let shown = self[keyPath: value], shown != on else { return }
         self[keyPath: value] = on
         guard !writing.contains(value) else { return }
@@ -513,7 +491,7 @@ final class ProfileModel {
         var saved = shown
         while let want = self[keyPath: value], want != saved {
             do {
-                try await write(want)
+                if let sampleWrite { try await sampleWrite() } else { try await profiles.setSwitch(column, want) }
                 saved = want
             } catch {
                 guard self[keyPath: value] == want else { continue }

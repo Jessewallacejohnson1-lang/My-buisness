@@ -18,7 +18,7 @@ struct TagRoute: Hashable {
 
 struct TagPage: View {
     let tag: String
-    @Environment(TownFeed.self) private var feed: TownFeed?
+    @Environment(TownFeed.self) private var feed
     /// nil until the first read answers.
     @State private var posts: [TownPost]?
     @State private var failed = false
@@ -30,7 +30,7 @@ struct TagPage: View {
                 LazyVStack(spacing: 0) {
                     ForEach(shown, id: \.id) { post in
                         // Not interested or Report folds the post into the Town feed's Undo line, then away.
-                        if let feed, let hide = feed.hides.undo, hide.id == post.id {
+                        if let hide = feed.hides.undo, hide.id == post.id {
                             FeedUndoLine(hide: hide, feed: feed)
                         } else {
                             FeedPostCard(post: post)
@@ -38,8 +38,8 @@ struct TagPage: View {
                     }
                 }
                 .padding(.top, PageMetric.bar + 8)
-                .animation(Motion.sheet, value: feed?.hides.undo)
-                .animation(Motion.sheet, value: feed?.hides.hiddenIDs)
+                .animation(Motion.sheet, value: feed.hides.undo)
+                .animation(Motion.sheet, value: feed.hides.hiddenIDs)
             }
             // Pull to read again; also the way to retry a failed read.
             .refreshable { await read() }
@@ -51,7 +51,7 @@ struct TagPage: View {
         .overlay {
             if failed && shown.isEmpty {
                 ContentUnavailableView("Couldn't load", systemImage: "number",
-                                       description: Text("Check your connection and try again."))
+                                       description: Text(FeedStateCopy.retryMessage))
                     .allowsHitTesting(false)
             }
         }
@@ -61,7 +61,7 @@ struct TagPage: View {
 
     /// The posts, less any you took out or deleted since the read.
     private var shown: [TownPost] {
-        (posts ?? []).filter { !(feed?.hides.isHidden(id: $0.id, host: "") ?? false) }
+        (posts ?? []).filter { !feed.hides.isHidden(id: $0.id, host: "") }
     }
 
     private func read() async {

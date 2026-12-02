@@ -284,7 +284,7 @@ struct GameMatchup: View {
     static func splitColors(_ teams: [Game.Team]) -> [UInt32?] {
         let own = teams.map { vivid($0).map(splitTone) }
         guard own.count == 2, let home = own[0], let away = own[1], close(home, away) else { return own }
-        return [home, scaled(away, by: awayShade)]
+        return [home, TeamPage.brighter(away, by: awayShade)]
     }
 
     /// A light side goes to `splitDepth`, as before; a bright side the lightness test misses (a gold at middle
@@ -305,10 +305,6 @@ struct GameMatchup: View {
     static let splitGoldDepth = 0.38
     /// The away side of two close colors, each channel at this share: the mock's 58% mix with black.
     static let awayShade = 0.58
-
-    private static func scaled(_ rgb: UInt32, by share: Double) -> UInt32 {
-        [16, 8, 0].reduce(0) { $0 | UInt32((Double(rgb >> $1 & 0xFF) * share).rounded()) << $1 }
-    }
 
     /// Hues closer than this read as one color once both are deepened (Saint Ben's red and Macalester's
     /// orange-red sit 24° apart).
@@ -362,12 +358,7 @@ struct GameMatchup: View {
 
     /// Hue (0 to 1), lightness and saturation.
     private static func hls(_ rgb: UInt32) -> (Double, Double, Double) {
-        let r = Double(rgb >> 16 & 0xFF) / 255, g = Double(rgb >> 8 & 0xFF) / 255, b = Double(rgb & 0xFF) / 255
-        let high = max(r, g, b), low = min(r, g, b), l = (high + low) / 2, d = high - low
-        guard d > 0 else { return (0, l, 0) }
-        let s = l > 0.5 ? d / (2 - high - low) : d / (high + low)
-        let h = high == r ? (g - b) / d + (g < b ? 6 : 0) : high == g ? (b - r) / d + 2 : (r - g) / d + 4
-        return (h / 6, l, s)
+        EventLook.hls(Double(rgb >> 16 & 0xFF) / 255, Double(rgb >> 8 & 0xFF) / 255, Double(rgb & 0xFF) / 255)
     }
 
     /// The page's Attend: our team's own color (Jesse, game-card 12), bright enough to show on the dark, as the
@@ -1300,14 +1291,22 @@ struct LogoDisc: View {
     }
 
     var body: some View {
-        let loaded = logo.flatMap(logos.image(for:))
+        // The Town's own logo is in the app (a follow of the Town's page, added-pill review): nothing to read.
+        let town = logo == Town.logoURL
+        let loaded = town ? nil : logo.flatMap(logos.image(for:))
         let fit = fits ? loaded.flatMap { image in logo.map { LogoFit.of(image, url: $0) } } : nil
         let image = fit?.image ?? loaded
         ZStack {
             if disc {
                 Circle().fill(.white)
             }
-            if let image, let fit, disc {
+            if town {
+                // Whole, as the Following list draws it.
+                Image(Town.logo)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+            } else if let image, let fit, disc {
                 let width = logoSide / 2 / max(fit.reach, 0.5)
                 Image(uiImage: image)
                     .resizable()
@@ -1349,9 +1348,9 @@ struct LogoDisc: View {
         // Nothing crosses the disc's edge, whatever the measure missed; a lifted logo's cast reaches a side past its frame.
         .clipShape(disc ? AnyShape(Circle()) : lift == nil ? AnyShape(Rectangle()) : AnyShape(Rectangle().inset(by: -logoSide)))
         .animation(Motion.smooth, value: image != nil)
-        .task(id: logo) { if let logo { logos.prefetch([logo]) } }
+        .task(id: logo) { if let logo, !town { logos.prefetch([logo]) } }
         #if DEBUG
-        .onAppear { if let logo { ReadAheadLog.cameOn("logo", ready: logos.images[logo] != nil, logo) } }
+        .onAppear { if let logo, !town { ReadAheadLog.cameOn("logo", ready: logos.images[logo] != nil, logo) } }
         #endif
     }
 }

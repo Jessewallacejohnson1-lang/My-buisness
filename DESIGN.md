@@ -96,8 +96,7 @@ opacity to secondary text over a filled surface.
 
 **Emphasis is weight, never colour.** Where a state used to be carried by hue it is now
 carried by value, weight, shape, or filled-vs-outlined — e.g. calendar days with
-happenings are `ink` and empty days `inkSecondary`; `InlineAction` success is filled ink
-and error is outlined; live map pins carry a static ring.
+happenings are `ink` and empty days `inkSecondary`; live map pins carry a static ring.
 
 **Allowed raw hexes** — only two files: `BlockPartyColor.swift` itself, and
 `Features/Map/BasemapPalette.swift`, whose cartography ramp is **deliberately
@@ -132,7 +131,6 @@ From `BlockPartyMetrics.swift`.
 - **Radius scale — three tokens:** `Radius.button 12` (buttons — a **rounded square, never a pill**), `Radius.tile 16`, `Radius.card 20`. Always `.continuous`. The old `sm/md/lg/xl` scale is gone.
 - **One elevation:** `CardShadow` = black @ 6%, radius 10, y 4 — neutral, replacing the old warm-brown hex. Prefer a `hairline` border over a shadow; reach for shadow only when something genuinely floats (FAB, sheet).
 - **`blockPartyCard(radius:padding:)`** — the house card: `surface` fill, hairline border, `card` radius, the one shadow. Default padding 16.
-- **`blockPartyHairline(radius:)`** — bordered surface, no shadow (chips, inputs, flat tiles).
 - **Map shadows:** `mapFloatShadow` (y2, blur10, 10%) and `mapSheetShadow` (y−2 upward, blur16, 8%) — softer/diffuse, no hard edges.
 - **Spacing:** Home stack uses ~18pt section spacing and 18pt horizontal insets; vary rhythm rather than one uniform gap. Cards are used deliberately; **never nest cards**.
 

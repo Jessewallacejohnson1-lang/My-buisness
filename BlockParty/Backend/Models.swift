@@ -8,7 +8,9 @@
 
 import Foundation
 
-enum ClubStatus: String, Codable { case pending, approved, rejected }
+/// A Group's or a post's review state. A Group is `pending` while its checks run (only its starter, members and the
+/// invited see it), `rejected` (only its starter) or `closed` by its Admin (`clubs_status_check`).
+nonisolated enum ClubStatus: String, Codable, Sendable { case pending, approved, rejected, closed }
 /// A `club_events` row's kind: an Event, a trail, or a neighbour's post (BP app town-feed 29).
 enum PostKind: String, Codable { case event, trail, post }
 
@@ -62,9 +64,9 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var meetings: [Meeting] = []
     var memberCount = 0
     var joined = false
-    /// "approved", or, for a Group a neighbour started (BP app start-a-group 02), "pending" while its checks run
-    /// (only its starter, members and the invited see it) or "rejected" (only its starter).
-    var status = "approved"
+    /// Approved, or for a Group a neighbour started (BP app start-a-group 02) pending or rejected; a word the app
+    /// doesn't know reads as approved.
+    var status = ClubStatus.approved
     /// "Sam": who invited you, while you aren't in it yet.
     var invitedBy: String? = nil
     /// The photo its starter picked; a Group from the town's list has none.
@@ -82,7 +84,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var alwaysPrivate = false
 
     /// You run it (start-a-group 04): its Admin, who edits, hands over and closes it. A turned-down Group has none.
-    var isAdmin: Bool { requests != nil && status != "rejected" }
+    var isAdmin: Bool { requests != nil && status != .rejected }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
@@ -120,7 +122,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         meetings = ((try? c.decodeIfPresent([Lenient<Meeting>].self, forKey: .meetings)) ?? []).compactMap(\.value)
         memberCount = (try? c.decodeIfPresent(Int.self, forKey: .memberCount)) ?? 0
         joined = (try? c.decodeIfPresent(Bool.self, forKey: .joined)) ?? false
-        status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? "approved"
+        status = (try? c.decodeIfPresent(ClubStatus.self, forKey: .status)) ?? .approved
         invitedBy = try? c.decodeIfPresent(String.self, forKey: .invitedBy)
         imageUrl = (try? c.decodeIfPresent(String.self, forKey: .imageUrl)).flatMap { $0.flatMap(URL.init(string:)) }
         isPrivate = (try? c.decodeIfPresent(Bool.self, forKey: .isPrivate)) ?? false
@@ -374,6 +376,8 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var title: String? = nil
     /// The interest it shares with you, by id, for its ••• sheet's why line (news-menu); nil when none.
     var interest: String? = nil
+    /// What your taps taught that lifted it (feed-learns 06), for the same line; nil when none.
+    var learned: String? = nil
     /// Whether you hearted it, and every account's hearts, as the read sent them (inside-cards 22);
     /// `RealLifeActions` lays your taps over them.
     var hearted = false
@@ -876,25 +880,23 @@ struct TownProfile: Decodable {
     var plansToNeighbors: Bool? = nil
     /// "Suggest me to people I may know" (daily-tab 22): nil when the read didn't carry it.
     var suggestMe: Bool? = nil
-    /// Profile's bio and cover photo (BP app references/profile-remake).
+    /// Profile's bio (BP app references/profile-remake).
     var bio: String? = nil
-    var coverUrl: String? = nil
     /// When the row was made: "Neighbor since" for an account that never onboarded.
     var createdAt: String? = nil
 }
 
-/// A profile's page beyond its name and photo (`get_profile`): the bio, the cover, how many
+/// A profile's page beyond its name and photo (`get_profile`): the bio, how many
 /// friends, the groups they're in, for a friend the Events you're both Going to, and how many
 /// they follow.
 struct ProfileExtras: Decodable, Equatable {
     var bio: String? = nil
-    var coverUrl: String? = nil
     var friends = 0
     var groupIds: [String] = []
     var bothGoing: [String] = []
     /// Places, people, teams and pages they follow, as you may see them (BP app
     /// references/profile-middle). Nil from a `get_profile` without it: a plain number would make
-    /// that whole answer fail to read, bio, cover and friends with it.
+    /// that whole answer fail to read, bio and friends with it.
     var following: Int? = nil
     /// People following them whom you may find (BP app backlog 34). Nil from a `get_profile` without it.
     var followers: Int? = nil

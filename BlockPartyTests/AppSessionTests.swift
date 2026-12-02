@@ -38,7 +38,8 @@ final class AppSessionTests: XCTestCase {
     }
 
     /// The shell's models, each reading for whoever is signed in: account a is Going to e1, b isn't.
-    private func session(actions: RealLifeActions? = nil) -> AppSession {
+    /// `groups` is what each Groups read answers.
+    private func session(actions: RealLifeActions? = nil, groups: [TownGroup] = []) -> AppSession {
         let actions = actions ?? RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
                                                  setGoing: { _, _ in }, setHeart: { _, _ in })
         return AppSession(
@@ -53,7 +54,7 @@ final class AppSessionTests: XCTestCase {
             you: YouModel(read: { _, _ in
                 let who = try await self.read("get_my_going")
                 return [self.event("going-\(who)")]
-            }, groups: { _ = try await self.read("get_groups"); return [] }),
+            }),
             likes: YouModel(read: { _, _ in
                 let who = try await self.read("get_my_likes")
                 return [self.event("liked-\(who)")]
@@ -70,7 +71,10 @@ final class AppSessionTests: XCTestCase {
             // client like the rest.
             profile: ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone),
             hello: HelloInbox(keep: phone),
-            supabase: Supabase(auth: auth, send: server.send), phone: phone)
+            supabase: Supabase(auth: auth, send: server.send), groups: {
+                server.answers["rpc/get_groups"] = .groups(groups)
+                return GroupsModel(supabase: Supabase(auth: auth, send: server.send))
+            }(), phone: phone)
     }
 
     private func signIn(_ id: String) {
@@ -99,7 +103,7 @@ final class AppSessionTests: XCTestCase {
         phone.set(["e1"], forKey: HelloInbox.seenKey)
         XCTAssertEqual(session.you.going?.map(\.id), ["going-a"])
         XCTAssertEqual(session.likes.going?.map(\.id), ["liked-a"])
-        XCTAssertNotNil(session.you.groups)
+        XCTAssertNotNil(session.groups.all)
         XCTAssertNotNil(session.notices.list)
         XCTAssertTrue(session.friendsBook.dot)
         XCTAssertFalse(session.eventOfTheDay.needsRead(now: Date()))
@@ -116,7 +120,7 @@ final class AppSessionTests: XCTestCase {
         XCTAssertFalse(session.actions.heart(card).isHearted, "a's Heart")
         XCTAssertTrue(session.actions.likedTapped.isEmpty, "a's Hearts this session")
         XCTAssertNil(session.you.going, "a's You tab")
-        XCTAssertNil(session.you.groups, "a's groups")
+        XCTAssertNil(session.groups.all, "a's groups")
         XCTAssertNil(session.likes.going, "a's Liked list")
         XCTAssertTrue(session.eventOfTheDay.needsRead(now: Date()), "a's Event of the day reads again")
         XCTAssertTrue(session.followingNews.items.isEmpty, "a's followed places' News")
@@ -145,14 +149,13 @@ final class AppSessionTests: XCTestCase {
     }
 
     /// Your Profile stays between visits to You (`AppSession` keeps it), and another account never
-    /// opens on the last one's name, photo, cover, bio or switches (five-tabs 03).
+    /// opens on the last one's name, photo, bio or switches (five-tabs 03).
     func testAnotherAccountOpensOnAnEmptyProfile() {
         signIn("a")
         let session = session()
         let profile = session.profile
         profile.displayName = "Account A"
         profile.avatarUrl = "photo-a"
-        profile.coverUrl = "cover-a"
         profile.bio = "a's bio"
         profile.sinceLabel = "October 2025"
         profile.plansToFriends = false
@@ -164,7 +167,6 @@ final class AppSessionTests: XCTestCase {
         XCTAssertTrue(session.profile === profile, "one Profile for the session, kept between visits")
         XCTAssertEqual(profile.displayName, Interests.displayName(phone) ?? "")
         XCTAssertNil(profile.avatarUrl, "a's photo")
-        XCTAssertNil(profile.coverUrl, "a's cover")
         XCTAssertEqual(profile.bio, "", "a's bio")
         XCTAssertNil(profile.sinceLabel)
         XCTAssertNil(profile.plansToFriends, "a's switch waits for b's row")
@@ -301,6 +303,24 @@ final class AppSessionTests: XCTestCase {
         XCTAssertEqual(written, [picked])
     }
 
+    /// The session wires the Groups read to its actions and to Search: a fresh read says who's in what, and an
+    /// Admin's edit reaches Search's shelf at once, with no caller passing either on (codebase-health-3 08).
+    func testAGroupsReadTellsTheSessionWhosInWhat() async {
+        signIn("a")
+        var lions = TownGroup(id: "lions", name: "Lions Club", memberCount: 9)
+        lions.joined = true
+        let session = session(groups: [lions])
+        XCTAssertFalse(session.actions.member(groupID: "lions", inGroup: false).isMember, "the card's word, before a read")
+        await session.searchModel.readGroups()
+        XCTAssertTrue(session.actions.member(groupID: "lions", inGroup: false).isMember, "the read's word")
+        XCTAssertEqual(session.searchModel.groups.map(\.name), ["Lions Club"], "Search's shelf, from the same read")
+        XCTAssertEqual(functions(from: 0), ["get_groups"])
+
+        lions.name = "St. Joe Lions"
+        session.groups.saved(lions)
+        XCTAssertEqual(session.searchModel.groups.map(\.name), ["St. Joe Lions"], "an edit, on Search at once")
+    }
+
     /// The shell's real models, not stand-ins, handed the session's one client: after a switch
     /// every one's reads arrive at the fake server as the new account, so none goes around the
     /// session to the live network or the last account's token.
@@ -310,9 +330,6 @@ final class AppSessionTests: XCTestCase {
         let session = AppSession(profile: ProfileModel(supabase: client, phone: phone), supabase: client,
                                  phone: phone)
         addTeardownBlock { TownFeedCache.clear() }
-        // Search has read its groups, so it reads them again for the next account.
-        session.searchModel.show([TownGroup]())
-
         signIn("b")
         await session.accountChanged(from: "a", to: "b", signedIn: true).value
         // The reads a switch doesn't start: the Liked list, a day in Daily's week, a hide.

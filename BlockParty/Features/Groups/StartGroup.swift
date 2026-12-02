@@ -38,7 +38,7 @@ nonisolated struct StartGroupDraft: Equatable {
         }
         let typed = stems(name)
         guard !typed.isEmpty else { return [] }
-        let live = groups.filter { $0.status == "approved" }
+        let live = groups.filter { $0.status == .approved }
         let shared: [Int] = live.map { stems($0.name).intersection(typed).count }
         // The Town's order breaks a tie: a stable sort over the indexes.
         let order: [Int] = live.indices.filter { shared[$0] > 0 }
@@ -91,7 +91,7 @@ struct StartGroupSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(RealLifeActions.self) private var actions
-    @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var townGroups
 
     @State private var draft = StartGroupDraft()
     @State private var image: UIImage?
@@ -342,7 +342,7 @@ struct StartGroupSheet: View {
             var group = TownGroup(id: id, name: draft.cleanName, kind: draft.kind,
                                   photos: photo.map { [PlacePicture(url: $0, kind: .photo)] } ?? [], memberCount: 1)
             group.joined = true
-            group.status = "pending"
+            group.status = .pending
             group.imageUrl = photo
             group.isPrivate = madePrivate
             group.alwaysPrivate = alwaysPrivate == true
@@ -372,8 +372,9 @@ struct StartGroupSheet: View {
         started(group)
     }
 
+    /// Every list reads the Groups again, with the new one.
     private func refresh() {
-        Task { if let groups = await you.refreshGroups() { actions.read(groups) } }
+        Task { await townGroups.read(fresh: true) }
     }
 }
 

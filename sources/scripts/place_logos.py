@@ -36,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
+from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 
 MAX = 8           # places looked at a morning: one site read and up to FILES pictures each, a second apart per server
@@ -223,12 +224,8 @@ def prepare(folder, db, today, fetch=run.fetch, grab=None, scrape=run.firecrawl)
 def answers_in(text):
     """A helper's JSON lines, by place key; a line that isn't one is skipped."""
     out = {}
-    for ln in text.splitlines():
-        try:
-            a = json.loads(ln.strip().strip(","))
-        except ValueError:
-            continue
-        if isinstance(a, dict) and isinstance(a.get("place"), str):
+    for a in json_lines(text):
+        if isinstance(a.get("place"), str):
             out[a["place"]] = a
     return out
 

@@ -522,7 +522,7 @@ private struct ChatRow: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let ago = ChatWords.ago(chat.lastDate, now: context.date)
+            let ago = DateHelpers.ago(chat.lastDate, now: context.date)
             NavigationLink(value: ChatRoute.chat(chat)) {
                 HStack(spacing: 0) {
                     ChatFace(chat: chat)
@@ -654,13 +654,13 @@ struct ChatGroupFace: View {
 struct ChatFace: View {
     let chat: Chat
     var size = ChatMetric.face
-    @Environment(YouModel.self) private var you: YouModel?
+    @Environment(GroupsModel.self) private var townGroups: GroupsModel?
 
     var body: some View {
         if let card = chat.card {
             ChatEventFace(card: card, size: size)
         } else if let club = chat.clubId {
-            ChatGroupFace(group: you?.groups?.first { $0.id == club }, size: size)
+            ChatGroupFace(group: townGroups?.group(club), size: size)
         } else if chat.kind == .direct || chat.others.count < 2 {
             Avatar(avatarUrl: chat.others.first?.avatarUrl, size: size)
         } else {
@@ -714,7 +714,7 @@ struct ChatFailedLine: View {
 
     var body: some View {
         Button { Task { await retry() } } label: {
-            Text("Check your connection and try again.")
+            Text(FeedStateCopy.retryMessage)
                 .appleFont(13)
                 .foregroundStyle(Hue.chatGrey)
                 .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)

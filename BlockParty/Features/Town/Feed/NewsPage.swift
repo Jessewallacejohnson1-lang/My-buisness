@@ -103,7 +103,7 @@ struct NewsPage: View {
         static let row: CGFloat = 44
     }
 
-    @Environment(RealLifeActions.self) private var actions: RealLifeActions?
+    @Environment(RealLifeActions.self) private var actions
     /// Its open and taps go up with the Town feed's views (feed-learns 02).
     @Environment(\.feedViews) private var taps
     @Environment(\.hostOpener) private var opener
@@ -137,10 +137,8 @@ struct NewsPage: View {
                                    label: urls.count > 1 ? "Photos from \(news.place)" : "Photo from \(news.place)")
                             .onChange(of: photoPage) { _, page in if (page ?? 0) > 0 { tapped(.photo) } }
                     }
-                    if let actions {
-                        actionRow(actions)
-                            .padding(.horizontal, Metric.rowSide)
-                    }
+                    actionRow(actions)
+                        .padding(.horizontal, Metric.rowSide)
                     if let via = news.via {
                         Button(action: openPost) {
                             Text("View on \(via)")
@@ -161,10 +159,10 @@ struct NewsPage: View {
         .toolbar(.hidden, for: .navigationBar)
         // Only while it's open does a heart the server turns back shake here, as on its card.
         .onAppear {
-            actions?.cardOpened(news.id)
+            actions.cardOpened(news.id)
             tapped(.open)
         }
-        .onDisappear { actions?.cardClosed(news.id) }
+        .onDisappear { actions.cardClosed(news.id) }
     }
 
     /// An open or a tap here, for the Feed to learn from (feed-learns 02).
@@ -213,7 +211,7 @@ struct NewsPage: View {
 
     /// "27m · Facebook": how long ago Block Party found it, and where it was posted.
     private var subLine: String {
-        [news.published.map { PostingCard.relativeLabel(for: $0) }, news.via].compactMap { $0 }.joined(separator: " · ")
+        [news.published.map { DateHelpers.ago($0) }, news.via].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var placeRow: FollowRow? {

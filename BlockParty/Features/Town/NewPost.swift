@@ -215,9 +215,12 @@ struct NewPostDraft: Equatable {
     var tagged: [Neighbor] = []
     /// The friends and places picked from the `@` row, in the order picked (town-feed 60).
     var atNames: [AtName] = []
-    var place = ""
+    /// A new first place that was one of the others takes that one's row away (the review).
+    var place = "" { didSet { morePlaces = NewEventDraft.extra(after: place, morePlaces) } }
     /// An Event's places after the first (BP app town-feed 54); a post keeps one place.
     var morePlaces: [String] = []
+    /// The rows under Place: none until a first place is picked, the others kept for when one is.
+    var shownMorePlaces: [String] { location == nil ? [] : morePlaces }
 
     /// The round + after Place: a first place is picked and there's room for another.
     var canAddPlace: Bool {
@@ -841,10 +844,6 @@ struct NewPostSheet: View {
         }
         .tint(Hue.ink)
         .onChange(of: model.picks) { Task { await model.load() } }
-        // A new first place that was one of the others takes that one's row away (the review).
-        .onChange(of: model.draft.place) { _, place in
-            model.draft.morePlaces = NewEventDraft.extra(after: place, model.draft.morePlaces)
-        }
         // A swipe down can't throw away what's typed or picked; the X asks first.
         .interactiveDismissDisabled(model.busy || model.edited)
         .task { if !me.loaded { await me.read() } }
@@ -1143,7 +1142,7 @@ struct NewPostSheet: View {
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
-            ForEach(model.draft.location == nil ? [] : model.draft.morePlaces, id: \.self) { name in
+            ForEach(model.draft.shownMorePlaces, id: \.self) { name in
                 morePlace(name)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }

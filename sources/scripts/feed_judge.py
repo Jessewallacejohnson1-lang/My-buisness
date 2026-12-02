@@ -35,7 +35,7 @@ MOST = 0.25         # of a check's items two judges may change; FEW always may
 FEW = 4
 SOCIAL = "or=(source_url.ilike.*facebook.com*,source_url.ilike.*instagram.com*)"
 EVENT = ("id,title,event_date,start_time,end_at,all_day,location,description,price,ages,source_name,source_url,moved_at,"
-         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id")
+         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category")  # category: is_game reads Watch sports
 NEWS = "id,title,blurb,category,source_name,source_url,post_words,posted_at,ends_on,starts_at,created_at,published_at,status"
 REASONS = {"copy": "other", "over": "other", "not open": "not_event", "not an event or news": "not_event"}
 CHECK = re.compile(r"^\[check\] (.+) \((\d{4}-\d\d-\d\d)\): (.+)$", re.M)
@@ -74,7 +74,7 @@ def to_judge(db, now):
         events += [e for e in named if e["id"] not in have and (e["title"], e["event_date"]) in checks]
     events = showing(events, today)
     news = [n for n in db.rest("GET", f"board_items?select={NEWS}&status=eq.published&created_at=gte.{since}&{SOCIAL}") or []
-            if now < write_judged.news_lasts_until(n)]
+            if now < write_judged.news_times(n)[1]]
     ids = [e["id"] for e in events]
     posts = {}
     for m in (db.rest("GET", "event_mentions?select=event_id,source_name,source_url,host_words,first_seen"
@@ -88,7 +88,7 @@ def to_judge(db, now):
         also += [("Event", e) for e in showing(db.rest("GET", f"club_events?select={EVENT}&{LIVE}&source_name=in.{in_list(hosts)}"
                  f"&or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}&order=event_date&limit=1000") or [], today)]
         also += [("News", n) for n in db.rest("GET", f"board_items?select={NEWS}&status=eq.published&source_name=in.{in_list(hosts)}"
-                 f"&published_at=gte.{quote((now - timedelta(days=30)).isoformat())}") or [] if now < write_judged.news_lasts_until(n)]
+                 f"&published_at=gte.{quote((now - timedelta(days=30)).isoformat())}") or [] if now < write_judged.news_times(n)[1]]
     return out, also
 
 
@@ -162,11 +162,11 @@ def prepare(out, now=None, db=None, grab=None, page=None):
         if not (pics or check or any(p.get("words") for p in posts)):
             continue  # nothing to hold it against
         mates = [line(k, o) for k, o in [(k, o) for k, o, *_ in new] + others if o["source_name"] == r["source_name"] and o["id"] != r["id"]]
-        items.append({"item": key, **it, "what_was_posted": words_, **({"pictures": pics} if pics else {}),
+        items.append({"item": key, "now": chicago(now.isoformat()), **it, "what_was_posted": words_, **({"pictures": pics} if pics else {}),
                       **({"also_live_from_this_host": mates[:ALSO]} if mates else {})})
         laid[key] = {"id": r["id"], "kind": kind, "title": r["title"], "host": r["source_name"], "read_as": read_as(shown(kind, r), posts, check),
                      "shown": it, "said": " ".join(p.get("words") or "" for p in posts) + " " + str(it.get("its_page_says") or ""),
-                     "posted": r.get("posted_at")}
+                     "posted": r.get("posted_at"), "ends": r.get("end_at") if kind == "Event" else None}
     keeps = {a: {"id": i} for i, a in alias.items()}
     (folder / "laid.json").write_text(json.dumps({"items": laid, "names": keeps}, indent=1, ensure_ascii=False))
     for n, i in enumerate(range(0, len(items), PER_JUDGE), 1):
@@ -282,9 +282,22 @@ def said_by(j):
     return f"{what}: {j['why']}" if j.get("why") else what
 
 
-def decide(it, a, b, names):
+def ended(it, now):
+    """Over in Chicago: an Event's end has passed, or with no end its day is before today; a News' shows-until is
+    before today. The judges once read the cloud's clock, a day ahead after 6 PM here (watch-every-place 56)."""
+    today, was = now.astimezone(LOCAL).date(), it["shown"]
+    if it["kind"] == "News":
+        return bool(was.get("shows_until")) and date.fromisoformat(was["shows_until"][:10]) < today
+    if it.get("ends"):
+        return datetime.fromisoformat(it["ends"]) < now
+    return bool(was.get("day")) and date.fromisoformat(was["day"]) < today
+
+
+def decide(it, a, b, names, now):
     """(outcome, why, the fix or None, the take-out's reason or None, the id of the copy kept or None)."""
     both = a["verdict"] if a["verdict"] == b["verdict"] else None
+    if both == "take out" and a.get("reason") == b.get("reason") == "over" and not ended(it, now):
+        both = None  # not over yet in Chicago: a differ line, nothing taken out
     why = " ".join(str(a.get("why") or b.get("why") or "").split())[:280]
     if both == "fine":
         return "fine", None, None, None, None
@@ -309,13 +322,14 @@ def change_words(it, fix):
                      for k, v in fix.items() if k != "place_entry_id")
 
 
-def keep(out, dry_run=False, db=None):
+def keep(out, dry_run=False, db=None, now=None):
+    now = now or datetime.now(timezone.utc)
     folder = out / "feed-judge"
     kept = json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {"items": {}, "names": {}}
     laid, names = kept["items"], kept["names"]
     a, b = answers(folder / "a.jsonl", laid), answers(folder / "b.jsonl", laid)
     both = [k for k in laid if k in a and k in b]
-    say = {k: decide(laid[k], a[k], b[k], names) for k in both}
+    say = {k: decide(laid[k], a[k], b[k], names, now) for k in both}
     gone = {laid[k]["id"] for k, d in say.items() if d[0] == "taken out"}
     for k, d in say.items():  # two copies each taken out for the other: neither
         if d[4] in gone:
@@ -449,6 +463,23 @@ def selftest():
         lines, rows = run([place, copy], [place, copy])
         FEW = few
         check(not rows and sum("held, too many at once" in x for x in lines) == 2, "too many at once: held, none written")
+    # watch-every-place 56: `over` is held to Chicago's clock, and the judges are told it.
+    check(batch[0].get("now") == "Wed 2026-11-25 4:00 PM", f"each item carries Chicago's now ({batch[0].get('now')})")
+    over = {"verdict": "take out", "reason": "over", "why": "today is 2026-11-26"}
+    at = lambda h, m: datetime(2026, 11, 26, h, m, tzinfo=LOCAL)
+    bethel = {"id": "e9", "kind": "Event", "title": "If Nothing Else Band", "shown": {"day": "2026-11-25", "start": "8 PM"}, "ends": None}
+    melrose = {"id": "e8", "kind": "Event", "title": "Melrose vs Albany", "shown": {"day": "2026-11-26"}, "ends": "2026-11-26T18:00:00-06:00"}
+    check(decide({**bethel, "shown": {"day": "2026-11-26"}}, over, over, {}, at(19, 45))[0] == "differ"
+          and decide(bethel, over, over, {}, at(19, 45))[0] == "taken out",
+          "no end: over only once its day is before Chicago's today, though both judges say so")
+    check(decide(melrose, over, over, {}, at(19, 47))[0] == "taken out" and decide(melrose, over, over, {}, at(17, 0))[0] == "differ",
+          "with an end: over once it has ended")
+    peony = {"id": "n9", "kind": "News", "title": "White Peony Shop Small deals", "shown": {"shows_until": "2026-11-28"}}
+    check(decide(peony, over, over, {}, datetime(2026, 11, 28, 19, 30, tzinfo=LOCAL))[0] == "differ"
+          and decide(peony, over, over, {}, datetime(2026, 11, 29, 8, tzinfo=LOCAL))[0] == "taken out",
+          "a News is over once its shows-until is before today")
+    check(not showing([ev(7, "SJU Hockey vs. Bethel", category="watch_sports", source_name="SJU Athletic Activities")], date(2026, 11, 25))
+          and "category" in EVENT.split(","), "a game told by its category is never judged, and the read brings it")
     it = {"id": "e1", "kind": "Event", "host": "SJU", "title": "Weckström MIAC Goalie of Week", "said": "named the MIAC Defensive Player of the Week. He stopped 54 of 55 shots",
           "shown": {"day": "2027-04-06", "start": "6 PM", "end": "Tue 2027-04-06 7:30 PM", "title": "x"}}
     f = lambda q="MIAC Defensive Player of the Week", **kw: {"fix": kw, "quote": q}

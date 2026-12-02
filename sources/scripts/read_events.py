@@ -38,6 +38,8 @@ exact dates, no model. A source is read when its entry is active and it names a 
   igniter             a junior hockey team's Igniter ticket site (`team`, `venue`, `town`): its home games
   tix                 a junior hockey team's Tix.com ticket list, the JSON its page loads (`team`, `venue`, `town`):
                       its home games
+  sidearm             a college's SIDEARM Sports calendar feed (gojohnnies.com, gobennies.com): every game and
+                      meet; home games as the portal's, the rest for those who follow the college
   diocese             the diocesan paper's iCal feed (The Central Minnesota Catholic): Events within 20 miles,
                       in person, each once, hosted by who its description names
 
@@ -86,6 +88,8 @@ from registry import find_root, load
 from run import fetch, read_page, to_text, deadline, late, part_state, resume_part
 from morning_run import Part
 from towns import TOWNS
+import writer_wins
+from where import IN_PERSON_NOT, NEAR_TOWNS, town_of, venue_of
 
 DAYS_AHEAD = 90
 LOCAL = ZoneInfo("America/Chicago")
@@ -153,8 +157,8 @@ def plain(markup):
 SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\b[A-Z]\.)(?<!\b(?:St|Mr|Dr|Ms|Mt)\.)(?<![ap]\.m\.)\s+(?=[A-Z\"“])")
 
 
-def news_line(text, limit=75):
-    """A News second line from a reader the judge never sees, held to judge.md's 75 characters (BP app
+def news_line(text, limit=writer_wins.FIELDS["news line"]["max"]):
+    """A News second line from a reader the judge never sees, held to judge.md's limit (writer_wins.FIELDS) (BP app
     inside-cards 12): the whole sentences that fit, else none. Never cut mid-sentence."""
     line = ""
     for sentence in SENTENCE_END.split(text or ""):
@@ -181,7 +185,7 @@ def ahead(day, today):
 
 # A game's title and About (BP app smooth-mornings 06) ------------------------------------
 
-TITLE_MAX = 40  # characters: past it the Town's Event of the day poster takes three lines (write_judged's)
+TITLE_MAX = writer_wins.FIELDS["title"]["max"]  # past it the Town's Event of the day poster takes three lines
 # A school's kind after its name, which the level already says: "Willmar MS", "North Junior High".
 SCHOOL_KIND = re.compile(r"\s+(?:MS|Middle School|Junior High|Jr\.? High|High School|School)$")
 LEVEL_SHORT = {"Middle school": "MS"}  # "C-squad" stays whole: the merge rule tells it from varsity by it
@@ -224,13 +228,14 @@ def plays_for(team, school):
     return name == team or name in team.split("-")
 
 
-def game_about(level, sport, home, away, hosted=True, occasion=None):
+def game_about(level, sport, home, away, hosted=True, occasion=None, many=False):
     """A game's About from its schedule alone: its level and sport, who hosts whom (or who plays
     whom, on ground that is neither's), and the night or playoff round the schedule names. Never
     where: the page's place line says that (inside-cards 14, Jesse 2026-11-08). Nothing here to
-    research, so the describe layout leaves games out."""
+    research, so the describe layout leaves games out. `many`: the home side is a nickname, which names the players,
+    "Norsemen host" (a school's name, "Little Falls hosts", is one; watch-every-place 50)."""
     what = f"{level} {sport.lower()}".strip()
-    who = f"{home} hosts {away}" if hosted else f"{home} and {away} play"
+    who = f"{home} {'host' if many else 'hosts'} {away}" if hosted else f"{home} and {away} play"
     return f"{what[:1].upper()}{what[1:]}: {who}." + (f" {occasion}." if occasion else "")
 
 
@@ -561,6 +566,97 @@ def read_csbsju_music(src, entry, today):
     return music_items(fetch(src["url"])[1], src["url"], entry, src, today)
 
 
+
+# CSB/SJU Athletics: SIDEARM's calendar feeds (BP app sourcing-costs 04) ---------------------------------------------
+
+# gojohnnies.com and gobennies.com run on SIDEARM Sports, whose calendar.ashx/calendar.ics lists the whole season: each
+# game's place, start, stream and ticket links, and after it its result ("[W] ...", "W 3-1"). A home game comes as the
+# portal's does (its host, title and About), so the writer keeps one card and the live scores follow it; a game or meet
+# away is for those who follow the college (Jesse, 2026-11-30). A playoff game whose opponent or place is still to come
+# waits, and the dance team's shows stay out, as on the portal.
+SIDEARM_HOSTS = {"gojohnnies.com": "SJU Athletics", "gobennies.com": "CSB Athletics"}
+SIDEARM_TEAMS = {"SJU Athletics": ("saint-johns", "Saint John's", "SJU"),
+                 "CSB Athletics": ("saint-benedict", "Saint Benedict", "CSB")}
+SIDEARM_GAME = re.compile(r"^(?:CSB|SJU) (?P<sport>.+?) (?P<how>vs\.?|at) (?P<them>.+)$")
+SIDEARM_WAITS = re.compile(r"^(tbd|tba|high seed host)$", re.I)  # a place still to come
+# Not a team: a playoff round ("NCAA Sweet Sixteen", "(MIAC Semifinals)"), a trip, a name still to come. A meet's
+# opponent is its meet ("MIAC Championship") and stays.
+SIDEARM_NO_TEAM = re.compile(r"^$|^(tbd|tba)$|\bncaa\b|\bmiac\b|\btrip\b", re.I)
+SIDEARM_TICKETS = re.compile(r"Tickets:\s*(\S+)")
+
+
+def sidearm_items(text, entry, src, today):
+    from write_judged import COLLEGES, NOT_A_TEAM, tidy_title
+    host = SIDEARM_HOSTS[urlparse(src["url"]).netloc.removeprefix("www.")]
+    team, ours, short = SIDEARM_TEAMS[host]
+    out = []
+    for ev in parse_ics(text):
+        get = lambda k: unescape(ev.get(k, ("", ""))[1])
+        if "DTSTART" not in ev or "UID" not in ev:
+            continue
+        start, all_day = when(ev["DTSTART"])
+        if not ahead(start if all_day else start.date(), today):
+            continue
+        title, place = re.sub(r"^\[[WLTN]\]\s*", "", get("SUMMARY")), get("LOCATION").strip(" ,")
+        for college, name in COLLEGES:
+            title = college.sub(name, title)
+        g = SIDEARM_GAME.match(title)
+        if not g or g["sport"].startswith("Dance") or SIDEARM_WAITS.match(place):
+            continue
+        # "DePauw (NCAA Third Round)", "Bethel - Alumnae Day": the team, then its night.
+        m = re.fullmatch(r"(.*?)(?:\s*\((.+)\)|\s+-\s+(.+))?", g["them"].strip())
+        them, night = re.sub(r"^#\d+\s+", "", m[1]).strip(), m[2] or m[3]
+        meet = BOUND_MEET.search(g["sport"]) or NOT_A_TEAM.search(them)
+        if not meet and SIDEARM_NO_TEAM.search(them):
+            continue  # a playoff game whose opponent is still to come
+        home = g["how"].startswith("vs") and bool(HOME_GAME.search(place))
+        # A town campus_town reads from "<town>, Minn."; a place with none ("Naples, Fla.") is far.
+        near = bool(HOME_GAME.search(place)) or bool(re.search(r",\s*(?:MN|Minn\.)", place)) \
+            and campus_town(place) in NEAR_TOWNS
+        kw = {}
+        if home or meet:
+            title, about = campus_game(title, place, host)
+        else:
+            # Away, or on ground neither college's: the host's team first (Jesse, title-and-place rules).
+            teams = [them, ours] if g["how"] == "at" else [ours, them]
+            title = game_title([them, short] if g["how"] == "at" else [short, them], g["sport"])
+            about = game_about("", g["sport"], teams[0], teams[1], hosted=g["how"] == "at", occasion=night)
+            kw["game"] = {"sport": g["sport"], "teams": teams, "occasion": night}
+        url = (SIDEARM_TICKETS.search(get("DESCRIPTION")) or [None, None])[1] or get("URL").replace("&amp;", "&")
+        end = when(ev["DTEND"])[0] if "DTEND" in ev and not all_day else None
+        out.append(judged(entry, src, title=tidy_title(title, host), start=start.isoformat(),
+                          end=end and end.isoformat(), all_day=all_day, place=place, town=campus_town(place) if near else None,
+                          area="campus" if near else "announced", blurb=about, source_name=host,
+                          interest="watch_sports", followers_only=not near, activity_team=team,
+                          source_url=url, source_uid=f"sidearm:{ev['UID'][1].strip()}", **kw))
+    if not out:
+        return out  # a feed that came back empty, not a season called off
+    return out + [{"kind": "schedule", "uid_prefix": "sidearm:", "from": today.isoformat(),
+                   "through": (today + timedelta(DAYS_AHEAD)).isoformat(), "sources": [host]}]
+
+
+SIDEARM_SCORE = re.compile(r"^([WLT]) (\d+)-(\d+)\b", re.M)
+
+
+def sidearm_results(text, today, days=3):
+    """Each game of the last `days` days its feed gives a result for: its uid, as sidearm_items gives it, -> (the
+    college's score, the other team's). SIDEARM writes the college's own first ("L 117-176"); a meet's place ("Third
+    (11 teams)") is no score (BP app sourcing-costs 05)."""
+    out = {}
+    for ev in parse_ics(text):
+        if "DTSTART" not in ev or "UID" not in ev:
+            continue
+        start, all_day = when(ev["DTSTART"])
+        if not today - timedelta(days) <= (start if all_day else start.date()) <= today:
+            continue
+        m = SIDEARM_SCORE.search(unescape(ev.get("DESCRIPTION", ("", ""))[1]))
+        if m:
+            out[f"sidearm:{ev['UID'][1].strip()}"] = (int(m[2]), int(m[3]))
+    return out
+
+def read_sidearm(src, entry, today):
+    return sidearm_items(fetch(src["url"])[1], entry, src, today)
+
 # Minnesota 511 ---------------------------------------------------------------------------
 
 # 511mn.org moved to a new map on 2026-10-21 and its old GraphQL address now answers with the
@@ -820,8 +916,9 @@ NEARBY = {
     "Municipal Athletic Complex": ("St. Cloud", None),
     "Powder Ridge": ("Kimball", None),
     "Radio Tower Field": ("Collegeville", None),
-    "River Lakes Arena": ("Richmond", None),
-    "River Lakes Civic Arena": ("Richmond", None),
+    # The River Lakes co-op's rink: ROCORI's league page lists its games from River Lakes' side (BP app data-audit 05, GM-02).
+    "River Lakes Arena": ("Richmond", "ROCORI High School"),
+    "River Lakes Civic Arena": ("Richmond", "ROCORI High School"),
     "River Oaks Golf Course": ("Cold Spring", None),
     "Riverview Intermediate School": ("Sartell", "Sartell High School"),
     "ROCORI High School": ("Cold Spring", "ROCORI High School"),
@@ -853,7 +950,7 @@ SPORT_WORDS = {"Cross Country Running": "Cross Country", "Swimming and Diving": 
 # A row naming an event rather than an opponent: a meet, a tournament, an invitational. "CLC" is the Central Lakes
 # Conference: "CLC Dance Team" is its dance meet, no team (BP app game-card 19).
 NAMED = re.compile(r"\b(meet|tournament|tourney|invite|invitational|championships?|classic|jamboree|scrimmage|"
-                   r"relays|section|conference|clc|true team|tri|triangular|quadrangular|individuals|race|festival|"
+                   r"relays|section|conference|clc|true team|tri|triangular|quad|quadrangular|individuals|race|festival|"
                    r"showcase|show|competition|state)\b", re.I)
 PLAYOFF = re.compile(r"\b(section|state|true team|championships?|playoffs?)\b", re.I)
 # The league lists varsity games; a row naming only a lower level, or a practice, is left out.
@@ -1142,7 +1239,10 @@ def bound_items(text, entry, src, today):
         if not ahead(start if all_day else start.date(), today):
             continue
         uid, place = f"bound:{ev['UID'][1].strip()}", BOUND_DOUBLED.sub(r"\1", get("LOCATION"))
-        name = BOUND_LEVEL.sub("", re.sub(rf"\s*\({re.escape(level)}\)$", "", title) if level else title)
+        # Bound writes the level it shows in brackets even when its level field is empty ("Robotics: Competition
+        # (Robotics)", its DESCRIPTION "Robotics Robotics - Competition"): not part of the name.
+        shown = level or next((b for b in re.findall(r"\(([^()]+)\)$", title) if get("DESCRIPTION").startswith(f"{b} ")), "")
+        name = BOUND_LEVEL.sub("", re.sub(rf"\s*\({re.escape(shown)}\)$", "", title) if shown else title)
         # Bound cuts a long title off mid-word: "vs South Junior High (Mid".
         name = re.sub(r"\s*\([^)]*$", "", name)
         name = name.split(": ", 1)[1].strip() if ": " in name and key else "" if key and name.endswith(":") else name
@@ -1152,6 +1252,7 @@ def bound_items(text, entry, src, today):
             # it. A team sport's is a game with no opponent yet. A meet sport's level says only who goes:
             # a meet of many schools (Sartell's "Girls Varsity" wrestling, Dec 18-19: eight schools on
             # its Bound page; Jesse, 2026-10-29).
+            level = level or shown  # Bound's brackets with its level field empty: "Theatre:  vs  (Musical)" (62)
             who = BOUND_WHO.fullmatch(level.strip())
             if who and BOUND_MEET.search(get("X-BND-ACTIVITYNAME")):
                 sport = bound_sport(get("X-BND-ACTIVITYNAME"))
@@ -1162,7 +1263,9 @@ def bound_items(text, entry, src, today):
             elif not level or key not in BOUND_ARTS or BOUND_LEVEL.fullmatch(f" ({level})"):
                 continue
             else:
-                name = level
+                # A show named only by its kind says whose it is: "Cathedral Musical" (Jesse, 2026-11-30).
+                name = f"{short_team(re.sub(r' (High|Community) School$', '', entry['_name']))} {level}" \
+                    if level.lower() in ("musical", "play") else level
         name = re.sub(r"^.*\bpresents:\s*", "", name, flags=re.I)  # "Apollo Theater Presents: The SpongeBob Musical"
         quoted = re.search(r'"([^"]+)"', name)
         if quoted and len(name) > 40:  # 'SRRHS Fall Musical, "Disney, The Little Mermaid"': the show's own name
@@ -1178,6 +1281,14 @@ def bound_items(text, entry, src, today):
                     activity_name=get("X-BND-ACTIVITYNAME") or calendar_activity(title, entry).get("activity_name"),
                     source_url=page_url(ev, src["url"]), source_uid=uid)
         if key in BOUND_ARTS or (not key and BOUND_SHOW.search(title)):
+            # A meet of two schools names its activity, the home school first, as a game does: "North Branch vs Sartell"
+            # read as a game (watch-every-place 50).
+            if " vs " in name and get("X-BND-ACTIVITYNAME"):
+                away, home = name.split(" vs ", 1)
+                name = f"{home} {get('X-BND-ACTIVITYNAME')} vs {away}"
+            # A middle school's show or meet says so, as its games do: the title is all the tagger reads (53).
+            if re.match(r"middle school\b", get("DESCRIPTION"), re.I) and not re.search(r"\b(ms|middle school)\b", name, re.I):
+                name = re.sub(r"(\s*\([^()]*\))?$", lambda m: f" · MS{m[0]}", name, count=1)
             out.append(judged(entry, src, title=name, start=start_at, all_day=all_day, place=place,
                               followers_only=far or bool(SCHOOL_ONLY.search(title)),
                               same=(start_at, key or name, level, place[:25]), **mark))
@@ -1204,9 +1315,22 @@ def bound_items(text, entry, src, today):
         elif key:
             # A banquet, a meeting: for those following its activity or school. The school's own days
             # with no activity ("No School", "Mass", "Conferences") stay out.
-            out.append(judged(entry, src, title=bound_meet_title(name, get("X-BND-ACTIVITYNAME"), level), start=start_at,
+            out.append(judged(entry, src, title=bound_meet_title(name, get("X-BND-ACTIVITYNAME"), level or shown), start=start_at,
                               all_day=all_day, place=place, followers_only=True,
-                              same=(start_at, key or name, level, place[:25]), **mark))
+                              same=(start_at, key or name, level or shown, place[:25]), **mark))
+    # Bound posts a JV game as varsity at times: two varsity games of one activity between the same two schools on one
+    # day, the earlier is the JV (BP app data-audit 05, GM-05: St. Cloud at Roseau on Jan 9, 11 AM and 1 PM; the league
+    # lists the 1 PM game alone). Not baseball or softball, whose doubleheaders are two varsity games.
+    # One game day under two of Bound's names ("Hockey, Boys" at 11 AM, "Boys Hockey" at 1 PM: Roseau, Jan 9) is one pair.
+    pair_day = lambda g: (g["game"]["sport"], frozenset(g["game"]["teams"]), g["start"][:10])
+    varsity = [g for g, words in games if g["same"][2] == "Varsity" and not re.search(r"baseball|softball", g["activity_name"], re.I)]
+    last = {}
+    for g in varsity:
+        last[pair_day(g)] = max(last.get(pair_day(g), ""), g["start"])
+    for n, (g, words) in enumerate(games):
+        if g in varsity and g["start"] < last[pair_day(g)]:
+            g["blurb"] = "JV" + g["blurb"].removeprefix("Varsity")
+            games[n] = (g, "JV")
     # The school's own team, which a title too long for both leaves out: its own name, or a co-op's
     # ("St. Cloud", "River Lakes") as the one team in more than half that activity's games here.
     played = Counter(g["activity_name"] for g, _ in games)
@@ -1231,7 +1355,9 @@ def bound_items(text, entry, src, today):
 def one_each(items):
     """Bound lists a shared event on every school in it (the conference jazz festival on five), and a
     meet once per school entered: one Event each, by its id or its start, activity and venue, posted by
-    the school whose venue it is. A town team's game on both teams' pages is one Event, the home team's."""
+    the school whose venue it is. A town team's game on both teams' pages is one Event, the home team's.
+    The copy not kept rides along in `joined`: when it is the one already listed, the writer keeps that one (BP app
+    data-audit 05: Cathedral's "Conference Kick" and Bound's "Granite Ridge" are one meet under two ids)."""
     keep, seen = [], {}
     for it in items:
         same, home = it.pop("same", None), it.pop("home", False)
@@ -1243,8 +1369,11 @@ def one_each(items):
         if k is None:
             seen[it["source_uid"]] = seen[same] = len(keep)
             keep.append(it)
-        elif home or short_team(it["source_name"].replace(" High School", "")).split()[0].lower() in it["place"].lower():
-            keep[k] = it  # the school whose venue it is hosts it; a town team its home game
+            continue
+        if home or short_team(it["source_name"].replace(" High School", "")).split()[0].lower() in it["place"].lower():
+            keep[k], it = it, keep[k]  # the school whose venue it is hosts it; a town team its home game
+        kept = keep[k]
+        kept["joined"] = [*kept.get("joined", ()), *it.pop("joined", ()), *([it] if it["source_uid"] != kept["source_uid"] else [])]
     return keep
 
 
@@ -1259,30 +1388,13 @@ def read_bound(src, entry, today):
 # The Central Minnesota Catholic lists parish events across the diocese (The Events Calendar's iCal, its next 30). Only
 # those within 20 miles of St. Joseph come in, as the league's and Bound's games do (BP app nothing-scheduled 02): by
 # the map point, else by the town the address names. Never by the title's "— Town": "Our Sacred Universe Story — Little
-# Falls" is at the Franciscan Welcoming House in St. Cloud. The towns: NEARBY's, and parish towns 7 to 14 miles off.
-NEAR_TOWNS = {town for town, _ in NEARBY.values()} | {"Avon", "Rockville", "Rice", "St. Stephen", "St. Augusta", "Luxemburg"}
-ONLINE = re.compile(r"\b(virtual|online|zoom|webinar)\b", re.I)
+# Falls" is at the Franciscan Welcoming House in St. Cloud. The towns, the place line and Online: where.py.
 # The paper ends each title with its town and its name for the venue: "Breakfast — St. Joseph, Church of St. Joseph".
 PAPER_ENDING = re.compile(r"\s+—\s+([^—]*)$")
 # Who puts it on, in its description: "St. Joseph • Knights of Columbus hosts breakfast", "the Poor Clares of Sauk Rapids
 # invite you", "St. Anne’s Christian Women of Luxemburg (St. Wendelin’s Parish) will be hosting".
-HOSTED = re.compile(r"(?:^|[.,•–—]\s+)(?:[Tt]he\s+)?([A-Z][\w'’.&-]*(?:\s+(?:(?:of|the|and|&|for)\s+)*[A-Z][\w'’.&-]*)*)"
+HOSTED = re.compile(r"(?:^|[.,•–—]\s+|\bwhy\s+)(?:[Tt]he\s+)?([A-Z][\w'’.&-]*(?:\s+(?:(?:of|the|and|&|for)\s+)*(?:[A-Z][\w'’.&-]*|\d+(?:\.\d+)?\b))*)"
                     r"(?:\s+\([^)]*\))?\s+(?:hosts?|is hosting|are hosting|will (?:be )?host(?:ing)?|invites?|presents?)\b")
-
-
-def town_of(address):
-    """The town an address names, written as NEARBY writes it: "…, St Cloud, MN, 56301" is St. Cloud; "MN" names none."""
-    town = re.search(r"([^,]+),\s*(?:MN|Minnesota)\b", address)
-    return town and re.sub(r"^(?:St\.?|Saint)\s+", "St. ", town[1].strip())
-
-
-def venue_of(address):
-    """(the venue's name, its town) for the place line. A parish's name carries its own town, truer than its mail's:
-    "St. Wendelin Parish – Luxemburg, 22714 State Highway 15, St. Cloud" is St. Wendelin Parish, Luxemburg."""
-    venue = address.split(",")[0].strip()
-    named = re.fullmatch(r"(.+?)\s+–\s+(.+)", venue)
-    town = named and town_of(f"{named[2]}, MN")
-    return (named[1], town) if town in NEAR_TOWNS else (venue, town_of(address))
 
 
 def diocese_items(text, entry, src, today):
@@ -1298,7 +1410,7 @@ def diocese_items(text, entry, src, today):
         where, geo = get(ev, "LOCATION"), re.fullmatch(r"(-?[\d.]+);(-?[\d.]+)", ev.get("GEO", ("", ""))[1].strip())
         near = miles(HOME, (float(geo[1]), float(geo[2]))) <= 20 if geo else town_of(where) in NEAR_TOWNS
         start, all_day = when(ev["DTSTART"])
-        if near and not ONLINE.search(f"{get(ev, 'SUMMARY')} {where}") and ahead(start if all_day else start.date(), today):
+        if near and not IN_PERSON_NOT.search(f"{get(ev, 'SUMMARY')} {where}") and ahead(start if all_day else start.date(), today):
             url = page_url(ev, src["url"])
             series.setdefault(re.sub(r"\d{4}-\d\d-\d\d/?$", "", url), []).append((start, all_day, ev, url))
     out = []
@@ -1564,7 +1676,7 @@ def team_game(entry, src, uid, start, all_day, home, away, place, town, sport):
     return {"kind": "event", "title": game_title(teams, sport, ours=0 if home == me else 1), "start": start, "end": None, "all_day": all_day,
             "place": place, "town": town, "area": "game", "source_name": entry["_name"], "source_url": src["url"],
             "source_uid": uid, "trust": "official", "sure": True, "size": "everyday", "interest": "watch_sports",
-            "blurb": game_about("", sport, teams[0], teams[1]), "game": {"sport": sport, "teams": [home, away]}}
+            "blurb": game_about("", sport, teams[0], teams[1], many=True), "game": {"sport": sport, "teams": [home, away]}}
 
 
 def hto_items(page, entry, src, today):
@@ -1648,6 +1760,8 @@ def tix_items(data, entry, src, today):
             continue
         items.append(team_game(entry, src, f"tix:{e['EventId']}", at.replace(tzinfo=LOCAL).isoformat(), False, me,
                                other, e.get("VenueName") or src["venue"], src["town"], "Hockey"))
+        if src.get("page"):  # the game's own ticket page, not the list's data (watch-every-place 51)
+            items[-1]["source_url"] = f"{src['page'].rstrip('/')}/event/{e['EventId']}"
     return items
 
 
@@ -1662,7 +1776,7 @@ READERS = {"ical": read_ical, "pathify": read_pathify, "cars511": read_roads,
            "csbsju-music": read_csbsju_music,
            "civicplus-hcms": read_hcms, "rec1": read_rec1, "mshsl": read_league, "gobound": read_bound,
            "diocese": read_diocese, "hometeamsonline": read_hometeamsonline, "igniter": read_igniter,
-           "tix": read_tix}
+           "tix": read_tix, "sidearm": read_sidearm}
 
 
 def reader_of(src):
@@ -1786,11 +1900,13 @@ def t_closings_wait():
         assert not is_news(title, False), title
     hope = diocese_items("BEGIN:VEVENT\r\nUID:1-hope\r\nSUMMARY:Holiday Hope Event — St. Cloud\\, Calvary Community Church\r\n"
                          "DTSTART;TZID=America/Chicago:20261208T180000\r\nDTEND;TZID=America/Chicago:20261208T200000\r\n"
+                         "DESCRIPTION:That’s why Spirit 92.9 is hosting an event designed to offer you hope.\r\n"
                          "LOCATION:Calvary Community Church\\, 1200 Roosevelt Rd\\, St. Cloud\\, MN\r\nGEO:45.54;-94.16\r\n"
                          "URL:https://thecentralminnesotacatholic.org/event/holiday-hope-event-st-cloud-calvary-community-church/\r\n"
                          "END:VEVENT\r\n", CITY, {"url": "https://thecentralminnesotacatholic.org/?ical=1"}, date(2026, 11, 23))[0]
     assert (hope["kind"], hope["title"], hope["start"], hope["end"]) == (
         "event", "Holiday Hope Event", "2026-12-08T18:00:00-06:00", "2026-12-08T20:00:00-06:00"), hope
+    assert hope["source_name"] == "Spirit 92.9", hope["source_name"]  # its host, not the church it rents (53)
     assert say("Winter Break", start="2026-12-21").get("shows_from") is None, "the words have to say so"
     assert "shows_from" not in say("City Offices Closed"), "no day to wait for"
     assert "shows_from" not in say("Highway 23 closure", start="2026-12-21", category="road"), "a road report goes up"
@@ -2409,8 +2525,52 @@ def t_parts():
     assert items == whole and items[-1]["kind"] == "schedule", "the same games and schedule line as one long read"
 
 
+def t_league_river_lakes_hosts():
+    """River Lakes Arena is the River Lakes co-op's home rink, in ROCORI's district (BP app data-audit 05, GM-02). Albany's
+    league page lists those games from the visitor's side and ROCORI's from River Lakes': River Lakes goes first."""
+    row = lambda lister, team, them: {
+        "lister": lister, "page": f"{LEAGUE}/group/1/full-schedule", "activity": 133, "family": "Hockey",
+        "sport": "Girls Hockey", "day": LEAGUE_DAY + timedelta(3), "time": "7:00 PM", "team": team, "opponent": them,
+        "named": False, "venue": "River Lakes Arena", "n": 1}
+    away = dict(row("ROCORI High School", "River Lakes", "Willmar"), venue="Willmar Civic Center", day=LEAGUE_DAY + timedelta(5))
+    got = games([row("Albany High School", "Bemidji", "River Lakes"), row("ROCORI High School", "River Lakes", "Bemidji"), away],
+                LEAGUE_DAY)[0]
+    assert [(i["title"], i["game"]["teams"], i["blurb"], i["source_name"]) for i in got] == [
+        ("River Lakes Girls Hockey vs Bemidji", ["River Lakes", "Bemidji"], "Varsity girls hockey: River Lakes hosts Bemidji.",
+         "ROCORI High School")], got
+
+
+def t_league_quad_is_a_meet():
+    """Sauk Rapids-Rice's league page lists its wrestling quad as the opponent, "Sauk Rapids-Rice Wrestling Quad" (Dec 15):
+    a meet, not a game against a team of that name (BP app data-audit 05, GM-07)."""
+    sports = {154: ("Wrestling", "Wrestling", "2026-11-16", "2027-03-07")}
+    rows = [{"mshsl_activity_id": 154, "event_date": "12/15/2026", "event_time": "5:00 PM", "school_name": "Sauk Rapids-Rice",
+             "opponent": "Sauk Rapids-Rice Wrestling Quad", "location": "Sauk Rapids-Rice High School"}]
+    listings = league_listings(rows, sports, {"_name": "Sauk Rapids-Rice High School"},
+                               {"url": f"{LEAGUE}/group/506/full-schedule"}, date(2026, 11, 29))
+    got = games(listings, date(2026, 11, 29))[0]
+    assert [(i["title"], "game" in i) for i in got] == [("Sauk Rapids-Rice Wrestling Quad", False)], got
+
+
+def t_bound_two_varsity_games_one_day():
+    """Bound posted St. Cloud's JV hockey at Roseau (Jan 9, 11 AM) as varsity beside the varsity game at 1 PM; the
+    league lists one varsity game that day (BP app data-audit 05, GM-05). Two varsity games of one activity between the
+    same two schools on one day: the earlier is the JV."""
+    def ev(uid, start, name="Hockey\\, Boys"):
+        return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:{start}\r\nGEO:48.846;-95.762\r\n"
+                f"LOCATION:Roseau Memorial Arena\r\nSTATUS:CONFIRMED\r\nSUMMARY:Hockey\\, Boys: St. Cloud vs Roseau (Varsity)\r\n"
+                f"UID:{uid}\r\nX-BND-ACTIVITYKEY:hockey\r\nX-BND-ACTIVITYLEVEL:Varsity\r\n"
+                f"X-BND-ACTIVITYNAME:{name}\r\nEND:VEVENT\r\n")
+    # Bound names the 1 PM game's activity "Boys Hockey", the 11 AM one's "Hockey, Boys" (Nov 30's feed).
+    got = bound_items(ev("j1", "20270109T110000") + ev("j2", "20270109T130000", "Boys Hockey"), {"_name": "Apollo High School"},
+                      {"url": "u"}, date(2026, 11, 29))
+    assert [(i["title"], i["game"]["sport"], i["blurb"]) for i in got if "game" in i] == [
+        ("Roseau Boys Hockey vs St. Cloud · JV", "Boys Hockey · JV", "JV boys hockey: Roseau hosts St. Cloud."),
+        ("Roseau Boys Hockey vs St. Cloud", "Boys Hockey", "Varsity boys hockey: Roseau hosts St. Cloud.")], got
+
+
 def t_nearby_hosts_are_registry_schools():
-    names = {e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
+    names ={e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
              if s.get("reader") == "mshsl"}
     hosts = {h for _, h in NEARBY.values() if h}
     assert hosts <= set(names), hosts - set(names)
@@ -2604,6 +2764,41 @@ def t_items_fit_the_writer():
     assert knights["place_entry_id"] == "church-jospehs-st", "the paper's St. Joseph Parish is the Church of Saint Joseph"
 
 
+def t_sidearm():
+    """SIDEARM's feeds (sourcing-costs 04): a home game as the portal writes it, an away game with the host first for
+    followers, a game on far neutral ground for followers, near neutral ground for everyone; a played game, a playoff
+    with no opponent or place yet and the dance team out."""
+    day = date(2026, 11, 30)
+    read = lambda h: {i["title"]: i for i in sidearm_items(sample(f"sidearm-{h}.ics"), {"_name": h},
+                                                           {"url": f"https://{h}.com/calendar.ashx/calendar.ics"}, day)
+                      if i["kind"] == "event"}
+    sju, csb = read("gojohnnies"), read("gobennies")
+    assert sorted(sju) == ["SJU Basketball vs Hamline", "SJU Basketball vs Trine", "SJU Football vs DePauw: NCAA Third Round",
+                           "St. Scholastica Hockey vs SJU"], sorted(sju)
+    home = sju["SJU Basketball vs Hamline"]
+    assert (home["source_name"], home["start"][:16], home["followers_only"], home["area"], home["town"], "game" in home,
+            home["blurb"], home["source_uid"]) == ("SJU Athletics", "2026-12-02T19:00", False, "campus", "Collegeville",
+                                                   False, "Basketball: Saint John's hosts Hamline.",
+                                                   "sidearm:vcal_9434-gojohnnies.com"), home
+    assert home["source_url"].startswith("https://tickets.csbsju.edu/"), "its ticket page, as the portal's"
+    away = sju["St. Scholastica Hockey vs SJU"]
+    assert (away["game"]["teams"], away["followers_only"], away["activity_team"], away["town"]) == (
+        ["St. Scholastica", "Saint John's"], True, "saint-johns", None), away
+    trine = sju["SJU Basketball vs Trine"]
+    assert (trine["game"]["teams"], trine["followers_only"], trine["blurb"]) == (
+        ["Saint John's", "Trine"], True, "Basketball: Saint John's and Trine play."), "Stevens Point, Wis. is far"
+    assert set(csb) == {"CSB Basketball vs Bethel: Alumnae Day", "CSB Softball vs UW-Stout",
+                        "CSB Swim and Dive vs Rochester Invite"}, sorted(csb)
+    assert not csb["CSB Softball vs UW-Stout"]["followers_only"], "St. Cloud's Husky Dome is near: everyone's"
+    assert csb["CSB Basketball vs Bethel: Alumnae Day"]["blurb"].endswith("Alumnae Day."), "its night"
+    assert sidearm_items("BEGIN:VCALENDAR\nEND:VCALENDAR", {"_name": "x"}, {"url": "https://gobennies.com/x"}, day) == [], \
+        "an empty feed calls nothing off"
+    played = sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 1))
+    assert played == {"sidearm:vcal_9555-gojohnnies.com": (4, 2)}, played  # Oct 30, "W 4-2"; the rest still to play
+    assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
+    meet = csb["CSB Swim and Dive vs Rochester Invite"]
+    assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
+
 def t_gobound():
     def ev(uid, summary, key="", level="", name="", geo="45.570271;-94.210471", status="CONFIRMED",
            start="20261120T190000", place="St. Cloud Apollo High School Performing Arts Center"):
@@ -2695,6 +2890,21 @@ def t_gobound():
             ("Dance: Junior Varsity Jazz Dance (Jazz JV)", "Dance", "Jazz JV", "Junior Varsity Jazz Dance"),
             ("Wrestling: Wrestling Invitational (Girls JH)", "Wrestling", "Girls JH", "Wrestling Invitational")]:
         assert one(summary, name.split("\\")[0].split()[0].lower(), level, name)["title"] == want, summary
+    kb = one("Knowledge Bowl: North Branch vs Sartell (Varsity)", "knowledgebowl", "Varsity", "Knowledge Bowl")
+    assert (kb["title"], kb["interest"], "game" in kb) == ("Sartell Knowledge Bowl vs North Branch", None, False), kb
+    # Bound shows a level in brackets with its level field empty: "Competition: Robotics" (watch-every-place 53).
+    robot = bound_items(ev("r2", "Robotics: Competition (Robotics) (Time TBA)", "robotics", "", "Robotics").replace(
+        "SUMMARY:", "DESCRIPTION:Robotics Robotics - Competition\r\nSUMMARY:"), {"_name": "Cathedral High School"}, src,
+        date(2026, 10, 25))
+    assert robot[0]["title"] == "Robotics Competition", robot[0]["title"]
+    # The same with no name at all: Cathedral's musical, Feb 25-27, was skipped; a meet lost "(C Team)" (62).
+    empty = lambda uid, summary, key, act, words: bound_items(ev(uid, summary, key, "", act).replace(
+        "SUMMARY:", f"DESCRIPTION:{words}\r\nSUMMARY:"), {"_name": "St. Cloud Cathedral High School"}, src, date(2026, 10, 25))
+    show = empty("m9", "Theatre:  vs  (Musical)", "theatre", "Theatre", "Musical Theatre -  vs")
+    assert [i["title"] for i in show if "title" in i] == ["Cathedral Musical"], show
+    quad = empty("q9", "Wrestling: Sauk Rapids-Rice\\, Zimmerman\\, & Milaca Quad (C Team)", "wrestling", "Wrestling",
+                 "C Team Wrestling - Sauk Rapids-Rice\\, Zimmerman\\, & Milaca Quad")
+    assert quad[0]["title"] == "Sauk Rapids-Rice, Zimmerman, & Milaca Wrestling Quad · C-squad", quad[0]["title"]
     game = one("Basketball\\, Boys: Osseo vs St. Cloud Tech (B) (Time TBA)", "basketball", "B", "Basketball\\, Boys")
     assert game["game"]["teams"][0] == "Tech" and "TBA" not in game["title"], game["title"]
     assert one("Nordic Ski Racing\\, Girls: (JV) (Time TBA)", "nordic", "JV", "Nordic Ski Racing\\, Girls") is None, \
@@ -2740,6 +2950,18 @@ def t_gobound():
     assert away["game"]["sport"] == "Volleyball", "varsity says no level"
     assert (away["game"]["teams"], away["blurb"]) == (["Fergus Falls", "Apollo"], "Varsity volleyball: Fergus Falls "
                                                       "hosts Apollo."), away
+    from write_judged import tidy_title as _tidy
+    # A middle school's show or meet says so, as its games do: the title is all the tagger reads (watch-every-place 53).
+    for summary, key, level, words, want in [
+            ("Choir: Christmas Choir Concert (doors open at 5:45pm) (Middle School Choir)", "choir", "Middle School Choir",
+             "Middle School Choir Choir - Christmas Choir Concert (doors open at 5:45pm)", "Christmas Choir Concert · MS"),
+            ("Robotics: Tech Robotics Meet (Middle School)", "robotics", "", "Middle School Robotics - Tech Robotics Meet",
+             "Tech Robotics Meet · MS"),
+            ("Choir: Christmas Concert (High School Choir)", "choir", "High School Choir",
+             "High School Choir Choir - Christmas Concert", "Christmas Concert")]:
+        item = bound_items(ev("m1", summary, key, level, key.title()).replace("DTSTART", f"DESCRIPTION:{words}\r\nDTSTART", 1),
+                           {"_name": "Cathedral High School"}, src, date(2026, 10, 25))[0]
+        assert _tidy(item["title"]) == want, (summary, item["title"])
     assert bound_team({"_name": "Kennedy Community School"}) == "kennedy"
     assert bound_team({"_name": "Sauk Rapids-Rice High School"}) == "sauk-rapids-rice"
     # One Event for a festival every school lists, posted by the school whose venue it is.
@@ -2749,6 +2971,13 @@ def t_gobound():
             for i in bound_items(jazz, {"_name": s}, src, date(2026, 10, 25)) if i["kind"] == "event"]
     assert [i["source_name"] for i in one_each(both)] == ["Tech High School"]
     assert "same" not in one_each(both)[0], "the merge key never reaches the writer"
+    assert "joined" not in one_each(both)[0], "one id on two schools is one Event, nothing to keep beside it"
+    meet = lambda uid, name: bound_items(ev(uid, f"High Kick V Dance: {name} (High Kick V)", "dance", "High Kick V", "Dance",
+                                            place="St. Cloud Cathedral High School"), {"_name": "Cathedral High School"}, src,
+                                         date(2026, 10, 25))
+    one = one_each(meet("k1", "Conference Kick") + meet("k2", "Granite Ridge"))
+    assert [(i["source_uid"], [j["source_uid"] for j in i.get("joined", ())]) for i in one if i["kind"] == "event"] == [("bound:k2", ["bound:k1"])], \
+        f"one meet under two ids: the copy not kept rides along for the writer: {one}"
 
 
 
@@ -2799,16 +3028,18 @@ def t_games_complete():
     assert soccer["blurb"] == "Varsity girls soccer: Sartell hosts St. Cloud.", soccer["blurb"]
     for i in league:
         assert facts_only(i["blurb"], "varsity", i["title"], i["place"]), i["blurb"]
-    # Albany's girls play as River Lakes, which the league listed second at River Lakes Arena (Oct 29's
-    # dry run): the team Albany's host line names is River Lakes, not the first.
+    # Albany's girls play as River Lakes, which Albany's page listed second at River Lakes Arena (Oct 29's
+    # dry run); ROCORI's page lists River Lakes first, and River Lakes hosts (BP app data-audit 05, GM-02).
     row = lambda them, venue, n, team="River Lakes": {
         "lister": "Albany High School", "page": f"{LEAGUE}/group/1/full-schedule", "activity": 133, "family": "Hockey",
         "sport": "Girls Hockey", "day": LEAGUE_DAY + timedelta(n), "time": "7:00 PM", "team": team, "opponent": them,
         "named": False, "venue": venue, "n": 1}
+    rocori = lambda them, venue, n: dict(row(them, venue, n), lister="ROCORI High School")
     hockey = games([row("River Lakes", "River Lakes Arena", 1, team="Detroit Lakes"), row("Fergus Falls", "Fergus Falls Ice Arena", 2),
-                    row("Brainerd", "Essentia Health Sports Center", 3)], LEAGUE_DAY)[0]
+                    row("Brainerd", "Essentia Health Sports Center", 3), rocori("Detroit Lakes", "River Lakes Arena", 1),
+                    rocori("Fergus Falls", "Fergus Falls Ice Arena", 2)], LEAGUE_DAY)[0]
     assert [(i["title"], i["blurb"]) for i in hockey] == [("Girls Hockey vs Detroit Lakes", "Varsity girls hockey: "
-                                                          "Detroit Lakes and River Lakes play.")], hockey
+                                                          "River Lakes hosts Detroit Lakes.")], hockey
     # A section game on a third school's ground: the venue's school plays in neither team, so nobody hosts
     # and both teams stay in the title (review of 06d3b8e0: "Eden Valley-Watkins hosts Albany" at Sartell).
     section = [dict(row("Eden Valley-Watkins", "Sartell High School", 4, team="Albany"), sport="Girls Basketball", activity=7),
@@ -2900,7 +3131,7 @@ def t_town_teams():
     first = games[0]
     assert (first["title"], first["start"], first["place"], first["town"], first["blurb"]) == (
         "Joes Baseball vs Gussies", "2026-05-13T18:30:00-05:00", "Schneider Field", "St. Joseph",
-        "Baseball: Joes hosts Gussies."), first
+        "Baseball: Joes host Gussies."), first
     assert first["game"] == {"sport": "Baseball", "teams": ["St. Joseph Joes", "St. Augusta Gussies"]}
     assert all(g["town"] in NEAR_TOWNS for g in games), "an away game past 20 miles stays out"
     both = [i for i in one_each([dict(i) for i in a + b]) if i["kind"] == "event"
@@ -2924,11 +3155,20 @@ def t_town_teams():
                     "town": "Sauk Rapids"}, nov)
     assert len(lj) == 9 and (lj[0]["title"], lj[0]["start"]) == ("Lumberjacks Hockey vs MN Vulcans",
                                                                  "2026-11-25T19:30:00-06:00"), lj[0]
+    # A nickname names the players (watch-every-place 50: 25 Abouts said "Norsemen hosts").
+    assert (n[0]["blurb"], lj[0]["blurb"]) == ("Hockey: Norsemen host Austin Bruins.", "Hockey: Lumberjacks host MN Vulcans."), \
+        (n[0]["blurb"], lj[0]["blurb"])
     assert all(i["game"]["teams"][0] == "Granite City Lumberjacks" for i in lj)
+    page = tix_items(json.loads(sample("lumberjacks-tix.json")), {"_name": "Granite City Lumberjacks"},
+                     {"url": "https://t", "page": "https://www.tix.com/ticket-sales/granitecity/6478", "team":
+                      "Granite City Lumberjacks", "venue": "Sports Arena East", "town": "Sauk Rapids"}, nov)
+    assert page[0]["source_url"] == "https://www.tix.com/ticket-sales/granitecity/6478/event/" + \
+        page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_closings_wait, t_games_complete, t_gobound, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
+         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_bound_two_varsity_games_one_day,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 

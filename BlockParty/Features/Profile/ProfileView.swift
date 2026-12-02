@@ -2,41 +2,39 @@
 //  ProfileView.swift
 //  Block Party — the You tab: your Profile (five-tabs 03), the profile page (`ProfilePage`, BP app
 //  references/profile-remake, profile-middle) with your full Calendar and Agenda under "Going"
-//  (`YouPage`), where a neighbour's page has its Going rows; only you see them. On the cover, share
-//  (Your code) in white glass and the gear in dark glass; your settings, Liked among them, push from
-//  the gear on the shell's stack, over the tab bar, as an Event page does. Under your name, Edit
-//  profile and Map.
+//  (`YouPage`), where a neighbour's page has its Going rows; only you see them. At the top right,
+//  share (Your code) and the gear in flat white circles; your settings, Liked among them, push from
+//  the gear on the shell's stack, over the tab bar, as an Event page does. Beside your picture, Edit
+//  profile and the round map.
 //
 //  Motion: the house SpringReveal cascade on Settings; press-scale on every control.
 //
 
 import SwiftUI
 
+/// Settings, the You tab's own page on the shell's stack.
+struct SettingsRoute: Hashable {}
+
 struct ProfileView: View {
-    /// Your name, photo, cover and switches, kept in the shell (`AppSession`) so coming back to You
+    /// Your name, photo and switches, kept in the shell (`AppSession`) so coming back to You
     /// shows them at once while they read again.
     let model: ProfileModel
-    /// You's Liked list, kept in the shell so a second visit shows the last list at once.
-    let likes: YouModel
-    /// The town map, full screen, as the Town bar's yellow disc opens it (`RootView`).
-    let openMap: () -> Void
     @EnvironmentObject private var auth: AuthStore
-    /// Pushes a neighbour found by Your code's Scan a code onto the shell's stack.
-    @Environment(\.hostOpener) private var opener
+    /// Where a tap goes: the shell's stack, and the map as the Town bar's yellow disc opens it.
+    @Environment(Opener.self) private var opener
     @Environment(CalendarSync.self) private var calendarSync
-    /// For Muted and Following: a page pushed on the shell's stack reads the stack's environment,
-    /// not this page's, so each link hands these on (`RootView` gives them to the You tab).
+    /// For Muted: a page pushed on the shell's stack reads the stack's environment, not this page's, so its link
+    /// hands it on (`RootView` gives it to the You tab).
     @Environment(TownFeed.self) private var townFeed
-    @Environment(SearchModel.self) private var searchModel
     @Environment(FriendsBook.self) private var friendsBook
     @Environment(RealLifeActions.self) private var actions
-    /// Your three weeks of Going and the Town's groups, the You tab's (`RootView`).
+    /// Your three weeks of Going, the You tab's (`RootView`), and the Town's Groups, for yours.
     @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var groups
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revealed = false
     @State private var editing = ProfileView.debugEdit()
-    @State private var settings = ProfileView.debugSettings()
     @State private var showAbout = false
     @State private var showModeration = ProfileView.debugModeration()
     @State private var confirmSignOut = false
@@ -44,11 +42,8 @@ struct ProfileView: View {
     /// The Phone and Code steps, changing your number or adding one (onboarding 17).
     @State private var changing: PhoneForm?
     @State private var showingCode = false
-    @State private var pushedEvent: FeedCardItem?
-    @State private var pushedGroup: TownGroup?
     /// Start a group's sheet, from the last row of your Groups (BP app start-a-group 02).
     @State private var startingGroup = false
-    @State private var showingFollowing = false
 
     /// DEBUG-only: force the edit sheet open on launch so it can be screenshotted
     /// headlessly. No effect in release.
@@ -60,55 +55,56 @@ struct ProfileView: View {
         LaunchFlags.has(.profileModeration)
     }
     /// DEBUG-only: `-profile-settings` (and `-profile-bottom`, scrolled to Log out) opens Settings.
-    private static func debugSettings() -> Bool {
+    static func debugSettings() -> Bool {
         LaunchFlags.has(.profileSettings) || LaunchFlags.has(.profileBottom)
     }
 
     var body: some View {
-        ProfilePage(face: face, calendar: YouPage(model: you, open: { pushedEvent = $0 }, openGroup: { pushedGroup = $0 })) {
+        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) })) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // Your code: only a real account can be found, so the quiet one's would lead nowhere.
                 if friendsBook.hasAccount() {
-                    ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share your profile") {
+                    ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share your profile", flat: true) {
                         Haptics.selection()
                         showingCode = true
                     }
                 }
-                ProfileGlassButton(glyph: Image(systemName: "gearshape"), label: "Settings", dark: true) {
+                ProfileGlassButton(glyph: Image(systemName: "gearshape"), label: "Settings", flat: true) {
                     Haptics.selection()
-                    settings = true
+                    opener.push(SettingsRoute())
                 }
             }
-        } bar: {
-            // Room for the tab bar under your Groups, as every tab leaves.
-            Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
+        } side: {
+            EmptyView()
         } edit: {
             Haptics.selection()
             editing = true
         } openMap: {
-            openMap()
-        } openEvent: { pushedEvent = $0 } openGroup: { pushedGroup = $0 }
-        openFriends: { opener?.push(FriendsRoute.allFriends) } openFollowing: { showingFollowing = true }
-        openFollowers: { opener?.push(FriendsRoute.followers) }
+            opener.open(.townMap)
+        } openEvent: { opener.open(.event($0)) } openGroup: { opener.open(.group($0)) }
+        openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
+        openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
+        // Room for the tab bar under your Groups, as every tab leaves.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
+        }
         // On every visit, and for another account while You is open (`AppSession` has cleared the last one's).
         .task(id: auth.accountKey) { await model.load() }
-        .navigationDestination(isPresented: $settings) { settingsPage.timesOpen("settings") }
+        // A value on the shell's stack, as every page is, so Liked's and Following's pages push over it (codebase-health-3
+        // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
+        // page is made here.
+        .navigationDestination(for: SettingsRoute.self) { _ in settingsPage.timesOpen("settings") }
         #if DEBUG
-        .onChange(of: OpenCycle.shared.settings) { _, on in settings = on }
+        .onChange(of: OpenCycle.shared.settings) { _, on in if on { opener.push(SettingsRoute()) } else { closeSettings() } }
         #endif
-        .navigationDestination(item: $pushedEvent) { EventPage(item: $0) }
-        .navigationDestination(item: $pushedGroup) { GroupPage(group: $0).environment(searchModel) }
-        // The counts open their lists, as Instagram's do: Settings' Following here; friends and followers on the
-        // shell's stack, so a name in them opens its page (a list pushed from here held that push under it).
-        .navigationDestination(isPresented: $showingFollowing) { FollowingPage().environment(searchModel) }
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
         .sheet(isPresented: $startingGroup) {
-            StartGroupSheet(groups: you.groups ?? []) { pushedGroup = $0 }
+            StartGroupSheet(groups: groups.all ?? []) { opener.open(.group($0)) }
         }
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
-        .sheet(isPresented: $showingCode) { YourCodeSheet { opener?.push($0) } }
+        .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
     }
 
     /// Your page: your counts, the groups you're in (this session's joins laid over the read), your
@@ -118,20 +114,23 @@ struct ProfileView: View {
         return ProfileFace(
             name: model.displayName.isEmpty ? "Add your name" : model.displayName,
             avatarUrl: model.avatarUrl,
-            coverUrl: model.coverUrl,
             bio: bio.isEmpty ? nil : bio,
             friends: model.extras?.friends,
             following: model.extras?.following,
             followers: model.extras?.followers,
             countsLoading: model.countsLoading,
-            groups: (you.groups ?? []).filter { actions.member($0).isMember },
-            addsBio: bio.isEmpty && model.canDescribe,
-            coverKnown: model.loaded)
+            groups: (groups.all ?? []).filter { actions.member($0).isMember },
+            addsBio: bio.isEmpty && model.canDescribe)
     }
 
     // MARK: - Settings
 
     /// Today's rows, pushed from the gear under Liked's top (`LikedPage`), on the shell's stack.
+    /// Settings off the stack: it is the top page when its back, Log out or Delete account is pressed.
+    private func closeSettings() {
+        if !opener.path.isEmpty { opener.path.removeLast() }
+    }
+
     private var settingsPage: some View {
         ScrollViewReader { proxy in
             // The rows a moment after the push starts: making them first held the tap 87 ms (tab-lag 02).
@@ -169,7 +168,7 @@ struct ProfileView: View {
                     debugScrollBottom(proxy)
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Settings") { settings = false } }
+            .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Settings") { closeSettings() } }
         }
         // While a delete runs nothing here takes a tap, so its answer can't go unseen.
         .disabled(model.deletingAccount)
@@ -190,7 +189,7 @@ struct ProfileView: View {
         }
         .confirmationDialog("Log out of Block Party?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             // Back to You, which starts over for the account that follows (`AppSession`).
-            Button("Log out", role: .destructive) { Task { await model.signOut(); settings = false } }
+            Button("Log out", role: .destructive) { Task { await model.signOut(); closeSettings() } }
             Button("Cancel", role: .cancel) {}
         }
         // Superlist's words (BP app references/delete-account): one question, no second screen (Jesse,
@@ -198,7 +197,7 @@ struct ProfileView: View {
         // only button in sight is the one that can't be undone.
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) {
-                Task { if await model.deleteAccount() { settings = false } }
+                Task { if await model.deleteAccount() { closeSettings() } }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -237,7 +236,8 @@ struct ProfileView: View {
                 // Apple's push, as Instagram's and Facebook's Saved open (Mobbin, BP app
                 // references/saved-in-profile). Instagram's word and the app's own heart, in ink as
                 // every row's icon is (BP app inside-cards 16).
-                NavigationLink { LikedPage(model: likes) } label: {
+                // On the shell's stack, so a card's Event page pushes over it (codebase-health-3 06).
+                NavigationLink(value: LikedRoute()) {
                     ProfileRow(icon: FeedActionGlyphView(glyph: .heart, size: 20), title: "Liked")
                 }
                 .buttonStyle(.press(.squish))
@@ -270,7 +270,8 @@ struct ProfileView: View {
                 // have blocked anyone.
                 if friendsBook.hasAccount() {
                     // `following-row` (follows 02), beside Blocked.
-                    NavigationLink { FollowingPage().environment(searchModel) } label: {
+                    // On the shell's stack, so a row's page pushes over it (codebase-health-3 06).
+                    NavigationLink(value: FollowingRoute()) {
                         ProfileRow(icon: "person.2", title: "Following")
                     }
                     .buttonStyle(.press(.squish))

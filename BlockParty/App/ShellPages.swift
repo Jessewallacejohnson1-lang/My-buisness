@@ -1,0 +1,109 @@
+//
+//  ShellPages.swift
+//  Block Party — every page the shell's one stack shows (BP app codebase-health-3 06). The `Opener` decides what
+//  goes on the stack; this is the one table of what each value opens, and every page gets the same shared models
+//  here (`ShellPage`), so none can open without one. A new page: a target in `Opener` and a line here.
+//
+
+import SwiftUI
+
+struct ShellPages: ViewModifier {
+    let session: AppSession
+
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(for: FeedCardItem.self) { item in
+                EventPage(item: item)
+                    .timesOpen("event")
+                    .onAppear { session.opener.eventPageAppeared(item.id) }
+                    .modifier(ShellPage(session: session))
+            }
+            // Messages and a chat (five-tabs 05).
+            .navigationDestination(for: ChatRoute.self) { route in
+                Group {
+                    switch route {
+                    case .messages: MessagesPage().timesOpen("messages")
+                    case .requests: RequestsPage()
+                    case .chat(let chat): ChatPage(chat: chat).timesOpen("chat")
+                    case .person(let person): ChatPage(chat: nil, person: person)
+                    case .group(let id, let others, let name):
+                        ChatPage(chat: nil, groupID: id, groupOthers: others, groupName: name)
+                    case .going(let card, let isHost):
+                        ChatPage(chat: nil, event: card, eventHost: isHost)
+                    case .groupChat(let group):
+                        ChatPage(chat: nil, club: group)
+                    }
+                }
+                .modifier(ShellPage(session: session))
+            }
+            .navigationDestination(for: FriendsRoute.self) { route in
+                Group {
+                    switch route {
+                    case .contacts: FriendsContactsPage()
+                    case .allFriends: FriendsAllPage(groups: false)
+                    case .groups: FriendsAllPage(groups: true)
+                    case .followers: FollowersPage()
+                    }
+                }
+                .modifier(ShellPage(session: session))
+            }
+            // A neighbour's page, from any name or face.
+            .navigationDestination(for: Neighbor.self) {
+                NeighborPage(neighbor: $0).timesOpen("profile").modifier(ShellPage(session: session))
+            }
+            // A person's page from a host row or Following (follows 08).
+            .navigationDestination(for: FollowedPersonRoute.self) {
+                FollowedNeighborPage(row: $0.row).timesOpen("profile").modifier(ShellPage(session: session))
+            }
+            // A local team's page, from its picture on a game card (hello-drop 03), Search or Following.
+            .navigationDestination(for: Game.Team.self) { TeamPage(team: $0).timesOpen("team").modifier(ShellPage(session: session)) }
+            // A group's page (rsvp-and-groups 05).
+            .navigationDestination(for: TownGroup.self) {
+                GroupPage(group: $0).timesOpen("group").modifier(ShellPage(session: session))
+            }
+            // The Town's own page or its City's, and a board's, from its row (follows 04).
+            .navigationDestination(for: TownPageKind.self) {
+                TownPageView(shown: $0).timesOpen("town-page").modifier(ShellPage(session: session))
+            }
+            .navigationDestination(for: TownBoardRoute.self) { TownBoardPage(route: $0).modifier(ShellPage(session: session)) }
+            // Settings' Liked (inside-cards 16).
+            .navigationDestination(for: LikedRoute.self) { _ in LikedPage(model: session.likes).modifier(ShellPage(session: session)) }
+            // Settings' Following list (follows 02).
+            .navigationDestination(for: FollowingRoute.self) { _ in FollowingPage().modifier(ShellPage(session: session)) }
+            // The bell's page (school-activities 04), and an Event from it, which isn't counted as a Town feed open.
+            .navigationDestination(for: NotificationsRoute.self) { _ in
+                NotificationsPage(pill: session.helloPill).timesOpen("bell").modifier(ShellPage(session: session))
+            }
+            // The Event calendar from the Block Party tab's week (five-tabs 13).
+            .navigationDestination(for: CalendarRoute.self) {
+                EventCalendarPage(day: $0.day).timesOpen("calendar").modifier(ShellPage(session: session))
+            }
+            .navigationDestination(for: NoticeEventRoute.self) { EventPage(item: $0.item).modifier(ShellPage(session: session)) }
+            // A post that names you, from the bell (town-feed 60).
+            .navigationDestination(for: PostRoute.self) {
+                PostPage(post: $0.post, comments: $0.comments).modifier(ShellPage(session: session))
+            }
+            .navigationDestination(for: TagRoute.self) { TagPage(tag: $0.tag).modifier(ShellPage(session: session)) }
+            // A News with its post's own words, from its card or the hello pill (town-feed 65).
+            .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news).timesOpen("news").modifier(ShellPage(session: session)) }
+            #if DEBUG
+            // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
+            .navigationDestination(for: MainTabsView.BlankRoute.self) { _ in
+                Color.red.ignoresSafeArea().toolbar(.hidden, for: .navigationBar).timesOpen("blank")
+            }
+            #endif
+    }
+}
+
+/// What every page on the shell's stack is given, beyond what the shell puts over the whole app: the Town feed (an
+/// Event's Not interested and Report, the bell's Events, a Town page's Events as the feed has them) and Search's
+/// places and Groups (a Place host, a Group's New event). Pages read them as required models.
+struct ShellPage: ViewModifier {
+    let session: AppSession
+
+    func body(content: Content) -> some View {
+        content
+            .environment(session.townFeed)
+            .environment(session.searchModel)
+    }
+}

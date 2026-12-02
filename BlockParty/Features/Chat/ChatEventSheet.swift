@@ -93,7 +93,7 @@ struct ChatEventSheet: View {
                     .appleFont(15, weight: .semibold)
                     .foregroundStyle(Hue.ink)
                     .lineLimit(1)
-                Text([card.whenLine?.text, card.whereLine].compactMap { $0 }.joined(separator: " · "))
+                Text(card.whenAndWhere)
                     .appleFont(13)
                     .foregroundStyle(Hue.chatGrey)
                     .lineLimit(1)

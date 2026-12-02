@@ -34,7 +34,8 @@ Give one verdict per item:
     still-true one. Two days of one run, or two levels of one game, are not copies;
   - `not open`: an **Event** only its own school's, class's, team's or staff's people could go to, though it is shown as open to
     all. Never a News: every area school's news to its families stays (a yearbook deadline, an award, a spirit week told as News);
-  - `over`: its only day or days have passed;
+  - `over`: it ended before the item's `now` (Chicago's time when it was laid out): an Event still running, or still to
+    come today, is not over;
   - `not an event or news`: no words support it, and its title makes no sense.
 - **unsure**: something is off, but the words don't settle it: they name one place and `place` another, or the words are plainly
   another post's and the right ones aren't here. Say what.
@@ -49,8 +50,8 @@ Answer with one JSON line per item, in the file's order, and nothing else. In `f
 as the app should show it:
 
 - an Event's: `title` (40 characters at most), `day` ("2026-12-08"), `start` ("6 PM"), `end` ("7:30 PM", or "none" when it shows
-  one the post never gave), `place`, `about`, `price`, `ages`, `moved` ("no");
-- a News's: `title` (30 characters at most), `about` (its one line, 75 at most), `shows_until` ("2026-11-29").
+  one the post never gave), `place`, `about` (1,000 characters at most), `price` (100 characters at most), `ages`, `moved` ("no");
+- a News's: `title` (30 characters at most), `about` (its one line, 75 characters at most), `shows_until` ("2026-11-29").
 
 ```
 {"item": "i001", "verdict": "fine"}

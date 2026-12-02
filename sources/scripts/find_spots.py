@@ -34,7 +34,6 @@ no Map button there. A town's name that is also a place's own ("Lake George", St
 """
 import argparse
 import json
-import math
 import re
 import struct
 import subprocess
@@ -45,16 +44,18 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from registry import STREET_WORDS, TOWN_KEYS, place_key  # noqa: E402
+from where import NOWHERE, is_nowhere, metres, words  # noqa: E402
 from run import UA  # noqa: E402
 
-NOWHERE = "nowhere"  # a line that names no one place, as opposed to one no map knows yet
 BOX = (-97.24, 43.50, -89.49, 49.38)  # Minnesota: west, south, east, north
 OSM_FILE = "https://download.geofabrik.de/north-america/us/minnesota-latest.osm.pbf"
 NEAR, ONE_PLACE, TOWN_KM, COMMON = 300, 1500, 6, 50  # metres, metres, km, places: rules 3, 4, 1 and 4
+# A last part naming another state, as the colleges' schedules write it ("Shawnee, Kan.", "Milwaukee, Wis.", "Fargo, N.D.").
+OTHER_STATE = re.compile(r"(?i)(?!mn\b|minn\.?$|minnesota$)(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|ms|mo|mt|ne|nv|"
+                         r"nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|ala|ariz|ark|calif|colo|conn|fla|ill|ind|"
+                         r"iowa|kan|kans|ky|mich|miss|mo|mont|neb|nev|okla|ore|pa|tenn|tex|wash|wis|wisc|wyo|n\.?\s?d|s\.?\s?d|"
+                         r"north dakota|south dakota|wisconsin|illinois|kansas|missouri|nebraska|michigan|ohio|indiana|colorado)\.?")
 
-ONLINE = {"online", "virtual", "zoom", "webinar", "livestream"}
-ONLINE_TOO = {"event", "only", "via", "on", "meeting", "class", "and", "or", "the"}  # "Online via Zoom", not "Zoom Room"
 # Rule 2's words. HEADS end a place's name; FILLER needn't be in an answer's name; a cut needs at least one
 # word that isn't GENERIC.
 HEADS = {"school", "schools", "arena", "center", "centre", "university", "college", "academy", "complex", "hall",
@@ -69,17 +70,6 @@ GENERIC = HEADS | LEVELS | FILLER | {
 OSM_KEYS = ("amenity", "leisure", "building", "tourism", "shop", "craft", "office", "historic", "sport",
             "healthcare", "club", "landuse", "man_made", "military")
 OSM_TOWNS = {"city", "town", "village"}  # not hamlets or localities: OpenStreetMap names camps and resorts so
-
-
-def words(text):
-    """A name as words to compare: lower case, no apostrophes, & as and, saint and street words one way."""
-    t = (text or "").lower().replace("’", "'").replace("'", "").replace("&", " and ")
-    return [{"brother": "br"}.get(w, STREET_WORDS.get(w, w)) for w in re.findall(r"[a-z0-9]+", t)]
-
-
-def metres(a, b):
-    x = math.radians(b[1] - a[1]) * math.cos(math.radians((a[0] + b[0]) / 2))
-    return 6371000 * math.hypot(x, math.radians(b[0] - a[0]))
 
 
 def to_box(p, box):
@@ -148,6 +138,8 @@ class Maps:
             return NOWHERE, "names no one place"
         if words(parts[0])[:1] == ["downtown"]:
             return None, "a downtown is a spot chosen by hand (sources/spots/)"
+        if len(parts) > 1 and OTHER_STATE.fullmatch(parts[-1]):
+            return None, "outside Minnesota: the maps hold only Minnesota"  # "Shawnee, Kan." (codebase-health-3 20)
         town_key = "".join(words(parts[-1])) if len(parts) > 1 else None
         town = self.towns.get(town_key)
         in_town = lambda v: not town or "".join(words(v[3])) == town_key \
@@ -167,13 +159,6 @@ class Maps:
             v, o = min(hits, key=lambda h: (len(set(words(h[0][0])) - line), len(words(h[0][0]))))
             return [v[1], v[2]], f"Overture's {v[0]!r} ({v[3]}), OpenStreetMap's {o[0]!r}"
         return None, "the maps don't agree"
-
-
-def is_nowhere(line):
-    """An Online line or one of the registry's bare towns ("St. Cloud, MN" too): works without the maps."""
-    ws, parts = words(line), [p for p in (line or "").split(",") if words(p)]
-    online = bool(set(ws) & ONLINE) and set(ws) <= ONLINE | ONLINE_TOO
-    return bool(ws) and (online or all(place_key(p) in TOWN_KEYS for p in parts))
 
 
 # --- reading the maps -------------------------------------------------------------------------------------
@@ -308,6 +293,9 @@ def selftest():
         ("St. Cloud, Lake George Park", None, "a town first isn't a bare town"),
         ("Heritage Park, Sartell", None, "not St. Cloud's, 9 km off"),
         ("Zoom Room, St. Cloud", None, "a room called Zoom isn't online"),
+        ("Shawnee, Kan.", None, "another state: the maps hold only Minnesota"),
+        ("Pierz High School MAC GYM, Wis.", None, "another state, even where a Minnesota name agrees"),
+        ("Pierz High School MAC GYM, MN", [45.98, -94.1], "Minnesota is not another state"),
         ("Downtown St. Cloud", None, "a downtown is chosen by hand"), ("", None, "no line"), (None, None, "no line"),
     ]
     failed = 0
@@ -316,19 +304,13 @@ def selftest():
         if got != want:
             failed += 1
             print(f"FAIL {why}: {line!r} -> {got} ({said}), want {want}")
-    for line, want in (("Zoom webinar", True), ("Online via Zoom", True), ("St. Joseph", True), ("St. Cloud, MN", True),
-                       ("Online Store Pickup Lot", False), ("Virtual Reality Center", False),
-                       ("St. Cloud, Lake George Park", False), ("", False)):
-        if is_nowhere(line) != want:
-            failed += 1
-            print(f"FAIL is_nowhere({line!r}) is {not want}")
     boom = "urllib.error.URLError: <urlopen error [Errno -3] Temporary failure in name resolution>"
     for text, want in (('Traceback (most recent call last):\n  File "x.py", line 1, in do_open\n    raise URLError(err)\n' + boom + "\n", boom),
                        ("", "no message"), (None, "no message")):
         if last_line(text) != want:
             failed += 1
             print(f"FAIL last_line({text!r}) is {last_line(text)!r}")
-    print(f"{len(cases) + 11 - failed} passed, {failed} failed")
+    print(f"{len(cases) + 3 - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
 

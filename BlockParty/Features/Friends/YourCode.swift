@@ -10,10 +10,9 @@
 //  references/friends-tab-ideas/refs). The sheet's sizes are the draft Jesse approved on
 //  2026-10-21; mock Jesse said yes to on 2026-10-29: https://claude.ai/artifact/FQ4mw4QbZvGYq8SzTshGvE
 //
-//  The code holds the app link (`blockparty://neighbor/<id>`) until Apple's paid developer account
-//  turns on app links for blockpartymn.com; then `link(for:)` switches to the website's
-//  `/n/<id>`, which `userID(from:)` already reads, so codes made before still work (BP app
-//  backlog 10).
+//  The code holds the website's `/n/<id>`, which opens the app for people who have it (Associated
+//  Domains, BP app backlog 10) and the website for people who don't. `userID(from:)` still reads
+//  the app link (`blockparty://neighbor/<id>`) of codes made before 2026-11-30.
 //
 
 import AVFoundation
@@ -53,7 +52,7 @@ extension FriendsMetric {
 nonisolated enum YourCode {
     static let scheme = "blockparty"
     static let host = "neighbor"
-    /// The website's form, once app links are on (BP app backlog 10).
+    /// The website's form, which the code holds.
     static let webHost = "blockpartymn.com"
     static let webHosts: Set<String> = [webHost, "www.\(webHost)"]
     static let webPath = "n"
@@ -61,9 +60,9 @@ nonisolated enum YourCode {
     /// Your link, the code's words.
     static func link(for userID: String) -> URL {
         var parts = URLComponents()
-        parts.scheme = scheme
-        parts.host = host
-        parts.path = "/" + userID.lowercased()
+        parts.scheme = "https"
+        parts.host = webHost
+        parts.path = "/\(webPath)/\(userID.lowercased())"
         return parts.url!
     }
 
@@ -129,14 +128,20 @@ nonisolated struct WaitingCode {
     private(set) var hadNoAccount = false
     /// A Group's link (start-a-group 07): its page once the tabs are up.
     private(set) var group: String?
+    /// An Event's link (share-sheet 03): its page once the tabs are up.
+    private(set) var event: String?
 
     /// `signedOut`: the launch has looked and found no account. While it's still looking that's
     /// false, and `foundNoAccount` puts it right.
-    /// Whether the URL was a neighbour's code or a Group's link; anything else is let go.
+    /// Whether the URL was a neighbour's code, a Group's link or an Event's; anything else is let go.
     @discardableResult
     mutating func opened(_ url: URL, signedOut: Bool) -> Bool {
         if let read = GroupLink.groupID(from: url) {
             group = read
+            return true
+        }
+        if let read = EventLink.eventID(from: url) {
+            event = read
             return true
         }
         guard let read = YourCode.userID(from: url) else { return false }
@@ -165,6 +170,13 @@ nonisolated struct WaitingCode {
         guard ready, let group else { return nil }
         self.group = nil
         return group
+    }
+
+    /// The Event to open now, once. Nothing until `ready`, and it stays till then.
+    mutating func takeEvent(ready: Bool) -> String? {
+        guard ready, let event else { return nil }
+        self.event = nil
+        return event
     }
 
     /// An account ended: what it was waiting for isn't the next person's.
@@ -352,6 +364,7 @@ struct CodeScanner: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(GroupsModel.self) private var groups
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -435,7 +448,7 @@ struct CodeScanner: View {
                     say("Not a Block Party code")
                 }
             } catch {
-                say("Check your connection and try again.")
+                say(FeedStateCopy.retryMessage)
             }
         }
     }
@@ -445,15 +458,12 @@ struct CodeScanner: View {
         reading = true
         Task {
             defer { reading = false }
-            do {
-                if let group = try await CommunityAPI(auth: AuthStore.shared).getGroups().first(where: { $0.id.lowercased() == id }) {
-                    Haptics.success()
-                    found(group)
-                } else {
-                    say("This group isn't ready yet")
-                }
-            } catch {
-                say("Check your connection and try again.")
+            guard let all = await groups.read(fresh: true) else { return say(FeedStateCopy.retryMessage) }
+            if let group = all.first(where: { $0.id.lowercased() == id }) {
+                Haptics.success()
+                found(group)
+            } else {
+                say("This group isn't ready yet")
             }
         }
     }

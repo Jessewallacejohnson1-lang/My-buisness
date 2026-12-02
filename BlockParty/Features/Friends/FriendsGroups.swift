@@ -68,8 +68,9 @@ struct GroupJoinRow: View {
     let group: TownGroup
     var joined: (TownGroup) -> Void = { _ in }
     @Environment(RealLifeActions.self) private var actions
+    @Environment(GroupsModel.self) private var townGroups
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Joined, on a Group that asks before you leave (`GroupAsks.asksToLeave`).
+    /// Joined, on a Group that asks before you leave (`TownGroup.asksToLeave`).
     @State private var leaving = false
 
     var body: some View {
@@ -97,7 +98,7 @@ struct GroupJoinRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press(.dim))
-            if GroupAsks.locked(group, member: member.isMember) {
+            if group.locked(member: member.isMember) {
                 askButton
             } else {
             Button(action: toggle) {
@@ -121,9 +122,9 @@ struct GroupJoinRow: View {
 
     /// A private Group you aren't in (start-a-group 03): Ask, then Asked in the light face.
     private var askButton: some View {
-        let asks = GroupAsks.shared, asked = asks.isAsked(group)
+        let asked = townGroups.isAsked(group)
         return Button {
-            Task { await asks.toggle(group) }
+            Task { await townGroups.toggleAsk(group) }
         } label: {
             ZStack {
                 Text("Ask").opacity(asked ? 0 : 1)
@@ -133,13 +134,13 @@ struct GroupJoinRow: View {
         }
         .buttonStyle(MeetupPillStyle(height: FriendsMetric.joinPill, minWidth: 0, light: asked,
                                      sidePadding: FriendsMetric.joinSide))
-        .turnBackShake(failures: asks.failures[group.id] ?? 0, shakes: !reduceMotion)
+        .turnBackShake(failures: townGroups.askFailures[group.id] ?? 0, shakes: !reduceMotion)
         .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: asked)
         .accessibilityLabel(asked ? "Asked to join \(group.name)" : "Ask to join \(group.name)")
     }
 
     private func toggle() {
-        if actions.member(group).isMember, GroupAsks.asksToLeave(group) {
+        if actions.member(group).isMember, group.asksToLeave {
             leaving = true
         } else {
             flip()
@@ -186,7 +187,7 @@ struct GroupJoinRow: View {
 struct FriendsAllPage: View {
     let groups: Bool
     @Environment(FriendsBook.self) private var book
-    @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var townGroups
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -194,7 +195,7 @@ struct FriendsAllPage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if groups {
-                        ForEach(FriendsHomePage.groups(you.groups ?? [], member: { _ in false }, now: Date()).open) {
+                        ForEach(FriendsHomePage.groups(townGroups.all ?? [], member: { _ in false }, now: Date()).open) {
                             GroupJoinRow(group: $0)
                         }
                     } else {
