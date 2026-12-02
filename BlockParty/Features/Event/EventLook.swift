@@ -189,7 +189,7 @@ enum EventLook {
     static let sunHostFace: CGFloat = 28
     static let sunHostWords: CGFloat = 14
     static let sunFollowCorner: CGFloat = 16
-    /// A section on the dark, Spotify's: its header Inter Tight Bold 20, 27 under what's above it (Spotify's ink 32),
+    /// A section on the dark, Spotify's: its header Font Dubai 20, 27 under what's above it (Spotify's ink 32),
     /// its content 12 under the header.
     static let sunSectionTop: CGFloat = 27
     static let sunSectionGap: CGFloat = 12
@@ -599,6 +599,8 @@ struct EventFace: View {
     let picture: Picture
     /// The picture's bitmap, once it's here, for the page's colour.
     let onImage: (CGImage) -> Void
+    /// It couldn't be loaded.
+    let onFailure: () -> Void
 
     @ObservedObject private var cache = POILogoCache.shared
 
@@ -613,10 +615,13 @@ struct EventFace: View {
                     .onChange(of: image != nil, initial: true) { _, _ in
                         if let cgImage = image?.cgImage { onImage(cgImage) }
                     }
+                    .onChange(of: cache.failed.contains(logo.url), initial: true) { _, failed in
+                        if failed { onFailure() }
+                    }
             case .photo(let url):
                 FeedCardURLPhoto(url: url, onReady: {
                     if let image = FeedCardImageLoader.shared.largest(for: url) { onImage(image) }
-                }, loadingFill: Hue.fill)
+                }, onFailure: onFailure, loadingFill: Hue.fill)
                 .clipShape(Circle())
             }
         }

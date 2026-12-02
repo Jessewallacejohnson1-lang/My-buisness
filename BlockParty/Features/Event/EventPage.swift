@@ -55,6 +55,8 @@ struct EventPage: View {
     /// The page's colour, read from its picture once the picture is here (`EventLook.dominant`); nil until
     /// then, when the page is `Hue.gameNight` and the colour fades in. Called off, grey with the photo.
     @State private var pageColor: UInt32?
+    /// The no-photo page's host picture failed to load (`face`).
+    @State private var faceFailed = false
     /// A pale picture (mean brightness over 60%): its melt ends sooner.
     @State private var pale = false
     /// Each later picture's colour, when the page swipes from the Event's own photo through an exhibit's other pieces
@@ -411,19 +413,24 @@ struct EventPage: View {
         item.pagePhotos(failed: failed).isEmpty && heroPages(item, failed: failed).isEmpty
     }
 
-    /// The no-photo page's picture of its host, as Spotify's artist photo: its logo, else their photo. None, no circle
-    /// (Jesse, 2026-12-02: "if there is a host but it doesn't have a photo, just don't put the circle up there").
+    /// The no-photo page's picture of its host, as Spotify's artist photo: the host's logo, else their photo, else the
+    /// logo on its card or its place's. None, no circle (Jesse, 2026-12-02: "make the fade always match the host's
+    /// logo", "if there is a host but it doesn't have a photo, just don't put the circle up there").
     static func face(_ item: FeedCardItem) -> EventFace.Picture? {
-        if let logo = logo(item) { return .logo(logo) }
-        return (item.hostAvatar ?? item.hostPicture?.url).map { .photo($0) }
+        if let logo = item.hostPicture.map(FeedCardImageSource.init)?.logo { return .logo(logo) }
+        if let url = item.hostAvatar ?? item.hostPicture?.url { return .photo(url) }
+        return (item.image.logo ?? item.place?.logo).map { .logo($0) }
     }
+
+    /// The host's picture on the no-photo page, until it fails to load: then no circle, and the host's own colour.
+    private var face: EventFace.Picture? { faceFailed ? nil : Self.face(item) }
 
     /// The no-photo page's top colour: its host's picture's at Spotify's tone once it's read, none before; with no
     /// picture, the host's own of Spotify's two (Jesse: "if they don't have a logo, then we do one of these custom
     /// ones"). Grey once called off.
     private var fadeTop: Color? {
         if let pageColor { return Color(hex: EventLook.spotifyTone(pageColor)) }
-        guard Self.face(item) == nil else { return nil }
+        guard face == nil else { return nil }
         return Color(hex: item.cancelled ? EventLook.spotifyTone(EventLook.grey)
                                           : EventLook.fade(for: item.hostName.isEmpty ? item.title : item.hostName))
     }
@@ -514,11 +521,6 @@ struct EventPage: View {
     /// doesn't swipe (Jesse, 2026-11-06).
     private var photos: [FeedCardImageSource] {
         item.pagePhotos(failed: failedPhotos)
-    }
-
-    /// The host's logo: the card's own picture when that is the logo, else its place's, else its host's.
-    private static func logo(_ item: FeedCardItem) -> SearchLogo? {
-        item.image.logo ?? item.place?.logo ?? item.hostPicture.map(FeedCardImageSource.init)?.logo
     }
 
     /// The picture, when it shows as a flyer: a flyer (BP app event-photos 16), or a photo too small to fill
@@ -917,8 +919,9 @@ struct EventPage: View {
         let grey = Color.white.opacity(EventLook.sunGrey)
         return VStack(alignment: .leading, spacing: 0) {
             Group {
-                if let face = Self.face(item) {
-                    EventFace(picture: face) { takeColor(from: $0) }
+                if let face {
+                    EventFace(picture: face, onImage: { takeColor(from: $0) },
+                              onFailure: { withAnimation(reduceMotion ? nil : Motion.smooth) { faceFailed = true } })
                         .overlay(alignment: .bottomTrailing) {
                             if let tile { tile.offset(x: EventLook.tileOver, y: EventLook.tileBelow) }
                         }
@@ -986,7 +989,6 @@ struct EventPage: View {
         .padding(.top, EventLook.sunBlockTop)
         .frame(maxWidth: .infinity, minHeight: EventLook.sunBlock, alignment: .bottomLeading)
     }
-
 
     // MARK: The map (inside-cards 19)
 

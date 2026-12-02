@@ -542,6 +542,10 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(url, Self.url("ana"))
 
         XCTAssertNil(EventPage.face(FeedCardItem(event(imageUrl: nil))), "a host with no picture: no circle")
+
+        var both = FeedCardItem(withLogo)
+        both.hostAvatar = Self.url("ana")
+        guard case .photo? = EventPage.face(both) else { return XCTFail("the host's own picture before its place's logo") }
     }
 
     /// The no-photo page's colour (inside-cards 37): a logo's at Spotify's lightness and softness, else the host's own of
