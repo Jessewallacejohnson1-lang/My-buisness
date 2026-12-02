@@ -122,6 +122,47 @@ final class TabSelection {
     }
 }
 
+/// When a finger last touched the screen, from a recognizer on the window that sees every touch and takes part
+/// in none: it never recognizes, cancels nothing and lets every other recognizer run. A tab's page is made early
+/// only after a still second, so a flick that comes between two others doesn't land on it (BP app tab-lag 05).
+@MainActor
+final class LastTouch: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    private(set) static var at: CFTimeInterval = 0
+    private static var watching = false
+
+    /// Starts watching the app's window, once.
+    static func watch() {
+        guard !watching, let window = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        watching = true
+        window.addGestureRecognizer(LastTouch())
+    }
+
+    private init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        delegate = self
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { Self.at = CACurrentMediaTime() }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { Self.at = CACurrentMediaTime() }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        Self.at = CACurrentMediaTime()
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        Self.at = CACurrentMediaTime()
+        state = .failed
+    }
+
+    nonisolated func gestureRecognizer(_ g: UIGestureRecognizer,
+                                       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
 /// Runs its work once the screen has been drawn `frames` more times.
 @MainActor
 final class AfterFrames: NSObject {

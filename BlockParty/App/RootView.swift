@@ -795,7 +795,8 @@ struct MainTabsView: View {
     }
 
     /// Each tab's page is made before its first tap, so its first slide is as even as a revisit's (BP app tab-lag 05):
-    /// one at a time from a second after the launch, never while a finger scrolls or a tab slides. What a page reads
+    /// one at a time from a second after the launch and a second after the last touch, never while a finger scrolls
+    /// or a tab slides. What a page reads
     /// waits for its visit (`visitTask`, `onScreen`). A tap that comes first makes its page as before.
     private func buildTabsEarly() async {
         guard launch.finished else { return }
@@ -803,11 +804,12 @@ struct MainTabsView: View {
         if FrameGapLog.enabled { print("FrameGapLog: launch over +\(FrameGapLog.sinceStartMs)ms, \(FrameGapLog.memoryMB) MB") }
         if LaunchFlags.has(.tabsAtTap) { return }
         #endif
+        LastTouch.watch()
         while !Task.isCancelled, !tabs.allBuilt {
             try? await Task.sleep(for: .seconds(1))
-            // The run loop's default mode only: UIKit holds it off while a finger scrolls.
+            // The run loop's default mode only: UIKit holds it off while a scroll moves.
             await withCheckedContinuation { done in RunLoop.main.perform(inModes: [.default]) { done.resume() } }
-            guard !Task.isCancelled, let page = tabs.nextEarly() else { continue }
+            guard !Task.isCancelled, CACurrentMediaTime() - LastTouch.at >= 1, let page = tabs.nextEarly() else { continue }
             tabs.visited.insert(page)
             #if DEBUG
             if FrameGapLog.enabled { print("FrameGapLog: BUILT \(page)") }
