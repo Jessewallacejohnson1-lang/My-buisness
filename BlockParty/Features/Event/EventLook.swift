@@ -61,9 +61,9 @@ enum EventLook {
     /// A one-line SF Pro 17 `Text`'s frame (20.33 pt on the simulator, measured: tighter than the body style's
     /// 22 pt line), which the 24.5 pt lines space from.
     static let lineNatural: CGFloat = 20.33
-    /// The title's line starts this far under the picture's foot, so its caps sit 5.7 pt under it, where BP Event
-    /// Heading's did: Font Dubai's line starts 8.5 pt over its caps at 34 (BP Event Heading's 2.2).
-    static let titleTop: CGFloat = -3
+    /// The title's line starts this far under the picture's foot, so its caps sit where BP Event Heading's did
+    /// (measured on the simulator, 2026-12-02: Font Dubai at 34 on a 41 pt line).
+    static let titleTop: CGFloat = -4.5
     /// A photo's credit chip, level with the heart: its bottom 22 pt above the foot, so its top sits about 40 up.
     static let creditAboveFoot: CGFloat = 22
     /// A flyer's credit sits under it at the right, 12 pt, in a 29 pt line.
@@ -145,9 +145,9 @@ enum EventLook {
     /// Once the page scrolls, the top colour fades in under the clock: whole to 45% of 118 pt, gone at its end.
     static let topFade: CGFloat = 118
     static let topFadeSolid: CGFloat = 0.45
-    /// No picture and no logo: the exact yellow, the title 42 on 48 with its caps 161 pt down (its line from 150:
-    /// Font Dubai's line starts 10.5 pt over its caps at 42), the heart 110 down at the right.
-    static let sunTitleTop: CGFloat = 150
+    /// No picture and no logo: the exact yellow, the title 42 on 48 with its caps where BP Event Heading's were
+    /// (measured on the simulator, 2026-12-02), the heart 110 down at the right.
+    static let sunTitleTop: CGFloat = 147
     static let sunTitle: CGFloat = 42
     static let sunTitleLine: CGFloat = 48
     static let sunHeartTop: CGFloat = 110
