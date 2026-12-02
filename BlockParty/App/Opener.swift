@@ -186,10 +186,10 @@ final class Opener {
             business.close(); showMap = false
             let inFeed = { [unowned self] in feed.cards.first(where: { $0.id.lowercased() == id }) }
             if let card = inFeed() { push(card); return nil }
-            // The list on screen may be the one kept on the phone (a cold start): one live read first. Still not
-            // there: the Town feed itself, not whatever page was on top.
+            // The list on screen may be the one kept on the phone (a cold start): one full read first, as Retry
+            // reads, since a quiet one adds no new Events. Still not there: the Town feed itself, not the page on top.
             return Task {
-                await feed.refresh()
+                await feed.reload()
                 if let card = inFeed() { push(card); return }
                 path = NavigationPath()
                 open(.tab(.town))
