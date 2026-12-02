@@ -73,6 +73,8 @@ struct FollowButton: View {
     /// On a coloured page (an Event page's host row, BP app inside-cards 17): the page's own ink, so the button
     /// is it at 10% with a 16% line and 8 pt corners, and Following dims the word instead of going grey.
     var ghost: Color? = nil
+    /// Those 8 pt corners on Follow's own colours (the no-picture Event page's grey host card, inside-cards 37).
+    var corner: CGFloat? = nil
 
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -129,7 +131,9 @@ struct FollowButton: View {
     }
 
     private var shape: AnyShape {
-        if ghost != nil { return AnyShape(RoundedRectangle(cornerRadius: EventLook.followCorner, style: .continuous)) }
+        if let corner = corner ?? (ghost == nil ? nil : EventLook.followCorner) {
+            return AnyShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        }
         return size == .row ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
     }
 

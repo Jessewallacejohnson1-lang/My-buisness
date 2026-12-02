@@ -55,10 +55,8 @@ enum EventLook {
     static let side: CGFloat = 16
     static let title: CGFloat = 34
     static let titleLine: CGFloat = 41
-    /// What `lineSpacing` adds to BP Event Heading's own line to make 41 at 34 pt and 48 at the yellow page's 42
-    /// (measured on the simulator: 41.3 and 48).
+    /// What `lineSpacing` adds to BP Event Heading's own line to make 41 at 34 pt (measured on the simulator: 41.3).
     static let titleSpacing: CGFloat = 8
-    static let sunTitleSpacing: CGFloat = 11
     static let linesTop: CGFloat = 10
     static let line: CGFloat = 17
     static let lineHeight: CGFloat = 24.5
@@ -148,20 +146,50 @@ enum EventLook {
     /// Once the page scrolls, the top colour fades in under the clock: whole to 45% of 118 pt, gone at its end.
     static let topFade: CGFloat = 118
     static let topFadeSolid: CGFloat = 0.45
-    /// No picture and no logo: the exact yellow, the title 42 on 48 starting 158 pt down, the heart 110 down
-    /// at the right.
-    static let sunTitleTop: CGFloat = 158
-    static let sunTitle: CGFloat = 42
-    static let sunTitleLine: CGFloat = 48
-    static let sunHeartTop: CGFloat = 110
-    static let sunHeartInset: CGFloat = 12
+    /// No picture and no logo (inside-cards 37): a white page with Spotify's top, measured off its event page at 393 pt
+    /// (BP app `references/event-page-no-picture`). The host's picture 96 pt, 125 pt from the screen's top (its letter
+    /// 38, which the nearest text style draws at 34); the date tile 48 pt with 6 pt corners, black at 72%, 24 pt in from
+    /// the picture's right and 2 pt below its foot, "Dec" in SF Pro Bold 11 over "4" in 17; the title BP Event Heading 20
+    /// on 24, 12 pt under the picture; the lines SF Pro Medium 14 on 18, 8 under it; Map and the link as 32 pt pills 8
+    /// apart, in a 38 pt row 15 under the lines; the host's card 24 under them, `Hue.fill` with 8 pt corners, 12 inside.
+    static let sunFace: CGFloat = 96
+    static let sunFaceTop: CGFloat = 125
+    static let sunLetter: CGFloat = 38
+    static let tile: CGFloat = 48
+    static let tileCorner: CGFloat = 6
+    static let tileDark: Double = 0.72
+    static let tileOver: CGFloat = 24
+    static let tileBelow: CGFloat = 2
+    static let tileMonth: CGFloat = 11
+    static let tileDay: CGFloat = 17
+    static let sunTitle: CGFloat = 20
+    /// What `lineSpacing` adds to BP Event Heading's own line at 20 pt to make 24 (picked, to measure).
+    static let sunTitleSpacing: CGFloat = 4
+    /// The approved board's 12 pt under the picture, with its 2 pt under the tile: CSS's line box sits 2 pt lower than
+    /// SwiftUI's frame (measured on the simulator against the board, both at 3x).
+    static let sunTitleTop: CGFloat = 12
+    static let sunLine: CGFloat = 14
+    /// Between two 14 pt lines' frames, so they sit 18 apart (picked, to measure).
+    static let sunLineGap: CGFloat = 1
+    /// The board's 8, and the 3 pt its line boxes add over SwiftUI's frames (measured the same way).
+    static let sunLinesTop: CGFloat = 11
+    static let sunActsTop: CGFloat = 15
+    static let sunHostTop: CGFloat = 24
+    static let hostCorner: CGFloat = 8
+    /// Spotify's Save pill: 32 pt with round ends, a 1 pt ring, a 16 pt glyph 5 from its 14 pt word, 10 in and 14 out.
+    static let pill: CGFloat = 32
+    static let pillGap: CGFloat = 8
+    static let pillGlyph: CGFloat = 16
+    static let pillGlyphGap: CGFloat = 5
+    static let pillLead: CGFloat = 10
+    static let pillTrail: CGFloat = 14
+    static let pillWord: CGFloat = 14
     /// White on the page: a button's fill at 10% with a 16% line, dimmed words at 66%, a hairline at 14%.
-    /// Ink on the yellow: 7% and 10%, 68%, the lines' tint 78%, a glass circle 10%.
+    /// Ink on the white page: 7% and 10%, 68%, a glass circle 10%.
     static let fill: Double = 0.10
     static let fillLine: Double = 0.16
-    /// Map while its small map is open: white at 20%, ink at 14% on the yellow (the mock's).
+    /// Map while its small map is open: white at 20% (the mock's).
     static let fillLit: Double = 0.20
-    static let sunFillLit: Double = 0.14
     static let dim: Double = 0.66
     static let hairline: Double = 0.14
     static let glassFill: Double = 0.22
@@ -169,7 +197,6 @@ enum EventLook {
     static let sunFill: Double = 0.07
     static let sunFillLine: Double = 0.10
     static let sunDim: Double = 0.68
-    static let sunTint: Double = 0.78
     static let sunGlass: Double = 0.10
     /// The white disc's shadow under a logo.
     static let discShadow: Double = 0.34
@@ -604,13 +631,12 @@ struct EventGlassButton: View {
 struct EventBigButton: View {
     let glyph: String
     let word: String
-    var sun = false
     /// Map while its small map is open: a brighter fill.
     var lit = false
     let action: () -> Void
 
     var body: some View {
-        let ink: Color = sun ? Hue.onBrandDisc : .white
+        let ink: Color = .white
         Button(action: action) {
             VStack(spacing: EventLook.buttonGlyphGap) {
                 Image(systemName: glyph)
@@ -623,14 +649,62 @@ struct EventBigButton: View {
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
             .frame(height: EventLook.button)
-            .background(ink.opacity(lit ? (sun ? EventLook.sunFillLit : EventLook.fillLit) : sun ? EventLook.sunFill : EventLook.fill),
-                        in: Capsule())
+            .background(ink.opacity(lit ? EventLook.fillLit : EventLook.fill), in: Capsule())
             .animation(Motion.smooth, value: lit)
-            .overlay { Capsule().strokeBorder(ink.opacity(sun ? EventLook.sunFillLine : EventLook.fillLine), lineWidth: 0.5) }
+            .overlay { Capsule().strokeBorder(ink.opacity(EventLook.fillLine), lineWidth: 0.5) }
             .contentShape(Capsule())
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel(word)
+    }
+}
+
+/// Spotify's Save pill on the no-picture page (inside-cards 37): 32 pt with round ends and a `Hue.control` ring, an SF
+/// Symbol beside SF Pro Semibold 14 in ink; lit (Map while its small map is open), ink with white words. 44 pt to the
+/// finger.
+struct EventPill: View {
+    let glyph: String
+    let word: String
+    var lit = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: EventLook.pillGlyphGap) {
+                Image(systemName: glyph)
+                    .font(.glyph(EventLook.pillGlyph, weight: .semibold))
+                Text(word)
+                    .appleFont(EventLook.pillWord, weight: .semibold)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(lit ? Hue.surface : Hue.ink)
+            .padding(.leading, EventLook.pillLead)
+            .padding(.trailing, EventLook.pillTrail)
+            .frame(height: EventLook.pill)
+            .background(lit ? Hue.ink : .clear, in: Capsule())
+            .overlay { Capsule().strokeBorder(Hue.control.opacity(lit ? 0 : 1), lineWidth: 1) }
+            .animation(Motion.smooth, value: lit)
+            .contentShape(Capsule().inset(by: (EventLook.pill - MeetupPillStyle.minTarget) / 2))
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityLabel(word)
+    }
+}
+
+/// Spotify's date tile over the host's picture (inside-cards 37), measured: black at 72%, so the picture shows through,
+/// the month over the day in white.
+struct EventDateTile: View {
+    let month: String
+    let day: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(month).font(.sansBold(EventLook.tileMonth))
+            Text(day).font(.sansBold(EventLook.tileDay))
+        }
+        .foregroundStyle(.white)
+        .frame(width: EventLook.tile, height: EventLook.tile)
+        .background(.black.opacity(EventLook.tileDark), in: RoundedRectangle(cornerRadius: EventLook.tileCorner, style: .continuous))
     }
 }
 
@@ -923,7 +997,8 @@ struct EventBar: View {
 
             Spacer(minLength: EventLook.barFacesGap)
 
-            AttendPill(item: item, words: words, size: .page, onInvite: onShare, white: true,
+            // White on a picture's page; the Town card's charcoal on the white page, where white wouldn't show.
+            AttendPill(item: item, words: words, size: .page, onInvite: onShare, white: !sun,
                        send: EventSendButton(sun: sun, action: onShare))
         }
         .padding(.leading, faces ? EventLook.barFacesInset : EventPage.Metric.barWordsInset)

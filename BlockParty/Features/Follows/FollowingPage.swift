@@ -324,7 +324,7 @@ struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
     var top: CGFloat = 0
-    /// The plain row on an Event page's colour, white words; `sun`, ink words on the yellow page.
+    /// The plain row on an Event page's colour, white words; `sun`, the white page's grey card (inside-cards 37).
     var plain = false
     var sun = false
     @Environment(RealLifeActions.self) private var actions
@@ -343,7 +343,7 @@ struct EventHostRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 0)
             if !hosts.isEmpty {
-                VStack(alignment: .leading, spacing: plain ? 0 : Self.gap) {
+                VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.pillGap : 0) : Self.gap) {
                     ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
                         EventHostLine(host: host, plain: plain, sun: sun, first: n == 0,
                                       cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
@@ -496,7 +496,7 @@ private struct EventHostLine: View {
                     Text([EventHostRow.hostWord(host), FollowWords.count(actions.follow(host.target).count)]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.sans(EventLook.hostKind))
-                        .foregroundStyle(ink.opacity(sun ? EventLook.sunDim : EventLook.dim))
+                        .foregroundStyle(sun ? Hue.inkSecondary : ink.opacity(EventLook.dim))
                         .contentTransition(.numericText())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -505,13 +505,22 @@ private struct EventHostLine: View {
                 .accessibilityAction { if opens { open(host) } }
             }
             .allowsHitTesting(false)
-            FollowButton(target: host.target, name: host.name, size: .row, minWidth: EventLook.followWidth, ghost: ink)
+            // The white page's ink Follow, Instagram's; Following on the grey card is its words, as a game page's.
+            FollowButton(target: host.target, name: host.name, size: .row, minWidth: EventLook.followWidth, ghost: sun ? nil : ink,
+                         corner: sun ? EventLook.followCorner : nil)
         }
         .padding(.vertical, EventLook.hostPad)
+        .padding(.horizontal, sun ? EventLook.hostPad : 0)
         .overlay(alignment: .top) {
-            if first { ink.opacity(EventLook.hairline).frame(height: 1) }
+            if first && !sun { ink.opacity(EventLook.hairline).frame(height: 1) }
         }
-        .background { if opens { pressButton(host) } }
+        .background {
+            ZStack {
+                // Spotify's grey card on the white page (inside-cards 37).
+                if sun { RoundedRectangle(cornerRadius: EventLook.hostCorner, style: .continuous).fill(Hue.fill) }
+                if opens { pressButton(host) }
+            }
+        }
     }
 
     /// The host's logo as its Town card draws it, trimmed and fitted on a white disc in a white ring (BP app

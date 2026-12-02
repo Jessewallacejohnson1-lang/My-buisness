@@ -6,7 +6,8 @@
 //  top", "copy all of it"): the picture runs from the screen's top and melts into its own colour, near-black
 //  at the foot, under a big centred title and the facts in a light tint of that colour; two big round-ended
 //  buttons (Map and the page it was found on), the host's row with Follow, and About in Apple's font. A
-//  flyer stays whole, a logo sits on a white disc, and no picture is the exact yellow with ink words. The
+//  flyer stays whole, a logo sits on a white disc, and with no picture the page is white with Spotify's top
+//  (inside-cards 37): the host's picture under a see-through date, the title at the left, outlined pills. The
 //  sizes are `EventLook`'s, off Apple's screen and the approved mock. The Attend bar is Meetup's floating
 //  capsule (rsvp-and-groups 02) holding friends' faces, the send and a white Attend (`EventBar`, ticket 18).
 //
@@ -18,7 +19,7 @@
 //
 //  PRODUCT RULE: never render a zero count or a placeholder. Every row below is
 //  optional and simply absent when the data is: no description, no About; no
-//  place, no Map; no link, no Website; no picture, the yellow page.
+//  place, no Map; no link, no Website; no picture, Spotify's white page.
 //
 //  Map (inside-cards 19): with a spot it opens a small map right below, pushing the page down, and a tap on that
 //  raises the full map over the page, flying in to the Event's bubble and card; closing lands back here as it was.
@@ -120,6 +121,7 @@ struct EventPage: View {
         self.item = item
         self.goingChat = goingChat && !reviewing
         self.reviewing = reviewing
+        _smallMap = State(initialValue: Self.opensOnMap(item))
         _landAt = State(initialValue: LeftOff.reopening(item.id) ? LeftOff.current?.eventY : nil)
     }
 
@@ -284,17 +286,17 @@ struct EventPage: View {
             mapShot = await SmallMapShot.make(at: at, size: CGSize(width: width - 2 * EventLook.side, height: EventLook.smallMap),
                                               scale: displayScale)
         }
-        // The picture runs up under the status bar, and the yellow page lays out from the screen's top too; a
+        // The picture runs up under the status bar, and the white page lays out from the screen's top too; a
         // game's page starts below it.
         .ignoresSafeArea(edges: game == nil ? .top : [])
         // A game's page is its teams' colors from edge to edge, fixed while the page scrolls over them
         // (game-card 08); an Event's is its picture's colour, near-black at the foot, fixed the same way,
-        // and with no picture the exact yellow.
+        // and with no picture white.
         .background {
             if let game {
                 GameMatchup.backdrop(game).ignoresSafeArea()
             } else if sun {
-                Hue.brandDisc.ignoresSafeArea()
+                Hue.surface.ignoresSafeArea()
             } else {
                 ZStack {
                     Hue.gameNight
@@ -316,7 +318,7 @@ struct EventPage: View {
         .overlay(alignment: .top) {
             if game == nil {
                 // Near-black until the picture's colour is here, never a grey band (review).
-                let top = sun ? Hue.brandDisc : wash.map { Color(hex: $0.top) } ?? Hue.gameNight
+                let top = sun ? Hue.surface : wash.map { Color(hex: $0.top) } ?? Hue.gameNight
                 Color.clear
                     .overlay(alignment: .top) {
                         LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: EventLook.topFadeSolid),
@@ -368,7 +370,7 @@ struct EventPage: View {
         }
         .animation(Motion.smooth, value: actions.canAct)
         // Light words on a game's dark and an Event's, its rows, buttons and bar with them, as a school's
-        // page (TeamPage); the yellow page keeps ink.
+        // page (TeamPage); the white page keeps ink.
         .environment(\.colorScheme, game != nil || !sun ? .dark : colorScheme)
         // Hidden, never `navigationBarBackButtonHidden`. Hidden here, UIKit also turns
         // the swipe back off; `SwipeBack` (RootView) turns it back on.
@@ -395,8 +397,27 @@ struct EventPage: View {
         }
     }
 
-    /// No picture and no logo: the whole page is the exact yellow, with ink words (Jesse, 2026-11-06).
+    /// No picture and no logo: a white page with Spotify's top (Jesse, 2026-12-01, BP app inside-cards 37).
     private var sun: Bool { game == nil && !hasHero }
+
+    /// An Event with no picture and no logo opens on its small map, when it has a spot (Jesse, 2026-12-01: "have them map
+    /// open"). Read once, as the page opens, so a Map closed by hand stays closed.
+    static func opensOnMap(_ item: FeedCardItem) -> Bool {
+        guard item.game == nil, item.pagePhotos().isEmpty, logo(item) == nil, item.pieces.isEmpty,
+              case .ourMap? = EventMapRoute.route(item) else { return false }
+        return true
+    }
+
+    /// The no-picture page's date tile, Spotify's "Dec" over "14"; nil with no day.
+    static func dateTile(_ item: FeedCardItem) -> (month: String, day: String)? {
+        item.when.map { (Town.format($0.start, "MMM"), Town.format($0.start, "d")) }
+    }
+
+    /// The no-picture page's place line: the place's name, in ink as Spotify's venue, and the rest from its first comma.
+    static func placeName(_ line: String) -> (name: String, rest: String) {
+        guard let comma = line.range(of: ",") else { return (line, "") }
+        return (String(line[..<comma.lowerBound]), String(line[comma.lowerBound...]))
+    }
 
     /// The page's colours from its picture's colour; none until the picture is here.
     private var wash: EventLook.Wash? {
@@ -453,7 +474,11 @@ struct EventPage: View {
     /// A place we have no photo of puts its logo where the picture goes, on a white disc: the card's own
     /// picture when that is the logo, else its place's.
     private var heroLogo: SearchLogo? {
-        photos.isEmpty ? item.image.logo ?? item.place?.logo ?? item.hostPicture.map(FeedCardImageSource.init)?.logo : nil
+        photos.isEmpty ? Self.logo(item) : nil
+    }
+
+    private static func logo(_ item: FeedCardItem) -> SearchLogo? {
+        item.image.logo ?? item.place?.logo ?? item.hostPicture.map(FeedCardImageSource.init)?.logo
     }
 
     private var hasHero: Bool { !photos.isEmpty || heroLogo != nil || !heroPages.isEmpty }
@@ -704,97 +729,24 @@ struct EventPage: View {
 
     /// The lines' colour: a light tint of the page's colour; white until the colour is here.
     private var tint: Color {
-        if sun { return Hue.onBrandDisc.opacity(EventLook.sunTint) }
+        if sun { return Hue.inkSecondary }
         return wash.map { Color(hex: $0.tint) } ?? .white
     }
 
     /// Under the picture: a flyer's credit, the big centred title, the date and place in the tint, the two
-    /// big buttons, the host's row, the Going chat and About. The yellow page starts its title 158 pt down.
+    /// big buttons, the host's row, the Going chat and About. With no picture, Spotify's top (`sunTop`).
     private var lookWords: some View {
         let ink: Color = sun ? Hue.onBrandDisc : .white
         let link = self.link
         let place = Self.placeText(item)
+        // Map opens the small map below with a spot, else Apple Maps at the place (inside-cards 19); the page
+        // it was found on by its app's name, else Website. With no one place, Website takes the whole row.
+        let map = EventMapRoute.route(item)
         return VStack(spacing: 0) {
-            // The flyer it swipes to has its credit there too, coming in with it (town-feed 59).
-            if let second = swipeFlyer, let credit = item.flyerCredit {
-                HStack {
-                    Spacer(minLength: 0)
-                    PhotoCredit(names: [credit], report: FeedCardImageSource.placePhoto(second, credit: credit)
-                                    .report(place: item.whereLine))
-                        .padding(.trailing, -PhotoCredit.edgeInset)
-                }
-                .frame(height: EventLook.creditLine * flyerIn)
-                .opacity(Double(flyerIn))
-                .clipped()
-            }
-            if flyer != nil, let credit = creditName, let picture = photos.first {
-                HStack {
-                    Spacer(minLength: 0)
-                    // The picture's label already says it ("Photo, by givemn").
-                    PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
-                        .padding(.trailing, -PhotoCredit.edgeInset)
-                }
-                .frame(height: EventLook.creditLine)
-            }
-            Text(item.title)
-                .font(.eventDisplay(sun ? EventLook.sunTitle : EventLook.title))
-                .lineSpacing(sun ? EventLook.sunTitleSpacing : EventLook.titleSpacing)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-                // Called off, VoiceOver says so with the title: the bar's red pill comes last.
-                .accessibilityValue(item.cancelled ? "Canceled" : "")
-                .padding(.top, sun ? EventLook.sunTitleTop : EventLook.titleTop)
-                // Without the flyer's credit, the title still sits where it does under a flyer alone (town-feed 59).
-                .padding(.top, swipeFlyer == nil || item.flyerCredit != nil ? 0 : EventLook.creditLine * flyerIn)
-
-            let date = Self.dateLine(current)
-            let price = Self.priceLine(ages: item.ages, price: item.price)
-            if date != nil || place != nil || !price.isEmpty {
-                VStack(spacing: EventLook.lineHeight - EventLook.lineNatural) {
-                    if let date {
-                        Text(date.oneLine).accessibilityLabel(date.spoken)
-                    }
-                    // Each place on its own line, in the order its host picked them (town-feed 54, Uber's Route order).
-                    if let place {
-                        ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { _, name in
-                            Text(name)
-                        }
-                    }
-                    // The price when a source said it (inside-cards 14), led by who it's for by age like a LEGO
-                    // box's "18+ | 10273 | 3231 pcs" (inside-cards 30); nothing when unknown, never a placeholder.
-                    if !price.isEmpty {
-                        Self.priceText(price).accessibilityLabel(price.joined(separator: ", "))
-                    }
-                }
-                .font(.apple(EventLook.line))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(tint)
-                .animation(reduceMotion ? nil : Motion.smooth, value: pageColor)
-                .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
-                .frame(maxWidth: .infinity)
-                .padding(.top, EventLook.linesTop)
-            }
-
-            // Map opens the small map below with a spot, else Apple Maps at the place (inside-cards 19); the page
-            // it was found on by its app's name, else Website. With no one place, Website takes the whole row.
-            let map = EventMapRoute.route(item)
-            if map != nil || link != nil {
-                HStack(spacing: EventLook.buttonGap) {
-                    if let map {
-                        EventBigButton(glyph: "map", word: "Map", sun: sun, lit: smallMap) { tapMap(map) }
-                            .accessibilityHint(mapHint(map))
-                    }
-                    if let link {
-                        EventBigButton(glyph: link.glyph, word: Self.linkWord(link), sun: sun) {
-                            tapped(.link)
-                            openURL(link.url)
-                        }
-                    }
-                }
-                .padding(.top, EventLook.buttonsTop)
+            if sun {
+                sunTop(map: map, link: link, place: place)
+            } else {
+                pictureTop(map: map, link: link, place: place, ink: ink)
             }
 
             // The small map, right below the buttons, opening and closing in place.
@@ -813,7 +765,7 @@ struct EventPage: View {
                 .animation(reduceMotion ? nil : Motion.smooth, value: parts)
 
             // Who hosts it, with Instagram's Follow, in a plain row (follows 02; inside-cards 09).
-            EventHostRow(item: item, top: EventLook.hostTop, plain: true, sun: sun)
+            EventHostRow(item: item, top: sun ? EventLook.sunHostTop : EventLook.hostTop, plain: true, sun: sun)
 
             // Who's going, where Luma's is (inside-cards 36).
             if !reviewing { EventGoingSection(item: current, sun: sun) }
@@ -833,15 +785,163 @@ struct EventPage: View {
         .padding(.horizontal, EventLook.side)
         .padding(.bottom, Metric.contentBottom)
         .frame(maxWidth: .infinity)
-        // The heart on the yellow page, where the picture's corner would be (the mock's spot).
-        .overlay(alignment: .topTrailing) {
-            if sun && !reviewing {
-                TownCardHeart(item: item, onWhite: true)
-                    .padding(.trailing, EventLook.sunHeartInset)
-                    .padding(.top, EventLook.sunHeartTop)
-            }
-        }
     }
+
+    /// A picture's words (inside-cards 17): a flyer's credit, the big centred title, the date and place in the tint, and
+    /// the two big buttons.
+    @ViewBuilder private func pictureTop(map: EventMapRoute?, link: BusinessPage.LinkRow?, place: String?, ink: Color) -> some View {
+        // The flyer it swipes to has its credit there too, coming in with it (town-feed 59).
+        if let second = swipeFlyer, let credit = item.flyerCredit {
+            HStack {
+                Spacer(minLength: 0)
+                PhotoCredit(names: [credit], report: FeedCardImageSource.placePhoto(second, credit: credit)
+                                .report(place: item.whereLine))
+                    .padding(.trailing, -PhotoCredit.edgeInset)
+            }
+            .frame(height: EventLook.creditLine * flyerIn)
+            .opacity(Double(flyerIn))
+            .clipped()
+        }
+        if flyer != nil, let credit = creditName, let picture = photos.first {
+            HStack {
+                Spacer(minLength: 0)
+                // The picture's label already says it ("Photo, by givemn").
+                PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
+                    .padding(.trailing, -PhotoCredit.edgeInset)
+            }
+            .frame(height: EventLook.creditLine)
+        }
+        Text(item.title)
+            .font(.eventDisplay(EventLook.title))
+            .lineSpacing(EventLook.titleSpacing)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
+            // Called off, VoiceOver says so with the title: the bar's red pill comes last.
+            .accessibilityValue(item.cancelled ? "Canceled" : "")
+            .padding(.top, EventLook.titleTop)
+            // Without the flyer's credit, the title still sits where it does under a flyer alone (town-feed 59).
+            .padding(.top, swipeFlyer == nil || item.flyerCredit != nil ? 0 : EventLook.creditLine * flyerIn)
+
+        let date = Self.dateLine(current)
+        let price = Self.priceLine(ages: item.ages, price: item.price)
+        if date != nil || place != nil || !price.isEmpty {
+            VStack(spacing: EventLook.lineHeight - EventLook.lineNatural) {
+                if let date {
+                    Text(date.oneLine).accessibilityLabel(date.spoken)
+                }
+                // Each place on its own line, in the order its host picked them (town-feed 54, Uber's Route order).
+                if let place {
+                    ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { _, name in
+                        Text(name)
+                    }
+                }
+                // The price when a source said it (inside-cards 14), led by who it's for by age like a LEGO
+                // box's "18+ | 10273 | 3231 pcs" (inside-cards 30); nothing when unknown, never a placeholder.
+                if !price.isEmpty {
+                    Self.priceText(price).accessibilityLabel(price.joined(separator: ", "))
+                }
+            }
+            .font(.apple(EventLook.line))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(tint)
+            .animation(reduceMotion ? nil : Motion.smooth, value: pageColor)
+            .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
+            .frame(maxWidth: .infinity)
+            .padding(.top, EventLook.linesTop)
+        }
+
+        if map != nil || link != nil {
+            HStack(spacing: EventLook.buttonGap) {
+                if let map {
+                    EventBigButton(glyph: "map", word: "Map", lit: smallMap) { tapMap(map) }
+                        .accessibilityHint(mapHint(map))
+                }
+                if let link {
+                    EventBigButton(glyph: link.glyph, word: Self.linkWord(link)) {
+                        tapped(.link)
+                        openURL(link.url)
+                    }
+                }
+            }
+            .padding(.top, EventLook.buttonsTop)
+        }
+
+    }
+
+    /// Spotify's top for an Event with no picture and no logo (BP app inside-cards 37; Jesse, 2026-12-01: "copy spotifys
+    /// layout with the top and the white card background no big text jumping out at you", then "make the host of it have
+    /// their icon and then the transparent date over them, just like Spotify has it"): the host's photo, else its first
+    /// letter (the title's with no host, as its Town card's), the date on a see-through tile over its corner, the title and
+    /// lines at the left, then Map and the link as Spotify's outlined pills beside the heart.
+    private func sunTop(map: EventMapRoute?, link: BusinessPage.LinkRow?, place: String?) -> some View {
+        let date = Self.dateLine(current)
+        let price = Self.priceLine(ages: item.ages, price: item.price)
+        return VStack(alignment: .leading, spacing: 0) {
+            Avatar(item.hostAvatar ?? item.hostPicture?.url, size: EventLook.sunFace,
+                   blank: .initial(item.hostName.isEmpty ? item.title : item.hostName, font: EventLook.sunLetter))
+                .overlay(alignment: .bottomTrailing) {
+                    if let tile = Self.dateTile(current) {
+                        EventDateTile(month: tile.month, day: tile.day)
+                            .offset(x: EventLook.tileOver, y: EventLook.tileBelow)
+                    }
+                }
+                .accessibilityHidden(true)
+                .padding(.top, EventLook.sunFaceTop)
+                .padding(.bottom, EventLook.tileBelow)
+            Text(item.title)
+                .font(.eventDisplay(EventLook.sunTitle))
+                .lineSpacing(EventLook.sunTitleSpacing)
+                .foregroundStyle(Hue.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(item.cancelled ? "Canceled" : "")
+                .padding(.top, EventLook.sunTitleTop)
+            if date != nil || place != nil || !price.isEmpty {
+                VStack(alignment: .leading, spacing: EventLook.sunLineGap) {
+                    if let date {
+                        Text(date.oneLine).accessibilityLabel(date.spoken)
+                    }
+                    if let place {
+                        ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { _, line in
+                            let name = Self.placeName(line)
+                            Text("\(Text(verbatim: name.name).fontWeight(.semibold).foregroundStyle(Hue.ink))\(Text(verbatim: name.rest))")
+                        }
+                    }
+                    if !price.isEmpty {
+                        Self.priceText(price).accessibilityLabel(price.joined(separator: ", "))
+                    }
+                }
+                .appleFont(EventLook.sunLine, weight: .medium)
+                .foregroundStyle(Hue.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
+                .padding(.top, EventLook.sunLinesTop)
+            }
+            HStack(spacing: EventLook.pillGap) {
+                if let map {
+                    EventPill(glyph: "map", word: "Map", lit: smallMap) { tapMap(map) }
+                        .accessibilityHint(mapHint(map))
+                }
+                if let link {
+                    EventPill(glyph: link.glyph, word: Self.linkWord(link)) {
+                        tapped(.link)
+                        openURL(link.url)
+                    }
+                }
+                if !reviewing {
+                    // Its glyph in line with the words when it's alone in the row.
+                    TownCardHeart(item: item, onWhite: true)
+                        .padding(.leading, map == nil && link == nil ? -(TownCardHeart.side - TownCardHeart.glyph) / 2 : EventLook.pillGap)
+                }
+            }
+            .padding(.top, EventLook.sunActsTop)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
 
     // MARK: The map (inside-cards 19)
 
@@ -1141,8 +1241,8 @@ struct EventPage: View {
             .padding(.horizontal, Metric.inset)
             .padding(.bottom, Metric.barBottom)
             .background {
-                // A game's page and an Event's fade to their near-black foot (game-card 08); the yellow page to its yellow.
-                let ground = sun ? Hue.brandDisc : Hue.gameNight
+                // A game's page and an Event's fade to their near-black foot (game-card 08); the white page to white.
+                let ground = sun ? Hue.surface : Hue.gameNight
                 LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -Metric.fadeAboveBar)
                     .ignoresSafeArea(edges: .bottom)
