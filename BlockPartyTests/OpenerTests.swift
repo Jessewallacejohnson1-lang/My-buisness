@@ -37,7 +37,7 @@ final class OpenerTests: XCTestCase {
     }
 
     /// An opener over the session's models, the Town feed holding e1 and e2, Search a Place with a logo, one with none
-    /// and Cathedral's school, and `groups` what a Groups read answers (nil: no signal).
+    /// and Cathedral's school, and `groups` what a Groups read answers, read once when it holds any (nil: no signal).
     /// `later`: Events the feed's reads after the first add.
     private func made(groups: [TownGroup]? = [], tab: Tab = .town,
                       later: [String] = []) async -> (Opener, TownFeed, SearchModel, RealLifeActions, Box) {
@@ -57,13 +57,15 @@ final class OpenerTests: XCTestCase {
                                           schoolName: "Cathedral High School", logoUrl: "https://x/cathedral.webp",
                                           shortName: "Cathedral", colors: ["#002F6C", "#FFFFFF"])],
                     activities: [])
-        let you = YouModel(read: { _, _ in [] }, groups: {
-            guard let groups else { throw URLError(.notConnectedToInternet) }
-            return groups
-        })
+        let groupsServer = FakeServer()
+        if let groups { groupsServer.answers["rpc/get_groups"] = .groups(groups) } else {
+            groupsServer.failure = URLError(.notConnectedToInternet)
+        }
+        let townGroups = GroupsModel(supabase: Supabase(auth: FakeTokenProvider(), send: groupsServer.send))
+        if groups?.isEmpty == false { await townGroups.read() }
         let friends = FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { _, _ in .stranger },
                                   hasAccount: { true })
-        let opener = Opener(search: search, feed: feed, actions: actions, you: you, friends: friends)
+        let opener = Opener(search: search, feed: feed, actions: actions, groups: townGroups, friends: friends)
         let box = Box(tab: tab)
         opener.tab = { box.tab }
         opener.select = { box.selected.append($0); box.tab = $0 }
@@ -309,7 +311,7 @@ final class OpenerTests: XCTestCase {
     /// picture; a Group you're in, which the Following list doesn't hold, opens from its Event. A Place Search can't
     /// open, or a Group's name on an Event the Group doesn't host, is no page.
     func testWhatYouFollowOpensItsOwnPage() async throws {
-        let (opener, _, search, _, _) = await made()
+        let (opener, _, search, _, _) = await made(groups: [sewing])
         let place = row(.place, "place-logo", "Bruno Press")
         let person = row(.profile, sam.userId, "Sam")
         let city = row(.page, "p-city", Town.cityPage)
@@ -322,7 +324,6 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.last, .push(FollowedPersonRoute(row: person)))
         try XCTUnwrap(opener.hostDoor.followed(Town.cityPage, in: [], follows: follows))(.zero)
         XCTAssertEqual(opener.last, .push(TownPageKind.city))
-        search.show([sewing])
         var knit = hosted("knit", host: sewing.name)
         knit.groupID = sewing.id
         try XCTUnwrap(opener.hostDoor.followed(sewing.name, in: [knit], follows: follows))(.zero)
@@ -357,7 +358,7 @@ final class OpenerTests: XCTestCase {
     /// The bell's "added" row is never dead (added-pill review): once its Events have left the Town feed it opens the
     /// page kept on the item when they were found, your own follow of it still first; a one-Event row too.
     func testTheBellsAddedRowOpensItsKeptPageOnceItsEventsHaveGone() async throws {
-        let (opener, _, search, _, _) = await made()
+        let (opener, _, _, _, _) = await made(groups: [sewing])
         var away = hosted("away", host: "Albany High School", game: awayGame)
         away.followed = "ROCORI"
         var concert = hosted("concert", host: "Paramount Center")
@@ -374,7 +375,6 @@ final class OpenerTests: XCTestCase {
         knit.followed = sewing.name
         knit.groupID = sewing.id
         let sewingItem = try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)
-        search.show([sewing])
         try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, feed: [], follows: []))(.zero)
         XCTAssertEqual(opener.last, .push(sewing), "one Event gone from the feed: its Group's page")
     }

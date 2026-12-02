@@ -136,7 +136,7 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertNil(SharePayload.eventLink(real(groupID: "sewing"), groups: nil), "not known yet: no link")
         XCTAssertNotNil(SharePayload.eventLink(real(groupID: "SEWING"), groups: [open, closed]))
         XCTAssertNil(SharePayload.eventLink(real(groupID: "quilts"), groups: [open, closed]))
-        open.status = "pending"
+        open.status = .pending
         XCTAssertNil(SharePayload.eventLink(real(groupID: "sewing"), groups: [open]))
         XCTAssertNil(SharePayload.eventLink(real(groupID: "gone"), groups: [open, closed]))
     }

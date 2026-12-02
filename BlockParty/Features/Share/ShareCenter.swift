@@ -70,7 +70,7 @@ final class ShareCenter: ObservableObject {
     /// Who the people row lists and sends through; the shell sets them. Signed out, or without them, the row hides.
     weak var chats: ChatBook?
     weak var friends: FriendsBook?
-    weak var you: YouModel?
+    weak var groups: GroupsModel?
     weak var actions: RealLifeActions?
 
     /// The card as the sheet shows it now: what Save image sends, and Messages and More for all but an Event with a link.
@@ -81,7 +81,7 @@ final class ShareCenter: ObservableObject {
         guard self.payload == nil else { return }   // one at a time
         var payload = payload
         // A Group's Event has its link only when the Group is public, which only the Town's list of Groups knows.
-        if payload.isEvent, let card = payload.card { payload.link = SharePayload.eventLink(card, groups: you?.groups) }
+        if payload.isEvent, let card = payload.card { payload.link = SharePayload.eventLink(card, groups: groups?.all) }
         self.payload = payload
         shownLook = .charcoal
         shownPhoto = nil
@@ -272,7 +272,7 @@ extension SharePayload {
     static func eventLink(_ item: FeedCardItem, groups: [TownGroup]?) -> URL? {
         if let groupID = item.groupID?.lowercased() {
             guard let group = groups?.first(where: { $0.id.lowercased() == groupID }),
-                  !group.isPrivate, group.status == "approved" else { return nil }
+                  !group.isPrivate, group.status == .approved else { return nil }
         }
         return EventLink.link(for: item.id)
     }
@@ -281,7 +281,7 @@ extension SharePayload {
     /// (start-a-group 07), the one link in the words. When and where a private Group meets, or one still waiting on its
     /// checks, is its members' to know (Jesse, 2026-11-23, start-a-group 09).
     static func group(_ group: TownGroup) -> SharePayload {
-        let detail = group.isPrivate || group.status != "approved" ? nil : GroupPage.whenLine(group)
+        let detail = group.isPrivate || group.status != .approved ? nil : GroupPage.whenLine(group)
         let link = GroupLink.link(for: group.id)
         var text = "Come to \(group.name) with me"
         if let detail { text += ": \(detail)" }
