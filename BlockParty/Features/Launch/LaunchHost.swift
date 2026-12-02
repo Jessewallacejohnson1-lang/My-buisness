@@ -2,10 +2,10 @@
 //  LaunchHost.swift
 //  Block Party — the launch (Jesse, 2026-12-01 and 12-02; BP app references/robinhood-opening,
 //  taste's launch lines). Every fresh start shows the BlockParty. still on the yellow and holds
-//  it; then the word clicks together into Bp! in the air and drops into the tab bar's own Bp!,
-//  and the yellow opens as a circle from there, or, with no tab bar to land in, fades. The app
-//  loads underneath from the first frame and never waits on it. A tap does nothing until the
-//  yellow is mostly gone.
+//  it; then, as Cash App's opening does, the yellow draws in to a circle that carries the word,
+//  clicking together into Bp!, down into the tab bar's own Bp! as the app shows around it; with
+//  no tab bar to go to, it fades. The app loads underneath from the first frame and never waits
+//  on it. A tap does nothing until the yellow is mostly gone.
 //
 //  `LaunchMotion` holds the numbers; this file draws them, one frame at a time, from a
 //  `TimelineView`. No `phaseAnimator`: the splash deleted on 2026-09-18 used one and left the app
@@ -21,7 +21,7 @@ import SwiftUI
     /// Whether this process start plays the launch: always, except under UI tests that don't ask
     /// for it (`-launch-play`), or every test would wait it out.
     let plays: Bool
-    /// DEBUG: a moment to hold (`-launch-at <ms>`), for a still frame of the drop.
+    /// DEBUG: a moment to hold (`-launch-at <ms>`), for a still frame of the close.
     let frozenAt: Double?
     /// Reduce Motion: the still fades, and nothing moves.
     let reduceMotion: Bool
@@ -30,11 +30,9 @@ import SwiftUI
     /// The tab bar's own Bp! shows: the launch's has landed on it, so two never show.
     private(set) var landed: Bool
     /// The launch has set off for the tab bar's Bp!.
-    private(set) var dropping = false
+    private(set) var closing = false
     /// The tab bar's Bp! on screen, while it is there and the launch heads for it.
     var dailyMark: CGRect?
-    /// How far the tab bar has dipped catching the launch's Bp! (Jesse, 2026-11-02, "tab bar catches").
-    var tabDip: CGFloat = 0
 
     private init() {
         frozenAt = LaunchFlags.value(.launchAt).flatMap(Double.init).map { $0 / 1000 }
@@ -48,7 +46,7 @@ import SwiftUI
     /// The hold is over and the launch goes as `ending` says. Fading, the tab bar's own Bp! shows
     /// at once rather than popping in as the yellow goes.
     func setOff(_ ending: LaunchMotion.Ending) {
-        if ending == .fade { landed = true } else { dropping = true }
+        if ending == .fade { landed = true } else { closing = true }
     }
 
     func finish() {
@@ -57,8 +55,6 @@ import SwiftUI
             finished = true
             dailyMark = nil
         }
-        // What's left of the tab bar's catch eases out rather than snapping.
-        withAnimation(.smooth(duration: 0.2)) { tabDip = 0 }
     }
 }
 
@@ -91,10 +87,9 @@ struct LaunchHost<Content: View>: View {
                     .allowsHitTesting(frame.takesTaps)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
                     .sensoryFeedback(.impact(weight: .light), trigger: frame.landed) { _, landed in landed }
-                    .onChange(of: frame.tabDip) { _, dip in stage.tabDip = dip }
                     .onChange(of: clock.ending) { _, ending in if let ending { stage.setOff(ending) } }
                     // A held DEBUG frame never ends: its first frames come before the tab bar has
-                    // measured its Bp!, and ending there showed the app in place of the drop.
+                    // measured its Bp!, and ending there showed the app in place of the close.
                     .onChange(of: frame.done, initial: true) { _, done in if done, stage.frozenAt == nil { stage.finish() } }
             }
             // Done, it goes, from here. It stays in the tree: taken out when done, SwiftUI kept it
@@ -128,7 +123,7 @@ struct LaunchHost<Content: View>: View {
             ending = .tab(mark.offsetBy(dx: -screen.minX, dy: -screen.minY))
         }
         // The ending is the one in place as the hold ends: a tab bar measured after that would
-        // turn a fade under way into a drop. A held DEBUG frame keeps looking, to pick up the tab
+        // turn a fade under way into a close. A held DEBUG frame keeps looking, to pick up the tab
         // bar's Bp! once the bar has measured it.
         if let kept = clock.ending {
             ending = kept
@@ -161,7 +156,7 @@ final class LaunchClock {
 }
 
 /// One frame of the launch: the yellow, the app icon's glass edge at 2.5x (Jesse, 2026-11-02) and
-/// Jesse's signature, opening as a circle or fading; over it the wordmark, then Bp!.
+/// Jesse's signature, drawing in to a circle or fading; over it the wordmark, then Bp!.
 private struct LaunchDrawing: View {
     let frame: LaunchMotion.Frame
     @Environment(\.colorScheme) private var colorScheme
@@ -172,20 +167,17 @@ private struct LaunchDrawing: View {
     private static let glassCaps = EdgeInsets(top: 90, leading: 90, bottom: 90, trailing: 90)
     /// The signature's bottom above the screen's, as on the launch screen.
     private static let footerLift: CGFloat = 64
-    /// `LaunchName`'s picture, and the word's foot in it, the middle of its ink's bottom.
-    private static let namePicture = CGSize(width: 305, height: 90)
-    private static let nameFoot = UnitPoint(x: 0.5, y: (namePicture.height + LaunchMotion.nameInk.height) / 2 / namePicture.height)
     /// Bp!'s shade, the still word's (drop-shadow 0 3.4 4.5 at 21%) at its size.
     private static let shade = 0.21
     /// The tab bar's own ink for its Bp! (`BlockPartyTabBar.ink`), so in dark mode it doesn't turn
     /// light only once the launch ends.
     private var tabInk: Color { colorScheme == .dark ? Hue.ink.onDarkCanvas : Hue.ink.onLightCanvas }
 
-    /// Bp! takes the tab's ink as the circle clears the glass around it, 10 to 30 pt out: blended
-    /// over the whole circle, it was dark grey on the dark bar, nearly gone (2026-12-02).
-    private static func inkShift(_ hole: LaunchMotion.Hole?) -> Double {
-        guard let hole else { return 0 }
-        return Double(min(1, max(0, (hole.radius - 10) / 20)))
+    /// Bp! takes the tab's ink as the circle gets smaller than it, from 28 pt across to 14: blended
+    /// over the whole close, it was dark grey on the dark bar, nearly gone (2026-12-02).
+    private static func inkShift(_ disc: LaunchMotion.Disc?) -> Double {
+        guard let disc else { return 0 }
+        return Double(min(1, max(0, (28 - disc.radius) / 14)))
     }
 
     var body: some View {
@@ -203,38 +195,32 @@ private struct LaunchDrawing: View {
                     .padding(.bottom, Self.footerLift)
             }
             .mask {
-                // The hole: a circle cut out of the yellow.
-                Rectangle()
-                    .overlay {
-                        let hole = frame.hole ?? LaunchMotion.Hole(centre: .zero, radius: 0)
-                        Circle()
-                            .frame(width: 2 * hole.radius, height: 2 * hole.radius)
-                            .position(hole.centre)
-                            .blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
+                // The yellow drawn in to its circle, or the whole screen.
+                if let disc = frame.disc {
+                    Circle()
+                        .frame(width: 2 * disc.radius, height: 2 * disc.radius)
+                        .position(disc.centre)
+                } else {
+                    Rectangle()
+                }
             }
             .opacity(frame.yellowOpacity)
-            // The wordmark with its shade, as one picture: the launch screen's own, in its place
-            // until it moves, squeezing as it clicks together.
+            // The wordmark with its shade, as one picture, its ink in its middle: the launch
+            // screen's own, in its place until it moves, shrinking and clicking together.
             Image("LaunchName")
-                .scaleEffect(x: frame.width / LaunchMotion.nameInk.width * frame.squash.width,
-                             y: frame.height / LaunchMotion.nameInk.height * frame.squash.height, anchor: Self.nameFoot)
-                .rotationEffect(.degrees(frame.tilt), anchor: Self.nameFoot)
-                .position(x: frame.foot.x, y: frame.foot.y + Self.namePicture.height * (0.5 - Self.nameFoot.y))
+                .scaleEffect(x: frame.width / LaunchMotion.nameInk.width, y: frame.height / LaunchMotion.nameInk.height)
+                .position(frame.centre)
                 .opacity(frame.bp ? 0 : frame.markOpacity)
             // Bp!, drawn at its size on screen, never drawn large and shrunk: shrunk into the tab
             // bar, its edges went jagged (recorded 2026-11-07, BP app references/launch-glitch).
             let k = frame.height / LaunchMotion.nameInk.height
             ZStack {
                 bp.foregroundStyle(Hue.onBrandDisc)
-                bp.foregroundStyle(tabInk).opacity(Self.inkShift(frame.hole))
+                bp.foregroundStyle(tabInk).opacity(Self.inkShift(frame.disc))
             }
             .frame(width: frame.height * LaunchMotion.markAspect, height: frame.height)
             .shadow(color: Hue.onBrandDisc.opacity(Self.shade * frame.yellow), radius: 4.5 * k, y: 3.4 * k)
-            .scaleEffect(x: frame.squash.width, y: frame.squash.height, anchor: .bottom)
-            .rotationEffect(.degrees(frame.tilt), anchor: .bottom)
-            .position(x: frame.foot.x, y: frame.foot.y - frame.height / 2)
+            .position(frame.centre)
             .opacity(frame.bp ? frame.markOpacity : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -248,14 +234,6 @@ extension View {
     /// The tab bar's Daily Bp!: hidden until the launch's lands on it, and telling the launch
     /// where it sits.
     func launchLanding() -> some View { modifier(LaunchLanding()) }
-
-    /// The tab bar: dips with the launch's Bp! as it lands there and springs back.
-    func launchCatch() -> some View { modifier(LaunchCatch()) }
-}
-
-private struct LaunchCatch: ViewModifier {
-    private let stage = LaunchStage.shared
-    func body(content: Content) -> some View { content.offset(y: stage.tabDip) }
 }
 
 private struct LaunchLanding: ViewModifier {
@@ -269,11 +247,11 @@ private struct LaunchLanding: ViewModifier {
                 if !stage.landed { stage.dailyMark = frame }
             }
             // The tab bar went (a page pushed over it): a launch still holding fades instead, and
-            // one already dropping ends with the bar, rather than Bp! hanging over the page
+            // one already closing ends with the bar, rather than Bp! hanging over the page
             // (review, 2026-11-07 and 2026-12-02).
             .onDisappear {
                 guard !stage.landed else { return }
-                if stage.dropping { stage.finish() } else { stage.dailyMark = nil }
+                if stage.closing { stage.finish() } else { stage.dailyMark = nil }
             }
     }
 }

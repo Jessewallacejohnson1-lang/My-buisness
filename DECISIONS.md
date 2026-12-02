@@ -1014,12 +1014,15 @@ and the tab bar's, Town's and Welcome's launch hooks (`launchLanding`, `launchCa
 Then, at Check-in 2 (2026-12-02): "for refresh or fresh start openings, it does a quick animation at
 the end. where it drops down and compresses midair into the BP icon logo and falls into the icon
 place, and then that's where the circle opens up from", and on the mock "it just clicks together
-mid-air and then drops down". After the hold the word crouches, hops 0.10 s to the top of the old
-leap's curve, clicks into Bp! in 0.06 s and falls the rest of it in 0.24 s into the tab bar's Bp!
-with the old rubber squash; the tab bar dips 2.2 pt with one light buzz, and the yellow opens as
-the old 0.36 s circle from the tab's Bp!. The hop, click and fall times are guessed (BP app
-references/robinhood-opening/drop-mock). `launchLanding` and `launchCatch` came back for it;
-Welcome and Reduce Motion keep the fade.
+mid-air and then drops down"; then, on the built drop, "make it less bouncy copy the cashapp
+opening ref pretty closly change the circle opening to copy it too". So the close is Cash App's,
+fitted to his recording frame by frame (BP app references/robinhood-opening/cashapp): after the
+hold the yellow draws in to a circle around the word, starting 3% past the farthest corner and
+shrinking to nothing in 0.356 s on cubic-bezier(0.448, 0.168, 0.588, 1), while its middle carries
+the word down a gently bent path in 0.35 s on cubic-bezier(0.486, 0.778, 0.544, 1) into the tab
+bar's own Bp!, which shows when it arrives (`launchLanding`), with one light buzz. On the way the
+word shrinks with the circle and clicks together into Bp! 0.12 s in, in 0.06 s (guessed). No hop,
+squash, lean or tab bar dip. Welcome and Reduce Motion keep the fade.
 
 ## Open — should the server decide which posts go live?
 
