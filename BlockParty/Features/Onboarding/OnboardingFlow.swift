@@ -1027,8 +1027,6 @@ struct OnboardingWelcome: View {
 
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// A first open's launch zooms through to here; the logo and headline rise once it's half done.
-    private let launch = LaunchStage.shared
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -1046,7 +1044,7 @@ struct OnboardingWelcome: View {
     /// The white wordmark over the headline, 24 pt from the left.
     private var header: some View {
         let mark = 180 / BlockPartyWordmark.aspect
-        let up = shown && launch.headerUp
+        let up = shown
         return VStack(alignment: .leading, spacing: 0) {
             BlockPartyWordmark(height: mark)
                 .foregroundStyle(.white)

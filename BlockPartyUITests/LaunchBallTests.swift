@@ -20,13 +20,13 @@ final class LaunchBallTests: XCTestCase {
         // `-launch-play` plays the launch under `-ui-tests`, which otherwise skips it, and shows it
         // to XCUITest as the element `launch`.
         app.launchArguments = ["-open-tab", "town", "-town-samples", "-ui-tests", "-launch-play",
-                               "-launch-kind", "later", "-daily-samples", "-daily-hour", "12"]
+                               "-daily-samples", "-daily-hour", "12"]
         app.launch()
         XCTAssertTrue(app.otherElements["launch"].waitForExistence(timeout: 10), "the launch didn't play")
 
         let card = app.buttons["event-card-link"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), "no event card on Town")
-        // Under 2 s on a phone, and the app shows within 6 s whatever happens. A fixed wait, because
+        // Under 1 s on a phone, and the app shows within 6 s whatever happens. A fixed wait, because
         // XCUITest still lists the finished launch's element (hidden from VoiceOver, untouchable)
         // and never sees it go: the tap below is the proof that it went.
         Thread.sleep(forTimeInterval: 9)
@@ -34,23 +34,23 @@ final class LaunchBallTests: XCTestCase {
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 15), "Town's card didn't open after the launch")
     }
 
-    /// Once the yellow is mostly gone, a tap goes through to Town under the leap; before that the
-    /// launch takes it and does nothing (Jesse, 2026-11-02 and 2026-11-18). Held moments
-    /// (`-launch-at`, the mock's time): 1500 is Bp! landed with the yellow open but the launch not
-    /// done (LaunchMotionTests checks both), 300 is the ball in the air on full yellow.
-    func testATapLateInTheGlideReachesTown() {
+    /// Once the yellow is mostly gone, a tap goes through to Town; before that the launch takes it
+    /// and does nothing (Jesse, 2026-11-02 and 2026-11-18). Held moments (`-launch-at`): 1500 is Bp!
+    /// in the tab bar with the yellow gone, 300 is the still on full yellow (LaunchMotionTests
+    /// checks both).
+    func testATapOnceTheYellowIsGoneReachesTown() {
         continueAfterFailure = false
         for (moment, opens) in [("1500", true), ("300", false)] {
             let app = XCUIApplication()
             app.launchArguments = ["-open-tab", "town", "-town-samples", "-ui-tests", "-launch-play",
-                                   "-launch-at", moment, "-launch-kind", "later", "-daily-samples", "-daily-hour", "12"]
+                                   "-launch-at", moment, "-daily-samples", "-daily-hour", "12"]
             app.launch()
             let card = app.buttons["event-card-link"].firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 10), "no event card on Town")
             Thread.sleep(forTimeInterval: 2)
             card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 120)).tap()
             XCTAssertEqual(app.buttons["Back"].waitForExistence(timeout: opens ? 15 : 4), opens,
-                           opens ? "a tap late in the glide didn't reach Town" : "a tap on the yellow went through to Town")
+                           opens ? "a tap once the yellow was gone didn't reach Town" : "a tap on the yellow went through to Town")
             app.terminate()
         }
     }
