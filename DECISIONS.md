@@ -1011,6 +1011,16 @@ holds the same as a 0.595 multiplier on the screen's middle. The yellow keeps th
 and the tab bar's, Town's and Welcome's launch hooks (`launchLanding`, `launchCatch`,
 `launchSettle`, `headerUp`, `townSettles`). `LaunchBall.swift` is `LaunchHost.swift`.
 
+Then, at Check-in 2 (2026-12-02): "for refresh or fresh start openings, it does a quick animation at
+the end. where it drops down and compresses midair into the BP icon logo and falls into the icon
+place, and then that's where the circle opens up from", and on the mock "it just clicks together
+mid-air and then drops down". After the hold the word crouches, hops 0.10 s to the top of the old
+leap's curve, clicks into Bp! in 0.06 s and falls the rest of it in 0.24 s into the tab bar's Bp!
+with the old rubber squash; the tab bar dips 2.2 pt with one light buzz, and the yellow opens as
+the old 0.36 s circle from the tab's Bp!. The hop, click and fall times are guessed (BP app
+references/robinhood-opening/drop-mock). `launchLanding` and `launchCatch` came back for it;
+Welcome and Reduce Motion keep the fade.
+
 ## Open — should the server decide which posts go live?
 
 Today the app decides: a post Claude clears is saved as `approved`, and nothing on the

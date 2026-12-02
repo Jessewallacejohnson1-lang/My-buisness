@@ -40,10 +40,12 @@ unauthorized-response handler, injects `AuthStore.shared`, optionally runs the D
 seeder, and mounts `RootView` inside `LaunchHost`.
 
 - **The launch** (Jesse, 2026-12-01, BP app `references/robinhood-opening/`; a launch came back on
-  2026-11-01, reversing 2026-09-18's no splash): every fresh process start is Robinhood's opening,
-  with no animation. The BlockParty. wordmark stands still on BP yellow, 275 pt wide with its middle
-  29.75% down the screen, over "Made by Jesse"; it holds 0.35 s and the yellow fades in 0.30 s, with
-  nothing under it moving. `LaunchScreen.storyboard` is the same still (`LaunchName`). The app
+  2026-11-01, reversing 2026-09-18's no splash): every fresh process start opens on Robinhood's
+  still. The BlockParty. wordmark stands on BP yellow, 275 pt wide with its middle 29.75% down the
+  screen, over "Made by Jesse", and holds 0.35 s; then (2026-12-02) it hops, clicks together into
+  Bp! in the air and drops into the tab bar's own Bp!, which dips to catch it, and the yellow opens
+  as a circle from there. With no tab bar (Welcome) or with Reduce Motion the yellow fades in
+  0.30 s instead and nothing moves. `LaunchScreen.storyboard` is the same still (`LaunchName`). The app
   loads underneath from the first frame and never waits on it; a tap does nothing, UI tests skip
   it (`-ui-tests`) unless they ask (`-launch-play`), and the app shows within 6 s whatever
   happens. The math is `LaunchMotion`, the drawing `LaunchHost`. Back within 10 minutes of iOS
