@@ -135,8 +135,10 @@ struct MapEventCard: View {
                 }
             } label: {
                 circle {
-                    // The Town card's pump.
+                    // The Town card's pump. A heart per Event: paging to one you've liked shows it still,
+                    // with no pump.
                     HeartPumpGlyph(hearted: hearted, size: 18, tint: Hue.ink.onLightCanvas)
+                        .id(item.id)
                 }
             }
             .buttonStyle(MenuPressStyle())

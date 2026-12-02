@@ -42,8 +42,8 @@ final class HeartPumpTests: XCTestCase {
             XCTAssertEqual(HeartPump.ray(kind, at: 133).opacity, 1)
             XCTAssertEqual(HeartPump.ray(kind, at: 450).opacity, 1)
             XCTAssertEqual(HeartPump.ray(kind, at: 533).opacity, 0)
-            XCTAssertLessThan(533, HeartPump.end)
         }
+        XCTAssertLessThan(533, HeartPump.end)
         XCTAssertEqual(HeartPump.ray(.long, at: 133), HeartPump.Ray(inner: 9, outer: 17, width: 2.1, opacity: 1))
         XCTAssertEqual(HeartPump.ray(.short, at: 133), HeartPump.Ray(inner: 11, outer: 15, width: 1.6, opacity: 1))
         XCTAssertEqual(HeartPump.ray(.long, at: 283).inner, 14.5, accuracy: 0.0001)
