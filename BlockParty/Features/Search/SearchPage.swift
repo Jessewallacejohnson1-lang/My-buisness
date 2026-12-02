@@ -960,7 +960,7 @@ private struct SectionTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.display(16))
+            .font(.displaySemi(16))
             .foregroundStyle(Hue.ink)
             .padding(.top, SearchMetric.sectionTop)
             .padding(.bottom, SearchMetric.sectionBottom)

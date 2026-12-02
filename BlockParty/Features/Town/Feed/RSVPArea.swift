@@ -156,7 +156,7 @@ struct RSVPArea: View {
                 if let top = words.top {
                     // A count rolls; "You're going!" cross-fades in, as its own line.
                     Text(top)
-                        .font(.display(size.top))
+                        .font(.displaySemi(size.top))
                         .foregroundStyle(Hue.ink)
                         .monospacedDigit()
                         .contentTransition(.numericText())
