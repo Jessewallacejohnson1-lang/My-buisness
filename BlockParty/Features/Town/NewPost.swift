@@ -1087,7 +1087,7 @@ struct NewPostSheet: View {
     private var eventFields: some View {
         VStack(alignment: .leading, spacing: 0) {
             TextField(NewPostCopy.eventName, text: Bindable(model.eventModel).draft.name, axis: .vertical)
-                .font(.eventDisplay(NewPostMetric.eventName))
+                .font(.display(NewPostMetric.eventName))
                 .foregroundStyle(Hue.ink)
                 .lineLimit(1...3)
                 .focused($focus, equals: .name)
