@@ -339,6 +339,8 @@ final class SearchModel {
     /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
     /// five-tabs 15), made once per read.
     private(set) var calendarPhotos: [Date: [DailyEvent]]?
+    /// The day those photos were walked from.
+    @ObservationIgnored private var photosDay: Date?
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
     /// Events its page shows. Read once per place per app open; a failed read shows no row.
     private(set) var placeEventIDs: [String: Set<String>] = [:]
@@ -406,8 +408,10 @@ final class SearchModel {
             guard mine == latestCalendar else { return }
             calendarFailed = false
             // The same year as on screen: nothing to redraw. Re-reading it on every visit to the pill
-            // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02).
-            guard calendar == nil || rows != calendarRows else { return }
+            // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02). A new day
+            // walks the photos again from it, so the calendar's today matches the week's (five-tabs 15's review).
+            guard calendar == nil || rows != calendarRows
+                    || photosDay != EventCalendar.calendar.startOfDay(for: .now) else { return }
             calendarRows = rows
             show(calendar: rows.compactMap(YouCalendar.event(from:)))
         } catch {
@@ -520,7 +524,8 @@ final class SearchModel {
         let ordered = EventCalendar.ordered(events)
         calendar = ordered
         calendarDays = YouCalendar.byDay(ordered)
-        calendarPhotos = calendarDays.map { EventCalendar.photoFirst($0, today: EventCalendar.calendar.startOfDay(for: now)) }
+        photosDay = EventCalendar.calendar.startOfDay(for: now)
+        calendarPhotos = calendarDays.map { EventCalendar.photoFirst($0, today: photosDay ?? now) }
         findCalendar(now: now)
     }
 
