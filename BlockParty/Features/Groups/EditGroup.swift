@@ -80,7 +80,7 @@ extension TownGroup {
         group.about = "We sew, mend and quilt together. Bring what you're working on."
         group.joined = true
         group.isPrivate = state == "private"
-        if state == "waiting" { group.status = "pending" }
+        if state == "waiting" { group.status = .pending }
         group.requests = ["member", "private", "waiting"].contains(state) ? nil : 0
         return group
     }

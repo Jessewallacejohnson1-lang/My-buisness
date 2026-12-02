@@ -146,6 +146,7 @@ struct YouPage: View {
     /// A Group get-together's card, and a Coming up row: the Group page (rsvp-and-groups 09).
     var openGroup: (TownGroup) -> Void = { _ in }
     @Environment(RealLifeActions.self) private var actions
+    @Environment(GroupsModel.self) private var groups
     private let agenda = GroupAgenda.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -169,7 +170,7 @@ struct YouPage: View {
             let today = YouCalendar.calendar.startOfDay(for: now)
             let days = YouCalendar.days(from: first)
             // The Groups you're in, this session's joins laid over the read, as your Profile's Groups.
-            let mine = (model.groups ?? []).filter { actions.member($0).isMember }
+            let mine = (groups.all ?? []).filter { actions.member($0).isMember }
             let gatherings = YouCalendar.groupPlans(mine, state: agenda.state, first: first)
             let going = model.going.map { read in
                 YouCalendar.withGroups(YouCalendar.going(read: read, tapped: Array(actions.goingTapped.values),
@@ -183,9 +184,9 @@ struct YouPage: View {
                 .task(id: first) { await model.refresh(now: now) }
         }
         // On every visit, for your Profile's groups and a neighbour's page.
-        .task { await model.refreshGroups() }
+        .task { await groups.read() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refresh(); await model.refreshGroups() } }
+            if phase == .active { Task { await model.refresh(); await groups.read() } }
         }
     }
 
