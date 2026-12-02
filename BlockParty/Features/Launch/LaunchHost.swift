@@ -177,9 +177,16 @@ private struct LaunchDrawing: View {
     private static let nameFoot = UnitPoint(x: 0.5, y: (namePicture.height + LaunchMotion.nameInk.height) / 2 / namePicture.height)
     /// Bp!'s shade, the still word's (drop-shadow 0 3.4 4.5 at 21%) at its size.
     private static let shade = 0.21
-    /// The tab bar's own ink for its Bp! (`BlockPartyTabBar.ink`): Bp! takes it as the yellow
-    /// opens, so in dark mode it doesn't turn light only once the launch ends.
+    /// The tab bar's own ink for its Bp! (`BlockPartyTabBar.ink`), so in dark mode it doesn't turn
+    /// light only once the launch ends.
     private var tabInk: Color { colorScheme == .dark ? Hue.ink.onDarkCanvas : Hue.ink.onLightCanvas }
+
+    /// Bp! takes the tab's ink as the circle clears the glass around it, 10 to 30 pt out: blended
+    /// over the whole circle, it was dark grey on the dark bar, nearly gone (2026-12-02).
+    private static func inkShift(_ hole: LaunchMotion.Hole?) -> Double {
+        guard let hole else { return 0 }
+        return Double(min(1, max(0, (hole.radius - 10) / 20)))
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -221,7 +228,7 @@ private struct LaunchDrawing: View {
             let k = frame.height / LaunchMotion.nameInk.height
             ZStack {
                 bp.foregroundStyle(Hue.onBrandDisc)
-                bp.foregroundStyle(tabInk).opacity(1 - frame.yellow)
+                bp.foregroundStyle(tabInk).opacity(Self.inkShift(frame.hole))
             }
             .frame(width: frame.height * LaunchMotion.markAspect, height: frame.height)
             .shadow(color: Hue.onBrandDisc.opacity(Self.shade * frame.yellow), radius: 4.5 * k, y: 3.4 * k)
