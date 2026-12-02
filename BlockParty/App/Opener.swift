@@ -183,7 +183,12 @@ final class Opener {
         case .code(let id, let addFriend): return openCode(id, addFriend: addFriend)
         case .groupLink(let id): return openGroupLink(id)
         case .eventLink(let id):
-            if let card = feed.cards.first(where: { $0.id.lowercased() == id }) { open(.event(card)) } else { open(.tab(.town)) }
+            // Not in the feed: the Town feed itself, not whatever page was on top.
+            guard let card = feed.cards.first(where: { $0.id.lowercased() == id }) else {
+                path = NavigationPath(); showMap = false
+                return open(.tab(.town))
+            }
+            open(.event(card))
         }
         return nil
     }

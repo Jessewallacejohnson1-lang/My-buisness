@@ -289,6 +289,9 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(box.selected, [.town], "once")
         opener.open(.eventLink("e2"))
         XCTAssertEqual(opener.last, .push(card("e2")))
+        XCTAssertEqual(opener.path.count, 1)
+        opener.open(.eventLink(id))
+        XCTAssertEqual(opener.path.count, 0, "the Town feed, not the last Event page")
     }
 
     // MARK: Back where you left off, and the Event page's open count
