@@ -702,6 +702,39 @@ final class DailyPageTests: XCTestCase {
         XCTAssertEqual(lists(day: 1, ["live_music"]).suggestions.map(\.id), [])
     }
 
+    /// A game a friend is Going to that you don't follow and isn't Big comes back to Friends are going from the Event
+    /// calendar, though the Town feed leaves it out (BP app game-card 42): the Friends tab, the Block Party tab's row
+    /// and its week's faces, each once. Never one the feed has, one that's over, one you hid, or one no friend goes to.
+    @MainActor
+    func testAFriendsGameComesBackToFriendsAreGoing() throws {
+        let now = dayStart.addingTimeInterval(8 * 3600)
+        let teams = try JSONDecoder().decode(Game.self, from: Data(
+            #"{"sport":"Hockey","teams":[{"name":"ROCORI"},{"name":"Sartell"}]}"#.utf8))
+        func game(_ title: String, day: String = "2026-10-22", at time: String = "7 PM",
+                  friends: [String] = ["Kim"]) -> FeedCardItem {
+            var card = dayCard(title, day: day, at: time, friends: friends)
+            card.game = teams
+            return card
+        }
+        let cards = [dayCard("Live band", day: "2026-10-22", at: "8 PM"), game("In the feed", at: "6 PM")]
+        let calendar = [game("Kim's game"), game("In the feed", at: "6 PM"), game("Over", day: "2026-10-21"),
+                        game("Hidden"), game("Nobody's game", friends: []),
+                        dayCard("Craft fair", day: "2026-10-22", at: "9 PM", friends: ["Kim"])]
+            .compactMap { YouCalendar.event(from: $0) }
+        let games = DailyEvent.friendGames(calendar, feed: cards, now: now, hidden: { $0.title == "Hidden" })
+        XCTAssertEqual(games.map(\.title), ["Kim's game"])
+
+        XCTAssertEqual(FriendsHomePage.going(cards + games, now: now).map(\.item.title), ["In the feed", "Kim's game"])
+        let week = DailyWeek.days(from: now)
+        let lists = DailyLists.make(day: week[0], week: week, now: now, picks: [], cards: cards,
+                                    feed: cards.map(entry), friendGames: games, interests: ["watch_sports"],
+                                    topic: nil, isGoing: { _ in false }, isHearted: { _ in false })
+        XCTAssertEqual(lists.friendsGoing.map(\.id), ["In the feed", "Kim's game"])
+        XCTAssertFalse(lists.suggestions.contains { $0.id == "Kim's game" }, "not twice on the page")
+        XCTAssertFalse(lists.forYou.contains { $0.id == "Kim's game" }, "not twice on the page")
+        XCTAssertEqual(DailyWeek.friendsGoing(in: cards + games)["2026-10-22"]?.map(\.name), ["Kim"], "her face once")
+    }
+
     /// Each section leaves out what one above it shows, and what you follow is Following's alone,
     /// so nothing is on the page twice (SPEC.md, school-activities 03).
     @MainActor

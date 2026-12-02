@@ -107,11 +107,13 @@ struct DailyLists {
     /// above it shows (SPEC.md); a topic keeps only its own. `picks` are the day's Event of the day
     /// picks, `cards` the Town feed's, `posts` its neighbours' posts, `news` the followed places' News,
     /// `feed` the Town feed's whole list in its order, for For you. `games`: the Event calendar's (Search's read), where
-    /// a Sports pick finds the day's games the Town feed leaves out (BP app game-card 38). `follows`: what you follow
+    /// a Sports pick finds the day's games the Town feed leaves out (BP app game-card 38). `friendGames`: the calendar's
+    /// games a friend is Going to that the feed leaves out, for Friends are going (game-card 42). `follows`: what you follow
     /// as the hello pill read it, for Following's pictures (nil before that read).
     static func make(day: DailyWeekDay, week: [DailyWeekDay], now: Date, picks: [DailyEvent],
                      cards: [FeedCardItem], posts: [TownPost] = [], news: [TownNews] = [],
-                     feed: [TownFeedEntry] = [], games: [DailyEvent] = [], follows: [FollowRow]? = nil,
+                     feed: [TownFeedEntry] = [], games: [DailyEvent] = [], friendGames: [FeedCardItem] = [],
+                     follows: [FollowRow]? = nil,
                      interests: [String], topic: String?,
                      isGoing: (FeedCardItem) -> Bool, isHearted: (FeedCardItem) -> Bool) -> DailyLists {
         let isToday = day == week.first
@@ -140,7 +142,7 @@ struct DailyLists {
             ? games.filter { $0.item.game != nil && $0.item.eventDate == day.id && !inFeed.contains($0.id) } : []
         let cards = cards.filter { !followed.contains($0.id) }
         let friendsGoing = (DailyEvent.sampleFriendsGoing(now: clock)
-            ?? DailyEvent.friendsGoing(from: cards, days: friendDays, now: clock, without: events))
+            ?? DailyEvent.friendsGoing(from: cards + friendGames, days: friendDays, now: clock, without: events))
             .filter { fits($0.item) }
         // Suggestions never offer what you're Going to or hearted (SPEC.md; a heart is a save, BP app inside-cards 16).
         func left(_ item: FeedCardItem) -> Bool { fits(item) && !isGoing(item) && !isHearted(item) }
@@ -184,6 +186,9 @@ struct DailyPage: View {
     var news: [TownNews] = []
     /// The Town feed's whole list in its order, for For you (daily-tab 25).
     var feed: [TownFeedEntry] = []
+    /// The Event calendar's games a friend is Going to that the feed leaves out (`DailyEvent.friendGames`, BP app
+    /// game-card 42), for Friends are going.
+    var friendGames: [FeedCardItem] = []
     /// The Event calendar's Events by day (`SearchModel.calendarDays`), the week's photo circles; nil until read.
     var calendar: [Date: [DailyEvent]]? = nil
     /// The week's calendar button: the Event calendar on its own page, on the day the week shows (five-tabs 13).
@@ -222,6 +227,7 @@ struct DailyPage: View {
                             // The day's Events, for a Sports pick's games (BP app game-card 38); one you hid or whose
                             // host you muted stays out, as on Town.
                             games: (calendar?[day.start] ?? []).filter { !townFeed.hides.isHidden($0.item) },
+                            friendGames: friendGames,
                             follows: HelloInbox.shared.follows,
                             interests: interests, topic: topic,
                             isGoing: { actions.going($0).isGoing }, isHearted: { actions.heart($0).isHearted })
