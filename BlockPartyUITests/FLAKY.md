@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full
+  run on the Mac on feat/post-day-limit (New post's day limit; no sign-in code), at load over 20 with three runs building,
+  and the run was interrupted · passed alone straight after, and the other 1,399 passed without it · no fix yet
 - 2026-11-23 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` · red once on the Mac in a full run on
   feat/new-tab-pops-in: the double tap did nothing ("Not liked", no page pushed) · main 10716d7's own code fails the same
   way, 3 of 40 repeats (the branch 1 of 40), at load 2 to 12 · no fix yet: a lost double tap, not a slow one
