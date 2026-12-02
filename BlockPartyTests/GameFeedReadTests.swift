@@ -11,6 +11,7 @@
 import XCTest
 @testable import BlockParty
 
+@MainActor
 final class GameFeedReadTests: XCTestCase {
     /// One live game, read as a live update reads it and as the Town feed reads it: inside its row, through
     /// `Supabase.decode`.

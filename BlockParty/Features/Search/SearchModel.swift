@@ -90,7 +90,7 @@ struct SearchItem: Identifiable, Hashable {
     /// time is worked out at `now`, as `SearchModel.events` first wrote it, so "In 20 min" ticks down to Now
     /// (BP app happening-now 07).
     func line(_ now: Date) -> String? {
-        let when = kind == .event ? card.flatMap(YouCalendar.event(from:)).map(SearchModel.eventLine(now: now)) : nil
+        let when = kind == .event ? card.flatMap { YouCalendar.event(from: $0) }.map(SearchModel.eventLine(now: now)) : nil
         let parts = [when ?? sub, next.flatMap { Self.day($0, now: now) }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -336,6 +336,11 @@ final class SearchModel {
     private(set) var calendarFailed = false
     /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
     private(set) var calendarDays: [Date: [DailyEvent]]?
+    /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
+    /// five-tabs 15), made once per read.
+    private(set) var calendarPhotos: [Date: [DailyEvent]]?
+    /// The day those photos were walked from.
+    @ObservationIgnored private var photosDay: Date?
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
     /// Events its page shows. Read once per place per app open; a failed read shows no row.
     private(set) var placeEventIDs: [String: Set<String>] = [:]
@@ -403,8 +408,10 @@ final class SearchModel {
             guard mine == latestCalendar else { return }
             calendarFailed = false
             // The same year as on screen: nothing to redraw. Re-reading it on every visit to the pill
-            // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02).
-            guard calendar == nil || rows != calendarRows else { return }
+            // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02). A new day
+            // walks the photos again from it, so the calendar's today matches the week's (five-tabs 15's review).
+            guard calendar == nil || rows != calendarRows
+                    || photosDay != EventCalendar.calendar.startOfDay(for: .now) else { return }
             calendarRows = rows
             show(calendar: rows.compactMap(YouCalendar.event(from:)))
         } catch {
@@ -517,6 +524,8 @@ final class SearchModel {
         let ordered = EventCalendar.ordered(events)
         calendar = ordered
         calendarDays = YouCalendar.byDay(ordered)
+        photosDay = EventCalendar.calendar.startOfDay(for: now)
+        calendarPhotos = calendarDays.map { EventCalendar.photoFirst($0, today: photosDay ?? now) }
         findCalendar(now: now)
     }
 
