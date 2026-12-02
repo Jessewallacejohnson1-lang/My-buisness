@@ -213,19 +213,19 @@ final class NewEventTests: XCTestCase {
         XCTAssertTrue(live.yours, "a tap's answer, outside the 3 a day")
         XCTAssertEqual(live.rank, 0)
         XCTAssertEqual(live.id, "posted:e1")
-        XCTAssertEqual(live.message?.text, "Your event is live")
+        XCTAssertEqual(live.message(town: [])?.text, "Your event is live")
         // Its page opens from the pill even while it's more than two weeks out and not on Town yet.
-        guard case .event(let card)? = live.message?.target else { return XCTFail("the pill opens its Event") }
+        guard case .event(let card)? = live.message(town: [])?.target else { return XCTFail("the pill opens its Event") }
         XCTAssertEqual(card.id, "e1")
         XCTAssertEqual(card.title, "Porch concert")
         XCTAssertEqual(card.eventDate, "2026-11-30")
-        XCTAssertEqual(live.message?.logo, photo)
+        XCTAssertEqual(live.message(town: [])?.logo, photo)
         XCTAssertEqual(live.row().words, "shared Porch concert.")
 
         let waiting = HelloItem(what: .posted(.init(eventId: "e2", title: "Porch concert", photo: nil, live: false,
                                                     eventDate: "2026-11-30", startTime: "19:00", location: "Bad Habit Brewing")), at: Date())
-        XCTAssertEqual(waiting.message?.text, "Shared. It goes up once it's checked.")
-        XCTAssertEqual(waiting.message?.target, .town)
+        XCTAssertEqual(waiting.message(town: [])?.text, "Shared. It goes up once it's checked.")
+        XCTAssertEqual(waiting.message(town: [])?.target, .town)
         XCTAssertEqual(waiting.row().words, "shared Porch concert. It goes up once it's checked.")
         XCTAssertEqual(waiting.row().picture, .tick)
     }

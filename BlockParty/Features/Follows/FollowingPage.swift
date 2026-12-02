@@ -265,7 +265,7 @@ struct HostOpener {
     let opens: (FollowRow) -> Bool
     /// Pushes its page, or flies a Place's business page out of `picture` (its frame on screen).
     let open: (_ host: FollowRow, _ picture: CGRect) -> Void
-    /// A Group from Search's read, by id.
+    /// A Group from Search's read, by id, or by its name as the Town feed names it (added-pill 04).
     let group: (String) -> TownGroup?
     /// Pushes onto the shell's stack: a Group, a game's school, or the Event's own page, where a
     /// card's host goes when it has no page of its own.
@@ -283,6 +283,43 @@ extension HostOpener {
     static func inSheet(push: @escaping (any Hashable) -> Void) -> HostOpener {
         HostOpener(opens: { _ in false }, open: { _, _ in }, group: { _ in nil }, push: push)
     }
+
+    /// The host a card carries (codebase-health-3 10), opened at once with no read: true when its page opened, false when
+    /// it has none and the Event's opened instead, nil for a card from before it said who its host is (a read decides).
+    @discardableResult
+    func openCarried(_ item: FeedCardItem, picture: CGRect) -> Bool? {
+        guard item.hostKnown else { return nil }
+        if let host = item.host, opens(host) {
+            open(host, picture)
+            return true
+        }
+        push(item)
+        return false
+    }
+
+    /// The page of what you follow, by the name the Town feed gives it (BP app added-pill 04; Jesse, 2026-12-01: "open
+    /// ROCORI's page"): your own follow of that name, opening as its Following row does; else `page`, the one kept on
+    /// the bell's item when its Events were found, or with none kept the one `cards` show (`HelloItem.Added.page`):
+    /// your side's school in a game (a starred activity, which the Following list doesn't hold), or the Group putting
+    /// one on. Never another school's or Place's page: an away game read from the other school's calendar has that
+    /// school as its host. nil: none known. The bell's "added" row asks here (`bellRow`); the pill's tap on a final
+    /// gone from the Town feed opens the final's own school page instead (added-pill 03). The answer takes the
+    /// picture's frame, where a Place's page flies from.
+    func followed(_ name: String, in cards: [FeedCardItem], page: HelloItem.Added.Page? = nil,
+                  follows: [FollowRow]?) -> ((CGRect) -> Void)? {
+        if let row = follows?.first(where: { $0.name == name }), opens(row) { return { open(row, $0) } }
+        switch page ?? HelloItem.Added.page(of: name, in: cards) {
+        case .school(let id, let school, let logo)?:
+            let team = Game.Team(followed: FollowRow(targetType: .team, targetId: id, name: school, kind: nil,
+                                                     picture: logo?.absoluteString, pictureKind: nil))
+            return { _ in push(team) }
+        case .group(let id)?:
+            guard let club = group(id) else { return nil }
+            return { _ in push(club) }
+        case nil:
+            return nil
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -292,8 +329,9 @@ extension EnvironmentValues {
 /// An Event page's host: a plain row under the big buttons (inside-cards 09 and 17; Jesse, 2026-11-06: "follow
 /// button needs to be simplified"), the host's logo in a white circle, its name, "Host" or its kind, and
 /// Instagram's Follow (70 x 32, 8 pt corners) on the page's colour; on a game's page still Meetup's grey card
-/// under the day and place (event-page-formats 06; ticket 21). Reads who hosts it when the page opens;
-/// draws nothing until then, or for an Event with no host to follow. The row opens the host's page,
+/// under the day and place (event-page-formats 06; ticket 21). Its card says who hosts it (codebase-health-3 10), so the
+/// row is there when the page opens; a card from before it said reads it when the page opens and draws nothing until
+/// then. Nothing for an Event with no host to follow. The row opens the host's page,
 /// squishing as the page's other rows do, Follow and all; Follow keeps its own tap. A host with no page:
 /// the row stays still.
 struct EventHostRow: View {
@@ -315,6 +353,7 @@ struct EventHostRow: View {
     static let gap: CGFloat = 14
 
     var body: some View {
+        let hosts = Self.carried(item) ?? self.hosts
         // Always something on screen, even before the read, so the read starts.
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 0)
@@ -331,10 +370,24 @@ struct EventHostRow: View {
         }
         .animation(Motion.smooth, value: hosts)
         .task(id: item.id) {
+            if let carried = Self.carried(item) {
+                for host in carried { await actions.refreshFollow(host.target) }
+                return
+            }
             guard let found = try? await Self.readAll(item), !found.isEmpty else { return }
-            hosts = found
+            self.hosts = found
             for host in found { await actions.refreshFollow(host.target) }
         }
+    }
+
+    /// Its host, then each business it was made with, as its card carries them (codebase-health-3 10): each once, as
+    /// `event_host` gives them. nil for a card from before it said who its host is.
+    static func carried(_ item: FeedCardItem) -> [FollowRow]? {
+        guard item.hostKnown else { return nil }
+        // A Group's Event names no host here, as `event_host` never did: its page is the Group's.
+        guard item.groupID == nil else { return [] }
+        var seen = Set<String>()
+        return ([item.host].compactMap { $0 } + item.collabs.map(\.row)).filter { seen.insert($0.id).inserted }
     }
 
     /// The round picture shows the host's photo: a person's always, any other's unless it is the `cover` the page left

@@ -30,7 +30,7 @@ enum ChatLook {
         func soonest(_ events: [DailyEvent]) -> [FeedCardItem] {
             var seen = Set<String>()
             return events
-                .filter { $0.group == nil && !$0.item.cancelled && $0.ends > now && seen.insert($0.id).inserted }
+                .filter { $0.group == nil && !$0.isOver(now) && seen.insert($0.id).inserted }
                 .sorted { ($0.starts, $0.item.title) < ($1.starts, $1.item.title) }
                 .map(\.item)
         }

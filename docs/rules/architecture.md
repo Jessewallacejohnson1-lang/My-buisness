@@ -417,6 +417,13 @@ out in the row — an `HStack` would park it wherever the trailing button's widt
   and one that an account change or a save overtook never lands. **Only it writes the phone's
   copy** (`Interests`' keys) `[prose]`: never make a second `ProfileModel` or write those keys
   elsewhere.
+- **The Town's Groups are one model** (`GroupsModel`, BP app codebase-health-3 08) `[test]`: the
+  `get_groups` list, your asks to join private Groups and an Admin's changes. `AppSession` holds it
+  and `RootView` puts it in the environment, so You, Friends, Search, a chat, the hello pill and the
+  Group page read one copy, and an edit, a close or an ask shows everywhere at once. Reads asked
+  together share a request; one that a write (`read(fresh:)`) or an account change overtook never
+  lands. It tells `RealLifeActions` each read and Search each change itself. Never read
+  `get_groups` or keep a Group's state anywhere else; a Group's status is `ClubStatus`.
 - **Onboarding hands its answers to Your profile** (BP app codebase-health-2 10) `[test]`:
   `OnboardingStore` keeps them on the phone; its finish here calls `ProfileModel.finished`
   (the stamp first, which the tabs wait up to 2.5 s for, then name and photo, then Contacts'

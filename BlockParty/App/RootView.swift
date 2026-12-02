@@ -354,6 +354,7 @@ struct MainTabsView: View {
                 .environment(actions)
                 .environment(friendsBook)
                 .environment(townFeed)
+                .environment(searchModel)
                 .environment(session.liveGames)
                 .timesOpen("map")
         }
@@ -361,6 +362,7 @@ struct MainTabsView: View {
         // Done island are over, so it opens where it can be seen (Jesse, 2026-11-06).
         .onChange(of: code.id, initial: true) { openWaitingCode() }
         .onChange(of: code.group, initial: true) { openWaitingCode() }
+        .onChange(of: code.event, initial: true) { openWaitingCode() }
         .onChange(of: codeReady) { openWaitingCode() }
         // A Group's link the Town can't see yet (start-a-group 07).
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
@@ -424,7 +426,7 @@ struct MainTabsView: View {
             // Who the share sheet's people row lists and sends through (BP app share-sheet 01).
             ShareCenter.shared.chats = chats
             ShareCenter.shared.friends = friendsBook
-            ShareCenter.shared.you = you
+            ShareCenter.shared.groups = session.groups
             ShareCenter.shared.actions = actions
             // The pencil's sheet and a Profile open a chat on the shell's stack.
             chats.push = { opener.push($0) }
@@ -443,12 +445,14 @@ struct MainTabsView: View {
         }
         // A neighbour's page lays their groups and your shared plans over the You tab's reads.
         .environment(you)
+        // The Town's Groups, for every screen that shows one.
+        .environment(session.groups)
         // The friend sheet and its refusals (follows 05).
         .friendSurfaces(friendsBook, actions: actions)
         // Each list the Town feed lands, kept or read: Events of what you follow found since the
-        // last look go to the hello pill and the bell (hello-drop 07).
+        // last look go to the hello pill and the bell (hello-drop 07), and ask for their pictures (added-pill 05).
         .onChange(of: townFeed.entries?.map(\.id)) {
-            HelloInbox.shared.look(at: townFeed.entries?.compactMap(\.card) ?? [])
+            session.helloPill.look(at: townFeed.entries?.compactMap(\.card) ?? [])
         }
         // Another account, none, or the same one logged in for real: the session resets every
         // model, then reads for this one, so Join comes up at once even on an event page already

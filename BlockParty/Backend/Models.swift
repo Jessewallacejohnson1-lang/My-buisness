@@ -8,7 +8,9 @@
 
 import Foundation
 
-enum ClubStatus: String, Codable { case pending, approved, rejected }
+/// A Group's or a post's review state. A Group is `pending` while its checks run (only its starter, members and the
+/// invited see it), `rejected` (only its starter) or `closed` by its Admin (`clubs_status_check`).
+nonisolated enum ClubStatus: String, Codable, Sendable { case pending, approved, rejected, closed }
 /// A `club_events` row's kind: an Event, a trail, or a neighbour's post (BP app town-feed 29).
 enum PostKind: String, Codable { case event, trail, post }
 
@@ -62,9 +64,9 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var meetings: [Meeting] = []
     var memberCount = 0
     var joined = false
-    /// "approved", or, for a Group a neighbour started (BP app start-a-group 02), "pending" while its checks run
-    /// (only its starter, members and the invited see it) or "rejected" (only its starter).
-    var status = "approved"
+    /// Approved, or for a Group a neighbour started (BP app start-a-group 02) pending or rejected; a word the app
+    /// doesn't know reads as approved.
+    var status = ClubStatus.approved
     /// "Sam": who invited you, while you aren't in it yet.
     var invitedBy: String? = nil
     /// The photo its starter picked; a Group from the town's list has none.
@@ -82,7 +84,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var alwaysPrivate = false
 
     /// You run it (start-a-group 04): its Admin, who edits, hands over and closes it. A turned-down Group has none.
-    var isAdmin: Bool { requests != nil && status != "rejected" }
+    var isAdmin: Bool { requests != nil && status != .rejected }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
@@ -120,7 +122,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         meetings = ((try? c.decodeIfPresent([Lenient<Meeting>].self, forKey: .meetings)) ?? []).compactMap(\.value)
         memberCount = (try? c.decodeIfPresent(Int.self, forKey: .memberCount)) ?? 0
         joined = (try? c.decodeIfPresent(Bool.self, forKey: .joined)) ?? false
-        status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? "approved"
+        status = (try? c.decodeIfPresent(ClubStatus.self, forKey: .status)) ?? .approved
         invitedBy = try? c.decodeIfPresent(String.self, forKey: .invitedBy)
         imageUrl = (try? c.decodeIfPresent(String.self, forKey: .imageUrl)).flatMap { $0.flatMap(URL.init(string:)) }
         isPrivate = (try? c.decodeIfPresent(Bool.self, forKey: .isPrivate)) ?? false
@@ -180,6 +182,12 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// The businesses it was made with besides its host, in order (`club_events.collab_entry_ids`, BP app town-feed 58):
     /// an Instagram collab post's other authors. Empty for one host, and on a card read before it said so.
     var collabs: [EventCollab] = []
+    /// Whose page the host's mark opens (the card's `host`, BP app codebase-health-3 10): the row `event_host` names first,
+    /// so a tap opens it with no read. nil for a Group's Event (its card opens the Group) and one with no host.
+    var host: FollowRow? = nil
+    /// Whether the card said who its host is, `host` nil included. False on a card read before it carried one (a kept
+    /// feed, an older server): then a tap and the Event page still read `event_host`.
+    var hostKnown = false
     /// The organizer's own words (`club_events.description`), the Event page's About: nil for
     /// an event without them (a game), and on rows read before the feeds sent them.
     var description: String? = nil
@@ -545,7 +553,7 @@ nonisolated struct FeedFriend: Hashable, Sendable {
 /// (`public.places`, BP app docs/plans/follows ticket 02), a local team, or one of its activities
 /// (`team_activities`, BP app school-activities 02), or the City's or the Town's own page and one of
 /// the City's boards (`town_pages`, `city_boards`, follows 04).
-enum FollowTargetType: String, Codable { case club, profile, place, team, activity, page, board }
+nonisolated enum FollowTargetType: String, Codable, Sendable { case club, profile, place, team, activity, page, board }
 
 struct FollowTarget: Hashable, Codable {
     let type: FollowTargetType
@@ -787,7 +795,7 @@ nonisolated struct EventCollab: Decodable, Hashable, Sendable {
 
 /// Something you follow, in Profile's Following list (`my_follows`), or an Event's host
 /// (`event_host`): its name, a Place's Google type, and its picture, a photo or a logo.
-struct FollowRow: Decodable, Identifiable, Hashable {
+nonisolated struct FollowRow: Decodable, Identifiable, Hashable, Sendable {
     let targetType: FollowTargetType
     let targetId: String
     let name: String

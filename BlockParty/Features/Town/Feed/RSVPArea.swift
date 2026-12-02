@@ -74,7 +74,7 @@ nonisolated struct RSVPWords: Equatable {
         if cancelled { return RSVPWords(top: nil, second: nil, canLeave: false, pill: .canceled) }
         // Never fewer than the friends it names.
         let total = max(count, friends.count)
-        return RSVPWords(top: total > 0 ? "\(total) going" : nil, second: friendsLine(friends, bar: bar),
+        return RSVPWords(top: total > 0 ? GoingMetric.count(total) : nil, second: friendsLine(friends, bar: bar),
                          canLeave: false, pill: .rsvp)
     }
 

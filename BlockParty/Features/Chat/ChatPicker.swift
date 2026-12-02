@@ -37,10 +37,10 @@ final class ChatSendList {
         self.book = book
     }
 
-    func load(you: YouModel?, actions: RealLifeActions?) async {
+    func load(groups townGroups: GroupsModel?, actions: RealLifeActions?) async {
         guard targets == nil else { return }
         await book.refresh()
-        let groups = await chats.groupsToSend(Self.yourGroups(you: you, actions: actions))
+        let groups = await chats.groupsToSend(Self.yourGroups(townGroups, actions: actions))
         guard targets == nil else { return }
         targets = chats.messages.filter { !$0.waiting && $0.kind != .going }.map { Target(id: $0.id, name: $0.title, chat: $0) }
             + groups.map { Target(id: $0.id, name: $0.name, group: $0) }
@@ -48,10 +48,10 @@ final class ChatSendList {
     }
 
     /// The Groups you're in, read now if nothing has read them yet.
-    private static func yourGroups(you: YouModel?, actions: RealLifeActions?) async -> [TownGroup] {
-        guard let you, let actions else { return [] }
+    private static func yourGroups(_ groups: GroupsModel?, actions: RealLifeActions?) async -> [TownGroup] {
+        guard let groups, let actions else { return [] }
         let all: [TownGroup]
-        if let read = you.groups { all = read } else { all = await you.refreshGroups() ?? [] }
+        if let read = groups.all { all = read } else { all = await groups.read() ?? [] }
         return all.filter { actions.member($0).isMember }
     }
 

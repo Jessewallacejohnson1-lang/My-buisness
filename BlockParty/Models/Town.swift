@@ -77,6 +77,9 @@ nonisolated enum Town {
 
     /// The Town's own round logo, top right on Daily: Joetown's for St. Joseph (Jesse's file).
     static let logo = "TownLogo"
+    /// `logo` where a picture is a URL: a follow of the Town's own page, whose `picture_kind` is "town" and which has
+    /// no picture of its own (added-pill review). `LogoDisc` draws the bundled logo for it; nothing reads it.
+    static let logoURL = URL(string: "bundle:TownLogo")!
 
     /// The source registry's name for the Town (`sources/<town>.md`, `town_pages.town`).
     static let slug = "st-joseph-mn"

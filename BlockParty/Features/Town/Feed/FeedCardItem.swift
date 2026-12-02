@@ -22,6 +22,9 @@ struct FeedCardItem: Identifiable, Hashable {
     /// The businesses it was made with besides its host (`UpcomingEvent.collabs`, town-feed 58): their logos stack with
     /// the host's on the photo, Instagram's collab avatars.
     var collabs: [EventCollab] = []
+    /// Whose page the host's mark opens, and whether the card said (`UpcomingEvent.host`, codebase-health-3 10).
+    var host: FollowRow? = nil
+    var hostKnown = false
     /// Going as the read gave it. What a card and its page show is
     /// `RealLifeActions.going`, which lays the neighbour's own taps over this.
     let goingCount: Int
@@ -152,13 +155,21 @@ struct FeedCardItem: Identifiable, Hashable {
     /// no end (as the map's pins), and only a real happening (Jesse, 2026-11-05: the talk at the gallery
     /// could be live, the gallery shouldn't last 5 days). In the town's time, as its end is: a phone set
     /// to Pacific still sees a 10 AM class turn Now at 10 in St. Joseph.
-    func isNow(at now: Date = .now) -> Bool {
+    /// The one rule every screen asks (BP app codebase-health-3 09). `known` is a list's stored `when`, so a year of
+    /// rows isn't read again from text at each redraw.
+    func isNow(at now: Date = .now, when known: EventWhen? = nil) -> Bool {
         // A game whose final is in is over, whatever its hours say (game-card 02).
         guard !cancelled, game?.final == nil else { return false }
         // A long Event's part on now makes it Now, the exhibit too: "Now · Artist talk" (happening-now 04).
         if partOn(at: now) != nil { return true }
         guard liveKind else { return false }
-        return when?.isOn(now) ?? false
+        return (known ?? when)?.isOn(now) ?? false
+    }
+
+    /// Over: called off, its final in, or past its end (`end`, else its own). One with no date isn't over. What every
+    /// list of what's still to come leaves out (BP app codebase-health-3 09).
+    func isOver(at now: Date, end: Date? = nil) -> Bool {
+        cancelled || game?.final != nil || (end ?? when?.end).map { $0 <= now } ?? false
     }
 
     /// Its live part on at `now`, from the part's start to its end (an hour when the host gave none); nil when called off.
@@ -214,6 +225,11 @@ struct FeedCardItem: Identifiable, Hashable {
         return FeedWhenLine(text: "\(line.text) · \(ages)", spoken: "\(line.spoken), \(ages)")
     }
 
+    /// "Tonight · 7 PM · Millstream Park": an Event sent in Chat, and the sheet that sends it.
+    var whenAndWhere: String {
+        [whenLine?.text, whereLine].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// The where line under the when line: just the venue, because the when line
     /// owns the time now. A mapped posting with a time but no venue has nothing
     /// here. Without that check `shareLocation` would hand back the whole meta line,
@@ -237,74 +253,6 @@ struct FeedCardItem: Identifiable, Hashable {
     /// the place's logo or the yellow, as its Town card goes white (BP app town-feed 72). The map keeps `photos`.
     func pagePhotos(failed: Set<URL> = []) -> [FeedCardImageSource] {
         coverOnly ? [] : photos(failed: failed)
-    }
-}
-
-/// When an event is, as the card prints it ("Tonight · 7 PM", "Fri, Jul 24 · 11 AM")
-/// and as VoiceOver reads it ("Friday, July 24 at 11 AM").
-struct FeedWhenLine: Equatable {
-    let text: String
-    let spoken: String
-
-    /// "In 20 min" (spoken "Starts in 20 minutes") from 60 minutes before `start` until its start minute; nil
-    /// otherwise (happening-now 01). With a part's name, "Artist talk in 20 min" (happening-now 04). The Event page's
-    /// Schedule says its next part's the same way (happening-now 06).
-    static func countdown(to start: Date, at now: Date, named name: String? = nil) -> FeedWhenLine? {
-        let minutes = Int((start.timeIntervalSince(now) / 60).rounded(.up))
-        guard (1...60).contains(minutes) else { return nil }
-        let unit = "minute\(minutes == 1 ? "" : "s")"
-        guard let name else { return FeedWhenLine(text: "In \(minutes) min", spoken: "Starts in \(minutes) \(unit)") }
-        return FeedWhenLine(text: "\(name) in \(minutes) min", spoken: "\(name) starts in \(minutes) \(unit)")
-    }
-
-    init(text: String, spoken: String) {
-        self.text = text
-        self.spoken = spoken
-    }
-
-    /// `eventDate` is `yyyy-MM-dd`. `startTime` is the free-text display time that
-    /// `EventWhen` reads. A time it can't read is shown as written rather
-    /// than dropped. `fallbackDate` is the old uppercase chip, used only when the item
-    /// has no `eventDate` (fixtures). nil when there is neither a date nor a time. `relative`
-    /// false always writes the date, never "Today" or "Tomorrow", for a card whose pill already
-    /// says how far off it is (You's next plan, ticket 11). In the Town's time.
-    init?(
-        eventDate: String?,
-        startTime: String?,
-        fallbackDate: String = "",
-        now: Date = .now,
-        relative: Bool = true
-    ) {
-        let rawTime = startTime?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let timeRaw = (rawTime?.isEmpty ?? true) ? nil : rawTime
-        let minutes = EventWhen.minutes(timeRaw)
-        let timeText = minutes.map { Town.clock(minutes: $0) } ?? timeRaw
-
-        var dayText: String?
-        var daySpoken: String?
-        if let when = EventWhen(date: eventDate, time: timeRaw, endAt: nil) {
-            if relative, let word = when.dayWord(now) {
-                dayText = word
-            } else {
-                let withYear = abs(Town.days(from: now, to: when.start)) > 183
-                dayText = Town.format(when.start, withYear ? "EEEMMMdyyyy" : "EEEMMMd")
-                daySpoken = Town.format(when.start, withYear ? "EEEEMMMMdyyyy" : "EEEEMMMMd")
-            }
-        } else if !fallbackDate.isEmpty {
-            dayText = fallbackDate.capitalized
-        }
-        daySpoken = daySpoken ?? dayText
-
-        guard dayText != nil || timeText != nil else { return nil }
-        text = [dayText, timeText].compactMap { $0 }.joined(separator: " · ")
-        switch (daySpoken, timeText) {
-        case let (day?, time?):
-            spoken = minutes != nil ? "\(day) at \(time)" : "\(day), \(time)"
-        case let (day?, nil):
-            spoken = day
-        default:
-            spoken = timeText ?? ""
-        }
     }
 }
 

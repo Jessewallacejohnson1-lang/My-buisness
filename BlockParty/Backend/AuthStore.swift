@@ -5,8 +5,9 @@
 //  Email + password, confirmation ON, persisted session, proactive token refresh.
 //
 
-import Foundation
+import AuthenticationServices
 import Combine
+import Foundation
 
 @MainActor
 final class AuthStore: ObservableObject, TokenProviding {
@@ -248,6 +249,24 @@ final class AuthStore: ObservableObject, TokenProviding {
         case "sms_send_failed": Words.notTexted
         case "phone_exists": Words.phoneTaken
         default: line(for: error)
+        }
+    }
+
+    // MARK: Google (BP app onboarding 39)
+
+    /// `open` puts Google's page up and answers where it came back to.
+    func signInWithGoogle(_ ask: GoogleSignIn = GoogleSignIn(), open: (URL) async throws -> URL) async -> GoogleAnswer {
+        do {
+            guard let code = try ask.code(in: await open(ask.url)) else { return .cancelled }
+            let token = try await ask.idToken(for: code, send: send ?? .live)
+            let data = try await gotrue("token?grant_type=id_token",
+                                                   body: ["provider": "google", "id_token": token, "nonce": ask.nonce])
+            try setSession(from: data)
+            return .signedIn(name: GoogleSignIn.name(in: token))
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return .cancelled
+        } catch {
+            return .refused(Self.googleLine(for: error))
         }
     }
 

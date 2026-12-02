@@ -57,6 +57,8 @@ final class Opener {
         case code(String, addFriend: Bool)
         /// A Group's link (start-a-group 07).
         case groupLink(String)
+        /// An Event's link (share-sheet 03): its page while the Town feed has it, else Town.
+        case eventLink(String)
     }
 
     /// What the last open did to the shell, for the tests: a page pushed, a business page or the map raised, a
@@ -104,7 +106,7 @@ final class Opener {
     @ObservationIgnored private let search: SearchModel
     @ObservationIgnored private let feed: TownFeed
     @ObservationIgnored private let actions: RealLifeActions
-    @ObservationIgnored private let you: YouModel
+    @ObservationIgnored private let groups: GroupsModel
     @ObservationIgnored private let friends: FriendsBook
 
     /// The doors, made once.
@@ -113,16 +115,16 @@ final class Opener {
     @ObservationIgnored private(set) var mapDoor: EventMapOpener!
     @ObservationIgnored private(set) var eventDoor: EventPageOpener!
 
-    init(search: SearchModel, feed: TownFeed, actions: RealLifeActions, you: YouModel, friends: FriendsBook) {
+    init(search: SearchModel, feed: TownFeed, actions: RealLifeActions, groups: GroupsModel, friends: FriendsBook) {
         self.search = search
         self.feed = feed
         self.actions = actions
-        self.you = you
+        self.groups = groups
         self.friends = friends
         hostDoor = HostOpener(
             opens: { [unowned self] in opens(.host($0, picture: .zero)) },
             open: { [unowned self] in open(.host($0, picture: $1)) },
-            group: { id in search.groups.lazy.compactMap(\.townGroup).first { $0.id == id } },
+            group: { key in groups.group(key) ?? groups.all?.first { $0.name == key } },
             push: { [unowned self] in push($0) })
         newsDoor = NewsOpener { [unowned self] in open(.news($0)) }
         mapDoor = EventMapOpener(open: { [unowned self] in open(.map($0)) }, show: { [unowned self] ask in
@@ -180,6 +182,18 @@ final class Opener {
             }
         case .code(let id, let addFriend): return openCode(id, addFriend: addFriend)
         case .groupLink(let id): return openGroupLink(id)
+        case .eventLink(let id):
+            business.close(); showMap = false
+            let inFeed = { [unowned self] in feed.cards.first(where: { $0.id.lowercased() == id }) }
+            if let card = inFeed() { push(card); return nil }
+            // The list on screen may be the one kept on the phone (a cold start): one full read first, as Retry
+            // reads, since a quiet one adds no new Events. Still not there: the Town feed itself, not the page on top.
+            return Task {
+                await feed.reload()
+                if let card = inFeed() { push(card); return }
+                path = NavigationPath()
+                open(.tab(.town))
+            }
         }
         return nil
     }
@@ -194,9 +208,16 @@ final class Opener {
         case .town: open(.tab(.town))
         // A count's list opens on the pill itself, and each row comes back here as its Event (hello-drop 10).
         case .events: break
-        // An Event from something you follow (hello-drop 07): its page while the feed has it, else Town.
-        case .eventID(let id):
-            if let card = feed.cards.first(where: { $0.id == id }) { open(.event(card)) } else { open(.tab(.town)) }
+        // A followed team's final: its game's page while the Town feed has it, with no read; gone, its school's page,
+        // as the bell's final row opens it; with none, Town (added-pill 03). Another's Event can't be read by its id.
+        case .eventID(let id, let page):
+            if let card = feed.cards.first(where: { $0.id == id }) {
+                open(.event(card))
+            } else if let page {
+                open(.team(page))
+            } else {
+                open(.tab(.town))
+            }
         case .news(let post): open(.news(post))
         }
     }
@@ -216,6 +237,7 @@ final class Opener {
             reads.append(read)
         }
         if let group = code.takeGroup(ready: ready), let read = open(.groupLink(group)) { reads.append(read) }
+        if let event = code.takeEvent(ready: ready), let read = open(.eventLink(event)) { reads.append(read) }
         return reads
     }
 
@@ -311,8 +333,8 @@ final class Opener {
     private func openGroupLink(_ id: String) -> Task<Void, Never> {
         showMap = false
         return Task {
-            guard let groups = await you.refreshGroups() else { last = .nothing; return }
-            if let group = groups.first(where: { $0.id.lowercased() == id }) {
+            guard let all = await groups.read(fresh: true) else { last = .nothing; return }
+            if let group = all.first(where: { $0.id.lowercased() == id }) {
                 push(group)
             } else {
                 groupNotReady = true

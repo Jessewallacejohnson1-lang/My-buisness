@@ -15,15 +15,21 @@
 import SwiftUI
 
 struct GroupPage: View {
-    /// As opened, then as its Admin saves it (start-a-group 04).
-    @State private var group: TownGroup
+    /// As opened, until the Groups have it; the last of it once it leaves them (closed, or left while waiting on
+    /// its checks), so the page shows that as it goes.
+    @State private var opened: TownGroup
     /// False inside Start a group's sheet, whose stack can't open the chat (as the map's Event page's Going chat).
     private let groupChat: Bool
 
     init(group: TownGroup, groupChat: Bool = true) {
-        _group = State(initialValue: group)
+        _opened = State(initialValue: group)
         self.groupChat = groupChat
     }
+
+    /// The Groups' copy (an Admin's edit, a status its checks set, shown here and in every list at once), else as
+    /// opened.
+    private var group: TownGroup { groups.group(opened.id) ?? opened }
+    @Environment(GroupsModel.self) private var groups
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -47,22 +53,20 @@ struct GroupPage: View {
     @Environment(\.hostOpener) private var opener
     @Environment(SearchModel.self) private var search
     @Environment(ProfileModel.self) private var profile
-    /// Private Groups (start-a-group 03): who asked, shared with Groups to join; the Admin's waiting asks.
-    private var asks: GroupAsks { GroupAsks.shared }
+    /// The Admin's waiting asks on a private Group (start-a-group 03).
     @State private var waiting: Int?
     @State private var showingRequests = false
     /// Edit group, the Admin's, from the ••• (start-a-group 04).
     @State private var editing = false
-    /// Leave group? on a Group that asks first (`GroupAsks.asksToLeave`).
+    /// Leave group? on a Group that asks first (`TownGroup.asksToLeave`).
     @State private var leaving = false
-    @Environment(YouModel.self) private var you
 
     /// A private Group you aren't in: Ask to join, and none of its time, place, members or chat.
-    private var locked: Bool { GroupAsks.locked(group, member: actions.member(group).isMember) }
+    private var locked: Bool { group.locked(member: actions.member(group).isMember) }
 
     /// One still waiting on its checks that you left: nothing here to join or ask for, and no longer yours to see.
     private var shut: Bool {
-        group.status == "pending" && !group.isAdmin && group.invitedBy == nil && !actions.member(group).isMember
+        group.status == .pending && !group.isAdmin && group.invitedBy == nil && !actions.member(group).isMember
     }
 
     /// The Figma frame's sizes, on a 420 pt phone. The round buttons, the sheet's corner, its
@@ -116,7 +120,7 @@ struct GroupPage: View {
         // account arrives.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // A turned-down Group has nothing to join or invite to (start-a-group 02).
-            if actions.canAct, group.status != "rejected", !shut {
+            if actions.canAct, group.status != .rejected, !shut {
                 joinBar
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
@@ -132,11 +136,13 @@ struct GroupPage: View {
             JoinRequestsPage(group: group, waiting: Binding { waiting ?? 0 } set: { waiting = $0 })
         }
         .sheet(isPresented: $editing) {
-            EditGroupSheet(group: group) { group = $0; refresh() } handedOver: {
-                group.requests = nil
-                refresh()
+            EditGroupSheet(group: group) { groups.saved($0) } handedOver: {
+                var handed = group
+                handed.requests = nil
+                groups.saved(handed)
             } closed: {
-                refresh()
+                opened = group
+                groups.closed(group.id)
                 dismiss()
             }
         }
@@ -149,17 +155,17 @@ struct GroupPage: View {
         }
         .sheet(isPresented: $settingMeets) {
             GroupMeetsSheet(group: group, rule: calendar.rule, places: places) { schedule, place in
-                group.schedule = schedule
-                group.location = place
+                var met = group
+                met.schedule = schedule
+                met.location = place
+                groups.saved(met)
                 Task { await loadCalendar() }
-                refresh()
             }
         }
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
-        // Its checks end while this is open; or, left, the Groups were read again without it.
-        .onChange(of: you.groups.map { all in all.first { $0.id == group.id }?.status ?? "" }) { _, status in
-            guard let status else { return }
-            if !status.isEmpty { group.status = status } else if shut { dismiss() }
+        // Left while still waiting on its checks, and the Groups were read again without it.
+        .onChange(of: groups.all?.contains { $0.id == opened.id }) { _, listed in
+            if listed == false, shut { dismiss() }
         }
         #if DEBUG
         // `-group-admin edit|hand|close`: Edit group open at launch.
@@ -191,11 +197,9 @@ struct GroupPage: View {
             return
         }
         #endif
-        let api = CommunityAPI(auth: AuthStore.shared)
-        async let found = api.groupEvents(group.id)
-        async let read = api.groupCalendar(group.id)
-        if let found = try? await found { events = found }
-        if let read = try? await read { calendar = read }
+        let read = await groups.calendar(group.id)
+        if let found = read.events { events = found }
+        if let read = read.calendar { calendar = read }
     }
 
     /// The Admin's take-off (SPEC decision 8): it leaves the Calendar at once; a refused or lost write puts it back.
@@ -207,18 +211,13 @@ struct GroupPage: View {
         #endif
         Task {
             do {
-                try await CommunityAPI(auth: AuthStore.shared).takeOffGroupEvent(event.id)
+                try await groups.takeOff(event.id)
                 calendar.takesOff.remove(event.id)
             } catch {
                 Haptics.error()
                 events = kept
             }
         }
-    }
-
-    /// Every list that shows the Group reads it again.
-    private func refresh() {
-        Task { await you.refreshGroups() }
     }
 
     // MARK: Pictures
@@ -335,7 +334,7 @@ struct GroupPage: View {
             }
 
             // Both checks said no (start-a-group 02): only its starter sees it, and this.
-            if group.status == "rejected" {
+            if group.status == .rejected {
                 Label("Couldn't start this group", systemImage: "exclamationmark.circle")
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.ink)
@@ -368,7 +367,7 @@ struct GroupPage: View {
 
             // Once you're in. The count is right above, so with nothing said it has no second line.
             if groupChat, !locked {
-            ChatRoomRow(title: "Group chat", isIn: actions.member(group).isMember && group.status != "rejected",
+            ChatRoomRow(title: "Group chat", isIn: actions.member(group).isMember && group.status != .rejected,
                         listed: { [id = group.id] in $0.chat(forGroup: id) },
                         ruled: false, access: { [id = group.id] in try await $0.groupAccess(id) },
                         route: { [group] _ in .groupChat(group) })
@@ -435,9 +434,9 @@ struct GroupPage: View {
     /// A private Group you aren't in (mock frame 7): Ask to join, then Asked in the light face, as Join's
     /// Joined; a tap on Asked takes it back.
     private var askBar: some View {
-        let asked = asks.isAsked(group)
+        let asked = groups.isAsked(group)
         return Button {
-            Task { await asks.toggle(group) }
+            Task { await groups.toggleAsk(group) }
         } label: {
             ZStack {
                 Text("Ask to join").opacity(asked ? 0 : 1)
@@ -447,7 +446,7 @@ struct GroupPage: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(MeetupPillStyle(height: Metric.pillHeight, minWidth: 0, light: asked))
-        .turnBackShake(failures: asks.failures[group.id] ?? 0, shakes: !reduceMotion)
+        .turnBackShake(failures: groups.askFailures[group.id] ?? 0, shakes: !reduceMotion)
         .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: asked)
         .accessibilityLabel(asked ? "Asked to join" : "Ask to join")
         .accessibilityHint(asked ? "Takes your ask back" : "")
@@ -539,7 +538,7 @@ struct GroupPage: View {
     /// and shakes the pill.
     private func toggle() {
         // The Admin hands over or closes first (start-a-group 04); the server won't let them leave either.
-        if actions.member(group).isMember, GroupAsks.asksToLeave(group) {
+        if actions.member(group).isMember, group.asksToLeave {
             leaving = true
         } else {
             flip()
@@ -553,7 +552,12 @@ struct GroupPage: View {
         // Joined: the toast asks whether its get-togethers go on your Agenda (rsvp-and-groups 09).
         if joining, actions.member(group).isMember { GroupAgenda.shared.joined(group) }
         // The invite that let you in goes as you leave (`leaving_ends_invite`): Ask to join, not a Join that's refused.
-        if !joining { group.invitedBy = nil }
+        if !joining, group.invitedBy != nil {
+            var left = group
+            left.invitedBy = nil
+            opened = left
+            groups.show(left)
+        }
     }
 
     // MARK: Words (SearchModelTests)
@@ -585,11 +589,8 @@ struct GroupPage: View {
 
     /// "Tue, Oct 20 · 6 PM", with its place when it isn't the group's usual one.
     static func meetingLine(_ meeting: TownGroup.Meeting) -> String {
-        var parts: [String] = []
-        if let day = Town.midnight(meeting.day) { parts.append(Town.format(day, "EEEMMMd")) }
-        if let minutes = EventWhen.minutes(meeting.time) { parts.append(Town.clock(minutes: minutes)) }
-        if let place = nonempty(meeting.place) { parts.append(place) }
-        return parts.joined(separator: " · ")
+        [EventWhen.dated(date: meeting.day, time: meeting.time), nonempty(meeting.place)]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// The date tile's words: "OCT" and "20".

@@ -58,6 +58,7 @@ nonisolated enum LaunchFlags {
         case onboardingFirstHere = "-onboarding-first-here"
         case onboardingNoIsland = "-onboarding-no-island"
         case onboardingNotYet = "-onboarding-not-yet"
+        case googleRefused = "-google-refused"
         case openBusiness = "-open-business"
         case openCycle = "-open-cycle"
         case openEvent = "-open-event"

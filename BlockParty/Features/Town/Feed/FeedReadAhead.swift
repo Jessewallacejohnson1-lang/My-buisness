@@ -28,6 +28,17 @@ struct FeedPictures: Equatable {
     /// The largest face a card draws (the white card's 56 pt mark): one read serves every smaller one.
     static let face = CGSize(width: 56, height: 56)
 
+    /// Asks the loaders for each: photos and faces decoded for their frames, logos into `POILogoCache`. A logo that
+    /// failed (a missing file) isn't asked again on every card that comes on.
+    @MainActor func readAhead(scale: CGFloat) {
+        for photo in photos {
+            FeedCardImageLoader.shared.readAhead(photo.url, box: photo.box, scale: scale, fit: photo.fit)
+        }
+        let face = CGSize(width: faceSide, height: faceSide)
+        for url in faces { FeedCardImageLoader.shared.readAhead(url, box: face, scale: scale) }
+        POILogoCache.shared.prefetch(logos.filter { !POILogoCache.shared.failed.contains($0) })
+    }
+
     /// An Event card `width` points wide: its photo at the card's own shape (a flyer whole, over its wash), else a
     /// game's two logos or its place's logo; the host's and its collaborators' logos; the faces going.
     static func of(_ item: FeedCardItem, width: CGFloat, aspect: Double? = nil) -> FeedPictures {
@@ -151,15 +162,7 @@ enum FeedReadAhead {
             cards[at] = card
             return (card.height, card.photos.count)
         }
-        for card in range.compactMap({ cards[$0] }) {
-            for photo in card.photos {
-                FeedCardImageLoader.shared.readAhead(photo.url, box: photo.box, scale: scale, fit: photo.fit)
-            }
-            let face = CGSize(width: card.faceSide, height: card.faceSide)
-            for url in card.faces { FeedCardImageLoader.shared.readAhead(url, box: face, scale: scale) }
-            // A logo that failed (a missing file) isn't asked again on every card that comes on.
-            POILogoCache.shared.prefetch(card.logos.filter { !POILogoCache.shared.failed.contains($0) })
-        }
+        for card in range.compactMap({ cards[$0] }) { card.readAhead(scale: scale) }
     }
 
     /// Two screens, one with Low Data Mode on.

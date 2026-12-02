@@ -28,8 +28,9 @@ struct ProfileView: View {
     @Environment(TownFeed.self) private var townFeed
     @Environment(FriendsBook.self) private var friendsBook
     @Environment(RealLifeActions.self) private var actions
-    /// Your three weeks of Going and the Town's groups, the You tab's (`RootView`).
+    /// Your three weeks of Going, the You tab's (`RootView`), and the Town's Groups, for yours.
     @Environment(YouModel.self) private var you
+    @Environment(GroupsModel.self) private var groups
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revealed = false
@@ -100,7 +101,7 @@ struct ProfileView: View {
         #endif
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
         .sheet(isPresented: $startingGroup) {
-            StartGroupSheet(groups: you.groups ?? []) { opener.open(.group($0)) }
+            StartGroupSheet(groups: groups.all ?? []) { opener.open(.group($0)) }
         }
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
@@ -118,7 +119,7 @@ struct ProfileView: View {
             following: model.extras?.following,
             followers: model.extras?.followers,
             countsLoading: model.countsLoading,
-            groups: (you.groups ?? []).filter { actions.member($0).isMember },
+            groups: (groups.all ?? []).filter { actions.member($0).isMember },
             addsBio: bio.isEmpty && model.canDescribe)
     }
 
