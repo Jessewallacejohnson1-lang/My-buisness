@@ -1,7 +1,9 @@
 //
 //  NoPhotoCard.swift
-//  Block Party — a Town card with no photo (BP app references/no-photo-cards, Jesse 2026-10-30).
+//  Block Party — the short white card: Places to try after "all caught up" (`AfterTheBest`). Town cards with no photo
+//  were this card until the Framed card took their place (BP app framed-card 01, `FramedCard.swift`).
 //
+//  History, from when it was the Town card with no photo (BP app references/no-photo-cards, Jesse 2026-10-30):
 //  A card with no photo of the Event used to spend a whole photo-sized frame on the place's logo
 //  over its backdrop, on ink, or on the place's cover (town-feed 40). It is a short white card now, Meetup's and Luma's
 //  event rows in the white game card's edge and shadow: the place's logo on the left, the title,
@@ -126,7 +128,7 @@ struct NoPhotoCardMark: View {
 }
 
 extension FeedCardItem {
-    /// No photo of the Event, and not a game: the short white card. Its place's cover doesn't count
+    /// No photo of the Event, and not a game: the Framed card (framed-card 01). Its place's cover doesn't count
     /// (Jesse, 2026-11-04: "only photos of the event", BP app town-feed 40). A photo that fails to load
     /// keeps its photo card, as ink, so the feed never jumps (Jesse at Check-in 1).
     var isPhotoless: Bool { game == nil && (!image.isPhoto || coverOnly) }

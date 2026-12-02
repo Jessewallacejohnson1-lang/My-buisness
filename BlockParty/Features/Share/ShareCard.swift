@@ -24,7 +24,7 @@ struct ShareCard: View {
         }
         .frame(width: ShareMetric.cardWidth, height: ShareMetric.cardHeight)
         .background(LinearGradient(stops: look.stops, startPoint: .top, endPoint: .bottom))
-        .overlay { edges }
+        .overlay { ShareEdges(look: look) }
         .overlay { ShareGrain() }
         .clipShape(RoundedRectangle(cornerRadius: Radius.shareCard, style: .continuous))
         // A picture that's sent: the same in dark mode as in light, so white words stay white.
@@ -68,26 +68,6 @@ struct ShareCard: View {
         .shadow(color: .black.opacity(ShareMetric.faceShadow), radius: ShareMetric.faceShadowRadius, y: ShareMetric.faceShadowY)
     }
 
-    /// Light along the sides and the top, fading inward, as on Hypelist's card's edges.
-    private var edges: some View {
-        let light = Hue.surface.opacity(look.dark ? ShareMetric.edgeOnDark : ShareMetric.edgeOnPale)
-        return ZStack {
-            HStack(spacing: 0) {
-                LinearGradient(colors: [light, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: ShareMetric.edge)
-                Spacer(minLength: 0)
-                LinearGradient(colors: [.clear, light], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: ShareMetric.edge)
-            }
-            VStack(spacing: 0) {
-                LinearGradient(colors: [light, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: ShareMetric.edgeTop)
-                Spacer(minLength: 0)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
     /// The picture, from the cache a card or page already filled, else fetched and decoded here.
     static func picture(_ url: URL) async -> CGImage? {
         if let shown = FeedCardImageLoader.shared.largest(for: url) { return shown }
@@ -102,6 +82,42 @@ struct ShareCard: View {
                                         kCGImageSourceCreateThumbnailWithTransform: true,
                                         kCGImageSourceThumbnailMaxPixelSize: ShareMetric.decodePixels]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+}
+
+/// The share card's look with nothing on it: its fade, light along its edges and fine grain. The Framed card's logo sits
+/// on its pale look (BP app framed-card 01).
+struct ShareBackdrop: View {
+    let look: ShareLook
+
+    var body: some View {
+        LinearGradient(stops: look.stops, startPoint: .top, endPoint: .bottom)
+            .overlay { ShareEdges(look: look) }
+            .overlay { ShareGrain() }
+    }
+}
+
+/// Light along the sides and the top, fading inward, as on Hypelist's card's edges.
+private struct ShareEdges: View {
+    let look: ShareLook
+
+    var body: some View {
+        let light = Hue.surface.opacity(look.dark ? ShareMetric.edgeOnDark : ShareMetric.edgeOnPale)
+        ZStack {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [light, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: ShareMetric.edge)
+                Spacer(minLength: 0)
+                LinearGradient(colors: [.clear, light], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: ShareMetric.edge)
+            }
+            VStack(spacing: 0) {
+                LinearGradient(colors: [light, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: ShareMetric.edgeTop)
+                Spacer(minLength: 0)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

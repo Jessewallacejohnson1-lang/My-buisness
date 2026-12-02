@@ -15,8 +15,8 @@
 //  event reads as a cut card sunk into the page rather than a photo running off both
 //  bezels. The title, when, the place and who's going stay over it (Jesse, 2026-10-19, BP app
 //  docs/plans/event-card; 2026-11-07, inside-cards 24), when in plain words just under the title
-//  with no chip (inside-cards 26). A card with no photo, the white card and a game's, has who's going in the
-//  line under it. Nothing else is under a card: holding it opens Apple's menu, Share first
+//  with no chip (inside-cards 26). With no photo of its own it is the Framed card, the same words in the same
+//  spots (`FramedCard.swift`, BP app framed-card 01); a game's has who's going in the line under it. Nothing else is under a card: holding it opens Apple's menu, Share first
 //  (`TownCardHold`). Attend is the Event page's, and the Event of the day poster's (Jesse,
 //  event-card 07).
 //
@@ -81,26 +81,31 @@ struct FeedEventCard: View {
             // "Can't go?" keeps its own tap and pressing it never squishes the card.
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Only the photo sinks in on a press; the line under it stays still
-                    // (Jesse, 2026-10-27).
+                    // The card keeps its size and its picture grows in its frame (the Picture press, BP app
+                    // framed-card 01); a game's card still sinks until its logos rise (framed-card 03).
                     face
                         // Two fingers lift the photo where it sits; its words and buttons step aside (BP app photo-zoom).
                         .pinchToZoom(corner: Radius.card, slot: Hue.paper, lifted: $faceLifted)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { photoSize = $0 }
                         .scaleEffect(pressScale)
-                        .opacity(faceLifted ? 1 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: motionIsReduced))
-                        .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
+                        .opacity(item.game == nil || faceLifted ? 1
+                                 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: motionIsReduced))
+                        .animation(item.game == nil
+                                   ? FeedMotion.pictureAnimation(down: linkPressed, reduceMotion: motionIsReduced)
+                                   : Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(FeedCardLinkStyle())
             .accessibilityIdentifier("event-card-link")
             // The press comes from the touch itself, not the link: the photo's double
-            // tap holds the link's own press until it fails, so the photo sinks the
+            // tap holds the link's own press until it fails, so the photo grows the
             // moment a finger lands.
             .gesture(FeedTouchDownTracker(isPressed: $linkPressed))
+            // Everything else on the screen dims while it's down (the shell's `picturePressDim`).
+            .picturePress(linkPressed && item.game == nil && !faceLifted, reduceMotion: motionIsReduced)
             // The heart in the card's bottom right corner, over the link as its own button: one spot on
-            // the photo, the white card and the game card, in glass on the game's colors (event-card 06; inside-cards 24;
+            // the photo, the Framed card and the game card, in glass on the game's colors (event-card 06; inside-cards 24;
             // game-card 33).
             .overlay(alignment: .bottomTrailing) {
                 if actions.canAct {
@@ -110,16 +115,6 @@ struct FeedEventCard: View {
                         .stepsAside(faceLifted)
                         .offset(x: -photoSize.width * (1 - pressScale) / 2,
                                 y: -photoSize.height * (1 - pressScale) / 2)
-                        .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
-                }
-            }
-            // On the white card with no photo, its logo is the host's mark, its own button over the
-            // link in the same way, at the card's left (no-photo-cards).
-            .overlay(alignment: .leading) {
-                if item.isPhotoless, marksHost {
-                    whiteCardMark
-                        .padding(.leading, NoPhotoCard.Metric.horizontal)
-                        .offset(x: photoSize.width * (1 - pressScale) / 2)
                         .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
                 }
             }
@@ -143,7 +138,7 @@ struct FeedEventCard: View {
             // The feed's side insets, outside the card and its buttons, so it lifts as the card alone.
             .padding(.horizontal, TownFeedMetric.contentInset)
 
-            // The line under a card with no photo, or called off: the faces and the count, its middle
+            // The line under a game's card, or one called off: the faces and the count, its middle
             // 24 pt under the card as Instagram's is (event-card 07); "You're going!" once you are.
             // Called off, the red Canceled 12 pt below and no count. Nothing to say, no line.
             if !item.goingOverPhoto, let rsvp = actions.rsvp(item, card: true) {
@@ -157,7 +152,7 @@ struct FeedEventCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .modifier(FeedCardMenuSheet(isPresented: $menuPresented, item: item,
-                                    // On the white card no photo is up to report.
+                                    // On the Framed card no photo is up to report.
                                     report: item.isPhotoless ? nil : displayImage.report(place: item.whereLine)))
         // On screen: a heart or RSVP that fails may shake here. Scrolled away or covered
         // by the Event page, it turns back without a shake or a buzz.
@@ -172,12 +167,12 @@ struct FeedEventCard: View {
 
     // MARK: - Host
 
-    /// Whose it is, on the photo's top right: the business's logo or the person's photo, never
+    /// Whose it is, on the picture's top right: the business's logo or the person's photo, never
     /// Block Party's (Jesse, 2026-10-29: no row above the photo). A game's teams are on the card
-    /// itself, and a card showing a logo instead of a photo already says whose it is (the same
-    /// school's or shop's logo twice, read 2026-10-29), so they have none.
+    /// itself, and a Framed card showing a logo already says whose it is (the same school's or
+    /// shop's logo twice, read 2026-10-29), so they have none; the yellow card has it.
     private var showsHostMark: Bool {
-        !item.hostName.isEmpty && item.game == nil && !item.isPhotoless
+        !item.hostName.isEmpty && item.game == nil && !(item.isPhotoless && item.framedLogo != nil)
     }
 
     /// The mark's width and height: one disc, or the collab stack.
@@ -320,50 +315,25 @@ struct FeedEventCard: View {
 
     // MARK: - Image
 
-    /// The photo, or with none the short white card (no-photo-cards).
+    /// The photo, or with none the Framed card (framed-card 01).
     @ViewBuilder
     private var face: some View {
-        if item.isPhotoless { whiteCard } else { imageSection }
+        if item.isPhotoless { framedCard } else { imageSection }
     }
 
-    /// No photo: the place's logo on the left, and when under the title as on a photo card (inside-cards
-    /// 26), turning to Now at the start minute.
-    private var whiteCard: some View {
-        TimelineView(.everyMinute) { context in
-            let line = item.cardWhen(at: context.date)
-            NoPhotoCard(logo: whiteCardLogo, photo: item.hostAvatar,
-                        name: item.hostName.isEmpty ? item.title : item.hostName,
-                        when: line?.text, whenSpoken: line?.spoken, now: item.isNow(at: context.date),
-                        part: item.partOn(at: context.date)?.title,
-                        title: item.title, factsTries: item.smallLines,
-                        trailingRoom: actions.canAct ? Self.whiteHeartRoom : 0, drawsMark: !marksHost)
+    /// No photo of its own: the whole square card, its host's logo on the logo's pale tint, else the yellow with the
+    /// title; when and the small line at its foot as on a photo card, in ink.
+    private var framedCard: some View {
+        FramedFace(logo: item.framedLogo, title: item.title, grow: pictureScale) {
+            copyRow
         }
+        .feedCardLikeBurst(likeBurst, reduceMotion: motionIsReduced)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         // Called off: grey, as the photo goes (Jesse, 2026-10-15).
         .grayscale(item.cancelled ? 1 : 0)
+        .contentShape(Rectangle())
         // A double tap likes, as on a photo; a tap opens the Event once that has failed.
-        .gesture(PhotoDoubleTap { _ in performImageLike(at: nil) })
-    }
-
-    /// The white card's logo opens the host's page, as the mark on a photo does, wherever a host
-    /// opener is (the Town feed); elsewhere it is drawn in the card.
-    private var marksHost: Bool { hostOpener != nil && !item.hostName.isEmpty }
-
-    /// The white card's logo as a button over the link, the host's page behind it; read before the title.
-    private var whiteCardMark: some View {
-        Button(action: openHost) {
-            NoPhotoCardMark(logo: whiteCardLogo, photo: item.hostAvatar, name: item.hostName)
-                .grayscale(item.cancelled ? 1 : 0)
-                .trackFrame(hostFrame)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilitySortPriority(1)
-    }
-
-    /// The place's logo the card would have shown, else the host's.
-    private var whiteCardLogo: URL? {
-        if case .placeLogo(let picture) = item.image { return picture.url }
-        return item.hostPicture?.kind == .logo ? item.hostPicture?.url : nil
+        .gesture(PhotoDoubleTap { performImageLike(at: $0) })
     }
 
     /// What the card shows: its picture, or ink once that picture has failed to load.
@@ -394,6 +364,8 @@ struct FeedEventCard: View {
             ZStack(alignment: .bottom) {
                 imageContent
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                    // Grows in its frame under a finger; the words over it stay.
+                    .scaleEffect(pictureScale)
                     // What a photo rubber-banding sideways shows beside it: the ink it loads on;
                     // beside the white game card, white.
                     .background(item.game == nil ? Hue.ink : Hue.surface.onLightCanvas)
@@ -435,6 +407,8 @@ struct FeedEventCard: View {
                     .aspectRatio(CGFloat(item.image.ownAspect), contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                     .grayscale(item.cancelled ? 1 : 0)
+                    // The flyer grows over its blur under a finger.
+                    .scaleEffect(pictureScale)
             }
             .padding(.top, Self.flyerTop + markWidth - HostMarkDisc.side)
             .padding(.horizontal, Self.flyerSide)
@@ -564,11 +538,17 @@ struct FeedEventCard: View {
 
     // MARK: - Copy over the photograph
 
+    /// On the Framed card the words are ink with no shadow, the small line grey (framed-card 01).
+    private var onFrame: Bool { item.isPhotoless }
+
+    /// The title, unless the flyer says it or the yellow card sets it large.
+    private var setsTitle: Bool { !flyerSaysIt && !(onFrame && item.framedLogo == nil) }
+
     private var imageCopy: some View {
         // Called off: the photo goes black and white and the red pill under it says so; no
         // tag over the photo (Jesse, 2026-10-17).
         VStack(alignment: .leading, spacing: 4) {
-            if !flyerSaysIt {
+            if setsTitle {
                 Text(item.title)
                     // 28, the `.title` step. 22 measured ~20% smaller than the Apple News
                     // reference relative to card width, and the token scale has nothing
@@ -582,7 +562,7 @@ struct FeedEventCard: View {
                     // which reads airy next to the reference's ~1.1em. Negative spacing
                     // is how this codebase has always tightened a heading.
                     .lineSpacing(-2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(onFrame ? Hue.ink.onLightCanvas : .white)
                     // Two lines on a photo wider than 3:2: with the time under it, a third ran up into the
                     // credit on a 1.91:1 photo (BP app inside-cards 26's review). A square at accessibility
                     // sizes keeps three.
@@ -599,7 +579,7 @@ struct FeedEventCard: View {
                     // Who it's for by age after the time, "Tonight · 7 PM · 21+" (inside-cards 30).
                     let line = item.cardWhen(at: context.date) ?? when
                     CardTime(text: line.text, spoken: line.spoken, now: item.isNow(at: context.date),
-                             part: item.partOn(at: context.date)?.title, color: .white)
+                             part: item.partOn(at: context.date)?.title, color: onFrame ? Hue.ink.onLightCanvas : .white)
                 }
             }
 
@@ -608,7 +588,7 @@ struct FeedEventCard: View {
             if !lines.isEmpty {
                 SmallLine(tries: lines, wraps: true)
                     .font(.sans(13))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(onFrame ? Hue.inkSecondary.onLightCanvas : .white.opacity(0.85))
             }
 
             if item.goingOverPhoto, let top = actions.rsvp(item, card: true)?.top {
@@ -622,7 +602,7 @@ struct FeedEventCard: View {
                 Color.clear.accessibilityElement().accessibilityLabel(item.title).accessibilitySortPriority(1)
             }
         }
-        .feedCardPhotoTypeShadow()
+        .feedCardPhotoTypeShadow(onFrame ? 0 : 1)
     }
 
     /// Who's going, 8 pt under the small line, as the poster says it (Jesse, 2026-11-07: "1 going sits
@@ -638,7 +618,7 @@ struct FeedEventCard: View {
             }
             Text(top)
                 .font(.displaySemi(15))
-                .foregroundStyle(.white)
+                .foregroundStyle(onFrame ? Hue.ink.onLightCanvas : .white)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .id(top == "You're going!")
@@ -649,12 +629,14 @@ struct FeedEventCard: View {
 
     // MARK: - Actions
 
-    /// On the white card the words keep 9 pt clear of the heart in its corner, as they did of the
-    /// heart halfway down (26 pt then): it sits 8 pt further in.
-    static let whiteHeartRoom: CGFloat = 34
-
+    /// A game's card sinks as a whole until its logos rise (framed-card 03); every other card keeps its size.
     private var pressScale: CGFloat {
-        faceLifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
+        item.game == nil || faceLifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
+    }
+
+    /// The Picture press: the picture grows in its frame.
+    private var pictureScale: CGFloat {
+        item.game != nil || faceLifted ? 1 : FeedMotion.pictureScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
     }
 
     private var motionIsReduced: Bool {
@@ -692,10 +674,10 @@ struct FeedEventCard: View {
 }
 
 extension FeedCardItem {
-    /// Who's going sits over the photo, under its small line (inside-cards 24): not on the white card
-    /// or a game's, which have it in the line under them, nor on a called-off card, whose line keeps
-    /// the red Canceled.
-    var goingOverPhoto: Bool { game == nil && !isPhotoless && !cancelled }
+    /// Who's going sits over the picture, under its small line (inside-cards 24), the Framed card's too (framed-card
+    /// 01: its words sit in a photo card's spots): not on a game's, which has it in the line under, nor on a
+    /// called-off card, whose line keeps the red Canceled.
+    var goingOverPhoto: Bool { game == nil && !cancelled }
 }
 
 /// A touch-down the instant a finger lands, and its end, reported WITHOUT taking part

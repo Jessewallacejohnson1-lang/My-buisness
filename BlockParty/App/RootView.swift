@@ -612,6 +612,9 @@ struct MainTabsView: View {
             // light-v11 cartography in both modes, so map INK is pinned to its light
             // value instead (`Color.onLightCanvas`). See `BlockPartyColor`.
         }
+        // A card's picture under a finger: everything else on the screen dims, the bars too (the Picture press, BP
+        // app framed-card 01; Jesse: "i want everywhere but the card to dim").
+        .picturePressDim()
         #if DEBUG
         .onAppear {
             // `-tab-cycle` walks the bar end to end on a loop so the bubble travel, the

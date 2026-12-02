@@ -31,8 +31,14 @@ nonisolated struct ShareLook: Equatable, Sendable {
     }
 
     /// The second look: a pale tint of the same hue, ink on it.
-    static func pale(_ rgb: UInt32?) -> ShareLook {
-        guard let hue = hue(rgb) else { return paleGrey }
+    static func pale(_ rgb: UInt32?) -> ShareLook { pale(turn: hue(rgb)) }
+
+    /// The same from a logo's backdrop hue in degrees (`PlacePicture.hue`, Search's): the Framed card's logo sits on
+    /// it (BP app framed-card 01).
+    static func pale(degrees: Double?) -> ShareLook { pale(turn: degrees.map { $0 / 360 }) }
+
+    private static func pale(turn hue: Double?) -> ShareLook {
+        guard let hue else { return paleGrey }
         return ShareLook(top: hsv(hue, 0.05, 0.97), mid: hsv(hue, 0.08, 0.945), foot: hsv(hue, 0.11, 0.92), dark: false)
     }
 

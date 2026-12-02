@@ -2,15 +2,16 @@
 //  TownNewsCard.swift
 //  Block Party — town news in the Town feed (BP app docs/plans/town-feed, ticket 35).
 //
-//  A Town card that says News, the short white card (BP app references/no-photo-cards): the place's
-//  logo on the left, else its first letter with its name starting the facts; the headline, "News · 2d"
-//  under it in plain words, and the facts beside them. Nothing under it: held, it opens a Town card's menu (`TownCardHold`,
+//  A Town card that says News, with no photo of its own the Framed card (BP app framed-card 01): the place's
+//  logo large on its pale tint, else the yellow with the headline large, the place's first letter on its top right and
+//  its name starting the facts; "News · 2d" in plain words and the facts at its foot. Nothing under it: held, it opens a Town card's menu (`TownCardHold`,
 //  inside-cards 24), Share, then Not interested and Mute its place (news-menu), no Report. The heart in its bottom right
 //  corner, signed in only (inside-cards 22). Never its place's cover (Jesse, 2026-11-04, BP app town-feed 40); its post's
 //  own photo, when the photo step kept one, puts it on the Town photo card with that card's grey glass heart (Jesse,
 //  2026-11-08, town-feed 53). A tap opens its News page when its post is the place's own and its words are read
 //  (`NewsPage`, town-feed 65); else the post in Instagram or Facebook when that app is on the phone, else in Apple's
-//  in-app browser. The card sinks the instant a finger lands, as an event card's does.
+//  in-app browser. Its picture grows the instant a finger lands and the rest of the screen dims, as an event card's
+//  does (the Picture press).
 //
 
 import SwiftUI
@@ -19,10 +20,6 @@ struct TownNewsCard: View {
     let news: TownNews
     /// Its sides' room: the Town feed's, or none where the page already keeps it (Liked).
     var inset: CGFloat = TownFeedMetric.contentInset
-
-    /// The headline keeps 26 pt clear on its right for the heart: 242 pt of a 402 pt phone's 268 (BP app
-    /// inside-cards SPEC.md, "The Town cards").
-    static let heartRoom: CGFloat = 26
 
     @Environment(RealLifeActions.self) private var actions
     /// A tap straight to its story goes up with the Town feed's views (feed-learns 02).
@@ -35,36 +32,28 @@ struct TownNewsCard: View {
     @State private var link: SafariLink?
     /// A tap is waiting for its words: a second tap doesn't push the page twice.
     @State private var opening = false
-    /// The card's size, so the heart on its corner sinks in with it.
-    @State private var size: CGSize = .zero
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: open) {
                 face(heart: actions.canAct)
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-                    .scaleEffect(FeedMotion.pressScale(isPressed: pressed, reduceMotion: reduceMotion))
-                    .opacity(FeedMotion.pressOpacity(isPressed: pressed, reduceMotion: reduceMotion))
-                    .animation(Press.animation(down: pressed, reduceMotion: reduceMotion), value: pressed)
+                    .animation(FeedMotion.pictureAnimation(down: pressed, reduceMotion: reduceMotion), value: pressed)
                     .contentShape(Rectangle())
             }
             .buttonStyle(FeedCardLinkStyle())
             .gesture(FeedTouchDownTracker(isPressed: $pressed))
+            .picturePress(pressed, reduceMotion: reduceMotion)
             // The title first, then when, as on an Event card. On the button itself: a container around it made
             // VoiceOver's list hold the card twice, this and the button's own words (backlog 20).
             .accessibilityLabel([news.place.isEmpty ? "News" : "News from \(news.place)", news.headline, news.facts,
                                  news.published?.formatted(.relative(presentation: .named))]
                 .compactMap { $0 }.joined(separator: ". "))
             .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
-            // The heart in the card's bottom right corner, its own button over the post's, riding the corner
-            // in as the card sinks, as an Event card's does.
+            // The heart in the card's bottom right corner, its own button over the post's, as an Event card's.
             .overlay(alignment: .bottomTrailing) {
                 if actions.canAct {
-                    let scale = FeedMotion.pressScale(isPressed: pressed, reduceMotion: reduceMotion)
                     TownCardHeart(news: news, onWhite: news.photoSource == nil)
                         .padding(TownCardHeart.inset)
-                        .offset(x: -size.width * (1 - scale) / 2, y: -size.height * (1 - scale) / 2)
-                        .animation(Press.animation(down: pressed, reduceMotion: reduceMotion), value: pressed)
                 }
             }
             .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) }))
@@ -81,25 +70,19 @@ struct TownNewsCard: View {
         .sheet(item: $link) { link in SafariView(url: link.url).ignoresSafeArea() }
     }
 
-    /// Its post's own photo on the Town photo card (town-feed 53), else the white card. `heart`: one sits in its corner.
+    /// Its post's own photo on the Town photo card (town-feed 53), else the Framed card. `heart`: one sits in its corner,
+    /// and the words keep clear of it as an Event card's do.
     @ViewBuilder
     private func face(heart: Bool) -> some View {
+        let room = heart ? TownCardHeart.side + TownCardHeart.inset - 8 : 0
+        let grow = FeedMotion.pictureScale(isPressed: pressed, reduceMotion: reduceMotion)
         if let photo = news.photoSource {
-            // The words keep clear of the heart as an Event photo card's do.
-            NewsPhotoFace(news: news, photo: photo, heartRoom: heart ? TownCardHeart.side + TownCardHeart.inset - 8 : 0)
+            NewsPhotoFace(news: news, photo: photo, heartRoom: room, grow: grow)
                 // A new photo for this News starts over: not failed, its credit waiting for it.
                 .id(photo.url)
         } else {
-            Self.whiteFace(news, room: heart ? Self.heartRoom : 0)
+            NewsFramedFace(news: news, heartRoom: room, grow: grow)
         }
-    }
-
-    /// With no second line, its two lines go to the headline (BP app inside-cards 12). `room` is the heart's. Shared as
-    /// this, photo or not: the share window draws at once, before any photo could load.
-    private static func whiteFace(_ news: TownNews, room: CGFloat) -> some View {
-        NoPhotoCard(logo: news.logo, name: news.place, when: news.when(),
-                    title: news.headline, titleLines: news.facts == nil ? 4 : 2, facts: news.cardFacts, factsLines: 2,
-                    trailingRoom: room)
     }
 
     /// Its own words are read and the shell can push: a tap opens its News page.
@@ -157,6 +140,8 @@ private struct NewsPhotoFace: View {
     let photo: FeedCardImageSource
     /// The heart's room on the right of the words, none signed out.
     let heartRoom: CGFloat
+    /// The Picture press's grow, 1 at rest.
+    var grow: CGFloat = 1
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -174,6 +159,7 @@ private struct NewsPhotoFace: View {
                     }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
+                .scaleEffect(grow)
                 .clipped()
                 FeedCardPhotoScrim(imageHeight: proxy.size.height)
             }
@@ -227,6 +213,49 @@ private struct NewsPhotoFace: View {
         }
         .frame(minHeight: PhotoChip.height)
         .padding(PhotoChip.inset)
+    }
+}
+
+/// A News with no photo of its own (framed-card 01): its place's logo large on the logo's pale tint, the headline, when and
+/// its words at the foot in ink; with no logo, the yellow with the headline large and the place's first letter on its
+/// top right, the place's name starting its words (`cardFacts`). The heart is the card's.
+private struct NewsFramedFace: View {
+    let news: TownNews
+    let heartRoom: CGFloat
+    let grow: CGFloat
+
+    private var logo: PlacePicture? { news.picture?.kind == .logo ? news.picture : nil }
+
+    var body: some View {
+        FramedFace(logo: logo, title: news.headline, grow: grow) {
+            VStack(alignment: .leading, spacing: 4) {
+                if logo != nil {
+                    Text(news.headline)
+                        .font(.eventDisplay(28))
+                        .lineSpacing(-2)
+                        .foregroundStyle(Hue.ink.onLightCanvas)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                CardTime(text: news.when(), color: Hue.ink.onLightCanvas)
+                if let facts = news.cardFacts {
+                    Text(facts)
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.inkSecondary.onLightCanvas)
+                        .lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .padding(.trailing, heartRoom)
+        }
+        .overlay(alignment: .topTrailing) {
+            if logo == nil, !news.place.isEmpty {
+                HostMarkDisc(picture: nil, name: news.place)
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
+                    .padding(PhotoChip.inset)
+            }
+        }
     }
 }
 
