@@ -1221,7 +1221,7 @@ def todays_events(db, today, tags=None, abouts=None, levels=None):
                           "interests,interests_tagged_at,category,importance,club_id,clubs(name,status,private)"
                           f"&status=eq.approved&kind=eq.event&event_date=eq.{today}&cancelled_at=is.null&signups_closed_by=is.null"
                           "&or=(submitted_by.not.is.null,source_name.not.is.null)&order=start_time") or []
-    rows = [r for r in rows if town_sees(r)]
+    rows = [r for r in rows if write_judged.town_sees(r)]
     if not rows:
         return []
     # A show listed again each day it runs (a gallery exhibit) is a standout on its first day only, never
@@ -1241,12 +1241,6 @@ def todays_events(db, today, tags=None, abouts=None, levels=None):
     count = lambda table: [x["event_id"] for x in db.rest("GET", f"{table}?select=event_id&event_id=in.({ids})") or []]
     going, hearts = count("event_rsvps"), count("event_likes")
     return [event_line(r, going.count(r["id"]), hearts.count(r["id"])) for r in rows]
-
-
-def town_sees(r):
-    """Not an Event of a Group the Town can't see: private, or not live (BP app start-a-group 09). Its members alone do."""
-    club = r.get("clubs") or {}
-    return not r.get("club_id") or club.get("status") == "approved" and not club.get("private")
 
 
 def first_day_only(rows, earlier_titles):

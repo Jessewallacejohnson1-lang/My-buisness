@@ -174,7 +174,8 @@ jobs:
   checks:
     name: Database and morning job checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Needs about 9.4 minutes; 10 cancelled it twice in a row on 2026-12-02 (BP app backlog 20).
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4

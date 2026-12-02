@@ -520,7 +520,14 @@ struct MainTabsView: View {
         #if DEBUG
         if DailySamples.on { return DailyWeek.sampleFriends(from: DailyClock.now(Date())) }
         #endif
-        return DailyWeek.friendsGoing(in: townFeed.cards)
+        return DailyWeek.friendsGoing(in: townFeed.cards + friendGames)
+    }
+
+    /// The Event calendar's games a friend is Going to that the Town feed leaves out (BP app game-card 42): Friends are
+    /// going reads them after the feed's cards, on the Friends tab and the Block Party tab.
+    private var friendGames: [FeedCardItem] {
+        DailyEvent.friendGames(searchModel.calendar ?? [], feed: townFeed.cards, now: Date(),
+                               hidden: { townFeed.hides.isHidden($0) })
     }
 
     /// The Town bar's +: New post, for a real account (Jesse, 2026-11-01: "anyone signed in").
@@ -676,7 +683,7 @@ struct MainTabsView: View {
                               cards: feed.compactMap(\.card), posts: feed.compactMap(\.post),
                               // A story you hid or whose place you muted goes here too.
                               news: followingNews.items.filter { !townFeed.hides.isHidden(id: $0.id, host: $0.place) },
-                              feed: feed, calendar: searchModel.calendarDays,
+                              feed: feed, friendGames: friendGames, calendar: searchModel.calendarDays,
                               openCalendar: { opener.open(.calendar($0)) })
                         // Following's post and News cards (daily-tab 23): the •••'s Delete and
                         // the hold's Not interested and Mute.
@@ -689,9 +696,9 @@ struct MainTabsView: View {
             .visitTask { await eventOfTheDay.refresh() }
             .visitTask { await followingNews.refresh() }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab, the
-        // Town feed's cards for what friends are going to.
+        // Town feed's cards and the calendar's friends' games for what friends are going to.
         case .friends:
-            FriendsHomePage(tab: true, cards: townFeed.cards)
+            FriendsHomePage(tab: true, cards: townFeed.cards + friendGames)
                 // Start a group's sheet: a Group page's New event and When you meet there.
                 .environment(searchModel)
                 // The Town tab reads the feed; a launch straight onto Friends reads it here.
