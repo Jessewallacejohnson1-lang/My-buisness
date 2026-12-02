@@ -490,7 +490,7 @@ class Unsent:
         self.calls.append(('PUT', path, data))
 
 
-KINDS = ('photo', 'logo', 'scene', 'event', 'flyer', 'news')
+KINDS = ('photo', 'logo', 'scene', 'event', 'flyer', 'news', 'action')  # action: a team's game photo, entry 'team-<id>' (game-card 41)
 EVENT_KINDS = ('event', 'flyer')  # an Event's own picture: it names its Event and takes no slot of its place
 NAMED_KINDS = EVENT_KINDS + ('news',)  # an Event's or a News's own picture (town-feed 53): it names its item, in no slot
 
