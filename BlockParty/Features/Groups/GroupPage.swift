@@ -15,13 +15,14 @@
 import SwiftUI
 
 struct GroupPage: View {
-    /// As opened, until the Groups have it.
-    private let opened: TownGroup
+    /// As opened, until the Groups have it; the last of it once it leaves them (closed, or left while waiting on
+    /// its checks), so the page shows that as it goes.
+    @State private var opened: TownGroup
     /// False inside Start a group's sheet, whose stack can't open the chat (as the map's Event page's Going chat).
     private let groupChat: Bool
 
     init(group: TownGroup, groupChat: Bool = true) {
-        opened = group
+        _opened = State(initialValue: group)
         self.groupChat = groupChat
     }
 
@@ -140,6 +141,7 @@ struct GroupPage: View {
                 handed.requests = nil
                 groups.saved(handed)
             } closed: {
+                opened = group
                 groups.closed(group.id)
                 dismiss()
             }
@@ -553,6 +555,7 @@ struct GroupPage: View {
         if !joining, group.invitedBy != nil {
             var left = group
             left.invitedBy = nil
+            opened = left
             groups.show(left)
         }
     }

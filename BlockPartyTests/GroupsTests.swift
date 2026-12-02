@@ -22,8 +22,8 @@ final class GroupsTests: XCTestCase {
         return g
     }
 
-    /// Waits until `count` Groups reads are out at the server.
-    private func waitForReads(_ count: Int) async {
+    /// Waits until `count` requests are held at the server.
+    private func waitForHeld(_ count: Int) async {
         while server.gate.held < count { await Task.yield() }
     }
 
@@ -34,9 +34,11 @@ final class GroupsTests: XCTestCase {
         server.answers = [[group("lions")]]
         server.held = true
         let groups = model()
+        var told = 0
+        groups.onRead = { _ in told += 1 }
         async let you = groups.read()
         async let search = groups.read()
-        await waitForReads(1)
+        await waitForHeld(1)
         for _ in 0..<20 { await Task.yield() }
         server.gate.open()
         let landed = await (you, search)
@@ -44,6 +46,7 @@ final class GroupsTests: XCTestCase {
         XCTAssertEqual(landed.0?.map(\.id), ["lions"])
         XCTAssertEqual(landed.1?.map(\.id), ["lions"])
         XCTAssertEqual(server.reads, 1)
+        XCTAssertEqual(told, 1, "and land it once")
         XCTAssertEqual(groups.all?.map(\.id), ["lions"])
     }
 
@@ -53,9 +56,9 @@ final class GroupsTests: XCTestCase {
         server.held = true
         let groups = model()
         let old = Task { await groups.read() }
-        await waitForReads(1)
+        await waitForHeld(1)
         let fresh = Task { await groups.read(fresh: true) }
-        await waitForReads(2)
+        await waitForHeld(2)
         server.gate.open()
 
         let late = await old.value
@@ -97,9 +100,9 @@ final class GroupsTests: XCTestCase {
         server.answers = [[group("lions", members: 3)], [group("lions", joined: true, members: 9)]]
         server.held = true
         let overtaken = Task { await groups.read() }
-        await waitForReads(1)
+        await waitForHeld(1)
         let fresh = Task { await groups.read(fresh: true) }
-        await waitForReads(2)
+        await waitForHeld(2)
         server.gate.open()
         _ = await (overtaken.value, fresh.value)
         XCTAssertEqual(told, [9, 9], "the overtaken read tells nothing")
@@ -119,13 +122,13 @@ final class GroupsTests: XCTestCase {
         server.answers = [[group("lions")], [group("knitters")]]
         server.held = true
         let last = Task { await groups.read() }
-        await waitForReads(1)
+        await waitForHeld(1)
         groups.accountChanged()
         XCTAssertNil(groups.all, "a's Groups")
         XCTAssertFalse(groups.isAsked(asked), "a's asks")
 
         let next = Task { await groups.read() }
-        await waitForReads(2)
+        await waitForHeld(2)
         server.gate.open()
         let late = await last.value
         let landed = await next.value
@@ -161,11 +164,11 @@ final class GroupsTests: XCTestCase {
         var first = group("lions", "Lions Club")
         groups.saved(first)
         XCTAssertEqual(groups.group("lions")?.name, "Lions Club", "at once")
-        await waitForReads(1)
+        await waitForHeld(1)
         first.name = "St. Joe Lions"
         groups.saved(first)
         XCTAssertEqual(groups.group("lions")?.name, "St. Joe Lions", "the newest")
-        await waitForReads(2)
+        await waitForHeld(2)
         server.gate.open()
         while server.reads < 2 || groups.all?.first?.name != "St. Joe Lions" { await Task.yield() }
         for _ in 0..<20 { await Task.yield() }
@@ -223,7 +226,7 @@ final class GroupsTests: XCTestCase {
         server.answers = [[bible]]
         server.held = true
         let before = Task { await groups.read() }
-        await waitForReads(1)
+        await waitForHeld(1)
         await groups.toggleAsk(bible)
         server.gate.open()
         _ = await before.value
@@ -231,6 +234,24 @@ final class GroupsTests: XCTestCase {
         server.held = false
         await groups.read()
         XCTAssertFalse(groups.isAsked(bible), "a newer one does")
+    }
+
+    /// An ask taken back as the account changes, then refused, stays out of the new account's asks, with no shake.
+    func testATakeBackRefusedAfterAnAccountChangeTurnsNothingBack() async {
+        var bible = group("bible")
+        bible.isPrivate = true
+        let groups = model()
+        await groups.toggleAsk(bible)
+        server.refused = ["ask_to_join"]
+        server.heldWrites = true
+        let takeBack = Task { await groups.toggleAsk(bible) }
+        await waitForHeld(1)
+        groups.accountChanged()
+        server.gate.open()
+        await takeBack.value
+
+        XCTAssertFalse(groups.isAsked(bible))
+        XCTAssertEqual(groups.askFailures, [:])
     }
 
     /// The Admin's answer reads the Groups again, so the member count and You's dot follow it.
@@ -266,11 +287,12 @@ final class GroupsTests: XCTestCase {
 }
 
 /// The test server for Groups: `get_groups` answers from `answers`, one per request as each goes, held at `gate`
-/// while `held`; every other call answers 200 unless it is `refused`.
+/// while `held`; every other call, held there while `heldWrites`, answers 200 unless it is `refused`.
 @MainActor
 private final class GroupsServer {
     var answers: [[TownGroup]] = []
     var held = false
+    var heldWrites = false
     var failing = false
     var refused: Set<String> = []
     let gate = Gate()
@@ -294,6 +316,7 @@ private final class GroupsServer {
             }
             let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             bodies.append((function, body))
+            if heldWrites { await gate.wait() }
             if refused.contains(function) { return answer(400, #"{"message":"no"}"#) }
             return answer(200, function == "get_group_calendar" ? "null" : "[]")
         }

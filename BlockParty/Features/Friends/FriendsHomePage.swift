@@ -157,8 +157,6 @@ struct FriendsHomePage: View {
             search.search(words)
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
-            // An account change lets go of the last one's groups (AppSession): read them again.
-            Task { await townGroups.read() }
         }
         // Read on every visit; once drawn, the dot clears and accepted lines count as seen.
         // The tab stays built (TabPages.swift): a visit is the tab coming on screen.

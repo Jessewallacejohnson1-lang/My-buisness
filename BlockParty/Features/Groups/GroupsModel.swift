@@ -31,6 +31,8 @@ final class GroupsModel {
     @ObservationIgnored private var turn = 0
     /// How many asks were tapped: a read begun before the last one says nothing of them.
     @ObservationIgnored private var taps = 0
+    /// Moves on with every account change, so a write the last account sent never turns anything back.
+    @ObservationIgnored private var account = 0
 
     /// Every read and write through `supabase`, the session's one client. Under DEBUG `-town-offline` each fails;
     /// `-town-samples` reads the Town's real Groups, as Search always has.
@@ -62,9 +64,11 @@ final class GroupsModel {
             reading = (sent, asks, task)
         }
         let result = await task.result
-        if reading?.task == task { reading = nil }
+        // Two callers sharing a read land it once: the first back lands it, the rest just get the list.
+        let first = reading?.task == task
+        if first { reading = nil }
         guard sent == turn, case .success(let list) = result else { return nil }
-        // Two callers sharing a read land it once.
+        guard first else { return list }
         if all != list {
             all = list
             onChange?(list)
@@ -78,6 +82,7 @@ final class GroupsModel {
     /// A new account sees none of the last one's Groups or asks, and a read the last one sent never lands.
     func accountChanged() {
         turn += 1
+        account += 1
         reading = nil
         all = nil
         kept = [:]
@@ -117,7 +122,7 @@ final class GroupsModel {
 
     /// Ask to join a private Group, or take the ask back.
     func toggleAsk(_ group: TownGroup) async {
-        let on = !asked.contains(group.id)
+        let on = !asked.contains(group.id), at = account
         taps += 1
         if on { asked.insert(group.id) } else { asked.remove(group.id) }
         Haptics.selection()
@@ -125,6 +130,7 @@ final class GroupsModel {
             try await api.askToJoin(group.id, on: on)
         } catch {
             Log.network("GroupsModel: ask \(on) for \(group.id) failed: \(error)")
+            guard at == account else { return }
             if on { asked.remove(group.id) } else { asked.insert(group.id) }
             askFailures[group.id, default: 0] += 1
         }
