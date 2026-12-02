@@ -716,6 +716,13 @@ def game_of(it, title):
 GAME_TITLE = re.compile(r"^\S.*? vs\.? (?P<them>.+?)(?: · .+?)?(?:: .+)?$")
 
 
+def town_sees(r):
+    """Not an Event of a Group the Town can't see: private, or not live (BP app start-a-group 09). Its members alone do.
+    The Event of the day and the audience helpers read only these (backlog 20)."""
+    club = r.get("clubs") or {}
+    return not r.get("club_id") or club.get("status") == "approved" and not club.get("private")
+
+
 def is_game(e):
     """What a game is (BP app smooth-mornings 06), read the same from a judged item or a listed row,
     for the describe layout: two teams playing a sport. A `game` that names a sport and two teams says so, and so does the
