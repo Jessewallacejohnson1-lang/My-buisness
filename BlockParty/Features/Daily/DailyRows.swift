@@ -74,6 +74,19 @@ extension DailyEvent {
                                : ($0.item.friendsGoing.count, $1.starts) > ($1.item.friendsGoing.count, $0.starts) }
         .prefix(DailyRowMetric.limit))
     }
+
+    /// The Event calendar's games a friend is Going to that the Town feed leaves out (BP app game-card 42): since 38 a
+    /// game reaches the feed only for its teams' followers or as a Big game, and Friends are going is about friends, not
+    /// new things. Never one in `feed`, one that's over, or one `hidden` (Not interested, its host muted).
+    static func friendGames(_ calendar: [DailyEvent], feed: [FeedCardItem], now: Date,
+                            hidden: (FeedCardItem) -> Bool) -> [FeedCardItem] {
+        let inFeed = Set(feed.map(\.id))
+        // The friends first: a year of the calendar is read here on each redraw, and few have any.
+        return calendar.filter {
+            !$0.item.friendsGoing.isEmpty && $0.item.game != nil && !inFeed.contains($0.id) && !$0.isOver(now)
+                && !hidden($0.item)
+        }.map(\.item)
+    }
 }
 
 /// A row's title, a header, so Font Dubai (Inter Tight Bold until 2026-12-01, Fraunces until 2026-11-18). Working words.
