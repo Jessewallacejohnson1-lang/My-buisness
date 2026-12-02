@@ -102,10 +102,11 @@ extension Font {
     /// Font Dubai's own line, in em (ascent 950, descent 240: scripts/font-dubai/draw.py).
     static let titleNaturalLine: CGFloat = 1.19
 
-    /// A Font Dubai title's lines `em` of its size apart, scaling with Dynamic Type. `lineSpacing`
-    /// can't close them up: SwiftUI drops a negative one.
+    /// A Font Dubai title's lines `em` of its size apart, scaling with Dynamic Type (`.multiple` is of
+    /// the point size, as measured by TypographyScalingGuardTests). `lineSpacing` can't close them up:
+    /// SwiftUI drops a negative one.
     static func titleLine(_ em: CGFloat) -> AttributedString.LineHeight {
-        .multiple(factor: em / titleNaturalLine)
+        .multiple(factor: em)
     }
 
     /// Card titles: 1.08 em (Jesse, 2026-12-01, BP app font-dubai 01).
