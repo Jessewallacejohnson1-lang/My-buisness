@@ -166,13 +166,16 @@ enum EventLook {
     static let tileDay: CGFloat = 17
     static let sunTitle: CGFloat = 20
     static let sunTitleLine: CGFloat = 24
-    /// Spotify's 16.3 from the tile's foot to the title's ink, in Font Dubai on its 24 pt line (to measure).
-    static let sunTitleTop: CGFloat = 16.5
+    /// Spotify's 16.3 from the tile's foot to the title's ink: Font Dubai's ink starts 4.8 into its 24 pt line (measured
+    /// at 3x on the simulator).
+    static let sunTitleTop: CGFloat = 11.5
     static let sunLine: CGFloat = 14
     /// Between two 14 pt lines' frames, so they sit 18 apart (measured).
     static let sunLineGap: CGFloat = 1
-    static let sunLinesTop: CGFloat = 13
-    static let sunActsTop: CGFloat = 15
+    /// Spotify's 31.7 from the title's last line's ink to the date's, and 16.7 from the place's foot to the pills
+    /// (measured on both at 3x).
+    static let sunLinesTop: CGFloat = 9.5
+    static let sunActsTop: CGFloat = 13
     static let sunGrey: Double = 0.70
     static let sunIcon: CGFloat = 24
     static let sunIconGap: CGFloat = 25
