@@ -886,7 +886,7 @@ struct PhotoCard: View {
     @State private var photoFrame = FrameBox()
 
     var body: some View {
-        OpenButton(item: item, press: .squish, tap: tap) {
+        OpenButton(item: item, press: .picture(corner: Radius.photoCard), tap: tap) {
             VStack(alignment: .leading, spacing: 0) {
                 SearchPhoto(item: item)
                     .frame(maxWidth: .infinity)
@@ -1031,7 +1031,7 @@ struct ItemRow: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            OpenButton(item: item, press: .row, tap: tap) {
+            OpenButton(item: item, press: press, tap: tap) {
                 HStack(spacing: SearchMetric.rowGap) {
                     // The star's room: it lies over the row, so a tap on it never opens the page.
                     if star != nil { Color.clear.frame(width: SearchMetric.star) }
@@ -1087,6 +1087,13 @@ struct ItemRow: View {
     /// would vanish, so ink there, as the school page's white star.
     private var starred: Color {
         scheme == .dark ? Hue.ink : ActivityStar.onPaper(item.team?.colors ?? []).map { Color(hex: $0) } ?? Hue.ink
+    }
+
+    private var press: Press { Self.press(item, photoFailed: photoFailed) }
+
+    /// A row with a photo takes the Picture press; a face, a logo or a glyph keeps the row's shade (framed-card 04).
+    static func press(_ item: SearchItem, photoFailed: Bool) -> Press {
+        item.kind != .person && item.logo == nil && item.rowPhoto != nil && !photoFailed ? .picture(corner: 0) : .row
     }
 
     /// The item as its row draws it: with `SearchItem.rowPhoto`.
@@ -1297,6 +1304,8 @@ struct SearchPhoto: View {
                     NoPhoto(item: item)
                 }
             }
+            // Inside a `Press.picture` button it grows in its frame.
+            .pictureGrows()
             .clipped()
     }
 }

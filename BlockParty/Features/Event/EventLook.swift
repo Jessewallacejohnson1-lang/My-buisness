@@ -655,6 +655,7 @@ struct EventSmallMap: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: EventLook.smallMap)
+            .pictureGrows()
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) }
             .overlay(alignment: .topTrailing) {
@@ -668,7 +669,7 @@ struct EventSmallMap: View {
             }
             .contentShape(shape)
         }
-        .buttonStyle(.press(.squish))
+        .buttonStyle(.press(.picture(corner: EventLook.smallMapCorner)))
         .animation(Motion.smooth, value: shot != nil)
         .accessibilityLabel("See it on the map")
         .overlay(alignment: .bottomTrailing) { credit }

@@ -5,7 +5,9 @@
 //  A Town card with a picture keeps its size under a finger while its picture grows in its frame, and everything else
 //  on the screen dims, the bars included (Jesse, 2026-12-01: "i want everywhere but the card to dim", "grow 105. 20
 //  percent dim"). Buttons on it keep their squish. The short white card and a game's card keep today's squish (Jesse,
-//  2026-12-02: "we want to keep our small white cards").
+//  2026-12-02: "we want to keep our small white cards"). Every other picture that opens something takes it too, through
+//  `Press.picture`: Search's tiles, photo cards and rows, You's Agenda and Groups, the Event page's host and small map
+//  (framed-card 04; logos, crests and faces keep their squish).
 //
 
 import SwiftUI
@@ -14,11 +16,12 @@ import SwiftUI
 private struct PicturePressHold: ViewModifier {
     let pressed: Bool
     let reduceMotion: Bool
+    let corner: CGFloat
     @State private var held = false
 
     func body(content: Content) -> some View {
         content
-            .modifier(PicturePressSpotModifier(level: held ? 1 : 0))
+            .modifier(PicturePressSpotModifier(level: held ? 1 : 0, corner: corner))
             .animation(FeedMotion.pictureAnimation(down: held, reduceMotion: reduceMotion), value: held)
             .task(id: pressed) {
                 guard pressed else { held = false; return }
@@ -50,10 +53,11 @@ extension FeedMotion {
     }
 }
 
-/// The pressed card's frame, and how far the dim around it has come in (0 to 1).
+/// The pressed card's frame, how far the dim around it has come in (0 to 1), and its corners, which the dim cuts out.
 struct PicturePressSpot {
     let frame: Anchor<CGRect>
     let level: Double
+    let corner: CGFloat
 }
 
 struct PicturePressKey: PreferenceKey {
@@ -67,6 +71,7 @@ struct PicturePressKey: PreferenceKey {
 /// its picture.
 private struct PicturePressSpotModifier: ViewModifier, Animatable {
     var level: Double
+    let corner: CGFloat
 
     var animatableData: Double {
         get { level }
@@ -75,15 +80,22 @@ private struct PicturePressSpotModifier: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.anchorPreference(key: PicturePressKey.self, value: .bounds) { frame in
-            level > 0.001 ? PicturePressSpot(frame: frame, level: level) : nil
+            level > 0.001 ? PicturePressSpot(frame: frame, level: level, corner: corner) : nil
         }
     }
 }
 
 extension View {
-    /// A card with a picture under a finger: everything on the screen but it dims (`picturePressDim`, on the shell).
-    func picturePress(_ pressed: Bool, reduceMotion: Bool) -> some View {
-        modifier(PicturePressHold(pressed: pressed, reduceMotion: reduceMotion))
+    /// A card with a picture under a finger: everything on the screen but it dims (`picturePressDim`, on the shell),
+    /// the dim cut to the card's `corner`.
+    func picturePress(_ pressed: Bool, reduceMotion: Bool, corner: CGFloat = Radius.card) -> some View {
+        modifier(PicturePressHold(pressed: pressed, reduceMotion: reduceMotion, corner: corner))
+    }
+
+    /// The picture inside a `Press.picture` button: it grows in its frame while the button is down. Put it before the
+    /// picture's clip, so it grows inside it.
+    func pictureGrows() -> some View {
+        modifier(PictureGrows())
     }
 
     /// Dims everything here but the pressed card, the card's corners cut out: over the whole screen, its bars included.
@@ -91,7 +103,7 @@ extension View {
         overlayPreferenceValue(PicturePressKey.self) { spot in
             GeometryReader { proxy in
                 if let spot {
-                    let corner = CGSize(width: Radius.card, height: Radius.card)
+                    let corner = CGSize(width: spot.corner, height: spot.corner)
                     Path { path in
                         path.addRect(CGRect(origin: .zero, size: proxy.size).insetBy(dx: -50, dy: -50))
                         path.addRoundedRect(in: proxy[spot.frame], cornerSize: corner, style: .continuous)
@@ -103,5 +115,21 @@ extension View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+}
+
+extension EnvironmentValues {
+    /// A `Press.picture` button is down: its picture grows (`pictureGrows`).
+    @Entry var picturePressed = false
+}
+
+private struct PictureGrows: ViewModifier {
+    @Environment(\.picturePressed) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(FeedMotion.pictureScale(isPressed: pressed, reduceMotion: reduceMotion))
+            .animation(FeedMotion.pictureAnimation(down: pressed, reduceMotion: reduceMotion), value: pressed)
     }
 }

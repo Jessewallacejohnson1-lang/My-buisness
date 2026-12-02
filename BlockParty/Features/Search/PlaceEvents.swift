@@ -331,6 +331,7 @@ struct PlaceEventsSection: View {
             Hue.fill
                 .frame(width: Size.listPhoto, height: Size.listPhoto)
                 .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
+                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: Size.tagGap) {
@@ -436,7 +437,7 @@ struct PlaceEventsSection: View {
                 NavigationLink(value: item) { label }
             }
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(.picture(corner: 0)))
     }
 
     private func line(_ glyph: String, _ text: String) -> some View {

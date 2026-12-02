@@ -189,7 +189,7 @@ private struct ExploreTile: View {
     @State private var frame = FrameBox()
 
     var body: some View {
-        OpenButton(item: item, press: .squish, tap: tap) {
+        OpenButton(item: item, press: .picture(corner: 0), tap: tap) {
             SearchPhoto(item: item)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .opacity(opener.isAway(item, from: frame.rect) ? 0 : 1)

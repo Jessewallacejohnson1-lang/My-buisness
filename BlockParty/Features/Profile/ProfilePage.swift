@@ -214,7 +214,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                     card {
                         ForEach(face.groups) { group in
                             Button { openGroup(group) } label: { groupRow(group) }
-                                .buttonStyle(.press(.squish))
+                                .buttonStyle(.press(.picture(corner: 0)))
                                 .padding(.top, Sizes.rowTop)
                         }
                         if let startGroup {
@@ -480,6 +480,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
             Hue.fill
                 .overlay { YouGroupPicture(group: group) }
                 .frame(width: Sizes.tile, height: Sizes.tile)
+                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
                 // Asks to join waiting on a Group you run (start-a-group 03): the quiet yellow dot.
                 .overlay(alignment: .topTrailing) {

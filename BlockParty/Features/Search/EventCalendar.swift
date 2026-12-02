@@ -547,7 +547,7 @@ struct CalendarRow: View {
                     NavigationLink(value: event.item) { label }
                 }
             }
-            .buttonStyle(.press(.row))
+            .buttonStyle(.press(.picture(corner: 0)))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(event.item.title), \(event.startSpoken(now: now))")
             heart
@@ -560,6 +560,7 @@ struct CalendarRow: View {
                     Hue.fill
                         .frame(width: photo, height: photo)
                         .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
+                        .pictureGrows()
                         .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
                     VStack(alignment: .leading, spacing: CalendarMetric.rowLines) {
                         Text(event.item.title)

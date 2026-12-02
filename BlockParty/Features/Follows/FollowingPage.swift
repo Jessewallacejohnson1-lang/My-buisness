@@ -332,8 +332,7 @@ extension EnvironmentValues {
 /// under the day and place (event-page-formats 06; ticket 21). Its card says who hosts it (codebase-health-3 10), so the
 /// row is there when the page opens; a card from before it said reads it when the page opens and draws nothing until
 /// then. Nothing for an Event with no host to follow. The row opens the host's page,
-/// squishing as the page's other rows do, Follow and all; Follow keeps its own tap. A host with no page:
-/// the row stays still.
+/// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still.
 struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
@@ -425,8 +424,8 @@ struct EventHostRow: View {
 }
 
 /// One host on an Event page: Meetup's grey card on a game's page, else the plain row. The row opens the host's page,
-/// squishing as the page's other rows do, Follow and all; Follow keeps its own tap. A host with no page: the row stays
-/// still. Each of an Event's hosts (town-feed 58) is its own row, so each squishes alone.
+/// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still. Each of
+/// an Event's hosts (town-feed 58) is its own row, so each presses alone.
 private struct EventHostLine: View {
     let host: FollowRow
     var plain = false
@@ -440,11 +439,10 @@ private struct EventHostLine: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.feedViews) private var taps
     @Environment(\.hostOpener) private var opener
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picture = FrameBox()
     /// The last open, so a quick second tap doesn't push the page twice.
     @State private var openedAt = Date.distantPast
-    /// The button under the card is down: the whole card squishes.
+    /// The button under the card is down: its picture grows.
     @State private var pressed = false
 
     var body: some View {
@@ -452,10 +450,8 @@ private struct EventHostLine: View {
         Group {
             if plain { row(host, opens: opens) } else { card(host, opens: opens) }
         }
-        // The link row's squish on the whole card.
-        .scaleEffect(FeedMotion.pressScale(isPressed: pressed, reduceMotion: reduceMotion))
-        .opacity(FeedMotion.pressOpacity(isPressed: pressed, reduceMotion: reduceMotion))
-        .animation(Press.animation(down: pressed, reduceMotion: reduceMotion), value: pressed)
+        // The Picture press (framed-card 04): the row keeps its size, its picture grows and the rest of the screen dims.
+        .press(.picture(corner: plain ? 0 : Radius.card), down: pressed)
         .animation(Motion.smooth, value: actions.follow(host.target).count)
     }
 
@@ -474,6 +470,9 @@ private struct EventHostLine: View {
                                       corner: host.targetType == .profile ? nil : EventHostRow.pictureCorner, host: true)
                     }
                 }
+                .pictureGrows()
+                .clipShape(RoundedRectangle(cornerRadius: host.targetType == .profile ? EventHostRow.picture / 2
+                                            : EventHostRow.pictureCorner, style: .continuous))
                 .trackFrame(picture)
                 VStack(alignment: .leading, spacing: 2) {
                     // Two lines at 17 pt, so a long name ("Saint Benedict's Monastery")
@@ -515,7 +514,10 @@ private struct EventHostLine: View {
         let ink: Color = sun ? Hue.onBrandDisc : .white
         return HStack(spacing: EventLook.hostGap) {
             Group {
+                // Every picture on the plain row is round.
                 hostPicture(host)
+                    .pictureGrows()
+                    .clipShape(Circle())
                     .trackFrame(picture)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(host.name)
@@ -580,7 +582,7 @@ private struct EventHostLine: View {
     }
 }
 
-/// Tells the host card when the button under it is down, so the whole card squishes, Follow included.
+/// Tells the host card when the button under it is down, so its picture grows.
 private struct HostCardPress: ButtonStyle {
     @Binding var pressed: Bool
 

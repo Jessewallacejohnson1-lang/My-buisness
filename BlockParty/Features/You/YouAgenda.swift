@@ -238,7 +238,7 @@ struct AgendaCards: View {
                     AgendaCard(event: event, now: now, withDay: withDay,
                                friends: faces ? event.item.friendsGoing : [], open: openID == event.id)
                 }
-                .buttonStyle(.press(.squish))
+                .buttonStyle(.press(.picture(corner: Radius.tile)))
                 .modifier(GroupCardMenu(event: event, takeOff: takeOff))
             }
         }
@@ -308,6 +308,7 @@ private struct AgendaCard: View {
                     if let url = event.photo { FeedCardURLPhoto(url: url) }
                     else if let group = event.group { YouGroupPicture(group: group) }
                 }
+                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             // Opening only adds below: the time and the title's first line stay put.
             VStack(alignment: .leading, spacing: 0) {
