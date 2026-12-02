@@ -1,6 +1,6 @@
 //
 //  LoginView.swift
-//  Block Party — Log in and Create account (BP app onboarding 27): onboarding's grey canvas with
+//  Block Party — Log in and Create account (BP app onboarding 27): the Phone page's grey fade with
 //  the icon circle, a header, Luma's two labelled grey boxes and the black Next pill (onboarding 34). No app icon (Jesse,
 //  2026-11-02: "no logo icon i dont like it"). Onboarding shows them from the Welcome. Log in's
 //  "Forgot password?" leads to three more in the same look: the email, the emailed code and a new
@@ -34,12 +34,12 @@ enum OnboardingAccount {
     }
 
     /// The SF Symbol in the grey circle over the header (onboarding 34): a lock where a password is
-    /// found or made, a person where Log in takes a phone number too (onboarding 17), else email.
-    var symbol: String {
+    /// found or made, else email. Log in has no circle: Google's pill takes its room (onboarding 39).
+    var symbol: String? {
         switch self {
+        case .logIn: nil
         case .forgot, .newPassword: "lock"
-        case .logIn where PhoneSignIn.isOn: "person"
-        default: "envelope"
+        case .create, .code: "envelope"
         }
     }
 
@@ -62,8 +62,8 @@ enum OnboardingAccount {
 @MainActor @Observable
 final class AccountForm {
     /// Log in's box: an email, or a phone number where phone sign-in is on (onboarding 17).
-    var email = "" { didSet { message = nil } }
-    var password = "" { didSet { message = nil } }
+    var email = "" { didSet { message = nil; googleLine = nil } }
+    var password = "" { didSet { message = nil; googleLine = nil } }
     /// The emailed code, digits only, up to 6.
     var code = "" { didSet { message = nil } }
     private(set) var busy = false
@@ -78,6 +78,12 @@ final class AccountForm {
     private(set) var message: String?
     /// Bumped on each no, for the Next bar's shake.
     private(set) var refusals = 0
+    /// Continue with Google (onboarding 39), on the Welcome and Log in: its page is up, or its answer is out.
+    private(set) var googleBusy = false
+    /// Why Google or the server said no, until a typed letter, another try or another screen.
+    private(set) var googleLine: String?
+    /// Bumped on each of those, for the Google pill's shake.
+    private(set) var googleRefusals = 0
 
     /// Log in's box holds a phone number: no password, and its Next texts a code (onboarding 17).
     var hasPhone: Bool { PhoneSignIn.isOn && PhoneNumber.looksLike(email) }
@@ -102,9 +108,10 @@ final class AccountForm {
     /// question), which answers a line when it couldn't go on. A retry once the account is in only
     /// runs `then` again.
     func submit(_ way: OnboardingAccount, auth: AuthStore, then: () async -> String?) async {
-        guard canSubmit(way), !busy else { return }
+        guard canSubmit(way), !busy, !googleBusy else { return }
         busy = true
         defer { busy = false }
+        googleLine = nil
         textedPhone = nil
         let refused: String?
         switch way {
@@ -154,6 +161,39 @@ final class AccountForm {
         refusals += 1
         AccessibilityNotification.Announcement(line).post()
     }
+
+    /// Continue with Google: `ask` puts its page up and signs in, then `then` is what comes next, given Google's
+    /// name, and answers a line when it couldn't go on.
+    func google(_ ask: () async -> AuthStore.GoogleAnswer, then: (String?) async -> String?) async {
+        guard !busy, !googleBusy else { return }
+        message = nil
+        googleLine = nil
+        googleBusy = true
+        defer { googleBusy = false }
+        switch await ask() {
+        case .cancelled: break
+        case .refused(let line): refuseGoogle(line)
+        case .signedIn(let name): if let stuck = await then(name) { refuseGoogle(stuck) }
+        }
+    }
+
+    /// Off the screen it was said on.
+    func forgetGoogleLine() { googleLine = nil }
+
+    private func refuseGoogle(_ line: String) {
+        googleLine = line
+        googleRefusals += 1
+        AccessibilityNotification.Announcement(line).post()
+    }
+}
+
+/// Log in's spots (onboarding 39, BP app `references/google-sign-in/SPEC.md`): the title where the icon circle was,
+/// 81 pt higher than under it, Google's pill 147 pt down, "or" midway to the boxes, which keep their place.
+enum LogInMetric {
+    static let titleTop: CGFloat = 99
+    static let scrollTop: CGFloat = 82
+    static let pillTop: CGFloat = 19.4
+    static let orGap: CGFloat = 11
 }
 
 /// The boxes, Luma's (onboarding 34): each a small grey label over a grey box; the hint on
@@ -163,6 +203,8 @@ struct AccountFields: View {
     @Bindable var form: AccountForm
     let way: OnboardingAccount
     let submit: () -> Void
+    /// Log in's Continue with Google (onboarding 39).
+    var google: () -> Void = {}
     /// Log in's "Forgot password?".
     var forgot: () -> Void = {}
     /// The code screen's "Send code again".
@@ -179,17 +221,19 @@ struct AccountFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if way == .forgot { OnboardingSubline("We'll email you a code.") }
+            if way == .logIn { googleFirst }
+            if way == .forgot { OnboardingSubline("We'll email you a code.", color: Hue.hingeSub) }
             if way == .code {
                 Text("We sent it to \(Text(form.mail).fontWeight(.semibold).foregroundStyle(Hue.ink)).")
                     .font(.apple(15))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(Hue.hingeSub)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
             VStack(alignment: .leading, spacing: 0) {
                 if way != .code && way != .newPassword {
-                    box(takesPhone ? "Phone number or email" : "Email", .email) {
+                    box(takesPhone ? "Phone number or email" : "Email", .email,
+                        top: way == .logIn ? LogInMetric.orGap : 24) {
                         TextField("", text: $form.email)
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
@@ -221,10 +265,10 @@ struct AccountFields: View {
             if way == .create || way == .newPassword {
                 Text("6 or more characters")
                     .font(.apple(13))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(Hue.hingeSub)
                     .padding(.top, 12)
             }
-            if let message = form.message {
+            if let message = form.message ?? form.googleLine {
                 Label { Text(message) } icon: { Image(systemName: "exclamationmark.circle.fill") }
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
@@ -232,7 +276,9 @@ struct AccountFields: View {
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
-            if way == .logIn, !phoned { link("Forgot password?", action: forgot).transition(.opacity) }
+            if way == .logIn, !phoned {
+                link("Forgot password?", action: forgot).disabled(form.googleBusy).transition(.opacity)
+            }
             if way == .code {
                 link(form.resent ? "Sent" : "Send code again", action: resend)
                     .disabled(form.resent)
@@ -240,11 +286,29 @@ struct AccountFields: View {
                     .animation(.easeInOut(duration: 0.2), value: form.resent)
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.googleLine)
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: phoned)
         .onSubmit { if focus == .email && way != .forgot && !phoned { focus = .password } else { submit() } }
         .onAppear { focus = way == .code ? .code : way == .newPassword ? .password : .email }
     }
+
+    /// ClassPass's order (onboarding 39): Google's pill, "or" on a hairline, then the boxes.
+    private var googleFirst: some View {
+        VStack(spacing: LogInMetric.orGap) {
+            OnboardingWhitePill(title: "Continue with Google", busy: form.googleBusy,
+                                refused: form.googleRefusals, action: google)
+                .disabled(form.busy)
+            HStack(spacing: 12) {
+                hairline
+                Text("or").font(.apple(13)).foregroundStyle(Hue.hingeSub)
+                hairline
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(.top, LogInMetric.pillTop)
+    }
+
+    private var hairline: some View { Hue.hingeSmall.opacity(0.4).frame(height: 1) }
 
     /// An ink link under the boxes, its words lined up with theirs (mock `.link`).
     private func link(_ title: String, action: @escaping () -> Void) -> some View {
@@ -303,10 +367,10 @@ struct AccountFields: View {
 
     /// One box, Luma's: the small grey label 24 pt above it, a 46 pt grey box, an ink line inside its
     /// edge while typing in it (mock v8 `.flabel`, `.field`).
-    private func box<Input: View>(_ label: String, _ field: Field,
+    private func box<Input: View>(_ label: String, _ field: Field, top: CGFloat = 24,
                                   @ViewBuilder input: () -> Input) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            OnboardingFieldLabel(label)
+            OnboardingFieldLabel(label, color: Hue.hingeSub)
                 .accessibilityHidden(true)
             input()
                 .font(.apple(17))
@@ -317,7 +381,7 @@ struct AccountFields: View {
                 .contentShape(Rectangle())
                 .onTapGesture { focus = field }
         }
-        .padding(.top, 24)
+        .padding(.top, top)
     }
 
     /// Shows or hides the password, keeping the keyboard on it.
@@ -328,7 +392,7 @@ struct AccountFields: View {
         } label: {
             Image(systemName: showPassword ? "eye" : "eye.slash")
                 .font(.glyph(17, weight: .medium))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(Hue.hingeSub)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

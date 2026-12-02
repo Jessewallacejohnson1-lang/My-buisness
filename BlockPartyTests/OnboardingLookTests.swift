@@ -17,9 +17,10 @@ final class OnboardingLookTests: XCTestCase {
         }
     }
 
-    func testLogInAndCreateAccountSymbolsExist() {
-        for way in [OnboardingAccount.create, .logIn] {
-            XCTAssertNotNil(UIImage(systemName: way.symbol), "\(way): no SF Symbol \(way.symbol)")
+    func testTheAccountScreensSymbolsExist() throws {
+        for way in [OnboardingAccount.create, .forgot, .code, .newPassword] {
+            let symbol = try XCTUnwrap(way.symbol)
+            XCTAssertNotNil(UIImage(systemName: symbol), "\(way): no SF Symbol \(symbol)")
         }
     }
 
