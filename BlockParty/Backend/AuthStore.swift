@@ -76,10 +76,10 @@ final class AuthStore: ObservableObject, TokenProviding {
         // Screenshot runs pass the gate with no account (`-skip-onboarding`, `RootView`) or open one
         // onboarding step (`-onboarding`): a quiet anonymous one reads the Town feed and Follow 3's
         // places for them, as every launch did before onboarding 27. The Welcome still shows: it
-        // isn't a real account. Not for tests or sample data, which make no live account.
+        // isn't a real account, and it carries the test mark. Not for tests or sample data, which make no live account.
         if session == nil, LaunchFlags.has(.skipOnboarding) || LaunchFlags.has(.onboarding), !Self.isTestRun,
            LaunchFlags.backend == .live,
-           let data = try? await gotrue("signup", body: [:]) {
+           let data = try? await gotrue("signup", body: ["data": Self.testMark]) {
             try? setSession(from: data)
         }
         #endif
@@ -94,6 +94,21 @@ final class AuthStore: ObservableObject, TokenProviding {
         if LaunchFlags.has(.uiTests) { return true }
         #endif
         return false
+    }
+
+    /// A test install's account: the Town's rates and the importance signals leave its taps out (BP app feed-learns
+    /// 12). Sign-up's `data` is the account's user_metadata, which its owner may write: the mark only ever takes their
+    /// own taps out of the Town.
+    private static let testMark = ["test": true]
+
+    /// A sign-up's body; on a simulator the account it makes carries the test mark. Signing in to an account made
+    /// elsewhere never marks it.
+    private static func madeHere(_ body: [String: Any]) -> [String: Any] {
+        #if targetEnvironment(simulator)
+        body.merging(["data": testMark]) { $1 }
+        #else
+        body
+        #endif
     }
 
     // MARK: - Flows (return a user-facing error string, nil on success)
@@ -113,8 +128,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// session yet — the user must confirm via email first.
     func signUp(email: String, password: String) async -> (error: String?, needsConfirm: Bool) {
         do {
-            let data = try await gotrue("signup",
-                                                   body: ["email": email, "password": password])
+            let data = try await gotrue("signup", body: Self.madeHere(["email": email, "password": password]))
             if (try? JSONDecoder().decode(Session.self, from: data)) != nil {
                 try setSession(from: data)
                 return (nil, false)
@@ -185,7 +199,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     func sendCode(to phone: String) async -> String? {
         if justTexted(phone) { return nil }
         do {
-            _ = try await gotrue("otp", body: ["phone": phone])
+            _ = try await gotrue("otp", body: Self.madeHere(["phone": phone]))
             texted[phone] = Date()
             return nil
         } catch {
