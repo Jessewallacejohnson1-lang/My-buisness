@@ -441,7 +441,7 @@ final class TownFeedEventsTests: XCTestCase {
         let logo = PlacePicture(url: URL(string: "https://x/cow.webp")!, kind: .logo)
         let photo = PlacePicture(url: URL(string: "https://x/cow.jpg")!, kind: .photo)
 
-        XCTAssertEqual(news("Orchard", logo).logo, logo.url)
+        XCTAssertEqual(news("Orchard", logo).logo?.url, logo.url)
         XCTAssertEqual(news("Orchard", logo).cardFacts, "Open 10 to 6 through Sunday.", "its logo says whose it is")
         XCTAssertNil(news("Orchard", photo).logo, "a place's photo is never its logo")
         XCTAssertEqual(news("Orchard", photo).cardFacts, "Orchard · Open 10 to 6 through Sunday.")
