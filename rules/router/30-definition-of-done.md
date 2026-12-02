@@ -2,8 +2,9 @@
 
 A change is not done until all four are true. Say which ones you ran.
 
-1. **It builds clean on the simulator** — no new warnings. `[prose]` The repo holds a
-   0-warning bar; nothing enforces it but you.
+1. **It builds clean on the simulator** — no new warnings. `[ci]` The repo holds a
+   0-warning bar: GitHub's build fails on a Swift warning, and its older Xcode can warn where
+   the Mac's doesn't.
 2. **Tests pass** `[ci]` — `BlockPartyTests`, on a **non-primary** simulator `[hook]`. A new
    test file joins its target by itself; confirm by hand that the **executed count rose**.
    Commands: `docs/rules/build.md`. A test that goes red with no change touching it goes in
