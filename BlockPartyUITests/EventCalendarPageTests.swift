@@ -19,12 +19,12 @@ final class EventCalendarPageTests: XCTestCase {
         button.tap()
         let next = app.buttons["Next month"]
         XCTAssertTrue(next.waitForExistence(timeout: 20), "the Event calendar didn't open")
-        let previous = app.buttons["Previous month"]
-        XCTAssertFalse(previous.isEnabled, "the calendar opens on this month, where Previous month is off")
+        // Previous month is there on every month, off on the first: it comes on once the month has turned. A fresh
+        // query each look: one bound before the tap was found again by its picture's name, "chevron.left", which
+        // three buttons share, so it never read the turn (2026-12-02).
+        let previousOn = app.buttons.matching(NSPredicate(format: "label == 'Previous month' AND isEnabled == true")).firstMatch
+        XCTAssertFalse(previousOn.exists, "the calendar opens on this month, where Previous month is off")
         next.tap()
-        // Previous month is there on every month, off on the first: it comes on once the month has turned. 15 s: on a
-        // busy Mac the month turned on screen at once while the button read stayed off past 5 s (2026-12-02).
-        let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: previous)
-        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 15), .completed, "Next month didn't turn the month")
+        XCTAssertTrue(previousOn.waitForExistence(timeout: 15), "Next month didn't turn the month")
     }
 }
