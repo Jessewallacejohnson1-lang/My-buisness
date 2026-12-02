@@ -29,6 +29,8 @@ import SwiftUI
     private(set) var finished: Bool
     /// The tab bar's own Bp! shows: the launch's has landed on it, so two never show.
     private(set) var landed: Bool
+    /// The launch has set off for the tab bar's Bp!.
+    private(set) var dropping = false
     /// The tab bar's Bp! on screen, while it is there and the launch heads for it.
     var dailyMark: CGRect?
     /// How far the tab bar has dipped catching the launch's Bp! (Jesse, 2026-11-02, "tab bar catches").
@@ -41,6 +43,12 @@ import SwiftUI
         reduceMotion = UIAccessibility.isReduceMotionEnabled
         finished = !plays
         landed = !plays || reduceMotion
+    }
+
+    /// The hold is over and the launch goes as `ending` says. Fading, the tab bar's own Bp! shows
+    /// at once rather than popping in as the yellow goes.
+    func setOff(_ ending: LaunchMotion.Ending) {
+        if ending == .fade { landed = true } else { dropping = true }
     }
 
     func finish() {
@@ -84,6 +92,7 @@ struct LaunchHost<Content: View>: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
                     .sensoryFeedback(.impact(weight: .light), trigger: frame.landed) { _, landed in landed }
                     .onChange(of: frame.tabDip) { _, dip in stage.tabDip = dip }
+                    .onChange(of: clock.ending) { _, ending in if let ending { stage.setOff(ending) } }
                     // A held DEBUG frame never ends: its first frames come before the tab bar has
                     // measured its Bp!, and ending there showed the app in place of the drop.
                     .onChange(of: frame.done, initial: true) { _, done in if done, stage.frozenAt == nil { stage.finish() } }
@@ -155,6 +164,7 @@ final class LaunchClock {
 /// Jesse's signature, opening as a circle or fading; over it the wordmark, then Bp!.
 private struct LaunchDrawing: View {
     let frame: LaunchMotion.Frame
+    @Environment(\.colorScheme) private var colorScheme
 
     /// The glass picture's corners, which keep their shape on any screen; its middle stretches.
     /// The same 90 pt as the 270 px cap insets in LaunchGlass.imageset (drawn at 62 pt corners by
@@ -167,6 +177,9 @@ private struct LaunchDrawing: View {
     private static let nameFoot = UnitPoint(x: 0.5, y: (namePicture.height + LaunchMotion.nameInk.height) / 2 / namePicture.height)
     /// Bp!'s shade, the still word's (drop-shadow 0 3.4 4.5 at 21%) at its size.
     private static let shade = 0.21
+    /// The tab bar's own ink for its Bp! (`BlockPartyTabBar.ink`): Bp! takes it as the yellow
+    /// opens, so in dark mode it doesn't turn light only once the launch ends.
+    private var tabInk: Color { colorScheme == .dark ? Hue.ink.onDarkCanvas : Hue.ink.onLightCanvas }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -206,20 +219,22 @@ private struct LaunchDrawing: View {
             // Bp!, drawn at its size on screen, never drawn large and shrunk: shrunk into the tab
             // bar, its edges went jagged (recorded 2026-11-07, BP app references/launch-glitch).
             let k = frame.height / LaunchMotion.nameInk.height
-            Image("DailyMark")
-                .renderingMode(.template)
-                .resizable()
-                .frame(width: frame.height * LaunchMotion.markAspect, height: frame.height)
-                .foregroundStyle(Hue.onBrandDisc)
-                .shadow(color: Hue.onBrandDisc.opacity(Self.shade * frame.yellow), radius: 4.5 * k, y: 3.4 * k)
-                .scaleEffect(x: frame.squash.width, y: frame.squash.height, anchor: .bottom)
-                .rotationEffect(.degrees(frame.tilt), anchor: .bottom)
-                .position(x: frame.foot.x, y: frame.foot.y - frame.height / 2)
-                .opacity(frame.bp ? frame.markOpacity : 0)
+            ZStack {
+                bp.foregroundStyle(Hue.onBrandDisc)
+                bp.foregroundStyle(tabInk).opacity(1 - frame.yellow)
+            }
+            .frame(width: frame.height * LaunchMotion.markAspect, height: frame.height)
+            .shadow(color: Hue.onBrandDisc.opacity(Self.shade * frame.yellow), radius: 4.5 * k, y: 3.4 * k)
+            .scaleEffect(x: frame.squash.width, y: frame.squash.height, anchor: .bottom)
+            .rotationEffect(.degrees(frame.tilt), anchor: .bottom)
+            .position(x: frame.foot.x, y: frame.foot.y - frame.height / 2)
+            .opacity(frame.bp ? frame.markOpacity : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(true)
     }
+
+    private var bp: some View { Image("DailyMark").renderingMode(.template).resizable() }
 }
 
 extension View {
@@ -246,7 +261,12 @@ private struct LaunchLanding: ViewModifier {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 if !stage.landed { stage.dailyMark = frame }
             }
-            // The tab bar went (a page pushed over it): a launch still holding fades instead.
-            .onDisappear { if !stage.landed { stage.dailyMark = nil } }
+            // The tab bar went (a page pushed over it): a launch still holding fades instead, and
+            // one already dropping ends with the bar, rather than Bp! hanging over the page
+            // (review, 2026-11-07 and 2026-12-02).
+            .onDisappear {
+                guard !stage.landed else { return }
+                if stage.dropping { stage.finish() } else { stage.dailyMark = nil }
+            }
     }
 }

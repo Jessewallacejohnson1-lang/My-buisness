@@ -38,7 +38,7 @@ final class LaunchBallTests: XCTestCase {
     /// and does nothing (Jesse, 2026-11-02 and 2026-11-18). Held moments (`-launch-at`): 1500 is Bp!
     /// landed in the tab bar with the circle open but the launch not done, 300 is the still on full
     /// yellow (LaunchMotionTests checks both).
-    func testATapAfterTheFadeReachesTown() {
+    func testATapOnceTheYellowIsGoneReachesTown() {
         continueAfterFailure = false
         for (moment, opens) in [("1500", true), ("300", false)] {
             let app = XCUIApplication()
@@ -50,7 +50,7 @@ final class LaunchBallTests: XCTestCase {
             Thread.sleep(forTimeInterval: 2)
             card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 120)).tap()
             XCTAssertEqual(app.buttons["Back"].waitForExistence(timeout: opens ? 15 : 4), opens,
-                           opens ? "a tap after the fade didn't reach Town" : "a tap on the yellow went through to Town")
+                           opens ? "a tap once the yellow was gone didn't reach Town" : "a tap on the yellow went through to Town")
             app.terminate()
         }
     }

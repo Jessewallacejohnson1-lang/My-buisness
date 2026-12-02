@@ -20,8 +20,9 @@ struct BlockPartyApp: App {
     var body: some Scene {
         WindowGroup {
             // The launch plays over the app on every fresh start (Jesse, 2026-11-01, reversing
-            // 2026-09-18's no splash): BlockParty. stands still on the yellow, which fades. The app
-            // loads underneath from the first frame and never waits on it (`LaunchHost`).
+            // 2026-09-18's no splash): BlockParty. stands on the yellow, then clicks into Bp! and
+            // drops into the tab bar as the yellow opens. The app loads underneath from the first
+            // frame and never waits on it (`LaunchHost`).
             LaunchHost {
                 RootView()
                     .environmentObject(auth)
