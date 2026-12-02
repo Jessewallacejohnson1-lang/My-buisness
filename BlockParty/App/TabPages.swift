@@ -14,18 +14,20 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// A tab's reads on every visit: each time it comes on screen.
-    func visitTask(_ work: @escaping @MainActor () async -> Void) -> some View {
-        modifier(VisitTask(work: work))
+    /// A tab's reads on every visit: each time it comes on screen, and again when `id` changes while it
+    /// is. Leaving the tab calls the work off. A tab built before its first visit reads nothing till then.
+    func visitTask(id: AnyHashable? = nil, _ work: @escaping @MainActor () async -> Void) -> some View {
+        modifier(VisitTask(id: id, work: work))
     }
 }
 
 private struct VisitTask: ViewModifier {
+    let id: AnyHashable?
     let work: @MainActor () async -> Void
     @Environment(\.tabOnScreen) private var tabOnScreen
 
     func body(content: Content) -> some View {
-        content.task(id: tabOnScreen) {
+        content.task(id: [id, AnyHashable(tabOnScreen)]) {
             guard tabOnScreen else { return }
             await work()
         }
@@ -107,6 +109,16 @@ final class TabSelection {
     init(_ tab: Tab) {
         self.tab = tab
         going = tab
+    }
+
+    /// Every tab's page is made: visited, or the one on screen.
+    var allBuilt: Bool { Tab.allCases.allSatisfy { visited.contains($0) || $0 == tab } }
+
+    /// The next page to make before its first tap, in the bar's order (BP app tab-lag 05): none while a tab
+    /// slides or waits for its page, since making one then would stall that slide.
+    func nextEarly() -> Tab? {
+        guard leaving == nil, going == tab else { return nil }
+        return Tab.allCases.first { !visited.contains($0) && $0 != tab }
     }
 }
 

@@ -281,8 +281,8 @@ struct DailyPage: View {
         }
         // Today's are `EventOfTheDay`'s; a picked day reads at once, and the rest of the week reads
         // behind it, one day at a time, so a tap usually finds its day already there.
-        .task(id: day.id) { if !isToday { await dayPicks.refresh(day) } }
-        .task(id: days[0].id) {
+        .visitTask(id: day.id) { if !isToday { await dayPicks.refresh(day) } }
+        .visitTask(id: days[0].id) {
             for other in days.dropFirst() {
                 // Leaving Daily calls the rest off; they read when Daily opens again.
                 guard !Task.isCancelled else { return }

@@ -36,4 +36,34 @@ final class TabSelectionTests: XCTestCase {
         tabs.tab = .you        // a scanned code or a launch flag
         XCTAssertEqual(tabs.going, .you)
     }
+
+    /// tab-lag 05: the pages are made early in the bar's order, skipping the one on screen and any visited.
+    func testEarlyPagesComeInTheBarsOrder() {
+        let tabs = TabSelection(.town)
+        var made: [Tab] = []
+        while let page = tabs.nextEarly() {
+            made.append(page)
+            tabs.visited.insert(page)
+        }
+        XCTAssertEqual(made, [.blockParty, .friends, .search, .you])
+        XCTAssertTrue(tabs.allBuilt)
+
+        let onSearch = TabSelection(.search)
+        onSearch.visited = [.blockParty]
+        XCTAssertEqual(onSearch.nextEarly(), .friends)
+        XCTAssertFalse(onSearch.allBuilt)
+    }
+
+    /// No page is made while a tab slides or waits for its page: that would stall the slide.
+    func testNoEarlyPageDuringASwitch() {
+        let tabs = TabSelection(.town)
+        tabs.leaving = .blockParty
+        XCTAssertNil(tabs.nextEarly())
+        tabs.leaving = nil
+        tabs.going = .you
+        XCTAssertNil(tabs.nextEarly())
+        XCTAssertFalse(tabs.allBuilt, "still to make, once the switch is over")
+        tabs.going = .town
+        XCTAssertEqual(tabs.nextEarly(), .blockParty)
+    }
 }

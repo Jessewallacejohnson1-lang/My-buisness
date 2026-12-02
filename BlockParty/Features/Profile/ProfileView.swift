@@ -91,7 +91,7 @@ struct ProfileView: View {
             Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
         }
         // On every visit, and for another account while You is open (`AppSession` has cleared the last one's).
-        .task(id: auth.accountKey) { await model.load() }
+        .visitTask(id: auth.accountKey) { await model.load() }
         // A value on the shell's stack, as every page is, so Liked's and Following's pages push over it (codebase-health-3
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
         // page is made here.
