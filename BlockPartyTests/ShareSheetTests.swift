@@ -122,7 +122,8 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(payload.copied, link.absoluteString)
         let whatsApp = try XCTUnwrap(ShareCenter.OtherApp.whatsApp.url(for: payload))
         XCTAssertEqual(URLComponents(url: whatsApp, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, link.absoluteString)
-        XCTAssertTrue(ShareCenter.OtherApp.messenger.url(for: payload)!.absoluteString.contains("blockpartymn.com%2Fe%2F"))
+        let messenger = try XCTUnwrap(ShareCenter.OtherApp.messenger.url(for: payload))
+        XCTAssertEqual(URLComponents(url: messenger, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, link.absoluteString)
     }
 
     /// A Group's Event has a link only when the Town's list says its Group is public and approved.
