@@ -83,7 +83,7 @@ struct NotificationsPage: View {
                     ForEach(Notices.sections(BellRow.merged(notices.list ?? [], items, named: notices.named), now: now),
                             id: \.title) { section in
                         Text(section.title)
-                            .font(.display(16))
+                            .font(.displaySemi(16))
                             .foregroundStyle(Hue.ink)
                             .padding(.horizontal, FriendsMetric.side)
                             .padding(.top, NoticeMetric.sectionTop)

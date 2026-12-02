@@ -31,7 +31,9 @@ Screens here get built in passes, with Jesse directing. A UI request is a step i
 **One red, and it is state, not chrome.** `Hue.heart` #FF3040 fills a heart you have
 tapped, and nothing else — never a border, never a background, never an error colour.
 A heart that stays ink reads as a shape; a heart that turns red reads as something you
-did, which is the control's whole job.
+did, which is the control's whole job. The lines a heart sends out as it is liked
+(`HeartPump`) are their own red and pink, `Hue.heartBurst` and `Hue.heartBurstPink`,
+measured from Jesse's clip (BP app references/heart-pump, 2026-12-01), and only those lines.
 
 **Accents are small by rule.** The yellow marks the Town bar's map
 disc, a 50pt circle in `Hue.brandDisc` — the brand yellow at FULL strength, solid, with
@@ -83,6 +85,8 @@ All values are sRGB hex from `Hue` (`BlockPartyColor.swift`). Six tokens, and no
 | `Hue.brandDisc` | `#FCE804` | The Town bar's map disc, Daily's top and the poster's date — the same yellow, solid, each scoped in by Jesse |
 | `Hue.onBrandDisc` | `#111111` | Ink ON the map disc, pinned to the light ramp (the disc is a fixed canvas) |
 | `Hue.heart` | `#FF3040` | A heart once yours, which is a save too (BP app inside-cards 16), and nothing else. State, not chrome |
+| `Hue.heartBurst` | `#FE002E` | The long lines a heart sends out as it is liked (`HeartPump`), and nothing else |
+| `Hue.heartBurstPink` | `#F62482` | The short lines between them, and nothing else |
 
 > Note the surface/page swap in the rebrand: `Hue.paper` used to mean "white card" and
 > `Hue.canvas` meant "page background". `Hue.paper` **is** the page background now, and
@@ -105,22 +109,21 @@ survives the monochrome system, because the map is content rather than chrome.
 
 ## Typography
 
-**Inter Tight for headers and button words, BP Event Heading for event titles, Apple's SF Pro for everything else** (Jesse, 2026-11-02; SF Pro in place of BP Body since 2026-11-18, when BP Body, Fraunces and Jost left the app: BP app backlog 35). Helpers live in `BlockPartyFont.swift`, whose header lists every face:
+**Font Dubai for every title and heading, Inter Tight SemiBold for button words and smaller headers, Apple's SF Pro for everything else** (Jesse, 2026-12-01, BP app font-dubai 01: BP Event Heading and Inter Tight Bold left the app; Inter Tight since 2026-11-02; SF Pro in place of BP Body since 2026-11-18, when BP Body, Fraunces and Jost left the app: BP app backlog 35). Helpers live in `BlockPartyFont.swift`, whose header lists every face:
 
 | Helper | Maps to | Use |
 |---|---|---|
-| `Font.display(_)` | **Inter Tight** `InterTight-Bold` | Headers: page titles, section headers, questions, page names |
+| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
 | `Font.displaySemi(_)` | **Inter Tight** `InterTight-SemiBold` | Button words (Attend, Follow, Continue) and smaller headers |
-| `Font.eventDisplay(_)` | **BP Event Heading** | Event, news and game card titles only |
 | `Font.sans(_)` | system regular | Body |
 | `Font.sansMedium/Semibold/Bold(_)` | system medium/semibold/bold | UI emphasis |
 | `Font.mono(_)` / `Font.monoMedium(_)` | system regular/medium | Data — **pair with `.monospacedDigit()`** for tabular figures |
 
 - **Numbers are always tabular** (`.monospacedDigit()` at the call site). This is a house rule — times, temps, counts.
 - Small labels/eyebrows use `Font.mono(11)` with `.tracking(1.5)` in `Hue.inkSecondary` (e.g. `TODAY IN ST. JOE`). This tracked-mono micro-label is an established in-app pattern, not the banned generic eyebrow.
-- **PostScript names must be exact** — `InterTight-Bold`, `InterTight-SemiBold`, `BPEventHeading-Regular`. A wrong name falls back to the system font **silently**, with no error; `testEveryFaceIsBundled` catches it.
+- **PostScript names must be exact** — `FontDubai-Black`, `InterTight-SemiBold`. A wrong name falls back to the system font **silently**, with no error; `testEveryFaceIsBundled` catches it.
 - **Text takes a role, never a raw point size.** `BlockPartyFont` is the ONLY file in the app allowed to name a size, because the two ways of naming one behave oppositely: `Font.system(size:)` is frozen and never grows, while `Font.custom(_:size:)` grows with no ceiling. Mixing them is what broke text scaling app-wide — at AX5 a 22pt Jost title reached ~55pt and truncated mid-word while the 13pt SF body beside it did not move at all. Every helper now scales against a shared text style, so the two faces move together. `TypographyScalingGuardTests` fails the build if a raw size appears anywhere else, and separately proves at render time that body text actually grows at AX5.
-- **The SF helpers snap to the nearest system step** (caption2 11, caption 12, footnote 13, subheadline 15, callout 16, body 17, title3 20, title2 22, title 28, largeTitle 34), because SwiftUI has no `system(size:relativeTo:)` — so `Font.sans(14)` renders at 15. Inter Tight and BP Event Heading keep their exact size and use the step only as their growth rate. Ties round up: this file serves the user who asked for larger text.
+- **The SF helpers snap to the nearest system step** (caption2 11, caption 12, footnote 13, subheadline 15, callout 16, body 17, title3 20, title2 22, title 28, largeTitle 34), because SwiftUI has no `system(size:relativeTo:)` — so `Font.sans(14)` renders at 15. Font Dubai and Inter Tight keep their exact size and use the step only as their growth rate. Ties round up: this file serves the user who asked for larger text.
 - **One helper does not scale, and says why in its own doc comment.** `Font.glyph(_:weight:)` is for ARTWORK: a symbol centred in a fixed-diameter map marker, the double-tap heart burst over a photo, a placeholder inside a circular avatar, the tab bar icons. Text reaching for `glyph` is a bug. The tab bar has no labels since 2026-09-27. Anything using them owes the reader an alternative — `accessibilityHidden` if decorative, a label if it carries meaning, `.accessibilityShowsLargeContentViewer()` on map chrome and on every tab.
 - Do not add a third family.
 

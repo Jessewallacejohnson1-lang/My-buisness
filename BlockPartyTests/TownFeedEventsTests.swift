@@ -1441,7 +1441,7 @@ final class TownFeedEventsTests: XCTestCase {
     /// failed, stays flat on the card and the page, while the picture's edge and cast reach past its frame.
     func testOnlyALoadedGameLogoIsLifted() async throws {
         func disc(_ logo: URL?, _ lift: LogoDisc.Lift?) -> LogoDisc {
-            LogoDisc(logo: logo, initial: "P", logoSide: 72, letter: .eventDisplay(40), disc: false, lift: lift)
+            LogoDisc(logo: logo, initial: "P", logoSide: 72, letter: .display(40), disc: false, lift: lift)
         }
         /// Each pixel's alpha, the view drawn on clear with room around it for a cast.
         func alpha(_ view: LogoDisc) throws -> [UInt8] {

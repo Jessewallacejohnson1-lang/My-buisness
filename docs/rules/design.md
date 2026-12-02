@@ -39,6 +39,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
   - **`heart`** #FF3040 — a liked heart and nothing else: state, not chrome. Pass it *into*
     `glyphIcon(_:filled:tint:)`, which sets `foregroundStyle` closer to the glyph; an
     outer style silently loses.
+  - **`heartBurst`** #FE002E and **`heartBurstPink`** #F62482 — the long and short lines a heart
+    sends out as it is liked (`HeartPumpGlyph`, BP app references/heart-pump), and nothing else.
   - **`brandYellowHex`** #FCE804 — the app's accent, taken from the logo's yellow field.
     **`brandDisc`** is that yellow at full strength, solid, for **the Town bar's map disc**
     (renamed from `createDisc` on 2026-09-24 when the tab bar's Create disc was removed; the
@@ -63,19 +65,20 @@ allowlist of the palettes named below). A call split across lines is still caugh
   `Font.system(size:)` is FROZEN while `Font.custom(_:size:)` scales unbounded, and mixing
   them broke Dynamic Type across every screen. Both faces now scale against a shared text
   style. The SF helpers snap to the nearest system step, so `Font.sans(14)` renders at 15;
-  Inter Tight and BP Event Heading keep their exact size. `Font.glyph(_:weight:)` is the one
+  Font Dubai and Inter Tight keep their exact size. `Font.glyph(_:weight:)` is the one
   deliberate frozen exception — **ARTWORK only** (map markers, the heart burst, avatar
   placeholders, tab bar icons), and text reaching for it is a bug. The tab bar has no
   labels (2026-09-27).
-  - **Faces.** Headers and button words are **Inter Tight** via `Font.display`/`displaySemi`
-    (static Bold and SemiBold, OFL licence alongside; Jesse, 2026-11-02); event, news and game
-    card titles are **BP Event Heading** via `Font.eventDisplay`; body/UI/data are Apple's **SF
+  - **Faces.** Every title and heading, Event, News and game card titles included, is **Font
+    Dubai** (the app's own, one weight, `scripts/font-dubai/`) via `Font.display`; button words and
+    smaller headers are **Inter Tight** SemiBold via `Font.displaySemi` (OFL licence alongside;
+    Jesse, 2026-11-02 and 2026-12-01); body/UI/data are Apple's **SF
     Pro** via `Font.sans*`/`Font.mono*`, with numbers tabular via `.monospacedDigit()` (BP Body,
     Fraunces and Jost left the app on 2026-11-18, BP app backlog 35). **Onboarding is the exception:** every word in
     `Features/Onboarding/`, the Welcome and Done included, is Apple's system font via
     `Font.apple`/`appleFont` (Jesse, 2026-11-09; BP app onboarding 34).
-  - **PostScript names must be used exactly** `[prose]` — `InterTight-Bold`,
-    `InterTight-SemiBold`, `BPEventHeading-Regular`. A wrong name falls back to the
+  - **PostScript names must be used exactly** `[prose]` — `FontDubai-Black`,
+    `InterTight-SemiBold`. A wrong name falls back to the
     system font **silently**; `testEveryFaceIsBundled` catches it.
     `registerBlockPartyFonts()` registers every bundled ttf, so each face self-registers.
 - **Brand artwork** `[prose]` — the app icon is Jesse's Icon Composer file

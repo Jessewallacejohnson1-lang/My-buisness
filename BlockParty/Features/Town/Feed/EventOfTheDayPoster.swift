@@ -210,7 +210,8 @@ struct EventOfTheDayPoster: View {
                 let flyerSaysIt = item.flyerSaysIt && !photoFailed
                 if !flyerSaysIt {
                     Text(item.title)
-                        .font(.eventDisplay(28))
+                        .font(.display(28))
+                        .lineHeight(Font.cardTitleLine)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }

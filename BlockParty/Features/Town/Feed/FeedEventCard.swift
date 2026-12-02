@@ -81,24 +81,30 @@ struct FeedEventCard: View {
             // "Can't go?" keeps its own tap and pressing it never squishes the card.
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Only the photo sinks in on a press; the line under it stays still
-                    // (Jesse, 2026-10-27).
+                    // A card with a picture keeps its size and its picture grows in its frame (the Picture press,
+                    // BP app framed-card 01); the white card and a game's sink, the line under them still (Jesse,
+                    // 2026-10-27).
                     face
                         // Two fingers lift the photo where it sits; its words and buttons step aside (BP app photo-zoom).
                         .pinchToZoom(corner: Radius.card, slot: Hue.paper, lifted: $faceLifted)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { photoSize = $0 }
                         .scaleEffect(pressScale)
-                        .opacity(faceLifted ? 1 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: motionIsReduced))
-                        .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
+                        .opacity(!sinks || faceLifted ? 1
+                                 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: motionIsReduced))
+                        .animation(sinks ? Press.animation(down: linkPressed, reduceMotion: motionIsReduced)
+                                   : FeedMotion.pictureAnimation(down: linkPressed, reduceMotion: motionIsReduced),
+                                   value: linkPressed)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(FeedCardLinkStyle())
             .accessibilityIdentifier("event-card-link")
             // The press comes from the touch itself, not the link: the photo's double
-            // tap holds the link's own press until it fails, so the photo sinks the
+            // tap holds the link's own press until it fails, so the photo grows the
             // moment a finger lands.
             .gesture(FeedTouchDownTracker(isPressed: $linkPressed))
+            // Everything else on the screen dims while a picture is down (the shell's `picturePressDim`).
+            .picturePress(linkPressed && !sinks && !faceLifted, reduceMotion: motionIsReduced)
             // The heart in the card's bottom right corner, over the link as its own button: one spot on
             // the photo, the white card and the game card, in glass on the game's colors (event-card 06; inside-cards 24;
             // game-card 33).
@@ -168,6 +174,7 @@ struct FeedEventCard: View {
         }
         .task { await runDebugAutoplay() }
         .task { await openMenuForDebug() }
+        .task { await pressForDebug() }
     }
 
     // MARK: - Host
@@ -394,6 +401,8 @@ struct FeedEventCard: View {
             ZStack(alignment: .bottom) {
                 imageContent
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                    // Grows in its frame under a finger; the words over it stay.
+                    .scaleEffect(pictureScale)
                     // What a photo rubber-banding sideways shows beside it: the ink it loads on;
                     // beside the white game card, white.
                     .background(item.game == nil ? Hue.ink : Hue.surface.onLightCanvas)
@@ -435,6 +444,8 @@ struct FeedEventCard: View {
                     .aspectRatio(CGFloat(item.image.ownAspect), contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                     .grayscale(item.cancelled ? 1 : 0)
+                    // The flyer grows over its blur under a finger.
+                    .scaleEffect(pictureScale)
             }
             .padding(.top, Self.flyerTop + markWidth - HostMarkDisc.side)
             .padding(.horizontal, Self.flyerSide)
@@ -573,15 +584,11 @@ struct FeedEventCard: View {
                     // 28, the `.title` step. 22 measured ~20% smaller than the Apple News
                     // reference relative to card width, and the token scale has nothing
                     // between the two (`nearestTextStyle` snaps 24–31 to `.title`).
-                    .font(.eventDisplay(28))
-                    // No `.tracking` here any more. It used to pull a system face in to
-                    // where Apple sets its headlines; this face carries the sheet's own
-                    // spacing, tuned so a set line matches the drawing, and tightening it
-                    // again would just double-count that.
-                    // A two-line headline at this size sits ~1.21em apart by default,
-                    // which reads airy next to the reference's ~1.1em. Negative spacing
-                    // is how this codebase has always tightened a heading.
-                    .lineSpacing(-2)
+                    .font(.display(28))
+                    // No `.tracking`: Font Dubai carries its own tight spacing.
+                    // Its own line is 1.19 em, airy next to the reference's ~1.1 em; card
+                    // titles sit 1.08 em apart (BP app font-dubai 01).
+                    .lineHeight(Font.cardTitleLine)
                     .foregroundStyle(.white)
                     // Two lines on a photo wider than 3:2: with the time under it, a third ran up into the
                     // credit on a 1.91:1 photo (BP app inside-cards 26's review). A square at accessibility
@@ -653,8 +660,17 @@ struct FeedEventCard: View {
     /// heart halfway down (26 pt then): it sits 8 pt further in.
     static let whiteHeartRoom: CGFloat = 34
 
+    /// The white card and a game's card sink whole under a finger, as before the Picture press (Jesse, 2026-12-02: "keep
+    /// our small white cards"; a game's until its logos rise, framed-card 03).
+    private var sinks: Bool { item.isPhotoless || item.game != nil }
+
     private var pressScale: CGFloat {
-        faceLifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
+        !sinks || faceLifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
+    }
+
+    /// The Picture press: the picture grows in its frame.
+    private var pictureScale: CGFloat {
+        sinks || faceLifted ? 1 : FeedMotion.pictureScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
     }
 
     private var motionIsReduced: Bool {
@@ -677,6 +693,16 @@ struct FeedEventCard: View {
         guard item.id == "e1", LaunchFlags.has(.townMenuOpen) else { return }
         try? await Task.sleep(for: .seconds(1))
         menuPresented = true
+        #endif
+    }
+
+    /// DEBUG-only: `-town-press <id>` holds that card pressed a second after launch, its picture grown and the rest of the
+    /// screen dimmed, for stills: a simulator's held touch goes to the hold menu (framed-card 06).
+    private func pressForDebug() async {
+        #if DEBUG
+        guard LaunchFlags.value(.townPress) == item.id else { return }
+        try? await Task.sleep(for: .seconds(1))
+        linkPressed = true
         #endif
     }
 
@@ -811,7 +837,7 @@ struct HostStack: View {
 /// A Town card's heart (event-card 06; inside-cards 24): one spot on every Town card, 12 pt in from
 /// the card's bottom right corner, and the poster's at the right of its Attend row. Over a picture,
 /// a 38 pt grey glass circle with the white heart; on white, the ink heart alone; red once yours.
-/// It pops out to 1.3 and back, and shakes once when the server turns a heart back. News has the white
+/// It pumps on a like (`HeartPumpGlyph`), and shakes once when the server turns a heart back. News has the white
 /// card's (inside-cards 22), written to the story's own table.
 struct TownCardHeart: View {
     private enum Target {
@@ -872,11 +898,7 @@ struct TownCardHeart: View {
                 toggle()
             }
         } label: {
-            FeedActionGlyphView(glyph: .heart, size: Self.glyph, filled: hearted)
-                .foregroundStyle(hearted ? Hue.heart : onWhite ? Hue.ink.onLightCanvas : .white)
-                .phaseAnimator([1, 1.3], trigger: hearted) { glyph, scale in
-                    glyph.scaleEffect(reduceMotion ? 1 : scale)
-                } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) }
+            HeartPumpGlyph(hearted: hearted, size: Self.glyph, tint: onWhite ? Hue.ink.onLightCanvas : .white)
                 .frame(width: Self.side, height: Self.side)
                 // Grey glass: the photo blurred through a dark tint, a line of light inside the top.
                 .background {

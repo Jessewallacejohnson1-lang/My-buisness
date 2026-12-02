@@ -33,8 +33,6 @@ struct FeedEventCardActionRow: View {
     let onComment: () -> Void
     let onShare: (() -> Void)?
 
-    @State private var heartScale: CGFloat = 1
-    @State private var heartGeneration = 0
     /// `heartFailures` at the last tap: a tap mid-shake stills it and acts at once.
     @State private var heartTappedAt = 0
 
@@ -80,14 +78,8 @@ struct FeedEventCardActionRow: View {
 
     private var heartPill: some View {
         pill(action: performHeartTap) {
-            ZStack {
-                icon("Tabler/heart")
-                    .opacity(state.isLiked ? 0 : 1)
-                // Red only when it is yours; the outline stays ink.
-                icon("Tabler/heart-filled", tint: Hue.heart)
-                    .opacity(state.isLiked ? 1 : 0)
-            }
-            .scaleEffect(reduceMotion ? 1 : heartScale)
+            // Red only when it is yours; the outline stays ink. It pumps on a like, as every heart does.
+            HeartPumpGlyph(hearted: state.isLiked, size: Metric.glyph, look: .tabler)
             if state.likeCount > 0 {
                 heartCount
             }
@@ -163,28 +155,10 @@ struct FeedEventCardActionRow: View {
 
     private func performHeartTap() {
         heartTappedAt = heartFailures
-        heartGeneration += 1
-        let generation = heartGeneration
-
-        if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.15)) {
-                _ = state.toggleLike()
-            }
-        } else {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
-                _ = state.toggleLike()
-                heartScale = 1.3
-            }
-
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(150))
-                guard generation == heartGeneration else { return }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
-                    heartScale = 1
-                }
-            }
+        // The spring moves the count and the pill's width; the heart keeps its own clock.
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
+            _ = state.toggleLike()
         }
-
         onLike?(state.isLiked)
     }
 }

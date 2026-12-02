@@ -148,6 +148,21 @@ enum EventCalendar {
         return Array(pages[...min(at + reach, pages.count - 1)])
     }
 
+    /// Each day's Events with the one whose photo its circle shows first: the week's rule (`DailyWeek.photoFirst`),
+    /// a month at a time, so a photo repeats only on a day of that month with no other (Jesse, five-tabs 15: "i dont
+    /// want reapeting photos on calender unless its our only option"). A month walks from today, then its earlier
+    /// days, so the Block Party tab's week and the calendar show the same photo on the same day.
+    static func photoFirst(_ byDay: [Date: [DailyEvent]], today: Date) -> [Date: [DailyEvent]] {
+        var months: [Date: [Date]] = [:]
+        for day in byDay.keys { months[month(of: day), default: []].append(day) }
+        var picked: [Date: [DailyEvent]] = [:]
+        for days in months.values {
+            let walk = days.filter { $0 >= today }.sorted() + days.filter { $0 < today }.sorted()
+            picked.merge(DailyWeek.photoFirst(walk, in: byDay)) { kept, _ in kept }
+        }
+        return picked
+    }
+
     /// "Friday, November 13, 3 Events"; "Today, …" for today. No count before the read is in (nil).
     static func spoken(_ date: Date, events: Int?, today: Bool) -> String {
         let name = (today ? "Today, " : "") + Town.format(date, "EEEEMMMMd")
@@ -174,6 +189,10 @@ struct EventCalendarPage: View {
             }
             .padding(.leading, PageMetric.backLead)
             .frame(height: PageMetric.bar)
+            // The bar keeps its own touches: the fade behind it is only a picture now (five-tabs 14), and a tap here
+            // fell through to a row scrolled under the bar's grey. Behind the arrow, so VoiceOver's arrow stays its own
+            // size (a shape on the bar itself stretched it across the bar).
+            .background { Color.clear.contentShape(Rectangle()) }
             // The fade's own top slice, drawn from the screen's top as the page's is, so the two meet unseen.
             .background { SportsFade.calendar.ignoresSafeArea(edges: .top) }
         }
@@ -233,7 +252,9 @@ struct EventCalendarView: View {
                     // for their photos: a year of them at once kept the month on screen waiting behind the rest.
                     if EventCalendar.drawn(page, shown: month, furthest: furthest, reach: reach.months, in: months) {
                         let near = EventCalendar.near(page, month, in: months, reach: reach.months)
-                        grid(page, byDay: near ? byDay : [:], today: today, day: day, loaded: events != nil)
+                        // Each circle's photo without repeats (five-tabs 15); the day card keeps the read's order.
+                        grid(page, byDay: near ? model.calendarPhotos ?? byDay : [:], today: today, day: day,
+                             loaded: events != nil)
                             .padding(.horizontal, CalendarMetric.gridInset)
                     } else {
                         Color.clear.frame(height: EventCalendar.gridHeight(page))
@@ -396,7 +417,7 @@ struct EventCalendarView: View {
             HStack(spacing: 0) {
                 step("chevron.left", label: "Day before with Events",
                      to: EventCalendar.step(day, by: -1, planned: planned.filter { $0 >= today }), from: day)
-                let weekday = Text(day == today ? "Today" : Town.format(day, "EEEE")).font(.display(17))
+                let weekday = Text(day == today ? "Today" : Town.format(day, "EEEE")).font(.displaySemi(17))
                     .foregroundStyle(Hue.ink)
                 let date = Text(" " + Town.format(day, day == today ? "MMM d" : "MMMM d")).font(.displaySemi(17))
                     .foregroundStyle(Hue.inkSecondary)
@@ -566,12 +587,8 @@ struct CalendarRow: View {
                 actions.toggleHeart(event.item)
             }
         } label: {
-            FeedActionGlyphView(glyph: .heart, size: CalendarMetric.heart, filled: hearted)
-                .foregroundStyle(hearted ? Hue.heart : Hue.ink)
-                // The Town card's pop, out to 1.3 and back.
-                .phaseAnimator([1, 1.3], trigger: hearted) { glyph, scale in
-                    glyph.scaleEffect(reduceMotion ? 1 : scale)
-                } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) }
+            // The Town card's pump.
+            HeartPumpGlyph(hearted: hearted, size: CalendarMetric.heart)
                 .frame(width: CalendarMetric.heartCircle, height: CalendarMetric.heartCircle)
                 .background(Circle().fill(heartFill))
                 .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)

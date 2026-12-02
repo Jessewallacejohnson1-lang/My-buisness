@@ -189,6 +189,23 @@ test("another person's taps move my Feed only through the Town's rates", async (
   assert.ok(after < before, `${after} after the Town's rates, ${before} before`);
 });
 
+// feed-learns 12: a screenshot run, a proof account or an account made on a simulator signs up marked `test`.
+test("a test install's taps never reach the Town's rates", async () => {
+  await reset();
+  const SIM = '00000000-0000-0000-0000-00000000006e';
+  await people(db, SIM);
+  await db.query(`update auth.users set raw_user_meta_data = '{"test": true}' where id = $1`, [SIM]);
+  await did('open', await past(8, ['poetry']), { who: SIM, at: `(now() - interval '2 days')` });
+  const town = async () => {
+    await db.exec('reset role; refresh materialized view private.town_key_rates');
+    return (await db.query(`select kind, key, cards from private.town_key_rates order by kind, key`)).rows;
+  };
+  assert.deepEqual(await town(), [{ kind: '', key: '', cards: 0 }], 'eight opens, none of them the Town\'s');
+  // The same opens from an account with no mark are the Town's.
+  await db.query(`update auth.users set raw_user_meta_data = '{}' where id = $1`, [SIM]);
+  assert.deepEqual((await town()).find((r) => r.key === 'poetry'), { kind: 'tag', key: 'poetry', cards: 8 });
+});
+
 test('the reason names the best key: a tag, a host, a place', async () => {
   await reset();
   await did('open', await past(4, ['poetry']));
@@ -257,4 +274,16 @@ test('News from a place you often open takes your interests\' rank and says so',
   const rows = (await feed({ news: true })).filter((r) => r.kind === 'news');
   assert.deepEqual(rows.map((r) => [r.title, r.reason, r.reason_name]).slice(0, 1),
                    [['New scoop', 'learned', 'Milk & Honey']], 'newer, but a place you never opened waits');
+});
+
+// feed-learns 19: the rebuild reads everyone's 60 days of taps, so it runs hourly, not every 10 minutes.
+test("the Town's rates rebuild hourly, and the hourly job still refreshes them", async () => {
+  await reset();
+  const { rows: [job] } = await db.query(`select sched, cmd from fake.schedules where name = 'town-key-rates'`);
+  assert.equal(job.sched, '5 * * * *', 'five past every hour');
+  await did('open', await past(3, ['poetry']), { who: OTHER, at: `(now() - interval '2 days')` });
+  const poetry = async () => (await db.query(`select cards from private.town_key_rates where key = 'poetry'`)).rows[0]?.cards;
+  assert.equal(await poetry(), undefined, 'not in the rates before the job runs');
+  await db.exec(`reset role; ${job.cmd}`);
+  assert.equal(await poetry(), 3, "the job's own command puts the new opens in");
 });

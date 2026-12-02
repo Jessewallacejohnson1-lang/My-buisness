@@ -174,10 +174,8 @@ struct EventPage: View {
         // lines, title → category 30, category → when 34, when → pill top 21.6,
         // pill → About 37.3, About → body 34, body lines 22.
         static let titleTop: CGFloat = 26
-        static let titleLineSpacing: CGFloat = 9
-        /// A page name in Inter Tight (group, business): its line is 7 pt taller than the
-        /// event face's at 28, so 9 less 7 keeps a two-line name's gap where the event title's is.
-        static let nameLineSpacing: CGFloat = 2
+        /// A page name (group, business) in Font Dubai 28 on the 36 pt lines above: its own line is 33.3.
+        static let nameLineSpacing: CGFloat = 2.5
         static let categoryTop: CGFloat = 8
         static let pillTop: CGFloat = 17.3
         static let aboutTop: CGFloat = 33
@@ -737,8 +735,8 @@ struct EventPage: View {
                 .frame(height: EventLook.creditLine)
             }
             Text(item.title)
-                .font(.eventDisplay(sun ? EventLook.sunTitle : EventLook.title))
-                .lineSpacing(sun ? EventLook.sunTitleSpacing : EventLook.titleSpacing)
+                .font(.display(sun ? EventLook.sunTitle : EventLook.title))
+                .lineHeight(Font.titleLine(sun ? EventLook.sunTitleLine / EventLook.sunTitle : EventLook.titleLine / EventLook.title))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -931,16 +929,12 @@ struct EventPage: View {
                 }
 
                 // The heart where the bookmark was: a heart is a save now (BP app inside-cards 16), and lands
-                // the Event in You's Liked. The Town card's heart, red and filled once yours, popping to 1.3.
+                // the Event in You's Liked. The Town card's heart, red and filled once yours, pumping on a like.
                 // A game's page keeps it here for good (inside-cards 21), red too.
                 let heart = actions.heart(item)
                 let failures = actions.heartFailureCount(item.id)
                 Self.circleButton(
-                    glyph: FeedActionGlyphView(glyph: .heart, size: Metric.heart, filled: heart.isHearted)
-                        .foregroundStyle(heart.isHearted ? Hue.heart : game != nil ? .white : Hue.ink)
-                        .phaseAnimator([1, 1.3], trigger: heart.isHearted) { glyph, scale in
-                            glyph.scaleEffect(reduceMotion ? 1 : scale)
-                        } animation: { _ in .spring(response: 0.3, dampingFraction: 0.5) },
+                    glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: game != nil ? .white : Hue.ink),
                     label: "Like", onColor: game != nil, action: toggleHeart)
                     .turnBackShake(failures: failures, shakes: !reduceMotion && heartTappedAt != failures)
                     .accessibilityValue(heart.isHearted ? "Liked" : "Not liked")
@@ -965,8 +959,7 @@ struct EventPage: View {
         .padding(.top, Metric.buttonTop - (Metric.tapBox - Metric.button) / 2)
     }
 
-    /// A heart gets the light tap (taste.md, from `RealLifeActions`); the fill springs in, as on the
-    /// Town card.
+    /// A heart gets the light tap (taste.md, from `RealLifeActions`) and pumps, as on the Town card.
     private func toggleHeart() {
         heartTappedAt = actions.heartFailureCount(item.id)
         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
