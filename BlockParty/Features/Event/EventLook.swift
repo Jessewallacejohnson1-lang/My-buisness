@@ -52,16 +52,15 @@ enum EventLook {
     static let side: CGFloat = 16
     static let title: CGFloat = 34
     static let titleLine: CGFloat = 41
-    /// What `lineSpacing` adds to BP Event Heading's own line to make 41 at 34 pt (measured on the simulator: 41.3).
-    static let titleSpacing: CGFloat = 8
     static let linesTop: CGFloat = 10
     static let line: CGFloat = 17
     static let lineHeight: CGFloat = 24.5
     /// A one-line SF Pro 17 `Text`'s frame (20.33 pt on the simulator, measured: tighter than the body style's
     /// 22 pt line), which the 24.5 pt lines space from.
     static let lineNatural: CGFloat = 20.33
-    /// The title's caps start this far under the picture's foot: the mock's half-leading (41 less 34, halved).
-    static let titleTop: CGFloat = 3.5
+    /// The title's line starts this far under the picture's foot, so its caps sit where BP Event Heading's did
+    /// (measured on the simulator, 2026-12-02: Font Dubai at 34 on a 41 pt line).
+    static let titleTop: CGFloat = -4.5
     /// A photo's credit chip, level with the heart: its bottom 22 pt above the foot, so its top sits about 40 up.
     static let creditAboveFoot: CGFloat = 22
     /// A flyer's credit sits under it at the right, 12 pt, in a 29 pt line.
@@ -124,13 +123,13 @@ enum EventLook {
     static let scheduleDayRowPad: CGFloat = 10
     /// The day's list never shorter than this, so tapping a lighter day doesn't pull the page up (mock B).
     static let scheduleDayFloor: CGFloat = 128
-    /// About: 18 under the row, Inter Tight Bold 20, 8 to its words at 17 on 22.
+    /// About: 18 under the row, Font Dubai 20, 8 to its words at 17 on 22.
     static let aboutTop: CGFloat = 18
     static let aboutHeading: CGFloat = 20
     static let aboutGap: CGFloat = 8
     static let aboutWords: CGFloat = 17
     /// The Attend bar (inside-cards 18), off the approved mock's CSS: faces 14 pt in (words alone 24, today's), 8 pt
-    /// from the words; the words Inter Tight Bold 15 over SF Pro 13; a 46 pt see-through send with a 20 pt glyph,
+    /// from the words; the words Inter Tight SemiBold 15 over SF Pro 13; a 46 pt see-through send with a 20 pt glyph,
     /// 6 pt from Attend, folding 60 pt right into Invite as it shrinks to 40% and fades.
     static let barFacesInset: CGFloat = 14
     static let barFacesGap: CGFloat = 8
@@ -150,7 +149,7 @@ enum EventLook {
     /// 450 pt down (450.0 and 449.7 on its two screens) and goes up with the page. The words stand on the foot of a
     /// 436 pt block, the foot of Spotify's Save row, and never start higher than its highest, 119: the host's picture
     /// 94 pt; the date tile 48 pt with 5 pt corners, black at 72%, 24 pt in from the picture's right and 3 pt below its
-    /// foot, "Dec" SF Pro Bold 11 over "4" in 17; the title BP Event Heading 20 on 24, its ink 16 under the tile; the date
+    /// foot, "Dec" SF Pro Bold 11 over "4" in 17; the title in the app's Font Dubai 20 on 24, its ink 16 under the tile; the date
     /// SF Pro Semibold 14 and the place Regular with its name Bold, 18 apart, the grey white at 70%; Map and the link as
     /// 34 pt pills, the heart's 24 pt glyph 25 after them, as Spotify's icons. The small map 24 under the row on Spotify's
     /// 8 pt card corners, the host's card 24 under that.
@@ -166,9 +165,8 @@ enum EventLook {
     static let tileMonth: CGFloat = 11
     static let tileDay: CGFloat = 17
     static let sunTitle: CGFloat = 20
-    /// What `lineSpacing` adds to BP Event Heading's own line at 20 pt to make 24 (measured).
-    static let sunTitleSpacing: CGFloat = 4
-    /// Spotify's 16.3 from the tile's foot to the title's ink; BP Event Heading's ink starts 0.3 above its frame.
+    static let sunTitleLine: CGFloat = 24
+    /// Spotify's 16.3 from the tile's foot to the title's ink, in Font Dubai on its 24 pt line (to measure).
     static let sunTitleTop: CGFloat = 16.5
     static let sunLine: CGFloat = 14
     /// Between two 14 pt lines' frames, so they sit 18 apart (measured).
@@ -1004,7 +1002,7 @@ struct EventBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let top = words.top {
                         Text(top)
-                            .font(.display(EventLook.barWords))
+                            .font(.displaySemi(EventLook.barWords))
                             .foregroundStyle(ink)
                             .monospacedDigit()
                             .contentTransition(.numericText())

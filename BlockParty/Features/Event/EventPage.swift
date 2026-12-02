@@ -176,10 +176,8 @@ struct EventPage: View {
         // lines, title → category 30, category → when 34, when → pill top 21.6,
         // pill → About 37.3, About → body 34, body lines 22.
         static let titleTop: CGFloat = 26
-        static let titleLineSpacing: CGFloat = 9
-        /// A page name in Inter Tight (group, business): its line is 7 pt taller than the
-        /// event face's at 28, so 9 less 7 keeps a two-line name's gap where the event title's is.
-        static let nameLineSpacing: CGFloat = 2
+        /// A page name (group, business) in Font Dubai 28 on the 36 pt lines above: its own line is 33.3.
+        static let nameLineSpacing: CGFloat = 2.5
         static let categoryTop: CGFloat = 8
         static let pillTop: CGFloat = 17.3
         static let aboutTop: CGFloat = 33
@@ -846,8 +844,8 @@ struct EventPage: View {
             .frame(height: EventLook.creditLine)
         }
         Text(item.title)
-            .font(.eventDisplay(EventLook.title))
-            .lineSpacing(EventLook.titleSpacing)
+            .font(.display(EventLook.title))
+            .lineHeight(Font.titleLine(EventLook.titleLine / EventLook.title))
             .multilineTextAlignment(.center)
             .foregroundStyle(ink)
             .fixedSize(horizontal: false, vertical: true)
@@ -931,8 +929,8 @@ struct EventPage: View {
             }
             .accessibilityHidden(true)
             Text(item.title)
-                .font(.eventDisplay(EventLook.sunTitle))
-                .lineSpacing(EventLook.sunTitleSpacing)
+                .font(.display(EventLook.sunTitle))
+                .lineHeight(Font.titleLine(EventLook.sunTitleLine / EventLook.sunTitle))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
