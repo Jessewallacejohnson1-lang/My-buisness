@@ -385,7 +385,7 @@ struct ChatPage: View {
     private var line: String? {
         if let card = goingCard {
             let count = actions.going(card).count
-            return count > 0 ? "\(count) going" : nil
+            return count > 0 ? GoingMetric.count(count) : nil
         }
         if clubID != nil { return townGroup.flatMap { GroupPage.membersText(actions.member($0).count) } }
         return isGroup ? "\(others.count + 1) people" : nil
@@ -1556,9 +1556,7 @@ private struct ChatEventCard: View {
         .modifier(CardShadow())
     }
 
-    private var line: String {
-        [card.whenLine?.text, card.whereLine].compactMap { $0 }.joined(separator: " · ")
-    }
+    private var line: String { card.whenAndWhere }
 }
 
 /// I'm in, Maybe, Can't, under an Event sent to you.

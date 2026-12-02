@@ -154,14 +154,15 @@ enum YouCalendar {
     /// An Event tapped Going on a card, before a read brings it back with its end.
     static func event(from item: FeedCardItem) -> DailyEvent? {
         guard let day = item.eventDate else { return nil }
-        return timed(item, day: day, time: item.startTime, endAt: item.endAt)
+        return timed(item, day: day, time: item.startTime, endAt: item.endAt, allDay: item.allDay)
     }
 
     /// When it starts and ends (`EventWhen`, as the Town card has it). A time it can't
     /// read ("after dark") or an all-day Event runs the whole day, untimed.
     private static func timed(_ item: FeedCardItem, day: String, time: String?,
-                              endAt: Date?) -> DailyEvent? {
-        guard let when = EventWhen(date: day, time: time, endAt: endAt, game: item.game != nil) else { return nil }
+                              endAt: Date?, allDay: Bool = false) -> DailyEvent? {
+        guard let when = EventWhen(date: day, time: time, endAt: endAt, allDay: allDay, game: item.game != nil)
+        else { return nil }
         var event = DailyEvent(item: item, starts: when.start, ends: when.end)
         event.timed = when.timed
         event.when = when
@@ -187,7 +188,7 @@ enum YouCalendar {
     static func liked(read: [DailyEvent], tapped: [FeedCardItem], isLiked: (FeedCardItem) -> Bool,
                       now: Date) -> [DailyEvent] {
         merged(read, tapped)
-            .filter { isLiked($0.item) && !$0.item.cancelled && $0.ends > now }
+            .filter { isLiked($0.item) && !$0.isOver(now) }
             .sorted { order($0) < order($1) }
     }
 

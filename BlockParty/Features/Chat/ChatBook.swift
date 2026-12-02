@@ -499,7 +499,7 @@ final class ChatThread {
     /// The Event a reply can answer: the last message, from someone else (the mock's I'm in, Maybe, Can't).
     var answerable: FeedCardItem? {
         guard let last = messages.last, last.senderID != me, case .event(let card?) = last.content,
-              !card.cancelled, (card.when?.end ?? .distantFuture) > .now else { return nil }
+              !card.isOver(at: .now) else { return nil }
         return card
     }
 

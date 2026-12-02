@@ -589,11 +589,8 @@ struct GroupPage: View {
 
     /// "Tue, Oct 20 · 6 PM", with its place when it isn't the group's usual one.
     static func meetingLine(_ meeting: TownGroup.Meeting) -> String {
-        var parts: [String] = []
-        if let day = Town.midnight(meeting.day) { parts.append(Town.format(day, "EEEMMMd")) }
-        if let minutes = EventWhen.minutes(meeting.time) { parts.append(Town.clock(minutes: minutes)) }
-        if let place = nonempty(meeting.place) { parts.append(place) }
-        return parts.joined(separator: " · ")
+        [EventWhen.dated(date: meeting.day, time: meeting.time), nonempty(meeting.place)]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// The date tile's words: "OCT" and "20".
