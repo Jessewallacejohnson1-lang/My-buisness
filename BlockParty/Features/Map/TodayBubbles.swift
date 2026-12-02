@@ -45,15 +45,15 @@ enum TodayBubbleRules {
         case untimed
     }
 
-    /// From its start to its end (`EventWhen`: `end_at`, else two hours), as the Town card.
-    /// Called off, or a game whose final is in, it's over.
+    /// The card's one rule (BP app codebase-health-3 09): over when called off, its final in or past its end; live
+    /// while it's on, a long Event's live part too, as its card says Now (Jesse, 2026-12-01).
     static func phase(_ event: FeedCardItem, now: Date) -> Phase {
-        if event.cancelled || event.game?.final != nil { return .ended }
+        if event.isOver(at: now) { return .ended }
+        if event.isNow(at: now) { return .live }
         guard let when = event.when, when.timed else { return .untimed }
         if now < when.start { return .upcoming(secondsLeft: Int(when.start.timeIntervalSince(now).rounded(.up))) }
         // On, but a place being open rather than a real happening (town-feed 41): no live ring.
-        if when.isOn(now) { return event.liveKind ? .live : .untimed }
-        return .ended
+        return .untimed
     }
 
     /// Its start, for ordering; untimed ones last.

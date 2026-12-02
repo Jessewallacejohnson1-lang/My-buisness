@@ -1291,14 +1291,22 @@ struct LogoDisc: View {
     }
 
     var body: some View {
-        let loaded = logo.flatMap(logos.image(for:))
+        // The Town's own logo is in the app (a follow of the Town's page, added-pill review): nothing to read.
+        let town = logo == Town.logoURL
+        let loaded = town ? nil : logo.flatMap(logos.image(for:))
         let fit = fits ? loaded.flatMap { image in logo.map { LogoFit.of(image, url: $0) } } : nil
         let image = fit?.image ?? loaded
         ZStack {
             if disc {
                 Circle().fill(.white)
             }
-            if let image, let fit, disc {
+            if town {
+                // Whole, as the Following list draws it.
+                Image(Town.logo)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+            } else if let image, let fit, disc {
                 let width = logoSide / 2 / max(fit.reach, 0.5)
                 Image(uiImage: image)
                     .resizable()
@@ -1340,9 +1348,9 @@ struct LogoDisc: View {
         // Nothing crosses the disc's edge, whatever the measure missed; a lifted logo's cast reaches a side past its frame.
         .clipShape(disc ? AnyShape(Circle()) : lift == nil ? AnyShape(Rectangle()) : AnyShape(Rectangle().inset(by: -logoSide)))
         .animation(Motion.smooth, value: image != nil)
-        .task(id: logo) { if let logo { logos.prefetch([logo]) } }
+        .task(id: logo) { if let logo, !town { logos.prefetch([logo]) } }
         #if DEBUG
-        .onAppear { if let logo { ReadAheadLog.cameOn("logo", ready: logos.images[logo] != nil, logo) } }
+        .onAppear { if let logo, !town { ReadAheadLog.cameOn("logo", ready: logos.images[logo] != nil, logo) } }
         #endif
     }
 }

@@ -249,8 +249,8 @@ struct MapEventCard: View {
     private var words: some View {
         let going = actions.going(item).count
         let friends = RSVPWords.friendsLine(item.friendsGoing.map(\.name), bar: false)
-        let spoken = [item.title, live ? "Now" : nil, place, Self.timeLine(item, now: TodayBubbleClock.now()),
-                     friends ?? (going > 0 ? "\(going) going" : nil)].compactMap { $0 }
+        let spoken = [item.title, live ? FeedWhenLine.now.spoken : nil, place, Self.timeLine(item, now: TodayBubbleClock.now()),
+                     friends ?? (going > 0 ? GoingMetric.count(going) : nil)].compactMap { $0 }
         return VStack(alignment: .leading, spacing: 0) {
             if let place {
                 Text(place).lineLimit(1)

@@ -1316,7 +1316,7 @@ struct EventPage: View {
     /// What the day row adds to the phone's calendar: the hours the app keeps (`EventWhen`, two
     /// hours when it gives no end). nil once it's called off or over, when the row adds nothing.
     static func calendarEntry(_ item: FeedCardItem, now: Date = .now) -> CalendarEntry? {
-        guard !item.cancelled, item.game?.final == nil, let when = item.when, now < when.end else { return nil }
+        guard !item.isOver(at: now), let when = item.when else { return nil }
         return CalendarEntry(title: item.title, starts: when.start, ends: when.end, allDay: !when.timed,
                              place: placeText(item))
     }

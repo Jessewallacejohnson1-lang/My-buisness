@@ -124,7 +124,7 @@ final class Opener {
         hostDoor = HostOpener(
             opens: { [unowned self] in opens(.host($0, picture: .zero)) },
             open: { [unowned self] in open(.host($0, picture: $1)) },
-            group: { id in search.groups.lazy.compactMap(\.townGroup).first { $0.id == id } },
+            group: { key in search.groups.lazy.compactMap(\.townGroup).first { $0.id == key || $0.name == key } },
             push: { [unowned self] in push($0) })
         newsDoor = NewsOpener { [unowned self] in open(.news($0)) }
         mapDoor = EventMapOpener(open: { [unowned self] in open(.map($0)) }, show: { [unowned self] ask in
@@ -208,9 +208,16 @@ final class Opener {
         case .town: open(.tab(.town))
         // A count's list opens on the pill itself, and each row comes back here as its Event (hello-drop 10).
         case .events: break
-        // An Event from something you follow (hello-drop 07): its page while the feed has it, else Town.
-        case .eventID(let id):
-            if let card = feed.cards.first(where: { $0.id == id }) { open(.event(card)) } else { open(.tab(.town)) }
+        // A followed team's final: its game's page while the Town feed has it, with no read; gone, its school's page,
+        // as the bell's final row opens it; with none, Town (added-pill 03). Another's Event can't be read by its id.
+        case .eventID(let id, let page):
+            if let card = feed.cards.first(where: { $0.id == id }) {
+                open(.event(card))
+            } else if let page {
+                open(.team(page))
+            } else {
+                open(.tab(.town))
+            }
         case .news(let post): open(.news(post))
         }
     }
