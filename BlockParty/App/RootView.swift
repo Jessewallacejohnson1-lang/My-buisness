@@ -721,6 +721,7 @@ struct MainTabsView: View {
     /// not a preview of it.
     private func cycleTabs(from index: Int, after wait: Double = 1.4) {
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            if index == 1, FrameGapLog.enabled { print("FrameGapLog: cycle starts, \(FrameGapLog.memoryMB) MB") }
             let all = Tab.allCases
             switchTab(to: all[index % all.count])
             cycleTabs(from: index + 1)
@@ -799,6 +800,7 @@ struct MainTabsView: View {
     private func buildTabsEarly() async {
         guard launch.finished else { return }
         #if DEBUG
+        if FrameGapLog.enabled { print("FrameGapLog: launch over +\(FrameGapLog.sinceStartMs)ms, \(FrameGapLog.memoryMB) MB") }
         if LaunchFlags.has(.tabsAtTap) { return }
         #endif
         while !Task.isCancelled, !tabs.allBuilt {

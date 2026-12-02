@@ -438,6 +438,28 @@ final class FrameGapLog {
         LaunchFlags.has(.frameGapLog)
     }
 
+    /// The app's memory as iOS counts it against its limit (Xcode's memory gauge), in MB (BP app tab-lag 05).
+    static var memoryMB: Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let read = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return read == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+    }
+
+    /// Milliseconds since the process started, from the kernel's own start time.
+    static var sinceStartMs: Int {
+        var proc = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&name, 4, &proc, &size, nil, 0) == 0 else { return -1 }
+        let start = proc.kp_proc.p_starttime
+        return Int((Date().timeIntervalSince1970 - (Double(start.tv_sec) + Double(start.tv_usec) / 1e6)) * 1000)
+    }
+
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var frames = 0
