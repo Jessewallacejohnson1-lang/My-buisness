@@ -47,6 +47,8 @@ struct GroupPage: View {
     /// whether you may add, its rule and the Events its Admin may take off (`get_group_calendar`).
     @State private var events: [FeedCardItem] = []
     @State private var calendar = GroupCalendar.Read()
+    /// `get_group_calendar` has answered, so When you meet opens on its rule, not blank (BP app backlog 20).
+    @State private var calendarRead = false
     @State private var newEvent = false
     @State private var settingMeets = false
     /// An Event opens on the stack this page is on: the shell's (architecture.md, The shell), or Start a group's sheet's.
@@ -174,7 +176,7 @@ struct GroupPage: View {
         .task {
             switch LaunchFlags.value(.groupAdmin) {
             case "event": newEvent = true
-            case "meets": settingMeets = true
+            case "meets": setMeets()
             default: break
             }
         }
@@ -194,12 +196,27 @@ struct GroupPage: View {
             calendar.adds = group.isAdmin
             calendar.rule = group.isAdmin ? sample.rule : nil
             calendar.takesOff = group.isAdmin ? Set(sample.events.map(\.id)) : []
+            calendarRead = true
             return
         }
         #endif
         let read = await groups.calendar(group.id)
         if let found = read.events { events = found }
-        if let read = read.calendar { calendar = read }
+        if let read = read.calendar {
+            calendar = read
+            calendarRead = true
+        }
+    }
+
+    /// When you meet opens on the rule the Calendar read: a tap before the read answers reads it first, as Save
+    /// there would otherwise send a blank rule and take the Place and days off (BP app backlog 20). A failed read
+    /// keeps it shut.
+    private func setMeets() {
+        guard !calendarRead else { settingMeets = true; return }
+        Task {
+            await loadCalendar()
+            if calendarRead { settingMeets = true } else { Haptics.error() }
+        }
     }
 
     /// The Admin's take-off (SPEC decision 8): it leaves the Calendar at once; a refused or lost write puts it back.
@@ -391,7 +408,7 @@ struct GroupPage: View {
             if !locked, !plans.isEmpty || calendar.adds || group.isAdmin {
                 GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
                                   meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,
-                                  add: { newEvent = true }, setMeets: { settingMeets = true },
+                                  add: { newEvent = true }, setMeets: setMeets,
                                   open: { opener?.push($0) }, takeOff: takeOff)
             }
 
