@@ -368,9 +368,10 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(cards.map(\.isPhotoless), [true, true, false, false], "logo, ink, photo, game")
     }
 
-    /// Who's going sits over a card's picture, the Framed card's too (framed-card 01: its words sit in a photo card's
-    /// spots), and in the line under a game's or a called-off one's (inside-cards 24).
-    func testWhosGoingSitsOverAPictureNotAGame() throws {
+    /// Who's going sits over a photo card's photo, and in the line under a card with no photo, a game's
+    /// or a called-off one's (inside-cards 24; Jesse, 2026-11-07: "1 going sits inside cards unless if
+    /// there no photo").
+    func testWhosGoingSitsOverAPhotoOnly() throws {
         let row = { (id: String, extra: String) in """
         {"id":"\(id)","recurrence":null,"leaves_at":"2026-10-31T17:00:00+00:00",
          "card":{"id":"\(id)","title":"Fall Craft Day","event_date":"2026-10-31","start_time":"10 AM",
@@ -386,7 +387,7 @@ final class TownFeedEventsTests: XCTestCase {
         ].joined(separator: ",") + "]"
         let cards = try CommunityAPI.townFeedRows(from: Data(json.utf8)).map { TownFeed.card($0) }
         XCTAssertEqual(cards.map(\.cancelled), [false, false, false, true], "the called-off row reads as called off")
-        XCTAssertEqual(cards.map(\.goingOverPhoto), [true, true, false, false], "framed, photo, game, called off")
+        XCTAssertEqual(cards.map(\.goingOverPhoto), [false, true, false, false], "white, photo, game, called off")
     }
 
     /// Town cards whose card says where each is (inside-cards 19, review): a spot, at no one place, or neither.
@@ -441,7 +442,7 @@ final class TownFeedEventsTests: XCTestCase {
         let logo = PlacePicture(url: URL(string: "https://x/cow.webp")!, kind: .logo)
         let photo = PlacePicture(url: URL(string: "https://x/cow.jpg")!, kind: .photo)
 
-        XCTAssertEqual(news("Orchard", logo).logo?.url, logo.url)
+        XCTAssertEqual(news("Orchard", logo).logo, logo.url)
         XCTAssertEqual(news("Orchard", logo).cardFacts, "Open 10 to 6 through Sunday.", "its logo says whose it is")
         XCTAssertNil(news("Orchard", photo).logo, "a place's photo is never its logo")
         XCTAssertEqual(news("Orchard", photo).cardFacts, "Orchard · Open 10 to 6 through Sunday.")
