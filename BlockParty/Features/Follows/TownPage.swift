@@ -546,7 +546,7 @@ struct TownEventRow: View {
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.ink)
                     .lineLimit(2)
-                Text([TownPageModel.when(date: event.date, time: event.time), event.location]
+                Text([EventWhen.dated(date: event.date, time: event.time), event.location]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.sans(13))
                     .foregroundStyle(Hue.inkSecondary)
