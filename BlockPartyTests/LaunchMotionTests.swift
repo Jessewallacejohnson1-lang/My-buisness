@@ -15,9 +15,8 @@ final class LaunchMotionTests: XCTestCase {
         .deletingLastPathComponent()      // BlockPartyTests
         .deletingLastPathComponent()      // repo root
 
-    /// 275 pt wide, its middle 260 pt down an iPhone 16 Pro, as the feather's on Jesse's screenshot.
+    /// Its middle 260 pt down an iPhone 16 Pro, as the feather's on Jesse's screenshot.
     func testTheNameSitsWhereRobinhoodsFeatherDoes() {
-        XCTAssertEqual(LaunchMotion.nameWidth, 275)
         let middle = LaunchMotion.nameCentre(in: CGSize(width: 402, height: 874))
         XCTAssertEqual(middle.x, 201, accuracy: 0.01)
         XCTAssertEqual(middle.y, 260, accuracy: 0.1)
@@ -26,7 +25,8 @@ final class LaunchMotionTests: XCTestCase {
     }
 
     /// The iPhone's launch picture and the app's first frame are one still: the launch screen draws
-    /// `LaunchName` at the same share of the way down, and the picture holds the 275 pt word.
+    /// `LaunchName` at the same share of the way down, at the picture's own size (the 275 pt word,
+    /// drawn by BP app references/robinhood-opening/make_still.py).
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
         XCTAssertTrue(board.contains(#"image="LaunchName""#))
@@ -36,7 +36,6 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(multiplier / 2, Double(LaunchMotion.nameDown), accuracy: 0.0001)
         let picture = try XCTUnwrap(UIImage(named: "LaunchName"))
         XCTAssertEqual(picture.size, CGSize(width: 305, height: 90))
-        XCTAssertGreaterThan(picture.size.width, LaunchMotion.nameWidth)
     }
 
     /// Nothing moves: the yellow is whole through the hold, then fades in 0.30 s and is done.

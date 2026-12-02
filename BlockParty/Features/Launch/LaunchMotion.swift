@@ -11,8 +11,6 @@
 import SwiftUI
 
 nonisolated enum LaunchMotion {
-    /// The wordmark's width (Jesse, 2026-12-01: "try 275", off the mock).
-    static let nameWidth: CGFloat = 275
     /// The wordmark's middle, as a share of the way down the screen: Robinhood's feather's,
     /// measured on Jesse's screenshot (260 of 874 pt on an iPhone 16 Pro). The launch screen holds
     /// it as its 0.595 multiplier on the screen's middle: change one, change both.
