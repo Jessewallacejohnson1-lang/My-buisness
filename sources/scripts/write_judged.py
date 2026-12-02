@@ -1612,7 +1612,8 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
     schedules, catalogs, called_off = [], [], set()
-    read_uids = {str(it.get("source_uid")) for it in items if isinstance(it, dict) and it.get("source_uid")}
+    read_uids = {str(j.get("source_uid")) for it in items if isinstance(it, dict)
+                 for j in (it, *it.get("joined", ())) if j.get("source_uid")}
     # A host's Facebook event this read gives one start (the same event read twice is still one): known by its number.
     # One page with a matinee and an evening show, or several dates, keeps an id per start.
     starts = {}
@@ -1625,6 +1626,12 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
         for m in [g["old"]] + g["mentions"]:
             if m.get("source_uid"):
                 by_uid[(m["source_name"], m["source_uid"])] = g
+    # One event a reader read under two ids (read_events.one_each): the copy already listed stands, so its card stays
+    # and no second one is made (BP app data-audit 05, Conference Kick).
+    items = [next((j for j in it["joined"] if (j.get("source_name"), j.get("source_uid")) in by_uid), it)
+             if isinstance(it, dict) and it.get("joined") and (it.get("source_name"), it.get("source_uid")) not in by_uid
+             else it for it in items]
+    items = [{k: v for k, v in it.items() if k != "joined"} if isinstance(it, dict) and "joined" in it else it for it in items]
     for i, it in enumerate(items):
         if isinstance(it, dict) and it.get("kind") == "schedule":
             schedules.append(it)
@@ -2800,6 +2807,15 @@ def t_cancelled():
                 town="Cold Spring", area="game", source_name="Sartell High School", source_uid=game["source_uid"],
                 interest="watch_sports", size="everyday")
     assert not run([read, line], [gone, theirs])["cancelled"], "an id read this morning under another school stays"
+    # One meet under two ids, joined by the reader (data-audit 05: Cathedral's "Conference Kick" and Bound's "Granite
+    # Ridge", Dec 17): the listed copy stands, and no second card is made.
+    kick = item(title="Conference Kick", start="2026-10-20T18:30:00-05:00", end=None, place="ROCORI High School",
+                town="Cold Spring", area="game", source_name="ROCORI High School", source_uid="mshsl:k1",
+                interest="watch_sports", size="everyday")
+    ridge = dict(kick, title="Granite Ridge Dance", source_uid="mshsl:k2", joined=[kick])
+    on = listed(**dict(game, title="Conference Kick", start_time="6:30 PM", source_uid="mshsl:k1"))
+    r = run([ridge, line], [on])
+    assert not r["cancelled"] and [(g["id"], g["row"]["title"]) for g in r["events"]] == [(on["id"], "Conference Kick")], r
     back = listed(**dict(game, cancelled_at="2026-10-15T11:00:00Z"))
     seen = item(title="Sartell Volleyball vs ROCORI", start="2026-10-20T19:00:00-05:00", end=None, place="ROCORI High School",
                 town="Cold Spring", area="game", source_name="ROCORI High School", source_uid=game["source_uid"],
