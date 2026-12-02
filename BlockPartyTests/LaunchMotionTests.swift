@@ -23,6 +23,7 @@ final class LaunchMotionTests: XCTestCase {
     private static let tab = CGRect(x: 110, y: 815, width: 39.15, height: 22)
     private let close = LaunchMotion(screen: phone, ending: .tab(tab))
     private let fade = LaunchMotion(screen: phone, ending: .fade)
+    private let zoom = LaunchMotion(screen: phone, ending: .zoom)
 
     /// How far the circle has shrunk toward its end, `e` seconds into the close, 0 to 1.
     private func shrunk(_ e: Double) throws -> CGFloat {
@@ -63,9 +64,9 @@ final class LaunchMotionTests: XCTestCase {
         }
     }
 
-    /// With nowhere to go, nothing moves: the yellow is whole through the hold, then fades in
-    /// 0.30 s and is done.
-    func testWithNoTabTheStillFades() {
+    /// Reduce Motion: nothing moves; the yellow is whole through the hold, then fades in 0.30 s and
+    /// is done.
+    func testWithReduceMotionTheStillFades() {
         let half = fade.frame(at: LaunchMotion.hold + LaunchMotion.yellowFade / 2)
         XCTAssertGreaterThan(half.yellow, 0)
         XCTAssertLessThan(half.yellow, 0.5, "the mock's ease-out is past halfway by half time")
@@ -74,6 +75,27 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(end.yellow, 0)
         XCTAssertTrue(end.done)
         XCTAssertNil(end.disc)
+    }
+
+    /// With no tab bar to go to (the first open, on the Welcome), the word comes forward and fades
+    /// as the old launch's zoom through did, while the yellow fades (Jesse, 2026-12-02: "the
+    /// original one that comes forward and fades").
+    func testWithNoTabTheWordComesForwardAndFades() {
+        XCTAssertEqual(zoom.frame(at: LaunchMotion.hold), zoom.frame(at: 0), "it holds")
+        var last = zoom.frame(at: LaunchMotion.hold)
+        for ms in stride(from: 360, through: 1200, by: 10) {
+            let now = zoom.frame(at: Double(ms) / 1000)
+            XCTAssertGreaterThanOrEqual(now.zoom, last.zoom - 0.05, "it only comes forward, at \(ms) ms")
+            XCTAssertLessThanOrEqual(now.markOpacity, last.markOpacity + 0.001, "at \(ms) ms")
+            XCTAssertEqual(now.centre, zoom.frame(at: 0).centre, "in place, at \(ms) ms")
+            XCTAssertNil(now.disc)
+            last = now
+        }
+        let midway = zoom.frame(at: LaunchMotion.hold + 0.2)
+        XCTAssertGreaterThan(midway.zoom, 3)
+        XCTAssertLessThan(midway.markOpacity, 0.5)
+        XCTAssertTrue(zoom.frame(at: 2).done)
+        XCTAssertFalse(zoom.frame(at: LaunchMotion.hold + 0.2).done)
     }
 
     /// The yellow draws in to a circle around the word that covers the screen as it starts, and
@@ -139,7 +161,7 @@ final class LaunchMotionTests: XCTestCase {
     /// A tap is the launch's while the yellow is up and reaches the app once it's mostly gone
     /// (Jesse, 2026-11-02); `LaunchBallTests` taps at 300 and 1500 ms.
     func testATapReachesTheAppOnceTheYellowIsMostlyGone() {
-        for motion in [close, fade] { XCTAssertTrue(motion.frame(at: 0.3).takesTaps) }
+        for motion in [close, fade, zoom] { XCTAssertTrue(motion.frame(at: 0.3).takesTaps) }
         let fading = fade.frame(at: LaunchMotion.hold + LaunchMotion.yellowFade / 2)
         XCTAssertFalse(fading.takesTaps)
         XCTAssertFalse(fading.done)
@@ -154,7 +176,7 @@ final class LaunchMotionTests: XCTestCase {
 
     /// The yellow only ever goes one way.
     func testTheYellowNeverComesBack() {
-        for motion in [close, fade] {
+        for motion in [close, fade, zoom] {
             var last = 1.0
             for ms in stride(from: 0, through: 1600, by: 5) {
                 let yellow = motion.frame(at: Double(ms) / 1000).yellow

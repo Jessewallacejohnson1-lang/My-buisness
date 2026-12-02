@@ -11,8 +11,10 @@
 //  references/robinhood-opening/cashapp, measured frame by frame): the yellow draws in to a circle
 //  around the word, and the circle carries it down into the tab bar's own Bp!, shrinking to
 //  nothing there as the app shows around it. On the way the word clicks together into Bp!
-//  (2026-12-02: "it just clicks together mid-air"). With no tab bar to go to (Welcome is up, a
-//  page covers it) or with Reduce Motion, the yellow fades instead and nothing moves.
+//  (2026-12-02: "it just clicks together mid-air"). With no tab bar to go to (the first open, on
+//  the Welcome; a page covering it) the word comes forward and fades with the yellow, the old
+//  launch's zoom through (Jesse, 2026-12-02: "make the first opening ... the original one that
+//  comes forward and fades"). With Reduce Motion the yellow only fades and nothing moves.
 //
 //  Values marked guessed have no Reference behind them; change one only with Jesse.
 //
@@ -57,11 +59,20 @@ nonisolated struct LaunchMotion {
     /// When Bp! is in the tab bar and the yellow gone.
     static let landsAt = hold + max(travel, shrink)
 
+    // MARK: The zoom through: the old launch's, from main before 2026-12-02 (`LaunchMotion.zoom`)
+
+    /// The word comes forward to 6x on this spring, fading out between 10% and 60% of the way,
+    /// while the yellow fades in `yellowFade`.
+    private static let zoomTo: CGFloat = 6
+    private static let glide = Spring(response: 0.38, dampingRatio: 0.88)
+
     // MARK: Inputs
 
-    /// How the still goes: closing into the tab bar's Bp! (its frame on screen), or fading.
+    /// How the still goes: closing into the tab bar's Bp! (its frame on screen), coming forward
+    /// with no tab bar to go to, or, with Reduce Motion, fading.
     enum Ending: Equatable {
         case tab(CGRect)
+        case zoom
         case fade
     }
 
@@ -98,6 +109,11 @@ nonisolated struct LaunchMotion {
         /// The yellow's glass edge and Jesse's signature, 1 to 0: they go as the yellow draws in,
         /// so the circle is plain yellow, as Cash App's is plain green.
         var dressing = 1.0
+        /// How far the word has come forward, 1 to 6.
+        var zoom: CGFloat = 1
+        /// The word, then Bp!: with the yellow as it fades, on its own as it comes forward, and
+        /// whole as it closes, till the launch ends on the tab's own.
+        var markOpacity = 1.0
         /// Bp! is in the tab bar (one buzz).
         var landed = false
         var done = false
@@ -112,8 +128,6 @@ nonisolated struct LaunchMotion {
         }
         /// The yellow fades when it doesn't close; closing, the circle takes it away.
         var yellowOpacity: Double { disc == nil ? yellow : 1 }
-        /// The word fades with the yellow; Bp! stays till the launch ends, on the tab's own.
-        var markOpacity: Double { disc == nil ? yellow : 1 }
     }
 
     func frame(at t: Double) -> Frame {
@@ -124,7 +138,15 @@ nonisolated struct LaunchMotion {
         guard case .tab(let target) = ending else {
             let v = e / Self.yellowFade
             f.yellow = v >= 1 ? 0 : 1 - Self.easeOut.value(at: v)
-            f.done = f.yellow <= 0.001
+            f.markOpacity = f.yellow
+            var settled = true
+            if ending == .zoom {
+                let p = Self.glide.value(target: 1.0, time: e), speed = Self.glide.velocity(target: 1.0, time: e)
+                f.zoom = 1 + (Self.zoomTo - 1) * CGFloat(max(0, p))
+                f.markOpacity = 1 - min(1, max(0, (p - 0.1) / 0.5))
+                settled = abs(p - 1) < 0.003 && abs(speed) < 0.01
+            }
+            f.done = settled && f.yellow <= 0.001
             return f
         }
 

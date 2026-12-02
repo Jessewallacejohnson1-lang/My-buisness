@@ -1022,7 +1022,10 @@ shrinking to nothing in 0.356 s on cubic-bezier(0.448, 0.168, 0.588, 1), while i
 the word down a gently bent path in 0.35 s on cubic-bezier(0.486, 0.778, 0.544, 1) into the tab
 bar's own Bp!, which shows when it arrives (`launchLanding`), with one light buzz. On the way the
 word shrinks with the circle and clicks together into Bp! 0.12 s in, in 0.06 s (guessed). No hop,
-squash, lean or tab bar dip. Welcome and Reduce Motion keep the fade.
+squash, lean or tab bar dip. Then, with "yes merge": "make the first opening however (when you
+first open the app the original one that comes forward and fades": with no tab bar to go to (the
+first open, on the Welcome) the word comes forward to 6x on the old launch's glide spring and
+fades, as its zoom through did, while the yellow fades. Reduce Motion keeps the plain fade.
 
 ## Open — should the server decide which posts go live?
 

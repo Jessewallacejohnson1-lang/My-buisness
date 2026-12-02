@@ -46,7 +46,7 @@ import SwiftUI
     /// The hold is over and the launch goes as `ending` says. Fading, the tab bar's own Bp! shows
     /// at once rather than popping in as the yellow goes.
     func setOff(_ ending: LaunchMotion.Ending) {
-        if ending == .fade { landed = true } else { closing = true }
+        if case .tab = ending { closing = true } else { landed = true }
     }
 
     func finish() {
@@ -119,8 +119,8 @@ struct LaunchHost<Content: View>: View {
     private func frame(at date: Date) -> LaunchMotion.Frame {
         let t = stage.frozenAt ?? clock.time(at: date)
         var ending = LaunchMotion.Ending.fade
-        if !stage.reduceMotion, let mark = stage.dailyMark {
-            ending = .tab(mark.offsetBy(dx: -screen.minX, dy: -screen.minY))
+        if !stage.reduceMotion {
+            ending = stage.dailyMark.map { .tab($0.offsetBy(dx: -screen.minX, dy: -screen.minY)) } ?? .zoom
         }
         // The ending is the one in place as the hold ends: a tab bar measured after that would
         // turn a fade under way into a close. A held DEBUG frame keeps looking, to pick up the tab
@@ -212,6 +212,7 @@ private struct LaunchDrawing: View {
             // screen's own, in its place until it moves, shrinking and clicking together.
             Image("LaunchName")
                 .scaleEffect(x: frame.width / LaunchMotion.nameInk.width, y: frame.height / LaunchMotion.nameInk.height)
+                .scaleEffect(frame.zoom)
                 .position(frame.centre)
                 .opacity(frame.bp ? 0 : frame.markOpacity)
             // Bp!, drawn at its size on screen, never drawn large and shrunk: shrunk into the tab
