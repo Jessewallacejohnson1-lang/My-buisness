@@ -83,7 +83,7 @@ final class GroupLinkTests: XCTestCase {
         group.schedule = "Sundays at 5 PM"
         group.location = "Sam's house"
         XCTAssertTrue(SharePayload.group(group).shareText.contains("Sundays at 5 PM · Sam's house"), "a public Group says")
-        for hide in [{ (g: inout TownGroup) in g.isPrivate = true }, { (g: inout TownGroup) in g.status = "pending" }] {
+        for hide in [{ (g: inout TownGroup) in g.isPrivate = true }, { (g: inout TownGroup) in g.status = .pending }] {
             var hidden = group
             hide(&hidden)
             let payload = SharePayload.group(hidden)

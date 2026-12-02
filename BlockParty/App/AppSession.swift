@@ -23,8 +23,11 @@ final class AppSession {
     /// tab and the map, on the app's one `club_events` connection (BP app codebase-health-2 08).
     let liveGames: LiveGames
     /// Search's places and recents, kept so the tab doesn't fetch the Town's places again each
-    /// time it comes back. Its groups reads tell `actions`.
+    /// time it comes back.
     let searchModel: SearchModel
+    /// The Town's Groups, once, for every screen that shows one (codebase-health-3 08). Each read tells `actions`
+    /// who's in what, and each change Search's shelf.
+    let groups: GroupsModel
     /// Friend requests, friends and the dot on the Friends tab, so a row and a person's page
     /// agree (BP app docs/plans/friends, ticket 03).
     let friendsBook: FriendsBook
@@ -58,8 +61,10 @@ final class AppSession {
     init(actions: RealLifeActions, townFeed: TownFeed, searchModel: SearchModel, friendsBook: FriendsBook,
          you: YouModel, likes: YouModel, eventOfTheDay: EventOfTheDay, dayPicks: DailyDayPicks,
          followingNews: FollowingNews, notices: Notices, profile: ProfileModel, hello: HelloInbox,
-         supabase: Supabase, liveGames: LiveGames? = nil, chats: ChatBook? = nil,
+         supabase: Supabase, liveGames: LiveGames? = nil, chats: ChatBook? = nil, groups: GroupsModel? = nil,
          phone: UserDefaults = .standard) {
+        let groups = groups ?? GroupsModel(supabase: supabase)
+        self.groups = groups
         self.actions = actions
         self.townFeed = townFeed
         self.liveGames = liveGames ?? LiveGames(listen: { _ in })
@@ -68,9 +73,11 @@ final class AppSession {
         actions.memberWritten = { member in
             Task { await chats.refresh() }
             // A private Group you left isn't yours to walk back into, and one still waiting goes (start-a-group 09).
-            if !member { Task { await you.refreshGroups() } }
+            if !member { Task { await groups.read(fresh: true) } }
         }
-        you.groupsRead = { [weak actions] in actions?.read($0) }
+        groups.onRead = { [weak actions] in actions?.read($0) }
+        groups.onChange = { [weak searchModel] in searchModel?.show($0) }
+        searchModel.readGroups = { [weak groups] in await groups?.read() }
         self.searchModel = searchModel
         self.friendsBook = friendsBook
         self.you = you
@@ -81,11 +88,12 @@ final class AppSession {
         self.notices = notices
         self.profile = profile
         self.hello = hello
-        helloPill = HelloPill(reads: .live(you: you, townFeed: townFeed, friendsBook: friendsBook, supabase: supabase),
+        helloPill = HelloPill(reads: .live(you: you, groups: groups, townFeed: townFeed, friendsBook: friendsBook,
+                                                    supabase: supabase),
                               inbox: hello, phone: phone)
         self.supabase = supabase
         self.phone = phone
-        opener = Opener(search: searchModel, feed: townFeed, actions: actions, you: you, friends: friendsBook)
+        opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
     }
 
     /// The live models, or the DEBUG samples each one's launch flags pick. Every one reads and
@@ -148,6 +156,7 @@ final class AppSession {
             // Views made before the first quiet account go up under it; another account's never do.
             if old != nil { townFeed.accountChanged() }
             you.accountChanged()
+            groups.accountChanged()
             likes.accountChanged()
             eventOfTheDay.accountChanged()
             dayPicks.accountChanged()
@@ -160,11 +169,9 @@ final class AppSession {
             if old == nil, signedIn { recordOpen() }
             // The feed reads again for who's going as this account sees it.
             reads.append(Task { await townFeed.reload() })
-            // Whether you're in each group is this account's, once Search has read them.
-            if searchModel.groupsLoaded { reads.append(Task { await searchModel.readGroupsAgain() }) }
             reads.append(Task { await you.refresh() })
-            // The You row's groups, this account's.
-            reads.append(Task { await you.refreshGroups() })
+            // Whether you're in each Group, and your asks, this account's.
+            reads.append(Task { await groups.read() })
             reads.append(Task { await eventOfTheDay.refresh() })
             reads.append(Task { await followingNews.refresh() })
             reads.append(Task { await notices.refresh() })
