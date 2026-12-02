@@ -32,7 +32,7 @@ nonisolated enum DailyRowMetric {
     static let facesGap: CGFloat = 7
     static let friendsTitle: CGFloat = 21
     static let suggestionTitle: CGFloat = 18
-    /// The row's title, Inter Tight Bold, 18 in and 10 over the cards.
+    /// The row's title, Font Dubai, 18 in and 10 over the cards.
     static let titleSize: CGFloat = 24
     static let titleInset = DailyMetric.side
     static let titleToCards: CGFloat = 10
@@ -89,7 +89,7 @@ extension DailyEvent {
     }
 }
 
-/// A row's title, a header, so Inter Tight Bold (Fraunces until 2026-11-18, BP app backlog 35). Working words.
+/// A row's title, a header, so Font Dubai (Inter Tight Bold until 2026-12-01, Fraunces until 2026-11-18). Working words.
 struct DailyRowTitle: View {
     let title: String
 
@@ -212,8 +212,8 @@ struct DailyTownCard: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: DailyRowMetric.wordsGap) {
             Text(event.item.title)
-                .font(.eventDisplay(titleSize))
-                .lineSpacing(-2)
+                .font(.display(titleSize))
+                .lineHeight(Font.cardTitleLine)
                 .lineLimit(2)
                 .foregroundStyle(.white)
             HStack(spacing: DailyRowMetric.facesGap) {

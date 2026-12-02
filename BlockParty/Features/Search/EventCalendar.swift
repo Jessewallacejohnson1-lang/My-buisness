@@ -417,7 +417,7 @@ struct EventCalendarView: View {
             HStack(spacing: 0) {
                 step("chevron.left", label: "Day before with Events",
                      to: EventCalendar.step(day, by: -1, planned: planned.filter { $0 >= today }), from: day)
-                let weekday = Text(day == today ? "Today" : Town.format(day, "EEEE")).font(.display(17))
+                let weekday = Text(day == today ? "Today" : Town.format(day, "EEEE")).font(.displaySemi(17))
                     .foregroundStyle(Hue.ink)
                 let date = Text(" " + Town.format(day, day == today ? "MMM d" : "MMMM d")).font(.displaySemi(17))
                     .foregroundStyle(Hue.inkSecondary)
