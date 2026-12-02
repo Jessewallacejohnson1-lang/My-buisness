@@ -1355,7 +1355,9 @@ def bound_items(text, entry, src, today):
 def one_each(items):
     """Bound lists a shared event on every school in it (the conference jazz festival on five), and a
     meet once per school entered: one Event each, by its id or its start, activity and venue, posted by
-    the school whose venue it is. A town team's game on both teams' pages is one Event, the home team's."""
+    the school whose venue it is. A town team's game on both teams' pages is one Event, the home team's.
+    The copy not kept rides along in `joined`: when it is the one already listed, the writer keeps that one (BP app
+    data-audit 05: Cathedral's "Conference Kick" and Bound's "Granite Ridge" are one meet under two ids)."""
     keep, seen = [], {}
     for it in items:
         same, home = it.pop("same", None), it.pop("home", False)
@@ -1367,8 +1369,11 @@ def one_each(items):
         if k is None:
             seen[it["source_uid"]] = seen[same] = len(keep)
             keep.append(it)
-        elif home or short_team(it["source_name"].replace(" High School", "")).split()[0].lower() in it["place"].lower():
-            keep[k] = it  # the school whose venue it is hosts it; a town team its home game
+            continue
+        if home or short_team(it["source_name"].replace(" High School", "")).split()[0].lower() in it["place"].lower():
+            keep[k], it = it, keep[k]  # the school whose venue it is hosts it; a town team its home game
+        kept = keep[k]
+        kept["joined"] = [*kept.get("joined", ()), *it.pop("joined", ()), *([it] if it["source_uid"] != kept["source_uid"] else [])]
     return keep
 
 
@@ -2966,6 +2971,13 @@ def t_gobound():
             for i in bound_items(jazz, {"_name": s}, src, date(2026, 10, 25)) if i["kind"] == "event"]
     assert [i["source_name"] for i in one_each(both)] == ["Tech High School"]
     assert "same" not in one_each(both)[0], "the merge key never reaches the writer"
+    assert "joined" not in one_each(both)[0], "one id on two schools is one Event, nothing to keep beside it"
+    meet = lambda uid, name: bound_items(ev(uid, f"High Kick V Dance: {name} (High Kick V)", "dance", "High Kick V", "Dance",
+                                            place="St. Cloud Cathedral High School"), {"_name": "Cathedral High School"}, src,
+                                         date(2026, 10, 25))
+    one = one_each(meet("k1", "Conference Kick") + meet("k2", "Granite Ridge"))
+    assert [(i["source_uid"], [j["source_uid"] for j in i.get("joined", ())]) for i in one if i["kind"] == "event"] == [("bound:k2", ["bound:k1"])], \
+        f"one meet under two ids: the copy not kept rides along for the writer: {one}"
 
 
 
