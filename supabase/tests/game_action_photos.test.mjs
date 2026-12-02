@@ -17,7 +17,7 @@ const action = (team, subjects, url, status = 'live') => db.query(
   `insert into public.place_photos (entry_id, url, source_url, kind, status, subjects, credit)
    values ('team-' || $1, $2, 'https://gojohnnies.com/news/x', 'action', $3, $4, 'Saint John''s Athletics')`,
   [team, url, status, subjects]);
-const photo = async (sport, teams) =>
+const photo = async (sport, teams) => // null when the game has no 'photo' key
   (await db.query(`select private.event_game($1, $2, null) -> 'photo' p`, [sport, teams])).rows[0].p;
 
 test("our team's photo in that sport, home or away; none for another sport", async () => {

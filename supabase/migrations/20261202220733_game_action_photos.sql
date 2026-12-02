@@ -21,7 +21,8 @@ create unique index if not exists place_photos_one_action on public.place_photos
 
 -- 20261023130000_team_nicknames.sql's event_game, with the photo of our team: the one team around St. Joseph
 -- (teams.local), else the host, as a game page's Attend picks its colour. Gender from the sport's words, else the
--- school (Saint John's plays men's sports, Saint Ben's women's). No photo: 'photo' is null, and the card stays split.
+-- school (Saint John's plays men's sports, Saint Ben's women's). No photo: no 'photo' key (an older story's game stays
+-- the same), and the card stays split.
 create or replace function private.event_game(p_sport text, p_team_ids text[], p_occasion text)
 returns jsonb
 language sql
@@ -38,8 +39,8 @@ as $$
                                                   'id', t.uuid, 'local', coalesce(t.local, false),
                                                   'colors', t.colors, 'nickname', t.nickname) order by k.n)
               from unnest(p_team_ids) with ordinality as k(id, n)
-              left join public.teams t on t.id = k.id),
-    'photo', (select jsonb_build_object('url', p.url, 'credit', p.credit, 'site', p.source_url)
+              left join public.teams t on t.id = k.id))
+  || coalesce((select jsonb_build_object('photo', jsonb_build_object('url', p.url, 'credit', p.credit, 'site', p.source_url))
               from (select case when count(*) filter (where t.local) = 1
                                 then (array_agg(k.id) filter (where t.local))[1] else p_team_ids[1] end as id
                     from unnest(p_team_ids) as k(id) left join public.teams t on t.id = k.id) ours
@@ -50,7 +51,6 @@ as $$
                      coalesce(private.event_gender(null, p_sport),
                               case ours.id when 'saint-johns' then 'boys' when 'saint-benedict' then 'girls' end)], null)
               order by p.added_at desc
-              limit 1)
-  )
+              limit 1), '{}')
   end
 $$;
