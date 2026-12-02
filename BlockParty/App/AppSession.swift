@@ -155,6 +155,7 @@ final class AppSession {
             withAnimation(Motion.snappy) { actions.accountChanged(signedIn: signedIn) }
             // Views made before the first quiet account go up under it; another account's never do.
             if old != nil { townFeed.accountChanged() }
+            if old != nil { searchModel.accountChanged() }
             you.accountChanged()
             groups.accountChanged()
             likes.accountChanged()
