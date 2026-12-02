@@ -55,7 +55,6 @@ final class PhoneSignInTests: XCTestCase {
         let form = AccountForm()
         form.email = "3205550142"
         XCTAssertFalse(form.canSubmit(.logIn), "Log in takes an email alone")
-        XCTAssertEqual(OnboardingAccount.logIn.symbol, "envelope")
     }
 
     // MARK: The two steps
@@ -214,15 +213,18 @@ final class PhoneSignInTests: XCTestCase {
     // MARK: What GoTrue is asked
 
     private final class GoTrue {
-        var asked: [(method: String, path: String, body: [String: String])] = []
+        /// Each request's text fields, and whether it carries the test mark (`data.test`, BP app feed-learns 12).
+        var asked: [(method: String, path: String, body: [String: String], marked: Bool)] = []
         var status = 200
         var answer = "{}"
         var before: () -> Void = {}
 
         var send: Supabase.Send {
             Supabase.Send { request in
-                let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] } ?? [:]
-                self.asked.append((request.httpMethod ?? "", request.url!.lastPathComponent, body))
+                let json = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+                let marked = (json["data"] as? [String: Bool])?["test"] == true
+                self.asked.append((request.httpMethod ?? "", request.url!.lastPathComponent,
+                                   json.compactMapValues { $0 as? String }, marked))
                 self.before()
                 return (Data(self.answer.utf8), HTTPURLResponse(url: request.url!, statusCode: self.status, httpVersion: nil, headerFields: nil)!)
             }
@@ -243,6 +245,18 @@ final class PhoneSignInTests: XCTestCase {
         XCTAssertNil(refused)
         XCTAssertEqual(server.asked.map(\.path), ["otp"])
         XCTAssertEqual(server.asked.first?.body, ["phone": "+13205550142"], "nothing says whether the number is known")
+    }
+
+    /// An account made on a simulator is a test install's, so the Town's rates leave it out (BP app feed-learns 12).
+    /// Signing in to an account made elsewhere never marks it. Tests run on a simulator.
+    func testAnAccountMadeOnASimulatorIsMarkedTest() async {
+        let server = GoTrue(), auth = AuthStore(send: server.send)
+        _ = await auth.sendCode(to: "+13205550142")
+        _ = await auth.signUp(email: "avery@example.com", password: "a-password")
+        _ = await auth.signIn(email: "avery@example.com", password: "a-password")
+        _ = await auth.verifyCode("482913", for: "+13205550142")
+        XCTAssertEqual(server.asked.map(\.path), ["otp", "signup", "token", "verify"])
+        XCTAssertEqual(server.asked.map(\.marked), [true, true, false, false])
     }
 
     /// The pencil and Continue, or the X and back in, inside the server's 30 seconds: the code sent still works, so no

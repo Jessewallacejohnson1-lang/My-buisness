@@ -249,7 +249,7 @@ struct PhoneSignInScreen: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            fade
+            OnboardingHingeFade().ignoresSafeArea()
             ZStack {
                 switch form.stage {
                 case .number: numberStep.transition(slide)
@@ -544,13 +544,6 @@ struct PhoneSignInScreen: View {
     }
 
     /// Hinge's grey, top to bottom as far as the keypad, then flat under it.
-    private var fade: some View {
-        LinearGradient(stops: Hue.hingeFade.map { .init(color: $0.color, location: $0.y / 874) },
-                       startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-    }
-
     // MARK: The two sheets, Apple's
 
     private var countrySheet: some View {
