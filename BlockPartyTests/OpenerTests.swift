@@ -167,7 +167,7 @@ final class OpenerTests: XCTestCase {
     /// no page of its own, or none, opens the Event; a card from before it said leaves it to the read.
     func testACardOpensTheHostItCarriesWithNoRead() async {
         let (opener, _, _, _, _) = await made()
-        let door = opener.hostDoor
+        let door: HostOpener = opener.hostDoor
         var item = card("e1")
         XCTAssertNil(door.openCarried(item, picture: .zero), "a card from before it said: a read decides")
         XCTAssertEqual(opener.last, .nothing)
