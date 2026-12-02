@@ -32,25 +32,29 @@ struct DailyFollowing: Identifiable {
 
     /// `day`'s from what you follow: the Town feed's cards it lifts for a follow, an activity or a
     /// whole school (BP app school-activities 03), a person, a Place or a Group you're in (town-feed
-    /// 37). None hides the section; DEBUG `-daily-samples` gets the samples.
-    static func today(from cards: [FeedCardItem], day: String, now: Date) -> [DailyFollowing] {
+    /// 37). None hides the section; DEBUG `-daily-samples` gets the samples. `follows`: what you follow, as the hello
+    /// pill read it (`HelloInbox.follows`); nil before that read.
+    static func today(from cards: [FeedCardItem], day: String, now: Date,
+                      follows: [FollowRow]? = nil) -> [DailyFollowing] {
         #if DEBUG
         if DailySamples.on { return samples(on: now) }
         #endif
         return cards.compactMap { card in
             guard let name = card.followed, card.eventDate == day, !card.cancelled,
                   let event = YouCalendar.event(from: card) else { return nil }
-            let face = avatar(of: card, name: name)
+            let face = avatar(of: card, name: name, follows: follows)
             return DailyFollowing(id: "follow-\(card.id)", name: name, avatar: face.url, logo: face.logo,
                                   what: what(card, name: name), event: event)
         }
     }
 
-    /// Your side's logo for a game (`Game.sides`, a co-op's too), else who puts it on, and whether it's a logo.
-    static func avatar(of card: FeedCardItem, name: String) -> (url: URL?, logo: Bool) {
-        if let logo = card.game?.sides(followed: name)?.mine.logo { return (logo, true) }
-        if let picture = card.hostPicture { return (picture.url, picture.kind == .logo) }
-        return (card.hostAvatar, false)
+    /// Whose picture, as the hello pill's "added" line picks it (BP app added-pill 01): your own follow's once the
+    /// pill has read them, so a school's own Events show its logo too (added-pill review); your side's logo for a
+    /// game (`Game.sides`, a co-op's too); else the host's when it is what you follow, and whether it's a logo.
+    /// None: the name's initial.
+    static func avatar(of card: FeedCardItem, name: String, follows: [FollowRow]? = nil) -> (url: URL?, logo: Bool) {
+        let face = HelloItem.Added.picture(of: name, in: [card], follows: follows)
+        return (face?.url, face.map { !$0.photo } ?? false)
     }
 
     /// After the name: "vs Sartell." for a game (Jesse, 2026-10-26), else the Event's own title without the name
