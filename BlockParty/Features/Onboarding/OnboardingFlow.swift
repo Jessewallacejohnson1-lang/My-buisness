@@ -121,6 +121,9 @@ final class OnboardingStore {
     /// then handed to Your profile (`ProfileModel.answered`), and reach the server with the name
     /// and photo.
     var interests: [String] { didSet { keep(interests, Self.interestsKey) } }
+    /// The picks that reach Your profile and the account: under 18, the Fun & games circle saves no bars, as the
+    /// feed shows them none (BP app backlog 20). Read at the hand-off, so a birthday put right later loses nothing.
+    var picks: [String] { under18 ? interests.filter { $0 != "bars" } : interests }
     /// Picked the Schools circle on Interests, so schools lead Follow 3 (onboarding 48; opened the Schools row
     /// before it, onboarding 28, under the same key).
     var schoolsPicked: Bool { didSet { defaults.set(schoolsPicked, forKey: Self.schoolsPickedKey) } }

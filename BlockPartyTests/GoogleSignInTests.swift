@@ -114,6 +114,26 @@ final class GoogleSignInTests: XCTestCase {
         XCTAssertEqual(sent.count, 3)
     }
 
+    /// A Google sign-up on a simulator gets the test mark after the swap; signing in to an older account never does
+    /// (BP app backlog 20). Tests run on a simulator.
+    func testAGoogleAccountMadeOnASimulatorIsMarkedTest() async throws {
+        func user(made: String, signedIn: String) -> String {
+            #"{"access_token":"a","refresh_token":"r","expires_at":2000000000,"user":{"id":"u1","app_metadata":{},"created_at":"\#(made)","last_sign_in_at":"\#(signedIn)"}}"#
+        }
+        let new = server()
+        new.answers["token"] = .init(body: user(made: "2026-12-02T13:30:00.123456Z", signedIn: "2026-12-02T13:30:00.130912Z"))
+        _ = await signIn(new)
+        XCTAssertEqual(new.requests.count, 3)
+        XCTAssertEqual(new.requests.last?.httpMethod, "PUT")
+        XCTAssertEqual(new.requests.last?.url?.lastPathComponent, "user")
+        XCTAssertEqual((new.lastBody as? [String: [String: Bool]])?["data"], ["test": true])
+
+        let old = server()
+        old.answers["token"] = .init(body: user(made: "2026-11-20T09:00:00Z", signedIn: "2026-12-02T13:30:00.130912Z"))
+        _ = await signIn(old)
+        XCTAssertEqual(old.requests.count, 2, "an account made before stays as it is")
+    }
+
     func testCancelOnApplesQuestionOrInGooglesPageSendsNothing() async {
         let server = server(), auth = AuthStore(send: server.send)
         let apple = await auth.signInWithGoogle(ask) { _ in throw ASWebAuthenticationSessionError(.canceledLogin) }
