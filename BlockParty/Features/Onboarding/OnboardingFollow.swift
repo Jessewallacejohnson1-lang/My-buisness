@@ -326,6 +326,13 @@ struct OnboardingFollowGrid: View {
     private static let stagger = 0.044
     private static let space = "follow-grid"
 
+    private func reorder() {
+        order = suggestions.map {
+            FollowSuggestions.ordered($0, picked: interests, schoolsFirst: schoolsFirst, under18: under18)
+        }
+        showing = [:]
+    }
+
     var body: some View {
         GeometryReader { geo in
             let side = FollowCircleMetric.side(geo.size.width)
@@ -377,11 +384,9 @@ struct OnboardingFollowGrid: View {
             .coordinateSpace(.named(Self.space))
         }
         .ignoresSafeArea(.container)
-        .onChange(of: suggestions, initial: true) { _, new in
-            order = new.map { FollowSuggestions.ordered($0, picked: interests, schoolsFirst: schoolsFirst,
-                                                                under18: under18) }
-            showing = [:]
-        }
+        .onChange(of: suggestions, initial: true) { reorder() }
+        // A birthday changed behind the grid takes the bars out, or puts them back (BP app backlog 20).
+        .onChange(of: under18) { reorder() }
         // A tile a search hid and brought back doesn't grow out of an old follow again.
         .onChange(of: query) { old, new in
             arrivals = [:]
