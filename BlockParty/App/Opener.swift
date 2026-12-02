@@ -57,6 +57,8 @@ final class Opener {
         case code(String, addFriend: Bool)
         /// A Group's link (start-a-group 07).
         case groupLink(String)
+        /// An Event's link (share-sheet 03): its page while the Town feed has it, else Town.
+        case eventLink(String)
     }
 
     /// What the last open did to the shell, for the tests: a page pushed, a business page or the map raised, a
@@ -180,6 +182,18 @@ final class Opener {
             }
         case .code(let id, let addFriend): return openCode(id, addFriend: addFriend)
         case .groupLink(let id): return openGroupLink(id)
+        case .eventLink(let id):
+            business.close(); showMap = false
+            let inFeed = { [unowned self] in feed.cards.first(where: { $0.id.lowercased() == id }) }
+            if let card = inFeed() { push(card); return nil }
+            // The list on screen may be the one kept on the phone (a cold start): one full read first, as Retry
+            // reads, since a quiet one adds no new Events. Still not there: the Town feed itself, not the page on top.
+            return Task {
+                await feed.reload()
+                if let card = inFeed() { push(card); return }
+                path = NavigationPath()
+                open(.tab(.town))
+            }
         }
         return nil
     }
@@ -223,6 +237,7 @@ final class Opener {
             reads.append(read)
         }
         if let group = code.takeGroup(ready: ready), let read = open(.groupLink(group)) { reads.append(read) }
+        if let event = code.takeEvent(ready: ready), let read = open(.eventLink(event)) { reads.append(read) }
         return reads
     }
 
