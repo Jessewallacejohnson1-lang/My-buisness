@@ -752,14 +752,17 @@ struct FeedTouchDownTracker: UIGestureRecognizerRepresentable {
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
             guard let start, let point = touches.first?.location(in: nil) else { return }
-            if hypot(point.x - start.x, point.y - start.y) > FeedTouchDownTracker.slop { report(false) }
+            // Past the slop it's a scroll: let go, and stop reading this touch.
+            if hypot(point.x - start.x, point.y - start.y) > FeedTouchDownTracker.slop { end() }
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { end() }
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { end() }
 
+        /// UIKit can reset it with no end or cancel (removed from its view, a system gesture): let go then too.
         override func reset() {
             super.reset()
+            if start != nil { report(false) }
             start = nil
         }
 
