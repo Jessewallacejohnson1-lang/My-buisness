@@ -109,7 +109,7 @@ struct Avatar: View {
                 BlankFigure().fill(Hue.blankAvatarFigure)
             case .initial(let name, let font):
                 Hue.fill
-                Text(name.first.map { String($0).uppercased() } ?? "")
+                Text(name.initial)
                     .font(.sansSemibold(font))
                     .foregroundStyle(Hue.ink)
             }
@@ -127,5 +127,13 @@ private struct BlankFigure: Shape {
         var path = Path(ellipseIn: CGRect(x: x - 0.142 * d, y: rect.minY + 0.268 * d, width: 0.284 * d, height: 0.284 * d))
         path.addEllipse(in: CGRect(x: x - 0.36 * d, y: rect.minY + 0.57 * d, width: 0.72 * d, height: 0.86 * d))
         return path
+    }
+}
+
+extension String {
+    /// A name's letter on its disc: its first letter or digit, so "2nd Avenue Cuts" shows "2", not "N" (BP app
+    /// backlog 20).
+    nonisolated var initial: String {
+        first(where: { $0.isLetter || $0.isNumber }).map { String($0).uppercased() } ?? ""
     }
 }

@@ -130,6 +130,13 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(items.first { $0.name == "Krewe" }?.initial, "K")
     }
 
+    /// A name's disc shows its first letter or digit (BP app backlog 20: "N" for 2nd Avenue Cuts).
+    func testANameThatStartsWithANumberShowsTheNumber() {
+        XCTAssertEqual("2nd Avenue Cuts".initial, "2")
+        XCTAssertEqual("(the) bad habit".initial, "T")
+        XCTAssertEqual("".initial, "")
+    }
+
     /// A food card shows the cover Block Party saved of its place, found by its registry entry;
     /// a business keeps its logo on the row and its photos for its page; a place with none, or
     /// not in the registry, has no photo, so its card shows its logo (no Google lookup).
