@@ -298,16 +298,17 @@ def kept_lines(run_, dry_run):
         if not dry_run:
             from PIL import Image
             import place_photos
-            old = f"place_photos?id=eq.{f['now']['id']}" if f.get("now") else None
+            old = f["now"]["id"] if f.get("now") else None
+            step = lambda status: run_.db.rest("POST", "rpc/set_action_photo", {"p_id": old, "p_status": status})
             if old:  # one live per team and sport: the old one steps down first
-                run_.db.rest("PATCH", old, {"status": "retired"})
+                step("retired")
             rows = place_photos.save_picture(run_.db, Image.open(c["file"]), "action", c["page"], town=run_.town,
                                              entry_id=f"team-{f['team']}", credit=c.get("credit"),
                                              subjects=f["subjects"], description=c["words"][:300] or None,
                                              proposed_by="game photos", name=f["subjects"][0])
             if not rows:  # the same file is there already, live or taken down: never saved again
                 if old:
-                    run_.db.rest("PATCH", old, {"status": "live"})
+                    step("live")
                 lines.append(f"- Action photo for {what} not saved: the same file is already there, live or taken down")
                 continue
         lines.append(f"- Action photo live: {what}, {c['from']} {c['date']} ({c['page']}), credit "
@@ -363,7 +364,7 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / "game-photos"
         folder.mkdir()
-        for k in ("p1", "p2", "p3"):
+        for k in ("p1", "p2", "p3", "p4"):
             Image.new("RGB", (40, 30), "red").save(folder / f"{k}.jpg")
         f = lambda k, d: {"key": k, "file": str(folder / f"{k}.jpg"), "page": f"https://gojohnnies.com/{k}", "image": "i",
                           "date": d, "words": k, "from": "gojohnnies.com", "credit": "Saint John's Athletics"}
@@ -371,23 +372,26 @@ def selftest():
             {"team": "saint-johns", "name": "Saint John's", "sport": "Basketball", "subjects": ["basketball", "boys"],
              "photos": [f("p1", "2026-11-14"), f("p2", "2026-11-28")], "now": None},
             {"team": "saint-johns", "name": "Saint John's", "sport": "Hockey", "subjects": ["hockey", "boys"],
-             "photos": [f("p3", "2026-11-10")], "now": {"id": 9, "since": "2026-11-20"}}], "missed": [], "later": 0}))
+             "photos": [f("p3", "2026-11-10")], "now": {"id": 9, "since": "2026-11-20"}},
+            {"team": "saint-johns", "name": "Saint John's", "sport": "Football", "subjects": ["football"],
+             "photos": [f("p4", "2026-11-28")], "now": {"id": 7, "since": "2026-10-01"}}], "missed": [], "later": 0}))
         (Path(tmp) / READINGS[0]).write_text('{"photo":"p1","answer":"yes","why":"a"}\n{"photo":"p2","answer":"yes","why":"b"}\n'
-                                             '{"photo":"p3","answer":"yes","why":"c"}\n')
+                                             '{"photo":"p3","answer":"yes","why":"c"}\n{"photo":"p4","answer":"yes","why":"d"}\n')
         (Path(tmp) / READINGS[1]).write_text('{"photo":"p1","answer":"yes","why":"a2"}\n{"photo":"p2","answer":"no","why":"crowd"}\n'
-                                             '{"photo":"p3","answer":"yes","why":"c2"}\n')
+                                             '{"photo":"p3","answer":"yes","why":"c2"}\n{"photo":"p4","answer":"yes","why":"d2"}\n')
         db = FakeDb()
         db.url = "https://db"
         db.storage_put = lambda *a, **k: None
         lines = keep(Run(tmp, date(2026, 12, 2), db))
-        posted = [c[2] for c in db.calls if c[0] == "POST"]
-        ok(len(posted) == 1 and posted[0][0]["source_url"].endswith("/p1") and posted[0][0]["entry_id"] == "team-saint-johns"
+        posted = [c[2] for c in db.calls if c[0] == "POST" and c[1] == "place_photos"]
+        ok(len(posted) == 2 and posted[0][0]["source_url"].endswith("/p1") and posted[0][0]["entry_id"] == "team-saint-johns"
            and posted[0][0]["subjects"] == ["basketball", "boys"] and posted[0][0]["kind"] == "action",
            "only the photo both said yes to goes live, as the team's action photo")
         ok(any("Action photo live: Saint John's Basketball" in ln and "a / a2" in ln for ln in lines), "the report gives both helpers' words")
-        ok(any("none newer than the live one" in ln for ln in lines) and not [c for c in db.calls if c[0] == "PATCH"],
-           "an older photo leaves the live one up")
-        ok(keep(Run(tmp, date(2026, 12, 2), db)) == lines and len([c for c in db.calls if c[0] == "POST"]) == 1,
+        ok(any("none newer than the live one" in ln for ln in lines)
+           and [c[2] for c in db.calls if "set_action_photo" in c[1]] == [{"p_id": 7, "p_status": "retired"}],
+           "an older photo leaves the live one up; a newer one retires it")
+        ok(keep(Run(tmp, date(2026, 12, 2), db)) == lines and len([c for c in db.calls if c[0] == "POST"]) == 3,
            "a finish run again writes nothing twice")
 
     failed = [why for good, why in checks if not good]
