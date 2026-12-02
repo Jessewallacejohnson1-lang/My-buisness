@@ -136,7 +136,9 @@ final class AppSessionTests: XCTestCase {
         await reads.value
         XCTAssertEqual(Set(functions(from: sent)), ["get_town_feed", "get_my_going", "get_groups",
                                                     "get_event_of_the_day", "get_following_news", "get_my_changes",
-                                                    "friends_dot", "get_chats"],
+                                                    "friends_dot", "get_chats",
+                                                    // The Event calendar, for b's friends Going (BP app game-card 42).
+                                                    "get_town_calendar"],
                        "no profile read: the root view's read is the one for each account")
         XCTAssertEqual(Set(server.requests[sent...].map { $0.value(forHTTPHeaderField: "Authorization") }),
                        ["Bearer token-b"])
