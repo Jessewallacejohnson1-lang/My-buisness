@@ -57,7 +57,8 @@ final class LaunchMotionTests: XCTestCase {
     /// (Jesse, 2026-11-02); `LaunchBallTests` taps at 300 and 1500 ms.
     func testATapReachesTheAppOnceTheYellowIsMostlyGone() {
         XCTAssertTrue(LaunchMotion.frame(at: 0.3).takesTaps)
-        let late = LaunchMotion.frame(at: LaunchMotion.hold + LaunchMotion.yellowFade * 0.9)
+        // Half way through the fade the ease-out has left about 3% of the yellow.
+        let late = LaunchMotion.frame(at: LaunchMotion.hold + LaunchMotion.yellowFade / 2)
         XCTAssertFalse(late.takesTaps)
         XCTAssertFalse(late.done)
         XCTAssertTrue(LaunchMotion.frame(at: 1.5).done)
