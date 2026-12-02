@@ -354,6 +354,7 @@ struct MainTabsView: View {
                 .environment(actions)
                 .environment(friendsBook)
                 .environment(townFeed)
+                .environment(searchModel)
                 .environment(session.liveGames)
                 .timesOpen("map")
         }

@@ -46,6 +46,7 @@ SAVE = 100  # Events to a save: their ids are in its address
 LEVELS = (1, 2, 3, 4, 5)
 WEEKLY_MOST, CITY_LEAST = 3, 2
 MUST_KNOW_LEAST = 4
+TITLE_MOST = 30  # a Big game's own title (game-card 39)
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
 NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
 
@@ -99,8 +100,9 @@ def goods(db):
     return {p["entry_id"]: levels[p["id"]]["level"] for p in places if (levels.get(p["id"]) or {}).get("level")}
 
 
-def lay(rows, weeks, good=None):
-    """The Events as the helpers read them, the same thing on several dates once (its other dates are its `same`)."""
+def lay(rows, weeks, good=None, homecomings=()):
+    """The Events as the helpers read them, the same thing on several dates once (its other dates are its `same`). A game
+    carries the school's own name for it (`occasion`), and `homecoming` when a Homecoming is listed that day at its place."""
     good = good or {}
     things = {}
     for r in rows:
@@ -111,7 +113,9 @@ def lay(rows, weeks, good=None):
             things[key]["same"].append(r["id"])
             continue
         things[key] = {"id": r["id"], "title": r["title"], "host": host, "place": r.get("location") or "", "about": about,
-                       "category": r.get("category"), **({"game": True} if write_judged.is_game(r) else {}),
+                       "category": r.get("category"), **({"game": True} if (game := write_judged.is_game(r)) else {}),
+                       **({"occasion": r["occasion"]} if game and r.get("occasion") else {}),
+                       **({"homecoming": True} if game and (str(r.get("event_date"))[:10], r.get("place_entry_id")) in homecomings else {}),
                        **({"weekly": True} if series_key(r) in weeks else {}),
                        **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {}),
                        **({"good": good[r["place_entry_id"]]} if r.get("place_entry_id") in good else {}), "same": []}
@@ -120,11 +124,18 @@ def lay(rows, weeks, good=None):
 
 def todo(db, today):
     """Approved upcoming Events with no level, but a private Group's and a friends-only one."""
-    rows = pages(db, "club_events?select=id,title,location,description,category,sport,source_name,club_id,"
+    rows = pages(db, "club_events?select=id,title,location,description,category,sport,occasion,event_date,source_name,club_id,"
                      "submitted_by,place_entry_id,clubs(name,status,private)&status=eq.approved&kind=eq.event&importance=is.null"
                      f"&friends_only=is.false&and={quote(f'(or(event_date.gte.{today},end_at.gte.{today}))')}&order=event_date,id")
     rows = [r for r in rows if not (r.get("clubs") or {}).get("private")]
-    return lay(rows, weekly_series(db, today), goods(db)) if rows else []
+    return lay(rows, weekly_series(db, today), goods(db), homecomings(db, today)) if rows else []
+
+
+def homecomings(db, today):
+    """{(day, place)} of each Homecoming listed from today: a game there that day is its homecoming game (game-card 39)."""
+    rows = db.rest("GET", f"club_events?select=event_date,place_entry_id&status=eq.approved&title=ilike.*homecoming*"
+                          f"&event_date=gte.{today}&place_entry_id=not.is.null") or []
+    return {(str(r["event_date"])[:10], r["place_entry_id"]) for r in rows}
 
 
 def news_todo(db, now):
@@ -185,6 +196,31 @@ def answers_in(text):
             continue
         if isinstance(a, dict) and isinstance(a.get("id"), str) and type(a.get("importance")) is int and a["importance"] in LEVELS:
             out[a["id"]] = a["importance"]
+    return out
+
+
+def titles_in(text):
+    """A helper's Big game titles, {Event id: title}: a short name it gave beside the level (game-card 39)."""
+    out = {}
+    for ln in text.splitlines():
+        try:
+            a = json.loads(ln.strip().strip(","))
+        except ValueError:
+            continue
+        if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("title"), str) and a["title"].strip():
+            out[a["id"]] = " ".join(a["title"].split())[:TITLE_MOST]
+    return out
+
+
+def big_titles(events, by_id, folder):
+    """{Event id: title} for each Big game (a game both helpers rated 4 or more) the school gave no name: the first helper's
+    title, else the second's; its other dates too."""
+    said = [titles_in(f.read_text() if f.exists() else "") for f in (folder / n for n in READINGS)]
+    out = {}
+    for e in events:
+        title = said[0].get(e["id"]) or said[1].get(e["id"])
+        if e.get("game") and not e.get("occasion") and title and by_id.get(e["id"], 0) >= 4:
+            out.update({i: title for i in (e["id"], *e["same"])})
     return out
 
 
@@ -339,14 +375,18 @@ def kept_lines(run_, dry_run):
     cities = [e["id"] for e in events if e.get("city")]
     rows = run_.db.rest("GET", f"club_events?select=id,interests,interests_tagged_at,what&id=in.({','.join(cities)})") or [] if cities else []
     by_id = decide(events, first, second, {r["id"]: r for r in rows})
+    titles = big_titles(events, by_id, run_.folder)
     if not dry_run:
         save(run_.db, by_id)
+        for i, title in titles.items():  # never over the school's own name for it
+            run_.db.rest("PATCH", f"club_events?id=eq.{i}&occasion=is.null", {"occasion": title}, prefer="return=minimal")
     n = collections.Counter(by_id.values())
     both, same = agreement(events, first, second)
     lines = [f"[importance] rated {len(by_id)} Events (5/4/3/2/1: {'/'.join(str(n[v]) for v in reversed(LEVELS))}); the helpers "
              f"agreed on {same} of {both} lines" + (f" ({same / both:.0%})" if both else "")
              + f", {sum(e['id'] not in by_id for e in events)} wait for tomorrow" + (" (dry run: nothing written)" if dry_run else "")]
-    lines += [f"- {e['title']}: {by_id[e['id']]}" for e in events if by_id.get(e["id"], 0) >= 4]
+    lines += [f"- {e['title']}: {by_id[e['id']]}" + (f" ({titles[e['id']]})" if e["id"] in titles else "")
+              for e in events if by_id.get(e["id"], 0) >= 4]
     lines += news_lines(run_, dry_run)
     done.save(lines)
     return lines
@@ -415,6 +455,25 @@ def selftest():
            f"a save per level, never over a level it has: {w}")
         ok("(5/4/3/2/1: 0/0/2/1/0)" in lines[0] and "2 of 2 lines (100%)" in lines[0] and keep(r) == lines
            and len(db.writes("club_events")) == 2, f"a finish run again neither writes nor counts twice: {lines}")
+
+    # Big games (game-card 39): a game says the school's name for it and its homecoming; a 4 or 5 keeps a helper's title.
+    g = lambda i, **more: {"id": i, "title": i, "source_name": "Bound", "club_id": None, "submitted_by": None, "clubs": None,
+                           "sport": "Football", "team_ids": ["sartell", "tech"], "event_date": "2027-09-24", **more}
+    laid = lay([g("hc", place_entry_id="sartell-hs"), g("ncaa", occasion="NCAA Third Round"), g("plain"),
+                {**g("talk"), "sport": None, "team_ids": None, "place_entry_id": "sartell-hs"}], set(), homecomings={("2027-09-24", "sartell-hs")})
+    ok([(e["id"], e.get("occasion"), e.get("homecoming")) for e in laid]
+       == [("hc", None, True), ("ncaa", "NCAA Third Round", None), ("plain", None, None), ("talk", None, None)],
+       f"a game carries its occasion and its homecoming, nothing else does: {laid}")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / READINGS[0]).write_text('{"id": "hc", "importance": 5, "title": " Sartell   Homecoming "}\n'
+                                             '{"id": "ncaa", "importance": 5, "title": "Playoff"}\n{"id": "plain", "importance": 3, "title": "Game"}\n')
+        (Path(tmp) / READINGS[1]).write_text('{"id": "hc", "importance": 4}\n{"id": "talk", "importance": 4, "title": "x"}\n')
+        events = [dict(e, same=["hc2"] if e["id"] == "hc" else []) for e in laid]
+        got = big_titles(events, {"hc": 4, "hc2": 4, "ncaa": 5, "plain": 3, "talk": 4}, Path(tmp))
+        ok(got == {"hc": "Sartell Homecoming", "hc2": "Sartell Homecoming"},
+           f"a title only for a game rated 4 or more with no name of its school's, its other dates too: {got}")
+    ok(titles_in('{"id": "a", "importance": 4, "title": "' + "x" * 50 + '"}\n{"id": "b", "title": " "}') == {"a": "x" * TITLE_MOST},
+       "a title is cut to its most, an empty one is none")
 
     # News (feed-learns 05): the lower level wins, must-know needs both helpers, one left out waits.
     news = [{"id": i, "title": i} for i in ("snow", "deal", "late", "one", "low")]

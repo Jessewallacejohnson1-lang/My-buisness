@@ -42,6 +42,9 @@ final class MapModel: ObservableObject {
     private var asked: Set<String> = []
     /// The Event an Event page or a held card asked for, whatever its day.
     private var wanted: FeedCardItem?
+    /// A Town day's games from Search's Event calendar (BP app game-card 38): a game left the Town feed for whoever
+    /// follows neither team, and stays on the map (Jesse, 2026-11-30: "they stay"). Asked at each `show`; none in a test.
+    var games: (String) -> [FeedCardItem] = { _ in [] }
 
     private var currentDate: String
 
@@ -126,7 +129,8 @@ final class MapModel: ObservableObject {
     /// event's spot is read once; a failed read is asked again at the next change.
     func show(_ cards: [FeedCardItem]) {
         let day = Town.day(now())
-        let events = cards.filter { $0.eventDate == day }
+        let inFeed = Set(cards.map(\.id))
+        let events = (cards + games(day).filter { !inFeed.contains($0.id) }).filter { $0.eventDate == day }
         today = TodayPlaces(events: events, spots: spots, asked: wanted)
         let new = events.map(\.id).filter { !asked.contains($0) }
         guard !new.isEmpty, let readSpots else { return }
