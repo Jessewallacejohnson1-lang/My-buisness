@@ -200,7 +200,7 @@ struct DailyTownCard: View {
         VStack(alignment: .leading, spacing: DailyRowMetric.wordsGap) {
             Text(event.item.title)
                 .font(.display(titleSize))
-                .lineSpacing(Font.titleLineSpacing(titleSize))
+                .lineHeight(Font.cardTitleLine)
                 .lineLimit(2)
                 .foregroundStyle(.white)
             HStack(spacing: DailyRowMetric.facesGap) {

@@ -99,11 +99,17 @@ extension Font {
         .custom(Face.title, size: size, relativeTo: style ?? nearestTextStyle(to: size))
     }
 
-    /// The `lineSpacing` that sets a card title's lines 1.08 em apart, off Font Dubai's own 1.19 em
-    /// (Jesse, 2026-12-01, BP app font-dubai 01), to the half point: -3 at 28, -2 at 19.
-    static func titleLineSpacing(_ size: CGFloat) -> CGFloat {
-        ((1.08 - 1.19) * size * 2).rounded() / 2
+    /// Font Dubai's own line, in em (ascent 950, descent 240: scripts/font-dubai/draw.py).
+    static let titleNaturalLine: CGFloat = 1.19
+
+    /// A Font Dubai title's lines `em` of its size apart, scaling with Dynamic Type. `lineSpacing`
+    /// can't close them up: SwiftUI drops a negative one.
+    static func titleLine(_ em: CGFloat) -> AttributedString.LineHeight {
+        .multiple(factor: em / titleNaturalLine)
     }
+
+    /// Card titles: 1.08 em (Jesse, 2026-12-01, BP app font-dubai 01).
+    static var cardTitleLine: AttributedString.LineHeight { titleLine(1.08) }
 
     /// Inter Tight SemiBold at an exact size, scaling against the nearest text style: button
     /// words and the smaller headers.

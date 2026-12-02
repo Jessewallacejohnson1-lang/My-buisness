@@ -130,7 +130,7 @@ struct PlaceCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(place.name)
                     .font(.display(28))
-                    .lineSpacing(Font.titleLineSpacing(28))
+                    .lineHeight(Font.cardTitleLine)
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

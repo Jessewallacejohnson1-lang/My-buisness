@@ -211,7 +211,7 @@ struct EventOfTheDayPoster: View {
                 if !flyerSaysIt {
                     Text(item.title)
                         .font(.display(28))
-                        .lineSpacing(Font.titleLineSpacing(28))
+                        .lineHeight(Font.cardTitleLine)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }

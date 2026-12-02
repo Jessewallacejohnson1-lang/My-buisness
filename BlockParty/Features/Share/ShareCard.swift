@@ -52,7 +52,7 @@ struct ShareCard: View {
             VStack(alignment: .leading, spacing: ShareMetric.lineGap) {
                 Text(story.title)
                     .font(.display(ShareMetric.title, relativeTo: .title3))
-                    .lineSpacing(Font.titleLineSpacing(ShareMetric.title))
+                    .lineHeight(Font.cardTitleLine)
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
                 Text(story.line)

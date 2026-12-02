@@ -60,11 +60,24 @@ final class TypographyScalingGuardTests: XCTestCase {
         }
     }
 
-    /// Card titles sit 1.08 em apart off Font Dubai's own 1.19 em line, to the half point (font-dubai 01).
-    func testTitleLineSpacingSetsCardTitlesAt108Em() {
-        XCTAssertEqual(Font.titleLineSpacing(28), -3)
-        XCTAssertEqual(Font.titleLineSpacing(24), -2.5)
-        XCTAssertEqual(Font.titleLineSpacing(19), -2)
+    /// Font Dubai's line is the 1.19 em every title spacing is worked from: a redrawn font with other
+    /// metrics fails here, not on screen.
+    func testFontDubaiLineIs119Em() {
+        registerBlockPartyFonts()
+        let font = UIFont(name: Face.title, size: 100)
+        XCTAssertEqual(font?.lineHeight ?? 0, 100 * Font.titleNaturalLine, accuracy: 0.5)
+    }
+
+    /// Card titles, as drawn: a second line adds 1.08 em (font-dubai 01). A negative `lineSpacing`
+    /// once stood here and did nothing.
+    @MainActor
+    func testCardTitleLinesSit108EmApart() {
+        func height(_ words: String) -> CGFloat {
+            let renderer = ImageRenderer(content: Text(words).font(.display(28)).lineHeight(Font.cardTitleLine).fixedSize())
+            renderer.scale = 1
+            return renderer.uiImage?.size.height ?? 0
+        }
+        XCTAssertEqual(height("Raffle\nRaffle") - height("Raffle"), 1.08 * 28, accuracy: 0.75)
     }
 
     func testNoColourLiterals() throws {

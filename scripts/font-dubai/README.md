@@ -10,4 +10,4 @@ Rebuild, from a scratch folder holding empty `outputs/` and `work/`:
     swiftc <repo>/scripts/font-dubai/specimens.swift -o spec && ./spec   # the two letter sheets, to look at
     cp "outputs/font dubai.ttf" <repo>/BlockParty/Resources/Fonts/FontDubai-Black.ttf
 
-Missing characters (Greek, Cyrillic, emoji, the middle dot) fall back to Apple's font, one character at a time.
+Missing characters (Greek, Cyrillic, emoji) fall back to Apple's font, one character at a time.

@@ -577,7 +577,7 @@ struct FeedEventCard: View {
                     // No `.tracking`: Font Dubai carries its own tight spacing.
                     // Its own line is 1.19 em, airy next to the reference's ~1.1 em; card
                     // titles sit 1.08 em apart (BP app font-dubai 01).
-                    .lineSpacing(Font.titleLineSpacing(28))
+                    .lineHeight(Font.cardTitleLine)
                     .foregroundStyle(.white)
                     // Two lines on a photo wider than 3:2: with the time under it, a third ran up into the
                     // credit on a 1.91:1 photo (BP app inside-cards 26's review). A square at accessibility

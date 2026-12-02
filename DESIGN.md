@@ -109,7 +109,7 @@ survives the monochrome system, because the map is content rather than chrome.
 
 | Helper | Maps to | Use |
 |---|---|---|
-| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Card titles take `Font.titleLineSpacing(_)` (1.08 em) |
+| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
 | `Font.displaySemi(_)` | **Inter Tight** `InterTight-SemiBold` | Button words (Attend, Follow, Continue) and smaller headers |
 | `Font.sans(_)` | system regular | Body |
 | `Font.sansMedium/Semibold/Bold(_)` | system medium/semibold/bold | UI emphasis |
