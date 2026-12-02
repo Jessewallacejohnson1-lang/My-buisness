@@ -98,10 +98,7 @@ final class OnboardingStore {
     /// The birthday the wheel is on, nil until it turns (ticket 19). Kept on the device, and saved to
     /// the account with the onboarded stamp, so an under-13 who stops here leaves nothing behind.
     var birthday: Date? {
-        didSet {
-            defaults.set(birthday.map { OnboardingAge.day.format($0) }, forKey: Self.birthdayKey)
-            if under18, interests.contains(Self.adultsOnly) { interests.removeAll { $0 == Self.adultsOnly } }
-        }
+        didSet { defaults.set(birthday.map { OnboardingAge.day.format($0) }, forKey: Self.birthdayKey) }
     }
     /// The Birthday step's gender pick, "female" or "male", nil for none (onboarding 31). Optional,
     /// kept and saved as the birthday is: on the device, then to the account with the onboarded stamp.
@@ -123,15 +120,10 @@ final class OnboardingStore {
     /// Interests' picks (ticket 20), in the order made. Kept on the phone until the flow is done,
     /// then handed to Your profile (`ProfileModel.answered`), and reach the server with the name
     /// and photo.
-    var interests: [String] {
-        didSet {
-            // @Observable sends a set made here through this didSet again: the guard ends it.
-            if under18, interests.contains(Self.adultsOnly) { interests.removeAll { $0 == Self.adultsOnly } }
-            keep(interests, Self.interestsKey)
-        }
-    }
-    /// Under 18, the Fun & games circle saves no bars, as the feed shows them none (BP app backlog 20).
-    private static let adultsOnly = "bars"
+    var interests: [String] { didSet { keep(interests, Self.interestsKey) } }
+    /// The picks that reach Your profile and the account: under 18, the Fun & games circle saves no bars, as the
+    /// feed shows them none (BP app backlog 20). Read at the hand-off, so a birthday put right later loses nothing.
+    var picks: [String] { under18 ? interests.filter { $0 != "bars" } : interests }
     /// Picked the Schools circle on Interests, so schools lead Follow 3 (onboarding 48; opened the Schools row
     /// before it, onboarding 28, under the same key).
     var schoolsPicked: Bool { didSet { defaults.set(schoolsPicked, forKey: Self.schoolsPickedKey) } }

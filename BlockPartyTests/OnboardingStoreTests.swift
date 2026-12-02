@@ -319,22 +319,15 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(store.tooYoung)
     }
 
-    /// Under 18, Fun & games saves no bars, picked before or after the birthday (BP app backlog 20).
+    /// Under 18, Fun & games hands on no bars; a birthday put right gives them back (BP app backlog 20).
     func testUnder18KeepsNoBars() throws {
         let fun = try XCTUnwrap(Interests.circles.first { $0.label == "Fun & games" })
-        let adult = onBirthday()
-        adult.birthday = Calendar.current.date(byAdding: .year, value: -30, to: .now)
-        adult.interests = Interests.toggled(fun, in: [])
-        XCTAssertTrue(adult.interests.contains("bars"))
-
-        let teen = onBirthday()
-        teen.interests = Interests.toggled(fun, in: [])
-        teen.birthday = Calendar.current.date(byAdding: .year, value: -15, to: .now)
-        XCTAssertEqual(teen.interests, ["games", "festivals"], "a birthday that makes you 15 takes bars off")
-        teen.interests = Interests.toggled(fun, in: teen.interests)
-        XCTAssertEqual(teen.interests, [], "the circle still turns off")
-        teen.interests = Interests.toggled(fun, in: teen.interests)
-        XCTAssertEqual(teen.interests, ["games", "festivals"])
+        let store = onBirthday()
+        store.interests = Interests.toggled(fun, in: [])
+        store.birthday = Calendar.current.date(byAdding: .year, value: -15, to: .now)
+        XCTAssertEqual(store.picks, ["games", "festivals"])
+        store.birthday = Calendar.current.date(byAdding: .year, value: -30, to: .now)
+        XCTAssertEqual(store.picks, ["games", "festivals", "bars"])
     }
 
     func testBirthdaySurvivesRelaunch() {

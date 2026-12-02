@@ -135,6 +135,7 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual("2nd Avenue Cuts".initial, "2")
         XCTAssertEqual("(the) bad habit".initial, "T")
         XCTAssertEqual("".initial, "")
+        XCTAssertEqual("🎉".initial, "🎉", "no letter or digit: its first character")
     }
 
     /// A food card shows the cover Block Party saved of its place, found by its registry entry;

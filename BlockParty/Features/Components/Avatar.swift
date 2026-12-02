@@ -132,8 +132,8 @@ private struct BlankFigure: Shape {
 
 extension String {
     /// A name's letter on its disc: its first letter or digit, so "2nd Avenue Cuts" shows "2", not "N" (BP app
-    /// backlog 20).
+    /// backlog 20); a name with neither, its first character.
     nonisolated var initial: String {
-        first(where: { $0.isLetter || $0.isNumber }).map { String($0).uppercased() } ?? ""
+        (first(where: { $0.isLetter || $0.isNumber }) ?? first).map { String($0).uppercased() } ?? ""
     }
 }
