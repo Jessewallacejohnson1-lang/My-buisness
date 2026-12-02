@@ -210,9 +210,13 @@ struct EventPage: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 if let game {
-                    GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
-                        .padding(.horizontal, Metric.inset)
-                        .padding(.top, Metric.buttonTop + Metric.tapBox)
+                    if let url = gamePhoto {
+                        gamePhotoTop(game, url: url)
+                    } else {
+                        GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
+                            .padding(.horizontal, Metric.inset)
+                            .padding(.top, Metric.buttonTop + Metric.tapBox)
+                    }
                     sheet
                 } else {
                     lookHero
@@ -284,12 +288,12 @@ struct EventPage: View {
         }
         // The picture runs up under the status bar, and the yellow page lays out from the screen's top too; a
         // game's page starts below it.
-        .ignoresSafeArea(edges: game == nil ? .top : [])
+        .ignoresSafeArea(edges: game == nil || gamePhoto != nil ? .top : [])
         // A game's page is its teams' colors from edge to edge, fixed while the page scrolls over them
         // (game-card 08); an Event's is its picture's colour, near-black at the foot, fixed the same way,
         // and with no picture the exact yellow.
         .background {
-            if let game {
+            if let game, gamePhoto == nil {
                 GameMatchup.backdrop(game).ignoresSafeArea()
             } else if sun {
                 Hue.brandDisc.ignoresSafeArea()
@@ -391,6 +395,41 @@ struct EventPage: View {
             actions.pageClosed(item.id)
             live?.hold(liveHolder, [])
         }
+    }
+
+    /// Our team's action photo on a game's page (game-card 41), until it fails: the page opens with it and takes its
+    /// colour, as an Event's does, in place of the teams' colours.
+    private var gamePhoto: URL? {
+        game?.photo?.url.flatMap { failedPhotos.contains($0) ? nil : $0 }
+    }
+
+    /// A game's page with our team's photo (game-card 41, Jesse's A: `references/game-action-photo/mock.html`): the photo
+    /// from the screen's top melting into its own colour, the matchup low on it, the credit at its foot as a place
+    /// photo's.
+    private func gamePhotoTop(_ game: Game, url: URL) -> some View {
+        EventMeltHero(url: url, width: width, height: photoHeight, pale: pale, cancelled: item.cancelled,
+                      ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(game.photo?.creditLine.map { "Photo, by \($0)" } ?? "Photo")
+            .overlay(alignment: .top) {
+                if !PhotoPager.isShown(url, in: shownPhotos) {
+                    SkeletonBlock(cornerRadius: 0).frame(height: photoHeight).shimmering().transition(.opacity)
+                }
+            }
+            .animation(Motion.smooth, value: shownPhotos)
+            .pullStretch()
+            .overlay(alignment: .bottom) {
+                GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
+                    .padding(.horizontal, Metric.inset)
+                    .padding(.bottom, EventLook.creditLine + EventLook.creditAboveFoot)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let credit = game.photo?.creditLine, PhotoPager.isShown(url, in: shownPhotos) {
+                    PhotoCredit(names: [credit])
+                        .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
+                        .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
+                }
+            }
     }
 
     /// No picture and no logo: the whole page is the exact yellow, with ink words (Jesse, 2026-11-06).

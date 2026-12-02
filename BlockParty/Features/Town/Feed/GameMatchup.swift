@@ -943,6 +943,9 @@ struct SplitGameCard: View {
     let place: [String]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Our team's action photo is on screen (game-card 41): until it is, and if it never loads, the split card.
+    @State private var photoReady = false
+    @State private var photoFailed = false
 
     /// The mock's card C at 370 pt wide. The teams and numbers sit at fractions of the width, so a 343 pt card keeps them.
     enum Metric {
@@ -975,7 +978,32 @@ struct SplitGameCard: View {
         static let faded: Double = 0.5
         /// Each side darker at its top, as Apple News's is: this much black there, none at the bottom.
         static let topShade: Double = 0.16
+
+        /// With our team's action photo (game-card 41, Jesse's A: `references/game-action-photo/mock.html`): the logos
+        /// low over a dark shade at the photo's foot, their names under them, the numbers beside them a little higher.
+        enum Photo {
+            static let logo: CGFloat = 56
+            static let nameGap: CGFloat = 4
+            static let teamX: [CGFloat] = [0.21, 0.79]
+            static let scoredTeamX: [CGFloat] = [0.17, 0.83]
+            /// Each column's centre, 125 pt down the 208 pt card: its foot 48 pt above the card's.
+            static let teamY: CGFloat = 125 / 208
+            static let numberX: [CGFloat] = [0.38, 0.62]
+            static let numberY: CGFloat = 115 / 208
+            static let name: CGFloat = 120
+            /// The mock's shade: dark at the top for the title, clear over the play, darkest under the teams.
+            static let shade = Gradient(stops: [.init(color: .black.opacity(0.36), location: 0),
+                                                .init(color: .black.opacity(0), location: 0.26),
+                                                .init(color: .black.opacity(0.18), location: 0.42),
+                                                .init(color: .black.opacity(0.6), location: 0.66),
+                                                .init(color: .black.opacity(0.78), location: 1)])
+            /// A Big game's title over the sport (`Game.occasion`), as the mock's "NCAA Third Round" over "Football".
+            static let subGap: CGFloat = 2
+        }
     }
+
+    /// The photo is on screen and its look takes over.
+    private var photoShown: Bool { game.photo != nil && photoReady && !photoFailed }
 
     var body: some View {
         // On the minute, as the photo cards' chip turns to Now; each second while a score comes in.
@@ -1002,8 +1030,9 @@ struct SplitGameCard: View {
     private func spoken(at date: Date) -> String {
         let live = game.live?.isLive(at: date) == true
         let before = game.final == nil && game.live == nil ? status(at: date)?.text : nil
-        return [live ? "Live" : nil, game.spoken, before, place.first].compactMap { $0 }.filter { !$0.isEmpty }
-            .joined(separator: ", ")
+        // A Big game's title first, as the photo card shows it (game-card 41).
+        return [live ? "Live" : nil, photoShown ? game.occasion : nil, game.spoken, before, place.first].compactMap { $0 }
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private func card(at date: Date) -> some View {
@@ -1019,9 +1048,20 @@ struct SplitGameCard: View {
                         .background(colors[side])
                         .clipShape(SplitSide(side: side))
                 }
+                // Our team playing, over the split card once it has loaded (game-card 41); one that fails leaves the split card.
+                if let url = game.photo?.url, !photoFailed {
+                    ZStack {
+                        FeedCardURLPhoto(url: url, onReady: { photoReady = true }, onFailure: { photoFailed = true },
+                                         loadingFill: .clear)
+                        LinearGradient(gradient: Metric.Photo.shade, startPoint: .top, endPoint: .bottom)
+                    }
+                    .frame(width: size.width, height: size.height)
+                    .opacity(photoShown ? 1 : 0)
+                }
                 ForEach(0..<2, id: \.self) { side in
                     team(side, scored: score != nil)
-                        .position(x: size.width * (score == nil ? Metric.teamX : Metric.scoredTeamX)[side], y: size.height / 2)
+                        .position(x: size.width * teamX(scored: score != nil)[side],
+                                  y: photoShown ? size.height * Metric.Photo.teamY : size.height / 2)
                     if let score {
                         Text("\(score[side])")
                             .font(.display(Metric.number))
@@ -1033,19 +1073,15 @@ struct SplitGameCard: View {
                             .contentTransition(.numericText(countsDown: false))
                             .animation(reduceMotion ? nil : Motion.smooth, value: score[side])
                             .opacity(lost(side) ? Metric.faded : 1)
-                            .position(x: size.width * Metric.numberX[side], y: size.height / 2 - Metric.numberRise)
+                            .shadow(color: .black.opacity(photoShown ? 0.35 : 0), radius: 4, y: 2)
+                            .position(x: size.width * (photoShown ? Metric.Photo.numberX : Metric.numberX)[side],
+                                      y: photoShown ? size.height * Metric.Photo.numberY : size.height / 2 - Metric.numberRise)
                             .transition(.opacity)
                     }
                 }
-                Text(game.sport)
-                    .font(.display(18))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: size.width * Metric.sportRoom - Metric.sportLeading, alignment: .leading)
-                    .padding(.leading, Metric.sportLeading)
-                    .padding(.top, Metric.sportTop)
+                title(width: size.width)
             }
+            .animation(reduceMotion ? nil : Motion.smooth, value: photoShown)
             // A refresh that brings the live score or the final moves the logos out and fades the numbers in.
             .animation(reduceMotion ? nil : Motion.smooth, value: score == nil)
             .animation(reduceMotion ? nil : Motion.smooth, value: game.final)
@@ -1057,11 +1093,39 @@ struct SplitGameCard: View {
 
     private func lost(_ side: Int) -> Bool { game.winner == 1 - side }
 
+    private func teamX(scored: Bool) -> [CGFloat] {
+        photoShown ? (scored ? Metric.Photo.scoredTeamX : Metric.Photo.teamX) : (scored ? Metric.scoredTeamX : Metric.teamX)
+    }
+
+    /// The sport at the top left; over a photo, a Big game's title with the sport under it (game-card 41).
+    private func title(width: CGFloat) -> some View {
+        let big = photoShown ? game.occasion.flatMap { $0.isEmpty ? nil : $0 } : nil
+        return VStack(alignment: .leading, spacing: Metric.Photo.subGap) {
+            Text(big ?? game.sport)
+                .font(.display(18))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if big != nil {
+                Text(game.sport)
+                    .font(.sansSemibold(13))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .lineLimit(1)
+            }
+        }
+        .shadow(color: .black.opacity(photoShown ? 0.3 : 0), radius: 3, y: 1)
+        // Over a photo there's no line to stop short of: the width less the heart's corner.
+        .frame(maxWidth: (photoShown ? width - 2 * Metric.sportLeading : width * Metric.sportRoom - Metric.sportLeading),
+               alignment: .leading)
+        .padding(.leading, Metric.sportLeading)
+        .padding(.top, Metric.sportTop)
+    }
+
     /// One school: its logo bare in the game page's white edge, its short name under it in white; faded once it has lost.
     private func team(_ side: Int, scored: Bool) -> some View {
         let team = game.teams[side]
-        let logo = scored ? Metric.scoredLogo : Metric.logo
-        return VStack(spacing: Metric.nameGap) {
+        let logo = photoShown ? Metric.Photo.logo : scored ? Metric.scoredLogo : Metric.logo
+        return VStack(spacing: photoShown ? Metric.Photo.nameGap : Metric.nameGap) {
             LogoDisc(logo: team.logo, initial: team.initial, logoSide: logo, letter: .display(40), disc: false, lift: .page)
                 .frame(width: logo, height: logo)
                 .momentPop(side)
@@ -1070,7 +1134,8 @@ struct SplitGameCard: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(maxWidth: scored ? Metric.scoredName : Metric.name)
+                .shadow(color: .black.opacity(photoShown ? 0.5 : 0), radius: 1.5, y: 1)
+                .frame(maxWidth: photoShown ? Metric.Photo.name : scored ? Metric.scoredName : Metric.name)
         }
         .opacity(lost(side) ? Metric.faded : 1)
     }

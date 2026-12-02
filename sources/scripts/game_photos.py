@@ -155,7 +155,7 @@ def social_posts(since, entries):
                 stamp = social.posted_at(row.get("time") or row.get("timestamp"))
                 if not page or not pics or not stamp:
                     continue
-                out.append({"from": f"{page['name']} on {kind.title()}", "entry_id": page["entry_id"],
+                out.append({"from": f"{page['name']} on {kind.title()}", "entry_id": page["entry_id"], "cdn": True,
                             "page": row.get("url") or page["url"], "image": pics[0]["url"], "date": stamp[:10],
                             "words": ((row.get("text") if kind == "facebook" else row.get("caption")) or "")[:400]})
     return out
@@ -229,8 +229,12 @@ def prepare(folder, db, today, days=1, site=from_site, social=None, scenes=from_
             key = f"p{sum(len(f['photos']) for f in found) + len(kept) + 1}"
             dest = folder / f"{key}.jpg"
             try:
-                grab(c["image"], dest, owner_allows=urllib.parse.urlsplit(c["image"]).netloc in
-                     {urllib.parse.urlsplit(s[0]).netloc for s in COLLEGES.values()})
+                if c.get("cdn"):  # a post's picture on Meta's servers, fetched as the social watch fetches it
+                    import social as meta
+                    meta.fetch_picture(c["image"], dest)
+                else:
+                    grab(c["image"], dest, owner_allows=urllib.parse.urlsplit(c["image"]).netloc in
+                         {urllib.parse.urlsplit(s[0]).netloc for s in COLLEGES.values()})
             except Exception as e:
                 why.append(f"{c['image'][:80]} wouldn't download ({' '.join(str(e).split())[:60]})")
                 continue
