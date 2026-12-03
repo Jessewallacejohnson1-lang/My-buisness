@@ -1067,8 +1067,6 @@ struct SplitGameCard: View {
             LogoDisc(logo: team.logo, initial: team.initial, logoSide: logo, letter: .display(40), disc: false, lift: .page,
                      raised: raised)
                 .frame(width: logo, height: logo)
-                .scaleEffect(raised ? FeedMotion.logoGrow : 1)
-                .offset(y: raised ? -FeedMotion.logoRise : 0)
                 .animation(FeedMotion.pictureAnimation(down: raised, reduceMotion: reduceMotion), value: raised)
                 .momentPop(side)
             Text(team.short)
@@ -1280,8 +1278,8 @@ struct LogoDisc: View {
     var blank: Color? = nil
     /// A game's logo lifted off what's under it, the picture alone (game-card 26): a letter stays flat.
     var lift: Lift? = nil
-    /// On a game's page lift, risen under a finger (`SplitGameCard.raised`): its cast stays where it fell on the card and
-    /// spreads as Search's logos' does in flight.
+    /// On a game's page lift, risen under a finger (`SplitGameCard.raised`): the logo grows and goes up, its cast stays
+    /// where it fell on the card and spreads as Search's logos' does in flight. A letter stays still: only logos rise.
     var raised = false
 
     enum Lift {
@@ -1345,6 +1343,8 @@ struct LogoDisc: View {
                                     stretch: raised ? 1 + FeedMotion.logoLift * SearchMetric.liftStretch : 1,
                                     strength: GameMatchup.Metric.cast * (raised ? 1 - Double(FeedMotion.logoLift) * SearchMetric.liftFade : 1),
                                     drop: raised ? FeedMotion.logoRise / FeedMotion.logoGrow : 0)
+                        .scaleEffect(raised ? FeedMotion.logoGrow : 1)
+                        .offset(y: raised ? -FeedMotion.logoRise : 0)
                         .transition(.opacity)
                 }
             } else {
