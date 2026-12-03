@@ -4,8 +4,8 @@
 //
 //  A Town card with a picture keeps its size under a finger while its picture grows in its frame, and everything else
 //  on the screen dims, the bars included (Jesse, 2026-12-01: "i want everywhere but the card to dim", "grow 105. 20
-//  percent dim"). Buttons on it keep their squish. The short white card and a game's card keep today's squish (Jesse,
-//  2026-12-02: "we want to keep our small white cards").
+//  percent dim"). Buttons on it keep their squish. A game's card keeps its size too, its two logos rising (framed-card
+//  03). The short white card keeps today's squish (Jesse, 2026-12-02: "we want to keep our small white cards").
 //
 
 import SwiftUI
@@ -31,6 +31,11 @@ private struct PicturePressHold: ViewModifier {
 extension FeedMotion {
     /// The picture's size in its frame under a finger (Jesse: "grow 105").
     static let pictureGrow: CGFloat = 1.05
+    /// A game card's two logos under a finger: this much larger and this far up, their cast left on the card, spread
+    /// this far into Search's lift in flight (1.6x wider). Jesse at framed-card 03's Check-in 1: "Yes, I agree with all".
+    static let logoGrow: CGFloat = 1.08
+    static let logoRise: CGFloat = 6
+    static let logoLift: CGFloat = 0.375
     /// How much darker everything else on the screen goes ("20 percent dim").
     static let pressDim: Double = 0.20
     /// How long a finger stays still on a card before the rest of the screen dims, so a scroll that starts on a card

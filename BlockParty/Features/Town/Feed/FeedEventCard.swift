@@ -82,8 +82,8 @@ struct FeedEventCard: View {
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
                     // A card with a picture keeps its size and its picture grows in its frame (the Picture press,
-                    // BP app framed-card 01); the white card and a game's sink, the line under them still (Jesse,
-                    // 2026-10-27).
+                    // BP app framed-card 01), a game's its two logos rise (framed-card 03); the white card sinks, the
+                    // line under it still (Jesse, 2026-10-27).
                     face
                         // Two fingers lift the photo where it sits; its words and buttons step aside (BP app photo-zoom).
                         .pinchToZoom(corner: Radius.card, slot: Hue.paper, lifted: $faceLifted)
@@ -559,7 +559,8 @@ struct FeedEventCard: View {
     @ViewBuilder
     private var imageContent: some View {
         if let game = item.game {
-            SplitGameCard(item: item, game: game, place: item.smallLines)
+            SplitGameCard(item: item, game: game, place: item.smallLines,
+                          raised: linkPressed && !faceLifted && !motionIsReduced)
         } else if let url = displayImage.url {
             // The Event page's carousel with the Event's one photo: it rubber-bands (a sideways swipe
             // used to open the Event page as if it were a tap, 2026-10-20). The place's other photos stay
@@ -660,9 +661,9 @@ struct FeedEventCard: View {
     /// heart halfway down (26 pt then): it sits 8 pt further in.
     static let whiteHeartRoom: CGFloat = 34
 
-    /// The white card and a game's card sink whole under a finger, as before the Picture press (Jesse, 2026-12-02: "keep
-    /// our small white cards"; a game's until its logos rise, framed-card 03).
-    private var sinks: Bool { item.isPhotoless || item.game != nil }
+    /// The white card sinks whole under a finger, as before the Picture press (Jesse, 2026-12-02: "keep our small white
+    /// cards"). A game's card keeps its size and its logos rise (framed-card 03).
+    private var sinks: Bool { item.isPhotoless }
 
     private var pressScale: CGFloat {
         !sinks || faceLifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
@@ -670,7 +671,7 @@ struct FeedEventCard: View {
 
     /// The Picture press: the picture grows in its frame.
     private var pictureScale: CGFloat {
-        sinks || faceLifted ? 1 : FeedMotion.pictureScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
+        sinks || item.game != nil || faceLifted ? 1 : FeedMotion.pictureScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
     }
 
     private var motionIsReduced: Bool {
