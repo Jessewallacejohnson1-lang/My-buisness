@@ -9,12 +9,12 @@
 --                            neighbours; a reader then takes the overall rate, else 0. `cards` and `people` stay for the
 --                            graph page and the probes. Remade, as a materialized view's query can't change in place; its
 --                            cron job refreshes it by name.
---   private.key_chances      20261130175128_feed_graph.sql's, reading `rate`.
---   public.feed_graph(week)  20261130175128_feed_graph.sql's, reading `rate`; each key says `few` when its Town line is
+--   private.key_chances      20261203042856_graph_town_kept.sql's, reading `rate`.
+--   public.feed_graph(week)  20261203042856_graph_town_kept.sql's, reading `rate`; each key says `few` when its Town line is
 --                            the overall rate, for too few people.
 --
 -- Roll back: 20261203035605_neighbours_count.sql's town_key_rates (with its index and grants), then
--- 20261130175128_feed_graph.sql's key_chances and feed_graph.
+-- 20261203042856_graph_town_kept.sql's key_chances and feed_graph.
 
 drop materialized view private.town_key_rates;
 create materialized view private.town_key_rates as
@@ -65,6 +65,8 @@ as $$
            sum(m.outcome) as worth
     from mine m
     join private.card_keys k on k.item_id = m.item_id
+    -- Asked by id, card_keys works out only these cards; joined alone it worked out every card (56 ms a call).
+    where k.item_id = any(array(select x.item_id from mine x))
     group by 1, 2
   ),
   overall as (
@@ -110,7 +112,6 @@ as $$
            least(now(), (d + 7)::timestamp at time zone 'America/Chicago') as ends
     from (select date_trunc('week', coalesce(p_week, (now() at time zone 'America/Chicago')::date))::date as d) w
   ),
-  guesses as (select g.* from week, private.graph_guesses(week.starts, week.ends) g),
   overall as (
     select r.rate from private.town_key_rates r where r.kind = ''
   ),
@@ -150,22 +151,23 @@ as $$
   my_cards as (
     select g.item_id, coalesce(e.title, b.title) as title, case when e.id is null then 'news' else coalesce(e.kind, 'event') end as card,
            g.kind, g.key, round(g.guess::numeric, 3) as guess, g.lifted, g.touched
-    from guesses g
+    from week, private.graph_guesses(week.starts, week.ends, auth.uid()) g
     left join public.club_events e on e.id = g.item_id
     left join public.board_items b on b.id = g.item_id
-    where g.user_id = auth.uid()
   ),
+  -- The Town from the kept totals (private.graph_town, kept each night).
   bands as (
-    select least(9, floor(g.guess * 10))::int as band, count(*) as cards, count(*) filter (where g.touched) as touched
-    from guesses g where g.guess is not null group by 1
+    select t.band, sum(t.cards)::int as cards, sum(t.touched)::int as touched
+    from week, private.graph_town t where t.week = week.day and t.band is not null group by 1
   ),
   weeks as (
-    select w.day, count(*) filter (where g.lifted) as lifted, count(*) filter (where g.lifted and g.touched) as lifted_touched,
-           count(*) filter (where not g.lifted) as other, count(*) filter (where not g.lifted and g.touched) as other_touched
+    select w.day, coalesce(sum(t.cards) filter (where t.lifted), 0)::int as lifted,
+           coalesce(sum(t.touched) filter (where t.lifted), 0)::int as lifted_touched,
+           coalesce(sum(t.cards) filter (where not t.lifted), 0)::int as other,
+           coalesce(sum(t.touched) filter (where not t.lifted), 0)::int as other_touched
     from week,
          lateral (select (week.day - 7 * i)::date as day from generate_series(0, 7) i) w
-         left join lateral private.graph_guesses(w.day::timestamp at time zone 'America/Chicago',
-                                                 least(now(), (w.day + 7)::timestamp at time zone 'America/Chicago')) g on true
+         left join private.graph_town t on t.week = w.day
     group by 1
   )
   select jsonb_build_object(
@@ -173,7 +175,8 @@ as $$
     'me', jsonb_build_object(
       'keys', coalesce((select jsonb_agg(jsonb_build_object('kind', n.kind, 'name', n.name, 'cards', n.cards,
                                                             'touched', n.touched, 'town', round(n.town::numeric, 3),
-                                                            'few', n.few, 'chance', round(n.chance::numeric, 3))
+                                                            'few', n.few,
+                                                            'chance', round(n.chance::numeric, 3))
                                          order by n.chance desc, n.cards desc, n.name) from named n), '[]'::jsonb),
       'cards', coalesce((select jsonb_agg(to_jsonb(c) - 'item_id' || jsonb_build_object('id', c.item_id)
                                           order by c.guess desc, c.title) from my_cards c), '[]'::jsonb)),
