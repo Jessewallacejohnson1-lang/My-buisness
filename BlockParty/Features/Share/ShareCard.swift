@@ -171,6 +171,25 @@ struct ShareCard: View {
     }
 }
 
+/// A held Town card, lifted in its share card's look (BP app framed-card 02): the sheet's first look, from the picture
+/// the card already shows, so it lifts in its own shape at once; else the picture loads here.
+struct HoldShareCard: View {
+    let story: ShareStory
+    let cancelled: Bool
+    @State private var loaded: CGImage?
+
+    var body: some View {
+        let photo = loaded ?? story.photo.flatMap { FeedCardImageLoader.shared.largest(for: $0) }
+        // As the sheet: the picture's own colour, grey once called off; no picture, charcoal.
+        let colour = photo.map { cancelled ? EventLook.grey : EventLook.dominant(pixels: EventLook.pixels(of: $0)) }
+        ShareCard(story: story, look: .colour(colour), photo: photo)
+            .task {
+                guard photo == nil, let url = story.photo else { return }
+                loaded = await ShareCard.picture(url)
+            }
+    }
+}
+
 /// Fine grain over the card, about 3.8 brightness levels a pixel as Hypelist's: one pixel in two a touch lighter, the
 /// other a touch darker, a third of a point each, the same pattern every time.
 private struct ShareGrain: View {

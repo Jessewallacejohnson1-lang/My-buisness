@@ -561,8 +561,8 @@ extension TownNews {
 }
 
 /// A Town card held (inside-cards 24; Jesse, 2026-11-07: "if you hold down the card, it lets you share
-/// it"): Apple's context menu, the card lifted as itself over the blurred feed, as the App Store's cards
-/// do (`references/town-card-buttons/hold/`). It took the send and the ••• off the card: Share and View
+/// it"): Apple's context menu over the blurred feed, the card lifting into its share card's look (BP app
+/// framed-card 02, `HoldShareCard`). It took the send and the ••• off the card: Share and View
 /// on Map first (Jesse: "also add view in Map to share dropdown"), then the sheet's Not interested and
 /// Mute, then Report, which opens the sheet at its reasons. Its grey title is the sheet's top line, why
 /// the card is there. Signed out, or off the Town feed, Share and View on Map alone.
@@ -571,6 +571,8 @@ struct TownCardHold: ViewModifier {
     let hostName: String
     let why: String?
     let share: (() -> Void)?
+    /// The share card it lifts into, made only once it's held.
+    let story: () -> ShareStory
     /// Report's sheet, opened at its reasons; nil, no Report (News).
     var report: Binding<Bool>? = nil
     /// The Event View on Map shows; nil for News.
@@ -580,11 +582,11 @@ struct TownCardHold: ViewModifier {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.viewOnMap) private var viewOnMap
 
-    /// Apple's lift of the whole card, its heart, Attend and host's mark included, which keep their own
+    /// Apple's lift, from the whole card into its share card; the heart, Attend and host's mark keep their own
     /// taps. No `contentShape(.contextMenuPreview, …)`: with one, no button on a held card took a tap
     /// (`EventCardPhotoTapTests`).
     func body(content: Content) -> some View {
-        content.contextMenu { items }
+        content.contextMenu { items } preview: { HoldShareCard(story: story(), cancelled: event?.cancelled == true) }
     }
 
     @ViewBuilder private var items: some View {

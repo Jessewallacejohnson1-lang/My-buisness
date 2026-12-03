@@ -85,10 +85,10 @@ struct EventOfTheDayPoster: View {
             .overlay(alignment: .bottom) { copy.opacity(item.whole && copyHeight == 0 ? 0 : 1).stepsAside(lifted) }
             // Two fingers lift the poster's photo where it sits; its words, chip and credit step aside (BP app photo-zoom).
             .pinchToZoom(corner: Radius.poster, slot: Hue.paper, lifted: $lifted)
-            // Held: Apple's menu with the poster lifted as itself, words and buttons included
-            // (inside-cards 24).
+            // Held: Apple's menu, the poster lifted in its share card's look (framed-card 02).
             .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why,
                                    share: { ShareCenter.shared.present(.event(item)) },
+                                   story: { ShareCenter.event(item).story },
                                    report: item.why == nil ? nil : $menuPresented, event: item))
             .scaleEffect(lifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: reduceMotion))
             .opacity(lifted ? 1 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: reduceMotion))

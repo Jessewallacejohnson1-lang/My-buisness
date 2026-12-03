@@ -77,7 +77,8 @@ struct TownNewsCard: View {
                         .animation(Press.animation(down: pressed, reduceMotion: reduceMotion), value: pressed)
                 }
             }
-            .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) }))
+            .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                                   story: { Self.story(news) }))
             .padding(.horizontal, inset)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,10 +161,12 @@ struct TownNewsCard: View {
     }
 
     static func share(_ news: TownNews) {
-        ShareCenter.shared.present(
-            SharePayload(story: ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo),
-                         shareText: shareText(news))
-        )
+        ShareCenter.shared.present(SharePayload(story: story(news), shareText: shareText(news)))
+    }
+
+    /// Its share card's headline, line and photo.
+    static func story(_ news: TownNews) -> ShareStory {
+        ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo)
     }
 }
 
