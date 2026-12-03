@@ -337,7 +337,7 @@ struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
     var top: CGFloat = 0
-    /// The plain row on an Event page's colour, white words; `sun`, ink words on the yellow page.
+    /// The plain row on an Event page's colour, white words; `sun`, Spotify's card on the no-picture page (inside-cards 37).
     var plain = false
     var sun = false
     @Environment(RealLifeActions.self) private var actions
@@ -357,7 +357,7 @@ struct EventHostRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 0)
             if !hosts.isEmpty {
-                VStack(alignment: .leading, spacing: plain ? 0 : Self.gap) {
+                VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.pillGap : 0) : Self.gap) {
                     ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
                         EventHostLine(host: host, plain: plain, sun: sun, first: n == 0,
                                       cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
@@ -451,7 +451,7 @@ private struct EventHostLine: View {
             if plain { row(host, opens: opens) } else { card(host, opens: opens) }
         }
         // The Picture press (framed-card 04): the row keeps its size, its picture grows and the rest of the screen dims.
-        .press(.picture(corner: plain ? 0 : Radius.card), down: pressed)
+        .press(.picture(corner: !plain ? Radius.card : sun ? EventLook.hostCorner : 0), down: pressed)
         .animation(Motion.smooth, value: actions.follow(host.target).count)
     }
 
@@ -509,26 +509,37 @@ private struct EventHostLine: View {
     }
 
     /// The plain row on an Event page: a hairline over it, the logo on a 40 pt white circle, the name at 16
-    /// and the kind at 15, Instagram's Follow at the right (the approved mock, `EventLook`).
+    /// and the kind at 15, Instagram's Follow at the right (the approved mock, `EventLook`). `sun`, Spotify's Tickets row
+    /// on its card instead: a 28 pt picture, the name and kind at 14, Follow with round ends.
     private func row(_ host: FollowRow, opens: Bool) -> some View {
-        let ink: Color = sun ? Hue.onBrandDisc : .white
+        let ink: Color = .white
         return HStack(spacing: EventLook.hostGap) {
             Group {
                 // Every picture on the plain row is round.
-                hostPicture(host)
+                hostPicture(host, size: sun ? EventLook.sunHostFace : EventLook.hostLogo)
                     .pictureGrows()
                     .clipShape(Circle())
                     .trackFrame(picture)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(host.name)
-                        .font(.sansSemibold(EventLook.hostName))
-                        .foregroundStyle(ink)
-                        .lineLimit(2)
-                    Text([EventHostRow.hostWord(host), FollowWords.count(actions.follow(host.target).count)]
+                    let name = Text(host.name)
+                    let kind = Text([EventHostRow.hostWord(host), FollowWords.count(actions.follow(host.target).count)]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.sans(EventLook.hostKind))
-                        .foregroundStyle(ink.opacity(sun ? EventLook.sunDim : EventLook.dim))
-                        .contentTransition(.numericText())
+                    // Spotify's 14s sit between Apple's text styles, so at their exact size.
+                    if sun {
+                        name.appleFont(EventLook.sunHostWords, weight: .semibold)
+                            .foregroundStyle(ink)
+                            .lineLimit(2)
+                        kind.appleFont(EventLook.sunHostWords)
+                            .foregroundStyle(ink.opacity(EventLook.sunGrey))
+                            .contentTransition(.numericText())
+                    } else {
+                        name.font(.sansSemibold(EventLook.hostName))
+                            .foregroundStyle(ink)
+                            .lineLimit(2)
+                        kind.font(.sans(EventLook.hostKind))
+                            .foregroundStyle(ink.opacity(EventLook.dim))
+                            .contentTransition(.numericText())
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -536,19 +547,28 @@ private struct EventHostLine: View {
                 .accessibilityAction { if opens { open(host) } }
             }
             .allowsHitTesting(false)
-            FollowButton(target: host.target, name: host.name, size: .row, minWidth: EventLook.followWidth, ghost: ink)
+            // Spotify's card's white button, its words dark; Following is its words, as a game page's.
+            FollowButton(target: host.target, name: host.name, size: .row, minWidth: EventLook.followWidth, ghost: sun ? nil : ink,
+                         corner: sun ? EventLook.sunFollowCorner : nil)
         }
-        .padding(.vertical, EventLook.hostPad)
+        .padding(.vertical, sun ? 0 : EventLook.hostPad)
+        .frame(minHeight: sun ? EventLook.sunCardHeight : nil)
+        .padding(.horizontal, sun ? EventLook.hostPad : 0)
         .overlay(alignment: .top) {
-            if first { ink.opacity(EventLook.hairline).frame(height: 1) }
+            if first && !sun { ink.opacity(EventLook.hairline).frame(height: 1) }
         }
-        .background { if opens { pressButton(host) } }
+        .background {
+            ZStack {
+                // Spotify's grey card (inside-cards 37).
+                if sun { RoundedRectangle(cornerRadius: EventLook.hostCorner, style: .continuous).fill(.white.opacity(EventLook.sunCard)) }
+                if opens { pressButton(host) }
+            }
+        }
     }
 
     /// The host's logo as its Town card draws it, trimmed and fitted on a white disc in a white ring (BP app
     /// inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
-    @ViewBuilder private func hostPicture(_ host: FollowRow) -> some View {
-        let size = EventLook.hostLogo
+    @ViewBuilder private func hostPicture(_ host: FollowRow, size: CGFloat) -> some View {
         if host.pictureKind == "logo", let url = host.picture.flatMap(URL.init) {
             HostMarkDisc(picture: PlacePicture(url: url, kind: .logo), name: host.name, size: size)
                 .accessibilityHidden(true)

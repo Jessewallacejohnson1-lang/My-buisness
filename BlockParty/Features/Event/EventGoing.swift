@@ -67,7 +67,8 @@ nonisolated struct GoingWords: Equatable {
     }
 }
 
-/// Luma's "6 Going" under the host: the count, a hairline, the faces and the names. Opens the card.
+/// Luma's "6 Going" under the host: the count, a hairline, the faces and the names. Opens the card. `sun`, the no-picture
+/// page's: the count as Spotify's section header, no hairline, the names at its 17 (inside-cards 37).
 struct EventGoingSection: View {
     let item: FeedCardItem
     var sun = false
@@ -93,8 +94,8 @@ struct EventGoingSection: View {
         let open: Bool
     }
 
-    private var ink: Color { sun ? Hue.onBrandDisc : .white }
-    private var dim: Color { ink.opacity(sun ? EventLook.sunDim : EventLook.dim) }
+    private var ink: Color { .white }
+    private var dim: Color { ink.opacity(EventLook.dim) }
     private var going: RealLifeActions.Going { actions.going(item) }
 
     private var yourPhoto: URL? { profile?.avatarUrl.flatMap(URL.init(string:)) }
@@ -125,11 +126,11 @@ struct EventGoingSection: View {
                         .buttonStyle(.press(.squish))
                         .accessibilityLabel([GoingMetric.count(words.total), words.names].compactMap { $0 }.joined(separator: ", "))
                         .accessibilityHint("Shows who's going")
-                        .padding(.top, GoingMetric.top)
+                        .padding(.top, sun ? EventLook.sunSectionTop : GoingMetric.top)
                         .transition(.opacity)
                 } else {
                     count(words)
-                        .padding(.top, GoingMetric.top)
+                        .padding(.top, sun ? EventLook.sunSectionTop : GoingMetric.top)
                         .transition(.opacity)
                 }
             }
@@ -150,7 +151,7 @@ struct EventGoingSection: View {
             if let tapped { opener?.push(tapped) }
             tapped = nil
         }) {
-            EventGoingCard(item: item, yourPhoto: yourPhoto, people: people ?? [], readFor: readFor, sun: sun, onPerson: opener == nil ? nil : { person in
+            EventGoingCard(item: item, yourPhoto: yourPhoto, people: people ?? [], readFor: readFor, onPerson: opener == nil ? nil : { person in
                 tapped = person
                 open = false
             })
@@ -159,8 +160,8 @@ struct EventGoingSection: View {
 
     private func count(_ words: GoingWords) -> some View {
         Text(GoingMetric.count(words.total))
-            .font(.displaySemi(GoingMetric.word))
-            .foregroundStyle(dim)
+            .font(sun ? .display(EventLook.aboutHeading) : .displaySemi(GoingMetric.word))
+            .foregroundStyle(sun ? ink : dim)
             .monospacedDigit()
             .contentTransition(.numericText())
     }
@@ -168,15 +169,17 @@ struct EventGoingSection: View {
     private func label(_ words: GoingWords) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             count(words)
-            ink.opacity(EventLook.hairline)
-                .frame(height: EventPage.Metric.hairline)
-                .padding(.top, GoingMetric.lineTop)
+            if !sun {
+                ink.opacity(EventLook.hairline)
+                    .frame(height: EventPage.Metric.hairline)
+                    .padding(.top, GoingMetric.lineTop)
+            }
             faces(words)
-                .padding(.top, GoingMetric.facesTop)
+                .padding(.top, sun ? EventLook.sunSectionGap : GoingMetric.facesTop)
             // Their line is held while the first read is out, so the page doesn't move under it.
             if words.names != nil || readFor == nil {
                 Text(words.names ?? " ")
-                    .font(.sansSemibold(GoingMetric.word))
+                    .font(sun ? .apple(EventLook.aboutWords) : .sansSemibold(GoingMetric.word))
                     .foregroundStyle(ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -239,7 +242,6 @@ private struct EventGoingCard: View {
     let yourPhoto: URL?
     let people: [Neighbor]
     let readFor: Bool?
-    let sun: Bool
     let onPerson: ((Neighbor) -> Void)?
 
     @Environment(RealLifeActions.self) private var actions
@@ -252,7 +254,7 @@ private struct EventGoingCard: View {
     @State private var safeBottom = GoingMetric.foot
 
     private var isGoing: Bool { actions.going(item).isGoing }
-    private var ink: Color { sun ? Hue.onBrandDisc : .white }
+    private var ink: Color { .white }
     /// You and everyone named.
     private var known: Int { people.count + (isGoing ? 1 : 0) }
     private var total: Int { max(actions.going(item).count, known) }
@@ -279,7 +281,7 @@ private struct EventGoingCard: View {
         .animation(reduceMotion ? nil : Motion.smooth, value: height)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
-        .preferredColorScheme(sun ? .light : .dark)
+        .preferredColorScheme(.dark)
     }
 
     private static let swap = AnyTransition.asymmetric(
@@ -371,7 +373,7 @@ private struct EventGoingCard: View {
                         Text("and \(left) more")
                             .contentTransition(.numericText())
                             .font(.sans(GoingMetric.word))
-                            .foregroundStyle(ink.opacity(sun ? EventLook.sunDim : EventLook.dim))
+                            .foregroundStyle(ink.opacity(EventLook.dim))
                             .padding(.horizontal, GoingMetric.inset)
                             .frame(height: GoingMetric.row)
                     }
