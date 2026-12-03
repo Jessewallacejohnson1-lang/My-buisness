@@ -55,6 +55,19 @@ async function did(action, ids, { who = YOU, days = 5, at = null } = {}) {
   }
 }
 
+// n neighbours of the Town's rates (feed-learns 16), after YOU and OTHER: real accounts, each counted once.
+async function neighbours(n) {
+  const ids = Array.from({ length: n }, (_, i) => `00000000-0000-0000-0016-${String(i + 1).padStart(12, '0')}`);
+  await people(db, ...ids);
+  return ids;
+}
+// The Town's rate for a key, as the Feed reads it: null until enough people stand behind it.
+async function townRate(key = 'poetry') {
+  await db.exec('reset role; refresh materialized view private.town_key_rates');
+  return (await db.query(`select cards, people, round(rate::numeric, 3)::float8 as rate from private.town_key_rates
+                          where key = $1`, [key])).rows[0];
+}
+
 async function signIn(interests = []) {
   await db.exec('reset role');
   await db.query(`insert into public.town_profiles (user_id, interests) values ($1, $2)
@@ -178,7 +191,9 @@ test("another person's taps move my Feed only through the Town's rates", async (
   const ago = (d) => `(now() - interval '${d} days')`;
   const poems = await past(8, ['poetry']);
   await add('Poetry night', townDay(3), { tags: ['poetry'] });
-  await did('open', poems, { who: OTHER, at: ago(2) });
+  // Ten neighbours open two readings each: enough people for poetry's own Town rate (feed-learns 16).
+  const town = await neighbours(10);
+  for (const [i, who] of town.entries()) await did('open', [poems[i % 8], poems[(i + 1) % 8]], { who, at: ago(2) });
   assert.equal((await byTitle({ at: now }))['Poetry night'].score.learned, 0, 'their opens are not mine');
   await did('open', poems.slice(0, 1), { at: ago(2) });
   const before = (await byTitle({ at: now }))['Poetry night'].score.learned;
@@ -204,6 +219,40 @@ test("a test install's taps never reach the Town's rates", async () => {
   // The same opens from an account with no mark are the Town's.
   await db.query(`update auth.users set raw_user_meta_data = '{}' where id = $1`, [SIM]);
   assert.deepEqual((await town()).find((r) => r.key === 'poetry'), { kind: 'tag', key: 'poetry', cards: 8 });
+});
+
+// feed-learns 16: the one who taps the most counted every card, and one account set a host's Town rate alone.
+test('a busy neighbour counts once: as much as one who met five cards, never more', async () => {
+  await reset();
+  const ago = (d) => `(now() - interval '${d} days')`;
+  const poems = await past(30, ['poetry']);
+  // Ten neighbours each open one reading and pass another: 0.3 and -0.1, a rate of 0.1.
+  for (const [i, who] of (await neighbours(10)).entries()) {
+    await did('open', [poems[2 * i]], { who, at: ago(2) });
+    await did('view', [poems[2 * i + 1]], { who, at: ago(2) });
+  }
+  assert.deepEqual(await townRate(), { cards: 20, people: 10, rate: 0.1 });
+  // One account goes to five readings, then to all thirty: worth 1 each.
+  await did('going', poems.slice(0, 5), { who: OTHER, at: ago(1) });
+  const five = await townRate();
+  await did('going', poems.slice(5), { who: OTHER, at: ago(1) });
+  const thirty = await townRate();
+  assert.equal(five.rate, 0.28, 'ten people at 0.1 with weight 2, one at 1 with weight 5: (2 + 5) / 25');
+  assert.deepEqual([thirty.cards, thirty.people, thirty.rate], [50, 11, 0.28], 'thirty cards weigh what five did');
+});
+
+test("a key takes its own Town rate only with 10 neighbours behind it, and the Town's only with 10", async () => {
+  await reset();
+  const ago = (d) => `(now() - interval '${d} days')`;
+  const poems = await past(30, ['poetry']);
+  // Nine neighbours open three readings each: 27 cards, but nine people.
+  const town = await neighbours(10);
+  for (const [i, who] of town.slice(0, 9).entries()) await did('open', poems.slice(3 * i, 3 * i + 3), { who, at: ago(2) });
+  assert.deepEqual(await townRate(), { cards: 27, people: 9, rate: null }, "nine people's taps are too few to be the Town's");
+  assert.equal((await townRate('')).rate, null, 'and the Town as a whole has nine too');
+  await did('open', [poems[27]], { who: town[9], at: ago(2) });
+  assert.deepEqual(await townRate(), { cards: 28, people: 10, rate: 0.3 });
+  assert.equal((await townRate('')).rate, 0.3);
 });
 
 test('the reason names the best key: a tag, a host, a place', async () => {

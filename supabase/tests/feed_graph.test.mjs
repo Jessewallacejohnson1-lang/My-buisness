@@ -69,6 +69,8 @@ test('his keys: poetry is his best, from five cards touched (four before the wee
   assert.deepEqual([poetry.cards, poetry.touched], [5, 5]);
   assert.equal(keys[0].name, 'poetry');
   assert.ok(poetry.chance > poetry.town);
+  // feed-learns 16: two people are too few for poetry's own Town line; it shows the Town's overall rate.
+  assert.equal(poetry.few, true);
 });
 
 test('the Town: everyone in bands and weeks, nobody one by one', async () => {
