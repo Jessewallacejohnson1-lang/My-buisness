@@ -238,8 +238,9 @@ struct AgendaCards: View {
                     AgendaCard(event: event, now: now, withDay: withDay,
                                friends: faces ? event.item.friendsGoing : [], open: openID == event.id)
                 }
-                // A card with no picture (a blank tile) keeps its squish (framed-card 04).
-                .buttonStyle(.press(event.photo != nil || event.group != nil ? .picture(corner: Radius.tile) : .squish))
+                // A card with no photo (a blank tile, a logo, the glyph) keeps its squish (framed-card 04).
+                .buttonStyle(.press(event.photo != nil || YouGroupPicture.isPhoto(event.group)
+                    ? .picture(corner: Radius.tile) : .squish))
                 .modifier(GroupCardMenu(event: event, takeOff: takeOff))
             }
         }
