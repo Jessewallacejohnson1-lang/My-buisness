@@ -419,6 +419,12 @@ struct YouHighlight<Picture: View>: View {
 /// 2026-10-16) and a circle this size has no room for one (Jesse, ticket 09 Check-in 1).
 struct YouGroupPicture: View {
     let group: TownGroup?
+
+    /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
+    /// (framed-card 04).
+    static func isPhoto(_ group: TownGroup?) -> Bool {
+        group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil && group?.imageUrl != nil
+    }
     var logoSide = YouMetric.groupLogo
     var glyph = YouMetric.groupGlyph
 
