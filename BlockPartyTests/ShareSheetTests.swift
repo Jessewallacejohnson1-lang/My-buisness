@@ -4,6 +4,7 @@
 //  (BP app share-sheet 01).
 //
 
+import SwiftUI
 import XCTest
 @testable import BlockParty
 
@@ -85,6 +86,93 @@ final class ShareSheetTests: XCTestCase {
 
     func testAnEventWithNoPhotoHasTheYellowFace() {
         XCTAssertNil(SharePayload.event(item(imageUrl: nil)).story.photo)
+    }
+
+    /// A flyer that says its own name is the card itself (BP app framed-card 05); a lineup's flyer names other
+    /// Events too, so its card keeps our title, and a photo is never bare.
+    func testOnlyAFlyerThatSaysItsNameIsBare() {
+        var flyer = item(imageUrl: Self.photo.absoluteString)
+        flyer.whole = true
+        XCTAssertTrue(SharePayload.event(flyer).story.bare)
+
+        flyer.lineup = true
+        XCTAssertFalse(SharePayload.event(flyer).story.bare, "a lineup's flyer keeps our title")
+        XCTAssertFalse(SharePayload.event(item(imageUrl: Self.photo.absoluteString)).story.bare, "a photo")
+    }
+
+    // MARK: The card's shape (BP app framed-card 05, references/share-card-shape/SPEC.md)
+
+    /// The face keeps the picture's own shape between 9:16 and 2:1, always about 150 x 188's area.
+    func testTheFaceKeepsThePicturesShapeAtOneArea() {
+        XCTAssertEqual(ShareShape.face(aspect: 1), CGSize(width: 168, height: 168))
+        XCTAssertEqual(ShareShape.face(aspect: 960.0 / 540), CGSize(width: 224, height: 126))
+        XCTAssertEqual(ShareShape.face(aspect: 9.0 / 16), CGSize(width: 126, height: 224))
+        for aspect: CGFloat in [0.5, 1, 1.5, 2] {
+            let face = ShareShape.face(aspect: aspect)
+            XCTAssertEqual(face.width * face.height, 150 * 188, accuracy: 150 * 188 * 0.02, "\(aspect)")
+        }
+    }
+
+    /// Past 9:16 or 2:1 the picture's ends are cut, never shrunk into bars.
+    func testPastTheLimitsTheEndsAreCut() {
+        XCTAssertEqual(ShareShape.face(aspect: 3), ShareShape.face(aspect: 2))
+        XCTAssertEqual(ShareShape.face(aspect: 0.3), ShareShape.face(aspect: 9.0 / 16))
+    }
+
+    /// No picture yet, or none at all: today's 150 x 188 face on today's 216 x 385 card.
+    func testNoPictureKeepsTodaysCard() {
+        XCTAssertEqual(ShareShape.face(aspect: nil), CGSize(width: 150, height: 188))
+        XCTAssertEqual(ShareShape.card(aspect: nil, bare: false), CGSize(width: 216, height: 385))
+        XCTAssertEqual(ShareShape.card(aspect: nil, bare: true), CGSize(width: 216, height: 385))
+    }
+
+    /// 33 pt of the look around the face, the name 16 pt under it and 33 under the name.
+    func testTheLookWrapsTheFace() {
+        XCTAssertEqual(ShareShape.card(aspect: 1, bare: false), CGSize(width: 234, height: 33 + 168 + 16 + 17.25 + 33))
+    }
+
+    /// What's sent is the picture alone (Jesse, 2026-12-02: "a picture with no background"): the flyer card's size,
+    /// with square edges, so no corner shows a background; with no picture, the yellow face alone.
+    func testTheSentPictureHasNoBackground() throws {
+        for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false), ("none", 150, 188, false)] {
+            let picture = name == "none" ? nil : Self.solid(width: width, height: height)
+            let story = ShareStory(title: "Market at the Meadow", line: "Tue, Dec 8 · 3 PM",
+                                   photo: picture == nil ? nil : Self.photo, bare: bare)
+            let renderer = ImageRenderer(content: ShareCard(story: story, look: nil, photo: picture))
+            renderer.scale = 3
+            let sent = try XCTUnwrap(renderer.cgImage)
+            let size = ShareShape.card(aspect: CGFloat(width) / CGFloat(height), bare: true)
+            XCTAssertEqual(sent.width, Int(size.width * 3), name)
+            XCTAssertEqual(sent.height, Int(size.height * 3), name)
+            XCTAssertEqual(Self.alpha(sent, x: 0, y: 0), 255, "\(name): the top left corner is picture, not background")
+            XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: 0), 255, name)
+        }
+    }
+
+    private static func solid(width: Int, height: Int) -> CGImage? {
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.3, alpha: 1))
+        context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return context?.makeImage()
+    }
+
+    private static func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8 {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+        return pixel[3]
+    }
+
+    /// A bare flyer is as wide as its framed card would be, in the flyer's own shape; every card fits today's slot.
+    func testABareFlyerIsTheCard() {
+        XCTAssertEqual(ShareShape.card(aspect: 960.0 / 540, bare: true), CGSize(width: 290, height: 163))
+        for aspect: CGFloat in [0.3, 9.0 / 16, 0.65, 1, 2, 3] {
+            for bare in [false, true] {
+                XCTAssertLessThanOrEqual(ShareShape.card(aspect: aspect, bare: bare).height, ShareMetric.cardHeight)
+            }
+        }
     }
 
     func testOnlyAnEventGoesToAChat() {
