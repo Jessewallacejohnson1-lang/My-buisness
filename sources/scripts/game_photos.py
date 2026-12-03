@@ -305,6 +305,7 @@ def kept_lines(run_, dry_run):
             lines.append(f"- Action photo kept for {what}: none newer than the live one ({f['now']['since']})")
             continue
         why = " / ".join(a.get("why", "") for a in said(c))
+        saved = "<its id>"
         if not dry_run:
             from PIL import Image
             import place_photos
@@ -321,9 +322,12 @@ def kept_lines(run_, dry_run):
                     step("live")
                 lines.append(f"- Action photo for {what} not saved: the same file is already there, live or taken down")
                 continue
+            from urllib.parse import quote
+            got = run_.db.rest("GET", f"place_photos?select=id&url=eq.{quote(rows[0]['url'], safe='')}")
+            saved = got[0]["id"] if got else saved  # save_picture writes return=minimal: its id read back
         lines.append(f"- Action photo live: {what}, {c['from']} {c['date']} ({c['page']}), credit "
                      f"\"{c.get('credit') or c['from']}\"; both helpers said yes: {why[:400]}. Wrong? "
-                     f"`python3 sources/scripts/place_photos.py takedown <its id> \"<why>\"`"
+                     f"`python3 sources/scripts/place_photos.py takedown {saved} \"<why>\"`"
                      + (" (dry run: nothing written)" if dry_run else ""))
     lines += [f"- No action photo for {m['name']} {m['sport']}: {m['why']}" for m in found["missed"]]
     if found.get("later"):
