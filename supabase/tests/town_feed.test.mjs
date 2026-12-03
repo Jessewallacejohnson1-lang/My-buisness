@@ -717,7 +717,7 @@ test('every friend Going comes with the Event, not the first three, newest first
   assert.equal((await feed(nowTown()))[0].score.friend, 3, 'many friends lift it no more than three did');
 });
 
-test("a friend who hides their plans, a blocked friend and a stranger only count", async () => {
+test("a friend who hides their plans, a blocked friend and a stranger only count; an anonymous one doesn't (feed-learns 14)", async () => {
   await reset();
   const quiz = await add('Quiz night', day(3), { start_time: '7 PM' });
   await neighbour(ANNA, 'Anna Lee', { plans: false });
@@ -729,7 +729,7 @@ test("a friend who hides their plans, a blocked friend and a stranger only count
   for (const who of [ANNA, BEN, CAL, DEE]) await goes(quiz, who);
   await signIn(ME);
   const [row] = await feed(nowTown());
-  assert.deepEqual([row.reason === 'friend', row.friends_going, row.going_count], [false, [], 4]);
+  assert.deepEqual([row.reason === 'friend', row.friends_going, row.going_count], [false, [], 3]);
 });
 
 test("a friend's save or Heart lifts nothing", async () => {
@@ -4870,17 +4870,17 @@ test("an Event marked for your gender moves up; the other gender's feed and no a
   await assert.rejects(db.query(`update public.club_events set for_gender = 'women'`), /club_events_for_gender/);
 });
 
-test('a Going crowd that leans to your gender lifts it, once 3 who answered are Going; a crowd like the town lifts nothing', async () => {
+test('a Going crowd that leans to your gender lifts it, once 10 who answered are Going; a crowd like the town lifts nothing', async () => {
   await reset();
   await add('Book club', '2026-10-12', { start_time: '3 PM', source_name: 'Library' });
   const yoga = await add('Sunrise yoga', '2026-10-14', { start_time: '3 PM', source_name: 'Studio' });
-  await going(yoga, 'female', 'female');
+  await going(yoga, ...Array(9).fill('female'));
   await answered(ME, 'female');
-  assert.deepEqual(await titles('2026-10-08 12:00'), ['Book club', 'Sunrise yoga'], 'two who answered are too few');
-  await going(yoga, 'female', 'female', 'female');   // the same two, and a third
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Book club', 'Sunrise yoga'], 'nine who answered are too few (feed-learns 14)');
+  await going(yoga, ...Array(10).fill('female'));   // the same nine, and a tenth
   await answered(ME, 'female');
   assert.deepEqual(await titles('2026-10-08 12:00'), ['Sunrise yoga', 'Book club']);
-  // For a woman: 4 of 4 answered are women, b = 5/6, s = (3 + 2b) / 5, lean = (s − b) / (1 − b) = 0.6, 1.8 points.
+  // For a woman: 11 of 11 answered are women, b = 12/13, s = (10 + 2b) / 12, lean = (s − b) / (1 − b) = 0.83, 2.5 points.
   // For a man (you, and one more): b = 3/7 and none of the crowd, so s < b: nothing.
   await db.exec('reset role');
   await db.query(`insert into auth.users (id) values ('00000000-0000-0000-0000-000000005299') on conflict do nothing`);
@@ -4897,6 +4897,71 @@ test("nobody reads anyone's gender: the lean is the caller's own, and none witho
   assert.deepEqual((await db.query('select * from private.gender_lean($1)', [[yoga]])).rows, []);
   assert.deepEqual((await db.query('select gender from public.town_profiles where gender is not null')).rows, [],
     "another neighbour's answer stays theirs");
+});
+
+// feed-learns 14: only neighbours count. An anonymous, test, banned or admin account's Going teaches the Feed nothing:
+// not the gender crowd, the top five's Going, the morning's importance signals or the Town's rates. A card's Going count
+// leaves out all but admin (Jesse is a neighbour), and the caller always sees their own Going in it.
+test("made-up accounts' Going moves no card; Jesse's shows on the card but teaches nothing (feed-learns 14)", async () => {
+  await reset();
+  await add('Book club', '2026-10-12', { start_time: '3 PM', source_name: 'Library' });
+  const yoga = await add('Sunrise yoga', '2026-10-14', { start_time: '3 PM', source_name: 'Studio' });
+  // Twelve women Going of each kind that isn't a neighbour, each with a past open of a yoga card too.
+  const [{ id: past }] = (await db.query(`insert into public.club_events (title, event_date, source_name, status, interests,
+                                           interests_tagged_at) values ('Yoga in the park', '2026-10-01', 'Studio', 'approved',
+                                           '{fitness}', now()) returning id`)).rows;
+  const kinds = { anonymous: `is_anonymous = true`, test: `raw_user_meta_data = '{"test": true}'`,
+                  banned: `banned_until = now() + interval '1 year'`, admin: `raw_app_meta_data = '{"admin": true}'` };
+  const made = {};
+  for (const [k, [kind, set]] of Object.entries(Object.entries(kinds))) {
+    made[kind] = Array.from({ length: 12 }, (_, i) => `00000000-0000-0000-00${k}0-0000000014${String(i).padStart(2, '0')}`);
+    await db.exec('reset role');
+    for (const id of made[kind]) {
+      await db.query(`insert into auth.users (id) values ($1)`, [id]);
+      await db.query(`update auth.users set ${set} where id = $1`, [id]);
+      await db.query(`insert into public.town_profiles (user_id, gender) values ($1, 'female')`, [id]);
+      await db.query(`insert into public.event_rsvps (event_id, user_id) values ($1, $2)`, [yoga, id]);
+      await db.query(`insert into public.feed_actions (user_id, item_id, action, at) values ($1, $2, 'open', now())`, [id, past]);
+    }
+  }
+  await answered(ME, 'female');
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Book club', 'Sunrise yoga'], '48 who are not neighbours lift nothing');
+  const lean = async () => (await db.query('select lean from private.gender_lean($1)', [[yoga]])).rows[0].lean;
+  const townGoing = async () => (await db.query('select n from private.town_going($1)', [[yoga]])).rows[0]?.n ?? 0;
+  const goingOnCard = async () => (await feed('2026-10-08 12:00')).find((r) => r.title === 'Sunrise yoga').going_count;
+  const signals = async () => {
+    await db.exec(`reset role; set role watch; set request.jwt.claims = '{"role": "watch"}'`);
+    const { rows: [r] } = await db.query('select going, seen, tapped from public.importance_signals($1::uuid[])', [[past]]);
+    const { rows: [y] } = await db.query('select going from public.importance_signals($1::uuid[])', [[yoga]]);
+    await db.exec(`reset role; reset request.jwt.claims; refresh materialized view private.town_key_rates`);
+    const { rows: [t] } = await db.query(`select cards from private.town_key_rates where kind = '' and key = ''`);
+    await answered(ME, 'female');
+    return { going: y.going, seen: r.seen, townCards: t.cards };
+  };
+  assert.deepEqual([await lean(), await townGoing(), await signals()], [0, 0, { going: 0, seen: 0, townCards: 0 }]);
+  assert.equal(await goingOnCard(), 12, "the card counts Jesse's twelve, and no one else's");
+  // An anonymous account Going sees its own Going on the card.
+  await signIn(made.anonymous[0]);
+  assert.equal(await goingOnCard(), 13, 'and its own');
+  // Ten real neighbours: the same Going now lifts it for a woman, and counts everywhere.
+  await db.exec('reset role');
+  for (let i = 0; i < 10; i++) {
+    const id = `00000000-0000-0000-0000-0000000014${String(80 + i)}`;
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `n${i}@example.com`]);
+    await db.query(`insert into public.town_profiles (user_id, gender) values ($1, 'female')`, [id]);
+    await db.query(`insert into public.event_rsvps (event_id, user_id) values ($1, $2)`, [yoga, id]);
+    await db.query(`insert into public.feed_actions (user_id, item_id, action, at) values ($1, $2, 'open', now())`, [id, past]);
+  }
+  await answered(ME, 'female');
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Sunrise yoga', 'Book club']);
+  // The Town's rates: each neighbour's two cards, the open and the Going.
+  assert.deepEqual([await townGoing(), await signals()], [10, { going: 10, seen: 10, townCards: 20 }]);
+  assert.equal(await goingOnCard(), 22, "ten neighbours and Jesse's twelve");
+  // A ban ends: that account is a neighbour again.
+  await db.exec('reset role');
+  await db.query(`update auth.users set banned_until = now() - interval '1 day' where id = any($1)`, [made.banned]);
+  await answered(ME, 'female');
+  assert.equal(await townGoing(), 22);
 });
 
 test("under 18 never sees an Event whose age mark starts at 18 or older (town-feed 52)", async () => {

@@ -17,3 +17,34 @@ final class PicturePressTests: XCTestCase {
         XCTAssertEqual(FeedMotion.pressDim, 0.20)
     }
 }
+
+/// framed-card 04: a Search row whose picture is a photo takes the Picture press; a face, a logo or a row whose
+/// photo failed keeps the row's shade (Jesse at Check-in 1: logos and faces keep their press).
+@MainActor
+final class PicturePressRowTests: XCTestCase {
+    private let photo = SearchItem.Photo.bundled("downtown")
+
+    func testAPhotoRowTakesThePicturePress() {
+        let place = SearchItem(id: "p", kind: .business, name: "Downtown", photo: photo)
+        XCTAssertEqual(ItemRow.press(place, photoFailed: false), .picture(corner: 0))
+    }
+
+    func testAFaceALogoOrAFailedPhotoKeepsTheRowShade() {
+        let person = SearchItem(id: "u", kind: .person, name: "Sam", photo: photo)
+        XCTAssertEqual(ItemRow.press(person, photoFailed: false), .row)
+        let place = SearchItem(id: "p", kind: .business, name: "Downtown", photo: photo)
+        XCTAssertEqual(ItemRow.press(place, photoFailed: true), .row)
+        XCTAssertEqual(ItemRow.press(SearchItem(id: "q", kind: .business, name: "Birdie's"), photoFailed: false), .row)
+    }
+    /// Only a Group's own photo takes the Picture press; its logo, or the glyph when it has neither, keeps the squish.
+    func testOnlyAGroupPhotoTakesThePicturePress() {
+        let url = URL(string: "https://example.com/g.jpg")!
+        var group = TownGroup(id: "g", name: "Book club")
+        XCTAssertFalse(YouGroupPicture.isPhoto(group))
+        XCTAssertFalse(YouGroupPicture.isPhoto(nil))
+        group.imageUrl = url
+        XCTAssertTrue(YouGroupPicture.isPhoto(group))
+        group.logo = PlacePicture(url: url, kind: .logo, hue: 7)
+        XCTAssertFalse(YouGroupPicture.isPhoto(group))
+    }
+}

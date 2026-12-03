@@ -45,16 +45,19 @@ enum Motion {
     }
 }
 
-/// How a button answers the finger. Everything pressable is one of these three, unless it
+/// How a button answers the finger. Everything pressable is one of these four, unless it
 /// draws something extra when pressed (Attend, •••, Next, the interest chips, Welcome's pills),
 /// and those take these numbers too.
-nonisolated enum Press {
+nonisolated enum Press: Equatable {
     /// Sinks while the finger is down, and springs back the way it went.
     case squish
     /// Fades while pressed: words alone, like Cancel.
     case dim
     /// A list row darkens a touch under the finger.
     case row
+    /// The Picture press (GLOSSARY): the button keeps its size, its picture (`pictureGrows`) grows in its frame, and
+    /// everything else on the screen dims, the dim cut to the button's `corner`.
+    case picture(corner: CGFloat)
 
     /// A squish takes the same 5 pt off anything's width, so a big card and a small icon
     /// read alike, between these two: a Town card's and Attend's 97%, a 44 pt icon's 88%.
@@ -108,6 +111,10 @@ private struct PressEffect: ViewModifier {
             content.opacity(down ? Press.dimmed : 1)
         case .row:
             content.background(Hue.ink.opacity(down ? Press.rowShade : 0))
+        case .picture(let corner):
+            content
+                .environment(\.picturePressed, down)
+                .picturePress(down, reduceMotion: reduceMotion, corner: corner)
         }
     }
 }

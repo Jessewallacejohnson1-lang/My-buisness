@@ -331,6 +331,7 @@ struct PlaceEventsSection: View {
             Hue.fill
                 .frame(width: Size.listPhoto, height: Size.listPhoto)
                 .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
+                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: Size.tagGap) {
@@ -364,7 +365,7 @@ struct PlaceEventsSection: View {
         .contentShape(Rectangle())
 
         return VStack(alignment: .leading, spacing: 0) {
-            opener(event.item) { label }
+            opener(event.item, press: event.photo != nil ? .picture(corner: 0) : .row) { label }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([event.item.title, event.startSpoken(now: now), tag, more]
                     .compactMap { $0 }.joined(separator: ", "))
@@ -409,7 +410,7 @@ struct PlaceEventsSection: View {
     /// One of a repeat's more dates, "Nov 28 / Saturday" with a chevron, opening that date's Event page.
     private func date(of event: DailyEvent, now: Date) -> some View {
         let title = PlaceEvents.title(PlaceEvents.calendar.startOfDay(for: event.starts), now: now)
-        return opener(event.item) {
+        return opener(event.item, press: .row) {
             HStack(spacing: Size.lineGap) {
                 Text("\(Text(title.day).foregroundStyle(Hue.ink))\(Text(" / " + title.weekday).foregroundStyle(Hue.weekday))")
                     .font(.sans(15))
@@ -427,7 +428,7 @@ struct PlaceEventsSection: View {
     }
 
     /// Opens the Event page as the month's rows do: pushed in the page's stack, or by the opener over the whole app.
-    private func opener(_ item: FeedCardItem, @ViewBuilder label: () -> some View) -> some View {
+    private func opener(_ item: FeedCardItem, press: Press, @ViewBuilder label: () -> some View) -> some View {
         let label = label()
         return Group {
             if let openEvent {
@@ -436,7 +437,7 @@ struct PlaceEventsSection: View {
                 NavigationLink(value: item) { label }
             }
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(press))
     }
 
     private func line(_ glyph: String, _ text: String) -> some View {

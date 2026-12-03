@@ -214,7 +214,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                     card {
                         ForEach(face.groups) { group in
                             Button { openGroup(group) } label: { groupRow(group) }
-                                .buttonStyle(.press(.squish))
+                                // A logo or the glyph keeps its squish (framed-card 04).
+                                .buttonStyle(.press(YouGroupPicture.isPhoto(group) ? .picture(corner: 0) : .squish))
                                 .padding(.top, Sizes.rowTop)
                         }
                         if let startGroup {
@@ -480,6 +481,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
             Hue.fill
                 .overlay { YouGroupPicture(group: group) }
                 .frame(width: Sizes.tile, height: Sizes.tile)
+                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
                 // Asks to join waiting on a Group you run (start-a-group 03): the quiet yellow dot.
                 .overlay(alignment: .topTrailing) {
