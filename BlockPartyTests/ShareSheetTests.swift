@@ -4,6 +4,7 @@
 //  (BP app share-sheet 01).
 //
 
+import SwiftUI
 import XCTest
 @testable import BlockParty
 
@@ -128,6 +129,42 @@ final class ShareSheetTests: XCTestCase {
     /// 33 pt of the look around the face, the name 16 pt under it and 33 under the name.
     func testTheLookWrapsTheFace() {
         XCTAssertEqual(ShareShape.card(aspect: 1, bare: false), CGSize(width: 234, height: 33 + 168 + 16 + 17.25 + 33))
+    }
+
+    /// What's sent is the picture alone (Jesse, 2026-12-02: "a picture with no background"): the flyer card's size,
+    /// with square edges, so no corner shows a background. The proof stills land in the test's temp folder.
+    func testTheSentPictureHasNoBackground() throws {
+        for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false)] {
+            let picture = try XCTUnwrap(Self.solid(width: width, height: height))
+            let story = ShareStory(title: "Market at the Meadow", line: "Tue, Dec 8 · 3 PM", photo: Self.photo, bare: bare)
+            let renderer = ImageRenderer(content: ShareCard(story: story, look: nil, photo: picture))
+            renderer.scale = 3
+            let sent = try XCTUnwrap(renderer.cgImage)
+            let size = ShareShape.card(aspect: CGFloat(width) / CGFloat(height), bare: true)
+            XCTAssertEqual(sent.width, Int(size.width * 3), name)
+            XCTAssertEqual(sent.height, Int(size.height * 3), name)
+            XCTAssertEqual(Self.alpha(sent, x: 0, y: 0), 255, "\(name): the top left corner is picture, not background")
+            XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: 0), 255, name)
+            if let data = UIImage(cgImage: sent).pngData() {
+                try? data.write(to: FileManager.default.temporaryDirectory.appending(path: "share-sent-\(name).png"))
+            }
+        }
+    }
+
+    private static func solid(width: Int, height: Int) -> CGImage? {
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.3, alpha: 1))
+        context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return context?.makeImage()
+    }
+
+    private static func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8 {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+        return pixel[3]
     }
 
     /// A bare flyer is as wide as its framed card would be, in the flyer's own shape; every card fits today's slot.
