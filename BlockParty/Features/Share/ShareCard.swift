@@ -154,6 +154,11 @@ struct ShareCard: View {
         .allowsHitTesting(false)
     }
 
+    /// The look's colour: the picture's own, grey once called off.
+    static func colour(of image: CGImage, cancelled: Bool) -> UInt32 {
+        cancelled ? EventLook.grey : EventLook.dominant(pixels: EventLook.pixels(of: image))
+    }
+
     /// The picture, from the cache a card or page already filled, else fetched and decoded here.
     static func picture(_ url: URL) async -> CGImage? {
         if let shown = FeedCardImageLoader.shared.largest(for: url) { return shown }
@@ -180,8 +185,8 @@ struct HoldShareCard: View {
 
     var body: some View {
         let photo = loaded ?? story.photo.flatMap { FeedCardImageLoader.shared.largest(for: $0) }
-        // As the sheet: the picture's own colour, grey once called off; no picture, charcoal.
-        let colour = photo.map { cancelled ? EventLook.grey : EventLook.dominant(pixels: EventLook.pixels(of: $0)) }
+        // No picture, charcoal.
+        let colour = photo.map { ShareCard.colour(of: $0, cancelled: cancelled) }
         ShareCard(story: story, look: .colour(colour), photo: photo)
             .task {
                 guard photo == nil, let url = story.photo else { return }

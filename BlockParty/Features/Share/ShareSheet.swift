@@ -155,8 +155,7 @@ struct ShareSheet: View {
         guard let url = payload.story.photo, let image = await ShareCard.picture(url) else { return }
         photo = image
         center.shownPhoto = image
-        let pixels = EventLook.pixels(of: image)
-        colour = payload.card?.cancelled == true ? EventLook.grey : EventLook.dominant(pixels: pixels)
+        colour = ShareCard.colour(of: image, cancelled: payload.card?.cancelled == true)
     }
 
     // MARK: The people an Event goes to
