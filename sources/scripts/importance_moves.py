@@ -5,13 +5,14 @@ acts on rises, what nobody acts on falls.
 
 Each card of the next 14 days that has a level (an Event, or News the Town feed still shows) carries the signals it had when
 its level was last looked at (`importance_signals`): Going, Hearts, comments, how many places post it, how many people did
-more than see it, and `quiet`, seen by QUIET_SEEN people or more with no tap at all. A card whose signals changed since then
-goes to the same two Sonnet helpers as a new one (sources/models/importance-move.md), with its level and its signals. The
-lower level wins, then:
+more than see it, and `quiet`, seen by QUIET_SEEN people or more with under QUIET_SHARE of them tapping. A card whose
+signals changed since then goes to the same two Sonnet helpers as a new one (sources/models/importance-move.md), with its
+level and its signals. Then:
 
-- a card moves at most one step a day, up or down;
-- a move into 4 or 5 needs both helpers (the lower level is both helpers' at least);
-- a City's Event never drops to 1, and a weekly Event stays at 3 at most (importance.held).
+- a card moves only when both helpers move it the same way, and one step a day at most, up or down;
+- a re-rate never moves a card to 1: level 1 (routine business, only its followers see it) is the first rating's call, so
+  views alone never take a card out of other people's Feeds (BP app feed-learns 15; Jesse, 2026-12-02);
+- a weekly Event stays at 3 at most (importance.held).
 
 The signals come from `public.importance_signals`, which leaves the admin's own taps out. A card either helper left out waits
 for tomorrow with its old signals, so it is asked again. `prepare` and `keep` are steps of importance.py's own.
@@ -32,7 +33,7 @@ import write_judged  # noqa: E402
 from db import DbError  # noqa: E402,F401  (the self-test's)
 
 DAYS = 14
-QUIET_SEEN = 20  # seen by this many people with no tap: the helpers may lower it (the agent's guess, Jesse's yes 2026-11-29)
+QUIET_SEEN, QUIET_SHARE = 50, 0.02  # seen by 50 or more, under 2% tapped: the helpers may lower it (BP app feed-learns 15)
 SIGNALS = ("going", "hearts", "comments", "places", "tapped", "quiet")
 READINGS = ("importance-move.jsonl", "importance-move-2.jsonl")
 FOLDER = "importance-moves"
@@ -43,14 +44,19 @@ def signals_of(row):
     """A card's signals as the re-rate compares them, from importance_signals' row."""
     # Its own host's posting is no news: a card posted by none or one place counts as one.
     return {"going": row["going"], "hearts": row["hearts"], "comments": row["comments"], "places": max(row["places"], 1),
-            "tapped": row["tapped"], "quiet": row["seen"] >= QUIET_SEEN and row["tapped"] == 0, "seen": row["seen"]}
+            "tapped": row["tapped"], "quiet": quiet(row["seen"], row["tapped"]), "seen": row["seen"]}
+
+
+def quiet(seen, tapped):
+    """Many saw it and almost none acted: a share, so a few made-up views can't make a card quiet."""
+    return seen >= QUIET_SEEN and tapped < seen * QUIET_SHARE
 
 
 def summed(rows):
     """One line's signals over its dates: counts added, places and people at the most of any date."""
     out = {k: sum(r[k] for r in rows) for k in ("going", "hearts", "comments")}
     out.update({k: max(r[k] for r in rows) for k in ("places", "tapped", "seen")})
-    out["quiet"] = out["seen"] >= QUIET_SEEN and out["tapped"] == 0
+    out["quiet"] = quiet(out["seen"], out["tapped"])
     return out
 
 
@@ -71,7 +77,7 @@ def why(now, then):
         if now.get(k, BASE[k]) != then[k]:
             parts.append(word.format(now.get(k, BASE[k])))
     if now.get("quiet") and not then.get("quiet"):
-        parts.append(f"seen by {now['seen']}, no taps")
+        parts.append(f"seen by {now['seen']}, opened by {now.get('tapped', 0)}")
     return ", ".join(parts) or "no change"
 
 
@@ -148,17 +154,15 @@ def prepare(run_, now=None):
 
 
 def decide(lines, first, second):
-    """{line id: new level} for the lines both helpers answered: the lower, one step from its level at most, a City's Event
-    not to 1 unless it is there already, a weekly one at 3 at most."""
+    """{line id: new level} for the lines both helpers answered: one step their way when both move it the same way, never to
+    1 unless it is there already, a weekly one at 3 at most."""
     out = {}
     for e in lines:
         if e["id"] not in first or e["id"] not in second:
             continue
-        old = e["level"]
-        new = max(old - 1, min(old + 1, min(first[e["id"]], second[e["id"]])))
+        old, (lo, hi) = e["level"], sorted((first[e["id"]], second[e["id"]]))
+        new = old + 1 if lo > old else max(old - 1, 2) if hi < old else old
         if e["kind"] == "event":
-            if e.get("city") and old > 1:
-                new = max(new, 2)
             new = importance.held(new, {"weekly": e.get("weekly")})
         out[e["id"]] = new
     return out
@@ -220,13 +224,15 @@ def selftest():
 
     line = lambda i, level, **more: {"id": i, "kind": "event", "level": level, "same": [], **more}
     lines = [line("up", 3), line("jump", 2), line("down", 4), line("city", 2, city=True), line("meet", 1, city=True),
-             line("weekly", 3, weekly=True), line("one", 3), line("news", 2, kind="news", city=True)]
-    first = {"up": 4, "jump": 5, "down": 1, "city": 1, "meet": 1, "weekly": 5, "one": 5, "news": 1}
-    second = {"up": 5, "jump": 5, "down": 2, "city": 1, "meet": 1, "weekly": 5, "news": 1}
+             line("weekly", 3, weekly=True), line("one", 3), line("news", 2, kind="news"), line("two", 2), line("rise", 1)]
+    first = {"up": 4, "jump": 5, "down": 1, "city": 1, "meet": 1, "weekly": 5, "one": 5, "news": 1, "two": 1, "rise": 3}
+    second = {"up": 5, "jump": 5, "down": 2, "city": 1, "meet": 1, "weekly": 5, "news": 1, "two": 1, "rise": 2}
     got = decide(lines, first, second)
-    ok(got == {"up": 4, "jump": 3, "down": 3, "city": 2, "meet": 1, "weekly": 3, "news": 1},
-       f"one step a day, the lower wins, a City's Event not to 1, a weekly at 3 at most, one helper alone waits: {got}")
+    ok(got == {"up": 4, "jump": 3, "down": 3, "city": 2, "meet": 1, "weekly": 3, "news": 2, "two": 2, "rise": 2},
+       f"one step a day, never to 1 (a 1 stays and may rise), a weekly at 3 at most, one helper alone waits: {got}")
     ok(decide([line("a", 3)], {"a": 4}, {"a": 3}) == {"a": 3}, "a move into 4 needs both helpers")
+    ok(decide([line("a", 3)], {"a": 2}, {"a": 3}) == {"a": 3} and decide([line("a", 3)], {"a": 2}, {"a": 2}) == {"a": 2},
+       "a move down needs both helpers too")
 
     ok(not changed({"going": 0, "hearts": 0, "comments": 0, "places": 1, "tapped": 0, "quiet": False}, None)
        and changed({"places": 2}, {"places": 1}) and changed({"quiet": True}, None) and changed({"places": 1}, {"places": 2}),
@@ -237,11 +243,11 @@ def selftest():
                {"going": 2, "hearts": 1, "comments": 0, "places": 3, "tapped": 0, "seen": 10}])
        == {"going": 3, "hearts": 1, "comments": 0, "places": 3, "tapped": 3, "seen": 30, "quiet": False},
        "a line's dates add their Going and Hearts, its places and people are its busiest date's")
-    ok(signals_of({"going": 0, "hearts": 0, "comments": 0, "places": 1, "tapped": 0, "seen": QUIET_SEEN})["quiet"]
-       and not signals_of({"going": 0, "hearts": 0, "comments": 0, "places": 1, "tapped": 1, "seen": 99})["quiet"],
-       f"quiet: seen by {QUIET_SEEN} or more with no tap")
+    ok(quiet(50, 0) and quiet(100, 1) and not quiet(49, 0) and not quiet(100, 2) and not quiet(50, 1)
+       and not signals_of({"going": 0, "hearts": 0, "comments": 0, "places": 1, "tapped": 0, "seen": 21})["quiet"],
+       "quiet: seen by 50 or more, under 2% opened; 20 made-up views make no card quiet")
     ok(why({"places": 3, "going": 2, "quiet": False}, {"places": 1}) == "posted by 3 places, 2 Going"
-       and why({"quiet": True, "seen": 25}, {}) == "seen by 25, no taps", "the reason says what changed")
+       and why({"quiet": True, "seen": 60}, {}) == "seen by 60, opened by 0", "the reason says what changed")
 
     ev = lambda i, title, day, level, sig=None, **more: {
         "id": i, "title": title, "event_date": day, "source_name": "Sal's", "club_id": None, "submitted_by": None, "clubs": None,
