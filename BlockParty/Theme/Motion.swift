@@ -45,7 +45,7 @@ enum Motion {
     }
 }
 
-/// How a button answers the finger. Everything pressable is one of these three, unless it
+/// How a button answers the finger. Everything pressable is one of these four, unless it
 /// draws something extra when pressed (Attend, •••, Next, the interest chips, Welcome's pills),
 /// and those take these numbers too.
 nonisolated enum Press: Equatable {

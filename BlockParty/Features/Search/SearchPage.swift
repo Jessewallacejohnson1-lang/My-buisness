@@ -886,7 +886,8 @@ struct PhotoCard: View {
     @State private var photoFrame = FrameBox()
 
     var body: some View {
-        OpenButton(item: item, press: .picture(corner: Radius.photoCard), tap: tap) {
+        // A logo in place of a photo keeps its squish (framed-card 04).
+        OpenButton(item: item, press: item.photo != nil ? .picture(corner: Radius.photoCard) : .squish, tap: tap) {
             VStack(alignment: .leading, spacing: 0) {
                 SearchPhoto(item: item)
                     .frame(maxWidth: .infinity)

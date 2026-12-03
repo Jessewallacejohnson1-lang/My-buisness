@@ -547,7 +547,8 @@ struct CalendarRow: View {
                     NavigationLink(value: event.item) { label }
                 }
             }
-            .buttonStyle(.press(.picture(corner: 0)))
+            // A row with no photo keeps the row's shade (framed-card 04).
+            .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(event.item.title), \(event.startSpoken(now: now))")
             heart
