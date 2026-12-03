@@ -21,8 +21,11 @@ struct ShareCard: View {
 
     /// The card's size in the sheet: today's 216 x 385 until the picture's shape is known.
     static func size(_ story: ShareStory, photo: CGImage?) -> CGSize {
-        ShareShape.card(aspect: ShareShape.aspect(of: photo), bare: story.bare && photo != nil)
+        ShareShape.card(aspect: ShareShape.aspect(of: photo), bare: isBare(story, photo: photo))
     }
+
+    /// A flyer that says its own name, once it's in: the card is the flyer alone.
+    static func isBare(_ story: ShareStory, photo: CGImage?) -> Bool { story.bare && photo != nil }
 
     private var aspect: CGFloat? { ShareShape.aspect(of: photo) }
     /// The picture that's sent has no picture to wait for: the yellow face keeps today's 150 x 188 shape.
@@ -33,7 +36,7 @@ struct ShareCard: View {
 
     var body: some View {
         Group {
-            if let look, !(story.bare && photo != nil) {
+            if let look, !Self.isBare(story, photo: photo) {
                 framed(look)
             } else {
                 bare

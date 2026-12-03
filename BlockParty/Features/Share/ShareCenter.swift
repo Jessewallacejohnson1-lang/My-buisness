@@ -136,8 +136,9 @@ final class ShareCenter: ObservableObject {
 
     /// The picture that goes out, drawn at 3x: the card's picture alone, with no look around it and square edges
     /// (Jesse, 2026-12-02, BP app framed-card 05: "when it is actually sent ... a picture with no background").
+    /// nil while its photo is still on its way, so a loading shimmer is never sent.
     func renderedImage() -> UIImage? {
-        guard let payload else { return nil }
+        guard let payload, payload.story.photo == nil || shownPhoto != nil else { return nil }
         let r = ImageRenderer(content: ShareCard(story: payload.story, look: nil, photo: shownPhoto))
         r.scale = 3
         return r.uiImage

@@ -132,11 +132,12 @@ final class ShareSheetTests: XCTestCase {
     }
 
     /// What's sent is the picture alone (Jesse, 2026-12-02: "a picture with no background"): the flyer card's size,
-    /// with square edges, so no corner shows a background. The proof stills land in the test's temp folder.
+    /// with square edges, so no corner shows a background; with no picture, the yellow face alone.
     func testTheSentPictureHasNoBackground() throws {
-        for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false)] {
-            let picture = try XCTUnwrap(Self.solid(width: width, height: height))
-            let story = ShareStory(title: "Market at the Meadow", line: "Tue, Dec 8 · 3 PM", photo: Self.photo, bare: bare)
+        for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false), ("none", 150, 188, false)] {
+            let picture = name == "none" ? nil : Self.solid(width: width, height: height)
+            let story = ShareStory(title: "Market at the Meadow", line: "Tue, Dec 8 · 3 PM",
+                                   photo: picture == nil ? nil : Self.photo, bare: bare)
             let renderer = ImageRenderer(content: ShareCard(story: story, look: nil, photo: picture))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
