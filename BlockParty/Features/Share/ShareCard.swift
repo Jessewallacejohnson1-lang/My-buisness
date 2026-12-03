@@ -100,7 +100,7 @@ struct ShareCard: View {
                         .lineLimit(2)
                     Spacer(minLength: 0)
                     BlockPartyWordmark(height: ShareMetric.bareName)
-                        .opacity(ShareMetric.bareNameOpacity)
+                        .opacity(yellow ? 1 : ShareMetric.bareNameOpacity)
                 }
             }
             .foregroundStyle(yellow ? Hue.onBrandDisc : Hue.surface)

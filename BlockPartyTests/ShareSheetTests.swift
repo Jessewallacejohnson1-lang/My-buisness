@@ -146,9 +146,6 @@ final class ShareSheetTests: XCTestCase {
             XCTAssertEqual(sent.height, Int(size.height * 3), name)
             XCTAssertEqual(Self.alpha(sent, x: 0, y: 0), 255, "\(name): the top left corner is picture, not background")
             XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: 0), 255, name)
-            if let data = UIImage(cgImage: sent).pngData() {
-                try? data.write(to: FileManager.default.temporaryDirectory.appending(path: "share-sent-\(name).png"))
-            }
         }
     }
 
