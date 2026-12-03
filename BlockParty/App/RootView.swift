@@ -395,6 +395,8 @@ struct MainTabsView: View {
                 .environment(opener.business)
                 .environment(searchModel)
                 .environment(\.openEvent, opener.eventDoor)
+                // Outside the shell, so it dims for its own pictures (framed-card 04).
+                .picturePressDim()
         }
         .onAppear {
             opener.business.reduceMotion = reduceMotion

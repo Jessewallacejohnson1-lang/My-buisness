@@ -12,7 +12,7 @@ the briefs above, `level` (its level now), and `signals`, the counts that moved 
 - `going`: neighbours who tapped Going; `hearts`: who hearted it; `comments`: comments on it;
 - `places`: how many places post it (its own host counts as one): 3 or more means the town is passing it around;
 - `tapped`: how many people did more than see it (opened it, shared it, tapped its place, map or link);
-- `seen` with `quiet: true`: that many people saw it in their Feed and none of them touched it.
+- `seen` with `quiet: true`: that many people saw it in their Feed and almost none (under 2%) opened it.
 
 A count left out is 0. The Town is small and the app is young: one or two Going is already a few neighbours.
 
@@ -21,8 +21,8 @@ A count left out is 0. The Town is small and the app is young: one or two Going 
 - **Up a level** when the Town plainly cares more than its level says: several places post it, several neighbours are
   Going or hearted it, many opened it. A 3 that five places post or six neighbours are Going to is a 4. Only something
   the whole Town turns out for is a 5.
-- **Down a level** when `quiet`: many saw it and nobody acted, so it matters less to the Town than its level says. A 3
-  that 30 neighbours scrolled past is a 2.
+- **Down a level** when `quiet`: many saw it and almost nobody acted, so it matters less to the Town than its level
+  says. A 3 that 60 neighbours scrolled past is a 2. A 2 stays a 2: being passed over never makes a card routine business.
 - **The same level** when the signals fit it: a 4 with two Going is still a 4; a single open moves nothing.
 - The briefs' rules still hold: a `weekly` card is a 3 at most; a `city` Event is a 1 only when it is a meeting.
 

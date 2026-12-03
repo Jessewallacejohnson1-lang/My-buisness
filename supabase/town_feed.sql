@@ -469,8 +469,8 @@ as $$
     select l.* from private.my_learned(p_now, array(select s.id from shown s)) l
   ),
   counted as (
-    -- The Event card (codebase-health-2 02), and from it Going counted once (every account's) and the
-    -- caller's friends Going.
+    -- The Event card (codebase-health-2 02), the caller's friends Going with it, and Going counted once by the
+    -- neighbours the Feed learns from (feed-learns 14: no anonymous, test, banned or admin account), not the card's count.
     select s.*,
            -- A game's side the caller follows, as game.mine (daily-tab 27): the app's Following row says "vs" the
            -- other side and shows this one's logo.
@@ -478,7 +478,7 @@ as $$
                          then jsonb_set(ec.card, '{game,mine}',
                                         (select to_jsonb(t.uuid) from public.teams t where t.id = s.school_team)) end,
                     ec.card) as card,
-           (ec.card->>'going_count')::int as going_n,
+           coalesce(tg.n, 0) as going_n,
            -- New (town-feed 36, 38, 41): in the feed, posted or its show-from day come, since the caller's
            -- last visit or in the last 24 hours, whichever reaches further back (least() skips a missing
            -- last visit), its series' first date, and no date of it seen yet. Signed out, a found Event has
@@ -538,6 +538,7 @@ as $$
     cross join town
     -- The Event card, friends Going (ticket 28) with it: asked once for every shown Event.
     left join private.event_cards(array(select x.id from shown x)) ec on ec.id = s.id
+    left join private.town_going(array(select x.id from shown x)) tg on tg.event_id = s.id
     left join private.gender_lean(array(select x.id from shown x)) gl on gl.event_id = s.id
     left join private.age_fit(array(select x.id from shown x), p_now) af on af.event_id = s.id
     left join labels lb on lb.series = s.series

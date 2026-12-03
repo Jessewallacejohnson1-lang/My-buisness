@@ -1025,7 +1025,11 @@ word shrinks with the circle and clicks together into Bp! 0.12 s in, in 0.06 s (
 squash, lean or tab bar dip. Then, with "yes merge": "make the first opening however (when you
 first open the app the original one that comes forward and fades": with no tab bar to go to (the
 first open, on the Welcome) the word comes forward to 6x on the old launch's glide spring and
-fades, as its zoom through did, while the yellow fades. Reduce Motion keeps the plain fade.
+fades, as its zoom through did, while the yellow fades. Reduce Motion keeps the plain fade. He
+meant "the one that shoots at you", Nov 14's, "only ... when someones logged out": so signed out
+(no tab bar) it is the 2026-11-14 shoot-out exactly, from iOS main 0463857: 6x on the fast spring
+(0.26, 0.95), the word gone by 60% of the way, the yellow and signature fading in 0.18 s, the app
+settling from 105% (the safe-area padding trick of 2026-11-01 is back for it).
 
 ## Open — should the server decide which posts go live?
 

@@ -547,7 +547,8 @@ struct CalendarRow: View {
                     NavigationLink(value: event.item) { label }
                 }
             }
-            .buttonStyle(.press(.row))
+            // A row with no photo keeps the row's shade (framed-card 04).
+            .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(event.item.title), \(event.startSpoken(now: now))")
             heart
@@ -560,6 +561,7 @@ struct CalendarRow: View {
                     Hue.fill
                         .frame(width: photo, height: photo)
                         .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
+                        .pictureGrows()
                         .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
                     VStack(alignment: .leading, spacing: CalendarMetric.rowLines) {
                         Text(event.item.title)
