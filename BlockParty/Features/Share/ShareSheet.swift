@@ -57,7 +57,8 @@ struct ShareSheet: View {
         _detent = State(initialValue: .height(height))
     }
 
-    private var looks: [ShareLook] { [.colour(colour), .pale(colour)] }
+    /// The colour look and the pale one; a flyer that says its own name has no look, so one card (Jesse, framed-card 05).
+    private var looks: [ShareLook] { payload.story.bare && photo != nil ? [.colour(colour)] : [.colour(colour), .pale(colour)] }
 
     var body: some View {
         Group {
@@ -75,8 +76,6 @@ struct ShareSheet: View {
         }
         .task { await loadPhoto() }
         .task { await loadPeople() }
-        .onChange(of: look) { _, _ in center.shownLook = looks[look ?? 0] }
-        .onChange(of: colour) { _, _ in center.shownLook = looks[look ?? 0] }
     }
 
     private func closeSearch() {
@@ -136,14 +135,17 @@ struct ShareSheet: View {
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, (proxy.size.width - ShareMetric.cardWidth) / 2, for: .scrollContent)
+            .contentMargins(.horizontal, (proxy.size.width - ShareCard.size(payload.story, photo: photo).width) / 2,
+                            for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $look)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
         }
+        // Every card fits today's 385 pt: a shorter one sits in its middle, so the rows under it stay put (framed-card 05).
         .frame(height: ShareMetric.cardHeight)
         .animation(reduceMotion ? nil : Motion.smooth, value: colour)
+        .animation(reduceMotion ? nil : Motion.smooth, value: photo != nil)
     }
 
     private func loadPhoto() async {

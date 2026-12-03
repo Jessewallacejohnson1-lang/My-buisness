@@ -21,6 +21,9 @@ struct ShareStory: Equatable {
     var title: String
     var line: String
     var photo: URL?
+    /// The picture is a flyer that says its own name: the card is the flyer itself, with no look around it and no
+    /// title of ours (Jesse, 2026-12-01, BP app framed-card 05).
+    var bare = false
 }
 
 /// One share: the card, the words that go with it, and for an Event, the Event a chat gets.
@@ -73,8 +76,7 @@ final class ShareCenter: ObservableObject {
     weak var groups: GroupsModel?
     weak var actions: RealLifeActions?
 
-    /// The card as the sheet shows it now: what Save image sends, and Messages and More for all but an Event with a link.
-    var shownLook = ShareLook.charcoal
+    /// The card's picture, once decoded: what Save image sends, and Messages and More for all but an Event with a link.
     var shownPhoto: CGImage?
 
     func present(_ payload: SharePayload) {
@@ -83,7 +85,6 @@ final class ShareCenter: ObservableObject {
         // A Group's Event has its link only when the Group is public, which only the Town's list of Groups knows.
         if payload.isEvent, let card = payload.card { payload.link = SharePayload.eventLink(card, groups: groups?.all) }
         self.payload = payload
-        shownLook = .charcoal
         shownPhoto = nil
         guard showWindow() else {
             // No foreground window scene to present into: don't wedge the singleton for future shares.
@@ -133,10 +134,11 @@ final class ShareCenter: ObservableObject {
         return top
     }
 
-    /// The card as shown, drawn to a picture at 3x.
+    /// The picture that goes out, drawn at 3x: the card's picture alone, with no look around it and square edges
+    /// (Jesse, 2026-12-02, BP app framed-card 05: "when it is actually sent ... a picture with no background").
     func renderedImage() -> UIImage? {
         guard let payload else { return nil }
-        let r = ImageRenderer(content: ShareCard(story: payload.story, look: shownLook, photo: shownPhoto))
+        let r = ImageRenderer(content: ShareCard(story: payload.story, look: nil, photo: shownPhoto))
         r.scale = 3
         return r.uiImage
     }
@@ -188,7 +190,7 @@ final class ShareCenter: ObservableObject {
         Haptics.light()
     }
 
-    /// "Save image": the card as shown, to Photos (add-only).
+    /// "Save image": the card's picture, to Photos (add-only).
     func saveImage() {
         guard let img = renderedImage() else { return }
         Haptics.light()
@@ -261,7 +263,9 @@ extension SharePayload {
                                          location: item.shareLocation)
         let when = FeedWhenLine(eventDate: item.eventDate, startTime: item.shareTime, fallbackDate: item.dateChip,
                                 relative: false)
-        payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: photo(item.image))
+        let picture = photo(item.image)
+        payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: picture,
+                                   bare: picture != nil && item.flyerSaysIt)
         payload.eventID = item.id
         payload.card = item
         return payload

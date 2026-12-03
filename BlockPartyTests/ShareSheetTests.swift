@@ -87,6 +87,59 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertNil(SharePayload.event(item(imageUrl: nil)).story.photo)
     }
 
+    /// A flyer that says its own name is the card itself (BP app framed-card 05); a lineup's flyer names other
+    /// Events too, so its card keeps our title, and a photo is never bare.
+    func testOnlyAFlyerThatSaysItsNameIsBare() {
+        var flyer = item(imageUrl: Self.photo.absoluteString)
+        flyer.whole = true
+        XCTAssertTrue(SharePayload.event(flyer).story.bare)
+
+        flyer.lineup = true
+        XCTAssertFalse(SharePayload.event(flyer).story.bare, "a lineup's flyer keeps our title")
+        XCTAssertFalse(SharePayload.event(item(imageUrl: Self.photo.absoluteString)).story.bare, "a photo")
+    }
+
+    // MARK: The card's shape (BP app framed-card 05, references/share-card-shape/SPEC.md)
+
+    /// The face keeps the picture's own shape between 9:16 and 2:1, always about 150 x 188's area.
+    func testTheFaceKeepsThePicturesShapeAtOneArea() {
+        XCTAssertEqual(ShareShape.face(aspect: 1), CGSize(width: 168, height: 168))
+        XCTAssertEqual(ShareShape.face(aspect: 960.0 / 540), CGSize(width: 224, height: 126))
+        XCTAssertEqual(ShareShape.face(aspect: 9.0 / 16), CGSize(width: 126, height: 224))
+        for aspect: CGFloat in [0.5, 1, 1.5, 2] {
+            let face = ShareShape.face(aspect: aspect)
+            XCTAssertEqual(face.width * face.height, 150 * 188, accuracy: 150 * 188 * 0.02, "\(aspect)")
+        }
+    }
+
+    /// Past 9:16 or 2:1 the picture's ends are cut, never shrunk into bars.
+    func testPastTheLimitsTheEndsAreCut() {
+        XCTAssertEqual(ShareShape.face(aspect: 3), ShareShape.face(aspect: 2))
+        XCTAssertEqual(ShareShape.face(aspect: 0.3), ShareShape.face(aspect: 9.0 / 16))
+    }
+
+    /// No picture yet, or none at all: today's 150 x 188 face on today's 216 x 385 card.
+    func testNoPictureKeepsTodaysCard() {
+        XCTAssertEqual(ShareShape.face(aspect: nil), CGSize(width: 150, height: 188))
+        XCTAssertEqual(ShareShape.card(aspect: nil, bare: false), CGSize(width: 216, height: 385))
+        XCTAssertEqual(ShareShape.card(aspect: nil, bare: true), CGSize(width: 216, height: 385))
+    }
+
+    /// 33 pt of the look around the face, the name 16 pt under it and 33 under the name.
+    func testTheLookWrapsTheFace() {
+        XCTAssertEqual(ShareShape.card(aspect: 1, bare: false), CGSize(width: 234, height: 33 + 168 + 16 + 17.25 + 33))
+    }
+
+    /// A bare flyer is as wide as its framed card would be, in the flyer's own shape; every card fits today's slot.
+    func testABareFlyerIsTheCard() {
+        XCTAssertEqual(ShareShape.card(aspect: 960.0 / 540, bare: true), CGSize(width: 290, height: 163))
+        for aspect: CGFloat in [0.3, 9.0 / 16, 0.65, 1, 2, 3] {
+            for bare in [false, true] {
+                XCTAssertLessThanOrEqual(ShareShape.card(aspect: aspect, bare: bare).height, ShareMetric.cardHeight)
+            }
+        }
+    }
+
     func testOnlyAnEventGoesToAChat() {
         XCTAssertNil(SharePayload.appInvite().card)
         XCTAssertNil(SharePayload.event(title: "Farmers Market", dateLabel: "Sat", time: nil, location: nil).card)
