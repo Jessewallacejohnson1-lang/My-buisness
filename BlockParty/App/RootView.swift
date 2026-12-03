@@ -634,12 +634,17 @@ struct MainTabsView: View {
                 cycleOpens()
             }
             if LaunchFlags.has(.shareDemo) {
-                // The Town feed's first Event with a photo, once the feed is in; else a plain one.
+                // The Town feed's first Event with a photo, once the feed is in; else a plain one. `-share-demo <words>`:
+                // the first whose title holds the words, for each picture shape (BP app framed-card 05).
+                let words = LaunchFlags.value(.shareDemo).flatMap { $0.hasPrefix("-") ? nil : $0 }
+                let wanted: (FeedCardItem) -> Bool = { card in
+                    SharePayload.photo(card.image) != nil && (words.map { card.title.localizedCaseInsensitiveContains($0) } ?? true)
+                }
                 Task {
-                    for _ in 0..<40 where !townFeed.cards.contains(where: { SharePayload.photo($0.image) != nil }) {
+                    for _ in 0..<40 where !townFeed.cards.contains(where: wanted) {
                         try? await Task.sleep(for: .milliseconds(250))
                     }
-                    if let card = townFeed.cards.first(where: { SharePayload.photo($0.image) != nil }) {
+                    if let card = townFeed.cards.first(where: wanted) {
                         ShareCenter.shared.present(.event(card))
                     } else {
                         ShareCenter.shared.present(.event(title: "Farmers Market", dateLabel: "Saturday, Jul 12",
