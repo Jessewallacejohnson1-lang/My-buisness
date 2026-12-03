@@ -97,8 +97,8 @@ private struct FollowTilt: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(tilt)
-            .onAppear { shown = true; update(shown: true) }
-            .onDisappear { shown = false; update(shown: false) }
+            // The visit, not onAppear: a kept tab stays in the tree off screen (TabPages.swift).
+            .onScreen { shown = true; update(shown: true) } disappear: { shown = false; update(shown: false) }
             .onChange(of: reduceMotion) { update(shown: shown) }
             .onChange(of: scenePhase) { update(shown: shown) }
     }

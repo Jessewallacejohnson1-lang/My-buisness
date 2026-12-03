@@ -507,6 +507,78 @@ final class EventPageTests: XCTestCase {
                        "no hours: the repeat alone")
     }
 
+    /// An Event with no picture and no logo opens on its small map (BP app inside-cards 37; Jesse, 2026-12-01: "have them
+    /// map open"): only with a spot to show, and never on a page with a picture, which keeps its Map closed.
+    func testANoPictureEventOpensOnItsSmallMap() {
+        var item = FeedCardItem(event(imageUrl: nil))
+        item.spot = .at(CLLocationCoordinate2D(latitude: 45.564, longitude: -94.318))
+        XCTAssertTrue(EventPage.opensOnMap(item))
+
+        var photo = FeedCardItem(event(imageUrl: Self.photoURL.absoluteString))
+        photo.spot = item.spot
+        XCTAssertFalse(EventPage.opensOnMap(photo), "a picture's page keeps Map closed")
+
+        var withLogo = event(imageUrl: nil)
+        withLogo.placePicture = PlacePicture(url: Self.url("sals"), kind: .logo, hue: 7)
+        var logo = FeedCardItem(withLogo)
+        logo.spot = item.spot
+        XCTAssertTrue(EventPage.opensOnMap(logo), "a logo is the no-photo page's too, in its circle")
+
+        item.spot = .noPlace
+        XCTAssertFalse(EventPage.opensOnMap(item), "online: no map")
+        item.spot = nil
+        XCTAssertFalse(EventPage.opensOnMap(item), "no spot: Map opens Apple Maps, so nothing opens here")
+    }
+
+    /// The no-photo page's circle (inside-cards 37): the host's logo, else their photo, else none (just the date tile).
+    func testTheNoPhotoPageShowsTheHostsLogoElseTheirPhotoElseNoCircle() {
+        var withLogo = event(imageUrl: nil)
+        withLogo.placePicture = PlacePicture(url: Self.url("sals"), kind: .logo, hue: 7)
+        guard case .logo? = EventPage.face(FeedCardItem(withLogo)) else { return XCTFail("a logo goes in the circle") }
+
+        var person = FeedCardItem(event(imageUrl: nil))
+        person.hostAvatar = Self.url("ana")
+        guard case .photo(let url)? = EventPage.face(person) else { return XCTFail("a host's photo goes in the circle") }
+        XCTAssertEqual(url, Self.url("ana"))
+
+        XCTAssertNil(EventPage.face(FeedCardItem(event(imageUrl: nil))), "a host with no picture: no circle")
+
+        var both = FeedCardItem(withLogo)
+        both.hostAvatar = Self.url("ana")
+        guard case .photo? = EventPage.face(both) else { return XCTFail("the host's own picture before its place's logo") }
+    }
+
+    /// The no-photo page's colour (inside-cards 37): a logo's at Spotify's lightness and softness, else the host's own of
+    /// Spotify's two, the same every time.
+    func testTheNoPhotoPageTakesItsLogosColourAtSpotifysToneElseTheHostsOwn() {
+        XCTAssertEqual(EventLook.spotifyTone(0xE77C3B), 0xBC805C, "Joetown's orange, as the mock")
+        XCTAssertEqual(EventLook.spotifyTone(EventLook.grey), 0x8C8C8C, "a grey stays grey")
+        let host = EventLook.fade(for: "Lake Wobegon Trailhead")
+        XCTAssertTrue(EventLook.fades.contains(host))
+        XCTAssertEqual(EventLook.fade(for: "Lake Wobegon Trailhead"), host, "the same host, the same colour")
+        XCTAssertEqual(Set(["City Hall", "Lake Wobegon Trailhead", "Joetown", "Bad Habit", "Krewe"].map(EventLook.fade(for:))),
+                       Set(EventLook.fades), "hosts get both colours")
+    }
+
+    /// The date on the no-picture page's tile (inside-cards 37), Spotify's "Dec" over "14".
+    func testTheDateTileIsTheMonthOverTheDay() {
+        var item = FeedCardItem(event(imageUrl: nil))
+        item.eventDate = "2026-12-04"
+        XCTAssertEqual(EventPage.dateTile(item)?.month, "Dec")
+        XCTAssertEqual(EventPage.dateTile(item)?.day, "4")
+        item.eventDate = nil
+        XCTAssertNil(EventPage.dateTile(item), "no day: no tile")
+    }
+
+    /// The no-picture page's place line leads with the place's name in ink, as Spotify's venue, the rest after the
+    /// first comma in grey (inside-cards 37).
+    func testThePlaceLineLeadsWithItsName() {
+        XCTAssertEqual(EventPage.placeName("Great River Children's Museum, St. Cloud").name, "Great River Children's Museum")
+        XCTAssertEqual(EventPage.placeName("Great River Children's Museum, St. Cloud").rest, ", St. Cloud")
+        XCTAssertEqual(EventPage.placeName("Downtown").name, "Downtown")
+        XCTAssertEqual(EventPage.placeName("Downtown").rest, "")
+    }
+
     /// The Event page's one date line (inside-cards 17): the short day, its hours, then the repeat, as
     /// Apple Invites writes "Sat, 8 Feb, 6:00–8:00 PM".
     func testTheDateLineIsOneLine() {

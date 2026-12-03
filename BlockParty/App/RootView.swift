@@ -465,6 +465,7 @@ struct MainTabsView: View {
         // Onboarding's answers landed after the tabs opened: the feed reads again, sorted to them.
         .onChange(of: profile.lateLandings) { Task { await townFeed.reload() } }
         .task { await session.launched() }
+        .task(id: codeReady) { await buildTabsEarly() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.wentAway() }
             if phase == .active { session.cameForward(on: tab) }
@@ -566,10 +567,12 @@ struct MainTabsView: View {
                     // Every tab visited stays built (TabPages.swift); the one on screen and the one
                     // sliding off show, each offset to its side, so a switch is the same coupled
                     // slide as before without building the page again.
-                    let key: [AnyHashable?] = [townTappedAgain, dailyDay]
                     ReadTab(tabs) { tabs in
                         ZStack {
                             ForEach(Tab.allCases.filter { tabs.visited.contains($0) || $0 == tabs.tab }) { page in
+                                // Each page's own: a Town re-tap or a picked day draws only its tab again.
+                                let key: [AnyHashable?] = page == .town ? [townTappedAgain]
+                                    : page == .blockParty ? [dailyDay] : []
                                 KeptTab(page: page, key: key) { tabContent(page) }
                                     .equatable()
                                     .tabPage(page, current: tabs.tab, leaving: tabs.leaving, reduceMotion: reduceMotion)
@@ -626,7 +629,7 @@ struct MainTabsView: View {
             // icon swap and the page slide can be recorded headlessly — there is no
             // tap automation in this setup, and motion is the whole point of the bar.
             if LaunchFlags.has(.tabCycle) {
-                cycleTabs(from: 1)
+                cycleTabs(from: 1, after: LaunchFlags.value(.tabCycleWait).flatMap(Double.init) ?? 1.4)
             }
             // Once: this shell's onAppear runs again each time a pushed page goes back.
             if LaunchFlags.has(.openCycle), !Self.cyclingOpens {
@@ -702,7 +705,7 @@ struct MainTabsView: View {
                 // Start a group's sheet: a Group page's New event and When you meet there.
                 .environment(searchModel)
                 // The Town tab reads the feed; a launch straight onto Friends reads it here.
-                .task { if townFeed.entries == nil { await townFeed.refresh() } }
+                .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Places, businesses and the Town feed's Events (five-tabs 04).
         case .search:
             // A failed read with nothing kept is no Events, not a shimmer for good.
@@ -710,7 +713,7 @@ struct MainTabsView: View {
                        cards: townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards,
                        news: townFeed.news)
                 // The Town tab reads the feed; a launch straight onto Search reads it here.
-                .task { if townFeed.entries == nil { await townFeed.refresh() } }
+                .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
             // Its Map button opens the map as the Town bar's yellow disc does.
@@ -726,8 +729,9 @@ struct MainTabsView: View {
     /// Walks forward through the bar, one tab every 1.4s, wrapping at the end. Each
     /// step goes through `switchTab`, so what gets recorded is the real transition,
     /// not a preview of it.
-    private func cycleTabs(from index: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+    private func cycleTabs(from index: Int, after wait: Double = 1.4) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            if index == 1, FrameGapLog.enabled { print("FrameGapLog: cycle starts, \(FrameGapLog.memoryMB) MB") }
             let all = Tab.allCases
             switchTab(to: all[index % all.count])
             cycleTabs(from: index + 1)
@@ -800,6 +804,30 @@ struct MainTabsView: View {
         switchTab(to: newTab)
     }
 
+    /// Each tab's page is made before its first tap, so its first slide is as even as a revisit's (BP app tab-lag 05):
+    /// one at a time from a second after the launch and a second after the last touch, never while a finger scrolls
+    /// or a tab slides. What a page reads
+    /// waits for its visit (`visitTask`, `onScreen`). A tap that comes first makes its page as before.
+    private func buildTabsEarly() async {
+        // Not under onboarding's Welcome island either: it is still moving.
+        guard codeReady else { return }
+        #if DEBUG
+        if FrameGapLog.enabled { print("FrameGapLog: launch over +\(FrameGapLog.sinceStartMs)ms, \(FrameGapLog.memoryMB) MB") }
+        if LaunchFlags.has(.tabsAtTap) { return }
+        #endif
+        while !Task.isCancelled, !tabs.allBuilt {
+            try? await Task.sleep(for: .seconds(1))
+            LastTouch.watch()  // once there is a window
+            // The run loop's default mode only: UIKit holds it off while a scroll moves.
+            await withCheckedContinuation { done in RunLoop.main.perform(inModes: [.default]) { done.resume() } }
+            guard !Task.isCancelled, CACurrentMediaTime() - LastTouch.at >= 1, let page = tabs.nextEarly() else { continue }
+            tabs.visited.insert(page)
+            #if DEBUG
+            if FrameGapLog.enabled { print("FrameGapLog: BUILT \(page)") }
+            #endif
+        }
+    }
+
     /// The tab change itself, with its horizontal page slide. Direction is derived
     /// from the tab order (`Tab: Int`), so moving right through the bar slides content
     /// the way your thumb expects. The bar's bubble rides its own fitted spring
@@ -809,6 +837,9 @@ struct MainTabsView: View {
         let old = tab
         // Back to the tab on screen while another's first visit waits: that slide is let go.
         guard newTab != old else { tabs.going = newTab; return }
+        #if DEBUG
+        if FrameGapLog.enabled { print("FrameGapLog: switch \(old) -> \(newTab)\(tabs.visited.contains(newTab) ? "" : " (first build)")") }
+        #endif
         tabs.visited.insert(old)
         tabs.going = newTab
         // A tab's first visit is built off to its side first, so it slides in like the rest.

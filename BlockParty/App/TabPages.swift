@@ -14,18 +14,20 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// A tab's reads on every visit: each time it comes on screen.
-    func visitTask(_ work: @escaping @MainActor () async -> Void) -> some View {
-        modifier(VisitTask(work: work))
+    /// A tab's reads on every visit: each time it comes on screen, and again when `id` changes while it
+    /// is. Leaving the tab calls the work off. A tab built before its first visit reads nothing till then.
+    func visitTask(id: AnyHashable? = nil, _ work: @escaping @MainActor () async -> Void) -> some View {
+        modifier(VisitTask(id: id, work: work))
     }
 }
 
 private struct VisitTask: ViewModifier {
+    let id: AnyHashable?
     let work: @MainActor () async -> Void
     @Environment(\.tabOnScreen) private var tabOnScreen
 
     func body(content: Content) -> some View {
-        content.task(id: tabOnScreen) {
+        content.task(id: [id, AnyHashable(tabOnScreen)]) {
             guard tabOnScreen else { return }
             await work()
         }
@@ -108,6 +110,57 @@ final class TabSelection {
         self.tab = tab
         going = tab
     }
+
+    /// Every tab's page is made: visited, or the one on screen.
+    var allBuilt: Bool { Tab.allCases.allSatisfy { visited.contains($0) || $0 == tab } }
+
+    /// The next page to make before its first tap, in the bar's order (BP app tab-lag 05): none while a tab
+    /// slides or waits for its page, since making one then would stall that slide.
+    func nextEarly() -> Tab? {
+        guard leaving == nil, going == tab else { return nil }
+        return Tab.allCases.first { !visited.contains($0) && $0 != tab }
+    }
+}
+
+/// When a finger last touched the screen, from a recognizer on the window that sees every touch and takes part
+/// in none: it never recognizes, cancels nothing and lets every other recognizer run. A tab's page is made early
+/// only after a still second, so a flick that comes between two others doesn't land on it (BP app tab-lag 05).
+@MainActor
+final class LastTouch: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    private(set) static var at: CFTimeInterval = 0
+    private static var watching = false
+
+    /// Starts watching the app's window, once.
+    static func watch() {
+        guard !watching, let window = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        watching = true
+        window.addGestureRecognizer(LastTouch())
+    }
+
+    private init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        delegate = self
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { Self.at = CACurrentMediaTime() }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { Self.at = CACurrentMediaTime() }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        Self.at = CACurrentMediaTime()
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        Self.at = CACurrentMediaTime()
+        state = .failed
+    }
+
+    nonisolated func gestureRecognizer(_ g: UIGestureRecognizer,
+                                       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 /// Runs its work once the screen has been drawn `frames` more times.
