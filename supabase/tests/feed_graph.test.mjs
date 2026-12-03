@@ -1,4 +1,4 @@
-// The graph page's one read (supabase/migrations/*_feed_graph.sql, BP app feed-learns 07): the admin's own keys and
+// The graph page's one read (supabase/migrations/*_feed_graph.sql, BP app feed-learns 07; *_graph_town_kept.sql, 20): the admin's own keys and
 // cards with the Feed's guess and whether he touched each, and everyone only in Town totals. Run: `npm test` here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,6 +43,9 @@ for (let i = 0; i < 40; i++) await did(ANNA, 'view', await card(`Notice ${i}`, [
 // A view the week after counts for nothing.
 await did(ANNA, 'view', POETRY, 8);
 await db.exec('refresh materialized view private.town_key_rates');
+// The night's job keeps the week's Town totals (feed-learns 20); twice, as a week is kept again each night until it ends.
+await db.query(`select private.keep_graph_week($1::date)`, [week]);
+await db.query(`select private.keep_graph_week($1::date)`, [week]);
 
 async function graph(who, admin) {
   const claims = JSON.stringify({ sub: who, ...(admin ? { app_metadata: { admin: true } } : {}) });
@@ -80,6 +83,15 @@ test('the Town: everyone in bands and weeks, nobody one by one', async () => {
   assert.equal(g.town.weeks.length, 8);
   assert.deepEqual([last.day, last.lifted, last.lifted_touched, last.other, last.other_touched], [week, 1, 1, 2, 1]);
   assert.ok(!JSON.stringify(g).includes(ANNA), 'no one else is named');
+});
+
+test('the kept Town totals hold no person', async () => {
+  const { rows } = await db.query(`select column_name from information_schema.columns
+    where table_schema = 'private' and table_name = 'graph_town' order by ordinal_position`);
+  assert.deepEqual(rows.map((r) => r.column_name), ['week', 'band', 'lifted', 'cards', 'touched', 'kept_at']);
+  await db.exec('set role authenticated');
+  await assert.rejects(db.query(`select * from private.graph_town`), /permission denied/);
+  await db.exec('reset role');
 });
 
 test('nobody but the admin gets anything, and the public role cannot call it', async () => {
