@@ -400,7 +400,7 @@ struct EventPage: View {
     /// Our team's action photo on a game's page (game-card 41), until it fails: the page opens with it and takes its
     /// colour, as an Event's does, in place of the teams' colours.
     private var gamePhoto: URL? {
-        game?.photo?.url.flatMap { failedPhotos.contains($0) ? nil : $0 }
+        game?.photo.map(\.url).flatMap { failedPhotos.contains($0) ? nil : $0 }
     }
 
     /// A game's page with our team's photo (game-card 41, Jesse's A: `references/game-action-photo/mock.html`): the photo
