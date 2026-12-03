@@ -23,7 +23,7 @@ final class LaunchMotionTests: XCTestCase {
     private static let tab = CGRect(x: 110, y: 815, width: 39.15, height: 22)
     private let close = LaunchMotion(screen: phone, ending: .tab(tab))
     private let fade = LaunchMotion(screen: phone, ending: .fade)
-    private let zoom = LaunchMotion(screen: phone, ending: .zoom)
+    private let shoot = LaunchMotion(screen: phone, ending: .zoom)
 
     /// How far the circle has shrunk toward its end, `e` seconds into the close, 0 to 1.
     private func shrunk(_ e: Double) throws -> CGFloat {
@@ -77,25 +77,31 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertNil(end.disc)
     }
 
-    /// With no tab bar to go to (the first open, on the Welcome), the word comes forward and fades
-    /// as the old launch's zoom through did, while the yellow fades (Jesse, 2026-12-02: "the
-    /// original one that comes forward and fades").
-    func testWithNoTabTheWordComesForwardAndFades() {
-        XCTAssertEqual(zoom.frame(at: LaunchMotion.hold), zoom.frame(at: 0), "it holds")
-        var last = zoom.frame(at: LaunchMotion.hold)
-        for ms in stride(from: 360, through: 1200, by: 10) {
-            let now = zoom.frame(at: Double(ms) / 1000)
-            XCTAssertGreaterThanOrEqual(now.zoom, last.zoom - 0.05, "it only comes forward, at \(ms) ms")
+    /// With no tab bar to go to (signed out, on the Welcome), the word shoots out at you as the
+    /// 2026-11-14 launch's did (Jesse, 2026-12-02: "the one that shoots at you", "only ... when
+    /// someones logged out"): 6x, gone in under 0.1 s, the yellow gone in 0.18 s, the app settling
+    /// from 105%.
+    func testSignedOutTheWordShootsOutAtYou() {
+        let still = shoot.frame(at: 0)
+        XCTAssertEqual(still.backScale, 1.05, accuracy: 0.0001, "the app waits at 105% under the yellow")
+        XCTAssertEqual(shoot.frame(at: LaunchMotion.hold), still, "it holds")
+        var last = still
+        for ms in stride(from: 355, through: 900, by: 5) {
+            let now = shoot.frame(at: Double(ms) / 1000)
+            XCTAssertGreaterThanOrEqual(now.zoom, last.zoom - 0.001, "it only comes at you, at \(ms) ms")
             XCTAssertLessThanOrEqual(now.markOpacity, last.markOpacity + 0.001, "at \(ms) ms")
-            XCTAssertEqual(now.centre, zoom.frame(at: 0).centre, "in place, at \(ms) ms")
+            XCTAssertLessThanOrEqual(now.backScale, last.backScale + 0.0001, "at \(ms) ms")
+            XCTAssertEqual(now.centre, still.centre, "in place, at \(ms) ms")
             XCTAssertNil(now.disc)
             last = now
         }
-        let midway = zoom.frame(at: LaunchMotion.hold + 0.2)
-        XCTAssertGreaterThan(midway.zoom, 3)
-        XCTAssertLessThan(midway.markOpacity, 0.5)
-        XCTAssertTrue(zoom.frame(at: 2).done)
-        XCTAssertFalse(zoom.frame(at: LaunchMotion.hold + 0.2).done)
+        XCTAssertEqual(shoot.frame(at: LaunchMotion.hold + 0.1).markOpacity, 0, accuracy: 0.01, "gone in under 0.1 s")
+        XCTAssertGreaterThan(shoot.frame(at: LaunchMotion.hold + 0.1).zoom, 3)
+        let faded = shoot.frame(at: LaunchMotion.hold + 0.18)
+        XCTAssertEqual(faded.yellow, 0)
+        XCTAssertTrue(faded.done)
+        XCTAssertFalse(shoot.frame(at: LaunchMotion.hold + 0.1).done)
+        XCTAssertEqual(close.frame(at: 0).backScale, 1, "onto the tabs the app holds still")
     }
 
     /// The yellow draws in to a circle around the word that covers the screen as it starts, and
@@ -161,7 +167,7 @@ final class LaunchMotionTests: XCTestCase {
     /// A tap is the launch's while the yellow is up and reaches the app once it's mostly gone
     /// (Jesse, 2026-11-02); `LaunchBallTests` taps at 300 and 1500 ms.
     func testATapReachesTheAppOnceTheYellowIsMostlyGone() {
-        for motion in [close, fade, zoom] { XCTAssertTrue(motion.frame(at: 0.3).takesTaps) }
+        for motion in [close, fade, shoot] { XCTAssertTrue(motion.frame(at: 0.3).takesTaps) }
         let fading = fade.frame(at: LaunchMotion.hold + LaunchMotion.yellowFade / 2)
         XCTAssertFalse(fading.takesTaps)
         XCTAssertFalse(fading.done)
@@ -176,7 +182,7 @@ final class LaunchMotionTests: XCTestCase {
 
     /// The yellow only ever goes one way.
     func testTheYellowNeverComesBack() {
-        for motion in [close, fade, zoom] {
+        for motion in [close, fade, shoot] {
             var last = 1.0
             for ms in stride(from: 0, through: 1600, by: 5) {
                 let yellow = motion.frame(at: Double(ms) / 1000).yellow

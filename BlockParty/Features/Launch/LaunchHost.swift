@@ -69,12 +69,23 @@ struct LaunchHost<Content: View>: View {
     /// itself for the first frame, before it has measured: it has to land exactly on the launch
     /// screen's still.
     @State private var screen = Self.windowBounds
+    /// The window's safe area, for the app while the launch plays, and the app's scale under it.
+    @State private var insets = Self.windowInsets
+    @State private var backScale: CGFloat = 1
 
     var body: some View {
         // The app stays outside the launch's timeline, and whether the launch shows is decided
         // here, never inside the timeline.
         ZStack {
             content
+                // A scaled view is a wall the app's full-bleed parts can't reach past: scaled as
+                // laid out in the safe area, the whole app stopped at the safe area and its tab bar
+                // sat 34 pt high till the launch ended (measured, 2026-11-01). So while the launch
+                // plays, the scaled layer fills the screen and the app inside it gets the window's
+                // safe area back as padding.
+                .safeAreaPadding(stage.finished ? EdgeInsets() : insets)
+                .scaleEffect(backScale)
+                .ignoresSafeArea(.container, edges: stage.finished ? [] : .all)
             // Paused only once done: a paused timeline doesn't draw again when what it reads
             // changes, so a held DEBUG frame (`-launch-at`) keeps ticking on its one moment, to
             // pick up the tab bar's Bp! once the bar has measured it.
@@ -90,6 +101,7 @@ struct LaunchHost<Content: View>: View {
                     .onChange(of: clock.ending) { _, ending in if let ending { stage.setOff(ending) } }
                     // A held DEBUG frame never ends: its first frames come before the tab bar has
                     // measured its Bp!, and ending there showed the app in place of the close.
+                    .onChange(of: frame.backScale, initial: true) { _, scale in backScale = stage.finished ? 1 : scale }
                     .onChange(of: frame.done, initial: true) { _, done in if done, stage.frozenAt == nil { stage.finish() } }
             }
             // Done, it goes, from here. It stays in the tree: taken out when done, SwiftUI kept it
@@ -103,6 +115,8 @@ struct LaunchHost<Content: View>: View {
             .accessibilityHidden(stage.finished || !LaunchFlags.has(.launchPlay))
             .ignoresSafeArea()
         }
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+        .onChange(of: stage.finished) { _, done in if done { backScale = 1 } }
         .onAppear {
             guard stage.plays || LeftOff.current != nil, UIAccessibility.isVoiceOverRunning else { return }
             AccessibilityNotification.Announcement("Block Party").post()
@@ -131,6 +145,12 @@ struct LaunchHost<Content: View>: View {
             clock.ending = ending
         }
         return LaunchMotion(screen: screen.size, ending: ending).frame(at: t)
+    }
+
+    private static var windowInsets: EdgeInsets {
+        let window = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.windows.first
+        let i = window?.safeAreaInsets ?? .zero
+        return EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
     }
 
     private static var windowBounds: CGRect {
