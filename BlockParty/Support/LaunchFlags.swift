@@ -92,6 +92,8 @@ nonisolated enum LaunchFlags {
         case showSkeletons = "-show-skeletons"
         case skipOnboarding = "-skip-onboarding"
         case tabCycle = "-tab-cycle"
+        case tabCycleWait = "-tab-cycle-wait"
+        case tabsAtTap = "-tabs-at-tap"
         case tilt = "-tilt"
         case townBasketball = "-town-basketball"
         case townBasketballFinal = "-town-basketball-final"

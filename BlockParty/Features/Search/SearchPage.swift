@@ -248,7 +248,7 @@ struct SearchPage: View {
         .navigationDestination(for: SportShelf.self) { sport in
             SportPage(sport: sport).environment(model)
         }
-        .task {
+        .visitTask {
             await model.load()
             #if DEBUG
             openDebugBusiness()
@@ -275,7 +275,7 @@ struct SearchPage: View {
         .onChange(of: model.chip) { searchPeople() }
         .onChange(of: auth.accountKey) { searchPeople() }
         // Which activities this account follows, for the stars on typed activities (school-search 01).
-        .task(id: auth.accountKey) { await model.readStars() }
+        .visitTask(id: auth.accountKey) { await model.readStars() }
         .onChange(of: cards, initial: true) { model.show(events: cards) }
         .onChange(of: news, initial: true) { model.show(news: news) }
         // People rows carry the friend button; a failed tap shakes only while Search is open.

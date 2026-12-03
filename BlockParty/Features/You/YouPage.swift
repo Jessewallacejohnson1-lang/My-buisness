@@ -150,6 +150,7 @@ struct YouPage: View {
     private let agenda = GroupAgenda.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.tabOnScreen) private var tabOnScreen
     /// The day the Agenda shows; nil is today.
     @State private var picked: Date?
     @Namespace private var ring
@@ -181,12 +182,12 @@ struct YouPage: View {
             plans(now: now, days: days, today: today, day: day, going: going,
                   comingUp: YouCalendar.comingUp(mine, state: agenda.state, now: now))
                 // On every visit and each new week: the list on screen stays meanwhile.
-                .task(id: first) { await model.refresh(now: now) }
+                .visitTask(id: first) { await model.refresh(now: now) }
         }
         // On every visit, for your Profile's groups and a neighbour's page.
-        .task { await groups.read() }
+        .visitTask { await groups.read() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refresh(); await groups.read() } }
+            if phase == .active, tabOnScreen { Task { await model.refresh(); await groups.read() } }
         }
     }
 
