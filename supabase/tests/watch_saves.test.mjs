@@ -211,6 +211,22 @@ test('photos, map spots and hours: the photo, social and accounts routines and t
     width, height, description, credit, proposed_by) values ('hayloft', 'st-joseph-mn', 'https://x/news.webp',
     'https://www.instagram.com/p/x/', 'news', $1, 'live', 720, 960, 'Kids in the maze', 'Hayloft Farm', 'event photos')`, [story]);
   await asJob('photos: News looked at', 'update public.board_items set photo_checked_at = now() where id = $1', [story]);
+  // A game's action photo (game_photos.py, BP app game-card 41): what the team has, the new one, the old one retired.
+  await asJob('game photos: the games', `select title, sport, team_ids, importance, event_date from public.club_events
+    where status = 'approved' and cancelled_at is null and sport is not null`);
+  await asJob('game photos: the teams', 'select id, name, short_name, local from public.teams');
+  await asJob('game photos: what each team has', `select id, entry_id, subjects, source_url, url, status, added_at
+    from public.place_photos where kind = 'action'`);
+  const [{ id: before }] = await asJob('game photos: a photo', `insert into public.place_photos (entry_id, town, url,
+    source_url, kind, status, width, height, subjects, credit, description, proposed_by, position) values ('team-sartell',
+    'st-joseph-mn', 'https://x/a1.webp', 'https://x/s1', 'action', 'live', 1600, 1067, '{volleyball,girls}', 'Sartell',
+    'A dig', 'game photos', 0) returning id`);
+  await asJob('game photos: the old one steps down', 'select public.set_action_photo($1, $2)', [before, 'retired']);
+  await asJob('game photos: the newer one', `insert into public.place_photos (entry_id, town, url, source_url, kind, status,
+    subjects, proposed_by, position) values ('team-sartell', 'st-joseph-mn', 'https://x/a2.webp', 'https://x/s2', 'action',
+    'live', '{volleyball,girls}', 'game photos', 1)`);
+  assert.deepEqual((await db.query(`select url, status from public.place_photos where entry_id = 'team-sartell' order by id`)).rows,
+    [{ url: 'https://x/a1.webp', status: 'retired' }, { url: 'https://x/a2.webp', status: 'live' }]);
   // The refresh's take-down pick (BP app agent-guardrails 09): `takedown` reads the live row, then adds
   // the pick the way PostgREST's ignore-duplicates does, so a photo asked about before stays as Jesse left it.
   const { rows: [{ id: photo }] } = await db.query(`insert into public.place_photos (entry_id, url, source_url)

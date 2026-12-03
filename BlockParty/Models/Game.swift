@@ -34,6 +34,10 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
     /// (`club_events.player_stats`, `private.sidearm_box`); nil until both teams have some. The Town feed sends none: a
     /// game's page reads them, and a live game's realtime row brings them.
     private(set) var players: [Box]?
+    /// Our team's action photo (BP app game-card 41): the one team around St. Joseph's, else the host's, in this sport,
+    /// as two helpers agreed it shows that team playing (`private.event_game`, `place_photos` kind `action`). It fills
+    /// the Town card and tops the game's page, with its credit there; nil keeps the split card.
+    private(set) var photo: PlacePicture?
     /// The side you follow, as its team's uuid (`Team.id`), when the Town feed lifted it for a school or activity
     /// you follow (BP app daily-tab 27); nil from any other read.
     var mine: String? = nil
@@ -369,7 +373,10 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case sport, occasion, teams, final, live, plays, mine, players }
+    private enum CodingKeys: String, CodingKey { case sport, occasion, teams, final, live, plays, mine, players, photo }
+
+    /// The photo as `event_game` sends it: no kind, since it is always a photo.
+    private struct Photo: Decodable { let url: URL; let credit: String?; let site: URL? }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -378,6 +385,8 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         teams = try c.decode([Team].self, forKey: .teams)
         mine = try? c.decodeIfPresent(String.self, forKey: .mine)
         players = Box.pair((try? c.decodeIfPresent([Box].self, forKey: .players)) ?? nil)
+        photo = ((try? c.decodeIfPresent(Photo.self, forKey: .photo)) ?? nil)
+            .map { PlacePicture(url: $0.url, kind: .photo, credit: $0.credit, site: $0.site) }
         let final = (try? c.decodeIfPresent([Int].self, forKey: .final)) ?? nil
         setScores(final: final, live: (try? c.decodeIfPresent(Live.self, forKey: .live)) ?? nil,
                   plays: ((try? c.decodeIfPresent([LenientItem<Play>].self, forKey: .plays)) ?? nil)?.compactMap(\.value) ?? [])
@@ -389,6 +398,13 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         var game = self
         game.setScores(final: final, live: live, plays: plays ?? self.plays)
         game.players = Box.pair(players) ?? self.players
+        return game
+    }
+
+    /// The same game with this action photo (`-town-game-photo`'s samples, game-card 41).
+    func with(photo: PlacePicture?) -> Game {
+        var game = self
+        game.photo = photo
         return game
     }
 
