@@ -240,6 +240,9 @@ enum TownFixtures {
             card.location = g.place
             // A game replaying starts with no score: `-town-shootout`'s sample is its final.
             card.game = started ? g.game.with(final: nil, live: nil, plays: []) : g.game
+            if let photo = LaunchFlags.value(.townGamePhoto).flatMap(URL.init(string:)) {
+                card.game = card.game?.with(photo: PlacePicture(url: photo, kind: .photo, credit: "Saint John's Athletics"))
+            }
             // You's Going lists the game on (`liveGameGoing`): its card says Going too.
             card.isJoined = started
             return TownFeedEntry(card: card, leavesAt: entry.leavesAt)
