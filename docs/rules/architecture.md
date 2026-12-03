@@ -45,9 +45,9 @@ seeder, and mounts `RootView` inside `LaunchHost`.
   screen, over "Made by Jesse", and holds 0.35 s; then (2026-12-02) the yellow closes as Cash App's
   opening does, measured off Jesse's recording: it draws in to a circle around the word and carries
   it, clicked together into Bp!, into the tab bar's own Bp!, shrinking to nothing there as the app
-  shows around it. With no tab bar (the first open, on the Welcome) the word comes forward to 6x and
-  fades as the yellow fades in 0.30 s, the old launch's zoom through; with Reduce Motion the yellow
-  only fades and nothing moves. `LaunchScreen.storyboard` is the same still (`LaunchName`). The app
+  shows around it. With no tab bar (signed out, on the Welcome) the word shoots out at you as the
+  2026-11-14 launch's did (6x on the fast spring, gone in under 0.1 s, the yellow in 0.18 s, the app
+  settling from 105%); with Reduce Motion the yellow only fades and nothing moves. `LaunchScreen.storyboard` is the same still (`LaunchName`). The app
   loads underneath from the first frame and never waits on it; a tap does nothing, UI tests skip
   it (`-ui-tests`) unless they ask (`-launch-play`), and the app shows within 6 s whatever
   happens. The math is `LaunchMotion`, the drawing `LaunchHost`. Back within 10 minutes of iOS
