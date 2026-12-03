@@ -943,7 +943,8 @@ struct SplitGameCard: View {
     let place: [String]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Our team's action photo is on screen (game-card 41): until it is, and if it never loads, the split card.
+    /// Our team's action photo (game-card 41): its look from the start, the photo fading in over the night once it's
+    /// here; one that never loads turns back to the split card.
     @State private var photoReady = false
     @State private var photoFailed = false
 
@@ -1002,8 +1003,8 @@ struct SplitGameCard: View {
         }
     }
 
-    /// The photo is on screen and its look takes over.
-    private var photoShown: Bool { game.photo != nil && photoReady && !photoFailed }
+    /// The card has a photo and takes its look, so nothing moves when the photo lands (review).
+    private var photoShown: Bool { game.photo != nil && !photoFailed }
 
     var body: some View {
         // On the minute, as the photo cards' chip turns to Now; each second while a score comes in.
@@ -1043,20 +1044,24 @@ struct SplitGameCard: View {
             ZStack(alignment: .topLeading) {
                 // The line is the card's own white, left between the two sides.
                 Color.white
-                ForEach(0..<2, id: \.self) { side in
-                    LinearGradient(colors: [.black.opacity(Metric.topShade), .clear], startPoint: .top, endPoint: .bottom)
-                        .background(colors[side])
-                        .clipShape(SplitSide(side: side))
-                }
-                // Our team playing, over the split card once it has loaded (game-card 41); one that fails leaves the split card.
-                if let url = game.photo?.url, !photoFailed {
-                    ZStack {
-                        FeedCardURLPhoto(url: url, onReady: { photoReady = true }, onFailure: { photoFailed = true },
-                                         loadingFill: .clear)
-                        LinearGradient(gradient: Metric.Photo.shade, startPoint: .top, endPoint: .bottom)
+                if photoShown {
+                    Hue.gameNight
+                } else {
+                    ForEach(0..<2, id: \.self) { side in
+                        LinearGradient(colors: [.black.opacity(Metric.topShade), .clear], startPoint: .top, endPoint: .bottom)
+                            .background(colors[side])
+                            .clipShape(SplitSide(side: side))
                     }
-                    .frame(width: size.width, height: size.height)
-                    .opacity(photoShown ? 1 : 0)
+                }
+                // Our team playing, fading in over the night once it has loaded (game-card 41); one that fails leaves
+                // the split card.
+                if let url = game.photo?.url, !photoFailed {
+                    FeedCardURLPhoto(url: url, onReady: { photoReady = true }, onFailure: { photoFailed = true },
+                                     loadingFill: .clear)
+                        .frame(width: size.width, height: size.height)
+                        .opacity(photoReady ? 1 : 0)
+                        .animation(reduceMotion ? nil : Motion.smooth, value: photoReady)
+                    LinearGradient(gradient: Metric.Photo.shade, startPoint: .top, endPoint: .bottom)
                 }
                 ForEach(0..<2, id: \.self) { side in
                     team(side, scored: score != nil)

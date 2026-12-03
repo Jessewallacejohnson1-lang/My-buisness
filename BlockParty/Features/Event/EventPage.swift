@@ -316,7 +316,7 @@ struct EventPage: View {
         // screen's very top (the mock's), over the picture and under the buttons. A flexible clear view
         // ignores the safe area; a fixed frame can't (swift-traps).
         .overlay(alignment: .top) {
-            if game == nil {
+            if game == nil || gamePhoto != nil {
                 // Near-black until the picture's colour is here, never a grey band (review).
                 let top = sun ? Hue.brandDisc : wash.map { Color(hex: $0.top) } ?? Hue.gameNight
                 Color.clear
@@ -410,7 +410,14 @@ struct EventPage: View {
         EventMeltHero(url: url, width: width, height: photoHeight, pale: pale, cancelled: item.cancelled,
                       ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(game.photo?.creditLine.map { "Photo, by \($0)" } ?? "Photo")
+            // The credit says itself (PhotoCredit), so the photo is just a photo.
+            .accessibilityLabel("Photo")
+            // The mock's shade at the top, so the clock, the buttons and the title read over any photo (review).
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: photoHeight * 0.24)
+                    .allowsHitTesting(false)
+            }
             .overlay(alignment: .top) {
                 if !PhotoPager.isShown(url, in: shownPhotos) {
                     SkeletonBlock(cornerRadius: 0).frame(height: photoHeight).shimmering().transition(.opacity)
