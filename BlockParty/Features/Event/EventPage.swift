@@ -982,16 +982,26 @@ struct EventPage: View {
         }
         // A game's sport between the buttons, as Apple Sports names its league (the Football draft); the
         // score below says it to VoiceOver.
+        // Over its action photo (game-card 41, mock A), a Big game's name leads, the sport under it, both shaded.
         .overlay {
             if let game {
-                Text(game.sport)
-                    .font(.sansMedium(15))
-                    .foregroundStyle(.white.opacity(0.72))
-                    .lineLimit(1)
-                    // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, 2 * Metric.tapBox + Metric.inset)
-                    .accessibilityHidden(true)
+                let onPhoto = gamePhoto != nil
+                VStack(spacing: 0) {
+                    if onPhoto, let occasion = game.occasion {
+                        Text(occasion)
+                            .font(.sansSemibold(15))
+                            .foregroundStyle(.white)
+                    }
+                    Text(game.sport)
+                        .font(onPhoto && game.occasion != nil ? .sans(13) : .sansMedium(15))
+                        .foregroundStyle(.white.opacity(onPhoto ? 0.85 : 0.72))
+                }
+                .lineLimit(1)
+                // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
+                .minimumScaleFactor(0.8)
+                .shadow(color: .black.opacity(onPhoto ? 0.45 : 0), radius: 3, y: 1)
+                .padding(.horizontal, 2 * Metric.tapBox + Metric.inset)
+                .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, Metric.inset - (Metric.tapBox - Metric.button) / 2)
