@@ -35,9 +35,10 @@ COLLEGES = {  # team id: (athletics site, credit, the gender of every sport it p
     "saint-benedict": ("https://gobennies.com", "Saint Ben's Athletics", "girls", "activities-athletic-csb"),
 }
 # The sports a game between two teams is played in, as private.event_subject names them, and the words that find them.
+# Only those it names: a baseball game's subject is 'place' there, so a baseball photo would never reach its game
+# (review). Baseball, softball, lacrosse, tennis and golf wait until event_subject names them.
 SPORTS = {"hockey": r"hockey", "basketball": r"basketball", "wrestling": r"wrestl", "swimming": r"swim|diving",
-          "volleyball": r"volleyball", "football": r"football", "soccer": r"soccer", "baseball": r"baseball",
-          "softball": r"softball", "lacrosse": r"lacrosse", "tennis": r"tennis", "golf": r"\bgolf"}
+          "volleyball": r"volleyball", "football": r"football", "soccer": r"soccer"}
 GIRLS = re.compile(r"\b(girls|women|womens|women's|lady|ladies)\b")
 BOYS = re.compile(r"\b(boys|men|mens|men's)\b")
 BIG = 4             # a high school's game is looked at only as a Big game: both importance helpers at 4 or more
@@ -313,10 +314,15 @@ def kept_lines(run_, dry_run):
             step = lambda status: run_.db.rest("POST", "rpc/set_action_photo", {"p_id": old, "p_status": status})
             if old:  # one live per team and sport: the old one steps down first
                 step("retired")
-            rows = place_photos.save_picture(run_.db, Image.open(c["file"]), "action", c["page"], town=run_.town,
-                                             entry_id=f"team-{f['team']}", credit=c.get("credit"),
-                                             subjects=f["subjects"], description=c["words"][:300] or None,
-                                             proposed_by="game photos", name=f["subjects"][0])
+            try:
+                rows = place_photos.save_picture(run_.db, Image.open(c["file"]), "action", c["page"], town=run_.town,
+                                                 entry_id=f"team-{f['team']}", credit=c.get("credit"),
+                                                 subjects=f["subjects"], description=c["words"][:300] or None,
+                                                 proposed_by="game photos", name=f["subjects"][0])
+            except Exception:  # the old photo goes back up: a failed save never leaves the team with none
+                if old:
+                    step("live")
+                raise
             if not rows:  # the same file is there already, live or taken down: never saved again
                 if old:
                     step("live")
