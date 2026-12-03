@@ -144,7 +144,7 @@ struct FeedEventCard: View {
             }
             // Held: Apple's menu, the card lifted in its share card's look (framed-card 02).
             .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why, share: onShare,
-                                   story: { ShareCenter.event(item).story }, report: item.why == nil ? nil : $menuPresented, event: item))
+                                   story: { SharePayload.event(item).story }, report: item.why == nil ? nil : $menuPresented, event: item))
             // The feed's side insets, outside the card and its buttons, so it lifts as the card alone.
             .padding(.horizontal, TownFeedMetric.contentInset)
 

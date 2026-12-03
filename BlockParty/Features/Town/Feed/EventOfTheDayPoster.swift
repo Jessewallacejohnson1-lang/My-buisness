@@ -88,7 +88,7 @@ struct EventOfTheDayPoster: View {
             // Held: Apple's menu, the poster lifted in its share card's look (framed-card 02).
             .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why,
                                    share: { ShareCenter.shared.present(.event(item)) },
-                                   story: { ShareCenter.event(item).story },
+                                   story: { SharePayload.event(item).story },
                                    report: item.why == nil ? nil : $menuPresented, event: item))
             .scaleEffect(lifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: reduceMotion))
             .opacity(lifted ? 1 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: reduceMotion))
