@@ -720,6 +720,7 @@ sources:
 at: [45.56343, -94.1626]
 venue_at:
   "cathedral high school": [45.56343, -94.1626]
+  "Holy Angels Performing Arts Center": [45.56357, -94.16217]  # Overture's point; the Census geocoder's for the school's 312 7th Ave N is 71 m off (two checks, watch-every-place 60)
 ```
 Notes: St. Cloud, 7.5 miles from St. Joseph. "St. Cloud Cathedral" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan").
 
@@ -845,6 +846,8 @@ status: active
 tier: watched
 category: nearby-school
 place_type: School / college
+address: "900 5th St, Holdingford"
+at: [45.73408, -94.46494]  # Overture's point; the Census geocoder's for 900 5th St, Holdingford (the league's address) is 230 m off (two checks, watch-every-place 60)
 added_by: agent:claude
 sources:
   - url: https://www.mshsl.org/group/246/full-schedule
@@ -1350,6 +1353,7 @@ status: active
 tier: watched
 added_by: agent:discover
 address: "1140 Elm St E Ste A"
+at: [45.56918, -94.30228]  # Overture's point; the state's address point is 21 m off (two checks, watch-every-place 60)
 sources:
   - url: https://consumerdirections.info/
     kind: website
@@ -1789,6 +1793,7 @@ tier: listed
 category: amenity=fast_food
 added_by: agent:discover
 address: "1180 Elm St E"
+at: [45.56804, -94.30105]  # Overture's point; the state's address point is 42 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.mcdonalds.com/us/en-us/location/mn/st-joseph/1180-e-elm-street/35317.html
     kind: website
@@ -1922,6 +1927,7 @@ tier: watched
 category: shop=car_parts
 added_by: agent:discover
 address: "1160 Elm Street East"
+at: [45.56892, -94.3011]  # Overture's point; the state's address point is 17 m off (two checks, watch-every-place 60)
 sources:
   - url: https://locations.oreillyauto.com/en-us/mn/saintjoseph/autoparts-5771.html
     kind: website
@@ -2543,6 +2549,7 @@ tier: watched
 category: amenity=fast_food
 added_by: agent:discover
 address: "217 NW County Rd"
+at: [45.56811, -94.32049]  # Overture's point; OpenStreetMap's 'Subway' is 0 m off (two checks, watch-every-place 60)
 sources:
   - url: https://restaurants.subway.com/united-states/mn/st-joseph/217-nw-county-rd
     kind: website
@@ -2606,6 +2613,8 @@ Notes: Proposed by discovery on 2026-09-24 from osm, www.joetown.org. Mapped at 
 id: house
 status: active
 tier: listed
+address: "13 2nd Ave NW"
+at: [45.56413, -94.32193]  # Overture's The House Food and Tap at 13 2nd Ave NW; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 category: amenity=restaurant
 added_by: agent:discover
 sources:
@@ -2622,6 +2631,8 @@ id: food-house-tap
 aka: ["The House Food and Tap"]
 status: active
 tier: watched
+address: "13 2nd Ave NW"
+at: [45.56413, -94.32193]  # Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 added_by: agent:discover
 sources:
   - url: https://www.thehousefoodandtap.com/happenings
@@ -2718,6 +2729,8 @@ Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was 
 id: bus-service-trobecs
 status: active
 tier: watched
+address: "618 21st Ave NE"
+at: [45.57096, -94.28781]  # Overture's point; its own ticket page says the bus departs 618 21st Ave NE, St. Joseph, and the state's address points along 21st Ave NE (623 and 943) put 618 148 m off (two checks, watch-every-place 60)
 added_by: agent:discover
 sources:
   - url: https://www.trobecsbus.com/
@@ -2865,6 +2878,7 @@ tier: listed
 category: "historic_site"
 place_type: "Business"
 address: "24 N College Ave"
+at: [45.56557, -94.31801]  # Overture's point; the Census geocoder's is 18 m off (two checks, watch-every-place 60)
 phone: "+13202573992"
 added_by: agent:town-verify
 sources:
@@ -2940,6 +2954,7 @@ tier: watched
 category: "medical_service"
 place_type: "Business"
 address: "710 County Road 75 E Suite 104"
+at: [45.56685, -94.30811]  # Overture's point; the state's address point is 120 m off (two checks, watch-every-place 60)
 phone: "+13202551882"
 added_by: agent:town-verify
 sources:
@@ -2973,6 +2988,7 @@ tier: watched
 category: "flowers_and_gifts_store"
 place_type: "Business"
 address: "38 E Birch St"
+at: [45.56739, -94.31691]  # Overture's point; the Census geocoder's is 89 m off (two checks, watch-every-place 60)
 phone: "3202532298"
 aka: ["All Occasion Floral and Gifts featuring DJ's Flower Bar & Tea", "All Occasion Floral & Gifts"]
 added_by: agent:town-verify
@@ -2992,6 +3008,7 @@ tier: listed
 category: "hardware_home_and_garden_store"
 place_type: "Business"
 address: "8644 Ridgewood Rd"
+at: [45.56881, -94.28721]  # Overture's point; the state's address point is 234 m off (two checks, watch-every-place 60)
 phone: "+13203630905"
 added_by: agent:town-verify
 sources:
@@ -3044,6 +3061,7 @@ status: active
 tier: watched
 place_type: "Business"
 address: "30865 Kohler Court"
+at: [45.57256, -94.275]  # Overture's point; the Census geocoder's is 172 m off (two checks, watch-every-place 60)
 phone: "(320) 363-4650"
 added_by: agent:town-verify
 sources:
@@ -3062,6 +3080,7 @@ tier: listed
 category: "specialty_store"
 place_type: "Business"
 address: "30865 Kohler Ct"
+at: [45.57256, -94.275]  # Overture's point; the Census geocoder's is 172 m off (two checks, watch-every-place 60)
 phone: "13203634650"
 added_by: agent:town-verify
 sources:
@@ -3125,6 +3144,7 @@ tier: watched
 category: "financial_service"
 place_type: "Business"
 address: "710 County Road 75 E  Ste 102"
+at: [45.56708, -94.30802]  # Overture's point; the state's address point is 118 m off (two checks, watch-every-place 60)
 phone: "13204412989"
 added_by: agent:town-verify
 sources:
@@ -3185,6 +3205,7 @@ tier: listed
 category: "fashion_and_apparel_store"
 place_type: "Business"
 address: "33 1st Ave NW"
+at: [45.5654, -94.32048]  # Overture's point; the Census geocoder's is 48 m off (two checks, watch-every-place 60)
 phone: "+13205570034"
 added_by: agent:town-verify
 sources:
@@ -3303,6 +3324,7 @@ tier: watched
 category: "b2b_service"
 place_type: "Business"
 address: "8348 Ridgewood Rd"
+at: [45.56824, -94.28166]  # Overture's point; the state's address point is 196 m off (two checks, watch-every-place 60)
 phone: "3203638500"
 aka: ["Asphalt Surface Technologies Corp"]
 added_by: agent:town-verify
@@ -3341,6 +3363,7 @@ tier: listed
 category: "automotive_service"
 place_type: "Business"
 address: "611 19th Ave NE"
+at: [45.5704, -94.29289]  # Overture's point; the Census geocoder's is 113 m off (two checks, watch-every-place 60)
 phone: "+13203631116"
 aka: ["Autobody 2000 Inc"]
 added_by: agent:town-verify
@@ -3378,6 +3401,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "13266 Collegeville Road"
+at: [45.59905, -94.38324]  # the Census geocoder's point; the state's address point is 100 m off (two checks, watch-every-place 60)
 phone: "(320) 363-7915"
 added_by: agent:town-verify
 sources:
@@ -3445,6 +3469,7 @@ tier: watched
 category: "professional_service"
 place_type: "Business"
 address: "7402 Ridgewood Rd"
+at: [45.56541, -94.26338]  # Overture's point; the state's address point is 82 m off (two checks, watch-every-place 60)
 phone: "+13204920545"
 added_by: agent:town-verify
 sources:
@@ -3463,6 +3488,7 @@ tier: watched
 category: "auto_dealer"
 place_type: "Business"
 address: "8805 Ridgewood Ct"
+at: [45.56571, -94.29045]  # Overture's point; the state's address point is 35 m off (two checks, watch-every-place 60)
 phone: "+13203631270"
 aka: ["Bee Line Service Center", "Bee Line Yamaha Super Store"]
 added_by: agent:town-verify
@@ -3532,6 +3558,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "8551 County Road 75"
+at: [45.56132, -94.28636]  # Overture's point; the state's address point is 186 m off (two checks, watch-every-place 60)
 phone: "(320) 363-8228"
 added_by: agent:town-verify
 sources:
@@ -3569,6 +3596,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "126 16th Ave SE"
+at: [45.56332, -94.29607]  # Overture's point; the Census geocoder's is 78 m off (two checks, watch-every-place 60)
 phone: "+13202004893"
 aka: ["B L GrafX LLC"]
 added_by: agent:town-verify
@@ -3641,6 +3669,7 @@ tier: watched
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "106 2nd Ave NW"
+at: [45.56568, -94.32199]  # Overture's point; the Census geocoder's is 21 m off (two checks, watch-every-place 60)
 phone: "+13202678958"
 added_by: agent:town-verify
 sources:
@@ -3840,6 +3869,7 @@ tier: listed
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "235 Cedar St E"
+at: [45.56791, -94.31263]  # Overture's point; the Census geocoder's is 158 m off (two checks, watch-every-place 60)
 phone: "+13203630200"
 aka: ["Aveda", "Cedar Street Salon & Spa"]
 added_by: agent:town-verify
@@ -3875,6 +3905,7 @@ tier: listed
 category: "diagnostics_imaging_or_lab_service"
 place_type: "Business"
 address: "1360 Elm St E"
+at: [45.5679, -94.29946]  # Overture's point; the Census geocoder's is 157 m off (two checks, watch-every-place 60)
 phone: "3203637765"
 aka: ["Centracare Clinic", "Christopher Thompson, MD", "Dr. Thomas J. Newton, MD", "Katrina Wherry, MD", "Newton Thomas MD", "Sean Wherry, MD", "St. Joe Clinic", "CentraCare - St. Joseph Clinic"]
 added_by: agent:town-verify
@@ -3894,6 +3925,7 @@ tier: listed
 category: "manufacturer"
 place_type: "Business"
 address: "636 19th Ave NE"
+at: [45.57146, -94.29203]  # Overture's point; the Census geocoder's is 30 m off (two checks, watch-every-place 60)
 phone: "+13203631065"
 aka: ["Central Canvas Mfg Inc", "Central Canvas Mfg. Inc"]
 added_by: agent:town-verify
@@ -3946,6 +3978,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "8068 Sterling Dr"
+at: [45.56664, -94.27707]  # Overture's point; the Census geocoder's is 54 m off (two checks, watch-every-place 60)
 phone: "+13203634301"
 added_by: agent:town-verify
 sources:
@@ -3964,6 +3997,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "33078 County Rd Ste 2"
+at: [45.60234, -94.30292]  # Overture's point; the state's address point is 21 m off (two checks, watch-every-place 60)
 phone: "3202529799"
 added_by: agent:town-verify
 sources:
@@ -3982,6 +4016,7 @@ tier: watched
 category: "complementary_and_alternative_medicine"
 place_type: "Business"
 address: "709 County Road 75"
+at: [45.56895, -94.32661]  # Overture's point; the Census geocoder's is 266 m off (two checks, watch-every-place 60)
 phone: "+13203634694"
 aka: ["Chiropractic Connection"]
 added_by: agent:town-verify
@@ -4001,6 +4036,7 @@ tier: watched
 category: "automotive_service"
 place_type: "Business"
 address: "109 Cedar St E"
+at: [45.56787, -94.31667]  # Overture's point; the Census geocoder's is 19 m off (two checks, watch-every-place 60)
 phone: "+13203637575"
 aka: ["CMS Auto Body"]
 added_by: agent:town-verify
@@ -4037,6 +4073,7 @@ tier: listed
 category: "real_estate_service"
 place_type: "Business"
 address: "15 E Minnesota St"
+at: [45.56492, -94.31716]  # Overture's point; the Census geocoder's is 27 m off (two checks, watch-every-place 60)
 phone: "+13203637656"
 aka: ["Collegeville Development Group", "Jon Petters Collegeville Brokerage"]
 added_by: agent:town-verify
@@ -4128,6 +4165,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "15 W Minnesota Street"
+at: [45.56467, -94.31848]  # the Census geocoder's point; the state's address point is 14 m off (two checks, watch-every-place 60)
 phone: "(320) 363-8866"
 added_by: agent:town-verify
 sources:
@@ -4222,6 +4260,7 @@ tier: listed
 category: "historic_site"
 place_type: "Business"
 address: "120 2nd Ave NW"
+at: [45.56634, -94.32211]  # Overture's point; the Census geocoder's is 45 m off (two checks, watch-every-place 60)
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -4287,6 +4326,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "38 E Birch Street"
+at: [45.56701, -94.31591]  # the Census geocoder's point; the state's address point is 82 m off (two checks, watch-every-place 60)
 phone: "(320) 363-0210"
 added_by: agent:town-verify
 sources:
@@ -4374,6 +4414,7 @@ tier: listed
 category: "bed_and_breakfast"
 place_type: "Business"
 address: "12822 County Road 51"
+at: [45.56133, -94.37514]  # Overture's point; the state's address point is 13 m off (two checks, watch-every-place 60)
 phone: "(320) 363-7723"
 added_by: agent:town-verify
 sources:
@@ -4427,6 +4468,7 @@ tier: watched
 category: "animal_or_pet_service"
 place_type: "Business"
 address: "12463 Co Rd 160"
+at: [45.52569, -94.36705]  # Overture's point; the state's address point is 43 m off (two checks, watch-every-place 60)
 phone: "+13204910522"
 added_by: agent:town-verify
 sources:
@@ -4463,6 +4505,7 @@ tier: listed
 category: "financial_service"
 place_type: "Business"
 address: "111 College Ave N Ste 6"
+at: [45.56652, -94.31893]  # Overture's point; the Census geocoder's is 53 m off (two checks, watch-every-place 60)
 phone: "+13204054741"
 added_by: agent:town-verify
 sources:
@@ -4481,6 +4524,7 @@ tier: listed
 category: "hardware_home_and_garden_store"
 place_type: "Business"
 address: "601 County Road 75 W"
+at: [45.56882, -94.32549]  # Overture's point; the state's address point is 15 m off (two checks, watch-every-place 60)
 phone: "(320) 363-8338"
 added_by: agent:town-verify
 sources:
@@ -4514,6 +4558,7 @@ tier: listed
 category: "flowers_and_gifts_store"
 place_type: "Business"
 address: "38 E Birch St"
+at: [45.56701, -94.31591]  # the Census geocoder's point; the state's address point is 82 m off (two checks, watch-every-place 60)
 phone: "+13203637920"
 added_by: agent:town-verify
 sources:
@@ -4653,6 +4698,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "9324 November Dr"
+at: [45.59076, -94.30346]  # Overture's point; the Census geocoder's is 59 m off (two checks, watch-every-place 60)
 phone: "+13204060864"
 added_by: agent:town-verify
 sources:
@@ -4671,6 +4717,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "30659 Pearl Dr"
+at: [45.56909, -94.27653]  # Overture's point; the Census geocoder's is 37 m off (two checks, watch-every-place 60)
 phone: "13202515296"
 aka: ["Emerald Lawn Care"]
 added_by: agent:town-verify
@@ -4724,6 +4771,7 @@ tier: watched
 category: "travel_and_transportation"
 place_type: "Business"
 address: "1111 Elm St E"
+at: [45.56933, -94.30218]  # Overture's point; the state's address point is 29 m off (two checks, watch-every-place 60)
 phone: "+13202532226"
 added_by: agent:town-verify
 sources:
@@ -4742,6 +4790,7 @@ tier: listed
 category: "complementary_and_alternative_medicine"
 place_type: "Business"
 address: "103 N College Ave"
+at: [45.5662, -94.31889]  # Overture's point; the Census geocoder's is 29 m off (two checks, watch-every-place 60)
 phone: "+13203634573"
 aka: ["Brian Koltes", "Jerry Wetterling DC", "St. Joseph Family Chiropractic"]
 added_by: agent:town-verify
@@ -4780,6 +4829,7 @@ tier: listed
 category: "sport_or_fitness_facility"
 place_type: "Business"
 address: "31746 Collegeville Rd"
+at: [45.58329, -94.35201]  # Overture's point; the Census geocoder's is 195 m off (two checks, watch-every-place 60)
 phone: "+13203630135"
 added_by: agent:town-verify
 sources:
@@ -4872,6 +4922,7 @@ tier: listed
 category: "technical_service"
 place_type: "Business"
 address: "11843 Co Rd 51"
+at: [45.55899, -94.35303]  # Overture's point; the Census geocoder's is 7 m off (two checks, watch-every-place 60)
 phone: "+13202600441"
 added_by: agent:town-verify
 sources:
@@ -5009,6 +5060,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "910 Dale St"
+at: [45.55941, -94.30413]  # the Census geocoder's point; the state's address point is 34 m off (two checks, watch-every-place 60)
 phone: "(320) 363-8215"
 aka: ["Donabauer Taxidermy", "Gary Donabauer Taxidermy"]
 added_by: agent:town-verify
@@ -5028,6 +5080,7 @@ tier: listed
 category: "animal_or_pet_service"
 place_type: "Business"
 address: "7704 322nd St"
+at: [45.59128, -94.26787]  # Overture's point; the Census geocoder's is 104 m off (two checks, watch-every-place 60)
 phone: "+13202400458"
 added_by: agent:town-verify
 sources:
@@ -5065,6 +5118,7 @@ tier: listed
 category: "b2b_transportation_and_storage_service"
 place_type: "Business"
 address: "7924 Sterling Dr"
+at: [45.56933, -94.27306]  # Overture's point; the Census geocoder's is 66 m off (two checks, watch-every-place 60)
 phone: "13202710161"
 added_by: agent:town-verify
 sources:
@@ -5176,6 +5230,7 @@ tier: watched
 category: "sport_or_fitness_facility"
 place_type: "Business"
 address: "922 21st Ave NE"
+at: [45.57592, -94.28827]  # Overture's point (its own site says 922 21st Ave NE, St. Joseph); the state's address points along 21st Ave NE (623 and 943) put 922 66 m off (two checks, watch-every-place 60). OpenStreetMap still has its old Waite Park gym.
 phone: "+13202513547"
 added_by: agent:town-verify
 sources:
@@ -5194,6 +5249,7 @@ tier: listed
 category: "auto_dealer"
 place_type: "Business"
 address: "8055 Co Rd 75"
+at: [45.55943, -94.27552]  # Overture's point; the state's address point is 57 m off (two checks, watch-every-place 60)
 phone: "+13202819007"
 added_by: agent:town-verify
 sources:
@@ -5303,6 +5359,7 @@ tier: listed
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "33 W Minnesota St Ste 101"
+at: [45.56459, -94.31962]  # Overture's point; the Census geocoder's is 48 m off (two checks, watch-every-place 60)
 phone: "+13204291838"
 added_by: agent:town-verify
 sources:
@@ -5385,6 +5442,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "30489 Pearl Dr."
+at: [45.56672, -94.27993]  # Overture's point; the state's address point is 43 m off (two checks, watch-every-place 60)
 phone: "3203637423"
 added_by: agent:town-verify
 sources:
@@ -5458,6 +5516,7 @@ tier: watched
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "21 1st Ave NW"
+at: [45.56489, -94.3202]  # Overture's point; the Census geocoder's is 22 m off (two checks, watch-every-place 60)
 phone: "+13204433899"
 added_by: agent:town-verify
 sources:
@@ -5569,6 +5628,7 @@ tier: listed
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "36585 County Road 2"
+at: [45.65207, -94.28961]  # Overture's point; the Census geocoder's is 141 m off (two checks, watch-every-place 60)
 phone: "+13202529960"
 added_by: agent:town-verify
 sources:
@@ -5623,6 +5683,7 @@ tier: listed
 category: "manufacturer"
 place_type: "Business"
 address: "622 Elm St E"
+at: [45.56846, -94.30781]  # Overture's point; the Census geocoder's is 137 m off (two checks, watch-every-place 60)
 phone: "+13202550804"
 added_by: agent:town-verify
 sources:
@@ -5641,6 +5702,7 @@ tier: listed
 category: "automotive_service"
 place_type: "Business"
 address: "806 Morningside Loop"
+at: [45.55019, -94.31874]  # Overture's point; the Census geocoder's is 46 m off (two checks, watch-every-place 60)
 phone: "+16128761281"
 added_by: agent:town-verify
 sources:
@@ -5745,6 +5807,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "9462 Tallow Road"
+at: [45.68082, -94.30416]  # the Census geocoder's point; the state's address point is 22 m off (two checks, watch-every-place 60)
 phone: "(320) 253-6756"
 added_by: agent:town-verify
 sources:
@@ -5763,6 +5826,7 @@ tier: listed
 category: "historic_site"
 place_type: "Business"
 address: "1055 College Ave S"
+at: [45.54699, -94.31512]  # Overture's point; the state's address point is 64 m off (two checks, watch-every-place 60)
 phone: "+13202586000"
 added_by: agent:town-verify
 sources:
@@ -5831,6 +5895,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "11768 280th St"
+at: [45.52974, -94.35253]  # Overture's point; the Census geocoder's is 35 m off (two checks, watch-every-place 60)
 phone: "3202488839"
 added_by: agent:town-verify
 sources:
@@ -5887,6 +5952,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "10213 345th St"
+at: [45.62268, -94.31987]  # Overture's point; the Census geocoder's is 220 m off (two checks, watch-every-place 60)
 phone: "(320) 492-6609"
 added_by: agent:town-verify
 sources:
@@ -5905,6 +5971,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "8646 Ridgewood Rd"
+at: [45.56702, -94.28934]  # Overture's point; the state's address point is 143 m off (two checks, watch-every-place 60)
 phone: "+13203634671"
 added_by: agent:town-verify
 sources:
@@ -6039,6 +6106,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "11312 County Road 5"
+at: [45.7029, -94.34287]  # the Census geocoder's point; the state's address point is 102 m off (two checks, watch-every-place 60)
 phone: "(320) 654-9262"
 added_by: agent:town-verify
 sources:
@@ -6071,6 +6139,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "11455 380th Street"
+at: [45.67187, -94.34509]  # Overture's point; the Census geocoder's is 209 m off (two checks, watch-every-place 60)
 phone: "(320) 654-8720"
 added_by: agent:town-verify
 sources:
@@ -6106,6 +6175,7 @@ tier: listed
 category: "family_service"
 place_type: "Business"
 address: "110 E Able St"
+at: [45.56357, -94.3148]  # Overture's point; the Census geocoder's is 67 m off (two checks, watch-every-place 60)
 phone: "3202674202"
 aka: ["Leaps and Bounds Childcare"]
 added_by: agent:town-verify
@@ -6140,6 +6210,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "31247 County Road 2"
+at: [45.57843, -94.31679]  # the Census geocoder's point; the state's address point is 146 m off (two checks, watch-every-place 60)
 phone: "(320) 363-0485"
 aka: ["Little Shop Welding, LLC"]
 added_by: agent:town-verify
@@ -6159,6 +6230,7 @@ tier: listed
 category: "automotive_service"
 place_type: "Business"
 address: "819 19th Ave NE"
+at: [45.57381, -94.29297]  # Overture's point; the Census geocoder's is 54 m off (two checks, watch-every-place 60)
 phone: "+13203637690"
 aka: ["Lookin Good"]
 added_by: agent:town-verify
@@ -6233,6 +6305,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "12564 Co Rd 160"
+at: [45.52602, -94.36937]  # Overture's point; the Census geocoder's is 13 m off (two checks, watch-every-place 60)
 phone: "+13203634714"
 added_by: agent:town-verify
 sources:
@@ -6367,6 +6440,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "210 Jasmine Ln"
+at: [45.57516, -94.31382]  # Overture's point; the Census geocoder's is 26 m off (two checks, watch-every-place 60)
 phone: "3203333110"
 added_by: agent:town-verify
 sources:
@@ -6385,6 +6459,7 @@ tier: watched
 category: "dental_clinic"
 place_type: "Business"
 address: "1514 E Minnesota St"
+at: [45.56573, -94.29684]  # Overture's point; the Census geocoder's is 53 m off (two checks, watch-every-place 60)
 phone: "+13203637729"
 aka: ["Dr. Curt Cotton", "Milbert Kelsey K DDS", "Styles & Cotton Dental Office", "Styles Dr, Cotton Dr & Milbert Dr...", "Milbert Johnson Family Dentistry"]
 added_by: agent:town-verify
@@ -6480,6 +6555,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "8850 Ridgewood Ct"
+at: [45.56646, -94.29062]  # Overture's point; the Census geocoder's is 37 m off (two checks, watch-every-place 60)
 phone: "3204348804"
 aka: ["Minnesota Home Improvement"]
 added_by: agent:town-verify
@@ -6531,6 +6607,7 @@ tier: listed
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "235 Cedar St E Ste 103"
+at: [45.56782, -94.31256]  # Overture's point; the Census geocoder's is 163 m off (two checks, watch-every-place 60)
 phone: "+13205570190"
 added_by: agent:town-verify
 sources:
@@ -6549,6 +6626,7 @@ tier: listed
 category: "automotive_service"
 place_type: "Business"
 address: "30890 Co Rd 2"
+at: [45.57207, -94.3353]  # Overture's point; the state's address point is 22 m off (two checks, watch-every-place 60)
 phone: "3204295634"
 aka: ["24 HOUR SEMI TRUCK TOWING", "MN HEAVY TRUCK REPAIR"]
 added_by: agent:town-verify
@@ -6567,6 +6645,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "198 Iverson Street W"
+at: [45.54908, -94.32017]  # the Census geocoder's point; the state's address point is 20 m off (two checks, watch-every-place 60)
 phone: "(320) 363-4887"
 added_by: agent:town-verify
 sources:
@@ -6638,8 +6717,9 @@ tier: watched
 category: "restaurant"
 place_type: "Business"
 address: "2010 County Road 75"
+at: [45.56402, -94.2902]  # Overture's point; the state's address point is 38 m off (two checks, watch-every-place 60)
 phone: "+13205570268"
-aka: ["Neighbors Route 75 Bar and Grill", "Stonehouse Tavern & Eatery"]
+aka: ["Neighbors Route 75 Bar and Grill", "Stonehouse Tavern & Eatery", "Neighbors Bar & Grill"]
 added_by: agent:town-verify
 sources:
   - url: https://neighborsbarandgrill.com/
@@ -6657,6 +6737,7 @@ tier: listed
 category: "auto_dealer"
 place_type: "Business"
 address: "575 15th Ave NE"
+at: [45.57042, -94.29725]  # Overture's point; the Census geocoder's is 34 m off (two checks, watch-every-place 60)
 phone: "+18008928561"
 added_by: agent:town-verify
 sources:
@@ -6690,6 +6771,7 @@ tier: listed
 category: "restaurant"
 place_type: "Business"
 address: "11738 Co Rd 51"
+at: [45.56048, -94.35201]  # Overture's point; the Census geocoder's is 191 m off (two checks, watch-every-place 60)
 phone: "+19524655931"
 added_by: agent:town-verify
 sources:
@@ -6827,6 +6909,7 @@ tier: listed
 category: "storage_facility"
 place_type: "Business"
 address: "7230 322nd St"
+at: [45.59183, -94.25772]  # Overture's point; the Census geocoder's is 206 m off (two checks, watch-every-place 60)
 phone: "+13202679067"
 added_by: agent:town-verify
 sources:
@@ -6950,6 +7033,7 @@ tier: watched
 category: "gym"
 place_type: "Business"
 address: "32 1st Ave NW"
+at: [45.56552, -94.31995]  # Overture's point; the Census geocoder's is 32 m off (two checks, watch-every-place 60)
 phone: "3208287788"
 inside: health-joseph-st-wellness
 added_by: agent:town-verify
@@ -6969,6 +7053,7 @@ tier: listed
 category: "attorney_or_law_firm"
 place_type: "Business"
 address: "710 County Road 75 E"
+at: [45.56708, -94.30802]  # Overture's point; the state's address point is 118 m off (two checks, watch-every-place 60)
 phone: "+13202711113"
 added_by: agent:town-verify
 sources:
@@ -7004,6 +7089,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "30659 Pearl Dr  Ste 1"
+at: [45.56909, -94.27653]  # Overture's point; the Census geocoder's is 37 m off (two checks, watch-every-place 60)
 phone: "13203630379"
 aka: ["Piper's Inc of St. Cloud", "Pipers Inc Of St Cloud", "Pipers Inc of St Cloud"]
 added_by: agent:town-verify
@@ -7023,6 +7109,7 @@ tier: watched
 category: "sporting_goods_store"
 place_type: "Business"
 address: "207 Cedar St E"
+at: [45.56801, -94.31471]  # Overture's point; the Census geocoder's is 26 m off (two checks, watch-every-place 60)
 phone: "+13203637478"
 aka: ["Powerhouse Inc"]
 added_by: agent:town-verify
@@ -7067,6 +7154,7 @@ tier: listed
 category: "home_service"
 place_type: "Business"
 address: "29641 95th Ave"
+at: [45.55202, -94.30717]  # Overture's point; the Census geocoder's is 135 m off (two checks, watch-every-place 60)
 phone: "+13203335931"
 added_by: agent:town-verify
 sources:
@@ -7143,6 +7231,7 @@ tier: listed
 category: "manufacturer"
 place_type: "Business"
 address: "30801 Pearl Dr"
+at: [45.57116, -94.27353]  # Overture's point; the Census geocoder's is 57 m off (two checks, watch-every-place 60)
 phone: "13205294035"
 added_by: agent:town-verify
 sources:
@@ -7198,6 +7287,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "9493 Watab Drive"
+at: [45.5998, -94.30248]  # the Census geocoder's point; the state's address point is 164 m off (two checks, watch-every-place 60)
 phone: "(320) 363-8609"
 added_by: agent:town-verify
 sources:
@@ -7267,6 +7357,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "919 College Avenue S"
+at: [45.54956, -94.3166]  # the Census geocoder's point; the state's address point is 47 m off (two checks, watch-every-place 60)
 phone: "(320) 363-1194"
 added_by: agent:town-verify
 sources:
@@ -7333,6 +7424,7 @@ tier: watched
 category: "apartment"
 place_type: "Business"
 address: "209 Keystone Ct"
+at: [45.54708, -94.31385]  # Overture's point; the state's address point is 16 m off (two checks, watch-every-place 60)
 phone: "3206569324"
 added_by: agent:town-verify
 sources:
@@ -7496,6 +7588,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "33 W Minnesota St"
+at: [45.56461, -94.31913]  # Overture's point; the Census geocoder's is 11 m off (two checks, watch-every-place 60)
 phone: "3203637350"
 aka: ["Ross Nesbit Agencies St. Joseph"]
 added_by: agent:town-verify
@@ -7553,6 +7646,7 @@ tier: listed
 category: "vision_or_eye_care_clinic"
 place_type: "Business"
 address: "15 E Minnesota St  Ste 107"
+at: [45.56514, -94.31682]  # Overture's point; the Census geocoder's is 36 m off (two checks, watch-every-place 60)
 phone: "13204334326"
 added_by: agent:town-verify
 sources:
@@ -7608,6 +7702,7 @@ tier: watched
 category: "home_service"
 place_type: "Business"
 address: "31101 County Road 133"
+at: [45.57467, -94.29433]  # the Census geocoder's point; the state's address point is 53 m off (two checks, watch-every-place 60)
 phone: "+13203637479"
 aka: ["Pond Shop", "Scenic Specialties Landscape"]
 added_by: agent:town-verify
@@ -7767,6 +7862,7 @@ tier: listed
 category: "second_hand_store"
 place_type: "Business"
 address: "31 W Minnesota St"
+at: [45.56459, -94.31931]  # Overture's point; the Census geocoder's is 25 m off (two checks, watch-every-place 60)
 phone: "+13202829598"
 aka: ["Sisters & Co. Consignment Boutique"]
 added_by: agent:town-verify
@@ -7786,6 +7882,7 @@ tier: listed
 category: "shopping"
 place_type: "Business"
 address: "11 N College Ave"
+at: [45.56487, -94.31817]  # Overture's point; the Census geocoder's is 8 m off (two checks, watch-every-place 60)
 phone: "+13202375683"
 added_by: agent:town-verify
 sources:
@@ -7858,6 +7955,7 @@ tier: watched
 category: "automotive_service"
 place_type: "Business"
 address: "8055 County Road 75"
+at: [45.5589, -94.27221]  # Overture's point; the state's address point is 293 m off (two checks, watch-every-place 60)
 phone: "3202711916"
 added_by: agent:town-verify
 sources:
@@ -7914,6 +8012,7 @@ tier: listed
 category: "storage_facility"
 place_type: "Business"
 address: "8480 Co Rd 75"
+at: [45.56292, -94.28315]  # Overture's point; the Census geocoder's is 24 m off (two checks, watch-every-place 60)
 phone: "+13203634953"
 added_by: agent:town-verify
 sources:
@@ -7966,6 +8065,7 @@ tier: listed
 category: "laundry_service"
 place_type: "Business"
 address: "31 West MN Street"
+at: [45.56457, -94.31931]  # Overture's point; the Census geocoder's is 25 m off (two checks, watch-every-place 60)
 phone: "+13203634953"
 added_by: agent:town-verify
 sources:
@@ -8003,6 +8103,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "9301 Tallow Road"
+at: [45.67737, -94.30111]  # the Census geocoder's point; the state's address point is 15 m off (two checks, watch-every-place 60)
 phone: "(320) 654-0850"
 added_by: agent:town-verify
 sources:
@@ -8145,6 +8246,7 @@ tier: listed
 category: "specialty_store"
 place_type: "Business"
 address: "104 Hill St W"
+at: [45.55134, -94.31799]  # Overture's point; the Census geocoder's is 85 m off (two checks, watch-every-place 60)
 phone: "+13203631486"
 added_by: agent:town-verify
 sources:
@@ -8163,6 +8265,7 @@ tier: watched
 category: "hardware_home_and_garden_store"
 place_type: "Business"
 address: "31068 County Road 133"
+at: [45.57418, -94.29458]  # Overture's point; the state's address point is 57 m off (two checks, watch-every-place 60)
 phone: "3203634442"
 aka: ["Tamarack Materials Northland"]
 added_by: agent:town-verify
@@ -8220,6 +8323,7 @@ tier: watched
 category: "manufacturer"
 place_type: "Business"
 address: "8646 Ridgewood Rd"
+at: [45.56882, -94.28946]  # Overture's point; the state's address point is 276 m off (two checks, watch-every-place 60)
 phone: "13203634671"
 aka: ["Borgert Products Inc", "Bremix"]
 added_by: agent:town-verify
@@ -8306,6 +8410,7 @@ tier: watched
 category: "water_utility_provider"
 place_type: "Business"
 address: "32640 County Road 133"
+at: [45.59509, -94.26818]  # Overture's point; the state's address point is 102 m off (two checks, watch-every-place 60)
 phone: "+13202515090"
 added_by: agent:town-verify
 sources:
@@ -8324,6 +8429,7 @@ tier: listed
 category: "vehicle_parts_store"
 place_type: "Business"
 address: "575 15th Ave"
+at: [45.5704, -94.29726]  # Overture's point; the Census geocoder's is 33 m off (two checks, watch-every-place 60)
 phone: "+13205574394"
 added_by: agent:town-verify
 sources:
@@ -8342,6 +8448,7 @@ tier: listed
 category: "agricultural_service"
 place_type: "Business"
 address: "30890 County Road 2"
+at: [45.57184, -94.33473]  # Overture's point; the state's address point is 34 m off (two checks, watch-every-place 60)
 phone: "3202913202"
 added_by: agent:town-verify
 sources:
@@ -8380,6 +8487,7 @@ tier: watched
 category: "personal_or_beauty_service"
 place_type: "Business"
 address: "21 1st Ave NW"
+at: [45.5649, -94.32009]  # Overture's point; the Census geocoder's is 19 m off (two checks, watch-every-place 60)
 phone: "+13204692861"
 added_by: agent:town-verify
 sources:
@@ -8416,6 +8524,7 @@ tier: listed
 category: "complementary_and_alternative_medicine"
 place_type: "Business"
 address: "19 Ash St E"
+at: [45.5667, -94.31834]  # Overture's point; the Census geocoder's is 75 m off (two checks, watch-every-place 60)
 phone: "+13203044873"
 aka: ["Unwind: Craniosacral, Myofascial, Lactation Clinic", "Unwind: Collaborative Healing Center"]
 added_by: agent:town-verify
@@ -8469,6 +8578,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "14 College Ave N Ste B"
+at: [45.56509, -94.31807]  # Overture's point; the Census geocoder's is 7 m off (two checks, watch-every-place 60)
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -8610,6 +8720,7 @@ tier: watched
 category: "real_estate_service"
 place_type: "Business"
 address: "710 County Road 75"
+at: [45.56113, -94.3214]  # Overture's point; OpenStreetMap's 'West Apartments' is 27 m off (two checks, watch-every-place 60)
 phone: "+13202711222"
 added_by: agent:town-verify
 sources:
@@ -8642,6 +8753,7 @@ status: proposed
 tier: listed
 place_type: "Business"
 address: "104 Chapel Lane"
+at: [45.56273, -94.32029]  # the Census geocoder's point; the state's address point is 103 m off (two checks, watch-every-place 60)
 phone: "(320) 363-7113"
 aka: ["Art and Heritage Place | Whitby Gift Shop and Gallery/Haehn Museum"]
 inside: benedict-of-of-order-sisters-st
@@ -8682,6 +8794,7 @@ tier: listed
 category: "farm"
 place_type: "Business"
 address: "29709 Kipper Rd"
+at: [45.5528, -94.36812]  # Overture's point; the Census geocoder's is 71 m off (two checks, watch-every-place 60)
 phone: "3202487784"
 added_by: agent:town-verify
 sources:
@@ -8798,6 +8911,7 @@ tier: listed
 category: "food_bank"
 place_type: "Community group"
 address: "18 E Birch St"
+at: [45.56716, -94.31814]  # Overture's point; the Census geocoder's is 168 m off (two checks, watch-every-place 60)
 phone: "+14782132700"
 added_by: agent:town-verify
 sources:
@@ -8835,6 +8949,7 @@ status: proposed
 tier: listed
 place_type: "Community group"
 address: "524 College Ave S, St. Joseph, MN 56374"
+at: [45.55572, -94.31678]  # the Census geocoder's point; the state's address point is 122 m off (two checks, watch-every-place 60)
 phone: "(320) 363-1311"
 aka: ["Tour Of Saints Cycling Assn"]
 added_by: agent:town-verify
@@ -8853,6 +8968,7 @@ status: proposed
 tier: listed
 place_type: "Church"
 address: "29422 Kiwi Court"
+at: [45.55126, -94.30006]  # the Census geocoder's point; the state's address point is 74 m off (two checks, watch-every-place 60)
 phone: "(320) 363-4479"
 added_by: agent:town-verify
 sources:
@@ -8909,14 +9025,14 @@ category: "christian_place_of_worship"
 place_type: "Church"
 address: "14241 Fruit Farm Rd"
 phone: "+13203632569"
-aka: ["St. John the Baptist Church"]
+aka: ["St. John the Baptist Church", "St. John's Parish Center"]
 added_by: agent:town-verify
 sources:
   - url: https://www.benedictinecatholiccommunities.org/saint-john-the-baptist
     kind: website
     method: fetch
     trust: official
-at: [45.58365, -94.40224]
+at: [45.58365, -94.40224]  # Overture's point; the Census geocoder's is 70 m off (two checks, watch-every-place 60). The parish center is on its grounds.
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website moved 2026-10-19: https://stjohnthebaptistparish.org/ no longer opens; https://www.benedictinecatholiccommunities.org/saint-john-the-baptist is its site now (found by search; not opened from the Mac, whose network filter blocked it that day; the old domain's name servers stopped answering by 2026-10-16) (place-photos 07, Jesse's yes). Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: Its calendar page is an empty placeholder and its flyers are images; Church Center, the diocese paper and its Facebook already cover it.
 
@@ -8928,6 +9044,7 @@ tier: listed
 category: "education"
 place_type: "School / college"
 address: "111 College Ave N Ste 9"
+at: [45.56653, -94.31892]  # Overture's point; the Census geocoder's is 54 m off (two checks, watch-every-place 60)
 phone: "+10123456789"
 added_by: agent:town-verify
 sources:
@@ -8971,6 +9088,7 @@ tier: listed
 category: "elementary_school"
 place_type: "School / college"
 address: "124 1st Ave SE"
+at: [45.56304, -94.31548]  # Overture's point; the Census geocoder's is 32 m off (two checks, watch-every-place 60)
 phone: "+13202917099"
 inside: academy-little-saints
 added_by: agent:town-verify
@@ -9039,6 +9157,7 @@ tier: listed
 category: "dog_park"
 place_type: "Government"
 address: "31015 County Rd 3"
+at: [45.57195, -94.33221]  # Overture's point; the Census geocoder's is 294 m off (two checks, watch-every-place 60)
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -9095,6 +9214,7 @@ tier: listed
 category: "government_office"
 place_type: "Government"
 address: "935 College Ave S"
+at: [45.54837, -94.31705]  # Overture's point; the Census geocoder's is 118 m off (two checks, watch-every-place 60)
 phone: "+13203638825"
 aka: ["St. Joseph Town Hall"]
 added_by: agent:town-verify
@@ -9216,6 +9336,7 @@ tier: listed
 category: "museum"
 place_type: "Park / historic"
 address: "104 Chapel Ln"
+at: [45.56333, -94.31971]  # Overture's point; the Census geocoder's is 81 m off (two checks, watch-every-place 60)
 phone: "+13203637098"
 added_by: agent:town-verify
 sources:
@@ -9308,6 +9429,7 @@ tier: listed
 category: "social_or_community_service"
 place_type: "Community group"
 address: "1140 Elm St E"
+at: [45.56852, -94.30213]  # Overture's point; the state's address point is 53 m off (two checks, watch-every-place 60)
 phone: "+13202576058"
 added_by: agent:town-verify
 sources:
@@ -9487,6 +9609,7 @@ tier: listed
 category: "restaurant"
 place_type: "Business"
 address: "13 2nd Ave NW"
+at: [45.56413, -94.32193]  # The House's: Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 aka: ["Joetown Smashburger"]
 inside: food-house-tap
 added_by: agent:place-photos
@@ -9506,6 +9629,7 @@ tier: listed
 category: "travel_service"
 place_type: "Business"
 address: "124 1st Ave SE"
+at: [45.562, -94.31488]  # Overture's point; the Census geocoder's is 152 m off (two checks, watch-every-place 60)
 phone: "+13203451581"
 aka: ["Jeanne B's Tours and Shoppe", "What Not's Shoppe"]
 added_by: agent:source-registry
