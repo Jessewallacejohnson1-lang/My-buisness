@@ -458,7 +458,7 @@ private struct EventHostLine: View {
             Group {
                 Group {
                     // A logo as the plain row draws it, trimmed on a white disc (BP app inside-cards 34).
-                    if let face = host.face, face.kind == .logo {
+                    if let face = host.face, face.kind == .logo, host.pictureKind != FollowRow.townKind {
                         HostMarkDisc(picture: face, name: host.name, size: EventHostRow.picture, ringColor: .white)
                             .accessibilityHidden(true)
                     } else {

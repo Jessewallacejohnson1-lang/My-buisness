@@ -248,6 +248,7 @@ struct FeedEventCard: View {
     /// Each logo in the collab menu, read once (the marks already asked, so it's usually cached) and drawn round.
     private func loadMenuLogos() async {
         let urls = ([item.hostMark.picture] + item.collabs.map(\.picture)).compactMap { $0?.kind == .logo ? $0?.url : nil }
+            .filter { $0 != Town.logoURL }
         for url in urls where menuLogos[url] == nil {
             guard let (data, _) = try? await URLSession.shared.data(from: url), let logo = UIImage(data: data) else { continue }
             menuLogos[url] = TownBar.menuIcon {
@@ -369,7 +370,7 @@ struct FeedEventCard: View {
 
     /// The white card's mark: the place's logo the card would have shown, else the host's mark, as on a photo card.
     private var whiteCardFace: (logo: URL?, photo: URL?, name: String) {
-        if case .placeLogo(let picture) = item.image { return (picture.url, nil, item.hostName) }
+        if case .placeLogo(let picture) = item.image { return (picture.url, nil, item.hostMark.name) }
         let host = item.hostMark
         return (host.picture?.kind == .logo ? host.picture?.url : nil, host.picture?.kind == .photo ? host.picture?.url : nil,
                 host.name)
