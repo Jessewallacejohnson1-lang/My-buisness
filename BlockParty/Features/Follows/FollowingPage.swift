@@ -279,7 +279,6 @@ extension HostOpener {
 
     /// The host a card carries (codebase-health-3 10), opened at once with no read: true when its page opened, false when
     /// it has none and the Event's opened instead.
-    @discardableResult
     func openCarried(_ item: FeedCardItem, picture: CGRect) -> Bool {
         if let host = item.host, opens(host) {
             open(host, picture)
@@ -342,20 +341,17 @@ struct EventHostRow: View {
 
     var body: some View {
         let hosts = Self.carried(item)
-        VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: 0)
-            if !hosts.isEmpty {
-                VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.pillGap : 0) : Self.gap) {
-                    ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
-                        EventHostLine(host: host, plain: plain, sun: sun, first: n == 0,
-                                      cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
-                    }
+        if !hosts.isEmpty {
+            VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.pillGap : 0) : Self.gap) {
+                ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
+                    EventHostLine(host: host, plain: plain, sun: sun, first: n == 0,
+                                  cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
                 }
-                .padding(.top, top)
             }
-        }
-        .task(id: item.id) {
-            for host in hosts { await actions.refreshFollow(host.target) }
+            .padding(.top, top)
+            .task(id: item.id) {
+                for host in hosts { await actions.refreshFollow(host.target) }
+            }
         }
     }
 
