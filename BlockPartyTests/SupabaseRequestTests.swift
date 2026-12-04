@@ -20,6 +20,18 @@ final class SupabaseRequestTests: XCTestCase {
     private var last: URLRequest { server.requests.last! }
     private var lastBody: [String: AnyHashable]? { server.lastBody as? [String: AnyHashable] }
 
+    // MARK: - The robot check (BP app feed-learns 22)
+
+    /// The calls the live server checks carry a pass; one missed would fail every sign-up there.
+    func testTheRobotCheckGuardsEverySignUpAndSignInTheServerChecks() {
+        for path in ["signup", "token?grant_type=password", "otp", "recover"] {
+            XCTAssertTrue(Captcha.guards(path), path)
+        }
+        for path in ["token?grant_type=refresh_token", "token?grant_type=id_token", "verify", "user", "logout"] {
+            XCTAssertFalse(Captcha.guards(path), path)
+        }
+    }
+
     // MARK: - Query values
 
     func testEveryQueryValueIsEncodedAndPostgRESTsOwnMarksStay() {
