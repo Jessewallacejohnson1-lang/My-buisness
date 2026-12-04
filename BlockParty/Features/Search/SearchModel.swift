@@ -357,8 +357,8 @@ final class SearchModel {
     /// A calendar read is in flight: a place's page waits on it rather than start another (place-pages 05).
     @ObservationIgnored private var calendarReading = false
     @ObservationIgnored private var latestCalendar = 0
-    /// The rows the calendar on screen was made from.
-    @ObservationIgnored private var calendarRows: [UpcomingEvent] = []
+    /// The rows the calendar on screen was made from; nil after an account change, so the next read always lands.
+    @ObservationIgnored private var calendarRows: [UpcomingEvent]?
     /// What the tab was showing, kept across tab switches as Instagram keeps it.
     var chip = SearchChip.all
     var words = ""
@@ -529,7 +529,7 @@ final class SearchModel {
     /// sent never lands, and this one's lands even when its rows match the last one's (BP app codebase-health-3 23).
     func accountChanged() {
         latestCalendar += 1
-        calendarRows = []
+        calendarRows = nil
         guard let calendar else { return }
         show(calendar: calendar.map { var event = $0; event.item.friendsGoing = []; return event })
     }
