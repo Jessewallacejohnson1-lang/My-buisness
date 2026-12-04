@@ -221,9 +221,13 @@ final class YouCalendarTests: XCTestCase {
     func testRealLifeActionsDriveLiked() async throws {
         let now = town("2026-10-14 12:00")
         var fail = false
+        var sent: [String: Bool] = [:]  // what the server last took, per Event
         let actions = RealLifeActions(signedIn: true, needsAccount: false, hold: .milliseconds(1), flip: .milliseconds(1),
                                       setGoing: { _, _ in },
-                                      setHeart: { _, _ in if fail { throw SupabaseError(message: "no", status: 403) } })
+                                      setHeart: { id, on in
+                                          if fail { throw SupabaseError(message: "no", status: 403) }
+                                          sent[id] = on
+                                      })
         let read = [liked("read", "2026-10-15", "6 PM")].compactMap(YouCalendar.event(from:))
         let card = FeedCardItem(row("card", "2026-10-20", "6 PM"))
         let photo = FeedCardItem(row("photo", "2026-10-21", "6 PM"))
@@ -238,18 +242,17 @@ final class YouCalendarTests: XCTestCase {
         XCTAssertEqual(shown(), ["read", "card", "photo"], "a double tap on a photo counts")
         actions.toggleHeart(read[0].item)
         XCTAssertEqual(shown(), ["card", "photo"])
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitWhile(sent != ["read": false, "card": true, "photo": true])
         actions.toggleHeart(card)
         actions.toggleHeart(photo)
         XCTAssertEqual(shown(), [])
-        try await Task.sleep(for: .milliseconds(50))
+        // Waits until the server has both: a heart still on its way when the failing tap comes reads that
+        // tap as already written, so nothing fails and the card stays (red 2026-11-08 behind a fixed 50 ms).
+        try await waitWhile(sent != ["read": false, "card": false, "photo": false])
         fail = true
         actions.toggleHeart(card)
         XCTAssertEqual(shown(), ["card"])
-        // Wait on the turn back itself, not a fixed time: GitHub's runner once outlasted 200 ms
-        // (2026-10-22, 0e8da6c).
-        let deadline = ContinuousClock.now + .seconds(5)
-        while shown() != [], ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        try await waitWhile(shown() != [])
         XCTAssertEqual(shown(), [])
         actions.accountChanged(signedIn: true)
         XCTAssertTrue(actions.likedTapped.isEmpty)
