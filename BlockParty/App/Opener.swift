@@ -276,8 +276,13 @@ final class Opener {
                                 city: row.kind ?? Town.cityPage))
         case .place:
             guard let item = placeItem(row) else { last = .nothing; return }
-            open(.place(item, from: .init(logo: picture, box: picture, radius: picture.width / 2,
-                                          shadow: item.markShadow, fades: row.pictureKind != "logo")))
+            if row.pictureKind == PlaceCard.photoKind {
+                // A place to try opens from its photo, as a Search photo card does (backlog 20).
+                open(.place(item, from: .photo(row.picture.flatMap(URL.init), of: item, box: picture, radius: Radius.card)))
+            } else {
+                open(.place(item, from: .init(logo: picture, box: picture, radius: picture.width / 2,
+                                              shadow: item.markShadow, fades: row.pictureKind != "logo")))
+            }
         default: last = .nothing
         }
     }

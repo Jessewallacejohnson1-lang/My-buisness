@@ -134,8 +134,9 @@ final class DailyDayPicks {
         })
     }
 
-    func refresh(_ day: DailyWeekDay, now: Date = Date()) async {
-        if let at = readAt[day.id], now.timeIntervalSince(at) < EventOfTheDay.rereadAfter { return }
+    /// `force`: a pull to refresh reads the day again even inside `rereadAfter`.
+    func refresh(_ day: DailyWeekDay, now: Date = Date(), force: Bool = false) async {
+        if !force, let at = readAt[day.id], now.timeIntervalSince(at) < EventOfTheDay.rereadAfter { return }
         // Marked first, so a second tap on the day while this read is out doesn't send another.
         readAt[day.id] = now
         do {

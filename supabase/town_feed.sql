@@ -681,19 +681,39 @@ as $$
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as
   -- news: an older app can't read a row without a date. A Friends-only post reaches only the poster and
   -- their friends: the read rule on club_events keeps it from everyone else, here too (security invoker).
-  posts as (
+  -- This week's posts, before the checks on who may see them (`posts`).
+  week_posts as not materialized (
     select e.id, e.title, e.location, e.image_url, e.image_aspect, e.more_photos, e.friends_only, e.created_at,
            e.submitted_by, e.tagged, e.at_names, e.submitted_by = auth.uid() as mine
     from public.club_events e
     where p_news and not p_later
       and e.kind = 'post' and e.status = 'approved'
       and e.created_at > p_now - interval '7 days' and e.created_at <= p_now
-      -- Yours, or a real, named neighbour's, neither of you blocking the other.
-      and private.shows_poster(e.submitted_by)
-      and not exists (select 1 from muted m where m.host = e.submitted_by::text)
+  ),
+  -- Yours and those of the people you follow (friends follow each other), then the newest 200 of everyone else's
+  -- (feed-learns 18): with every post of the week, an open at 50,000 people took 20 s. Each `offset 0` keeps the checks
+  -- after the read, so they run for these posts only, newest first until 200 pass.
+  posts as (
+    select p.*, true as followed
+    from (select auth.uid() as id union select mp.id from my_people mp) f
+    cross join lateral (select w.* from week_posts w where w.submitted_by = f.id offset 0) p
+    -- Yours, or a real, named neighbour's, neither of you blocking the other.
+    where private.shows_poster(p.submitted_by)
+      and not exists (select 1 from muted m where m.host = p.submitted_by::text)
       -- Not interested or a report keeps out that post alone, by its id: photo-only posts share an
       -- empty title, so the series key would hide them all.
-      and not exists (select 1 from private.my_not_interested() n where n.item_id = e.id)
+      and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id)
+    union all
+    -- The same three checks as one test per post, which Postgres can't turn into a join that reads every post first.
+    (select p.*, false
+     from (select w.* from week_posts w order by w.created_at desc, w.id offset 0) p
+     where (select p.submitted_by is distinct from auth.uid()
+                   and not exists (select 1 from my_people mp where mp.id = p.submitted_by)
+                   and private.shows_poster(p.submitted_by)
+                   and not exists (select 1 from muted m where m.host = p.submitted_by::text)
+                   and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id))
+     order by p.created_at desc, p.id
+     limit 200)
   ),
   -- What your taps taught (feed-learns 06), for News and posts as for Events.
   learned_rest as materialized (
@@ -736,8 +756,7 @@ as $$
              * greatest((w->>'seenFloor')::float8, power((w->>'seen')::float8,
                  coalesce((select sum(v.times) from my_seen_rows v where v.item_id = p.id), 0))) as base,
            case when ln.up > 0 then ln.name end as learned_name
-    from (select p.*, p.mine or exists (select 1 from my_people mp where mp.id = p.submitted_by) as followed
-          from posts p) p
+    from posts p
     cross join weights
     cross join last_visit lv
     left join learned_rest ln on ln.item_id = p.id
@@ -898,8 +917,11 @@ as $$
   placed as (
     select s.id, s.spacing, coalesce(r.spot, s.spot) as spot
     from spots s
-    left join (select a.ids[k.pick] as id, k.spot::int as spot
-               from in_a_row a, unnest(a.pick) with ordinality k(pick, spot)) r on r.id = s.id
+    -- Each card's new spot, by pairing the two lists' places (feed-learns 18): an array lookup per card was guessed
+    -- at 10 rows and took 10 s at 50,000 people.
+    left join (select i.id, k.spot::int as spot
+               from in_a_row a, unnest(a.ids) with ordinality i(id, n), unnest(a.pick) with ordinality k(pick, spot)
+               where k.pick = i.n) r on r.id = s.id
   ),
   feed_rows (id, title, location, image_url, source_name, created_at, recurrence, leaves_at, reason, reason_name, score, heart_count, hearted, place_picture, description, club_id, in_club, kind, source_url, poster, card, spot) as (
   -- An Event's title, place, picture, words and link are its card's (codebase-health-2 03).
