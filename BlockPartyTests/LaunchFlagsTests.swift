@@ -38,17 +38,19 @@ final class LaunchFlagsTests: XCTestCase {
         XCTAssertEqual(LaunchFlags.values(.dailyHour, in: arguments), [])
     }
 
-    /// Every flag has its line: a `///` comment right above its case, which Xcode's Quick Help shows, in place of a
-    /// second copy in a document (codebase-health-3 17).
+    /// Every flag has its line: a `///` comment right above its case that starts with the flag's own name, which
+    /// Xcode's Quick Help shows, in place of a second copy in a document (codebase-health-3 17).
     func testEveryFlagHasItsLine() throws {
         let source = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/Support/LaunchFlags.swift"),
                                 encoding: .utf8)
         let lines = source.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
         let bare = LaunchFlags.Flag.allCases.filter { flag in
-            let at = lines.firstIndex { $0.hasSuffix("= \"\(flag.rawValue)\"") } ?? 0
-            return at == 0 || !lines[at - 1].hasPrefix("/// ") || lines[at - 1].count < 5
+            guard var top = lines.firstIndex(where: { $0.hasSuffix("= \"\(flag.rawValue)\"") }) else { return true }
+            while top > 0, lines[top - 1].hasPrefix("///") { top -= 1 }
+            let name = "/// `\(flag.rawValue)"
+            return !lines[top].hasPrefix(name + "`") && !lines[top].hasPrefix(name + " ")
         }
-        XCTAssertEqual(bare.map(\.rawValue), [], "write the flag's line as a /// comment above its case")
+        XCTAssertEqual(bare.map(\.rawValue), [], "write the flag's line above its case, starting with the flag")
     }
 
     /// Only the one client reads the launch's mode and makes a client (and AuthStore, whose sign-in calls and quiet
