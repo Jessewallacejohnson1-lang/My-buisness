@@ -82,5 +82,9 @@ final class FeedReadAheadTests: XCTestCase {
         let white = FeedPictures.of(card(.placeLogo(PlacePicture(url: logo, kind: .logo))), width: 370)
         XCTAssertEqual(white.photos, [])
         XCTAssertEqual(white.logos, [logo])
+        let hostLogo = URL(string: "https://x/host.png")!
+        item.host = FollowRow(targetType: .place, targetId: "h", name: "Host", kind: nil,
+                              picture: hostLogo.absoluteString, pictureKind: "logo")
+        XCTAssertEqual(FeedPictures.of(item, width: 370).logos, [hostLogo], "the mark it draws: the host a tap opens")
     }
 }
