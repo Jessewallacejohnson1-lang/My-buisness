@@ -185,9 +185,6 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
 
 ## Rules
 
-- **Only `place_id` persists from Google Places.** Names, hours, photos, ratings and reviews
-  from a Places response must not be copied into these files — Places terms of service
-  prohibit storing them. Look them up live instead (ADR-001).
 - **Always append `MN` to St. Joseph searches.** Any web search for a St. Joseph source
   includes "MN"; without it, results are St. Joseph, Missouri and St. Joseph, Michigan
   (ADR-006).
@@ -265,6 +262,61 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
   checkout's `.runs/`: the research behind its verdicts took days of searching and is
   reused for 90 days, so it can't vanish with a worktree (ADR-009: what is worth keeping
   is written somewhere else). `BP_CENSUS_RUNS` points it elsewhere.
+
+### Jesse's standing rules
+
+Moved from `MEMORY.md` on 2026-12-03 (BP app faster-ships 07). They outrank the rules above;
+rewrite a rule's line when Jesse changes it.
+
+- 2026-11-05 — **Every game between two teams draws the white card, at every level, and says its level**
+  (Jesse: "create the teams profile and card whenever theres a new one that comes up. they should all be white
+  cards"). A name a schedule writes makes its own team in the morning run (`write_judged.team_of`); a placeholder stays
+  a plain card with a "who is this" line. A game shows nowhere until both teams have logos (status `waiting_logo`, set by a
+  trigger; the morning report names them; Jesse chose hidden over plain), except at middle school level or younger, where a
+  team with no logo shows its first letter (Jesse: "letters are fine that should only be for middle school or younger"). A team from out of town gets no page of its own
+  (Jesse: "dont give them their own page"). **Supersedes** "no reader makes a team" of 2026-10-26.
+- 2026-11-16 — **A sport without logos gets a photo of its own only when it's a special game** (Jesse: "we only show photos for special games season starters or playoffs ect. if we can find good ones"): an opener, a playoff, a section, state or championship meet, homecoming, senior night (`place_photos.SPECIAL`). Every other meet keeps the scene pool. BP app event-photos 22. A game between two teams shows our team's action photo when two helpers agree it shows that team playing (Jesse, 2026-11-30; BP app game-card 41, `sources/scripts/game_photos.py`), else its split card.
+- 2026-11-07 — **An Event's photo is the best fit, by judgment, not by a fixed order** (Jesse: "stop being so concrete with needs to be photo of live event", "keep flyer", "more tailored for best fitting and having judgment"). It needn't show the Event happening: a recent photo of the place set up or lit as the Event will look, or a shop's staff for its sale, fits, and fresh usually beats old. People, freshness, own-versus-elsewhere are weighed, none wins by rule: the WinterWalk festival's new post of downtown with the lit tree beat last December's crowd. The host's own flyer true of the Event stays. The picker works as a news photo editor (Jesse, 2026-11-07: "i agree", BP app dig-deeper 25): a picture runs only when its true caption shows this Event, its person, its thing or its place dressed for it; another place, another kind of event, the place's people doing something else, a building's outside or an empty room never do. `sources/models/event-photo.md`, `dig.md`; the dig lays a site or news pick beside the host's posts for one picker (BP app dig-deeper 23).
+- 2026-11-22 — **The photo judge reasons out whether a photo shows exactly what its Event or News is about, and that is good**
+  (Jesse, of a scoop of the week's flavour marked weak: "an image of what the news is directly about just like how protrait of
+  person works. we need to have the ai use its reasoning"): the person, the product, the dish a post announces run like a
+  portrait; examples guide it, not a list to match. Down only for what a neighbour would call wrong at a glance. BP app
+  event-photos 30, `sources/models/photo-judge.md`. For an Event people watch, a fresh look at the photo alone comes first
+  (Jesse, 2026-11-23, of a play's cast reading to schoolchildren: "this photo is wrong"): its people off doing something
+  else come down, even in costume. The same host's other play stays up (Jesse, 2026-11-23, "yes" to leaving that rule out).
+  BP app event-photos 32, `sources/models/photo-look.md`.
+- 2026-10-26 — Every Event and News item the morning and social watches keep goes live on its
+  first mention, official or secondhand, sure or not (Jesse: "only hold back if its the exact
+  same"). Only a repeat is kept out (`write_judged.repeat_of`, `same_event`). **Supersedes**
+  ADR-001's two-tier trust: held items sat unreviewed for six weeks.
+- 2026-11-01 — **Apple Maps decides whether a place has closed** (Jesse: "use Apple Maps, Apple Maps
+  is correct"): Google still listed Bello Cucina's hours a week after its goodbye post. Each app place
+  keeps its Apple Maps id (`places.apple_place_id`); the morning finish reads its Apple Maps page and
+  hides a place Apple calls Permanently Closed (`places.closed_at`, `sources/scripts/apple_maps.py`),
+  telling Jesse after. Google's closed list, goodbye posts and news stories are only hints.
+- 2026-11-18 — **A business run on its own inside another one is a place, not a double** (Jesse: "joetown
+  burgers is a place"): Joetown Burgers, one of the restaurants inside The House, was hidden on 2026-11-16 as
+  "the kitchen inside The House" and came back. Before a place is called a double, gone or not a place, read
+  its registry entry's `Notes:`: Jesse's word there outranks Google Maps and web research. A hidden page
+  (`places.closed_at`) is not proof a place closed: read why it was hidden.
+- 2026-11-20 — From Google, store only the place id, a place's weekly hours, whether it is
+  still open (Jesse: "its a fact were not copying", "lets do ur rec"; ADR-016) and the category its owner
+  picked, Search's word for it, once its own site agrees (`places.category`; Jesse 2026-11-19: "use the
+  terminology the place uses", yes to the fill; BP app search-helpful 09). Hours go in
+  `places.hours` via the map search (`sources/scripts/maps.py`), else the place's own site or Facebook, which
+  wins when newer (`hours_from: website`). Names, addresses, phones, photos, ratings and
+  reviews never come from Google; the monthly accounts check reads a missing registry address
+  from the app's `places` row and never writes it back. **Supersedes** "only `place_id`
+  persists" in `sources/README.md` and ADR-001.
+- 2026-11-05 — Two Events with the same date, start time and place are one Event (Jesse).
+  When the titles match, a missing place on either still counts as the same place
+  (`write_judged.same_event`). A host's own two ids count too when one name sits inside the other, in
+  the Town feed only (`listed_twice`). One host's same Facebook event link on one day, at agreeing times, is one
+  Event whatever its titles (`one_facebook_event`). Two levels of one meet stay two cards, each saying its level
+  (`read_events.bound_meet_title`). A close call shows both until the morning review settles it, never
+  hidden (BP app loopholes 11).
+- 2026-11-06 — A host's read that gives no time leaves its Event's time alone (Jesse: "yes i agree"): a Mention
+  only (`write_judged.plan`). A listing with its own id still updates when it drops its time.
 
 ---
 
