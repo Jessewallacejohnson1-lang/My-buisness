@@ -370,10 +370,15 @@ final class ChatBookTests: XCTestCase {
         XCTAssertEqual(book.chat(with: sam)?.id, "d", "the direct one, never a group they're in")
     }
 
+    /// The client's mode says so: samples and offline show no chats and read nothing.
     func testSamplesAndOfflineReadNothing() async {
-        let book = ChatBook(supabase: supabase, live: false)
-        await book.refresh()
-        XCTAssertEqual(book.chats, [])
+        for mode: Supabase.Mode in [.samples(refuse: false), .offline(back: .distantFuture, fault: false, kept: true)] {
+            var client = supabase
+            client.mode = mode
+            let book = ChatBook(supabase: client)
+            await book.refresh()
+            XCTAssertEqual(book.chats, [])
+        }
         XCTAssertTrue(server.requests.isEmpty)
     }
 
