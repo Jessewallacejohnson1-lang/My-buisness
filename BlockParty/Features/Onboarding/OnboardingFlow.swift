@@ -310,7 +310,7 @@ final class OnboardingStore {
         case .tooYoung:
             OnboardingNext(title: "Close", allowed: true, action: .close)
         case .step(let step):
-            stepNext(step, follows: followsNeeded(suggestions))
+            stepNext(step, suggestions: suggestions)
         }
         #if DEBUG
         if LaunchFlags.has(.onboardingNotYet) { bar.allowed = false }
@@ -320,19 +320,20 @@ final class OnboardingStore {
 
     /// A step's Next. The name step waits for a name; the photo step's Next for a photo, Skip going on without
     /// one (onboarding 55); Birthday for the wheel to turn; Interests for 3 circles, Follow 3 for 3 follows.
-    private func stepNext(_ step: OnboardingStep, follows: Int) -> OnboardingNext {
+    private func stepNext(_ step: OnboardingStep, suggestions: [FollowSuggestion]?) -> OnboardingNext {
         switch step {
-        case .welcome: OnboardingNext(title: "Next", allowed: true)
-        case .profile: OnboardingNext(title: "Next", allowed: profileDone)
-        case .photo: OnboardingNext(title: "Next", allowed: photo != nil)
-        case .birthday: OnboardingNext(title: "Next", allowed: birthday != nil)
+        case .welcome: return OnboardingNext(title: "Next", allowed: true)
+        case .profile: return OnboardingNext(title: "Next", allowed: profileDone)
+        case .photo: return OnboardingNext(title: "Next", allowed: photo != nil)
+        case .birthday: return OnboardingNext(title: "Next", allowed: birthday != nil)
         case .interests:
-            OnboardingNext(title: picksLeft > 0 ? "Pick \(picksLeft) more" : "Next", allowed: picksLeft == 0,
-                           count: picksLeft, action: .burst)
+            return OnboardingNext(title: picksLeft > 0 ? "Pick \(picksLeft) more" : "Next", allowed: picksLeft == 0,
+                                  count: picksLeft, action: .burst)
         case .follow:
-            OnboardingNext(title: follows > 0 ? "Follow \(follows) more" : "Next", allowed: follows == 0, count: follows)
-        case .friends: OnboardingNext(title: "Next", allowed: true, action: .askContacts)
-        case .contacts: OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
+            let follows = followsNeeded(suggestions)
+            return OnboardingNext(title: follows > 0 ? "Follow \(follows) more" : "Next", allowed: follows == 0, count: follows)
+        case .friends: return OnboardingNext(title: "Next", allowed: true, action: .askContacts)
+        case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
         }
     }
 
@@ -556,7 +557,7 @@ struct OnboardingFlow: View {
     private static let keyboardClear: CGFloat = 12 + OnboardingNextBar.height + 16
 
     private var bottomClear: CGFloat {
-        if store.screen == .step(.birthday) { return Self.birthdayClear }
+        if screen == .step(.birthday) { return Self.birthdayClear }
         return keyboardUp ? Self.keyboardClear : Self.slotClear
     }
 
@@ -570,8 +571,8 @@ struct OnboardingFlow: View {
             questions
                 // Dark words on the account screens' fade, whatever the phone is set to.
                 .environment(\.colorScheme, store.account == nil ? colorScheme : .light)
-                .accessibilityHidden(store.screen == .step(.welcome) || phone != nil)
-            if store.screen == .step(.welcome) {
+                .accessibilityHidden(screen == .step(.welcome) || phone != nil)
+            if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, google: google,
                                   start: go { [store] in
                                       if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
