@@ -63,9 +63,16 @@ EOF
             "$py311" -c 'import sys; [compile(open(f).read(), f, "exec") for f in sys.argv[1:]]' sources/scripts/*.py
             sh sources/validate
             python3 sources/scripts/test_census.py
-            for s in accounts apple_maps audience gone_places batch card_tags importance importance_moves check_flags check_judge check_repeats check_same_event composio event_parts event_photos feed_judge find_calendars find_spots meeting_times morning morning_run nothing_scheduled place_photos place_rows read_events ready run signups social spots team_logos check_team_logos game_photos venue_spots where clean_logo logo place_logos verify write_judged writer_wins; do
-                python3 "sources/scripts/$s.py" --selftest
-            done
+            # Side by side (GitHub's runner has 4 cores), each one's output kept and printed in this order
+            # after, and the failed ones named last (BP app faster-ships 01). morning's takes about 2 minutes alone.
+            selftests=(accounts apple_maps audience gone_places batch card_tags importance importance_moves check_flags check_judge check_repeats check_same_event composio event_parts event_photos feed_judge find_calendars find_spots meeting_times morning morning_run nothing_scheduled place_photos place_rows read_events ready run signups social spots team_logos check_team_logos game_photos venue_spots where clean_logo logo place_logos verify write_judged writer_wins)
+            log=$(mktemp -d)
+            printf '%s\n' "${selftests[@]}" | xargs -P 8 -I{} sh -c \
+                'python3 "sources/scripts/$1.py" --selftest >"$2/$1" 2>&1 || touch "$2/$1.failed"' _ {} "$log"
+            for s in "${selftests[@]}"; do echo "== $s --selftest"; cat "$log/$s"; done
+            failed=$(cd "$log" && ls -- *.failed 2>/dev/null | sed 's/\.failed$//' | paste -sd' ' - || true)
+            rm -rf "$log"
+            [ -z "$failed" ] || { echo "ci_checks.sh: self-test failed: $failed" >&2; exit 1; }
             ;;
         functions)
             # Every edge function, type-checked by the Deno that Supabase runs them on: a new folder
