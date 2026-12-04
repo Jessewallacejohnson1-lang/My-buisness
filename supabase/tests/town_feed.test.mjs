@@ -940,12 +940,58 @@ test('the score breakdown is filled for the admin and null for everyone else', a
   const { score } = (await feed('2026-10-08 12:00'))[0];
   assert.deepEqual(score, {
     interest: 3, gender: 0, age: 0, yours: 0, new: 0, friend: 0, follow: 0, tapped: 0, town: 1, seen: 1, facts: 1, live: false,
-    learned: 0, learnedX: 1, learnedKey: null,
+    learned: 0, learnedX: 1, learnedKey: null, turn: 0,
     popular: 0, size: 0, sizeStep: 1, importance: 1.5, daysAway: 1,
     soon: 0.9057, acted: 1, notInterested: 1, spacing: 1, newSpot: false, pool: 'discovery', total: 4.9815, spot: 1, of: 1,
     // No roll, no top five (town-feed 73).
     top: null, topWeight: null,
   });
+});
+
+test('until 5 neighbours have seen it, 1 reader in 4 gives an Event 2 points, once 10 read the Feed that week (feed-learns 23)', async () => {
+  await reset();
+  const past = await add('Last week', '2026-10-01');
+  await signIn(YOU);
+  // Events until at least one falls in YOU's quarter and one doesn't (the hash of the Event and the reader).
+  const inSlice = async (id) => (await db.query(
+    `select ('x' || substr(md5($1::text || ':' || $2::text), 1, 8))::bit(32)::bigint / 4294967296.0 < 0.25 as yes`,
+    [id, YOU])).rows[0].yes;
+  const slice = { true: [], false: [] };
+  for (let i = 0; !slice.true.length || !slice.false.length; i++) {
+    await db.exec('reset role');
+    const id = await add(`Event ${i}`, '2026-10-09', { start_time: '3 PM', source_name: `Host ${i}` });
+    slice[await inSlice(id)].push(`Event ${i}`);
+  }
+  const turns = async () => {
+    await signIn(YOU);
+    await db.exec(`set request.jwt.claims = '${ADMIN}'`);
+    return Object.fromEntries((await feed('2026-10-08 12:00')).filter((r) => r.title !== 'Last week')
+      .map((r) => [r.title, r.score.turn]));
+  };
+  const all = (n, titles = [...slice.true, ...slice.false]) => Object.fromEntries(titles.map((t) => [t, n]));
+  const view = async (who, item, at = '2026-10-07 12:00-05') => {
+    await db.exec('reset role');
+    await db.query(`insert into auth.users (id, email) values ($1::uuid, $1::text || '@example.com') on conflict do nothing`, [who]);
+    await db.query(`insert into public.feed_actions (user_id, item_id, action, at) values ($1, $2, 'view', $3)`, [who, item, at]);
+  };
+  const neighbour = (i) => `00000000-0000-0000-0000-0000000023${String(i).padStart(2, '0')}`;
+  for (let i = 0; i < 9; i++) await view(neighbour(i), past);
+  // A view more than 7 days back, or from Jesse, isn't a reader this week.
+  await view(neighbour(9), past, '2026-09-30 12:00-05');
+  await db.exec('reset role');
+  await db.query(`insert into auth.users (id, raw_app_meta_data) values ($1, '{"admin": true}')`, [neighbour(10)]);
+  await view(neighbour(10), past);
+  assert.deepEqual(await turns(), all(0), '9 readers this week: no small group yet');
+  await view(neighbour(11), past);
+  assert.deepEqual(await turns(), { ...all(2, slice.true), ...all(0, slice.false) }, 'the 10th: YOU\'s quarter gets 2 points');
+  // Five neighbours see one: it has had its turn. Views after now don't count yet.
+  const [first] = slice.true;
+  const { rows: [{ id: firstId }] } = await db.query(`select id from public.club_events where title = $1`, [first]);
+  for (let i = 0; i < 4; i++) await view(neighbour(i), firstId);
+  await view(neighbour(4), firstId, '2026-10-08 18:00-05');
+  assert.equal((await turns())[first], 2, '4 by now');
+  await view(neighbour(5), firstId);
+  assert.equal((await turns())[first], 0, '5 have seen it');
 });
 
 test('the admin\'s breakdown on a longer feed: same host halves, nothing moved when nothing is new', async () => {
