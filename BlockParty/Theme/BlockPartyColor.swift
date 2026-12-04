@@ -283,6 +283,12 @@ nonisolated enum Hue {
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
     static let nightOff     = Color(hex: 0x645D6C)
+    /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
+    static let followGlass  = Color(hex: 0xFFFFFF, alpha: 0.45)
+    /// That glass as it shows over the night: the ground `LogoInk` reads a logo's ink against.
+    static let followGlassSeen = Color(hex: 0xD2D3DA)
+    /// The glass behind a pale logo that vanishes on the milky one: the night's own colour, so it shows dark.
+    static let followGlassDark = Color(hex: 0x171B30, alpha: 0.8)
 
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
