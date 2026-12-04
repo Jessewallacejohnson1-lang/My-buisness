@@ -811,4 +811,136 @@ final class OnboardingStoreTests: XCTestCase {
         store.reset()
         XCTAssertEqual(OnboardingStore(defaults: defaults).requests, [])
     }
+
+    // MARK: Which screen is up, and what Next does on it (BP app codebase-health-3 15)
+
+    /// A store resumed on `step`, as a relaunch would.
+    private func resumed(on step: OnboardingStep) -> OnboardingStore {
+        defaults.set("\(step)", forKey: "onboarding.step")
+        return OnboardingStore(defaults: defaults)
+    }
+
+    private func tile(_ id: String) -> FollowSuggestion {
+        FollowSuggestion(target: .init(type: .place, id: id), name: id, kind: nil, picture: nil)
+    }
+
+    func testEachStepsNextBeforeItsAnswered() {
+        let form = AccountForm()
+        let expected: [(OnboardingStep, String, Bool, Int, OnboardingNext.Action)] = [
+            (.welcome, "Next", true, 0, .next),
+            (.profile, "Next", false, 0, .next),
+            (.photo, "Next", false, 0, .next),
+            (.birthday, "Next", false, 0, .next),
+            (.interests, "Pick 3 more", false, 3, .burst),
+            (.follow, "Next", true, 0, .next),
+            (.friends, "Next", true, 0, .askContacts),
+            (.contacts, "Next", true, 0, .next),
+        ]
+        XCTAssertEqual(expected.map(\.0), OnboardingStep.allCases, "a step with no row here")
+        for (step, title, allowed, count, action) in expected {
+            defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+            let store = resumed(on: step)
+            XCTAssertEqual(store.screen, .step(step))
+            XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
+                           OnboardingNext(title: title, allowed: allowed, count: count, action: action), "\(step)")
+        }
+    }
+
+    func testEachStepsNextOnceItsAnswered() {
+        let form = AccountForm()
+        let name = resumed(on: .profile)
+        name.name = "  "
+        XCTAssertFalse(name.nextBar(form: form, suggestions: nil).allowed, "spaces aren't a name")
+        name.name = "Avery"
+        XCTAssertTrue(name.nextBar(form: form, suggestions: nil).allowed)
+        let photo = resumed(on: .photo)
+        photo.photo = Data([1])
+        XCTAssertTrue(photo.nextBar(form: form, suggestions: nil).allowed)
+        let birthday = resumed(on: .birthday)
+        birthday.birthday = Date(timeIntervalSince1970: 0)
+        XCTAssertTrue(birthday.nextBar(form: form, suggestions: nil).allowed)
+        let contacts = resumed(on: .contacts)
+        contacts.toggleRequest("maya")
+        contacts.toggleRequest("sam")
+        XCTAssertEqual(contacts.nextBar(form: form, suggestions: nil),
+                       OnboardingNext(title: "Add 2 friends", allowed: true, count: 2))
+    }
+
+    /// Pick 3 counts the circles, Schools one of them, down to Next.
+    func testInterestsCountsItsCirclesDownToNext() {
+        let store = resumed(on: .interests)
+        let circles = Interests.circles.filter { !$0.ids.isEmpty }
+        let form = AccountForm()
+        store.interests = circles[0].ids
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil).title, "Pick 2 more")
+        store.schoolsPicked = true
+        let one = store.nextBar(form: form, suggestions: nil)
+        XCTAssertEqual([one.title, "\(one.count)", "\(one.allowed)"], ["Pick 1 more", "1", "false"])
+        store.interests += circles[1].ids
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
+                       OnboardingNext(title: "Next", allowed: true, count: 0, action: .burst))
+    }
+
+    /// Follow 3 asks for 3 only with 3 to show: while the read is out, after it failed and when it found
+    /// fewer than 3, Next goes on (SPEC: never block on the network).
+    func testFollowThreeNeverBlocksWithFewerThanThreeToShow() {
+        let store = resumed(on: .follow)
+        let form = AccountForm()
+        let free = OnboardingNext(title: "Next", allowed: true)
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil), free, "read still out")
+        XCTAssertEqual(store.nextBar(form: form, suggestions: []), free, "read failed")
+        XCTAssertEqual(store.nextBar(form: form, suggestions: [tile("a"), tile("b")]), free, "only 2 to show")
+        let four = ["a", "b", "c", "d"].map(tile)
+        XCTAssertEqual(store.nextBar(form: form, suggestions: four),
+                       OnboardingNext(title: "Follow 3 more", allowed: false, count: 3))
+        store.toggleFollow(four[0].target)
+        store.toggleFollow(four[1].target)
+        XCTAssertEqual(store.nextBar(form: form, suggestions: four).title, "Follow 1 more")
+        store.toggleFollow(tile("elsewhere").target)
+        XCTAssertEqual(store.nextBar(form: form, suggestions: four).title, "Follow 1 more", "only the tiles shown count")
+        store.toggleFollow(four[2].target)
+        XCTAssertEqual(store.nextBar(form: form, suggestions: four), free)
+    }
+
+    /// Under 13 is a screen of its own over Birthday: its grey, no dashes, and Close.
+    func testUnderThirteenIsItsOwnScreenWithClose() {
+        let store = resumed(on: .birthday)
+        store.birthday = Calendar.current.date(byAdding: .year, value: -10, to: .now)
+        store.next()
+        XCTAssertEqual(store.screen, .tooYoung)
+        XCTAssertEqual(store.screen.tint, Hue.bigArtTooYoung)
+        XCTAssertFalse(store.screen.dashes)
+        XCTAssertEqual(store.nextBar(form: AccountForm(), suggestions: nil),
+                       OnboardingNext(title: "Close", allowed: true, action: .close))
+        store.notTooYoung()
+        XCTAssertEqual(store.screen, .step(.birthday))
+        XCTAssertTrue(store.screen.dashes)
+    }
+
+    /// Log in, Create account and each Forgot password step are each a screen of their own (VoiceOver's focus moves
+    /// on each), with no Big art colour or deep backdrop, and their Next sends the boxes once they're filled in.
+    func testAccountScreensEachHaveTheirOwnNext() {
+        let store = resumed(on: .welcome)
+        let form = AccountForm()
+        let ways: [OnboardingAccount] = [.create, .logIn, .forgot, .code, .newPassword]
+        var seen: Set<OnboardingScreen> = [.tooYoung]
+        OnboardingStep.allCases.forEach { seen.insert(.step($0)) }
+        for way in ways {
+            store.open(way)
+            XCTAssertEqual(store.screen, .account(way))
+            XCTAssertTrue(seen.insert(store.screen).inserted, "\(way) shares a screen")
+            XCTAssertNil(store.screen.tint)
+            XCTAssertFalse(store.screen.deep || store.screen.dashes || store.screen.clubhouse)
+            XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
+                           OnboardingNext(title: way.button, allowed: false, action: .submit), "\(way)")
+        }
+        // The email way only: a phone number's "Next" rests on whether texts work on this Mac (`PhoneSignIn.isOn`).
+        store.open(.logIn)
+        form.email = "avery@example.com"
+        form.password = "secret1"
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
+                       OnboardingNext(title: "Log in", allowed: true, action: .submit))
+        store.open(nil)
+        XCTAssertEqual(store.screen, .step(.welcome))
+    }
 }
