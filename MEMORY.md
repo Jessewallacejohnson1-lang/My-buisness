@@ -91,8 +91,8 @@ or its `docs/rules/` file and leaves here.
   exhaustive switches. At most 3 pills a day, an hour apart (`HelloInbox.mayDrop`), kept 7
   days. The day's lines (`HelloDrop.message`) never reach the bell.
 - 2026-10-17 — Before a migration that drops and remakes a database function, copy that
-  function from the newest migration on `origin/main` that makes it (Town feed:
-  `supabase/town_feed.sql`), then apply. A copy of an older version once took the friends lift
+  function from the newest migration on `origin/main` that makes it (Town feed, `apply_judged`,
+  `event_cards`, `event_picture`: their source file in `supabase/`), then apply. A copy of an older version once took the friends lift
   out of the live Town feed.
 - 2026-10-16 — Check the live Town feed the way the app reads it: POST
   `/rest/v1/rpc/get_town_feed` with the app's public key from `SupabaseConfig.swift`. A
