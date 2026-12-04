@@ -321,7 +321,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         switch failure?.code {
         case "invalid_credentials": return Words.wrong
         case "user_already_exists", "email_exists": return Words.taken
-        case "weak_password": return Words.short
+        case "weak_password": return Words.leaked
         case "email_address_invalid", "validation_failed": return Words.badEmail
         case "over_request_rate_limit", "over_email_send_rate_limit", "over_sms_send_rate_limit": return Words.tooMany
         case "otp_expired": return Words.badCode
@@ -338,7 +338,8 @@ final class AuthStore: ObservableObject, TokenProviding {
     nonisolated enum Words {
         static let wrong = "Wrong email or password. Try again."
         static let taken = "There's already an account with this email. Log in instead."
-        static let short = "Use 6 or more characters."
+        /// The app asks for 8 before it sends, so the server's no is its leaked-password check (BP app data-audit 06).
+        static let leaked = "This password showed up in a data leak. Pick another one."
         static let badEmail = "Check your email address."
         static let tooMany = "Too many tries. Wait a minute, then try again."
         static let offline = "Couldn't reach Block Party. Check your connection and try again."
