@@ -52,7 +52,8 @@ final class FriendsBookTests: XCTestCase {
         try? await Task.sleep(for: duration)
     }
 
-    /// Past the hold, the flip and a little more.
+    /// Past the hold, the flip and a little more: only for a check that nothing happened (no shake).
+    /// A check that something did happen waits on it (`waitWhile`), never a fixed time.
     private func waitOutTurnBack() async {
         await wait(Self.hold + Self.flip + .milliseconds(150))
     }
@@ -102,7 +103,7 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(b.relation(Self.person("Cal", .received)), .stranger)
     }
 
-    func testAFailedTapHoldsFlipsBackThenShakesWhileAScreenIsOpen() async {
+    func testAFailedTapHoldsFlipsBackThenShakesWhileAScreenIsOpen() async throws {
         let server = Server()
         server.failing = URLError(.notConnectedToInternet)
         let b = book(server)
@@ -111,7 +112,7 @@ final class FriendsBookTests: XCTestCase {
         b.act(.add, ana)
         await wait(.milliseconds(60))
         XCTAssertEqual(b.relation(ana), .sent, "holds what was tapped first")
-        await waitOutTurnBack()
+        try await waitWhile(b.failures["Ana"] == nil)
         XCTAssertEqual(b.relation(ana), .stranger)
         XCTAssertEqual(b.failures["Ana"], 1)
     }
@@ -253,7 +254,7 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(line(nil, nil, members: 3), "3 members")
     }
 
-    func testAFailedConfirmSlidesTheRowBackIntoRequests() async {
+    func testAFailedConfirmSlidesTheRowBackIntoRequests() async throws {
         let server = Server()
         server.rows = [("request", Self.person("Sam", .received))]
         server.failing = URLError(.timedOut)
@@ -261,7 +262,7 @@ final class FriendsBookTests: XCTestCase {
         await b.refresh()
         b.act(.confirm, Self.person("Sam", .received))
         XCTAssertEqual(b.friends.map(\.displayName), ["Sam"])
-        await waitOutTurnBack()
+        try await waitWhile(b.requests.isEmpty)
         XCTAssertEqual(b.requests.map(\.displayName), ["Sam"])
         XCTAssertEqual(b.friends.map(\.displayName), [])
     }
@@ -370,7 +371,7 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(server.writes, ["unfriend Sam"])
     }
 
-    func testAFailedUnfriendComesBackAndShakes() async {
+    func testAFailedUnfriendComesBackAndShakes() async throws {
         let server = Server()
         server.rows = [("friend", Self.person("Sam", .friends))]
         server.failing = URLError(.notConnectedToInternet)
@@ -379,7 +380,7 @@ final class FriendsBookTests: XCTestCase {
         b.screenOpened()
         b.act(.unfriend, Self.person("Sam", .friends))
         XCTAssertTrue(b.friends.isEmpty)
-        await waitOutTurnBack()
+        try await waitWhile(b.failures["Sam"] == nil)
         XCTAssertEqual(b.friends.map(\.displayName), ["Sam"])
         XCTAssertEqual(b.failures["Sam"], 1)
     }
@@ -441,7 +442,7 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(server.writes, ["add Ana Lee"])
     }
 
-    func testAFailedBlockBringsThemBackAndSaysSoInWords() async {
+    func testAFailedBlockBringsThemBackAndSaysSoInWords() async throws {
         let server = Server()
         server.rows = [("friend", Self.person("Sam Rivera", .friends))]
         server.failing = URLError(.notConnectedToInternet)
@@ -450,7 +451,7 @@ final class FriendsBookTests: XCTestCase {
         b.screenOpened()
         b.act(.block, Self.person("Sam Rivera", .friends))
         XCTAssertTrue(b.friends.isEmpty)
-        await waitOutTurnBack()
+        try await waitWhile(b.problem == nil)
         XCTAssertEqual(b.friends.map(\.displayName), ["Sam Rivera"])
         XCTAssertEqual(b.problem, .blockFailed("Sam"))
         XCTAssertEqual(b.problem?.message, "Check your connection and try again.")
@@ -562,12 +563,12 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertEqual(hidden, ["Kim"])
     }
 
-    func testAnXThatFailsBringsThemBackWhereTheyWere() async {
+    func testAnXThatFailsBringsThemBackWhereTheyWere() async throws {
         let b = book([Self.person("Kim"), Self.person("Hal")], hides: { _ in throw Offline() })
         await b.refreshSuggestions()
         b.hide(Self.person("Kim"))
         XCTAssertEqual(b.suggested.map(\.displayName), ["Hal"])
-        try? await Task.sleep(for: .milliseconds(200))
+        try await waitWhile(b.suggested.count < 2)
         XCTAssertEqual(b.suggested.map(\.displayName), ["Kim", "Hal"])
     }
 

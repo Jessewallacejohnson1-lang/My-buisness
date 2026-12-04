@@ -46,26 +46,14 @@ flake moves to Fixed, dated, and stays there.
   alone straight after · red three times in a row on 2026-11-19 about 19:25 on the Mac (a full run on
   feat/business-profile-look, then twice alone, once on main a6a6c5c), green in big-art-shared's run at 19:09 and
   on GitHub · no fix yet
-- 2026-11-08 · `YouCalendarTests.testRealLifeActionsDriveLiked` (red at 0b154f22, a three-number
-  shadow change in `CastLogo` that can't reach it; the test is heart-replaces-save's, c573cbba, the
-  same day) · `["card"]` still shown where `[]` was expected after two heart toggles behind a fixed
-  50 ms sleep, the pattern the 2026-10-30 line fixed in its siblings · not fixed yet: wait on the
-  state (`waitWhile`) as its siblings do
 - 2026-10-30 · `town_feed.test.mjs` "the feed is read in under 100 ms with 5,000 people" · red on
   fix/rootview-typecheck (run 41157284060, a Swift-only change): median 250.2 ms against CI's 250 ms
   budget · a slow GitHub runner; green on main at fbd23337 and 4d97358e · no fix yet on GitHub (the
   Mac's half is under Fixed)
-- 2026-10-30 · `FriendsBookTests.testAFailedUnfriendComesBackAndShakes` · red once locally at load 38,
-  passed alone · `waitOutTurnBack` sleeps a fixed hold + flip + 150 ms · no fix yet: wait on the
-  state instead (`waitWhile`, as the 2026-10-30 Fixed line below does)
 - 2026-11-15 · `LaunchBallTests.testTownIsThereAndTappableAfterTheLaunch` · red once on the Mac in a full run on
   feat/inside-cards-29-live-door (the bell and pill's own-Event card; no launch or Town card code) at load 48 to 17:
   "Town's card didn't open after the launch" · passed alone straight after (23 s) · no fix yet · the same run's
   `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` crashed (signal term) and passed alone too
-- 2026-11-14 · `FriendsBookSuggestionTests.testAnXThatFailsBringsThemBackWhereTheyWere` · red once on the Mac in a
-  full run on feat/several-photos (post photos only; no Friends code) at load about 200: `["Hal"]` where
-  `["Kim", "Hal"]` was expected, the class taking 3.4 s · passed alone straight after (8 of 8, 0.44 s) · no fix yet:
-  it sleeps a fixed 200 ms before checking the turn back: wait on the state (`waitWhile`) instead
 - 2026-11-13 · `EventCardPhotoTapTests.testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps` · red once on the Mac
   in a full run on feat/nothing-scheduled (no Town card code: school rows and the sources scripts) just after merging
   e5d335e4: "a tap on the poster's heart didn't like it" (the like's wait timed out) · passed alone straight after,
@@ -114,6 +102,13 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-03 · `YouCalendarTests.testRealLifeActionsDriveLiked` (red at 0b154f22, 2026-11-08),
+  `FriendsBookTests.testAFailedUnfriendComesBackAndShakes` (red at load 38, 2026-10-30) and
+  `FriendsBookSuggestionTests.testAnXThatFailsBringsThemBackWhereTheyWere` (red at load about 200, 2026-11-14) ·
+  each slept a fixed time (50 ms, hold + flip + 150 ms, 200 ms) that a busy Mac outlasted; in the You test, a heart
+  still on its way when the failing tap came read that tap as already written, so nothing failed and the card
+  stayed · they wait on the state they check (`waitWhile`): the You test on what the server took, the Friends
+  tests on the turn back and its shake, as do FriendsBookTests' other turn backs · fix in this commit
 - 2026-11-01 · `EventCardPhotoTapTests.testASwipeOnTheTitlePagesThePhoto` · red again on 076c0223, a
   database-only commit (run 41256785507, attempt 1; the rerun passed), after its 2026-10-25 fix
   below · cause not found · gone with the test: a Town card no longer swipes (BP app town-feed 40)
