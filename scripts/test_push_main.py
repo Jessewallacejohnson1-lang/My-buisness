@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# The fake ci_checks.sh: one line a run in $CHECK_LOG, a command run meanwhile ($DURING), red when
-# the commit holds bad.txt.
-CHECKS = 'echo run >> "$CHECK_LOG"\neval "${DURING:-}"\ncd "$(dirname "$0")/.." && [ ! -e bad.txt ] || { echo bad.txt is bad; exit 1; }\n'
+# The fake ci_checks.sh: one line a run in $CHECK_LOG naming the checks asked for, a command run
+# meanwhile ($DURING), red when the commit holds bad.txt.
+CHECKS = 'echo "run $*" >> "$CHECK_LOG"\neval "${DURING:-}"\ncd "$(dirname "$0")/.." && [ ! -e bad.txt ] || { echo bad.txt is bad; exit 1; }\n'
 
 
 class PushMainTests(unittest.TestCase):
@@ -237,6 +237,44 @@ class PushMainTests(unittest.TestCase):
         os.remove(log)
         self.assertNotEqual(self.bare(a).returncode, 0)  # nor recorded as passed
 
+    def ran(self):
+        """The checks the last run asked for."""
+        return (self.tmp / "checks.log").read_text().splitlines()[-1].split()[1:]
+
+    def test_only_a_check_whose_files_changed_runs_and_a_failed_one_never_counts(self):
+        everything = ["rules", "functions", "db", "registry"]
+        self.assertEqual(self.push(self.worktree("a", {"App.swift": "1"}))[0], 0)
+        self.assertEqual(self.ran(), everything)  # nothing passed yet on this Mac
+        self.assertEqual(self.push(self.worktree("b", {"App.swift": "2"}))[0], 0)
+        self.assertEqual(self.ran(), ["rules"])  # a UI change: supabase/ and sources/ passed as they are
+        self.assertEqual(self.push(self.worktree("c", {"supabase/migrations/1.sql": "1"}))[0], 0)
+        self.assertEqual(self.ran(), ["rules", "db", "registry"])  # supabase/functions is the same
+        self.assertEqual(self.push(self.worktree("d", {"sources/x.md": "1"}))[0], 0)
+        self.assertEqual(self.ran(), ["rules", "db", "registry"])  # the database stories read sources/ too
+        self.assertEqual(self.push(self.worktree("e", {"supabase/functions/f/index.ts": "1"}))[0], 0)
+        self.assertEqual(self.ran(), everything)
+        self.assertEqual(self.push(self.worktree("f", {"BlockParty/Backend/Interests.swift": "1"}))[0], 0)
+        self.assertEqual(self.ran(), ["rules", "registry"])  # write_judged.py reads the Interests
+        self.assertEqual(self.push(self.worktree("g", {"scripts/ci_checks.sh": CHECKS + "\n"}))[0], 0)
+        self.assertEqual(self.ran(), everything)  # every check reads ci_checks.sh
+        bad = self.worktree("bad", {"supabase/migrations/2.sql": "2", "bad.txt": "b"})
+        self.stopped(bad, 6, "bad.txt is bad", checks=self.checks() + 1)
+        self.git(bad, "rm", "-q", "bad.txt")
+        self.git(bad, "commit", "-q", "-m", "fixed")
+        self.assertEqual(self.push(bad)[0], 0)
+        self.assertEqual(self.ran(), ["rules", "db", "registry"])  # the red run passed none of them
+
+    def test_a_commit_whose_every_check_passed_on_the_same_files_runs_none(self):
+        a = self.worktree("a", {"a.txt": "a"})
+        self.git(self.tmp, "clone", "-q", "origin.git", "late")
+        # Main moves during the checks by a commit that changes no file: the merge is a new commit on
+        # the same files, so the second try pushes it with no second run.
+        late = f"cd {self.tmp}/late && [ ! -e moved ] && touch moved && git commit -q --allow-empty -m late && git push -q; cd - >/dev/null"
+        code, out, _ = self.push(a, DURING=late)
+        self.assertEqual((code, self.main(), self.checks()), (0, self.head(a), 1), out)
+        self.assertIn("starting again", out)
+        self.assertIn("every check passed before on the same files", out)
+
     def fake_push(self, body):
         """Every later git push runs body, with $REAL as git itself; any other git command is git's."""
         self.script("bin/git", f'REAL={shutil.which("git", path=os.environ["PATH"])}\n'
@@ -279,7 +317,8 @@ class PushMainTests(unittest.TestCase):
     def test_main_that_keeps_moving_is_given_up_after_two_more_tries(self):
         a = self.worktree("a", {"a.txt": "a"})
         self.git(self.tmp, "clone", "-q", "origin.git", "late")
-        late = f"cd {self.tmp}/late && git commit -q --allow-empty -m late && git push -q origin HEAD:main; cd - >/dev/null"
+        # A new file each time: on the same files the rules check would not run again, nor move main.
+        late = f"cd {self.tmp}/late && f=late-$RANDOM && date > $f && git add $f && git commit -qm late && git push -q origin HEAD:main; cd - >/dev/null"
         code, out, last = self.push(a, DURING=late)
         self.assertEqual((code, self.checks()), (8, 3), out)
         self.assertIn("run this again", last)
@@ -316,7 +355,7 @@ class PushMainTests(unittest.TestCase):
         log = (self.tmp / "checks.log").read_text().splitlines()
         pushes = [n for n, line in enumerate(log) if "git-receive-pack" in line]
         self.assertEqual(len(pushes), 1, log)
-        self.assertGreater(pushes[0], log.index("run"))
+        self.assertGreater(pushes[0], next(n for n, line in enumerate(log) if line.startswith("run")))
         self.assertIn("ServerAliveInterval=15", log[pushes[0]])
 
     def test_landed_moves_local_main_and_says_the_commit(self):
