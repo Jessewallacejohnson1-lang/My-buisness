@@ -38,14 +38,15 @@ it (`supabase migration new <name>`), and applied after Jesse's yes with
 chat's live work. Never a hand edit in the dashboard, and never the Supabase connector's own
 `apply_migration` tool, which skips that check (BP app blocks it with a hook).
 
-The Town feed's two functions (`private.town_feed`, `get_town_feed`) are edited in
-`town_feed.sql`. Change that file, make the migration with `supabase migration new <name>`, then
-run `cat supabase/town_feed.sql >> <the new file>` and write what changed in comments above the
-copy. `tests/migration_numbers.test.mjs` fails when the newest feed migration is not a
-word-for-word copy. After a merge or rebase, `git diff origin/main -- supabase/town_feed.sql` must
-show only your lines: keeping one side of a conflict drops the other chat's change, and the test
-can't see that. When the newest feed migration is your own and not applied yet, replace its copy
-instead of making another: `apply_migration.py` reads the newest file as what is live.
+Four much-copied functions each have a source file here: the Town feed (`private.town_feed`,
+`get_town_feed`) in `town_feed.sql`, and `apply_judged.sql`, `event_cards.sql`, `event_picture.sql`.
+Change that file, make the migration with `supabase migration new <name>`, then run
+`cat supabase/<file> >> <the new file>` and write what changed in comments above the copy.
+`tests/migration_numbers.test.mjs` fails when the newest migration that makes the function is not a
+word-for-word copy. After a merge or rebase, `git diff origin/main -- supabase/<file>` must show only
+your lines: keeping one side of a conflict drops the other chat's change, and the test can't see
+that. When that newest migration is your own and not applied yet, replace its copy instead of
+making another: `apply_migration.py` reads the newest file as what is live.
 
 ## Known gaps
 
