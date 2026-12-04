@@ -1586,7 +1586,7 @@ REC1_SIGNUP = re.compile(r"Registration:\s*(\w{3}) \d{1,2}\s*-\s*(?:(\w{3}) )?(\
 
 def rec1_signup_by(s, day):
     """The last day to sign up for a session on `day`, as its catalog line says it ("Registration: Nov 2-Dec 3"): the
-    last such date on or before `day`, as an ISO date; None when the catalog gives none."""
+    such date nearest `day`, as an ISO date; None when the catalog gives none."""
     m = next(filter(None, (REC1_SIGNUP.search(i) for i in s.get("basicInfo") or [])), None)
     if not m:
         return None
@@ -1594,14 +1594,14 @@ def rec1_signup_by(s, day):
         month = datetime.strptime(m[2] or m[1], "%b").month
     except ValueError:
         return None
-    for year in (day.year, day.year - 1):
+    # The year that puts it nearest the session: sign-ups can close after a class starts ("Nov 2-Dec 20" for Dec 8).
+    days = []
+    for year in (day.year - 1, day.year, day.year + 1):
         try:
-            last = date(year, month, int(m[3]))
+            days.append(date(year, month, int(m[3])))
         except ValueError:  # Feb 29 outside a leap year
             continue
-        if last <= day:
-            return last.isoformat()
-    return None
+    return min(days, key=lambda d: abs(d - day)).isoformat() if days else None
 
 
 def rec1_opened(s):
@@ -1831,12 +1831,15 @@ def read_igniter(src, entry, today):
 
 
 def tix_price(e):
-    """A Tix.com game's price from its list's lowest and highest: "$10", "$0 – $10" (Eventbrite's range, BP app
+    """A Tix.com game's price from its list's lowest and highest: "$10", "From $1", "Free to $10", "Free" (BP app
     watch-every-place 51), None when the team hides its prices or gives none."""
     lo, hi = e.get("MinPrice"), e.get("MaxPrice")
     if e.get("SuppressPrices") or lo is None or hi is None or hi < lo:
         return None
-    return money(lo) if lo == hi else f"{money(lo)} – {money(hi)}"
+    if lo == hi:
+        return money(lo) if lo else "Free"
+    # Jesse's "Tickets from $N" (watch-every-place 51); a free seat at the bottom says so.
+    return f"Free to {money(hi)}" if not lo else f"From {money(lo)}"
 
 
 def tix_items(data, entry, src, today):
@@ -2912,8 +2915,8 @@ def t_game_ticket_prices():
         "another day: none"
     assert portal_game([], "u", day, "Basketball", "Hamline") is None
     t = lambda lo, hi, hide=False: tix_price({"MinPrice": lo, "MaxPrice": hi, "SuppressPrices": hide})
-    assert (t(10.0, 10.0), t(0.0, 10.0), t(1.0, 11.5), t(5, 10, True), t(None, 10), t(10, 5)) == \
-        ("$10", "$0 – $10", "$1 – $11.50", None, None, None)
+    assert (t(10.0, 10.0), t(0.0, 10.0), t(1.0, 11.5), t(0, 0), t(5, 10, True), t(None, 10), t(10, 5)) == \
+        ("$10", "Free to $10", "From $1", "Free", None, None, None)
     assert (money(7.0), money(1250), money(0.5)) == ("$7", "$1,250", "$0.50")
 
 
@@ -2924,6 +2927,7 @@ def t_rec1_signup_by():
     assert by("Registration: Dec 1-3", date(2026, 12, 10)) == "2026-12-03", "one month named once"
     assert by("Registration: Dec 1-Jan 5", date(2027, 1, 9)) == "2027-01-05", "over New Year"
     assert by("Registration: Nov 20-Dec 20", date(2027, 1, 4)) == "2026-12-20", "a January class whose sign-ups end in December"
+    assert by("Registration: Nov 2-Dec 20", date(2026, 12, 8)) == "2026-12-20", "sign-ups still open once the class starts"
     assert by("Dates: Dec 10", date(2026, 12, 10)) is None and rec1_signup_by({}, date(2026, 12, 10)) is None
     assert by("Registration: Foo 1-Bar 3", date(2026, 12, 10)) is None, "a month it can't read: none"
     src = {"url": "https://secure.rec1.com/MN/st-joseph-mn/catalog", "trust": "official"}

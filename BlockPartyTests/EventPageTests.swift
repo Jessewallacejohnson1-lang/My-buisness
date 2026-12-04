@@ -474,7 +474,7 @@ final class EventPageTests: XCTestCase {
     func testTheTicketsRowSaysThePrice() {
         let page = EventPage.self
         XCTAssertEqual(page.ticketLine("From $7"), "Tickets from $7")
-        XCTAssertEqual(page.ticketLine("$0 – $10"), "Tickets $0 – $10")
+        XCTAssertEqual(page.ticketLine("Free to $10"), "Tickets free to $10")
         XCTAssertEqual(page.ticketLine("$10"), "Tickets $10")
         XCTAssertEqual(page.ticketLine("Free"), "Free")
         XCTAssertNil(page.ticketLine(nil))

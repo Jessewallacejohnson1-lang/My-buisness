@@ -1263,8 +1263,9 @@ struct EventPage: View {
                         .padding(.top, Self.aboutText(item.description) != nil ? Metric.interestTop : Metric.hostTop)
                 }
 
-                // Where it was found, for the rest: the Business page's link row (Jesse, 2026-10-27).
-                if let link {
+                // Where it was found, for the rest: the Business page's link row (Jesse, 2026-10-27). Not when
+                // the Tickets row above opens that page already (watch-every-place 51 review).
+                if let link, Self.ticketLine(item.price) == nil {
                     InfoPill(glyph: link.glyph, text: link.text, url: link.url, hint: "Opens the link",
                              glyphBox: SearchMetric.bizGlyphBox, leaves: true) { tapped(.link) }
                         .padding(.top, SearchMetric.bizLinksTop)
@@ -1454,8 +1455,8 @@ struct EventPage: View {
         return "Sign up by " + Town.format(by, abs(days) > 183 ? "EEEMMMdyyyy" : "EEEMMMd")
     }
 
-    /// A game's Tickets row (watch-every-place 51): "Tickets from $7" from the ticket site's "From $7", "Tickets $0 – $10"
-    /// from a range, "Free" alone; nil when no source gives a price.
+    /// A game's Tickets row (watch-every-place 51): "Tickets from $7" from the ticket site's "From $7", "Tickets free to $10"
+    /// when the lowest seat is free, "Free" alone; nil when no source gives a price.
     static func ticketLine(_ price: String?) -> String? {
         guard let p = nonempty(price) else { return nil }
         if p.lowercased() == "free" { return "Free" }
