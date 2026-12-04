@@ -128,6 +128,8 @@ struct Supabase {
 
         /// Showing samples, not offline.
         var samples: Bool { if case .samples = self { true } else { false } }
+        /// Offline with the samples kept from a last visit, not a first launch.
+        var keepsSamples: Bool { if case .offline(_, _, true) = self { true } else { false } }
     }
 
     /// A screen's hand-built sample, as this client answers it: live, `live`'s answer; showing samples, the
@@ -140,16 +142,6 @@ struct Supabase {
     func sample<T>(_ make: () throws -> T) throws -> T {
         try stillOffline()
         return try make()
-    }
-
-    /// What a last visit left on the phone: live, `live`'s; offline, the sample, unless it's a first launch;
-    /// showing samples, nothing.
-    func kept<T>(_ live: () -> T?, sample: () -> T) -> T? {
-        switch mode {
-        case .live: live()
-        case .samples: nil
-        case .offline(_, _, let kept): kept ? sample() : nil
-        }
     }
 
     /// A write this run keeps on the phone, as `perform` answers every write while not live: refused under
@@ -176,9 +168,6 @@ struct Supabase {
             }
             return (data, http)
         }
-
-        /// No signal: every call fails as offline and nothing leaves the phone. The app is offline by `mode`.
-        static let offline = Send { _ in throw URLError(.notConnectedToInternet) }
 
         private static let session = URLSession(configuration: .default)
     }

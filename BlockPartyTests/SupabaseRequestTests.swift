@@ -349,15 +349,6 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(server.requests.count, before, "no account: nothing sent")
     }
 
-    func testOfflineSendsNothing() async {
-        do {
-            _ = try await ProfileAPI(Supabase(auth: auth, send: .offline)).uploadPhoto(Data([1]))
-            XCTFail("offline upload went through")
-        } catch {
-            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
-        }
-    }
-
     // MARK: - Live, samples or offline (codebase-health-3 07)
 
     private func client(_ mode: Supabase.Mode) -> Supabase { Supabase(auth: auth, send: server.send, mode: mode) }
@@ -423,10 +414,10 @@ final class SupabaseRequestTests: XCTestCase {
         let back = try await client(.offline(back: Date(), fault: false, kept: false)).ask(live, sample: { "sample" })
         XCTAssertEqual(back, "sample", "back: the samples")
 
-        XCTAssertEqual(client(.live).kept({ "disk" }, sample: { "sample" }), "disk")
-        XCTAssertNil(client(.samples(refuse: false)).kept({ "disk" }, sample: { "sample" }))
-        XCTAssertEqual(client(.offline(back: .distantFuture, fault: false, kept: true)).kept({ "disk" }, sample: { "sample" }), "sample")
-        XCTAssertNil(client(.offline(back: .distantFuture, fault: false, kept: false)).kept({ "disk" }, sample: { "sample" }))
+        XCTAssertFalse(Supabase.Mode.live.keepsSamples)
+        XCTAssertFalse(Supabase.Mode.samples(refuse: false).keepsSamples)
+        XCTAssertTrue(Supabase.Mode.offline(back: .distantFuture, fault: false, kept: true).keepsSamples)
+        XCTAssertFalse(Supabase.Mode.offline(back: .distantFuture, fault: false, kept: false).keepsSamples)
     }
 
     // MARK: - Moderation

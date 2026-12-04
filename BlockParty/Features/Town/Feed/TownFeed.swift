@@ -181,7 +181,7 @@ final class TownFeed {
             // Mute and the Muted list kept in memory, so the Eyes pass shows both (ticket 21).
             let mutes = SampleMutes()
             self.init(read: { try supabase.sample { TownFixtures.townEntries() } },
-                      kept: { supabase.kept({ nil }, sample: { TownFixtures.townEntries() }) }, actions: actions,
+                      kept: { supabase.mode.keepsSamples ? TownFixtures.townEntries() : nil }, actions: actions,
                       choose: mutes.choose, readMuted: { mutes.list }, live: live)
             return
         }

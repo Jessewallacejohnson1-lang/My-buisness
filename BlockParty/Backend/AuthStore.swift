@@ -307,7 +307,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// 19, 27). ponytail: signs out even when the delete didn't go through (offline); the account
     /// then stays on the server with no way back in. Retry it if that ever matters.
     func deleteAccount() async {
-        do { try await Supabase(auth: self, send: send ?? .live).rpc("delete_my_account") } catch {
+        do { try await Supabase(auth: self, send: send ?? .live, mode: LaunchFlags.mode).rpc("delete_my_account") } catch {
             Log.network("AuthStore: account not deleted: \(error)")
         }
         await signOut()
