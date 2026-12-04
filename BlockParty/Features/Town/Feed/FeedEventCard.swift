@@ -206,7 +206,7 @@ struct FeedEventCard: View {
     /// 2026-11-10: "i agree" to the menu on the Check-in 1 page).
     @ViewBuilder
     private func collabMark(_ partner: EventCollab) -> some View {
-        let stack = HostStack(host: HostMarkDisc(picture: item.hostPicture, photo: item.hostAvatar, name: item.hostName),
+        let stack = HostStack(host: HostMarkDisc(picture: item.hostMark.picture, name: item.hostMark.name),
                               partner: HostMarkDisc(picture: partner.picture, name: partner.name),
                               hostFrame: hostFrame, partnerFrame: partnerFrame)
             .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
@@ -217,11 +217,11 @@ struct FeedEventCard: View {
         }
     }
 
-    private var collabNames: String { ([item.hostName] + item.collabs.map(\.name)).formatted(.list(type: .and)) }
+    private var collabNames: String { ([item.hostMark.name] + item.collabs.map(\.name)).formatted(.list(type: .and)) }
 
     private func collabMenu(_ stack: some View) -> some View {
         Menu {
-            Button(action: openHost) { menuRow(item.hostName, logo: item.hostPicture) }
+            Button(action: openHost) { menuRow(item.hostMark.name, logo: item.hostMark.picture) }
             ForEach(item.collabs, id: \.id) { collab in
                 Button { openCollab(collab) } label: { menuRow(collab.name, logo: collab.picture) }
             }
@@ -247,7 +247,7 @@ struct FeedEventCard: View {
 
     /// Each logo in the collab menu, read once (the marks already asked, so it's usually cached) and drawn round.
     private func loadMenuLogos() async {
-        let urls = ([item.hostPicture] + item.collabs.map(\.picture)).compactMap { $0?.kind == .logo ? $0?.url : nil }
+        let urls = ([item.hostMark.picture] + item.collabs.map(\.picture)).compactMap { $0?.kind == .logo ? $0?.url : nil }
         for url in urls where menuLogos[url] == nil {
             guard let (data, _) = try? await URLSession.shared.data(from: url), let logo = UIImage(data: data) else { continue }
             menuLogos[url] = TownBar.menuIcon {
@@ -271,11 +271,12 @@ struct FeedEventCard: View {
 
     @ViewBuilder
     private var soloMark: some View {
-        let mark = HostMarkDisc(picture: item.hostPicture, photo: item.hostAvatar, name: item.hostName)
+        let host = item.hostMark
+        let mark = HostMarkDisc(picture: host.picture, name: host.name)
             .trackFrame(hostFrame)
             .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
             .contentShape(Circle().inset(by: -(MeetupPillStyle.minTarget - HostMarkDisc.side) / 2))
-            .accessibilityLabel(item.hostName)
+            .accessibilityLabel(host.name)
             .accessibilitySortPriority(1)
         if hostOpener != nil {
             Button(action: openHost) { mark }
@@ -337,8 +338,8 @@ struct FeedEventCard: View {
     private var whiteCard: some View {
         TimelineView(.everyMinute) { context in
             let line = item.cardWhen(at: context.date)
-            NoPhotoCard(logo: whiteCardLogo, photo: item.hostAvatar,
-                        name: item.hostName.isEmpty ? item.title : item.hostName,
+            NoPhotoCard(logo: whiteCardFace.logo, photo: whiteCardFace.photo,
+                        name: whiteCardFace.name.isEmpty ? item.title : whiteCardFace.name,
                         when: line?.text, whenSpoken: line?.spoken, now: item.isNow(at: context.date),
                         part: item.partOn(at: context.date)?.title,
                         title: item.title, factsTries: item.smallLines,
@@ -357,7 +358,7 @@ struct FeedEventCard: View {
     /// The white card's logo as a button over the link, the host's page behind it; read before the title.
     private var whiteCardMark: some View {
         Button(action: openHost) {
-            NoPhotoCardMark(logo: whiteCardLogo, photo: item.hostAvatar, name: item.hostName)
+            NoPhotoCardMark(logo: whiteCardFace.logo, photo: whiteCardFace.photo, name: whiteCardFace.name)
                 .grayscale(item.cancelled ? 1 : 0)
                 .trackFrame(hostFrame)
                 .contentShape(Rectangle())
@@ -366,10 +367,12 @@ struct FeedEventCard: View {
         .accessibilitySortPriority(1)
     }
 
-    /// The place's logo the card would have shown, else the host's.
-    private var whiteCardLogo: URL? {
-        if case .placeLogo(let picture) = item.image { return picture.url }
-        return item.hostPicture?.kind == .logo ? item.hostPicture?.url : nil
+    /// The white card's mark: the place's logo the card would have shown, else the host's mark, as on a photo card.
+    private var whiteCardFace: (logo: URL?, photo: URL?, name: String) {
+        if case .placeLogo(let picture) = item.image { return (picture.url, nil, item.hostName) }
+        let host = item.hostMark
+        return (host.picture?.kind == .logo ? host.picture?.url : nil, host.picture?.kind == .photo ? host.picture?.url : nil,
+                host.name)
     }
 
     /// What the card shows: its picture, or ink once that picture has failed to load.
@@ -801,10 +804,10 @@ struct FeedTouchDownTracker: UIGestureRecognizerRepresentable {
 
 /// A host's picture on a Town card's photo, top right (Jesse, 2026-10-29): a place's logo on a white disc, as Town news
 /// shows a place (2026-10-23), else a person's or the place's photo, else the first letter, in a white ring. The Event
-/// card makes it a button to its host's page; a News card shows it alone (BP app town-feed 53).
+/// card makes it a button to its host's page; a News card shows it alone (BP app town-feed 53). Which picture is the
+/// host's: `FeedCardItem.hostMark`, `FollowRow.face`.
 struct HostMarkDisc: View {
     let picture: PlacePicture?
-    var photo: URL? = nil
     let name: String
     /// Across: a Town card's, else a page's own (the News page's 40 pt, as a post's picture; town-feed 65).
     var size: CGFloat = HostMarkDisc.side
@@ -825,13 +828,13 @@ struct HostMarkDisc: View {
 
     var body: some View {
         Group {
-            if photo == nil, let picture, picture.kind == .logo {
+            if let picture, picture.kind == .logo {
                 LogoDisc(logo: picture.url, initial: name.initial,
                          logoSide: size - 2 * Self.ring, letter: .sansSemibold(letterSize), fits: true)
                     .frame(width: size, height: size)
                     .overlay(Circle().strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))
             } else {
-                Avatar(photo ?? picture?.url, size: size, blank: .initial(name, font: letterSize))
+                Avatar(picture?.url, size: size, blank: .initial(name, font: letterSize))
             }
         }
         .overlay(Circle().strokeBorder(ringColor, lineWidth: Self.ring))
