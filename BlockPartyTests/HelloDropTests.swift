@@ -321,6 +321,21 @@ final class HelloDropTests: XCTestCase {
         return card
     }
 
+    /// Who puts it on, in a pill and a Block Party row: the host its card's mark shows and a tap opens
+    /// (codebase-health-3 25), not the picture found by the card's source name.
+    func testAPillsHostPictureIsTheHostItsCardOpens() {
+        var item = card("e1", followed: nil, found: "2026-10-23 09:00")
+        item.hostName = "Jindo Music Bingo"
+        item.hostPicture = PlacePicture(url: URL(string: "https://x/jindo.webp")!, kind: .logo)
+        XCTAssertEqual(HelloItem.Added.picture(item)?.url, URL(string: "https://x/jindo.webp"), "no host carried: the card's")
+
+        item.host = FollowRow(targetType: .place, targetId: "h", name: "Bad Habit Brewing", kind: nil,
+                              picture: "https://x/bad-habit.webp", pictureKind: "logo")
+        let picture = HelloItem.Added.picture(item)
+        XCTAssertEqual(picture?.url, URL(string: "https://x/bad-habit.webp"))
+        XCTAssertEqual(picture?.photo, false, "a logo")
+    }
+
     /// The Town feed's Events as the screen shows them, as `HelloPill.Day.town` has them.
     private func feed(_ cards: [FeedCardItem]) -> [DailyEvent] {
         cards.compactMap(YouCalendar.event(from:))

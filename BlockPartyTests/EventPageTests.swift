@@ -548,6 +548,21 @@ final class EventPageTests: XCTestCase {
         guard case .photo? = EventPage.face(both) else { return XCTFail("the host's own picture before its place's logo") }
     }
 
+    /// The no-photo page's circle is the host its card's mark shows and a tap opens (codebase-health-3 25), not the
+    /// picture found by the card's source name.
+    func testTheNoPhotoPagesCircleIsTheHostItOpens() {
+        var item = FeedCardItem(event(imageUrl: nil))
+        item.hostName = "Jindo Music Bingo"
+        item.host = FollowRow(targetType: .place, targetId: "h", name: "Bad Habit Brewing", kind: nil,
+                              picture: Self.url("bad-habit").absoluteString, pictureKind: "logo")
+        guard case .logo(let logo)? = EventPage.face(item) else { return XCTFail("the host's logo goes in the circle") }
+        XCTAssertEqual(logo.url, Self.url("bad-habit"))
+
+        item.hostPicture = PlacePicture(url: Self.url("jindo"), kind: .logo)
+        guard case .logo(let still)? = EventPage.face(item) else { return XCTFail("still a logo") }
+        XCTAssertEqual(still.url, Self.url("bad-habit"), "the host it opens, not the one found by the source's name")
+    }
+
     /// The no-photo page's colour (inside-cards 37): a logo's at Spotify's lightness and softness, else the host's own of
     /// Spotify's two, the same every time.
     func testTheNoPhotoPageTakesItsLogosColourAtSpotifysToneElseTheHostsOwn() {

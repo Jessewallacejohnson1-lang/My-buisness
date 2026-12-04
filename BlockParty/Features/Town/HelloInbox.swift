@@ -326,10 +326,11 @@ extension HelloItem.Added {
         card.hostName == name
     }
 
-    /// Who puts it on, as a pill's picture: its host's, else its place's, else its own photo. Whose picture for
-    /// what you follow is `picture(of:in:follows:)`.
+    /// Who puts it on, as a pill's picture: its host's, as its card's mark shows it (`FeedCardItem.hostMark`,
+    /// codebase-health-3 25), else its place's, else its own photo. Whose picture for what you follow is
+    /// `picture(of:in:follows:)`.
     static func picture(_ card: FeedCardItem) -> (url: URL, photo: Bool)? {
-        if let hosted = card.hostPicture { return (hosted.url, hosted.kind == .photo) }
+        if let hosted = card.hostMark.picture { return (hosted.url, hosted.kind == .photo) }
         let placeIsPhoto = if case .placeLogo = card.place { false } else { true }
         if let place = url(card.place) { return (place, placeIsPhoto) }
         return url(card.image).map { ($0, true) }
