@@ -124,7 +124,6 @@ returns table (
   score jsonb,
   heart_count int,
   hearted boolean,
-  saved boolean,
   place_picture jsonb,
   description text,
   club_id uuid,
@@ -890,7 +889,7 @@ as $$
     left join (select a.ids[k.pick] as id, k.spot::int as spot
                from in_a_row a, unnest(a.pick) with ordinality k(pick, spot)) r on r.id = s.id
   ),
-  feed_rows (id, title, location, image_url, source_name, created_at, recurrence, leaves_at, reason, reason_name, score, heart_count, hearted, saved, place_picture, description, club_id, in_club, kind, source_url, poster, card, spot) as (
+  feed_rows (id, title, location, image_url, source_name, created_at, recurrence, leaves_at, reason, reason_name, score, heart_count, hearted, place_picture, description, club_id, in_club, kind, source_url, poster, card, spot) as (
   -- An Event's title, place, picture, words and link are its card's (codebase-health-2 03).
   select e.id, null::text, null::text, null::text, null::text, null::timestamptz,
          l.recurrence,
@@ -927,9 +926,6 @@ as $$
          -- The Heart is the card's now (inside-cards 16); these two stay for builds that read them here.
          (e.card->>'heart_count')::int,
          e.hearted,
-         -- Save is gone (inside-cards 16): builds on phones before it still read their old saves here, until
-         -- event_saves is dropped.
-         exists (select 1 from public.event_saves s where s.event_id = e.id and s.user_id = auth.uid()),
          null::jsonb, null::text,
          -- The approved group putting it on, and whether the caller is in it (rsvp-and-groups 07).
          case when c.status = 'approved' then c.id end,
@@ -961,7 +957,7 @@ as $$
          case when public.is_admin() then jsonb_build_object(
            'importance', coalesce(n.importance, 3), 'mustKnow', n.must_know, 'total', round(n.score::numeric, 4),
            'spot', s.spot, 'of', count(*) over ()) end,
-         n.heart_count, n.hearted, false, n.place_picture,
+         n.heart_count, n.hearted, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
          n.poster,
@@ -979,7 +975,7 @@ as $$
          case when p.followed then pp.poster->>'name' else p.learned_name end, null::jsonb,
          private.heart_count(p.id),
          exists (select 1 from public.event_likes h where h.event_id = p.id and h.user_id = auth.uid()),
-         false, null::jsonb,
+         null::jsonb,
          null::text, null::uuid, false,
          'post'::text, null::text,
          -- and the post's own: its photo's shape, which sets the card's before the photo loads, its photos after the
@@ -997,7 +993,7 @@ as $$
   cross join lateral (select private.post_poster(p.submitted_by, p.tagged) as poster) pp
   )
   select r.id, r.title, r.location, r.image_url, r.source_name, r.created_at, r.recurrence, r.leaves_at,
-         r.reason, r.reason_name, r.score, r.heart_count, r.hearted, r.saved, r.place_picture, r.description,
+         r.reason, r.reason_name, r.score, r.heart_count, r.hearted, r.place_picture, r.description,
          r.club_id, r.in_club, r.kind, r.source_url, r.poster, r.card
   from feed_rows r
   order by r.spot;
@@ -1028,7 +1024,6 @@ returns table (
   score jsonb,
   heart_count int,
   hearted boolean,
-  saved boolean,
   place_picture jsonb,
   description text,
   club_id uuid,

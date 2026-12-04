@@ -17,7 +17,7 @@ final class LogInTests: XCTestCase {
         XCTAssertEqual(AuthStore.line(for: refused("invalid_credentials")), AuthStore.Words.wrong)
         XCTAssertEqual(AuthStore.line(for: refused("user_already_exists", status: 422)), AuthStore.Words.taken)
         XCTAssertEqual(AuthStore.line(for: refused("email_exists", status: 422)), AuthStore.Words.taken)
-        XCTAssertEqual(AuthStore.line(for: refused("weak_password", status: 422)), AuthStore.Words.short)
+        XCTAssertEqual(AuthStore.line(for: refused("weak_password", status: 422)), AuthStore.Words.leaked)
         XCTAssertEqual(AuthStore.line(for: refused("email_address_invalid")), AuthStore.Words.badEmail)
         XCTAssertEqual(AuthStore.line(for: refused("over_request_rate_limit", status: 429)), AuthStore.Words.tooMany)
         XCTAssertEqual(AuthStore.line(for: refused(nil, status: 429)), AuthStore.Words.tooMany)
@@ -35,7 +35,7 @@ final class LogInTests: XCTestCase {
     }
 
     @MainActor
-    func testNextWaitsForAnEmailAndSixCharacters() {
+    func testNextWaitsForAnEmailAndSixCharactersToLogInEightToCreate() {
         let form = AccountForm()
         XCTAssertFalse(form.canSubmit(.logIn))
         form.email = "avery@example"
@@ -45,6 +45,11 @@ final class LogInTests: XCTestCase {
         XCTAssertTrue(form.canSubmit(.logIn), "spaces around it are trimmed")
         form.password = "joe"
         XCTAssertFalse(form.canSubmit(.create), "under 6 characters")
+        form.password = "joetown"
+        XCTAssertTrue(form.canSubmit(.logIn), "an old account's 7 still logs in")
+        XCTAssertFalse(form.canSubmit(.create), "a new account needs 8")
+        form.password = "joetown!"
+        XCTAssertTrue(form.canSubmit(.create))
     }
 
     // MARK: Forgot password (onboarding 40)
@@ -59,9 +64,9 @@ final class LogInTests: XCTestCase {
         XCTAssertFalse(form.canSubmit(.code), "5 digits")
         form.code = "482913"
         XCTAssertTrue(form.canSubmit(.code))
-        form.password = "joe"
-        XCTAssertFalse(form.canSubmit(.newPassword), "under 6 characters")
         form.password = "joetown"
+        XCTAssertFalse(form.canSubmit(.newPassword), "under 8 characters")
+        form.password = "joetown!"
         XCTAssertTrue(form.canSubmit(.newPassword))
     }
 
