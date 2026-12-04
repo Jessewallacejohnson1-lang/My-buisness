@@ -85,6 +85,11 @@ command or without a pass condition is a reminder, not a check, and reminders ro
   `xcrun simctl ui <udid> content_size accessibility-extra-large` (AX3) or
   `accessibility-extra-extra-extra-large` (AX5), launch with `-open-tab town`, and
   long-press each of the five tabs. Pass: each shows its icon and name enlarged.
+- **Known breaks, to fix in this pass** (moved here from BP app backlog 20 with Jesse's yes,
+  2026-12-04): Under 13 ("Come back when you're 13", `OnboardingTooYoung`) doesn't scroll, so
+  on an iPhone SE its words can run under Close: put it in the steps' ScrollView with
+  `bottomClear`. You's Calendar weekday names wrap into pieces ("Su n", "M one") in
+  `YouPage.swift`'s weekday row (still: BP app `references/profile-left/implement/01-yours-largest-text.png`).
 
 ### Audit coverage ledger — decide the deferred screens
 

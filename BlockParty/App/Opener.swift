@@ -267,8 +267,8 @@ final class Opener {
     private func openHost(_ row: FollowRow, picture: CGRect) {
         switch row.targetType {
         case .profile: push(FollowedPersonRoute(row: row))
-        // The school as Search has it, its own logo and colours from the first frame (inside-cards 33).
-        case .team: push(search.schools.lazy.compactMap(\.team).first { $0.id == row.targetId } ?? Game.Team(followed: row))
+        // The shell's page swaps in the school as Search has it (ShellPages).
+        case .team: push(Game.Team(followed: row))
         case .page: push(TownPageKind.of(row))
         case .board:
             push(TownBoardRoute(board: .init(id: row.targetId, name: row.name,
@@ -276,8 +276,13 @@ final class Opener {
                                 city: row.kind ?? Town.cityPage))
         case .place:
             guard let item = placeItem(row) else { last = .nothing; return }
-            open(.place(item, from: .init(logo: picture, box: picture, radius: picture.width / 2,
-                                          shadow: item.markShadow, fades: row.pictureKind != "logo")))
+            if row.pictureKind == PlaceCard.photoKind {
+                // A place to try opens from its photo, as a Search photo card does (backlog 20).
+                open(.place(item, from: .photo(row.picture.flatMap(URL.init), of: item, box: picture, radius: Radius.card)))
+            } else {
+                open(.place(item, from: .init(logo: picture, box: picture, radius: picture.width / 2,
+                                              shadow: item.markShadow, fades: row.pictureKind != "logo")))
+            }
         default: last = .nothing
         }
     }

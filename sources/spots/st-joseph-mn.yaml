@@ -18,3 +18,15 @@
 
 # No one place.
 "Catholic Community Schools": null  # its open house week runs at several schools
+
+# Two checks that agree within 300 m (watch-every-place 60).
+"Millstream Park, Lions Building": [45.57007, -94.32874]  # the Lions calendar's other order of the line above
+"Neighbors": [45.56402, -94.2902]  # Neighbors Route 75's own posts: its registry spot
+"St. Joe Health and Wellness": [45.56544, -94.32006]  # Overture's St. Joseph Health and Wellness Center, 32 1st Ave NW; the Census geocoder's is 22 m off
+"Guild Hall, SJU, Collegeville": [45.5804, -94.395]  # Overture's pin, inside OpenStreetMap's Guild Hall
+"Immaculate Conception Parish, Rice": [45.75474, -94.21983]  # Overture's Immaculate Conception Church, Rice; OpenStreetMap's agrees
+"Kelly Inn, St. Cloud": [45.5611, -94.15518]  # Overture's Best Western Plus Kelly Inn; OpenStreetMap's agrees
+"SMS Performing Arts Center, Sartell": [45.6288, -94.21882]  # Sartell Middle School: Overture's pin, OpenStreetMap's agrees
+"CSB Campus, Collegeville": [45.56281, -94.31817]  # the College of Saint Benedict's registry spot (the campus is in St. Joseph)
+"The Mall, CSB": [45.56281, -94.31817]  # the CSB Mall, the lawn at the heart of campus: CSB's registry spot
+"The Schu, Fireplace Lounge, Learning Commons, Collegeville": [45.58129, -94.39178]  # Alcuin Library's Learning Commons: SJU's own venue spot

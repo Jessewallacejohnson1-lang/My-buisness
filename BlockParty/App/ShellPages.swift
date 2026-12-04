@@ -55,8 +55,13 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: FollowedPersonRoute.self) {
                 FollowedNeighborPage(row: $0.row).timesOpen("profile").modifier(ShellPage(session: session))
             }
-            // A local team's page, from its picture on a game card (hello-drop 03), Search or Following.
-            .navigationDestination(for: Game.Team.self) { TeamPage(team: $0).timesOpen("team").modifier(ShellPage(session: session)) }
+            // A local team's page, from its picture on a game card (hello-drop 03), Search or Following: the team as
+            // Search has it, its own logo and colours from the first frame (inside-cards 33), and a town team's one
+            // sport, so its page opens with no activities skeleton from anywhere (school-search 13).
+            .navigationDestination(for: Game.Team.self) { team in
+                TeamPage(team: session.searchModel.asSearchHasIt(team))
+                    .timesOpen("team").modifier(ShellPage(session: session))
+            }
             // A group's page (rsvp-and-groups 05).
             .navigationDestination(for: TownGroup.self) {
                 GroupPage(group: $0).timesOpen("group").modifier(ShellPage(session: session))

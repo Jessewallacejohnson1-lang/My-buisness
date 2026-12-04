@@ -130,16 +130,17 @@ final class OpenerTests: XCTestCase {
                                                          city: "City of Sartell")))
     }
 
-    /// A school opens as Search has it, its logo and colours from the first frame (inside-cards 33); one Search hasn't
-    /// read opens from the row alone.
+    /// A school's page opens as Search has it, its logo and colours from the first frame (inside-cards 33), from a host
+    /// row too; one Search hasn't read opens from the row alone.
     func testASchoolOpensAsSearchHasIt() async throws {
         let (opener, _, search, _, _) = await made()
         let school = try XCTUnwrap(search.schools.compactMap(\.team).first)
-        opener.open(.host(row(.team, try XCTUnwrap(school.id), "Cathedral", picture: "https://x/c.png", pictureKind: "logo"), picture: .zero))
-        XCTAssertEqual(opener.last, .push(school))
-        let other = row(.team, "u-other", "Other")
-        opener.open(.host(other, picture: .zero))
-        XCTAssertEqual(opener.last, .push(Game.Team(followed: other)))
+        let host = row(.team, try XCTUnwrap(school.id), "Cathedral", picture: "https://x/c.png", pictureKind: "logo")
+        opener.open(.host(host, picture: .zero))
+        XCTAssertEqual(opener.last, .push(Game.Team(followed: host)))
+        XCTAssertEqual(search.asSearchHasIt(Game.Team(followed: host)), school, "the page swaps in Search's (ShellPages)")
+        let other = Game.Team(followed: row(.team, "u-other", "Other"))
+        XCTAssertEqual(search.asSearchHasIt(other), other)
     }
 
     /// A Place Search can open flies its business page out of the row's picture, with a logo or without one (its
@@ -161,6 +162,31 @@ final class OpenerTests: XCTestCase {
             XCTAssertEqual(opener.last, .nothing, dead.name)
         }
         XCTAssertEqual(opener.path.count, 0)
+    }
+
+    /// A place to try opens from its photo, as a Search photo card does (BP app backlog 20): the page grows out of the
+    /// card's frame and corners, and a photo not on screen yet flies a tile-sized logo out of its middle, never a grey
+    /// box (the bitmap-in case, the photo growing, is the Eyes pass's). A host's round picture still flies the logo
+    /// out of the disc, the page fading in.
+    func testAPlaceToTryOpensFromItsPhoto() async throws {
+        let (opener, _, _, _, _) = await made()
+        let frame = CGRect(x: 17, y: 300, width: 368, height: 206)
+        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/not-loaded.jpg",
+                              pictureKind: PlaceCard.photoKind), picture: frame))
+        let card = try XCTUnwrap(opener.business.source)
+        XCTAssertNil(card.photo, "no bitmap yet: no grey box grows")
+        XCTAssertEqual(card.box, frame)
+        XCTAssertEqual(card.radius, Radius.card)
+        XCTAssertEqual(card.logo.size, CGSize(width: SearchMetric.logoOnTile, height: SearchMetric.logoOnTile))
+        XCTAssertEqual(card.logo.midY, frame.midY)
+        XCTAssertTrue(card.fades)
+        opener.business.close()
+        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/bruno.jpg", pictureKind: "photo"),
+                          picture: CGRect(x: 10, y: 10, width: 60, height: 60)))
+        let disc = try XCTUnwrap(opener.business.source)
+        XCTAssertNil(disc.photo)
+        XCTAssertTrue(disc.fades)
+        XCTAssertEqual(disc.radius, 30)
     }
 
     /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with

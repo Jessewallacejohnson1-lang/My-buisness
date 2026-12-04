@@ -124,7 +124,6 @@ returns table (
   score jsonb,
   heart_count int,
   hearted boolean,
-  saved boolean,
   place_picture jsonb,
   description text,
   club_id uuid,
@@ -144,7 +143,7 @@ set search_path = public
 as $$
   with weights as (
     -- The recipe's weights (town-feed 36, 41). Changing one is a migration.
-    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24}'::jsonb as w
+    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24,"turn":2,"turnShare":0.25,"turnSeen":5,"turnTown":10}'::jsonb as w
   ),
   town as (
     select 'America/Chicago'::text as zone,
@@ -479,6 +478,8 @@ as $$
                                         (select to_jsonb(t.uuid) from public.teams t where t.id = s.school_team)) end,
                     ec.card) as card,
            coalesce(tg.n, 0) as going_n,
+           -- Still owed its fair turn (feed-learns 23).
+           ts.event_id is not null as turn_owed,
            -- New (town-feed 36, 38, 41): in the feed, posted or its show-from day come, since the caller's
            -- last visit or in the last 24 hours, whichever reaches further back (least() skips a missing
            -- last visit), its series' first date, and no date of it seen yet. Signed out, a found Event has
@@ -539,6 +540,8 @@ as $$
     -- The Event card, friends Going (ticket 28) with it: asked once for every shown Event.
     left join private.event_cards(array(select x.id from shown x)) ec on ec.id = s.id
     left join private.town_going(array(select x.id from shown x)) tg on tg.event_id = s.id
+    left join private.turn_owed(array(select x.id from shown x), p_now, (select (w->>'turnSeen')::int from weights),
+                                (select (w->>'turnTown')::int from weights)) ts on ts.event_id = s.id
     left join private.gender_lean(array(select x.id from shown x)) gl on gl.event_id = s.id
     left join private.age_fit(array(select x.id from shown x), p_now) af on af.event_id = s.id
     left join labels lb on lb.series = s.series
@@ -575,6 +578,14 @@ as $$
            (w->>'learned')::float8 * c.learned_up as learned_pts,
            1 - (1 - (w->>'learnedFloor')::float8) * c.learned_down as learned_x,
            case when c.is_new then (w->>'new')::float8 else 0 end as new_pts,
+           -- A fair turn (feed-learns 23; Jesse, 2026-12-03): until 5 neighbours have seen an Event, 1 reader in 4 gets 2
+           -- points for it, the same readers for the same Event (by its id and theirs, as the top five's roll mixes), so
+           -- each Event reaches someone's first 20. Only once 10 neighbours read the Feed that week: fewer make no small
+           -- group (feed-learns 16's 10). Never a reason on the card. Not for the Event of the day (p_only).
+           case when p_only is null and auth.uid() is not null and c.turn_owed
+                     and ('x' || substr(md5(c.id::text || ':' || auth.uid()::text), 1, 8))::bit(32)::bigint / 4294967296.0
+                         < (w->>'turnShare')::float8
+                then (w->>'turn')::float8 else 0 end as turn_pts,
            -- Importance, the two agents' 1 to 5 (feed-learns 04): everyone's starting point, 0 to 3 points; one not
            -- rated yet counts as 3.
            (w->>'importance')::float8 * (coalesce(c.importance, 3) - 1) as importance_pts,
@@ -609,7 +620,7 @@ as $$
   ),
   totals as (
     select c.*,
-           (1 + c.friend_pts + c.follow_pts + c.interest_pts + c.gender_pts + c.age_pts + c.new_pts + c.importance_pts + c.learned_pts)
+           (1 + c.friend_pts + c.follow_pts + c.interest_pts + c.gender_pts + c.age_pts + c.new_pts + c.importance_pts + c.learned_pts + c.turn_pts)
              * c.soon * c.acted * c.hidden_x * c.meeting_x * c.town_x * c.seen_x * c.facts_x * c.learned_x as base,
            -- Which pool it is in, for the Score line: yours or discovery; your own Going in neither.
            case when c.going then null
@@ -670,19 +681,39 @@ as $$
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as
   -- news: an older app can't read a row without a date. A Friends-only post reaches only the poster and
   -- their friends: the read rule on club_events keeps it from everyone else, here too (security invoker).
-  posts as (
+  -- This week's posts, before the checks on who may see them (`posts`).
+  week_posts as not materialized (
     select e.id, e.title, e.location, e.image_url, e.image_aspect, e.more_photos, e.friends_only, e.created_at,
            e.submitted_by, e.tagged, e.at_names, e.submitted_by = auth.uid() as mine
     from public.club_events e
     where p_news and not p_later
       and e.kind = 'post' and e.status = 'approved'
       and e.created_at > p_now - interval '7 days' and e.created_at <= p_now
-      -- Yours, or a real, named neighbour's, neither of you blocking the other.
-      and private.shows_poster(e.submitted_by)
-      and not exists (select 1 from muted m where m.host = e.submitted_by::text)
+  ),
+  -- Yours and those of the people you follow (friends follow each other), then the newest 200 of everyone else's
+  -- (feed-learns 18): with every post of the week, an open at 50,000 people took 20 s. Each `offset 0` keeps the checks
+  -- after the read, so they run for these posts only, newest first until 200 pass.
+  posts as (
+    select p.*, true as followed
+    from (select auth.uid() as id union select mp.id from my_people mp) f
+    cross join lateral (select w.* from week_posts w where w.submitted_by = f.id offset 0) p
+    -- Yours, or a real, named neighbour's, neither of you blocking the other.
+    where private.shows_poster(p.submitted_by)
+      and not exists (select 1 from muted m where m.host = p.submitted_by::text)
       -- Not interested or a report keeps out that post alone, by its id: photo-only posts share an
       -- empty title, so the series key would hide them all.
-      and not exists (select 1 from private.my_not_interested() n where n.item_id = e.id)
+      and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id)
+    union all
+    -- The same three checks as one test per post, which Postgres can't turn into a join that reads every post first.
+    (select p.*, false
+     from (select w.* from week_posts w order by w.created_at desc, w.id offset 0) p
+     where (select p.submitted_by is distinct from auth.uid()
+                   and not exists (select 1 from my_people mp where mp.id = p.submitted_by)
+                   and private.shows_poster(p.submitted_by)
+                   and not exists (select 1 from muted m where m.host = p.submitted_by::text)
+                   and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id))
+     order by p.created_at desc, p.id
+     limit 200)
   ),
   -- What your taps taught (feed-learns 06), for News and posts as for Events.
   learned_rest as materialized (
@@ -725,8 +756,7 @@ as $$
              * greatest((w->>'seenFloor')::float8, power((w->>'seen')::float8,
                  coalesce((select sum(v.times) from my_seen_rows v where v.item_id = p.id), 0))) as base,
            case when ln.up > 0 then ln.name end as learned_name
-    from (select p.*, p.mine or exists (select 1 from my_people mp where mp.id = p.submitted_by) as followed
-          from posts p) p
+    from posts p
     cross join weights
     cross join last_visit lv
     left join learned_rest ln on ln.item_id = p.id
@@ -887,10 +917,13 @@ as $$
   placed as (
     select s.id, s.spacing, coalesce(r.spot, s.spot) as spot
     from spots s
-    left join (select a.ids[k.pick] as id, k.spot::int as spot
-               from in_a_row a, unnest(a.pick) with ordinality k(pick, spot)) r on r.id = s.id
+    -- Each card's new spot, by pairing the two lists' places (feed-learns 18): an array lookup per card was guessed
+    -- at 10 rows and took 10 s at 50,000 people.
+    left join (select i.id, k.spot::int as spot
+               from in_a_row a, unnest(a.ids) with ordinality i(id, n), unnest(a.pick) with ordinality k(pick, spot)
+               where k.pick = i.n) r on r.id = s.id
   ),
-  feed_rows (id, title, location, image_url, source_name, created_at, recurrence, leaves_at, reason, reason_name, score, heart_count, hearted, saved, place_picture, description, club_id, in_club, kind, source_url, poster, card, spot) as (
+  feed_rows (id, title, location, image_url, source_name, created_at, recurrence, leaves_at, reason, reason_name, score, heart_count, hearted, place_picture, description, club_id, in_club, kind, source_url, poster, card, spot) as (
   -- An Event's title, place, picture, words and link are its card's (codebase-health-2 03).
   select e.id, null::text, null::text, null::text, null::text, null::timestamptz,
          l.recurrence,
@@ -909,6 +942,7 @@ as $$
          -- The Score line (ticket 18): the keys the shipped app reads stay, the dropped parts at 0.
          case when public.is_admin() then jsonb_build_object(
            'interest', e.interest_pts, 'gender', e.gender_pts, 'age', e.age_pts, 'yours', e.friend_pts + e.follow_pts, 'new', e.new_pts,
+           'turn', e.turn_pts,
            'friend', e.friend_pts,
            'follow', e.follow_pts, 'tapped', 0,
            -- What your taps taught (feed-learns 06): its points, its sink and its key, as "tag: poetry".
@@ -927,9 +961,6 @@ as $$
          -- The Heart is the card's now (inside-cards 16); these two stay for builds that read them here.
          (e.card->>'heart_count')::int,
          e.hearted,
-         -- Save is gone (inside-cards 16): builds on phones before it still read their old saves here, until
-         -- event_saves is dropped.
-         exists (select 1 from public.event_saves s where s.event_id = e.id and s.user_id = auth.uid()),
          null::jsonb, null::text,
          -- The approved group putting it on, and whether the caller is in it (rsvp-and-groups 07).
          case when c.status = 'approved' then c.id end,
@@ -961,7 +992,7 @@ as $$
          case when public.is_admin() then jsonb_build_object(
            'importance', coalesce(n.importance, 3), 'mustKnow', n.must_know, 'total', round(n.score::numeric, 4),
            'spot', s.spot, 'of', count(*) over ()) end,
-         n.heart_count, n.hearted, false, n.place_picture,
+         n.heart_count, n.hearted, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
          n.poster,
@@ -979,7 +1010,7 @@ as $$
          case when p.followed then pp.poster->>'name' else p.learned_name end, null::jsonb,
          private.heart_count(p.id),
          exists (select 1 from public.event_likes h where h.event_id = p.id and h.user_id = auth.uid()),
-         false, null::jsonb,
+         null::jsonb,
          null::text, null::uuid, false,
          'post'::text, null::text,
          -- and the post's own: its photo's shape, which sets the card's before the photo loads, its photos after the
@@ -997,7 +1028,7 @@ as $$
   cross join lateral (select private.post_poster(p.submitted_by, p.tagged) as poster) pp
   )
   select r.id, r.title, r.location, r.image_url, r.source_name, r.created_at, r.recurrence, r.leaves_at,
-         r.reason, r.reason_name, r.score, r.heart_count, r.hearted, r.saved, r.place_picture, r.description,
+         r.reason, r.reason_name, r.score, r.heart_count, r.hearted, r.place_picture, r.description,
          r.club_id, r.in_club, r.kind, r.source_url, r.poster, r.card
   from feed_rows r
   order by r.spot;
@@ -1028,7 +1059,6 @@ returns table (
   score jsonb,
   heart_count int,
   hearted boolean,
-  saved boolean,
   place_picture jsonb,
   description text,
   club_id uuid,

@@ -24,14 +24,14 @@ const CARD_COLUMNS = `title text, event_date date, start_time text, location tex
 const OLD_COLUMNS = `id uuid, title text, event_date date, start_time text, location text, image_url text, category text,
   club_name text, source_name text, end_at timestamptz, all_day boolean, created_at timestamptz, going_count int,
   rsvpd boolean, recurrence text, leaves_at timestamptz, reason text, reason_name text, score jsonb, heart_count int,
-  hearted boolean, saved boolean, cancelled boolean, friends_going jsonb, place_picture jsonb, description text,
+  hearted boolean, cancelled boolean, friends_going jsonb, place_picture jsonb, description text,
   club_id uuid, in_club boolean, game jsonb, what text`;
 // An Event's from its card, else (news and posts) the row's own.
 const either = (col) => (eotd) => (eotd ? `c.${col}` : `coalesce(c.${col}, f.${col})`);
 const oldRow = (eotd) => `f.id, ${either('title')(eotd)}, c.event_date, c.start_time, ${either('location')(eotd)},
   ${either('image_url')(eotd)}, c.category, c.club_name, ${either('source_name')(eotd)}, c.end_at,
   coalesce(c.all_day, false), ${either('created_at')(eotd)}, coalesce(c.going_count, 0), coalesce(c.going, false),
-  f.recurrence, f.leaves_at, f.reason, f.reason_name, f.score, f.heart_count, f.hearted, f.saved,
+  f.recurrence, f.leaves_at, f.reason, f.reason_name, f.score, f.heart_count, f.hearted,
   coalesce(c.cancelled, false), coalesce(c.friends_going, '[]'), ${either('place_picture')(eotd)},
   ${either('description')(eotd)}, f.club_id, f.in_club, c.game, c.what`;
 await db.exec(`
@@ -59,7 +59,7 @@ async function reset() {
   await db.exec(`reset role; delete from public.feed_actions;
                  refresh materialized view private.feed_item_stats;
                  delete from public.event_rsvps; delete from public.club_events;
-                 delete from public.event_saves; delete from public.event_likes;
+                 delete from public.event_likes;
                  delete from public.town_profiles; delete from private.friendships;
                  delete from private.blocks; delete from public.club_members;
                  delete from public.clubs; delete from public.sources;
@@ -347,17 +347,6 @@ test('what you are Going to sits lower, but stays; what you Hearted keeps its pl
   assert.deepEqual(acted, { Going: [0.4, null], Hearted: [1, 'discovery'], Neither: [1, 'discovery'] });
 });
 
-test('a save from an older build moves nothing now: it neither sinks nor stops New (inside-cards 16)', async () => {
-  await reset();
-  const saved = await add('Saved', '2026-10-09', { start_time: '9 AM', source_name: 'A', created_at: '2026-10-08 08:00-05' });
-  await add('Neither', '2026-10-09', { start_time: '10 AM', source_name: 'B' });
-  await db.query(`insert into public.event_saves (event_id, user_id) values ($1, $2)`, [saved, YOU]);
-  await signIn(YOU);
-  await db.exec(`set request.jwt.claims = '${ADMIN}'`);
-  const rows = Object.fromEntries((await feed('2026-10-08 12:00')).map((r) => [r.title, r]));
-  assert.deepEqual([rows.Saved.score.acted, rows.Saved.score.newSpot, rows.Saved.reason], [1, true, 'new']);
-});
-
 test('your Heart stops New, as Going does (inside-cards 16)', async () => {
   await reset();
   const fresh = { created_at: '2026-10-08 08:00-05' };
@@ -369,33 +358,16 @@ test('your Heart stops New, as Going does (inside-cards 16)', async () => {
   assert.deepEqual(reasons, { Hearted: 'tomorrow', Fresh: 'new' });
 });
 
-test('the feed says whether you saved each event, and only yours', async () => {
-  await reset();
-  const fair = await add('Fall fair', '2026-10-09', { start_time: '11 AM' });
-  await add('Quiz night', '2026-10-09', { start_time: '7 PM' });
-  const OTHER = '00000000-0000-0000-0000-0000000000c3';
-  await db.query(`insert into public.event_saves (event_id, user_id) values ($1, $2)`, [fair, YOU]);
-  const saves = async () => (await db.query(
-    `select title, saved from public.flat_town_feed(
-       ('2026-10-08 12:00'::timestamp at time zone 'America/Chicago')) order by title`)).rows;
-  await signIn(YOU);
-  assert.deepEqual(await saves(), [{ title: 'Fall fair', saved: true }, { title: 'Quiz night', saved: false }]);
-  await signIn(OTHER);
-  assert.deepEqual(await saves(), [{ title: 'Fall fair', saved: false }, { title: 'Quiz night', saved: false }]);
-  await db.exec(`reset role; reset request.jwt.claim.sub; set role anon`);
-  assert.deepEqual(await saves(), [{ title: 'Fall fair', saved: false }, { title: 'Quiz night', saved: false }]);
-});
-
-test("nobody reads who is Going, saved or hearted: only their own rows, and the counts stay", async () => {
+test("nobody reads who is Going or hearted: only their own rows, and the counts stay", async () => {
   await reset();
   const fair = await add('Fall fair', '2026-10-09', { start_time: '11 AM' });
   const OTHER = '00000000-0000-0000-0000-0000000000c3';
-  for (const t of ['event_rsvps', 'event_saves', 'event_likes']) {
+  for (const t of ['event_rsvps', 'event_likes']) {
     await db.query(`insert into public.${t} (event_id, user_id) values ($1, $2), ($1, $3)`, [fair, YOU, OTHER]);
   }
   const who = async () => {
     const out = {};
-    for (const t of ['event_rsvps', 'event_saves', 'event_likes']) {
+    for (const t of ['event_rsvps', 'event_likes']) {
       out[t] = (await db.query(`select user_id from public.${t}`)).rows.map((r) => r.user_id);
     }
     return out;
@@ -404,10 +376,10 @@ test("nobody reads who is Going, saved or hearted: only their own rows, and the 
     `select going_count, heart_count from public.flat_town_feed(
        ('2026-10-08 12:00'::timestamp at time zone 'America/Chicago'))`)).rows;
   await signIn(OTHER);
-  assert.deepEqual(await who(), { event_rsvps: [OTHER], event_saves: [OTHER], event_likes: [OTHER] });
+  assert.deepEqual(await who(), { event_rsvps: [OTHER], event_likes: [OTHER] });
   assert.deepEqual(await counts(), [{ going_count: 2, heart_count: 2 }]);
   await db.exec(`reset role; reset request.jwt.claim.sub; set role anon`);
-  assert.deepEqual(await who(), { event_rsvps: [], event_saves: [], event_likes: [] });
+  assert.deepEqual(await who(), { event_rsvps: [], event_likes: [] });
   assert.deepEqual(await counts(), [{ going_count: 2, heart_count: 2 }]);
   // The helpers sit in the private schema, which the API doesn't expose.
   await db.exec('reset role');
@@ -536,7 +508,7 @@ test("a team's games on two days lift its next game in that sport and name it; n
   await game('SJU Football vs Concordia', '2026-10-10', 'Football', ['saint-johns', 'concordia'], { source_name: SJU });
   await game('Augsburg Soccer vs Bethel', '2026-10-10', 'Soccer', ['augsburg', 'bethel'], { source_name: 'Augsburg Athletics' });
   await tap('event_likes', a, YOU, '2026-10-01 18:00');
-  await tap('event_saves', b, YOU, '2026-10-04 18:00');
+  await tap('event_likes', b, YOU, '2026-10-04 18:00');
   const rows = await byTitle();
   const olaf = rows['SJU Soccer vs St. Olaf'];
   assert.deepEqual([olaf.reason, olaf.reason_name, olaf.score.learnedKey],
@@ -732,12 +704,11 @@ test("a friend who hides their plans, a blocked friend and a stranger only count
   assert.deepEqual([row.reason === 'friend', row.friends_going, row.going_count], [false, [], 3]);
 });
 
-test("a friend's save or Heart lifts nothing", async () => {
+test("a friend's Heart lifts nothing", async () => {
   await reset();
   const quiz = await add('Quiz night', day(3), { start_time: '7 PM' });
   await neighbour(ANNA, 'Anna Lee');
   await befriend(ME, ANNA);
-  await db.query(`insert into public.event_saves (event_id, user_id) values ($1, $2)`, [quiz, ANNA]);
   await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [quiz, ANNA]);
   await signIn(ME);
   await db.exec(`set request.jwt.claims = '${ADMIN}'`);
@@ -969,12 +940,58 @@ test('the score breakdown is filled for the admin and null for everyone else', a
   const { score } = (await feed('2026-10-08 12:00'))[0];
   assert.deepEqual(score, {
     interest: 3, gender: 0, age: 0, yours: 0, new: 0, friend: 0, follow: 0, tapped: 0, town: 1, seen: 1, facts: 1, live: false,
-    learned: 0, learnedX: 1, learnedKey: null,
+    learned: 0, learnedX: 1, learnedKey: null, turn: 0,
     popular: 0, size: 0, sizeStep: 1, importance: 1.5, daysAway: 1,
     soon: 0.9057, acted: 1, notInterested: 1, spacing: 1, newSpot: false, pool: 'discovery', total: 4.9815, spot: 1, of: 1,
     // No roll, no top five (town-feed 73).
     top: null, topWeight: null,
   });
+});
+
+test('until 5 neighbours have seen it, 1 reader in 4 gives an Event 2 points, once 10 read the Feed that week (feed-learns 23)', async () => {
+  await reset();
+  const past = await add('Last week', '2026-10-01');
+  await signIn(YOU);
+  // Events until at least one falls in YOU's quarter and one doesn't (the hash of the Event and the reader).
+  const inSlice = async (id) => (await db.query(
+    `select ('x' || substr(md5($1::text || ':' || $2::text), 1, 8))::bit(32)::bigint / 4294967296.0 < 0.25 as yes`,
+    [id, YOU])).rows[0].yes;
+  const slice = { true: [], false: [] };
+  for (let i = 0; !slice.true.length || !slice.false.length; i++) {
+    await db.exec('reset role');
+    const id = await add(`Event ${i}`, '2026-10-09', { start_time: '3 PM', source_name: `Host ${i}` });
+    slice[await inSlice(id)].push(`Event ${i}`);
+  }
+  const turns = async () => {
+    await signIn(YOU);
+    await db.exec(`set request.jwt.claims = '${ADMIN}'`);
+    return Object.fromEntries((await feed('2026-10-08 12:00')).filter((r) => r.title !== 'Last week')
+      .map((r) => [r.title, r.score.turn]));
+  };
+  const all = (n, titles = [...slice.true, ...slice.false]) => Object.fromEntries(titles.map((t) => [t, n]));
+  const view = async (who, item, at = '2026-10-07 12:00-05') => {
+    await db.exec('reset role');
+    await db.query(`insert into auth.users (id, email) values ($1::uuid, $1::text || '@example.com') on conflict do nothing`, [who]);
+    await db.query(`insert into public.feed_actions (user_id, item_id, action, at) values ($1, $2, 'view', $3)`, [who, item, at]);
+  };
+  const neighbour = (i) => `00000000-0000-0000-0000-0000000023${String(i).padStart(2, '0')}`;
+  for (let i = 0; i < 9; i++) await view(neighbour(i), past);
+  // A view more than 7 days back, or from Jesse, isn't a reader this week.
+  await view(neighbour(9), past, '2026-09-30 12:00-05');
+  await db.exec('reset role');
+  await db.query(`insert into auth.users (id, raw_app_meta_data) values ($1, '{"admin": true}')`, [neighbour(10)]);
+  await view(neighbour(10), past);
+  assert.deepEqual(await turns(), all(0), '9 readers this week: no small group yet');
+  await view(neighbour(11), past);
+  assert.deepEqual(await turns(), { ...all(2, slice.true), ...all(0, slice.false) }, 'the 10th: YOU\'s quarter gets 2 points');
+  // Five neighbours see one: it has had its turn. Views after now don't count yet.
+  const [first] = slice.true;
+  const { rows: [{ id: firstId }] } = await db.query(`select id from public.club_events where title = $1`, [first]);
+  for (let i = 0; i < 4; i++) await view(neighbour(i), firstId);
+  await view(neighbour(4), firstId, '2026-10-08 18:00-05');
+  assert.equal((await turns())[first], 2, '4 by now');
+  await view(neighbour(5), firstId);
+  assert.equal((await turns())[first], 0, '5 have seen it');
 });
 
 test('the admin\'s breakdown on a longer feed: same host halves, nothing moved when nothing is new', async () => {
@@ -1078,11 +1095,6 @@ async function fiveThousand() {
     select e.id, p.user_id from (select id, row_number() over (order by id) n from public.club_events) e
     join (select user_id, row_number() over (order by user_id) n from public.town_profiles) p
       on (p.n * 7 + e.n) % 20 = 0;
-    insert into public.event_saves (event_id, user_id)
-    select e.id, p.user_id from (select id, row_number() over (order by id) n from public.club_events) e
-    join (select user_id, row_number() over (order by user_id) n from public.town_profiles) p
-      on (p.n * 3 + e.n) % 100 = 0
-    on conflict do nothing;
     insert into public.event_likes (event_id, user_id)
     select e.id, p.user_id from (select id, row_number() over (order by id) n from public.club_events) e
     join (select user_id, row_number() over (order by user_id) n from public.town_profiles) p
@@ -1629,12 +1641,12 @@ test('a game carries its sport, special night and both teams, the host first; an
   const games = rows.map((r) => [r.title, r.game && { ...r.game, teams: r.game.teams.map(({ id, ...t }) => t) }]);
   assert.deepEqual(games, [
     ['Albany Volleyball vs Foley', { sport: 'Volleyball', occasion: null, teams: [
-      { name: 'albany', short: 'albany', logo: null, color: null, local: false, colors: null, nickname: null },
-      { name: 'foley', short: 'foley', logo: null, color: null, local: false, colors: null, nickname: null }], final: null, live: null, plays: null }],
+      { name: 'albany', short: 'albany', logo: null, color: null, local: false, colors: null, nickname: null, town: null },
+      { name: 'foley', short: 'foley', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null }],
     ['Fall fair', null],
     ['SJU Football vs Concordia: Homecoming', { sport: 'Football', occasion: 'Homecoming', teams: [
-      { name: "Saint John's", short: "Saint John's", logo: 'https://x/sju.png', color: '#C20430', local: false, colors: null, nickname: null },
-      { name: 'Concordia', short: 'Concordia', logo: null, color: null, local: false, colors: null, nickname: null }], final: null, live: null, plays: null }]]);
+      { name: "Saint John's", short: "Saint John's", logo: 'https://x/sju.png', color: '#C20430', local: false, colors: null, nickname: null, town: null },
+      { name: 'Concordia', short: 'Concordia', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null }]]);
 });
 
 test("a game's final rides its game, host first, and keeps its card a day past the game", async () => {
@@ -3434,10 +3446,6 @@ test('an Event for college students reaches only those who picked College, or ar
   await signIn(YOU, ['campus', 'live_music', 'outdoors']);
   assert.deepEqual(await titles('2026-10-08 12:00'), ['Christmas with CSB SJU'], 'Campus alone: the public concert only');
   await db.exec('reset role');
-  await db.query('insert into public.event_saves (event_id, user_id) values ($1, $2)', [dogs, YOU]);
-  await signIn(YOU, ['campus', 'live_music', 'outdoors']);
-  assert.deepEqual(await titles('2026-10-08 12:00'), ['Christmas with CSB SJU'], 'an old save lets nothing through now');
-  await db.exec('reset role');
   await db.query('insert into public.event_likes (event_id, user_id) values ($1, $2)', [dogs, YOU]);
   await signIn(YOU, ['campus', 'live_music', 'outdoors']);
   assert.deepEqual((await titles('2026-10-08 12:00')).sort(), ['Christmas with CSB SJU', 'Therapy Dogs'], 'Hearted, it stays');
@@ -3913,7 +3921,7 @@ test('a post with a photo sends its shape, so the card is the right size before 
 // (json_agg).
 // What every feed row sends: news' and posts' columns, the feed's own, and the card (null on news and posts).
 const FEED_KEYS = ['card', 'club_id', 'created_at', 'description', 'heart_count', 'hearted', 'id', 'image_url', 'in_club',
-  'kind', 'leaves_at', 'location', 'place_picture', 'poster', 'reason', 'reason_name', 'recurrence', 'saved', 'score',
+  'kind', 'leaves_at', 'location', 'place_picture', 'poster', 'reason', 'reason_name', 'recurrence', 'score',
   'source_name', 'source_url', 'title'];
 const asTheAppReads = async (sql, params = []) => JSON.parse((await db.query(
   `select coalesce(json_agg(t), '[]')::text as body from (${sql}) t`, params)).rows[0].body);
@@ -3968,7 +3976,7 @@ test('the Town feed sends a full Event card: photo, found link, about, host, gam
   assert.deepEqual(Object.keys(row).sort(), FEED_KEYS);
   assert.deepEqual([row.title, row.location, row.image_url, row.source_name, row.created_at, row.place_picture,
                     row.description, row.source_url, row.poster], [null, null, null, null, null, null, null, null, null]);
-  assert.deepEqual([row.kind, row.heart_count, row.hearted, row.saved], ['event', 1, false, false]);
+  assert.deepEqual([row.kind, row.heart_count, row.hearted], ['event', 1, false]);
 });
 
 test('the Town feed sends a bare Event card with empties, and none with news or a post', async () => {
@@ -4016,7 +4024,7 @@ test("Daily's Event of the day sends the Event card, with the found link and hos
   assert.deepEqual(rows.map((r) => r.card.title), ['Sundae Social']);
   // Beside the card, only the feed's own (codebase-health-2 03).
   assert.deepEqual(Object.keys(rows[0]).sort(), ['card', 'club_id', 'heart_count', 'hearted', 'id', 'in_club',
-                                                 'leaves_at', 'reason', 'reason_name', 'recurrence', 'saved', 'score']);
+                                                 'leaves_at', 'reason', 'reason_name', 'recurrence', 'score']);
   const { card } = rows[0];
   assert.deepEqual(Object.keys(card).sort(), CARD_KEYS);
   assert.equal(card.source_url, 'https://cow/events/sundae');

@@ -100,6 +100,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         struct Page: Codable, Hashable {
             let id: String
             let name: String
+            /// A town team's one sport, from its game (school-search 13): its page opens with no activities skeleton
+            /// before Search has read. nil on an item kept before it.
+            var oneSport: Bool? = nil
         }
 
         /// nil when it can't be worded.
@@ -111,13 +114,17 @@ struct HelloItem: Codable, Hashable, Identifiable {
             logo = said.logo
             tint = said.tint
             confetti = said.confetti
-            page = team.hasPage ? team.id.map { Page(id: $0, name: team.name) } : nil
+            page = team.hasPage ? team.id.map { Page(id: $0, name: team.name, oneSport: team.oneSport) } : nil
         }
 
-        /// Its page, as Following opens it: the page reads the rest.
+        /// Its page, as Following opens it, a town team's one sport kept: the page reads the rest.
         var teamPage: Game.Team? {
-            page.map { Game.Team(followed: FollowRow(targetType: .team, targetId: $0.id, name: $0.name, kind: nil,
-                                                     picture: logo?.absoluteString, pictureKind: nil)) }
+            page.map { page in
+                var team = Game.Team(followed: FollowRow(targetType: .team, targetId: page.id, name: page.name, kind: nil,
+                                                         picture: logo?.absoluteString, pictureKind: nil))
+                team.oneSport = page.oneSport ?? false
+                return team
+            }
         }
     }
 

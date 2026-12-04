@@ -722,6 +722,11 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(baseball?.teams.first?.item.team?.name, "St. Joseph Joes", "the page's title")
         XCTAssertEqual(baseball?.teams.map { $0.item.team?.oneSport }, [true, true, false, false],
                        "a town team's page opens with no activities skeleton")
+        let followed = Game.Team(followed: FollowRow(targetType: .team, targetId: "u-st-joseph-joes", name: "St. Joseph Joes",
+                                                     kind: nil, picture: nil, pictureKind: nil))
+        XCTAssertTrue(model.asSearchHasIt(followed).oneSport, "from a game card or the bell too, no skeleton (school-search 13)")
+        XCTAssertEqual(model.nextTeams, Town.searchSchools + ["st-joseph-joes", "sartell-muskies"],
+                       "a town team's sport shows its next game day too (school-search 13)")
         XCTAssertEqual(model.row(.school).map(\.name), ["Sartell High School", "Saint John's"], "no town team on the row")
         XCTAssertEqual(model.schoolDiscs.map { $0.team?.short }, ["Saint John's", "Sartell"], "nor on the Schools pill")
         let found = model.results(for: "joes", in: .all).first { $0.kind == .school }?.items ?? []
@@ -840,17 +845,17 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.schools.first { $0.activity != nil }?.line(at(11, 15)), "Kennedy · Tomorrow")
     }
 
-    /// Search asks for the next days of the Town's own schools, signed out too, and reads each one.
-    func testTheNextDaysReadAsksForTheTownsSchools() async throws {
+    /// Search asks for the next days of the teams it names, signed out too, and reads each one.
+    func testTheNextDaysReadAsksForTheTeamsItNames() async throws {
         var asked: [String: Any] = [:]
         let send = Supabase.Send { @MainActor request in
             asked = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (Data(#"[{"id": "k1", "date": "2026-11-12", "time": null}]"#.utf8), response)
         }
-        let read = try await CommunityAPI(auth: FakeTokenProvider(), send: send).activitiesNext()
+        let read = try await CommunityAPI(auth: FakeTokenProvider(), send: send).activitiesNext(teams: ["kennedy", "st-cloud-norsemen"])
         XCTAssertEqual(read, [ActivityNext(id: "k1", date: "2026-11-12", time: nil)])
-        XCTAssertEqual(asked["p_teams"] as? [String], Town.searchSchools)
+        XCTAssertEqual(asked["p_teams"] as? [String], ["kennedy", "st-cloud-norsemen"])
     }
 
     // MARK: Search at rest and its Events (five-tabs 04)
