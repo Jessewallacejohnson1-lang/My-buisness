@@ -163,17 +163,22 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 0)
     }
 
-    /// A place to try's photo grows into its business page, as a Search photo card's does (BP app backlog 20); a host's
-    /// round picture still flies the logo out of the disc, the page fading in.
+    /// A place to try opens from its photo, as a Search photo card does (BP app backlog 20): the page grows out of the
+    /// card's frame and corners, and a photo not on screen yet flies a tile-sized logo out of its middle, never a grey
+    /// box (the bitmap-in case, the photo growing, is the Eyes pass's). A host's round picture still flies the logo
+    /// out of the disc, the page fading in.
     func testAPlaceToTryOpensFromItsPhoto() async throws {
         let (opener, _, _, _, _) = await made()
         let frame = CGRect(x: 17, y: 300, width: 368, height: 206)
-        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/bruno.jpg",
+        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/not-loaded.jpg",
                               pictureKind: PlaceCard.photoKind), picture: frame))
         let card = try XCTUnwrap(opener.business.source)
-        XCTAssertEqual(card.photo, URL(string: "https://x/bruno.jpg"))
+        XCTAssertNil(card.photo, "no bitmap yet: no grey box grows")
         XCTAssertEqual(card.box, frame)
         XCTAssertEqual(card.radius, Radius.card)
+        XCTAssertEqual(card.logo.size, CGSize(width: SearchMetric.logoOnTile, height: SearchMetric.logoOnTile))
+        XCTAssertEqual(card.logo.midY, frame.midY)
+        XCTAssertTrue(card.fades)
         opener.business.close()
         opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/bruno.jpg", pictureKind: "photo"),
                           picture: CGRect(x: 10, y: 10, width: 60, height: 60)))

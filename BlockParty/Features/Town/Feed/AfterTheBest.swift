@@ -155,11 +155,10 @@ struct PlaceCard: View {
     /// Its business page, through the shell's opener, as a host's logo opens it.
     private func open() {
         guard let opener, let id = place.placeID else { return }
-        // The photo shown, unless it failed and the card shows the fallback: then the logo flies, fading in.
-        let photo = failed ? nil : cover?.url
+        // With a photo, the page opens from it: the photo grows once its bitmap is in, else the logo flies.
         let row = FollowRow(targetType: .place, targetId: id, name: place.name, kind: nil,
-                            picture: photo?.absoluteString ?? place.logo?.url.absoluteString,
-                            pictureKind: photo != nil ? Self.photoKind : cover == nil ? "logo" : "photo")
+                            picture: cover?.url?.absoluteString ?? place.logo?.url.absoluteString,
+                            pictureKind: cover != nil ? Self.photoKind : "logo")
         if opener.opens(row) { opener.open(row, frame.rect) }
     }
 }

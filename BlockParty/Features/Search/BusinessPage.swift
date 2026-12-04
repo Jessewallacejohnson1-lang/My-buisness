@@ -129,8 +129,14 @@ final class BusinessOpener {
         /// From a tile on Search: its photo grows when the tile shows it; a tile showing the logo instead
         /// (no photo saved, or it failed or hasn't landed) flies the logo out of its middle, as before.
         static func tile(_ item: SearchItem, box: CGRect, radius: CGFloat) -> Source {
-            if let cover = item.cover, FeedCardImageLoader.shared.largest(for: cover) != nil {
-                return Source(logo: box, box: box, radius: radius, shadow: item.markShadow, photo: cover)
+            photo(item.cover, of: item, box: box, radius: radius)
+        }
+
+        /// From a photo on screen (a Search tile, a place to try at the Town feed's end, BP app backlog 20): it
+        /// grows when its bitmap is in; one not landed or failed flies the logo out of its middle instead.
+        static func photo(_ url: URL?, of item: SearchItem, box: CGRect, radius: CGFloat) -> Source {
+            if let url, FeedCardImageLoader.shared.largest(for: url) != nil {
+                return Source(logo: box, box: box, radius: radius, shadow: item.markShadow, photo: url)
             }
             let side = SearchMetric.logoOnTile
             return Source(logo: CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side),
