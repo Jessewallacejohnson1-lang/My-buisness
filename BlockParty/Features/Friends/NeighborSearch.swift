@@ -94,7 +94,11 @@ final class NeighborSearch {
 
     /// Asks Supabase through the app's one client; under DEBUG `-town-samples` the sample neighbours answer
     /// instead, and under `-town-offline` every ask fails, as the client says.
-    convenience init(supabase: Supabase = .app) {
+    /// A view's stored property makes one, so `.app` is read here and not as a default argument, which Swift reads
+    /// off the main actor.
+    convenience init() { self.init(supabase: .app) }
+
+    convenience init(supabase: Supabase) {
         // No session is no account either: offline at first launch, or a failed one. Not live, nothing needs one.
         self.init(find: { words in try await supabase.ask({ try await CommunityAPI(supabase).searchNeighbors(words) },
                                                           sample: { Self.samples(matching: words) }) },
