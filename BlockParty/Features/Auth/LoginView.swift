@@ -294,7 +294,10 @@ struct AccountFields: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.googleLine)
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: phoned)
         .onSubmit { if focus == .email && way != .forgot && !phoned { focus = .password } else { submit() } }
-        .onAppear { focus = way == .code ? .code : way == .newPassword ? .password : .email }
+        .onAppear {
+            focus = way == .code ? .code : way == .newPassword ? .password : .email
+            Captcha.warm()  // the robot check's pass, made while they type
+        }
     }
 
     /// ClassPass's order (onboarding 39): Google's pill, "or" on a hairline, then the boxes.
