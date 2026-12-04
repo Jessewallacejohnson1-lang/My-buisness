@@ -689,7 +689,11 @@ struct MainTabsView: View {
                               // A story you hid or whose place you muted goes here too.
                               news: followingNews.items.filter { !townFeed.hides.isHidden(id: $0.id, host: $0.place) },
                               feed: feed, friendGames: friendGames, calendar: searchModel.calendarDays,
-                              openCalendar: { opener.open(.calendar($0)) })
+                              openCalendar: { opener.open(.calendar($0)) },
+                              refresh: {
+                                  await eventOfTheDay.refresh(force: true)
+                                  await followingNews.refresh()
+                              })
                         // Following's post and News cards (daily-tab 23): the •••'s Delete and
                         // the hold's Not interested and Mute.
                         .environment(townFeed)

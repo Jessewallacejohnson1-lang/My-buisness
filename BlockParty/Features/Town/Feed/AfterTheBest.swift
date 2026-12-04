@@ -33,9 +33,12 @@ struct CaughtUpLine: View {
 
 /// A place to try: its cover photo in the Town card's frame with its name and kind over it and its
 /// logo at the top right, or with no photo the short white card with its logo on the left. Nothing
-/// under it (Jesse at Check-in 1). A tap opens its business page as Search does, flying from the
-/// logo on the white card and fading in over the photo.
+/// under it (Jesse at Check-in 1). A tap opens its business page as Search does: the photo grows into
+/// the page's top photo, as a Search photo card's does (BP app backlog 20), or the logo flies from the white card.
 struct PlaceCard: View {
+    /// A host row's picture kind saying its picture is this card's photo, which the page grows out of.
+    static let photoKind = "place-card-photo"
+
     let place: SearchItem
 
     @Environment(\.hostOpener) private var opener
@@ -152,8 +155,11 @@ struct PlaceCard: View {
     /// Its business page, through the shell's opener, as a host's logo opens it.
     private func open() {
         guard let opener, let id = place.placeID else { return }
+        // The photo shown, unless it failed and the card shows the fallback: then the logo flies, fading in.
+        let photo = failed ? nil : cover?.url
         let row = FollowRow(targetType: .place, targetId: id, name: place.name, kind: nil,
-                            picture: place.logo?.url.absoluteString, pictureKind: cover == nil ? "logo" : "photo")
+                            picture: photo?.absoluteString ?? place.logo?.url.absoluteString,
+                            pictureKind: photo != nil ? Self.photoKind : cover == nil ? "logo" : "photo")
         if opener.opens(row) { opener.open(row, frame.rect) }
     }
 }

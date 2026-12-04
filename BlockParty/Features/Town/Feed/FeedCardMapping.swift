@@ -44,6 +44,7 @@ extension FeedCardItem {
             place: place,
             placeMore: event.placePicture?.more.map(FeedCardImageSource.init) ?? [],
             coverOnly: event.placePicture?.cover == true && image == place,
+            placeCover: event.placePicture?.cover == true,
             whole: event.placePicture?.whole == true && image == place,
             pieces: image == place ? event.placePicture?.pieces.map(FeedCardImageSource.init) ?? [] : [],
             flyer: image == place ? event.placePicture?.flyer?.url : nil,
