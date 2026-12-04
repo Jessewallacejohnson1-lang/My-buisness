@@ -377,11 +377,7 @@ private struct BusinessPageContent: View {
     /// photo is on its way and fades in the name and credit over it as it lands.
     var flight: LiveSpring? = nil
 
-    @State private var photoPage: Int? = 0
-    /// Photos whose bitmaps are on screen: until then a photo shimmers, and its credit waits.
-    @State private var shown: Set<URL> = []
-    /// Photos that could not be loaded leave the pager, so a failure never holds a skeleton.
-    @State private var failed: Set<URL> = []
+    @State private var cover = CoverPhotos()
     /// A tap on the cover opens its photos whole.
     @State private var showingPhotos = false
     /// The photo open whole: it starts on the cover's, and the cover stays where it was (a pager moved
@@ -391,7 +387,7 @@ private struct BusinessPageContent: View {
 
     private typealias Metric = EventPage.Metric
 
-    private var photos: [PlacePicture] { item.photos.filter { !failed.contains($0.url) } }
+    private var photos: [PlacePicture] { cover.photos(item.photos) }
 
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.openURL) private var openURL
@@ -420,8 +416,9 @@ private struct BusinessPageContent: View {
                 .navigationTransition(.zoom(sourceID: "cover", in: zoom))
         }
         .onChange(of: photos.isEmpty) { _, none in page.hasPhotos = !none }
-        .onChange(of: photoPage) { _, index in
-            if let index, photos.indices.contains(index) { page.photo = photos[index].url }
+        .onChange(of: cover.page) {
+            // With no page, the photo last on screen stays the close's.
+            if cover.page != nil, let photo = cover.current(photos) { page.photo = photo.url }
         }
     }
 
@@ -433,10 +430,8 @@ private struct BusinessPageContent: View {
             .overlay(alignment: .top) {
                 if !photos.isEmpty {
                     GeometryReader { proxy in
-                        PhotoPager(urls: photos.map(\.url), page: $photoPage, shown: $shown, value: photoValue) { url in
-                            failed.insert(url)
-                            photoPage = min(photoPage ?? 0, max(photos.count - 1, 0))
-                        }
+                        PhotoPager(urls: photos.map(\.url), page: $cover.page, shown: $cover.shown,
+                                   value: cover.spoken(photos)) { cover.fail($0, of: item.photos) }
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .modifier(Landed(flight: flight, from: 1))
                         // Alongside the pager's swipe and the page's scroll, never instead of them.
@@ -480,7 +475,7 @@ private struct BusinessPageContent: View {
 
     private func openPhotos() {
         Haptics.light()
-        viewerPage = photoPage
+        viewerPage = cover.page
         showingPhotos = true
     }
 
@@ -494,12 +489,9 @@ private struct BusinessPageContent: View {
     /// author and licence. Bottom right, beside the counter: the logo has the left. A tap on it
     /// reports the photo (BP app place-photos 06).
     @ViewBuilder private var credit: some View {
-        let index = photoPage ?? 0
-        if photos.indices.contains(index), PhotoPager.isShown(photos[index].url, in: shown),
-           let credit = photos[index].creditLine {
-            // With two or more photos the pager says it, with the photo's number.
-            PhotoCredit(names: [credit], report: PhotoReport(place: item.name, photo: photos[index].url),
-                        spoken: photos.count < 2)
+        if let credit = cover.credit(photos) {
+            PhotoCredit(names: [credit.line], report: PhotoReport(place: item.name, photo: credit.photo),
+                        spoken: credit.spoken)
                 // Its chip's own edge inset off, so the chip's foot and right side line up.
                 .padding(.trailing, -PhotoCredit.edgeInset)
                 .padding(.bottom, -PhotoCredit.edgeInset)
@@ -507,16 +499,9 @@ private struct BusinessPageContent: View {
     }
 
     @ViewBuilder private var counter: some View {
-        if let text = EventPage.counterText(page: photoPage ?? 0, count: photos.count) {
+        if let text = cover.counter(photos) {
             PhotoCounter(text: text)
         }
-    }
-
-    /// "Photo 2 of 2, by krewemn.com".
-    private var photoValue: String {
-        let index = photoPage ?? 0
-        let credit = photos.indices.contains(index) ? photos[index].creditLine : nil
-        return "Photo \(index + 1) of \(photos.count)" + (credit.map { ", by \($0)" } ?? "")
     }
 
     private var sheet: some View {

@@ -38,11 +38,7 @@ struct GroupPage: View {
     @Environment(RealLifeActions.self) private var actions
     /// `actions.memberFailureCount` at the last tap: a tap mid-shake stills it (as `RSVPArea`'s).
     @State private var tappedAt = 0
-    @State private var photoPage: Int? = 0
-    /// Photos whose bitmaps are on screen: until then a photo shimmers, and its credit waits.
-    @State private var shownPhotos: Set<URL> = []
-    /// Photos that could not be loaded leave the pager, so a failure never holds a skeleton.
-    @State private var failedPhotos: Set<URL> = []
+    @State private var cover = CoverPhotos()
     /// The Calendar (start-a-group 05): the Group's Events (`get_group_events`), its get-togethers 4 months ahead,
     /// whether you may add, its rule and the Events its Admin may take off (`get_group_calendar`).
     @State private var events: [FeedCardItem] = []
@@ -239,7 +235,7 @@ struct GroupPage: View {
 
     // MARK: Pictures
 
-    private var photos: [PlacePicture] { group.photos.filter { !failedPhotos.contains($0.url) } }
+    private var photos: [PlacePicture] { cover.photos(group.photos) }
 
     /// No photo: its logo on its Search backdrop, as an Event page draws a place it has no photo of.
     private var heroLogo: SearchLogo? {
@@ -259,8 +255,8 @@ struct GroupPage: View {
                             if let logo = heroLogo {
                                 FeedCardPlaceLogo(logo: logo, topShare: 0.29, sideShare: 0.43)
                             } else {
-                                PhotoPager(urls: photos.map(\.url), page: $photoPage, shown: $shownPhotos,
-                                           value: photoValue, onFailure: drop)
+                                PhotoPager(urls: photos.map(\.url), page: $cover.page, shown: $cover.shown,
+                                           value: cover.spoken(photos)) { cover.fail($0, of: group.photos) }
                             }
                         }
                         .frame(width: proxy.size.width, height: proxy.size.height + Event.heroUnderlap)
@@ -275,33 +271,20 @@ struct GroupPage: View {
     /// The photo on screen's credit, once it is drawn: the group's own site. A tap on it reports
     /// the photo (BP app place-photos 06).
     @ViewBuilder private var credit: some View {
-        let index = photoPage ?? 0
-        if photos.indices.contains(index), PhotoPager.isShown(photos[index].url, in: shownPhotos),
-           let credit = photos[index].creditLine {
-            PhotoCredit(names: [credit], report: PhotoReport(place: group.name, photo: photos[index].url),
-                        spoken: photos.count < 2)
+        if let credit = cover.credit(photos) {
+            PhotoCredit(names: [credit.line], report: PhotoReport(place: group.name, photo: credit.photo),
+                        spoken: credit.spoken)
                 .padding(.leading, Event.inset - PhotoCredit.edgeInset)
                 .padding(.bottom, Event.counterBottom - PhotoCredit.edgeInset)
         }
     }
 
     @ViewBuilder private var counter: some View {
-        if let text = EventPage.counterText(page: photoPage ?? 0, count: photos.count) {
+        if let text = cover.counter(photos) {
             PhotoCounter(text: text)
                 .padding(.trailing, Event.inset)
                 .padding(.bottom, Event.counterBottom)
         }
-    }
-
-    private var photoValue: String {
-        let index = photoPage ?? 0
-        let credit = photos.indices.contains(index) ? photos[index].creditLine : nil
-        return "Photo \(index + 1) of \(photos.count)" + (credit.map { ", by \($0)" } ?? "")
-    }
-
-    private func drop(_ url: URL) {
-        failedPhotos.insert(url)
-        photoPage = min(photoPage ?? 0, max(photos.count - 1, 0))
     }
 
     // MARK: Buttons
