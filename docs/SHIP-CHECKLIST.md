@@ -99,7 +99,7 @@ command or without a pass condition is a reminder, not a check, and reminders ro
 - **Command:** read the `.notYetAudited` entries in
   `BlockPartyTests/DynamicTypeAuditCoverageTests.swift`. For each one, either add the
   surface to `DynamicTypeAuditTests.surfaces` (with a launch flag from
-  `docs/debug-flags.md`) and run the audit above, or write down why it ships unaudited.
+  `BlockParty/Support/LaunchFlags.swift`) and run the audit above, or write down why it ships unaudited.
 - **Pass looks like:** no `.notYetAudited` entry is left for a screen that ships, except
   ones with an explicit written decision.
 - **Re-run if:** new screens land after this pass. The coverage test will force them onto

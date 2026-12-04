@@ -2,7 +2,7 @@
 
 | You need | Read |
 |---|---|
-| The ~80 DEBUG launch arguments | `docs/debug-flags.md` |
+| The DEBUG launch arguments | each flag's `///` line in `BlockParty/Support/LaunchFlags.swift`; what holds for all in `docs/debug-flags.md` |
 | What was deleted in the strip-down, and how to get it back | `docs/archive/GUTTING-LEDGER.md` |
 | Outstanding console work, and why a past exception was made | `DECISIONS.md` |
 | Brand assets and logo artwork, in depth | `DESIGN.md` |

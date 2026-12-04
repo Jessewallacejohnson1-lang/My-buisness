@@ -895,9 +895,10 @@ About 30% of pushes to main changed only the database, sources or docs, yet each
 now lists what changed; when every file is on its safe list, the iPhone tests job shows as
 skipped and the run is green in about 3 minutes. Anything else, a push to another branch, a run
 started by hand, or any doubt about what changed runs them. A skipped run means "no app file
-changed", not "the app is fine". The deliberate exception: `docs/debug-flags.md` runs them, as
-`LaunchFlagsTests` reads it. When the app or a test starts reading another file outside the app
-folders, `scripts/test_ci_scope.py` fails until that file joins `TESTS_READ`.
+changed", not "the app is fine". `docs/debug-flags.md` ran them, as `LaunchFlagsTests` read it, until
+each flag's line moved into `LaunchFlags.swift` (codebase-health-3 17, 2026-12-04). When the app or a test
+starts reading a file outside the app folders, `scripts/test_ci_scope.py` fails until that file joins
+`TESTS_READ`.
 
 ## Decided 2026-11-06 — an open shares one read (BP app town-feed 48)
 

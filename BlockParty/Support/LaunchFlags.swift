@@ -1,137 +1,636 @@
 import Foundation
 
-/// The DEBUG launch arguments (`docs/debug-flags.md`), read in this one place. A Release build
-/// reads none: every flag is off and every value nil, whatever the launch passed.
+/// The DEBUG launch arguments, read in this one place. A Release build reads none: every flag is off and every
+/// value nil, whatever the launch passed. What holds for every flag, and the dead ones, is in `docs/debug-flags.md`.
 nonisolated enum LaunchFlags {
-    /// Every flag the app reads. `LaunchFlagsTests` holds this list and the doc to each other.
+    /// Every flag the app reads, its line above it (Xcode's Quick Help shows it). `LaunchFlagsTests` fails on a flag
+    /// with no line.
     nonisolated enum Flag: String, CaseIterable {
+        /// `-appearance system|light|dark` makes the same kept write a tap on the appearance choice would make, through
+        /// the real setter. The app has no appearance switch, so this flag is the only way to set it. Relaunch without
+        /// the flag to prove the choice stuck.
         case appearance = "-appearance"
+        /// `-appearance-demo` walks the appearance through Dark, Light and System on a timer (1.8 s, 3.4 s and 5 s
+        /// after launch), through the real setter, so the whole app's live repaint with no relaunch can be recorded.
+        /// Each step is a kept write, so the run leaves the choice on System.
         case appearanceDemo = "-appearance-demo"
+        /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
+        /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
+        /// send that bundled photo, since AXe can't reach Apple's picker.
         case chatDraft = "-chat-draft"
+        /// `-town-feed-preview` mounts `TownFeedScroll` full-screen over `TownFixtures`, with no top bar, no auth and
+        /// no network, so both card shapes and the order can be screenshotted. The order is the fixtures' own:
+        /// postings, then the events still on (the finished sample event is absent). Pick what comes first with
+        /// `-town-feed-state`. Fixture content is invented; only the town is real. To photograph the feed where it
+        /// ships, use `-open-tab town`.
         case townFeedPreview = "-town-feed-preview"
+        /// `-town-feed-state mixed|postings|events|empty` (with `-town-feed-preview`) picks what the preview shows:
+        /// `mixed` (the default) all fixtures, postings then events; `postings` only postings, a 4:5 posting card on
+        /// top; `events` only events, the short overlay card on top; `empty` nothing, the onboarding state. It is not a
+        /// convenience: nothing here can scroll, so without it only what comes first can be screenshotted.
         case townFeedState = "-town-feed-state"
+        /// `-daily-hour <h>` holds the Town clock at that hour of today (a decimal such as 19.5 works), so morning and
+        /// evening can be shot at any time. The Block Party tab's low sun and Event of the day run on it, and so does
+        /// the Town feed's Event of the day poster. With `-daily-samples` the samples follow it: Event of the day 8 to
+        /// 12, 16 to 17 and 19 to 21, and at 21 or later the section is gone; Suggestions, seven from 7:30 to 20:30;
+        /// Following, events at 9 to 13, 15 to 16 and 17:30 to 18:30, three schools' games with their logos from 19,
+        /// 19:30 and 20, two hours each, then the Town feed's two sample posts and two of its sample News as cards.
         case dailyHour = "-daily-hour"
+        /// `-daily-samples` puts the Block Party tab's samples in place of its live reads, for design work: three
+        /// sample Events of the day (each day of the week gets them), seven Suggestions, Friends are going (three of
+        /// those Suggestions with invented friends), Following (rows, posts and News cards, no News read) and the
+        /// friends' faces under the week. Without it the tab shows only what is real, as the App Store build does:
+        /// today's real Event of the day (`get_event_of_the_day`, from the morning job's standouts), or the placeholder
+        /// when there is nothing today (daily-tab 14). `-daily-hour`, `-whole-flyer` and `-town-photo` work on these
+        /// samples.
         case dailySamples = "-daily-samples"
+        /// `-feed-bar-back` holds the Town bar out over a `-feed-scrolled` feed, so the floating bar's edge can be shot
+        /// still.
         case feedBarBack = "-feed-bar-back"
+        /// `-feed-card-autoplay` (with `-feed-card-gallery`) plays the gallery's first card on its own.
         case feedCardAutoplay = "-feed-card-autoplay"
+        /// `-feed-card-gallery` shows the static feed-card states full-screen, past the sign-in gate, so the card can
+        /// be checked headlessly for regression work; `-feed-card-autoplay` plays its first card.
         case feedCardGallery = "-feed-card-gallery"
+        /// `-feed-render-log` prints every body re-evaluation of the feed layers (`Self._printChanges`), so a console
+        /// capture shows whether per-frame updates stay inside a card.
         case feedRenderLog = "-feed-render-log"
+        /// `-feed-scroll-run` scrolls the Town feed down 700 pt every second, 30 times, from 5 s after launch, as a
+        /// brisk thumb does, then back up two of those steps (BP app tab-lag 03), printing `ReadAhead: scroll down` and
+        /// `ReadAhead: scroll back` as each part starts and `ReadAhead: run done` at the end. With `-open-tab daily`,
+        /// `search` or `friends` it scrolls that tab's page instead (`scrollRun()`), only the tab on screen. Pair with
+        /// `-read-ahead-log` (and `-forget-photos` for a cold start) to count a scroll's blank photos.
         case feedScrollRun = "-feed-scroll-run"
+        /// `-feed-scroll-sweep` animates one linear 4-second scroll of the Town feed to 200 pt, 0.6 s after it appears.
+        /// With `-scroll-log`, which prints every offset and progress sample, run the pair after any change to the top
+        /// bar's geometry: a healthy sweep is about 241 samples with 0 direction reversals, climbing 0 to 200. A
+        /// bar-height and inset feedback loop shows as nearly every sample reversing (1420 in 1422) with the feed
+        /// frozen at 1 pt.
         case feedScrollSweep = "-feed-scroll-sweep"
+        /// `-feed-scrolled` starts the Town feed 420 pt down (add `-town-samples`: the real feed may be too short to
+        /// scroll that far). It is the only way to photograph the top glass fade, since that soft scroll-edge effect
+        /// shows only with content under the bar. `-feed-scrolled-y` picks another spot; `-feed-bar-back` and
+        /// `-header-collapsed` pair with it.
         case feedScrolled = "-feed-scrolled"
+        /// `-feed-scrolled-y <pt>` picks where the feed's jump lands (and jumps on its own, without `-feed-scrolled`),
+        /// so a state inside the 44 pt fade band can be held still. It jumps again once the live list is in, so
+        /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it
+        /// (town-feed 23).
         case feedScrolledY = "-feed-scrolled-y"
+        /// `-forget-photos` empties the kept photos and logos (the feed's photo cache and the logo cache) at launch, so
+        /// a `-read-ahead-log` count of `READY` and `BLANK` lines starts cold on a phone that can't be wiped (tab-lag
+        /// 03).
         case forgetPhotos = "-forget-photos"
+        /// `-frame-gap-log` counts dropped display frames with CADisplayLink (a gap over 1.5 times the refresh
+        /// interval), the simulator's stand-in for Instruments' Animation Hitches, which refuses the simulator; it sees
+        /// main-thread stalls, not GPU commit hitches, so the true hitch check stays on a device. Every line starts
+        /// `FrameGapLog:`. It prints `DROP gap=… budget=…` per drop and a total (`N frames, M drops, worst X ms`) every
+        /// 300 frames. It also times each tap: one `TAP <name> worst=… stall=…` line per finger lift, the longest
+        /// freeze in the 0.6 s after it and all the time lost to freezes there (BP app tab-lag 02); each screen a tap
+        /// opens prints `OPEN <name> +N ms`, from the tap to the first frame that shows it, a `MOVE` line when that
+        /// screen starts to move, and a finger's TAP line takes that screen's name (`touch-event`). Each tab switch
+        /// prints `switch <from> -> <to>`, ending ` (first build)` when the page is made at the tap, and each tab made
+        /// early prints `BUILT <tab>`; the launch's end prints the time since the process started and the app's memory
+        /// in MB, and `-tab-cycle`'s first step prints the memory (tab-lag 05). `-pill-cycle` and `-open-cycle` time
+        /// their taps with it.
         case frameGapLog = "-frame-gap-log"
+        /// `-friends-fail` (with `-town-samples`) makes every friend write fail (Add friend, Cancel, Confirm, Delete,
+        /// and also Unfriend, Block and Unblock) and every hidden suggestion, so the hold, flip back and shake can be
+        /// recorded (friends 03).
         case friendsFail = "-friends-fail"
+        /// `-friends-limit` (with `-town-samples`) makes Add friend hit the daily limit, so Apple's alert shows
+        /// (friends 03).
         case friendsLimit = "-friends-limit"
+        /// `-friends-words <text>` opens the Friends tab's search with those words typed, as Search's `-search-words`
+        /// does; it does not switch tabs, so add `-open-friends` (or `-open-tab friends`) to land there. It finds
+        /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every
+        /// search fails under `-town-offline`.
         case friendsWords = "-friends-words"
-        /// `-start-group <name>`: the Friends tab opens New group with that name and a bundled photo (BP app start-a-group 02).
+        /// `-start-group <name>` opens the Friends tab's New group sheet with that name typed and a bundled photo
+        /// picked, since nothing types on the simulator (BP app start-a-group 02); add `-open-friends` to start on that
+        /// tab. Add `-group-invite` to land past Create on Invite friends, or `-group-admin` to open the sample Group's
+        /// page inside the sheet.
         case startGroup = "-start-group"
+        /// `-group-admin admin|member|private|waiting|edit|hand|close|event|meets` opens a sample Group's page (Joetown
+        /// Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that sheet once New group is up):
+        /// `admin` yours to run (the ••• beside Share); `member` a member's (none); `private` a private Group's;
+        /// `waiting` one still on its checks, which ask before you leave; `edit` Edit group open over it; `hand` Edit
+        /// group on the Admin row's hand-over question; `close` on Close group's question. The sample neighbours are
+        /// its members, two of them (Junie and Dale) picked under Members I pick. Its Calendar (start-a-group 05) has
+        /// invented Tuesday get-togethers at 6:30 PM for four months and two Events (Holiday quilt swap and Mending
+        /// clinic); `event` opens its + (New event with the Group as host) and `meets` opens Edit when you meet, on its
+        /// Tuesdays at 6:30 PM. As `admin`, a long press on an Event in the picked day's list offers Remove event,
+        /// which takes it off the page only.
         case groupAdmin = "-group-admin"
+        /// `-group-invite list|code` (with `-start-group`) lands past Create on Invite friends (Share link, Copy link,
+        /// Code) for an invented Group with the `-start-group` name, nothing written; `code` opens its Code sheet too
+        /// (start-a-group 07).
         case groupInvite = "-group-invite"
+        /// `-header-collapsed` pins the Town bar to its scrolled-away state: the wordmark, the map disc and the bell
+        /// gone, the band left to the feed and its soft edge gradient, and the tab bar resting small as on a scroll
+        /// down. Nothing here can scroll, so without it that state can't be screenshotted; pair with `-feed-scrolled`
+        /// for content under the band. It wins over `-feed-bar-back`.
         case headerCollapsed = "-header-collapsed"
+        /// `-hello-drop` shows the hello pill on every launch, 8 s after launch so a recording that starts after launch
+        /// (eyes.py settles 6 s) sees it drop. Any other launch flag keeps the day's hello away (except
+        /// `-new-event-photo`), so other runs' frames stay as they were. `-hello-welcome` shows the first open's
+        /// welcome instead.
         case helloDrop = "-hello-drop"
+        /// `-hello-drop-hold` keeps the hello pill's message on screen 10 s instead of 4 s, so a recorded tap lands on
+        /// it. Add a flag that drops the pill (such as `-hello-drop`), since this flag alone keeps it away.
         case helloDropHold = "-hello-drop-hold"
+        /// `-hello-final win|loss` drops Saint John's final against Gustavus, won or lost, 8 s after launch; the day's
+        /// hello stays away.
         case helloFinal = "-hello-final"
+        /// `-hello-follows game|place` (with `-town-samples`; `-town-games` for a game) puts the first sample game (its
+        /// first team followed) or the park concert (`e1`, its host followed) two hours from now today, with no friends
+        /// Going: the morning pill's lines 4 and 5 (hello-drop 09). Add `-hello-drop` to see the pill, since any launch
+        /// flag keeps it away.
         case helloFollows = "-hello-follows"
+        /// `-hello-joined` lets a forced hello pill (`-hello-drop` or `-hello-welcome`) check contacts who joined;
+        /// without it a forced pill skips that check, since each one spends one of the Contacts page's 5 checks a day.
         case helloJoined = "-hello-joined"
+        /// `-hello-later` is a later open, the day's hello already said: 8 s after launch a sample final and a sample
+        /// contact who joined (Sam Rivera) are found at once; the final drops, and the contact waits behind the bell
+        /// for the hour between pills (hello-drop 05). The pill's memory starts empty on each such launch, so only the
+        /// run's own pills count against the 3 a day.
         case helloLater = "-hello-later"
+        /// `-hello-moment <name>` drops that moment's hello pill 8 s after launch, said before or not, and the day's
+        /// hello stays away. Names: `firstEvent`, `tenthEvent`, `hundredthEvent`, `firstFriend`, `firstShare`,
+        /// `firstPlace`, `firstPerson`, `firstGroup`, `firstTeam`.
         case helloMoment = "-hello-moment"
+        /// `-hello-seen-days <n>` acts as if the last open was that many days ago, so the hello pill's greeting reads
+        /// that gap (3 or more days says "Welcome back") and the Town cards added in the last n days count as not yet
+        /// seen, so recent news and finals show. It does not make the pill drop by itself: pair it with `-hello-drop`
+        /// (or another forced pill), since any launch flag keeps the day's hello away.
         case helloSeenDays = "-hello-seen-days"
+        /// `-hello-welcome` drops the very first open's welcome pill ("Welcome to Block Party"), whatever this phone
+        /// has seen (its last open is ignored, though `-hello-seen-days` still sets one over it), on every launch, like
+        /// `-hello-drop`, so it shows even though other launch flags keep the hello away.
         case helloWelcome = "-hello-welcome"
+        /// `-launch-at <ms>` holds the launch (BP app references/robinhood-opening) at that moment, in milliseconds: in
+        /// the hold, in the close into the tab bar's Bp!, or in the fade (`LaunchMotion.frame(at:)`), so a still of any
+        /// frame can be taken. It plays the launch under `-ui-tests` too. Past the launch's end the yellow is gone and
+        /// taps reach the app, though a held launch never ends. Like every launch, it does not play when the app
+        /// reopens where you left it (`-left-off`).
         case launchAt = "-launch-at"
+        /// `-launch-play` plays the launch under `-ui-tests` too, where it is otherwise skipped so no test waits it
+        /// out, and exposes it to XCUITest as the element `launch` (`LaunchBallTests`). It still does not play when the
+        /// app reopens where you left it (`-left-off`).
         case launchPlay = "-launch-play"
+        /// `-map-bearing <deg>` starts the map's camera turned that many degrees, for screenshots; the compass shows
+        /// once it is turned. The map opens only with `-open-map` (or a tap on its button).
         case mapBearing = "-map-bearing"
+        /// `-map-center <lat>,<lon>` starts the map's camera on that spot instead of the town's center, for
+        /// screenshots; an Event asked for still opens over its own spot. The map opens only with `-open-map` (or a tap
+        /// on its button).
         case mapCenter = "-map-center"
+        /// `-map-now HH:MM` pins the map's clock to that time today at launch and lets it tick on, so a live bubble and
+        /// a countdown can be recorded at any hour; `-map-now HH:MM+1` is that time tomorrow, with tomorrow's real
+        /// Events as the map's today, for a recording once today's are over. A value it can't read leaves the real
+        /// clock. The map opens only with `-open-map` (or a tap on its button).
         case mapNow = "-map-now"
+        /// `-map-open-bubble <n>` opens the card of the nth of today's bubbles on the map (0 the soonest) once they
+        /// have loaded, for screenshots of the card; a number past the last bubble opens nothing. Pair with
+        /// `-open-map`.
         case mapOpenBubble = "-map-open-bubble"
+        /// `-left-off` keeps on reopening where you left off for a proof: back within 10 minutes of iOS shutting the
+        /// app down (not swiping it away), the launch doesn't play and the app opens as you left it, on the same tab,
+        /// Event page and feed position (`LeftOff`, BP app backlog 21). Any other launch flag turns that off, so a
+        /// screenshot run starts plain, and a `-ui-tests` run never reopens where it left off, even with this flag.
         case leftOff = "-left-off"
+        /// `-map-pitch <deg>` starts the map's camera tilted that many degrees, for screenshots. The map opens only
+        /// with `-open-map` (or a tap on its button).
         case mapPitch = "-map-pitch"
+        /// `-map-zoom <z>` starts the map's camera at that zoom level, closer or further than its usual opening zoom,
+        /// for screenshots; an Event asked for still flies in from its own zoom. The map opens only with `-open-map`
+        /// (or a tap on its button).
         case mapZoom = "-map-zoom"
+        /// `-new-event-photo <file>[,<file>...]` gives New post a bundled photo (`rocktoberfest.jpg`) as if picked, or
+        /// several comma-separated (`welcome-millstream.jpg,rocktoberfest.jpg`) as if picked in that order (town-feed
+        /// 46), since AXe's taps can't reach Apple's photo picker, which runs in its own process. Given one file, it
+        /// also makes a chat's photo button send that bundled photo at once (BP app five-tabs 05); given several, the
+        /// chat keeps Apple's picker. It lets the hello pill drop, as a launch with no flag does, so the pill a new
+        /// Event's Share drops can be recorded.
         case newEventPhoto = "-new-event-photo"
+        /// `-new-event-places "A|B|C"` opens New post (with `-new-post`) with Event turned on, named "Stitch and Sip
+        /// crawl", and those places picked, the first as Place and the rest after it, as a neighbour's Event at several
+        /// places is made (town-feed 54).
         case newEventPlaces = "-new-event-places"
+        /// `-new-post` opens New post at launch (BP app references/post-screen, town-feed 29), signed in or not; a post
+        /// only goes up with an account. Pair with `-new-event-photo`, `-new-post-words` and `-new-event-places` to
+        /// fill it, since nothing here can pick photos or type.
         case newPost = "-new-post"
+        /// `-new-post-state posting|notposted|waiting` shows a sample post's card ("Burger night at Sal's. Who's in?"
+        /// with the Rocktoberfest photo) on top of Town in that state: `posting` faded with a spinner and "Posting…",
+        /// `waiting` faded with "Waiting for review", `notposted` at full strength with "This post didn't go up", and a
+        /// tap on it reopens New post with the reason "Keep it kind."; any other word shows posting.
         case newPostState = "-new-post-state"
+        /// `-new-post-words <words>` (with `-new-post`) types New post's words, since AXe can't type on BP Build, and
+        /// puts the cursor at their end, so words ending in `@b` show the `@` row (town-feed 60; your friends are the
+        /// sample ones under `-town-samples`). Opening a post to edit, it replaces that post's words too.
         case newPostWords = "-new-post-words"
+        /// `-notice-samples` fills the bell's screen and the hello pill's memory with the sample changes (a moved
+        /// Kennedy volleyball game, Apollo's Fall Concert and more) and Marlene's sample post naming you 5 minutes ago,
+        /// which opens on its own page (town-feed 60), kept apart from the phone's real ones. Pair it with
+        /// `-open-notifications` and `-open-tab town` to screenshot the bell's screen, whose only real way in is a tap.
         case noticeSamples = "-notice-samples"
+        /// `-onboarding` shows onboarding as a first launch would, even on an install that opened the tabs before, and
+        /// under `-ui-tests` too. It lets the run past the account gate with no account (outside samples and tests it
+        /// makes a quiet test-marked anonymous one, so the Town feed and Follow 3's places read). Its saved step and
+        /// finished flag live in `UserDefaults` (`onboarding.step`, `onboarding.finished`), so `-onboarding.step 0
+        /// -onboarding.finished NO` starts it on the Welcome on a test runner that keeps the app's data.
         case onboarding = "-onboarding"
+        /// `-onboarding-first-here` (with `-town-samples`, whose Contacts check otherwise finds the sample neighbours
+        /// you could add as the phone's first contacts, with no account and no read) has the check find nobody, as a
+        /// town's first neighbours would, so only the Invite list shows under "You're one of the first here"
+        /// (onboarding 37).
         case onboardingFirstHere = "-onboarding-first-here"
+        /// `-onboarding-no-island` makes onboarding's Done welcome drop from the top, 8 pt under the status bar, as on
+        /// a phone without a Dynamic Island, instead of growing from the island.
         case onboardingNoIsland = "-onboarding-no-island"
+        /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"
+        /// `-google-refused taken|offline` answers Continue with Google (on the Welcome and on Log in) with that no a
+        /// second after the tap, with its shake and line, no page and nothing sent (onboarding 39): `offline` gives the
+        /// offline line, any other word the taken line.
         case googleRefused = "-google-refused"
+        /// `-open-business <place id>` (with `-open-tab search`) opens that business's page once Search has read it,
+        /// out of a small tile mid-screen as from a photo card, so a place-photos check needs no scrolling; the id may
+        /// come with or without its `p:`, and a place with no page of its own opens nothing. Its logo, read from the
+        /// network, can take about 20 s to land on its disc.
         case openBusiness = "-open-business"
+        /// `-open-cycle` (from Town) opens each screen a tap opens in turn every 3 s and goes back 1.5 s later, each
+        /// timed as `-frame-gap-log` times a tap (its `TAP` and `OPEN` lines take the screen's name): a blank page and
+        /// a second pushed from it, an Event page (a different Town card each round), the bell, the map, a Profile
+        /// (your first friend or suggestion; skipped, after `FrameGapLog: open cycle has no person for a Profile`, when
+        /// there is none), a Place's page (the first business with a page; skipped when there is none), Messages, the
+        /// Town page and Settings on You, then round again. It waits up to 30 s for Town's cards and prints
+        /// `FrameGapLog: open cycle found no Town cards` if none come. Its opens write nothing: no Event open counted,
+        /// no chat opened, the bell's dot and the hello pill left as they were.
         case openCycle = "-open-cycle"
+        /// `-open-event <id>` pushes that Event's page once the Town feed has it (`e1` to `e7` under `-town-samples`,
+        /// or a live Event's id), so a photo check needn't scroll for it; it looks for about 30 s, then gives up. Under
+        /// `-town-samples` the samples are `e1` the park concert, `e2` the Farmers Market, `e3` the trail cleanup, `e4`
+        /// the organ recital, `e5` the council meeting, `e6` the choral concert, `e7` the pancake breakfast
+        /// (`-town-spots` adds their days and places).
         case openEvent = "-open-event"
+        /// `-event-more-places "A|B"` gives any Event page opened (for example with `-open-event`) those places after
+        /// its first, as a neighbour's Event at several places shows them, without reading them from the server
+        /// (town-feed 54).
         case eventMorePlaces = "-event-more-places"
+        /// `-open-friends` opens the Friends tab, the middle tab. For a real account it finds neighbours on the live
+        /// database; `-town-samples` gives it sample neighbours on town photos instead (two asking you, three friends,
+        /// one you asked, and a BP-yellow dot on the Friends tab), and `-town-offline` makes every search and friends
+        /// read fail. `-friends-words` opens it with words typed, and with `-town-samples`, `-friends-fail` makes every
+        /// Add friend, Cancel, Confirm and Delete fail and `-friends-limit` makes Add friend hit the daily limit.
         case openFriends = "-open-friends"
+        /// `-open-map` raises the map on launch, a full-screen cover with its own close X (BP app
+        /// references/map-reset); its real ways in are taps (the Town bar's map button, the round map on a Profile), so
+        /// this is the only headless way into it. The `-map-*` flags set its camera, clock and open card.
         case openMap = "-open-map"
+        /// `-open-notifications` raises the screen behind the bell, whose only real way in is a tap; `-notice-samples`
+        /// fills it with sample changes. Pair with `-open-tab town`.
         case openNotifications = "-open-notifications"
+        /// `-open-page town|city` pushes the Town's own page or its City's, as the Town bar's wordmark menu does
+        /// (follows 04). Under `-town-samples` both read samples: the first Event of each (Shop Small Crawl on the
+        /// Town's, City Council Meeting on the City's, also the City Council board's meeting) carries a hearted card
+        /// with 12 hearts, so its Event page shows the heart red from the row's card alone (inside-cards 27).
         case openPage = "-open-page"
+        /// `-open-profile` opens the You tab, your Profile (BP app five-tabs 03), as `-open-tab you` does. Add
+        /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
+        /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` (and `-town-offline`) no
+        /// `get_profile` is read: its Calendar and Agenda show the sample plans, your counts show 24 friends and 9
+        /// following, the share circle, Edit profile and the round map beside the picture (no "+ Add bio": the sample
+        /// run has no account), and a sample neighbour's page shows a bio ("Dad of two. Coach at the rink in winter."),
+        /// 12 friends, its sample mutual count, 6 following and the first two groups the run loaded, and a sample
+        /// friend (Marlene Ostendorf) the choir concert and the market under Going (`ProfileExtras.sample`,
+        /// `.sampleNeighbor`). A Profile has no cover.
         case openProfile = "-open-profile"
+        /// `-open-tab town|blockparty|friends|search|you` opens the app on that tab (`daily` also opens the Block Party
+        /// tab; any other value, or no flag, opens Town; `-open-profile` wins and opens You). `town` is the Town feed
+        /// inside `TownView`'s scroll under `TownBar`: it reads `get_town_feed` (the Town's approved Events, found ones
+        /// included, in the database's order) in DEBUG as in release, so with none to show it shows the empty state.
+        /// `blockparty` shows the Block Party tab as the App Store build does, real data only: today's real Event of
+        /// the day (`get_event_of_the_day`, from the morning job's standouts, daily-tab 14), or the placeholder when
+        /// there's nothing today; Suggestions (the day's Town feed Events that match your interests) and Friends are
+        /// going, from the Town feed's cards; and Following, from what you follow (followed cards and posts, and your
+        /// followed places' News); `-daily-samples` swaps in the samples. `search` opens Search, whose places load
+        /// signed out too, with the public key: with nothing typed under All it shows the day's row, the Schools'
+        /// crests (school-search 01, read signed out too), New in St. Joseph and Around town (five-tabs 04), from the
+        /// Town feed's real Events (read there when Search opens first) and the places; groups are the Town's real ones
+        /// (`get_groups`, read signed out too), found by typing under All, and a group's result opens its Group page,
+        /// whose Join group follows the samples and offline flags (under `-town-samples` it writes nowhere); typed
+        /// words find real neighbours, or the sample ones under `-town-samples`, and the schools and their activities,
+        /// an activity with its star (under `-town-samples` a star follows nowhere); recents start from the mockup's
+        /// five until something is searched. `you` is your Profile (five-tabs 03). `-open-tab map` is dead: the map is
+        /// no longer a tab.
         case openTab = "-open-tab"
+        /// `-open-team <uuid>` pushes the page of the local school with that id (school-activities 02).
         case openTeam = "-open-team"
-        /// `-phone-sign-in`: phone sign-in as it looks once texts work (BP app onboarding 17).
+        /// `-phone-sign-in` shows phone sign-in as it is once texts work (BP app onboarding 17): the Welcome's Continue
+        /// with phone, Log in's phone number and Settings' Phone number, in place of Continue with email, Log in with
+        /// an email and no number in Settings. Its codes come from the live server, so only a number Supabase is told
+        /// to expect gets past Phone.
         case phoneSignIn = "-phone-sign-in"
+        /// `-pill-cycle` (with `-open-tab search`) taps Search's pills in turn every 2.5 s, from the second pill and
+        /// wrapping, so the phone can be measured with no hand on it (BP app tab-lag 02). Each is timed as
+        /// `-frame-gap-log` times a finger's tap, with the screen held at 120 Hz: a `FrameGapLog: TAP pill-<pill>
+        /// worst=<ms>ms stall=<ms>ms` line (`<pill>` is the pill's name as `-search-chip` takes it), the longest freeze
+        /// in the 0.6 s after the tap and all the time lost to freezes there. The first tap starts the frame log
+        /// itself, so the TAP lines (and its DROP lines) print without `-frame-gap-log`.
         case pillCycle = "-pill-cycle"
+        /// `-profile-bottom` (with `-open-tab you` or `-open-profile`) opens You's Settings, as `-profile-settings`
+        /// does, and scrolls it to the Log out row 0.7 s after it shows, so the bottom of Settings can be
+        /// screenshotted. Log out and Delete account show only for a real signed-in account (a proof login), not for
+        /// the quiet anonymous one a screenshot run makes or for a samples run, so without one there is nothing to
+        /// scroll to.
         case profileBottom = "-profile-bottom"
+        /// `-profile-edit` (with `-open-tab you` or `-open-profile`) opens the Edit profile sheet over your Profile at
+        /// launch. `-profile-adjust` and `-profile-edit-interests` need it.
         case profileEdit = "-profile-edit"
-        /// `-profile-adjust photo`: Edit profile's Adjust on a bundled photo (BP app backlog 32).
+        /// `-profile-adjust photo` (with `-profile-edit`) opens Adjust over Edit profile on a bundled photo
+        /// (`millstream-arts-festival.jpg`) as if just picked, since AXe can't reach Apple's picker (BP app backlog
+        /// 32).
         case profileAdjust = "-profile-adjust"
+        /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
+        /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
+        /// `-profile-moderation` (with `-open-tab you` or `-open-profile`) opens the admin Review queue over your
+        /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
+        /// `-review-queue-preview` shows the queue with no account.
         case profileModeration = "-profile-moderation"
+        /// `-profile-settings` (with `-open-tab you` or `-open-profile`) opens You's Settings, on the stack from the
+        /// first frame as a page put back is. `-profile-bottom` also scrolls it to Log out.
         case profileSettings = "-profile-settings"
+        /// `-read-ahead-log` prints one line each time a photo or logo comes on screen, with its address: `ReadAhead:
+        /// READY <kind> <url>` when it is drawn in its first frame, `ReadAhead: BLANK <kind> <url>` when it still has
+        /// to load, so a scroll's blanks can be counted (BP app tab-lag 03). `<kind>` is `photo` for every picture the
+        /// app's card photo view draws (Town's cards, the Block Party tab, Search, Profiles and chats, faces included)
+        /// or `logo` for game cards' school logos and the place logos on Search, Groups and the other screens that show
+        /// them. Pair it with `-feed-scroll-run`, whose `ReadAhead: scroll down`, `scroll back` and `run done` lines
+        /// mark the run's parts, and add `-forget-photos` to start the count cold on a phone that can't be wiped.
         case readAheadLog = "-read-ahead-log"
+        /// `-review-queue-fail` (with `-review-queue-preview`) makes every decision fail, about 400 ms after the tap,
+        /// as a server 500, so the row coming back (it flips back first, then shakes) can be recorded.
         case reviewQueueFail = "-review-queue-fail"
+        /// `-review-queue-preview` shows the admin Review queue full-screen, past the sign-in gate, with no account and
+        /// no reads (its only real entry is an admin's profile, which a clean simulator can't reach), over fixed items:
+        /// a neighbour's Event the check didn't answer, an everyday post, a post with three bundled photos, found
+        /// Events copied from the City's, three reported Events (a made-up scam, the first real report and a post
+        /// edited after its report) and a reported message; the other items' pictures come from the live places bucket.
+        /// A decision takes about 400 ms and writes nowhere; an item's Event page opens with the preview's own actions.
+        /// Add `-review-queue-fail` to make every decision fail.
         case reviewQueuePreview = "-review-queue-preview"
+        /// `-scroll-log` prints `SCROLLLOG offset=<pt> hidden=<true|false>` for every offset the Town feed's scroll
+        /// reports, with whether the bar is away. Pair it with `-feed-scroll-sweep` and run the pair after any change
+        /// to the top bar's geometry: a healthy sweep is about 241 samples with 0 direction reversals, climbing 0 to
+        /// 200; a bar-height and inset feedback loop shows as a reversal on nearly every sample, the feed frozen at 1
+        /// pt.
         case scrollLog = "-scroll-log"
+        /// `-search-chip all|calendar|businesses|sports|schools|events` (with `-open-tab search`) opens Search on that
+        /// pill: `businesses` is the logo wall, `sports` the sports' discs on the dark page and `schools` the schools'
+        /// discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live public Events from
+        /// `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
         case searchChip = "-search-chip"
+        /// `-search-focus` (with `-open-tab search`) opens Search on the recents, as after a tap on the field
+        /// (`-search-words` opens that way too).
         case searchFocus = "-search-focus"
+        /// `-search-words <text>` (with `-open-tab search`) opens Search with those words typed, on their results,
+        /// since nothing types on BP Build.
         case searchWords = "-search-words"
+        /// `-send-feed-actions` lets a simulator send its Town feed views, opens and taps (and which News went by) to
+        /// the live tables after all (BP app feed-learns 02); without it a simulator sends none, so it stays out of the
+        /// weekly numbers. Use it only with a throwaway proof account signed in.
         case sendFeedActions = "-send-feed-actions"
+        /// `-share-demo [<words>]` opens the share sheet (BP app share-sheet 01) on the Town feed's first Event with a
+        /// photo, once the feed is in (it waits about 10 s at most), else on a plain Farmers Market. With words after
+        /// it, it takes the first Event with a photo whose title holds them, for each picture shape (BP app framed-card
+        /// 05).
         case shareDemo = "-share-demo"
+        /// `-show-skeletons` shows the loading skeletons full-screen, past the sign-in gate: Comments, the Review queue
+        /// and Edit profile, the ones a screen shows while it reads. Loading is a skeleton, never a spinner, and this
+        /// flag is the way to see them.
         case showSkeletons = "-show-skeletons"
+        /// `-skip-onboarding` skips onboarding, which a first launch shows (BP app onboarding 24), and lets the run
+        /// past the Welcome with no account; `-ui-tests` without `-onboarding` skips it too. eyes.py adds it to every
+        /// launch whose flags don't hold `-onboarding`. On a live run (no `-town-samples`, `-town-offline` or test run)
+        /// with no kept account, it makes a quiet anonymous account with the test mark, which reads the Town feed.
         case skipOnboarding = "-skip-onboarding"
+        /// `-tab-cycle` steps forward through the tab bar, from the second tab, 1.4 s after the app's tabs appear (or
+        /// after `-tab-cycle-wait`) and every 1.4 s after, wrapping, so the tab motion can be recorded with no tap
+        /// automation. With `-frame-gap-log`, each switch prints `FrameGapLog: switch <from> -> <to>`, ending ` (first
+        /// build)` when the page is made at the tap, each tab made early prints `FrameGapLog: BUILT <tab>`, the
+        /// launch's end prints `FrameGapLog: launch over +<ms>ms, <MB> MB` (the time since the process started and the
+        /// app's memory) and the cycle's first step `FrameGapLog: cycle starts, <MB> MB`.
         case tabCycle = "-tab-cycle"
+        /// `-tab-cycle-wait <s>` holds `-tab-cycle`'s first step that many seconds (1.4 without it), so the cycle
+        /// starts once the tabs are built early (BP app tab-lag 05).
         case tabCycleWait = "-tab-cycle-wait"
+        /// `-tabs-at-tap` makes each tab's page at its first tap, as before tab-lag 05, rather than one at a time after
+        /// the launch: the before of the same build. With `-frame-gap-log` each first visit's switch line ends ` (first
+        /// build)`.
         case tabsAtTap = "-tabs-at-tap"
+        /// `-tilt <x>,<y>` holds the phone's lean there (-1 to 1 each), since the simulator has no motion sensor:
+        /// Search's logo shine sits where that tilt puts it (`PhoneTilt`). A value that isn't two numbers is ignored.
         case tilt = "-tilt"
+        /// `-town-basketball` (with `-town-games`) puts CSB vs Loras's basketball in SJU vs Gustavus's place, the court
+        /// lines behind it (game-card 09). With `-town-live` it plays from late in the 2nd quarter, a step every 4
+        /// seconds: the quarter bar filling, Bonus under Saint Ben's at Loras's 5th foul, cleared at the 3rd, Bonus
+        /// under Loras, then overtime's OT part, to a 52-48 final; its scoring plays show the newest 5.
         case townBasketball = "-town-basketball"
+        /// `-town-basketball-final` (with `-town-games`) puts Saint Ben's 54-61 final against Simpson (2026-11-14) in
+        /// SJU vs Gustavus's place, with its 61 real scoring plays: its page lists the newest 5 over "Show all 61",
+        /// which opens every play and turns to "Show less" (game-card 34), and both teams' real player stats under them
+        /// (game-card 35). Leave `-town-live` off: it has no replay for this game and only starts the card today with
+        /// its score emptied.
         case townBasketballFinal = "-town-basketball-final"
+        /// `-town-cancelled` (with `-town-samples`) calls off the first sample card (the red Canceled pill and a
+        /// black-and-white photo on it and on its Event page), the photo-less City Council card (the red pill in its
+        /// Event page's bar) and Rocktoberfest, three days on, in the You samples, so the You tab leaves it out and the
+        /// app opens on the called-off alert until its OK is tapped; an eyes run reinstalls, which forgets the OK
+        /// (watch-every-place 12).
         case townCancelled = "-town-cancelled"
+        /// `-town-collab` (with `-town-samples`) makes the first sample card The House Food and Tap's, made with Milk &
+        /// Honey Ciders (town-feed 58): both places' real ids and saved logos, read from the network, so the card's two
+        /// stacked marks, the menu a tap on them opens and the Event page's two host rows show.
         case townCollab = "-town-collab"
+        /// `-town-games` (with `-town-samples`) puts four game cards first (game-card 02): SJU vs Gustavus to come, and
+        /// the finals SJU 33-23 Concordia, Sartell 6-0 Sauk Rapids-Rice and Sartell's 2-2 tie with Anoka, the schools'
+        /// saved logos read from the network. The sport flags (`-town-volleyball`, `-town-soccer`,
+        /// `-town-basketball-final`, `-town-basketball`, `-town-hockey`, `-town-shootout`, `-town-level`) put another
+        /// game in SJU vs Gustavus's place; given more than one, the first in that order wins. `-town-live` plays the
+        /// first game, SJU vs Gustavus or the volleyball, soccer, basketball, hockey or shootout one; it has no replay
+        /// for `-town-basketball-final` or `-town-level`.
         case townGames = "-town-games"
+        /// `-town-hockey` (with `-town-games`) puts SJU vs St. Olaf's hockey in SJU vs Gustavus's place, the rink's
+        /// lines behind it (game-card 09). With `-town-live` it plays, a step every 4 seconds, through a power play
+        /// each, a major whose bar goes at 2:00 and overtime to a 3-2 final, the shots under the logos and the bar
+        /// under them.
         case townHockey = "-town-hockey"
+        /// `-town-group` (with `-town-samples`) makes the first sample card (`e1`) the St. Joe Rod and Gun Club's, with
+        /// the real group's id, so the small Join beside its name and the club's Group page in Search are one entry
+        /// (rsvp-and-groups 07); with `-town-refuse` that Join is refused too.
         case townGroup = "-town-group"
+        /// `-town-level` (with `-town-games`) puts Pierz vs Cathedral in SJU vs Gustavus's place: a long level on the
+        /// card ("Girls Basketball · 7th Grade") and a team with no logo yet (game-card 16).
         case townLevel = "-town-level"
+        /// `-town-live` (with `-town-samples -town-games`) puts SJU vs Gustavus on today, started an hour ago (never
+        /// before midnight) with no score, and replays its score, scoring plays and down and distance every 4 seconds,
+        /// through the same path a realtime update takes, to its final (game-card 05, 07, 08); the plays' names are
+        /// made up. You lists the same game, Going (its card says Going too), so its Event page opens from You as well
+        /// (codebase-health-2 08). With `-town-volleyball`, `-town-soccer`, `-town-basketball`, `-town-hockey` or
+        /// `-town-shootout` it replays that game instead.
         case townLive = "-town-live"
+        /// `-town-menu-open` (with `-town-samples`) opens the first sample card's Report sheet a second after launch,
+        /// what Report in a held card's menu opens (inside-cards 24), for a screenshot on the phone, which nothing here
+        /// can tap or hold.
         case townMenuOpen = "-town-menu-open"
+        /// `-town-press <id>` (with `-town-samples`) holds that Town card, an Event (`e1` to `e7`) or a News (`n1` to
+        /// `n6` under `-town-news`), pressed a second after launch: its picture grown in its frame and the rest of the
+        /// screen dimmed (the Picture press, framed-card 01, 06), for stills, since a simulator's held touch goes to
+        /// the hold menu.
         case townPress = "-town-press"
+        /// `-town-news` (with `-town-samples`) adds six of the social watch's News posts (ids `n1` to `n6`) as the feed
+        /// places them (town-feed 35): JoeTown's new merch after the second card, on the photo card with its post's own
+        /// photo read from the network (town-feed 53), and the rest after the last Event: The Wandering Cow's (as one
+        /// that shares your interests), the City of St. Joseph's, White Peony Boutique's, Neighbors Route 75's and
+        /// Stearns County's, the places' logos read from the network (JoeTown and Stearns County have none, so they
+        /// show their first letter). You've hearted The Wandering Cow's (inside-cards 22): its heart is red, and You's
+        /// Liked lists it after the sample Events under `-town-samples` with or without this flag.
         case townNews = "-town-news"
+        /// `-town-news-flyer` (with `-town-samples`) puts WELL & Company's Black Friday News ("Black Friday Glow
+        /// Offers") first, as the photo step saved it (town-feed 77): its post's own graphic on the card, so the card
+        /// shows no headline, and its three pictures, read from the network, for the News page to swipe. It goes in
+        /// place of `-town-news`'s posts.
         case townNewsFlyer = "-town-news-flyer"
+        /// `-town-now` (with `-town-samples`) starts the first sample card (`e1`, Music in Millstream Park, a photo
+        /// card) and the photo-less City Council meeting (`e5`, a white card) an hour ago, so both say Now behind the
+        /// green dot under their titles (inside-cards 26). Between midnight and 1 AM they start at 12:00 AM, so they
+        /// stay on today.
         case townNow = "-town-now"
+        /// `-town-soon` (with `-town-samples`) starts the first sample card (`e1`) and the photo-less City Council card
+        /// (`e5`) 20 minutes after launch, so both count down under their titles, "In 20 min" (happening-now 01), and
+        /// starts You's coffee sample (Coffee with the bike club) 20 minutes after launch too, so the Agenda, the Event
+        /// calendar and Search count down (happening-now 07). When both are passed, `-town-now` wins on the two cards;
+        /// the coffee still counts down.
         case townSoon = "-town-soon"
+        /// `-town-part` (with `-town-samples`) gives the first sample card (`e1`) and the photo-less City Council card
+        /// (`e5`) an artist talk that began 10 minutes before launch, so both read "Now · Artist talk" behind the green
+        /// dot (happening-now 04). Any Event page opened under it, sample or live, lists five sample parts in its
+        /// Schedule: an opening that ended 2 hours ago (faded), the talk "Now", a reception "In 20 min", a film night
+        /// tomorrow and the Student Showcase the day after, with the ended one behind "See all", since four are still
+        /// to come (happening-now 06). They fall on three days, so the Schedule is the day row (event-schedule 02),
+        /// opening on today. `-town-part-day` wins on the Event page when both are passed.
         case townPart = "-town-part"
+        /// `-town-part-day` gives any Event page opened, sample or live, five parts all today instead (it wins over
+        /// `-town-part`), so the Schedule is the list: one ended (faded, the Luminary walk), one "Now" (Santa arrives),
+        /// one "In 20 min" (Carolers) and two later (Letters to Santa, Live music) (event-schedule 02). A part not
+        /// wholly on today is left out: late in the evening the later ones that would run past midnight, and just after
+        /// midnight the earlier ones that began the day before. Use it with `-town-samples` to open a sample Event
+        /// page.
         case townPartDay = "-town-part-day"
+        /// `-town-photo <url>` (with `-town-samples` or `-daily-samples`) dresses the first sample card (`e1`) and the
+        /// Block Party tab's samples, the Event of the day poster's too, in that photo as the Event's own (not shown
+        /// whole), for a pale or busy photo no sample has, such as checking the time under the title on a pale gallery
+        /// photo (inside-cards 26). `-whole-flyer` wins over it on the first card and on the Block Party tab's samples.
         case townPhoto = "-town-photo"
-        /// `-town-game-photo <url>` (with `-town-games`): every sample game shows that photo as its team's action photo,
-        /// credited "Saint John's Athletics" (BP app game-card 41).
+        /// `-town-game-photo <url>` (with `-town-games`) gives every sample game that photo as its team's action photo,
+        /// credited "Saint John's Athletics": the card fills with it and the game's page opens with it (game-card 41).
         case townGamePhoto = "-town-game-photo"
+        /// `-town-posts` (with `-town-samples`) adds two invented neighbours' posts after the first card (town-feed
+        /// 29): Marlene's with four 4:3 photos, downtown first, that swipe (town-feed 46), its words naming @Sam Rivera
+        /// and @Bad Habit Brewing (the real place's id, so it opens its page once Search has read it) and tagging
+        /// #JoeTownNights (town-feed 60), and Sam's words alone at Millstream Park, tagging Ana, Friends only, long
+        /// enough to fold with See more, with #sledding in its first line, so a tag's tap can be seen not to unfold it.
         case townPosts = "-town-posts"
+        /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
+        /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
+        /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
+        /// tapped and keeps trying, with no shake (town-feed 24); Friends' searches and friends reads fail, and so does
+        /// You's Liked. Like `-town-samples`, it makes no account, reads no `get_profile`, offers Join and the heart
+        /// with no account, and Your code shows the sample owner. It beats `-town-samples` on every screen when both
+        /// are passed. Add `-town-offline-for` or `-town-server-fault` to change how it fails.
         case townOffline = "-town-offline"
+        /// `-town-offline-for <s>` (with `-town-offline`) is a first launch offline with no kept list: the Town feed's
+        /// "Try again" shows, and every screen's reads succeed with the samples once that many seconds have passed, so
+        /// the feed coming in on its own can be recorded (town-feed 47).
         case townOfflineFor = "-town-offline-for"
+        /// `-town-refuse` (with `-town-samples`) has the server say no to every Join, RSVP, Join group, Follow, heart
+        /// and other write the client answers, so the hold, the turn back and the shake can be recorded
+        /// (rsvp-and-groups 01, 06); with `-town-group` the first card's Join is refused too.
         case townRefuse = "-town-refuse"
+        /// `-town-server-fault` (with `-town-offline`) makes every call, reads and writes, fail as the server's 500
+        /// instead of no connection, so the Town bar's pill says "Couldn't refresh feed." (town-feed 68).
         case townServerFault = "-town-server-fault"
+        /// `-town-samples` makes every screen show its samples: nothing goes out as an account and every write is
+        /// answered on the phone (codebase-health-3 07), while reads open to everyone still go out with the public key
+        /// alone, so Search's places and the Town's Groups stay real; `-town-offline` beats it when both are passed.
+        /// The Town feed reads `TownFixtures.townEntries`: the sample Events `e1` to `e7` (for `-open-event`), no
+        /// postings, views and opens going nowhere; the Farmers Market sample (`e2`) carries a photo saved of its
+        /// place, so the credit chip and Report photo show on fixed data. Join and the heart succeed and write nowhere,
+        /// and both are offered with no account. In Search, typed words find the sample neighbours, a star follows
+        /// nowhere, a Group's Join writes nowhere and the calendar filter shows You's invented Events. Onboarding's
+        /// Contacts check finds the sample neighbours you could add as the phone's first contacts, with no read
+        /// (onboarding 37). You's Calendar and Agenda show the sample plans, and Liked lists them hearted with The
+        /// Wandering Cow's sample News. No `get_profile` is read: your Profile shows 24 friends, 9 following and 3
+        /// followers, the share circle, Edit profile and the round map beside the picture, with no "+ Add bio" (only a
+        /// real account has a bio), and Your code shows the sample owner (Jordan Ahn); a sample neighbour's page shows
+        /// a bio ("Dad of two. Coach at the rink in winter."), 12 friends, its sample mutual count, 6 following, 4
+        /// followers, the first two groups the run loaded under Groups, and for a sample friend (Marlene Ostendorf) the
+        /// choir concert and the market under Going (`ProfileExtras.sample`, `.sampleNeighbor`). The Friends tab shows
+        /// sample neighbours on town photos (two asking you, three friends, one you asked) and a BP-yellow dot on the
+        /// tab, and New post's @ row lists the sample friends. Pair it with `-feed-scrolled`, since the real feed may
+        /// be too short to scroll that far.
         case townSamples = "-town-samples"
+        /// `-town-shootout` (with `-town-games`) puts Saint Ben's 1-1 Macalester, won 5-4 on penalty kicks, in SJU vs
+        /// Gustavus's place: the line under Final on its page and in Final's place on its card, Macalester faded
+        /// (game-card 15); with `-town-live` it plays the end of overtime to that final, the line and the fade coming
+        /// in with it. It also turns `-hello-final`'s Saint John's final into 1-1, won 5-4 on penalties.
         case townShootout = "-town-shootout"
+        /// `-town-signed-out` (with `-town-samples`) shows the screens as someone with no account sees them, whatever
+        /// account the simulator kept: no heart on any card and no Join (inside-cards 22). No real person gets past the
+        /// Welcome without an account.
         case townSignedOut = "-town-signed-out"
+        /// `-town-spots` (with `-town-samples`) gives each sample its own day, place line and card spot, and answers
+        /// the map's `CommunityAPI.eventSpots` from `TownFixtures.spots` with no read (inside-cards 19): the park
+        /// concert (`e1`) today at Millstream Park, the market (`e2`) in two days, the organ recital (`e4`) moved to
+        /// next week, the trail cleanup (`e3`) at Sauk Centre's trailhead 50 km out, the choral concert (`e6`) over,
+        /// the council meeting (`e5`) Online at no one place (no Map button) and the pancake breakfast (`e7`) with no
+        /// spot yet (its Map opens Apple Maps). So the Event page's small map, the full map it opens and the map from
+        /// the Town bar show them.
         case townSpots = "-town-spots"
+        /// `-town-no-about` (with `-town-samples`) leaves every sample without its About, so an Event page is short:
+        /// with `-town-spots -open-event e1`, its small map opens on a page that couldn't scroll before it grew
+        /// (inside-cards 19).
         case townNoAbout = "-town-no-about"
+        /// `-town-soccer` (with `-town-games`) puts SJU vs Augsburg's soccer in SJU vs Gustavus's place, the minute
+        /// ring on its center circle (game-card 09); with `-town-live` it plays from the 38th minute through a goal,
+        /// halftime (HT in the ring) and two second-half goals to a 2-1 final, a step every 4 seconds, its scorers
+        /// under the teams kept past the final.
         case townSoccer = "-town-soccer"
+        /// `-town-volleyball` (with `-town-games`) puts CSB vs Carleton's volleyball in SJU vs Gustavus's place, its
+        /// sets in chips under the logos (game-card 09); with `-town-live` it plays from late in the third set through
+        /// a fifth to a 3-2 final, a step every 4 seconds, its sets kept past the final.
         case townVolleyball = "-town-volleyball"
+        /// `-ui-tests` marks a UI test run: the app lets it in with no account and makes none, and sends no tap kept
+        /// from before and no Town feed views (`AuthStore.isTestRun`); it skips onboarding unless `-onboarding` is
+        /// passed, and skips the launch so no test waits it out unless `-launch-play` is passed; and the Town bar runs
+        /// without its blur, whose paused animation would hold every XCUITest step to its 60 s idle timeout.
         case uiTests = "-ui-tests"
-        /// `-welcome-photo dogs|millstream`: the Welcome shows that photo, not one at random (BP app onboarding 54).
+        /// `-welcome-photo dogs|millstream` shows that Welcome photo, where each new person otherwise gets one at
+        /// random, for a screenshot; the Welcome keeps it for the whole launch (onboarding 54).
         case welcomePhoto = "-welcome-photo"
+        /// `-you-free-today` (with `-town-samples`) moves today's two You samples (Coffee with the bike club and the
+        /// book club) two days on, so today is empty and the You tab's Agenda shows the next plan under its line, "In 2
+        /// days" (you-tab 11).
         case youFreeToday = "-you-free-today"
+        /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
+        /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without
+        /// one. With `-daily-samples`, every Block Party tab sample and the Event page it opens wear it (event-photos
+        /// 16); with `-town-samples`, the first Town card (`e1`) wears it whole (town-feed 57); it wins over
+        /// `-town-photo` in both places. The bell's sample Bad Habit Brewing added-Event row (`-notice-samples`) then
+        /// opens that first sample with the flyer as its thumbnail (event-photos 18).
         case wholeFlyer = "-whole-flyer"
     }
 

@@ -589,7 +589,7 @@ struct SearchPage: View {
         fieldFocused = false
     }
 
-    // MARK: DEBUG launch flags (docs/debug-flags.md)
+    // MARK: DEBUG launch flags (LaunchFlags.swift)
 
     #if DEBUG
     /// `-search-words <text>`: opens with those words typed.
