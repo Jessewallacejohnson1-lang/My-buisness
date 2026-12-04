@@ -84,4 +84,5 @@ when Jesse changes it.
   `scripts/apply_migration.py` doesn't care; `supabase db push` refuses until
   `supabase migration repair` marks those 34 reverted and `20260929000000` applied.
 - `is_admin()` hardcodes one email, so admin can't change without a migration.
-- The `bizops_ro` password is set by hand and never committed.
+- `bizops_ro` can't log in since 2026-12-03 (`20261204044610_bizops_no_login.sql`); its password was set by hand
+  and never committed.

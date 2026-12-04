@@ -91,12 +91,17 @@ final class AccountForm {
     func canSubmit(_ way: OnboardingAccount) -> Bool {
         switch way {
         case .logIn where hasPhone: true
-        case .create, .logIn: Self.looksLikeEmail(email) && password.count >= 6
+        // An account made before the server asked for 8 (BP app data-audit 06) still logs in with its 6 or 7.
+        case .logIn: Self.looksLikeEmail(email) && password.count >= 6
+        case .create: Self.looksLikeEmail(email) && password.count >= Self.newPasswordLength
         case .forgot: Self.looksLikeEmail(email)
         case .code: code.count == 6
-        case .newPassword: password.count >= 6
+        case .newPassword: password.count >= Self.newPasswordLength
         }
     }
+
+    /// The server's `password_min_length` (BP app data-audit 06): a new password shorter than this never goes up.
+    nonisolated static let newPasswordLength = 8
 
     var mail: String { email.trimmingCharacters(in: .whitespaces) }
 
@@ -263,7 +268,7 @@ struct AccountFields: View {
                 }
             }
             if way == .create || way == .newPassword {
-                Text("6 or more characters")
+                Text("\(AccountForm.newPasswordLength) or more characters")
                     .font(.apple(13))
                     .foregroundStyle(Hue.hingeSub)
                     .padding(.top, 12)
@@ -289,7 +294,10 @@ struct AccountFields: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.googleLine)
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: phoned)
         .onSubmit { if focus == .email && way != .forgot && !phoned { focus = .password } else { submit() } }
-        .onAppear { focus = way == .code ? .code : way == .newPassword ? .password : .email }
+        .onAppear {
+            focus = way == .code ? .code : way == .newPassword ? .password : .email
+            Captcha.warm()  // the robot check's pass, made while they type
+        }
     }
 
     /// ClassPass's order (onboarding 39): Google's pill, "or" on a hairline, then the boxes.
