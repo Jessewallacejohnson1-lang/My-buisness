@@ -48,11 +48,17 @@ enum SupabaseHTTP {
         req.setValue(SupabaseConfig.publishableKey, forHTTPHeaderField: "apikey")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let bearer { req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        var body = body
+        // The hidden robot check's pass (BP app feed-learns 22). A test's fake server needs none.
+        if send == nil, Captcha.guards(path), let pass = await Captcha.pass() {
+            body?["gotrue_meta_security"] = ["captcha_token": pass]
+        }
         if let body { req.httpBody = try JSONSerialization.data(withJSONObject: body) }
 
         let (data, resp) = try await (send ?? .live).run(req)
         let code = resp.statusCode
         if !(200..<300).contains(code) {
+            if send == nil, Captcha.guards(path) { Captcha.warm() }  // the next try's pass
             let errorCode = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error_code"] as? String
             throw SupabaseError(message: parseAuthError(data) ?? "The account request didn't go through. Check your connection and try again. (Code \(code))", status: code, code: errorCode)
         }

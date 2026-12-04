@@ -15,7 +15,7 @@ Jesse's standing corrections load with this one:
 ## Claude-only notes
 
 - **Tooling is not guaranteed.** `[prose]` Every tool below is optional. Use it only if it
-  is actually present in this session — XcodeBuildMCP, graphify, code-review-graph alike;
+  is actually present in this session — XcodeBuildMCP and code-review-graph alike;
   otherwise take the fallback named in the leaf file.
 - **Prefer XcodeBuildMCP** (`build_run_sim`, `build_sim`, `screenshot`) over raw shell for
   Apple tooling, except inside bp-build, which builds through its own `xc.sh` (it takes the
@@ -23,11 +23,6 @@ Jesse's standing corrections load with this one:
   `docs/rules/build.md`. Run `session_show_defaults` **before** a build: every worktree
   builds the same bundle id, so installing any of them overwrites the same simulator app
   and the last build wins.
-- **Use `graphify` first for codebase questions** when `graphify-out/graph.json` exists.
-  `[prose]` `graphify query "<q>"`, `graphify path "<A>" "<B>"`, `graphify explain
-  "<concept>"` return a scoped subgraph far smaller than `GRAPH_REPORT.md` or raw grep;
-  `graphify-out/wiki/index.md` is for broad navigation and `GRAPH_REPORT.md` only for a
-  whole-architecture review. Run `graphify update .` after modifying code.
 
 **This file is generated.** `[ci]` Edit `rules/claude/*.md`, then
 `python3 scripts/bp_rules.py build`. Project rules go in `rules/router/` or a leaf, never

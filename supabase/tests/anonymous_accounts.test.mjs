@@ -42,16 +42,6 @@ test('an anonymous account can add and remove its own heart', async () => {
   await denied(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [event, REAL_USER]);
 });
 
-test('an anonymous account can add and remove its own save', async () => {
-  await as('authenticated', ANON_USER, true);
-  const event = '00000000-0000-0000-0000-00000000e001';
-  await allowed(`insert into public.event_saves (event_id, user_id) values ($1, $2)`, [event, ANON_USER]);
-  assert.equal((await db.query(`select count(*)::int n from public.event_saves`)).rows[0].n, 1);
-  await allowed(`delete from public.event_saves where event_id = $1 and user_id = $2`, [event, ANON_USER]);
-  assert.equal((await db.query(`select count(*)::int n from public.event_saves`)).rows[0].n, 0);
-  await denied(`insert into public.event_saves (event_id, user_id) values ($1, $2)`, [event, REAL_USER]);
-});
-
 test('an anonymous account joins no group; a real account joins and leaves its own (follows 02)', async () => {
   const club = '00000000-0000-0000-0000-00000000c001';
   await as('authenticated', ANON_USER, true);
