@@ -93,7 +93,6 @@ extension UpcomingEvent: Decodable {
         // The businesses it was made with (town-feed 58); a card from before it said so names none.
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
-        hostKnown = c.contains(.host)
         host = try? c.decodeIfPresent(FollowRow.self, forKey: .host)
         // A part that doesn't read is no part, never a lost Event (happening-now 04).
         part = try? c.decodeIfPresent(EventPart.self, forKey: .part)
@@ -1052,12 +1051,6 @@ struct CommunityAPI {
     /// Everyone and everything you follow, A to Z: Profile's Following list.
     func myFollows() async throws -> [FollowRow] {
         try Supabase.decode(await db.rpc("my_follows"))
-    }
-
-    /// Who hosts an Event, for its page's host line: nil for a Group's Event or one at no known Place.
-    /// Its host, then each business it was made with (town-feed 58).
-    func eventHosts(_ eventID: String) async throws -> [FollowRow] {
-        try Supabase.decode(await db.rpc("event_host", ["p_event": eventID], anon: true))
     }
 
     /// Who's Going to an Event, as far as you may see (`get_event_going`, inside-cards 36): friends first, four at most until

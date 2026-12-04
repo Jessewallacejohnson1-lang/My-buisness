@@ -22,9 +22,8 @@ struct FeedCardItem: Identifiable, Hashable {
     /// The businesses it was made with besides its host (`UpcomingEvent.collabs`, town-feed 58): their logos stack with
     /// the host's on the photo, Instagram's collab avatars.
     var collabs: [EventCollab] = []
-    /// Whose page the host's mark opens, and whether the card said (`UpcomingEvent.host`, codebase-health-3 10).
+    /// Whose page the host's mark opens (`UpcomingEvent.host`, codebase-health-3 10).
     var host: FollowRow? = nil
-    var hostKnown = false
 
     /// The host's mark on its card, its picture and name (BP app codebase-health-3 21): the host a tap opens, as its Event
     /// page shows it (`FollowRow.face`); one with no picture, or a card that carries none (an older server, a Group's

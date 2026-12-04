@@ -42,6 +42,13 @@ const event = (title, source, days, o = {}) => db.query(
   [title, source, o.importance ?? 1, soon(days), o.time ?? '18:00', o.location ?? null, o.cancelled ?? null])
   .then((r) => r.rows[0].id);
 
+// The host an Event's card carries (BP app codebase-health-3 10; its only reader since 22 dropped `event_host`), only
+// `keys` of it; undefined for none.
+const hostOf = async (e, keys) => {
+  const host = (await as(CAL, 'select card from private.event_cards($1)', [[e]]))[0]?.card?.host;
+  return host ? Object.fromEntries(keys.map((k) => [k, host[k]])) : undefined;
+};
+
 test('the City, Joetown and a board each round-trip as a follow, twice each way', async () => {
   await reset();
   for (const [type, target] of [['page', CITY], ['page', JOETOWN], ['board', COUNCIL]]) {
@@ -138,7 +145,7 @@ test('the Following list names pages and boards, and a meeting names its board, 
 
   const council = await event('City Council Meeting', 'City of St. Joseph', 3);
   const appeal = await event('Board of Appeal and Equalization', 'City of St. Joseph', 4);
-  const host = async (e) => (await as(CAL, 'select target_type, target_id, name, kind from public.event_host($1)', [e]))[0];
+  const host = (e) => hostOf(e, ['target_type', 'target_id', 'name', 'kind']);
   assert.deepEqual(await host(council), { target_type: 'board', target_id: COUNCIL, name: 'City Council',
                                           kind: 'City of St. Joseph' });
   assert.deepEqual(await host(appeal), { target_type: 'page', target_id: CITY, name: 'City of St. Joseph',
@@ -156,8 +163,8 @@ test("a campus calendar is a page: a follow round-trips, it lists its own Events
   assert.deepEqual([read.name, read.kind, read.picture_kind, read.picture_credit, read.events.map((e) => e.title), read.boards],
                    ['CSB SJU Libraries', 'College', 'photo', 'csbsju.edu', ['Fix-It Clinic'], []]);
   assert.deepEqual((await as(CAL, 'select public.town_page_by_id($1) as p', [LIBRARIES]))[0].p, read, 'by its id, the same');
-  assert.deepEqual(await as(CAL, 'select target_type, target_id, name from public.event_host($1)', [clinic]),
-                   [{ target_type: 'page', target_id: LIBRARIES, name: 'CSB SJU Libraries' }]);
+  assert.deepEqual(await hostOf(clinic, ['target_type', 'target_id', 'name']),
+                   { target_type: 'page', target_id: LIBRARIES, name: 'CSB SJU Libraries' });
   assert.equal((await db.query(`select count(*)::int n from public.town_pages where kind = 'College'`)).rows[0].n, 5);
 });
 
@@ -176,7 +183,7 @@ test("an Event page names the host its card names, not the venue it is held at",
   const at = async (source) => {
     const id = await event('Night out', source, 2);
     await db.query(`update public.club_events set place_entry_id = 'test-venue' where id = $1`, [id]);
-    return (await as(CAL, 'select target_type, name from public.event_host($1)', [id]))[0];
+    return hostOf(id, ['target_type', 'name']);
   };
   assert.deepEqual(await at('CSB SJU Libraries'), { target_type: 'page', name: 'CSB SJU Libraries' }, 'its page');
   assert.deepEqual(await at('Test Poster'), { target_type: 'place', name: 'Test Poster' }, 'the place its name finds');
@@ -207,7 +214,7 @@ test("a school's own Event names its school, with its card's logo, before the ve
   const at = async (source, venue = false) => {
     const id = await event('Fall concert', source, 2);
     if (venue) await db.query(`update public.club_events set place_entry_id = 'test-venue' where id = $1`, [id]);
-    return (await as(CAL, 'select target_type, name, picture, picture_kind from public.event_host($1)', [id]))[0];
+    return hostOf(id, ['target_type', 'name', 'picture', 'picture_kind']);
   };
   const school = { target_type: 'team', name: 'Test High School', picture: 'https://pic/team-logo', picture_kind: 'logo' };
   assert.deepEqual(await at('Test High School'), school, 'no logo of its own on the card: the team logo');
@@ -224,7 +231,7 @@ test("a school's own Event names its school, with its card's logo, before the ve
   assert.equal((await at('Test High School', true)).name, 'Test High Place', 'a place of its own still comes first');
   await db.exec(`delete from public.places where entry_id = 'test-high-school'`);
   const [{ uuid }] = (await db.query(`select uuid from public.teams where id = 'test-high'`)).rows;
-  const [{ target_id }] = await as(CAL, 'select target_id from public.event_host($1)', [await event('Game', 'Test High School', 3)]);
+  const { target_id } = await hostOf(await event('Game', 'Test High School', 3), ['target_id']);
   assert.equal(target_id, uuid, 'the team a follow keys by');
   await db.exec(`delete from public.teams where id in ('test-high', 'test-away');
     delete from public.places where entry_id = 'test-venue';

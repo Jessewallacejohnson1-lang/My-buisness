@@ -40,8 +40,7 @@ final class NewsPostWords {
     }
 
     /// Its words, asking for them now when they aren't read and waiting up to `wait` for the answer: a card tapped or
-    /// a hello pill opened before its read landed, or after one failed, still finds its page.
-    /// A second, as a card waits to hear who its host is (`HostOpener.readWait`).
+    /// a hello pill opened before its read landed, or after one failed, still finds its page. A second at most.
     func caption(_ id: String, wait: Duration = .seconds(1)) async -> NewsCaption? {
         want(id)
         let end = ContinuousClock.now + wait

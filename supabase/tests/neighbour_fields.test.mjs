@@ -1,6 +1,7 @@
 // Fixed stories for two backend safety gaps (supabase/migrations/*_neighbour_fields_and_friends_host.sql, BP app
 // data-audit 06): the instant check never claims a neighbour's Event that names partners or carries a field only the
-// readers set, and event_host never names a friends-only post's poster to someone who may not see it. Run in
+// readers set, and no Event card names a friends-only post's poster to someone who may not see it (`event_host` until
+// codebase-health-3 22, the card's `host` since). Run in
 // PGlite: `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,11 +48,11 @@ test('a field only the readers set keeps a neighbour\'s Event from being claimed
 
 test('a friends-only post\'s poster reaches their friend, never a stranger or someone signed out', async () => {
   const id = await posted({ kind: 'post', title: 'Snow on the lilacs', friends_only: true, status: 'approved' });
-  const host = (who) => as(who, 'select target_id from public.event_host($1)', [id]);
-  assert.deepEqual((await host(PAL)).map((r) => r.target_id), [ME]);
-  assert.deepEqual(await host(YOU), []);
+  const host = async (who, post = id) =>
+    (await as(who, 'select card from private.event_cards($1)', [[post]])).map((r) => r.card.host?.target_id);
+  assert.deepEqual(await host(PAL), [ME]);
+  assert.deepEqual(await host(YOU), [], 'no card at all');
   assert.deepEqual(await host(null), []);
   const open = await posted({ kind: 'post', title: 'Snow on the lilacs', status: 'approved' });
-  assert.deepEqual((await as(YOU, 'select target_id from public.event_host($1)', [open])).map((r) => r.target_id), [ME],
-                   'a post for everyone still names its poster');
+  assert.deepEqual(await host(YOU, open), [ME], 'a post for everyone still names its poster');
 });

@@ -23,7 +23,6 @@ extension FeedCardItem {
             hostPicture: event.hostPicture,
             collabs: event.collabs,
             host: event.host,
-            hostKnown: event.hostKnown,
             goingCount: event.goingCount,
             goingAvatars: [],
             friendsGoing: event.friendsGoing,
