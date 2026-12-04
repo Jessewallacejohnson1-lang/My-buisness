@@ -2,9 +2,9 @@
 //  OnboardingNextBarTests.swift
 //  Block Party — onboarding's locked rule (ONBOARDING.md): the Next bar never moves, except
 //  to ride with the keyboard. Walks every question step and reads the bar's frame on each,
-//  then steps back once. The Name and Photo steps copy Clubhouse's (onboarding 55): no dashes, and
-//  Clubhouse's narrow pill, which rides the keyboard on Name and sits 55 pt up on Photo, where Skip goes on
-//  without a photo; from Birthday the pill is every step's in every step's spot. Birthday starts on a saved
+//  then steps back once. The Name and Photo steps have no dashes. Name has Clubhouse's narrow pill riding the
+//  keyboard (onboarding 55); Photo the Reference's wide round one 58 pt up, where Skip goes on without a photo
+//  (onboarding 57); from Birthday the pill is every step's in every step's spot. Birthday starts on a saved
 //  one, so Next is allowed (ticket 19); Interests takes 3 picks (20);
 //  Follow 3 takes 3 follows once its places are read (22); Find your friends' Next asks iPhone for
 //  contacts, which the test allows, from a fresh answer each run (23).
@@ -93,11 +93,13 @@ final class OnboardingNextBarTests: XCTestCase {
         XCTAssertEqual(riding.height, 49, accuracy: 0.5)
         XCTAssertEqual(riding.midX, app.frame.midX, accuracy: 0.5, "Clubhouse's pill isn't centred")
         next.tap()
-        // Photo: the same pill 55 pt up, grey until a photo is in; Skip goes on without one.
+        // Photo (onboarding 57): the Reference's round pill, 16 pt in from each side and 58 pt up, faded until a
+        // photo is in; Skip goes on without one.
         XCTAssertTrue(app.buttons["Add a photo"].waitForExistence(timeout: 3), "never reached the photo step")
         let photo = resting(next)
-        XCTAssertEqual(photo.width, 199, accuracy: 0.5)
-        XCTAssertEqual(app.frame.maxY - photo.maxY, 55, accuracy: 0.5, "not Clubhouse's spot")
+        XCTAssertEqual(photo.width, app.frame.width - 32, accuracy: 0.5, "not the Reference's pill")
+        XCTAssertEqual(photo.height, 48, accuracy: 0.5)
+        XCTAssertEqual(app.frame.maxY - photo.maxY, 58, accuracy: 0.5, "not the Reference's spot")
         XCTAssertGreaterThan(photo.maxY, riding.maxY, "the pill didn't ride the keyboard on the name step")
         app.buttons["Skip"].tap()
         XCTAssertTrue(bar(app, 1).waitForExistence(timeout: 3), "Skip never reached Birthday")

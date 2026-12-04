@@ -290,7 +290,8 @@ struct OnboardingNextBar: View {
     var deep = false
     /// Its not-allowed fill is solid on Follow 3's night, where places scroll under it (onboarding 50).
     var night = false
-    /// Phone's not-allowed look on the account screens' fade, the black pill at 28% (onboarding 39): the grey one is lost there.
+    /// Phone's not-allowed look on the account screens' fade and the Photo step's, the black pill at 28% (onboarding 39, 57):
+    /// the grey one is lost there.
     var account = false
     /// Clubhouse's "Next →" on the Name and Photo steps (onboarding 55): 20 pt words and an arrow, on the
     /// `narrow` pill. VoiceOver hears the title alone.
@@ -552,21 +553,37 @@ struct OnboardingFieldLabel: View {
 /// sink to 95% and dim under the finger.
 struct OnboardingLink: View {
     let title: String
-    /// The Photo step's Skip is Clubhouse's grey 17 pt (onboarding 55): `inkSecondary`, not Clubhouse's lighter
-    /// grey, which reads under 4.5:1 on white.
-    var font: Font = .apple(15, weight: .semibold)
-    var color: Color = Hue.ink
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(font)
-                .foregroundStyle(color)
+                .font(.apple(15, weight: .semibold))
+                .foregroundStyle(Hue.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.dim))
+    }
+}
+
+/// The Photo step's Skip (onboarding 57, `references/profile-pic-tip/SPEC.md`): a 35 pt pill with a thin ring on the
+/// grey fade, 17 pt medium, in a 44 pt target; it squishes under the finger.
+struct OnboardingSkipPill: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text("Skip")
+                .font(.apple(17, weight: .medium))
+                .foregroundStyle(Hue.hingeInk)
+                .padding(.horizontal, 14)
+                .frame(height: ProfilePicStep.skipHeight)
+                .background(Hue.hingeWhite.opacity(0.14), in: Capsule())
+                .overlay { Capsule().strokeBorder(Hue.hingeInk.opacity(0.28), lineWidth: 1) }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
     }
 }
 

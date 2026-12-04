@@ -15,8 +15,8 @@ with Google (BP app onboarding 39, 2026-11-25) is the Welcome's first pill and L
 the title, Google, "or", the boxes; no icon circle; like the other account screens, on Phone's grey fade): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
 no SDK. A Google email that already has an account is refused, never joined (the live trigger `google_never_joins`);
 a new account's Name box is filled with Google's name. Seven
-question steps follow, and Name and Photo are Clubhouse's two steps, "What Mom calls you"
-then "Add a photo?" (`OnboardingProfile.swift`, BP app onboarding 55; Bio left onboarding). A first launch shows it; an install that opened the tabs
+question steps follow, and Name and Photo are two steps, Clubhouse's "What Mom calls you"
+then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57; Bio left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
 and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at` with the
 birthday and interests before the Town feed's first read, and a stamp already on the server
@@ -40,7 +40,7 @@ for the top 150 pt and fading to #FBFAFD by 440 pt, which glides to the next ste
 tall heads the step and pops in; the question is centred, 26 pt bold on a 31 pt line; boxes are white
 with a soft edge; the tracker is one 4 pt dash for each step, this step's filling as it arrives. Built so
 far (onboarding 43): the dashes on every step, and the whole look on Profile (sand, its photo as the art)
-and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Each other step keeps Luma's look below until its own ticket (48 to
+and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. Each other step keeps Luma's look below until its own ticket (48 to
 52), as do Log in and Create account. Where mock v2 and Luma's mock differ on a step that wears Big art,
 mock v2 wins. **Until then the look is Luma's** (Jesse,
 2026-11-08; approved 2026-11-09): the Reference for every screen is mock v8,
@@ -86,9 +86,11 @@ between a flow that feels premium and one that feels assembled.
 What may change per step: the button's **title** (`Continue`, `Continue · 3`, `Done`)
 and its **enabled state**. Nothing else, apart from one look Jesse approved in mock v8
 (2026-11-09): Find your friends' pill is white with ink words (onboarding 37), in the same frame.
-The second exception (Jesse's yes, 2026-11-22, BP app onboarding 55): the Name and Photo steps copy
-Clubhouse's, so their pill is Clubhouse's narrow "Next →", 199 pt wide and centred, 55 pt from the bottom
-or 30.5 pt over the keyboard; from Birthday on, the pill is every step's again. The
+The second exception (Jesse's yes, 2026-11-22, BP app onboarding 55): the Name step copies
+Clubhouse's, so its pill is Clubhouse's narrow "Next →", 199 pt wide and centred, 30.5 pt over the keyboard.
+The Photo step's (Jesse's yes, 2026-12-04, BP app onboarding 57) is his Reference's: 16 pt in from each side, 48 tall
+and round, 58 pt from the bottom, the Code step's black faded until a photo is in, on the Code step's grey fade.
+From Birthday on, the pill is every step's again. The
 third (Jesse's yes, 2026-11-22, BP app onboarding 44 and 45): Phone and Code copy Hinge's, so each has Hinge's
 small black pill, 120 x 48 and centred, 45 pt over the number pad on Phone and 1 pt on Code; an X back to the
 Welcome and no dashes or back; and Continue waits for the server, as signing in can't go on without it, with
