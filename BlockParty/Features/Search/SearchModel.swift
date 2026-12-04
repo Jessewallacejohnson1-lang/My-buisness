@@ -470,11 +470,11 @@ final class SearchModel {
             async let groupsRead: Void = needGroups ? await readGroups() : ()
             async let readNames = needPlaces ? try? await api.getPlaceNames() : nil
             async let readSchools = needSchools ? try? await api.schoolsAndActivities() : nil
-            let (newPlaces, newPhotos, _) = await (readPlaces, readPhotos, groupsRead)
             if let newSchools = await readSchools { show(schools: newSchools.schools, activities: newSchools.activities) }
             // The town teams come with the schools (school-search 13), so their next days are asked once those are in.
             let askNext = needNext && schoolsLoaded, nextTeams = nextTeams
             async let readNext = askNext ? try? await api.activitiesNext(teams: nextTeams) : nil
+            let (newPlaces, newPhotos, _) = await (readPlaces, readPhotos, groupsRead)
             if let newNames = await readNames { names = newNames }
             if let newPlaces { pois = newPlaces }
             if let newPhotos { savedPhotos = newPhotos }

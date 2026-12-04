@@ -529,14 +529,14 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         var colors: [UInt32] = []
         /// What neighbours call it ("Johnnies"); nil when it has none.
         var nickname: String? = nil
-        /// A town or junior team opened from Search (school-search 12): one sport, so its page skips the activities
-        /// skeleton while it loads. Never read from a game.
+        /// A town or junior team (school-search 12, 13): one sport, so its page skips the activities skeleton while
+        /// it loads. From Search's read, or a game's `town`.
         var oneSport = false
 
         /// The name the pill says: its nickname, else its short name.
         var called: String { nickname ?? short }
 
-        private enum CodingKeys: String, CodingKey { case name, short, logo, color, id, local, colors, nickname }
+        private enum CodingKeys: String, CodingKey { case name, short, logo, color, id, local, colors, nickname, town }
 
         /// A logo or color that doesn't read is none: it never costs the card.
         init(from decoder: Decoder) throws {
@@ -549,6 +549,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
             local = ((try? c.decodeIfPresent(Bool.self, forKey: .local)) ?? nil) ?? false
             colors = (((try? c.decodeIfPresent([String].self, forKey: .colors)) ?? nil) ?? []).compactMap(Self.rgb(hex:))
             nickname = (try? c.decodeIfPresent(String.self, forKey: .nickname)) ?? nil
+            oneSport = ((try? c.decodeIfPresent(String.self, forKey: .town)) ?? nil) != nil
         }
 
         /// The page and the Follow: a local team the server named.

@@ -779,6 +779,11 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(HelloItem.Final(final([33, 23], mine: 0))?.teamPage?.id, "4f0b2c1e-0000-4000-8000-000000000001",
                        "a final opens its team's page")
         XCTAssertNil(HelloItem.Final(final([23, 33], mine: 1))?.teamPage, "a team from away has none")
+        XCTAssertEqual(HelloItem.Final(final([33, 23], mine: 0))?.teamPage?.oneSport, false, "a school has its activities")
+        XCTAssertEqual(HelloItem.Final(final([33, 23], mine: 0, town: "St. Cloud"))?.teamPage?.oneSport, true,
+                       "a town team's page opens with no activities skeleton, Search read or not (school-search 13)")
+        let kept = try? JSONDecoder().decode(HelloItem.Final.Page.self, from: Data(#"{"id": "u1", "name": "Joes"}"#.utf8))
+        XCTAssertEqual(kept?.oneSport, nil, "an item kept before reads as before")
         let first = HelloItem(what: .moment(.firstEvent), at: Date())
         XCTAssertNil(first.message(town: []), "drawn with its tick")
         XCTAssertEqual(first.row().name, "You")
@@ -789,12 +794,13 @@ final class HelloDropTests: XCTestCase {
 
     // MARK: A followed team's final (hello-drop 03)
 
-    private func final(_ score: [Int], mine: Int, colors: [String]? = ["#BC0E33", "#02A2E2"]) -> TeamFinal {
+    private func final(_ score: [Int], mine: Int, colors: [String]? = ["#BC0E33", "#02A2E2"], town: String? = nil) -> TeamFinal {
         let colorsJSON = colors.map { "[" + $0.map { "\"\($0)\"" }.joined(separator: ",") + "]" } ?? "null"
         let json = """
         {"event_id": "e1", "mine": \(mine), "game": {"sport": "Football", "occasion": null, "final": [\(score[0]), \(score[1])],
           "teams": [{"name": "Saint John's", "short": "Saint John's", "logo": "https://x/sju.png", "color": "#C20430",
-                     "id": "4f0b2c1e-0000-4000-8000-000000000001", "local": true, "colors": \(colorsJSON)},
+                     "id": "4f0b2c1e-0000-4000-8000-000000000001", "local": true, "colors": \(colorsJSON),
+                     "town": \(town.map { "\"\($0)\"" } ?? "null")},
                     {"name": "Gustavus Adolphus", "short": "Gustavus", "logo": null, "color": null, "local": false}]}}
         """
         let decoder = JSONDecoder()
