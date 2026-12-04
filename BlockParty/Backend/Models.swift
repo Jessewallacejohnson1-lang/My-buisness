@@ -805,6 +805,18 @@ nonisolated struct FollowRow: Decodable, Identifiable, Hashable, Sendable {
 
     var id: String { targetId }
     var target: FollowTarget { FollowTarget(type: targetType, id: targetId) }
+
+    /// `picture_kind` for the Town's own page, which has no picture of its own: the app's Town logo (`Town.logo`).
+    static let townKind = "town"
+
+    /// Its picture, chosen one way wherever a host or a follow shows (BP app codebase-health-3 21): a logo when its kind
+    /// says "logo", the Town's own page the app's Town logo, any other picture a photo. nil: none, and the first letter
+    /// shows (a person's, the blank picture).
+    var face: PlacePicture? {
+        if pictureKind == Self.townKind { return PlacePicture(url: Town.logoURL, kind: .logo) }
+        guard let url = picture.flatMap(URL.init(string:)) else { return nil }
+        return PlacePicture(url: url, kind: pictureKind == "logo" ? .logo : .photo)
+    }
 }
 
 // MARK: - Insert inputs

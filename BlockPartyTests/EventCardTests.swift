@@ -101,6 +101,52 @@ final class EventCardTests: XCTestCase {
         XCTAssertEqual(EventHostRow.carried(item), [], "a Group's Event: its page is the Group's")
     }
 
+    /// One rule for a host's picture (codebase-health-3 21): a logo when its kind says so, the Town's own page the Town
+    /// logo, any other picture a photo, none the first letter. The card's mark, the white card's and the Event page's
+    /// rows all ask it.
+    func testAHostsPictureIsALogoAPhotoOrItsLetter() {
+        let host = { (picture: String?, kind: String?) in
+            FollowRow(targetType: .place, targetId: "h", name: "Bad Habit Brewing", kind: nil, picture: picture, pictureKind: kind)
+        }
+        let logo = host("https://x/bad-habit.webp", "logo").face
+        XCTAssertEqual(logo?.kind, .logo)
+        XCTAssertEqual(logo?.url, URL(string: "https://x/bad-habit.webp"))
+        XCTAssertEqual(host("https://x/brewery.jpg", "photo").face?.kind, .photo)
+        XCTAssertEqual(host("https://x/brewery.jpg", nil).face?.kind, .photo, "a picture of no kind: a photo")
+        XCTAssertNil(host(nil, "logo").face, "no picture: the first letter")
+        XCTAssertNil(host(nil, nil).face)
+        let town = host(nil, FollowRow.townKind).face
+        XCTAssertEqual(town?.url, Town.logoURL, "the Town's own page: the app's Town logo")
+        XCTAssertEqual(town?.kind, .logo)
+    }
+
+    /// The card's mark shows the host its tap opens (Jesse, 2026-12-04: "yes to both"): its picture and name, not the
+    /// card's own host picture, found by another name. A host with no picture, or a card that carries none, keeps the
+    /// card's own.
+    func testTheCardsMarkIsTheHostItOpens() throws {
+        let decode = { (host: String) in
+            try Supabase.decode(Data(self.card.replacingOccurrences(of: #""recurrence":"Every Thursday"}"#,
+                                                                    with: #""recurrence":"Every Thursday","host":"# + host + "}").utf8),
+                                as: UpcomingEvent.self)
+        }
+        let opens = FeedCardItem(try decode(#"{"target_type":"place","target_id":"p9","name":"Clemens Gym","kind":null,"picture":"https://x/gym-logo.webp","picture_kind":"logo"}"#))
+        XCTAssertEqual(opens.hostMark.picture?.url, URL(string: "https://x/gym-logo.webp"), "the page the tap opens")
+        XCTAssertEqual(opens.hostMark.name, "Clemens Gym", "its name, for the letter and VoiceOver")
+
+        let bare = FeedCardItem(try decode(#"{"target_type":"place","target_id":"p9","name":"Clemens Gym","kind":null,"picture":null,"picture_kind":null}"#))
+        XCTAssertEqual(bare.hostMark.picture?.url, URL(string: "https://x/csb-logo.webp"), "a host with no picture: the card's")
+        XCTAssertEqual(bare.hostMark.name, "Bennie Volleyball Boosters")
+
+        var before = FeedCardItem(try Supabase.decode(Data(card.utf8), as: UpcomingEvent.self))
+        XCTAssertEqual(before.hostMark.picture?.kind, .logo, "a card that carries no host: its own logo")
+        before.hostAvatar = URL(string: "https://x/anna.jpg")
+        XCTAssertEqual(before.hostMark.picture, PlacePicture(url: URL(string: "https://x/anna.jpg")!, kind: .photo),
+                       "a neighbour's photo first, as the samples draw it")
+        before.hostPicture = nil
+        before.hostAvatar = nil
+        XCTAssertNil(before.hostMark.picture, "nothing: the first letter")
+    }
+
     /// The Town feed's Event rows are their card; the feed's own extras (reason, hearts, leaving time) stay
     /// the row's, and the old `saved` column builds before inside-cards 16 read is passed over. An Event row with no card, or one that doesn't decode, is left out, never the feed; news and
     /// posts carry no card.

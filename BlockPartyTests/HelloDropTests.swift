@@ -641,7 +641,7 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(found(logo)?.pictureIsPhoto, false)
 
         let joetown = FollowRow(targetType: .page, targetId: "joetown", name: Town.townPage, kind: nil, picture: nil,
-                                pictureKind: FollowPicture.townKind)
+                                pictureKind: FollowRow.townKind)
         let added = found(joetown)
         XCTAssertEqual(added?.picture, Town.logoURL, "the app's own Town logo")
         XCTAssertEqual(added?.pictureIsPhoto, false)

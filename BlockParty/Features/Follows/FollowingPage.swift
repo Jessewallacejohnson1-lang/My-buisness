@@ -197,14 +197,11 @@ struct FollowPicture: View {
     /// An Event's host: round, as every host is, a neighbour included (Jesse's yes to hosts staying circles).
     var host = false
 
-    /// `picture_kind` for the Town's own logo, bundled in the app (`Town.logo`).
-    static let townKind = "town"
-
     var body: some View {
         let url = row.picture.flatMap(URL.init)
         // Round is a square with half its side for corners.
         let shape = RoundedRectangle(cornerRadius: corner ?? size / 2, style: corner == nil ? .circular : .continuous)
-        if row.pictureKind == Self.townKind {
+        if row.pictureKind == FollowRow.townKind {
             Image(Town.logo)
                 .resizable()
                 .interpolation(.high)
@@ -457,9 +454,8 @@ private struct EventHostLine: View {
             Group {
                 Group {
                     // A logo as the plain row draws it, trimmed on a white disc (BP app inside-cards 34).
-                    if host.pictureKind == "logo", let url = host.picture.flatMap(URL.init) {
-                        HostMarkDisc(picture: PlacePicture(url: url, kind: .logo), name: host.name, size: EventHostRow.picture,
-                                     ringColor: .white)
+                    if let face = host.face, face.kind == .logo {
+                        HostMarkDisc(picture: face, name: host.name, size: EventHostRow.picture, ringColor: .white)
                             .accessibilityHidden(true)
                     } else {
                         FollowPicture(row: host, size: EventHostRow.picture,
@@ -562,11 +558,11 @@ private struct EventHostLine: View {
         }
     }
 
-    /// The host's logo as its Town card draws it, trimmed and fitted on a white disc in a white ring (BP app
-    /// inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
+    /// The host's logo as its Town card draws it (`FollowRow.face`), trimmed and fitted on a white disc in a white ring
+    /// (BP app inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
     @ViewBuilder private func hostPicture(_ host: FollowRow, size: CGFloat) -> some View {
-        if host.pictureKind == "logo", let url = host.picture.flatMap(URL.init) {
-            HostMarkDisc(picture: PlacePicture(url: url, kind: .logo), name: host.name, size: size)
+        if let face = host.face, face.kind == .logo {
+            HostMarkDisc(picture: face, name: host.name, size: size)
                 .accessibilityHidden(true)
         } else if EventHostRow.showsPhoto(host, cover: cover) {
             FollowPicture(row: host, size: size, host: true)

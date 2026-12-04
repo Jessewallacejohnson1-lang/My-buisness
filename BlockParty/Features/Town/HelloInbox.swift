@@ -312,14 +312,11 @@ extension HelloItem.Added {
     }
 
     /// Your own follow of that name, as the Following list shows it: the Town feed names a school by the short name
-    /// `my_follows` does ("ROCORI"), anything else by its own name. A logo only when its kind says "logo", any other
-    /// kind a photo, and the Town's own page the app's Town logo (`FollowPicture`; added-pill review). nil when it has
-    /// no picture.
+    /// `my_follows` does ("ROCORI"), anything else by its own name, its picture as a host's (`FollowRow.face`). nil
+    /// when it has no picture.
     static func followed(_ name: String, in follows: [FollowRow]?) -> (url: URL, photo: Bool)? {
-        guard let row = follows?.first(where: { $0.name == name }) else { return nil }
-        if row.pictureKind == FollowPicture.townKind { return (Town.logoURL, false) }
-        guard let url = row.picture.flatMap(URL.init(string:)) else { return nil }
-        return (url, row.pictureKind != "logo")
+        guard let face = follows?.first(where: { $0.name == name })?.face else { return nil }
+        return (face.url, face.kind == .photo)
     }
 
     /// The host is what you follow: by its exact name, as a Group's Events carry it. The one rule the picture and the
