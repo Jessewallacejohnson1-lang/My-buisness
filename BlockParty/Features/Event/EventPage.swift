@@ -460,12 +460,14 @@ struct EventPage: View {
         item.pagePhotos(failed: failed).isEmpty && heroPages(item, failed: failed).isEmpty
     }
 
-    /// The no-photo page's picture of its host, as Spotify's artist photo: the host's logo, else their photo, else the
-    /// logo on its card or its place's. None, no circle (Jesse, 2026-12-02: "make the fade always match the host's
-    /// logo", "if there is a host but it doesn't have a photo, just don't put the circle up there").
+    /// The no-photo page's picture of its host, as Spotify's artist photo: the host the card's mark shows and a tap opens
+    /// (`FeedCardItem.hostMark`, codebase-health-3 25), its logo or photo, else the logo on its card or its place's. None,
+    /// no circle (Jesse, 2026-12-02: "make the fade always match the host's logo", "if there is a host but it doesn't
+    /// have a photo, just don't put the circle up there").
     static func face(_ item: FeedCardItem) -> EventFace.Picture? {
-        if let logo = item.hostPicture.map(FeedCardImageSource.init)?.logo { return .logo(logo) }
-        if let url = item.hostAvatar ?? item.hostPicture?.url { return .photo(url) }
+        if let picture = item.hostMark.picture {
+            return FeedCardImageSource(picture).logo.map { .logo($0) } ?? .photo(picture.url)
+        }
         return (item.image.logo ?? item.place?.logo).map { .logo($0) }
     }
 
