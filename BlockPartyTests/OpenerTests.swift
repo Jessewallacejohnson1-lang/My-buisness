@@ -163,6 +163,26 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 0)
     }
 
+    /// A place to try's photo grows into its business page, as a Search photo card's does (BP app backlog 20); a host's
+    /// round picture still flies the logo out of the disc, the page fading in.
+    func testAPlaceToTryOpensFromItsPhoto() async throws {
+        let (opener, _, _, _, _) = await made()
+        let frame = CGRect(x: 17, y: 300, width: 368, height: 206)
+        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/bruno.jpg",
+                              pictureKind: PlaceCard.photoKind), picture: frame))
+        let card = try XCTUnwrap(opener.business.source)
+        XCTAssertEqual(card.photo, URL(string: "https://x/bruno.jpg"))
+        XCTAssertEqual(card.box, frame)
+        XCTAssertEqual(card.radius, Radius.card)
+        opener.business.close()
+        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/bruno.jpg", pictureKind: "photo"),
+                          picture: CGRect(x: 10, y: 10, width: 60, height: 60)))
+        let disc = try XCTUnwrap(opener.business.source)
+        XCTAssertNil(disc.photo)
+        XCTAssertTrue(disc.fades)
+        XCTAssertEqual(disc.radius, 30)
+    }
+
     /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with
     /// no page of its own, or none, opens the Event; a card from before it said leaves it to the read.
     func testACardOpensTheHostItCarriesWithNoRead() async {
