@@ -46,9 +46,10 @@ type Game = { id: string; grp: string }
 type Source = "school" | "push" | "backup"
 type Rpc = (name: string, body: unknown) => Promise<unknown>
 type Listed = {
+  id?: number
   date_info?: { datetime_utc?: string }
   sport?: { shortname?: string }
-  media?: { livestats_feed?: string | null }
+  media?: { livestats?: string | null; livestats_feed?: string | null }
   home_team?: { name?: string }
   away_team?: { name?: string }
 }
@@ -169,9 +170,17 @@ export function feedOf(list: Listed[], g: Game, now: number): string | null {
     return Number.isNaN(at) ? Infinity : Math.abs(at - now)
   }
   return list
-    .filter((x) => x.sport?.shortname === sport && file.test(x.media?.livestats_feed ?? "") &&
-                   [x.home_team?.name, x.away_team?.name].some((n) => site.school.test(n ?? "")))
-    .sort((a, b) => away(a) - away(b))[0]?.media?.livestats_feed ?? null
+    .map((x) => ({ x, url: x.media?.livestats_feed || ownFile(x, site.host) }))
+    .filter(({ x, url }) => x.sport?.shortname === sport && file.test(url ?? "") &&
+                            [x.home_team?.name, x.away_team?.name].some((n) => site.school.test(n ?? "")))
+    .sort((a, b) => away(a.x) - away(b.x))[0]?.url ?? null
+}
+
+// SJU's games carry no feed in the list, only their live page on the school's site (gojohnnies.com/sidearmstats/...):
+// the file is the school's /api/livestats with the list's game id, the feed's id in 263 of 270 games (2026-12-02). A
+// wrong one is refused by record_live_read, which checks the file's date and teams (game-card 35).
+function ownFile(x: Listed, host: string): string | null {
+  return x.id && x.media?.livestats?.startsWith(`https://${host}/`) ? `https://${host}/api/livestats?game_id=${x.id}` : null
 }
 
 // The reads in one listener's minute: each site's slots at :05 and :35, its games taking turns slot by slot.
