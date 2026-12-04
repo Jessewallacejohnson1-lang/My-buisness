@@ -35,12 +35,8 @@ final class GroupsModel {
     @ObservationIgnored private var account = 0
 
     /// Every read and write through `supabase`, the session's one client. Under DEBUG `-town-offline` each fails;
-    /// `-town-samples` reads the Town's real Groups, as Search always has.
+    /// `-town-samples` reads the Town's real Groups, as Search always has, and its writes go nowhere.
     init(supabase: Supabase) {
-        var supabase = supabase
-        #if DEBUG
-        if LaunchFlags.backend == .offline { supabase.send = .offline }
-        #endif
         api = CommunityAPI(supabase)
     }
 

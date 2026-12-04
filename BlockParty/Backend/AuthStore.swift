@@ -78,7 +78,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         // places for them, as every launch did before onboarding 27. The Welcome still shows: it
         // isn't a real account, and it carries the test mark. Not for tests or sample data, which make no live account.
         if session == nil, LaunchFlags.has(.skipOnboarding) || LaunchFlags.has(.onboarding), !Self.isTestRun,
-           LaunchFlags.backend == .live,
+           LaunchFlags.mode == .live,
            let data = try? await gotrue("signup", body: ["data": Self.testMark]) {
             try? setSession(from: data)
         }

@@ -220,18 +220,17 @@ struct EventGoingSection: View {
 
     /// `get_event_going`; under DEBUG `-town-samples` the sample friends on the card, then sample neighbours.
     private static func read(_ item: FeedCardItem, going: Bool) async throws -> [Neighbor] {
-        switch LaunchFlags.backend {
-        case .live:
+        let db = Supabase.app
+        return try await db.ask({
             // A sample's id isn't a real one.
             guard UUID(uuidString: item.id) != nil else { return [] }
-            return try await CommunityAPI(auth: AuthStore.shared).eventGoing(item.id)
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples:
+            return try await CommunityAPI(db).eventGoing(item.id)
+        }, sample: {
             let names = Set(item.friendsGoing.map(\.name))
             let friends = Neighbor.samples.filter { $0.relation == .friends && names.contains($0.firstName) }
             let neighbors = Neighbor.samples.filter { $0.relation == .stranger } + Neighbor.sampleSuggestions.suffix(2)
             return Array((friends + neighbors).prefix(going ? 500 : GoingWords.most))
-        }
+        })
     }
 }
 

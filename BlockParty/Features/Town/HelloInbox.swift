@@ -414,7 +414,7 @@ final class HelloInbox {
 
     /// Reads each of your live Events' cards again (inside-cards 29), so its door opens with them on the first
     /// frame: as it's shared, and each time the bell's page opens. A read that fails keeps the last one.
-    func freshen(read: (String) async -> FeedCardItem? = { await CommunityAPI(auth: AuthStore.shared).eventCard(id: $0) }) async {
+    func freshen(read: (String) async -> FeedCardItem? = { await CommunityAPI(.app).eventCard(id: $0) }) async {
         for item in items {
             guard case .posted(let posted) = item.what, posted.live, let card = await read(posted.eventId) else { continue }
             cards[posted.eventId] = card

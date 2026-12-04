@@ -91,11 +91,9 @@ struct FollowingPage: View {
 
     /// `my_follows`; under DEBUG `-town-samples` a few samples, and `-town-offline` a failed read.
     private static func read() async throws -> [FollowRow] {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).myFollows()
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples:
-            return Neighbor.samples.filter { $0.relation == .friends }.prefix(2).map {
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).myFollows() }, sample: {
+            Neighbor.samples.filter { $0.relation == .friends }.prefix(2).map {
                 FollowRow(targetType: .profile, targetId: $0.id, name: $0.displayName, kind: nil,
                           picture: $0.avatarUrl, pictureKind: "photo")
             } + [FollowRow(targetType: .team, targetId: "d2d14f41-35bc-4b0c-bc03-680f28de7674", name: "Cathedral",
@@ -108,7 +106,7 @@ struct FollowingPage: View {
                            picture: nil, pictureKind: nil),
                  FollowRow(targetType: .board, targetId: "sample-board-1", name: "City Council", kind: nil,
                            picture: nil, pictureKind: nil)]
-        }
+        })
     }
 }
 
@@ -409,17 +407,15 @@ struct EventHostRow: View {
     /// `event_host`: its host, then each business it was made with; under DEBUG `-town-samples` its Place, by the
     /// card's own words, then the card's own collabs.
     static func readAll(_ item: FeedCardItem) async throws -> [FollowRow] {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).eventHosts(item.id)
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples:
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).eventHosts(item.id) }, sample: {
             guard let place = item.whereLine else { return [] }
             // `-town-collab`'s host is a business with its logo; every other sample's is its place, unpictured.
             let logo = item.collabs.isEmpty ? nil : item.hostPicture
             return [FollowRow(targetType: .place, targetId: "sample-\(item.id)", name: logo == nil ? place : item.hostName,
                               kind: "restaurant", picture: logo?.url.absoluteString, pictureKind: logo?.kind.rawValue)]
                 + item.collabs.map(\.row)
-        }
+        })
     }
 }
 

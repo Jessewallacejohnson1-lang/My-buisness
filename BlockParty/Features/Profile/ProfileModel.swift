@@ -63,7 +63,7 @@ final class ProfileModel {
     nonisolated static let answersWait: Duration = .seconds(2.5)
 
     /// The one client every read and write goes through, and the account it goes as.
-    @ObservationIgnored private var supabase: Supabase
+    @ObservationIgnored private let supabase: Supabase
     private var auth: any TokenProviding { supabase.auth }
     private var profiles: ProfileAPI { ProfileAPI(supabase) }
     /// Where the phone's copy lives: `.standard`, or a test's own.
@@ -95,15 +95,12 @@ final class ProfileModel {
         interestIds = Interests.get(phone)
         #if DEBUG
         // `-town-samples`: the switches show on and their taps write nowhere, as Join's do;
-        // `-town-offline`: every tap fails, as with no network.
-        // `-town-offline`: Save fails as with no signal too, and sends nothing.
-        if LaunchFlags.backend == .offline { self.supabase.send = .offline }
-        if LaunchFlags.backend != .live {
-            let offline = LaunchFlags.backend == .offline
+        // `-town-offline`: every tap and Save fails as with no signal, and sends nothing, as the client says.
+        if self.supabase.mode != .live {
             plansToFriends = true
             plansToNeighbors = true
             suggestMe = true
-            sampleWrite = { if offline { throw URLError(.notConnectedToInternet) } }
+            sampleWrite = { [supabase = self.supabase] in try supabase.sample {} }
         }
         #endif
     }
@@ -164,7 +161,7 @@ final class ProfileModel {
     func load() async {
         #if DEBUG
         // `-town-samples` and `-town-offline` read no `get_profile`: the sample counts, at once.
-        if LaunchFlags.backend != .live {
+        if supabase.mode != .live {
             extras = .sample
             await read()
             return

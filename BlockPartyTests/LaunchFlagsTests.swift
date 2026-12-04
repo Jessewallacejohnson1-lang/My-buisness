@@ -13,14 +13,19 @@ final class LaunchFlagsTests: XCTestCase {
         .deletingLastPathComponent()      // BlockPartyTests
         .deletingLastPathComponent()      // repo root
 
-    /// Sample mode's writes go nowhere, so a Join on a sample card never reaches the live
-    /// database; offline's always fail, and offline wins when both are passed, on every screen.
+    /// The launch's mode, which only the one client acts on: offline wins when both are passed, on every screen;
+    /// `-town-refuse`, `-town-server-fault` and `-town-offline-for` are read with it.
     func testOfflineBeatsSamples() {
-        XCTAssertEqual(LaunchFlags.backend(for: ["-open-tab", "town", "-town-samples"]), .samples)
-        XCTAssertEqual(LaunchFlags.backend(for: ["-town-offline"]), .offline)
-        XCTAssertEqual(LaunchFlags.backend(for: ["-town-samples", "-town-offline"]), .offline)
-        XCTAssertEqual(LaunchFlags.backend(for: ["-town-offline", "-town-samples"]), .offline)
-        XCTAssertEqual(LaunchFlags.backend(for: []), .live)
+        let now = Date()
+        XCTAssertEqual(LaunchFlags.mode(for: ["-open-tab", "town", "-town-samples"]), .samples(refuse: false))
+        XCTAssertEqual(LaunchFlags.mode(for: ["-town-samples", "-town-refuse"]), .samples(refuse: true))
+        XCTAssertEqual(LaunchFlags.mode(for: ["-town-offline"]), .offline(back: .distantFuture, fault: false, kept: true))
+        XCTAssertEqual(LaunchFlags.mode(for: ["-town-samples", "-town-offline"]), .offline(back: .distantFuture, fault: false, kept: true))
+        XCTAssertEqual(LaunchFlags.mode(for: ["-town-offline", "-town-samples", "-town-server-fault"]),
+                       .offline(back: .distantFuture, fault: true, kept: true))
+        XCTAssertEqual(LaunchFlags.mode(for: ["-town-offline", "-town-offline-for", "8"], now: now),
+                       .offline(back: now.addingTimeInterval(8), fault: false, kept: false), "a first launch keeps nothing")
+        XCTAssertEqual(LaunchFlags.mode(for: []), .live)
     }
 
     /// A flag's value is the argument after it, once per time it's passed; a flag last in
@@ -50,6 +55,23 @@ final class LaunchFlagsTests: XCTestCase {
                        "in docs/debug-flags.md but read by nothing: move it to the Dead flags list")
     }
 
+    /// Only the one client reads the launch's mode and makes a client (and AuthStore, whose sign-in calls and quiet
+    /// account sit under it): every screen asks it, so none can go around samples or offline (codebase-health-3 07).
+    func testOnlyTheClientReadsTheModeOrMakesAClient() throws {
+        let sources = Self.root.appendingPathComponent("BlockParty")
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var offenders: [String] = []
+        let allowed: Set = ["SupabaseHTTP.swift", "AuthStore.swift", "LaunchFlags.swift"]
+        for case let url as URL in walker where url.pathExtension == "swift" && !allowed.contains(url.lastPathComponent) {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            for (index, line) in text.components(separatedBy: .newlines).enumerated()
+            where line.contains("LaunchFlags.mode") || line.contains("Supabase(auth:") {
+                offenders.append("\(url.lastPathComponent):\(index + 1)")
+            }
+        }
+        XCTAssertEqual(offenders, [], "ask the session's client or Supabase.app, and its mode")
+    }
+
     /// No screen reads the launch arguments itself: it asks `LaunchFlags`, so every screen
     /// resolves samples and offline the same way and Release reads none.
     func testOnlyLaunchFlagsReadsTheArguments() throws {
@@ -63,6 +85,6 @@ final class LaunchFlagsTests: XCTestCase {
                 offenders.append("\(url.lastPathComponent):\(index + 1)")
             }
         }
-        XCTAssertEqual(offenders, [], "read flags with LaunchFlags.has, .value or .backend")
+        XCTAssertEqual(offenders, [], "read flags with LaunchFlags.has, .value or .mode")
     }
 }

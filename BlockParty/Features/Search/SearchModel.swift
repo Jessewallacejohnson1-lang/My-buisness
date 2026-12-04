@@ -377,12 +377,14 @@ final class SearchModel {
     @ObservationIgnored var readGroups: () async -> Void = {}
     /// Every read goes through the session's one client (`AppSession`).
     private let api: CommunityAPI
+    private let supabase: Supabase
     private var fixed = SearchModel.parks()
     static let recentsKey = "search.recents"
     static let recentsMax = 8
 
     init(supabase: Supabase, defaults: UserDefaults = .standard, actions: RealLifeActions? = nil) {
         api = CommunityAPI(supabase)
+        self.supabase = supabase
         self.defaults = defaults
         self.actions = actions
         recentIDs = defaults.stringArray(forKey: Self.recentsKey) ?? Self.sampleRecents
@@ -431,9 +433,9 @@ final class SearchModel {
         async let calendarRead: Void = needsCalendar ? loadCalendar() : ()
         guard placeEventIDs[entry] == nil else { return await calendarRead }
         #if DEBUG
-        if LaunchFlags.backend == .samples {
+        if supabase.mode != .live {
             await calendarRead
-            placeEventIDs[entry] = Set((calendar ?? []).prefix(6).map(\.id))
+            placeEventIDs[entry] = try? supabase.sample { Set((calendar ?? []).prefix(6).map(\.id)) }
             return
         }
         #endif
@@ -445,10 +447,8 @@ final class SearchModel {
 
     private func readCalendar() async throws -> [UpcomingEvent] {
         #if DEBUG
-        switch LaunchFlags.backend {
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples: return YouCalendar.samples(now: Date()).map { var row = $0; row.rsvpd = false; return row }
-        case .live: break
+        if supabase.mode != .live {
+            return try supabase.sample { YouCalendar.samples(now: Date()).map { var row = $0; row.rsvpd = false; return row } }
         }
         #endif
         return try await api.getTownCalendar()

@@ -66,7 +66,7 @@ struct TagPage: View {
 
     private func read() async {
         do {
-            posts = try await CommunityAPI(auth: AuthStore.shared).tagPosts(tag)
+            posts = try await CommunityAPI(.app).tagPosts(tag)
             failed = false
         } catch {
             failed = true

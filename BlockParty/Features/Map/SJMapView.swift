@@ -33,7 +33,6 @@ struct SJMapView: View {
     /// The Event an Event page or a held Town card asked for (inside-cards 19 and 24): its bubble's card opens.
     var request: EventMapOpener? = nil
 
-    @EnvironmentObject private var auth: AuthStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TownFeed.self) private var townFeed
@@ -132,7 +131,7 @@ struct SJMapView: View {
                 (Town.midnight(day).flatMap { searchModel.calendarDays?[$0] } ?? []).map(\.item)
                     .filter { $0.game != nil && !townFeed.hides.isHidden($0) }
             }
-            model.start(auth: auth, feed: townFeed, live: liveGames)
+            model.start(feed: townFeed, live: liveGames)
             Haptics.prepare()
         }
         .onDisappear { model.stop() }

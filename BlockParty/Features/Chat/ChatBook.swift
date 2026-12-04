@@ -37,9 +37,9 @@ final class ChatBook {
     /// A burst the socket hears becomes one read, this long after its first.
     static let hearingSettles: Duration = .milliseconds(500)
 
-    init(supabase: Supabase, live: Bool = LaunchFlags.backend == .live, sockets: Bool = false) {
+    init(supabase: Supabase, sockets: Bool = false) {
         api = ChatAPI(supabase)
-        self.live = live
+        live = supabase.mode == .live
         self.sockets = sockets
         if !live { chats = [] }
     }

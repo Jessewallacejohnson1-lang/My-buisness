@@ -269,7 +269,7 @@ struct StartGroupSheet: View {
             .overlay { RoundedRectangle(cornerRadius: Metric.fieldCorner, style: .continuous).strokeBorder(Hue.hairline) }
             if alwaysPrivate == true { caption("Groups started by teens are private.") }
         }
-        .task { alwaysPrivate = await CommunityAPI(auth: AuthStore.shared).groupsAlwaysPrivate() }
+        .task { alwaysPrivate = await CommunityAPI(.app).groupsAlwaysPrivate() }
     }
 
     private var well: some View {
@@ -333,7 +333,7 @@ struct StartGroupSheet: View {
         naming = false
         saving = true
         defer { saving = false }
-        let api = CommunityAPI(auth: AuthStore.shared)
+        let api = CommunityAPI(.app)
         let id = UUID().uuidString.lowercased()
         do {
             var photo: URL?
@@ -465,7 +465,7 @@ struct InviteFriendsView: View {
         Task {
             defer { sending = false }
             do {
-                try await CommunityAPI(auth: AuthStore.shared).inviteToGroup(group.id, friends: Array(picked))
+                try await CommunityAPI(.app).inviteToGroup(group.id, friends: Array(picked))
                 Haptics.success()
                 done()
             } catch {

@@ -140,7 +140,7 @@ final class ReviewQueueTests: XCTestCase {
             if request.httpMethod == "PATCH" { await gate.wait() }
             return try await server.send.run(request)
         }
-        return CommunityAPI(auth: FakeTokenProvider(), send: send)
+        return CommunityAPI(Supabase(auth: FakeTokenProvider(), send: send))
     }
 
     /// Waits up to 1 s for the row's shake: it is counted in the put-back animation's completion.
@@ -182,7 +182,7 @@ final class ReviewQueueTests: XCTestCase {
         server.failure = SupabaseError(message: "down", status: 500)
         model.posts = [post("a"), post("b"), post("c")]
 
-        await model.decidePost(CommunityAPI(auth: FakeTokenProvider(), send: server.send), post("b"), reason: .wrongWhen)
+        await model.decidePost(CommunityAPI(Supabase(auth: FakeTokenProvider(), send: server.send)), post("b"), reason: .wrongWhen)
         XCTAssertEqual(model.posts.map(\.id), ["a", "b", "c"])
         // The shake waits on the animation's completion, which a model with no view may never get.
         if let shakes = await shakeCount(model, "b") { XCTAssertEqual(shakes, 1, "one shake") }
@@ -217,7 +217,7 @@ final class ReviewQueueTests: XCTestCase {
         server.failure = SupabaseError(message: "down", status: 500)
         model.clubs = [ClubRow(id: "x", name: "Chess"), ClubRow(id: "y", name: "Knitting"), ClubRow(id: "z", name: "Running")]
 
-        await model.decideClub(CommunityAPI(auth: FakeTokenProvider(), send: server.send), ClubRow(id: "y", name: "Knitting"), approve: true)
+        await model.decideClub(CommunityAPI(Supabase(auth: FakeTokenProvider(), send: server.send)), ClubRow(id: "y", name: "Knitting"), approve: true)
         XCTAssertEqual(model.clubs.map(\.id), ["x", "y", "z"])
         if let shakes = await shakeCount(model, "y") { XCTAssertEqual(shakes, 1, "one shake") }
     }

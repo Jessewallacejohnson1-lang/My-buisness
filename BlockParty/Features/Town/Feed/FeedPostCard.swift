@@ -112,7 +112,7 @@ struct FeedPostCard: View {
     }
 
     private func openComments() {
-        _ = CommentThread.of(post, api: CommunityAPI(auth: AuthStore.shared))
+        _ = CommentThread.of(post, api: CommunityAPI(.app))
         commentsOpen = true
     }
 
