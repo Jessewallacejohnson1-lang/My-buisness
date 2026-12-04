@@ -29,10 +29,14 @@ final class POILogoCache: ObservableObject {
     private nonisolated static let diskCacheBytes = 50 << 20
 
     /// Own session + cache, isolated from the app's default so a burst of logo loads
-    /// can never evict the photos' responses (and vice versa).
+    /// can never evict the photos' responses (and vice versa). Its own folder too: without one it
+    /// shared the default cache's file, whose 10 MB cap emptied it at each launch, so Search's
+    /// 222 logos (12 MB) all came down again (BP app school-search 13).
     private nonisolated static let session: URLSession = {
         let cfg = URLSessionConfiguration.default
-        cfg.urlCache = URLCache(memoryCapacity: memoryCacheBytes, diskCapacity: diskCacheBytes)
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("logos")
+        cfg.urlCache = URLCache(memoryCapacity: memoryCacheBytes, diskCapacity: diskCacheBytes, directory: folder)
         cfg.requestCachePolicy = .returnCacheDataElseLoad   // logos are immutable per URL
         #if DEBUG
         if LaunchFlags.has(.forgetPhotos) { cfg.urlCache?.removeAllCachedResponses() }  // `-forget-photos` (tab-lag 03)
