@@ -56,7 +56,7 @@ final class RealLifeActions {
     /// Invite (Jesse at attend-pill's Check-in 1, 2026-10-19: long enough to see the check).
     static let checkHold: Duration = .milliseconds(750)
 
-    /// May act: has an account, or writes go nowhere and need none (`Backend`).
+    /// May act: has an account, or writes go nowhere and need none (`Supabase.Mode`).
     private(set) var canAct: Bool
 
     /// Following and joining a Group need a real account (follows 02), or writes that go nowhere.
@@ -206,84 +206,40 @@ final class RealLifeActions {
         self.readFollow = readFollow
     }
 
-    /// Where writes go, chosen once at launch.
-    nonisolated enum Backend: Equatable {
-        /// Supabase.
-        case live
-        /// DEBUG `-town-samples`: every write succeeds and goes nowhere, so a Join on a
-        /// sample card never reaches the live database.
-        case samples
-        /// DEBUG `-town-offline`: every write fails, as with no network.
-        case offline
-    }
-
-    /// Writes through `supabase`, the session's one client (`AppSession`).
+    /// Writes through `supabase`, the session's one client (`AppSession`), which keeps them on the phone while it
+    /// isn't live: accepted showing samples (refused under `-town-refuse`, so the hold, the turn back and the shake
+    /// can be recorded on the card and the pages), failing offline.
     convenience init(supabase: Supabase) {
-        let backend = LaunchFlags.backend
-        let setGoing: (String, Bool) async throws -> Void
-        let setHeart: (String, Bool) async throws -> Void
-        let setNewsHeart: (String, Bool) async throws -> Void
-        let setMember: (String, Bool) async throws -> Void
-        let setFollow: (FollowTarget, Bool) async throws -> Void
-        let readFollow: (FollowTarget) async throws -> FollowCard
-        switch backend {
-        case .live:
-            setGoing = { eventID, going in
-                // Daily's sample Events ("daily-e1") are Going on this run only.
-                guard UUID(uuidString: eventID) != nil else { return }
-                let api = CommunityAPI(supabase)
-                if going { try await api.rsvpEvent(eventID) } else { try await api.unRsvpEvent(eventID) }
-            }
-            setHeart = { eventID, hearted in
-                // Daily's sample Suggestions ("daily-s1") are hearted on this run only.
-                guard UUID(uuidString: eventID) != nil else { return }
-                let api = SocialAPI(supabase)
-                if hearted { try await api.likeEvent(eventID) } else { try await api.unlikeEvent(eventID) }
-            }
-            setNewsHeart = { newsID, hearted in
-                // The sample stories ("n1") are hearted on this run only.
-                guard UUID(uuidString: newsID) != nil else { return }
-                let api = SocialAPI(supabase)
-                if hearted { try await api.likeNews(newsID) } else { try await api.unlikeNews(newsID) }
-            }
-            setMember = { groupID, member in
-                let api = CommunityAPI(supabase)
-                if member { try await api.joinClub(groupID) } else { try await api.leaveClub(groupID) }
-            }
-            setFollow = { try await CommunityAPI(supabase).followWrite($0, $1) }
-            readFollow = { try await CommunityAPI(supabase).followCard($0) }
-        case .samples:
-            // With `-town-refuse` the server says no to every Join, Join group, Follow and Event heart, so
-            // the hold, the turn back and the shake can be recorded on the card and the pages.
-            let refuses = LaunchFlags.has(.townRefuse)
-            let refuse: (String, Bool) async throws -> Void = { _, _ in
-                if refuses { throw SupabaseError(message: "refused (-town-refuse)", status: 403) }
-            }
-            setGoing = refuse
-            setHeart = refuse
-            setNewsHeart = { _, _ in }
-            setMember = refuse
-            setFollow = { target, on in try await refuse(target.id, on) }
-            readFollow = { Self.sampleFollowCard($0) }
-        case .offline:
-            setGoing = { _, _ in throw URLError(.notConnectedToInternet) }
-            setHeart = { _, _ in throw URLError(.notConnectedToInternet) }
-            setNewsHeart = { _, _ in throw URLError(.notConnectedToInternet) }
-            setMember = { _, _ in throw URLError(.notConnectedToInternet) }
-            setFollow = { _, _ in throw URLError(.notConnectedToInternet) }
-            readFollow = { _ in throw URLError(.notConnectedToInternet) }
-        }
-        // Only the live backend needs an account: sample cards always offered Join, and
-        // the Eyes pass must not hang on the live anonymous sign-in, limited per network.
-        // Waiting taps are kept only for real ones: never a sample's, and never in a test
-        // run, which could otherwise send a tap left on the simulator.
-        let keeps = backend == .live && !AuthStore.isTestRun
+        let api = CommunityAPI(supabase), social = SocialAPI(supabase)
+        // Only live needs an account: sample cards always offered Join, and the Eyes pass must not hang on the live
+        // anonymous sign-in, limited per network. Waiting taps are kept only for real ones: never a sample's, and
+        // never in a test run, which could otherwise send a tap left on the simulator.
+        let live = supabase.mode == .live
         let auth = supabase.auth
-        self.init(signedIn: auth.isSignedIn, needsAccount: backend == .live,
+        self.init(signedIn: auth.isSignedIn, needsAccount: live,
                   realAccount: { auth.hasAccount }, hold: Self.hold, flip: .seconds(Self.flip),
-                  keep: keeps ? .standard : nil, owner: { auth.userId },
-                  setGoing: setGoing, setHeart: setHeart, setNewsHeart: setNewsHeart, setMember: setMember,
-                  setFollow: setFollow, readFollow: readFollow)
+                  keep: live && !AuthStore.isTestRun ? .standard : nil, owner: { auth.userId },
+                  setGoing: { eventID, going in
+                      // Daily's sample Events ("daily-e1") are Going on this run only.
+                      guard UUID(uuidString: eventID) != nil else { return try supabase.keptWrite() }
+                      if going { try await api.rsvpEvent(eventID) } else { try await api.unRsvpEvent(eventID) }
+                  },
+                  setHeart: { eventID, hearted in
+                      // Daily's sample Suggestions ("daily-s1") are hearted on this run only.
+                      guard UUID(uuidString: eventID) != nil else { return try supabase.keptWrite() }
+                      if hearted { try await social.likeEvent(eventID) } else { try await social.unlikeEvent(eventID) }
+                  },
+                  setNewsHeart: { newsID, hearted in
+                      // The sample stories ("n1") are hearted on this run only.
+                      guard UUID(uuidString: newsID) != nil else { return try supabase.keptWrite() }
+                      if hearted { try await social.likeNews(newsID) } else { try await social.unlikeNews(newsID) }
+                  },
+                  setMember: { groupID, member in
+                      if member { try await api.joinClub(groupID) } else { try await api.leaveClub(groupID) }
+                  },
+                  setFollow: { try await api.followWrite($0, $1) },
+                  readFollow: { target in try await supabase.ask({ try await api.followCard(target) },
+                                                               sample: { Self.sampleFollowCard(target) }) })
     }
 
     /// `-town-samples`: Krewe's numbers off the Check-in 1 mock (128 followers, Sam and two more

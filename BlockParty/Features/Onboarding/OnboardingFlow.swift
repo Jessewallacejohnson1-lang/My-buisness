@@ -415,10 +415,10 @@ struct OnboardingFlow: View {
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
         #if DEBUG
-        if LaunchFlags.backend == .samples { return OnboardingFlow.sampleMatches(phones) }
+        if Supabase.app.mode.samples { return OnboardingFlow.sampleMatches(phones) }
         #endif
         guard AuthStore.shared.hasAccount else { return [] }
-        return try await CommunityAPI(auth: AuthStore.shared).matchContacts(emails: emails, phones: phones)
+        return try await CommunityAPI(.app).matchContacts(emails: emails, phones: phones)
     }
 
     #if DEBUG
@@ -434,7 +434,7 @@ struct OnboardingFlow: View {
     }
 
     /// `-town-samples` answers Contacts' check, so its answer counts as a real one (`firstHere`).
-    static var samplesCheck: Bool { LaunchFlags.backend == .samples }
+    static var samplesCheck: Bool { Supabase.app.mode.samples }
     #else
     static let samplesCheck = false
     #endif
@@ -512,7 +512,7 @@ struct OnboardingFlow: View {
     }
 
     private func readSuggestions() async {
-        let events = try? await CommunityAPI(auth: AuthStore.shared).upcomingTags()
+        let events = try? await CommunityAPI(.app).upcomingTags()
         suggestions = (try? await FollowSuggestions.load(events: events ?? [])) ?? []
         readAhead()
     }

@@ -171,37 +171,19 @@ final class TownFeed {
         views = FeedViews(send: send)
     }
 
-    /// The live feed, or under DEBUG `-town-samples` the sample events, so design
-    /// work has photos under the chrome and never reads the live database;
-    /// `-town-offline` keeps the samples on screen with every read failing. Live, every read
-    /// and write goes through `supabase`, the session's one client (`AppSession`).
+    /// The live feed, or under DEBUG `-town-samples` the sample events, so design work has photos under the chrome
+    /// and never reads the live database; `-town-offline` keeps the samples on screen as from a last visit, with every
+    /// read failing as the client says. Every read and write goes through `supabase`, the session's one client
+    /// (`AppSession`), which alone knows which it is.
     convenience init(supabase: Supabase, actions: RealLifeActions? = nil, live: LiveGames? = nil) {
         #if DEBUG
-        switch LaunchFlags.backend {
-        case .offline:
-            // `-town-offline-for <s>`: a first launch with no kept list, signal back after that many seconds.
-            if let seconds = LaunchFlags.value(.townOfflineFor).flatMap(Double.init) {
-                let back = Date().addingTimeInterval(seconds)
-                self.init(read: {
-                    guard Date() >= back else { throw URLError(.notConnectedToInternet) }
-                    return TownFixtures.townEntries()
-                }, actions: actions, live: live)
-                return
-            }
-            // `-town-server-fault`: the server answers every read with a 500 instead (town-feed 68).
-            let failure: Error = LaunchFlags.has(.townServerFault)
-                ? SupabaseError(message: "server fault", status: 500) : URLError(.notConnectedToInternet)
-            self.init(read: { throw failure },
-                      kept: { TownFixtures.townEntries() }, actions: actions, live: live)
-            return
-        case .samples:
+        if supabase.mode != .live {
             // Mute and the Muted list kept in memory, so the Eyes pass shows both (ticket 21).
             let mutes = SampleMutes()
-            self.init(read: { TownFixtures.townEntries() }, actions: actions,
+            self.init(read: { try supabase.sample { TownFixtures.townEntries() } },
+                      kept: { supabase.mode.keepsSamples ? TownFixtures.townEntries() : nil }, actions: actions,
                       choose: mutes.choose, readMuted: { mutes.list }, live: live)
             return
-        case .live:
-            break
         }
         #endif
         // A test run never records views for whatever account the simulator kept. A plain

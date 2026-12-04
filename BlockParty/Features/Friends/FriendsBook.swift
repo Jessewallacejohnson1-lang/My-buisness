@@ -126,43 +126,37 @@ final class FriendsBook {
     }
 
     /// Supabase; under DEBUG `-town-samples` the sample neighbours, every tap succeeding and
-    /// going nowhere, and under `-town-offline` every read and tap failing
-    /// (`RealLifeActions.backend`).
-    /// Live, through `supabase`, the session's one client (`AppSession`).
+    /// going nowhere, and under `-town-offline` every read and tap failing, as the client says.
+    /// Through `supabase`, the session's one client (`AppSession`).
     convenience init(supabase: Supabase) {
-        switch LaunchFlags.backend {
-        case .live:
-            let api = { CommunityAPI(supabase) }
-            self.init(read: { try await api().getFriends() },
-                      readBlocked: { try await api().getBlocked() },
-                      readDot: { try await api().friendsDot() },
-                      markSeen: { try await api().markFriendsSeen() },
-                      write: { try await api().friendWrite($0, $1) },
-                      readSuggestions: { try await api().peopleYouMayKnow() },
-                      writeHide: { try await api().hideSuggestion($0) },
-                      hasAccount: { supabase.auth.hasAccount })
-        case .samples:
+        #if DEBUG
+        if supabase.mode != .live {
             // DEBUG `-friends-fail` makes every tap fail, `-friends-limit` every Add friend hit
             // the daily limit, so the flip back, the shake and the alert can be recorded.
             let fails = LaunchFlags.has(.friendsFail), limited = LaunchFlags.has(.friendsLimit)
-            self.init(read: { Self.samplePage() },
-                      readBlocked: { Neighbor.samples.filter { $0.relation == .blocked } },
-                      readDot: { true }, markSeen: {},
-                      write: { action, _ in
+            self.init(read: { try supabase.sample { Self.samplePage() } },
+                      readBlocked: { try supabase.sample { Neighbor.samples.filter { $0.relation == .blocked } } },
+                      readDot: { try supabase.sample { true } }, markSeen: { try supabase.sample {} },
+                      write: { action, _ in try supabase.sample {
                           if fails { throw URLError(.notConnectedToInternet) }
                           if limited, action == .add { throw SupabaseError(message: "friend_limit", status: 400) }
                           return Self.answer(to: action)
-                      },
-                      readSuggestions: { Neighbor.sampleSuggestions },
-                      writeHide: { _ in if fails { throw URLError(.notConnectedToInternet) } },
+                      } },
+                      readSuggestions: { try supabase.sample { Neighbor.sampleSuggestions } },
+                      writeHide: { _ in try supabase.sample { if fails { throw URLError(.notConnectedToInternet) } } },
                       hasAccount: { true })
-        case .offline:
-            let offline = URLError(.notConnectedToInternet)
-            self.init(read: { throw offline }, readBlocked: { throw offline },
-                      readDot: { throw offline }, markSeen: { throw offline },
-                      write: { _, _ in throw offline }, readSuggestions: { throw offline },
-                      writeHide: { _ in throw offline }, hasAccount: { true })
+            return
         }
+        #endif
+        let api = CommunityAPI(supabase)
+        self.init(read: { try await api.getFriends() },
+                  readBlocked: { try await api.getBlocked() },
+                  readDot: { try await api.friendsDot() },
+                  markSeen: { try await api.markFriendsSeen() },
+                  write: { try await api.friendWrite($0, $1) },
+                  readSuggestions: { try await api.peopleYouMayKnow() },
+                  writeHide: { try await api.hideSuggestion($0) },
+                  hasAccount: { supabase.auth.hasAccount })
     }
 
     // MARK: What screens read

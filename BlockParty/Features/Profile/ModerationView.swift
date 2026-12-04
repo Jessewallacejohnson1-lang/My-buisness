@@ -348,7 +348,6 @@ final class ModerationModel: ObservableObject {
 }
 
 struct ModerationView: View {
-    @EnvironmentObject private var auth: AuthStore
     @StateObject private var model: ModerationModel
     @Environment(\.dismiss) private var dismiss
     @State private var link: SafariLink?
@@ -359,7 +358,7 @@ struct ModerationView: View {
         _model = StateObject(wrappedValue: ModerationModel(preview: preview))
     }
 
-    private var api: CommunityAPI { CommunityAPI(auth: auth) }
+    private var api: CommunityAPI { CommunityAPI(.app) }
     private var pendingCount: Int { model.posts.count + model.clubs.count + model.reports.count + model.messages.count
         + model.comments.count }
 

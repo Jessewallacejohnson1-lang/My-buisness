@@ -18,7 +18,7 @@ final class CommentsTests: XCTestCase {
     }
 
     private func api(_ server: FakeServer) -> CommunityAPI {
-        CommunityAPI(auth: FakeTokenProvider(userId: "me"), send: server.send)
+        CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
     }
 
     private func methods(_ server: FakeServer, _ path: String) -> [String] {

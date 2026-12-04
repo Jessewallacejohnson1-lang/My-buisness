@@ -62,8 +62,8 @@ final class MapModel: ObservableObject {
 
     // MARK: Lifecycle (driven by SJMapView.onAppear/onDisappear + scenePhase)
 
-    func start(auth: AuthStore, feed: TownFeed, live: LiveGames) {
-        if readSpots == nil { readSpots = { try await CommunityAPI(auth: auth).eventSpots($0).compactMapValues(\.coordinate) } }
+    func start(feed: TownFeed, live: LiveGames) {
+        if readSpots == nil { readSpots = { try await CommunityAPI(.app).eventSpots($0).compactMapValues(\.coordinate) } }
         self.feed = feed
         self.live = live
         guard !started else { return }

@@ -14,9 +14,9 @@ final class SupabaseRequestTests: XCTestCase {
     private lazy var auth = FakeTokenProvider()
     private lazy var server = FakeServer()
 
-    private var community: CommunityAPI { CommunityAPI(auth: auth, send: server.send) }
-    private var social: SocialAPI { SocialAPI(auth: auth, send: server.send) }
-    private var profiles: ProfileAPI { ProfileAPI(auth: auth, send: server.send) }
+    private var community: CommunityAPI { CommunityAPI(Supabase(auth: auth, send: server.send)) }
+    private var social: SocialAPI { SocialAPI(Supabase(auth: auth, send: server.send)) }
+    private var profiles: ProfileAPI { ProfileAPI(Supabase(auth: auth, send: server.send)) }
     private var last: URLRequest { server.requests.last! }
     private var lastBody: [String: AnyHashable]? { server.lastBody as? [String: AnyHashable] }
 
@@ -349,13 +349,75 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(server.requests.count, before, "no account: nothing sent")
     }
 
-    func testOfflineSendsNothing() async {
-        do {
-            _ = try await ProfileAPI(auth: auth, send: .offline).uploadPhoto(Data([1]))
-            XCTFail("offline upload went through")
-        } catch {
-            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+    // MARK: - Live, samples or offline (codebase-health-3 07)
+
+    private func client(_ mode: Supabase.Mode) -> Supabase { Supabase(auth: auth, send: server.send, mode: mode) }
+
+    /// Showing samples, nothing goes out as an account: a write, an upload and an edge function are answered on the
+    /// phone, accepted, and a read open to everyone goes with the public key alone, even with a session kept.
+    func testSamplesSendNoWriteAndNothingAsTheAccount() async throws {
+        let db = client(.samples(refuse: false))
+        try await CommunityAPI(db).rsvpEvent(UUID().uuidString)
+        try await CommunityAPI(db).joinClub(UUID().uuidString)
+        _ = try await ProfileAPI(db).uploadPhoto(Data([1]))
+        try await db.invoke("moderate-post", ["id": "a"])
+        XCTAssertEqual(server.requests.count, 0, "no write left the phone")
+
+        _ = try await CommunityAPI(db).eventSpots(["a1"])
+        XCTAssertEqual(server.requests.count, 1)
+        XCTAssertNil(last.value(forHTTPHeaderField: "Authorization"), "never as the kept account")
+
+        auth.userId = nil
+        try await CommunityAPI(db).joinClub(UUID().uuidString)
+        XCTAssertEqual(server.requests.count, 1, "no account needed: nothing is sent")
+    }
+
+    /// `-town-refuse`: every write is refused on the phone, so the shake can be recorded.
+    func testSamplesRefuseEveryWriteUnderRefuse() async {
+        await XCTAssertThrowsStatus(403, message: "refused (-town-refuse)") {
+            try await CommunityAPI(self.client(.samples(refuse: true))).rsvpEvent(UUID().uuidString)
         }
+        XCTAssertEqual(server.requests.count, 0)
+    }
+
+    /// Offline, every call fails as no signal without sending, or as the server's 500; once it's back, a read
+    /// open to everyone goes out again.
+    func testOfflineFailsEveryCallUntilItIsBack() async throws {
+        let offline = CommunityAPI(client(.offline(back: .distantFuture, fault: false, kept: true)))
+        let calls: [() async throws -> Void] = [{ _ = try await offline.eventSpots(["a1"]) }, { try await offline.rsvpEvent("x") }]
+        for call in calls {
+            do { try await call(); XCTFail("offline went through") } catch {
+                XCTAssertTrue(SupabaseHTTP.noSignal(error), "the bar's offline pill")
+            }
+        }
+        await XCTAssertThrowsStatus(500, message: "server fault") {
+            _ = try await CommunityAPI(self.client(.offline(back: .distantFuture, fault: true, kept: true))).eventSpots(["a1"])
+        }
+        XCTAssertEqual(server.requests.count, 0)
+
+        _ = try await CommunityAPI(client(.offline(back: Date(), fault: false, kept: false))).eventSpots(["a1"])
+        XCTAssertEqual(server.requests.count, 1, "back")
+    }
+
+    /// A screen's hand-built sample is the client's to give: live asks the server, samples answer at once, offline
+    /// fails as no signal; only offline keeps the samples as from a last visit, and a first launch keeps none.
+    func testTheClientPicksLiveSampleOrFailure() async throws {
+        let live = { () async throws -> String in "server" }
+        let answer = try await client(.live).ask(live, sample: { "sample" })
+        XCTAssertEqual(answer, "server")
+        let sample = try await client(.samples(refuse: true)).ask(live, sample: { "sample" })
+        XCTAssertEqual(sample, "sample")
+        do {
+            _ = try await client(.offline(back: .distantFuture, fault: false, kept: true)).ask(live, sample: { "sample" })
+            XCTFail("offline answered")
+        } catch { XCTAssertTrue(SupabaseHTTP.noSignal(error)) }
+        let back = try await client(.offline(back: Date(), fault: false, kept: false)).ask(live, sample: { "sample" })
+        XCTAssertEqual(back, "sample", "back: the samples")
+
+        XCTAssertFalse(Supabase.Mode.live.keepsSamples)
+        XCTAssertFalse(Supabase.Mode.samples(refuse: false).keepsSamples)
+        XCTAssertTrue(Supabase.Mode.offline(back: .distantFuture, fault: false, kept: true).keepsSamples)
+        XCTAssertFalse(Supabase.Mode.offline(back: .distantFuture, fault: false, kept: false).keepsSamples)
     }
 
     // MARK: - Moderation
