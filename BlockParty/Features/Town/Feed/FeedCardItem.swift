@@ -66,12 +66,12 @@ struct FeedCardItem: Identifiable, Hashable {
     var place: FeedCardImageSource? = nil
     /// The place's other photos after `place` (event-card 02).
     var placeMore: [FeedCardImageSource] = []
+    /// `place` is its place's cover (`PlacePicture.cover`), whether or not the Event has its own photo.
+    var placeCover = false
     /// `image` is its place's cover, not a photo of the Event: its Town card is the white card and
     /// its Event of the day is passed over; its page and every other screen still show the cover
     /// (Jesse, 2026-11-04, BP app town-feed 40).
-    var coverOnly = false
-    /// `place` is its place's cover (`PlacePicture.cover`), whether or not the Event has its own photo.
-    var placeCover = false
+    var coverOnly: Bool { placeCover && image == place }
     /// `image` is a flyer: the Event page and the Block Party tab's cards show it whole, over a blurred copy
     /// of itself (Jesse, 2026-11-05, BP app event-photos 16).
     var whole = false
