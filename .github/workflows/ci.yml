@@ -59,6 +59,14 @@ jobs:
           sudo xcode-select -s "$latest"
           xcodebuild -version
 
+      # Swift packages (Mapbox) kept between runs in SourcePackages/, keyed on Package.resolved: both
+      # xcodebuild -showdestinations below and the build resolve them, which took 48 s and more on a
+      # fresh runner (BP app faster-ships 01). actions/cache is GitHub's own, not a third party's.
+      - uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('BlockParty.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
       # Resolve a device at run time — runner simulator inventory changes without
       # warning. Ask xcodebuild what it will ACCEPT for this scheme rather than
       # asking simctl what exists: the runner carries several iOS runtimes, and
@@ -74,7 +82,8 @@ jobs:
           udid=""
           for attempt in 1 2 3; do
             xcrun simctl list devices available >/dev/null 2>&1 || true
-            dests="$(xcodebuild -showdestinations -project BlockParty.xcodeproj -scheme BlockParty 2>/dev/null \
+            dests="$(xcodebuild -showdestinations -project BlockParty.xcodeproj -scheme BlockParty \
+                     -clonedSourcePackagesDirPath "$PWD/SourcePackages" 2>/dev/null \
                      | grep 'platform:iOS Simulator' | grep -v placeholder || true)"
             echo "Destinations xcodebuild accepts for this scheme (try $attempt):"
             echo "$dests"
@@ -132,6 +141,7 @@ jobs:
               -project BlockParty.xcodeproj \
               -scheme BlockParty \
               -destination "id=${{ steps.sim.outputs.udid }}" \
+              -clonedSourcePackagesDirPath "$PWD/SourcePackages" \
               CODE_SIGNING_ALLOWED=NO
           }
           run_tests() {
@@ -171,10 +181,12 @@ jobs:
       - name: Check generated instruction files and the generator's tests
         run: bash scripts/ci_checks.sh rules
 
-  checks:
-    name: Database and morning job checks
+  # The database stories and the registry's checks were one job, one half after the other, and it set
+  # when GitHub's verdict came on most pushes (8.0 min median, 2026-12-01): two jobs side by side now
+  # (BP app faster-ships 01). The database stories take about 6 minutes.
+  db:
+    name: Database stories
     runs-on: ubuntu-latest
-    # Needs about 9.4 minutes; 10 cancelled it twice in a row on 2026-12-02 (BP app backlog 20).
     timeout-minutes: 15
 
     steps:
@@ -191,6 +203,14 @@ jobs:
 
       - name: Database stories
         run: bash scripts/ci_checks.sh db
+
+  registry:
+    name: Morning job and edge function checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
 
       # The registry's validator and the morning job's self-tests, all offline. Their libraries
       # are listed in sources/scripts/ci-packages.txt (import name, Ubuntu package); the runner's
