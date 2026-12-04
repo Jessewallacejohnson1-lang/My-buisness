@@ -43,7 +43,8 @@ flake moves to Fixed, dated, and stays there.
   in a full run on feat/profile-left (Profile only) and once alone, passed alone on the next try · red again 2026-11-30
   in a full run on feat/bp-tab-calendar (the Block Party tab's week; no @ names code) and once alone, passed alone on
   the next try · red again 2026-12-02 in a full run on feat/google-sign-in (onboarding only) at load about 3, passed
-  alone straight after · red three times in a row on 2026-11-19 about 19:25 on the Mac (a full run on
+  alone straight after · red again 2026-12-04 in a full run on feat/onboarding-next-15 (onboarding only), green on
+  its retry · red three times in a row on 2026-11-19 about 19:25 on the Mac (a full run on
   feat/business-profile-look, then twice alone, once on main a6a6c5c), green in big-art-shared's run at 19:09 and
   on GitHub · no fix yet
 - 2026-10-30 · `town_feed.test.mjs` "the feed is read in under 100 ms with 5,000 people" · red on
