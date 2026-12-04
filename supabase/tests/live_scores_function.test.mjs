@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { listen, schoolReads } from '../functions/live-scores/index.ts';
+import { feedOf, listen, schoolReads } from '../functions/live-scores/index.ts';
 
 const SCHOOL = 'https://gobennies.com/api/livestats?game_id=10289';
 const hockey = readFileSync(new URL('sidearm-live-csb-whockey.json', import.meta.url), 'utf8');
@@ -106,4 +106,28 @@ test("one minute: every failure reaches the database with its reason, a failed p
   assert.deepEqual(fetched.filter((f) => f.url.startsWith(SCHOOL)).map((f) => f.at), [4500, 34500],
                    "the school's site at :05 and :35 only");
   assert.deepEqual(loose, [], 'no failed read left unheard');
+});
+
+test("an SJU game, which SIDEARM's list gives no feed, is read from gojohnnies.com by its list id; CSB's feed stays", () => {
+  // SIDEARM's list on 2026-12-02, trimmed: SJU's game has only its live page, CSB's away game the home school's feed.
+  const at = Date.parse('2026-12-03T01:30:00Z');
+  const list = [
+    { id: 9434, date_info: { datetime_utc: '2026-12-03T01:00:00Z' }, sport: { shortname: 'mbball' },
+      media: { livestats: 'https://gojohnnies.com/sidearmstats/mbball/summary', livestats_feed: null },
+      home_team: { name: "Saint John's University" }, away_team: { name: 'Hamline' } },
+    { id: 9756, date_info: { datetime_utc: '2026-12-03T01:00:00Z' }, sport: { shortname: 'wbball' },
+      media: { livestats: 'https://hamlineathletics.com/sidearmstats/wbball/summary',
+               livestats_feed: 'https://hamlineathletics.com/api/livestats?game_id=9756' },
+      home_team: { name: 'Hamline University' }, away_team: { name: 'Saint Benedict' } },
+    { id: 10370, date_info: { datetime_utc: '2026-12-03T01:00:00Z' }, sport: { shortname: 'wbball' },
+      media: { livestats: 'https://gobennies.com/sidearmstats/wbball/summary',
+               livestats_feed: 'https://gobennies.com/api/livestats?game_id=10370' },
+      home_team: { name: 'College of Saint Benedict' }, away_team: { name: 'Augsburg' } },
+  ];
+  assert.equal(feedOf(list, { id: 'sju', grp: 'livestats/csbsju/mbball/game' }, at),
+               'https://gojohnnies.com/api/livestats?game_id=9434');
+  assert.equal(feedOf(list, { id: 'csb', grp: 'livestats/csb/wbball/game' }, at),
+               'https://gobennies.com/api/livestats?game_id=10370');
+  // A live page on another school's site is never turned into a file there.
+  assert.equal(feedOf(list.slice(0, 2), { id: 'csb', grp: 'livestats/csb/wbball/game' }, at), null);
 });
