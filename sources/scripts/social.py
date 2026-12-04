@@ -297,7 +297,8 @@ def _http(method, path, body=None):
                                  headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {os.environ['APIFY_TOKEN']}"}
                                                                            if os.environ.get("APIFY_TOKEN") else {})})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read())
+        raw = r.read()
+        return json.loads(raw) if raw else None  # a delete answers with no body (smooth-mornings 22)
 
 
 def _composio(slug, args):
@@ -1224,6 +1225,16 @@ def selftest():
     finally:
         globals()["last_read"], globals()["blocked"] = real_last_read, real_blocked
     check(said == [block_line("Too many outstanding invoices")], "the account turned off is said even when its marks can't be read")
+    class Empty:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b""
+    real_open = urllib.request.urlopen
+    urllib.request.urlopen = lambda req, timeout=None: Empty()
+    try:
+        check(_http("DELETE", "/actor-tasks/x") is None, "Apify's empty answer to a delete is None, not a crash (smooth-mornings 22)")
+    finally:
+        urllib.request.urlopen = real_open
     check(actor_input("facebook", ["u"], "2026-11-11T14:30:00")["onlyPostsNewerThan"] == "2026-11-11T14:30:00",
           "a task reads back to a time")
     check([s for s in SCHEDULES if s[2] == "busy"] == [("bp-busy-7pm", "0 19 * * *", "busy")]
