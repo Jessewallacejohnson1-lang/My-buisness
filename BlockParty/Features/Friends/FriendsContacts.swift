@@ -90,7 +90,7 @@ final class ContactsMatch {
     private let match: ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)]
 
     init(match: @escaping ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)] = {
-        try await CommunityAPI(auth: AuthStore.shared).matchContacts(emails: $0, phones: $1)
+        try await CommunityAPI(.app).matchContacts(emails: $0, phones: $1)
     }) {
         self.match = match
     }
@@ -146,7 +146,7 @@ final class ContactsMatch {
         // big book a newcomer late in the alphabet can be missed. Sort by join date server-side if so.
         let send = ContactCodes.payload(contacts)
         guard !(send.emails.isEmpty && send.phones.isEmpty),
-              let found = try? await CommunityAPI(auth: AuthStore.shared).matchContacts(emails: send.emails, phones: send.phones)
+              let found = try? await CommunityAPI(.app).matchContacts(emails: send.emails, phones: send.phones)
         else { return nil }
         return newcomers(found.map(\.neighbor), since: since)
     }

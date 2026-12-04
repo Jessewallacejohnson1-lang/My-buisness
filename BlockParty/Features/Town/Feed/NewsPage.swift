@@ -22,7 +22,7 @@ nonisolated struct NewsCaption: Hashable, Sendable {
 /// is asked again the next time a card asks.
 @MainActor @Observable
 final class NewsPostWords {
-    static let shared = NewsPostWords { try await CommunityAPI(auth: AuthStore.shared).getNewsWords($0) }
+    static let shared = NewsPostWords { try await CommunityAPI(.app).getNewsWords($0) }
 
     /// Each read News with words of its own, by id.
     private(set) var words: [String: NewsCaption] = [:]

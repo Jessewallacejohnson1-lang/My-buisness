@@ -485,7 +485,7 @@ struct GroupMeetsSheet: View {
         problem = nil
         defer { saving = false }
         do {
-            switch try await CommunityAPI(auth: AuthStore.shared).setGroupMeets(group.id, draft) {
+            switch try await CommunityAPI(.app).setGroupMeets(group.id, draft) {
             case .saved(let schedule):
                 saved(schedule, draft.savedPlace)
                 dismiss()

@@ -1359,7 +1359,7 @@ struct NewPostSheet: View {
     }
 
     private func post() {
-        let api = CommunityAPI(auth: AuthStore.shared)
+        let api = CommunityAPI(.app)
         Task {
             if model.editing != nil {
                 if let edit = await model.saveEdit(api: api) {

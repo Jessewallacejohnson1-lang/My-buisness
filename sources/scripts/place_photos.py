@@ -318,6 +318,9 @@ SUBJECTS = [
     ('shopping', r'black friday|pink friday|days of giving|holiday launch|holiday collection|open house|boo-tique|twinkle'),
     ('library', r'learning commons|popcorn|paws for'), ('dinner', r'gala|dinner|banquet'),
     ('party', r'party|haunted'),
+    # Last, so a word before them wins (a golf outing dinner is dinner). A game reads only its sport: these
+    # name a game's action photo (BP app game-card 43).
+    ('baseball', r'baseball'), ('softball', r'softball'), ('lacrosse', r'lacrosse'), ('tennis', r'tennis'), ('golf', r'golf'),
 ]
 BY_CATEGORY = {'watch_sports': 'sports', 'play_sports': 'sports', 'live_music': 'concert', 'art_theater': 'theater',
                'faith': 'worship', 'books': 'library', 'health': 'health', 'festivals': 'festival',
@@ -361,7 +364,7 @@ GAME_CARD_RULE = 'cardinality(p_team_ids) = 2 and p_sport is not null'  # privat
 # A sport, a game card or a meet has no photo of its own yet (Jesse, 2026-10-30: "dont worry about games for now"),
 # dance teams included (Jesse, 2026-11-02); its card shows the scene pool. `sports` is a sports category's fallback.
 SPORTS = ('hockey', 'basketball', 'wrestling', 'swimming', 'gymnastics', 'volleyball', 'football', 'cross-country',
-          'track', 'soccer', 'dance', 'sports')
+          'track', 'soccer', 'baseball', 'softball', 'lacrosse', 'tennis', 'golf', 'dance', 'sports')
 
 
 def game_card(e):
@@ -1131,6 +1134,10 @@ def selftest():
          bool(SOCIAL.search('www.facebook.com')) and bool(SOCIAL.search('instagram.com')) and not SOCIAL.search('myfacebookfan.com')),
         ('a sauna night with yoga in its title is sauna', subject('Sauna, Yoga, Ice Bath, Cider', None, 'health') == 'sauna'),
         ('the sport field names the subject', subject('Cathedral vs Foley · JV', 'Boys Basketball') == 'basketball'),
+        ('a spring sport is its own subject (game-card 43)', subject('SJU Baseball vs Buena Vista', 'Baseball') == 'baseball'
+         and subject('CSB Softball vs Simpson', 'Softball') == 'softball' and subject('x', 'Boys Tennis') == 'tennis'
+         and subject('x', "Women's Golf") == 'golf' and subject('x', 'Lacrosse') == 'lacrosse'
+         and subject('Golf Outing Dinner') == 'dinner'),
         ('a game with no sport is read from its title', subject('Albany Gymnastics vs Annandale', None, 'watch_sports') == 'gymnastics'),
         ('a jazz festival is band, a powwow is festival', subject('Central Lakes Jazz Festival') == 'band'
          and subject('Ptanyetu Powwow', None, 'festivals') == 'festival'),

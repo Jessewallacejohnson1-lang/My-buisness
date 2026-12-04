@@ -112,7 +112,7 @@ struct EditProfileView: View {
     /// when the sheet opens, not to change a name. Without the follows it's a failed read: nothing
     /// could say which you follow.
     private func loadSchools() async {
-        guard let follows = try? await CommunityAPI(auth: AuthStore.shared).myFollows() else {
+        guard let follows = try? await CommunityAPI(.app).myFollows() else {
             schools = []
             return
         }

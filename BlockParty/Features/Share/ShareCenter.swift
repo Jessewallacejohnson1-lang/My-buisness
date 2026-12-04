@@ -232,7 +232,7 @@ final class ShareCenter: ObservableObject {
         guard let eventID else { return }
         Task {
             do {
-                try await CommunityAPI(auth: AuthStore.shared).recordFeedActions([FeedAction(itemID: eventID, kind: .share)])
+                try await CommunityAPI(.app).recordFeedActions([FeedAction(itemID: eventID, kind: .share)])
             } catch {
                 Log.network("ShareCenter: share not recorded: \(error)")
             }

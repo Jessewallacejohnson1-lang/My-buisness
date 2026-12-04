@@ -808,7 +808,7 @@ final class SearchModelTests: XCTestCase {
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (Data("[\(rows.joined(separator: ","))]".utf8), response)
         }
-        let read = try await CommunityAPI(auth: FakeTokenProvider(), send: send).schoolsAndActivities(page: 2)
+        let read = try await CommunityAPI(Supabase(auth: FakeTokenProvider(), send: send)).schoolsAndActivities(page: 2)
         XCTAssertEqual(read.activities.map(\.id), ["a0", "a1", "a2", "a3", "a4"])
         XCTAssertEqual(offsets, ["0", "2", "4"], "a short page is the last")
     }
@@ -853,7 +853,7 @@ final class SearchModelTests: XCTestCase {
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (Data(#"[{"id": "k1", "date": "2026-11-12", "time": null}]"#.utf8), response)
         }
-        let read = try await CommunityAPI(auth: FakeTokenProvider(), send: send).activitiesNext(teams: ["kennedy", "st-cloud-norsemen"])
+        let read = try await CommunityAPI(Supabase(auth: FakeTokenProvider(), send: send)).activitiesNext(teams: ["kennedy", "st-cloud-norsemen"])
         XCTAssertEqual(read, [ActivityNext(id: "k1", date: "2026-11-12", time: nil)])
         XCTAssertEqual(asked["p_teams"] as? [String], ["kennedy", "st-cloud-norsemen"])
     }

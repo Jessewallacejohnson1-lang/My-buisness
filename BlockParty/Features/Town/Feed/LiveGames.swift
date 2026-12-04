@@ -35,9 +35,9 @@ final class LiveGames {
         self.listen = listen
     }
 
-    /// The app's: one `club_events` connection, signed in as the session's account (else the public key).
-    /// Under DEBUG `-town-live`, a replayed game instead.
-    convenience init(token: @escaping () async -> String?) {
+    /// The app's: one `club_events` connection, signed in as the session's account (else the public key), and
+    /// none while the client isn't live. Under DEBUG `-town-live`, a replayed game instead.
+    convenience init(supabase: Supabase) {
         self.init(listen: { _ in })
         #if DEBUG
         if LaunchFlags.has(.townLive) {
@@ -45,7 +45,8 @@ final class LiveGames {
             return
         }
         #endif
-        let client = RealtimeClient(table: "club_events", tokenProvider: token)
+        guard supabase.mode == .live else { return }
+        let client = RealtimeClient(table: "club_events", tokenProvider: { try? await supabase.auth.validAccessToken() })
         client.onChange = { [weak self] change in self?.changed(change) }
         listen = { on in on ? client.start() : client.stop() }
     }

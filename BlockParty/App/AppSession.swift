@@ -103,7 +103,7 @@ final class AppSession {
     convenience init(profile: ProfileModel, supabase: Supabase? = nil, phone: UserDefaults? = nil) {
         let supabase = supabase ?? .app
         let actions = RealLifeActions(supabase: supabase)
-        let live = LiveGames(token: { try? await supabase.auth.validAccessToken() })
+        let live = LiveGames(supabase: supabase)
         self.init(actions: actions, townFeed: TownFeed(supabase: supabase, actions: actions, live: live),
                   searchModel: SearchModel(supabase: supabase, defaults: phone ?? .standard, actions: actions),
                   friendsBook: FriendsBook(supabase: supabase), you: YouModel(supabase: supabase),

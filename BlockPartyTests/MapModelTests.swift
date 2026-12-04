@@ -53,7 +53,7 @@ final class MapModelTests: XCTestCase {
     /// at start can't stand in for the one a test waits for.
     private func open() async {
         await feed.refresh()
-        model.start(auth: AuthStore(), feed: feed, live: live)
+        model.start(feed: feed, live: live)
     }
 
     /// Waits until `done` holds, up to 10 s: the map's reads run in their own tasks.

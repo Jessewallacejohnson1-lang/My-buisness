@@ -78,7 +78,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         // places for them, as every launch did before onboarding 27. The Welcome still shows: it
         // isn't a real account, and it carries the test mark. Not for tests or sample data, which make no live account.
         if session == nil, LaunchFlags.has(.skipOnboarding) || LaunchFlags.has(.onboarding), !Self.isTestRun,
-           LaunchFlags.backend == .live,
+           LaunchFlags.mode == .live,
            let data = try? await gotrue("signup", body: ["data": Self.testMark]) {
             try? setSession(from: data)
         }
@@ -307,7 +307,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// 19, 27). ponytail: signs out even when the delete didn't go through (offline); the account
     /// then stays on the server with no way back in. Retry it if that ever matters.
     func deleteAccount() async {
-        do { try await Supabase(auth: self, send: send ?? .live).rpc("delete_my_account") } catch {
+        do { try await Supabase(auth: self, send: send ?? .live, mode: LaunchFlags.mode).rpc("delete_my_account") } catch {
             Log.network("AuthStore: account not deleted: \(error)")
         }
         await signOut()

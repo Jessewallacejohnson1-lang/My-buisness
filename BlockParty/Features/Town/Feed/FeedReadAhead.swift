@@ -55,11 +55,11 @@ struct FeedPictures: Equatable {
         } else if case .placeLogo(let picture) = item.image {
             pictures.logos.append(picture.url)
         }
-        for picture in [item.hostPicture] + item.collabs.map(\.picture) {
+        for picture in [item.hostMark.picture] + item.collabs.map(\.picture) {
             guard let picture else { continue }
             if picture.kind == .logo { pictures.logos.append(picture.url) } else { pictures.faces.append(picture.url) }
         }
-        pictures.faces += [item.hostAvatar].compactMap { $0 } + item.friendsGoing.compactMap(\.photo)
+        pictures.faces += item.friendsGoing.compactMap(\.photo)
             + item.goingAvatars.prefix(3)
         return pictures
     }

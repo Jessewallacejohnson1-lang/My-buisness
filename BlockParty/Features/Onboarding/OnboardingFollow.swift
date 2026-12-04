@@ -268,7 +268,7 @@ enum FollowSuggestions {
 
     /// The Places, schools and pages, read together, with the upcoming Events the step read.
     static func load(events: [UpcomingTags]) async throws -> [FollowSuggestion] {
-        let api = CommunityAPI(auth: AuthStore.shared)
+        let api = CommunityAPI(.app)
         async let places = api.getPlaces()
         // Without them a place shows its logo, or its letters.
         async let photos = try? api.getPlacePhotos()
@@ -288,7 +288,7 @@ enum FollowSuggestions {
 
     /// The schools and pages alone, for Edit Profile's Schools: its tiles need no Place or Event.
     static func loadSchools() async throws -> [FollowSuggestion] {
-        let (s, p) = try await CommunityAPI(auth: AuthStore.shared).followableSchoolsAndPages()
+        let (s, p) = try await CommunityAPI(.app).followableSchoolsAndPages()
         return build(places: [], schools: s, pages: p, events: [])
     }
 }

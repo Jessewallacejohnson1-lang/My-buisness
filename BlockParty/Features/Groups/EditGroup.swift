@@ -330,7 +330,7 @@ struct EditGroupSheet: View {
             return
         }
         #endif
-        let api = CommunityAPI(auth: AuthStore.shared)
+        let api = CommunityAPI(.app)
         guard let read = try? await api.groupMembers(group.id) else { return }
         members = read.map { GroupMember(person: $0.person) }
         let picked = Set(read.filter(\.editor).map(\.person.id))
@@ -345,7 +345,7 @@ struct EditGroupSheet: View {
         guard draft.canSave(from: start), !saving else { return }
         saving = true
         defer { saving = false }
-        let api = CommunityAPI(auth: AuthStore.shared)
+        let api = CommunityAPI(.app)
         do {
             var photo: URL?
             if draft.newPhoto, let image, let jpeg = ProfileModel.coverJPEG(image) {
@@ -390,7 +390,7 @@ struct EditGroupSheet: View {
 
     private func close() async {
         do {
-            try await CommunityAPI(auth: AuthStore.shared).closeGroup(group.id)
+            try await CommunityAPI(.app).closeGroup(group.id)
             Haptics.success()
             dismiss()
             closed()
@@ -501,7 +501,7 @@ private struct HandOverPage: View {
         if LaunchFlags.value(.groupAdmin) != nil { return done() }
         #endif
         do {
-            try await CommunityAPI(auth: AuthStore.shared).handOverGroup(group.id, to: member.id)
+            try await CommunityAPI(.app).handOverGroup(group.id, to: member.id)
             Haptics.success()
             done()
         } catch {

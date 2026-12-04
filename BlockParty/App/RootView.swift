@@ -540,7 +540,7 @@ struct MainTabsView: View {
 
     /// A post New post saved: faded on Town until the check answers; a yes reads Town again.
     private func posted(_ sent: PostOutbox.Sent) {
-        PostOutbox.shared.check(sent, api: CommunityAPI(auth: AuthStore.shared)) { await townFeed.reload() }
+        PostOutbox.shared.check(sent, api: CommunityAPI(.app)) { await townFeed.reload() }
     }
 
     /// What New post's Event shared: the pill says it at once, and Town reads again so it's there.

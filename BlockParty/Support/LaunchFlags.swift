@@ -151,14 +151,21 @@ nonisolated enum LaunchFlags {
     /// Whether the launch passed any flag at all (a screenshot or a UI test run).
     static var any: Bool { arguments.dropFirst().contains { $0.hasPrefix("-") } }
 
-    /// Where Join, hearts, saves and the other writes go: `-town-offline` beats `-town-samples`
-    /// on every screen, since offline is the samples kept from a last visit with every read failing.
-    static var backend: RealLifeActions.Backend { backend(for: arguments) }
+    /// How the launch stages the network, which only the one client acts on (`Supabase.app`): `-town-offline`
+    /// beats `-town-samples` on every screen, since offline is the samples kept from a last visit with every read
+    /// failing.
+    static var mode: Supabase.Mode { mode(for: arguments) }
 
-    static func backend(for arguments: [String]) -> RealLifeActions.Backend {
+    static func mode(for arguments: [String], now: Date = Date()) -> Supabase.Mode {
         #if DEBUG
-        if arguments.contains(Flag.townOffline.rawValue) { return .offline }
-        if arguments.contains(Flag.townSamples.rawValue) { return .samples }
+        if arguments.contains(Flag.townOffline.rawValue) {
+            let seconds = values(.townOfflineFor, in: arguments).first.flatMap(Double.init)
+            return .offline(back: seconds.map { now.addingTimeInterval($0) } ?? .distantFuture,
+                            fault: arguments.contains(Flag.townServerFault.rawValue), kept: seconds == nil)
+        }
+        if arguments.contains(Flag.townSamples.rawValue) {
+            return .samples(refuse: arguments.contains(Flag.townRefuse.rawValue))
+        }
         #endif
         return .live
     }

@@ -131,7 +131,7 @@ final class ChatBookTests: XCTestCase {
 
     func testOneOddCardLeavesOutOnlyItsRow() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(goingJSON(id: "odd", card: #"{"nope":1}"#)),\(chatJSON(id: "d"))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         XCTAssertEqual(book.chats?.count, 2)
         XCTAssertFalse(book.failed)
@@ -140,7 +140,7 @@ final class ChatBookTests: XCTestCase {
 
     func testAKindOfChatThisBuildDoesntKnowLeavesOutOnlyItsRow() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(chatJSON(id: "new", kind: "neighborhood")),\(chatJSON(id: "d"))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         XCTAssertEqual(book.chats?.map(\.id), ["d"])
         XCTAssertFalse(book.failed)
@@ -157,7 +157,7 @@ final class ChatBookTests: XCTestCase {
 
     func testOnlyAnUpdateLightsTheDotAndReadingClearsIt() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(goingJSON(unread: true, lights: false))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         XCTAssertFalse(book.unread, "chatter bolds its row and lights nothing")
         XCTAssertEqual(book.chat(forEvent: "e1")?.id, "g1")
@@ -238,7 +238,7 @@ final class ChatBookTests: XCTestCase {
 
     func testAGroupChatIsFoundByItsGroupAndItsWordsLightTheDot() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(clubJSON(unread: true, lights: true))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         XCTAssertEqual(book.chat(forGroup: "g7")?.id, "k1")
         XCTAssertNil(book.chat(forGroup: "other"))
@@ -279,7 +279,7 @@ final class ChatBookTests: XCTestCase {
 
     func testAnEventGoesToYourGroupsWithNoChatYetOnlyWhenYouMayBeInOne() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(clubJSON())]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         let rodAndGun = TownGroup(id: "g7", name: "Rod and Gun Club"), lions = TownGroup(id: "g8", name: "Lions Club")
         server.answers["rpc/get_group_chat"] = .init(body: #"[{"state":"birthday","is_host":false}]"#)
@@ -329,7 +329,7 @@ final class ChatBookTests: XCTestCase {
 
     func testARequestLightsNoDotAndLeavesTheChats() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(chatJSON(id: "a", unread: true)),\(chatJSON(id: "b", request: true))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         XCTAssertNil(book.chats, "not read yet: loading, never empty")
         await book.refresh()
         XCTAssertEqual(book.messages.map(\.id), ["a"])
@@ -345,7 +345,7 @@ final class ChatBookTests: XCTestCase {
 
     func testAFailedReadKeepsTheListAndSaysSo() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(chatJSON())]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         server.failure = URLError(.notConnectedToInternet)
         await book.refresh()
@@ -355,7 +355,7 @@ final class ChatBookTests: XCTestCase {
 
     func testAnotherAccountKeepsNoChat() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(chatJSON(unread: true))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         book.accountChanged()
         XCTAssertNil(book.chats)
@@ -364,16 +364,21 @@ final class ChatBookTests: XCTestCase {
 
     func testFindsTheChatWithAPerson() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(chatJSON(id: "g", kind: "group")),\(chatJSON(id: "d"))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         let sam = try XCTUnwrap(book.chats?.last?.others.first)
         XCTAssertEqual(book.chat(with: sam)?.id, "d", "the direct one, never a group they're in")
     }
 
+    /// The client's mode says so: samples and offline show no chats and read nothing.
     func testSamplesAndOfflineReadNothing() async {
-        let book = ChatBook(supabase: supabase, live: false)
-        await book.refresh()
-        XCTAssertEqual(book.chats, [])
+        for mode: Supabase.Mode in [.samples(refuse: false), .offline(back: .distantFuture, fault: false, kept: true)] {
+            var client = supabase
+            client.mode = mode
+            let book = ChatBook(supabase: client)
+            await book.refresh()
+            XCTAssertEqual(book.chats, [])
+        }
         XCTAssertTrue(server.requests.isEmpty)
     }
 
@@ -473,7 +478,7 @@ final class ChatBookTests: XCTestCase {
 
     func testAcceptShowsAtOnceAndAFailureTakesItBack() async throws {
         server.answers["rpc/get_chats"] = .init(body: "[\(chatJSON(id: "r", request: true))]")
-        let book = ChatBook(supabase: supabase, live: true)
+        let book = ChatBook(supabase: supabase)
         await book.refresh()
         let chat = try XCTUnwrap(book.chats?.first)
         server.answers["rpc/accept_chat"] = .init(status: 500, body: "{}")

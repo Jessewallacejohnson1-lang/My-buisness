@@ -88,6 +88,9 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 - **One `ProfileModel`, one `GroupsModel`** `[test]`, both held by `AppSession`. Never make a
   second `ProfileModel` or write `Interests`' keys elsewhere `[prose]`; never read `get_groups` or
   keep a Group's state anywhere else.
+- **Every read and write goes through the one client** `[test]`: a model's is the session's (`AppSession`), and a
+  screen outside one uses `Supabase.app`; never a client of its own. Live, samples or offline is the client's
+  `mode`, never a screen's: a screen with a hand-built sample asks `ask(live, sample:)` (codebase-health-3 07).
 - **Any share calls `ShareCenter.shared.present(SharePayload(...))`**; the preview is what is sent.
   Add a share as a `SharePayload` factory.
 
@@ -98,8 +101,8 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
   function and its tests. Both are edited in `supabase/town_feed.sql` and each new migration copies
   it `[test]` (steps: `supabase/README.md`). `get_event_of_the_day` repeats the feed's start-time
   patterns: a change to `start_minutes` changes it too.
-- **`TownFeed` is the app's one module for it** `[test]`; its read and its sender are injected
-  (live, `-town-samples`, `-town-offline`).
+- **`TownFeed` is the app's one module for it** `[test]`; its client is the session's, and whether it is
+  live, showing samples or offline is the client's (`Supabase.mode`).
 - **`RealLifeActions` is the one home for Going, Heart and Save** `[test]`. **Never keep Going or a
   heart in a screen's own state** `[prose]`. A card or Event page outside the shell needs
   `RealLifeActions.preview`, or it crashes.

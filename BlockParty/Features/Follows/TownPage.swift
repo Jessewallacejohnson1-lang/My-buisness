@@ -187,20 +187,15 @@ final class TownPageModel {
 
     /// `town_page`; under DEBUG `-town-samples` the samples, and `-town-offline` a failed read.
     static func live(_ kind: TownPageKind) async throws -> TownPageInfo? {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).townPage(kind)
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples: return sample(kind)
-        }
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).townPage(kind) }, sample: { sample(kind) })
     }
 
     /// `board_meetings`, the same way.
     static func meetings(_ board: String) async throws -> [TownPageInfo.Event] {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).boardMeetings(board)
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples: return sample(.city).events.filter { $0.title.hasPrefix("City Council") }
-        }
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).boardMeetings(board) },
+                                sample: { sample(.city).events.filter { $0.title.hasPrefix("City Council") } })
     }
 
     /// Sample pages, dated from today, for previews and the Eyes pass.
