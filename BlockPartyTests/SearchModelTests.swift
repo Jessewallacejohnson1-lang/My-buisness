@@ -794,6 +794,41 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.recents(in: .all).map(\.id), ["s:u-kennedy", "a:k1", "q:pumpkin", "p:stjoe-krewe"])
     }
 
+    /// Another account never sees the last one's friends Going on the Event calendar (BP app codebase-health-3 23): a
+    /// read the last account sent never lands, and the new account's read lands even when its rows match.
+    @MainActor
+    func testAnAccountChangeVoidsTheCalendarReadInFlight() async {
+        final class Gate { var held = false; var open: (() -> Void)? }
+        let gate = Gate()
+        let rows = #"""
+        [{"card":{"id":"e1","title":"Trivia night","event_date":"2026-10-12","start_time":"7 PM","going_count":1,
+          "going":false,"created_at":"2026-10-06T16:08:20+00:00","friends_going":[{"name":"Anna","photo":null}]}}]
+        """#
+        let send = Supabase.Send { @MainActor request in
+            if gate.held { await withCheckedContinuation { done in gate.open = { done.resume() } } }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(rows.utf8), response)
+        }
+        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: send), defaults: defaults)
+        let friends = { model.calendar?.flatMap { $0.item.friendsGoing.map(\.name) } }
+
+        gate.held = true
+        let old = Task { await model.loadCalendar() }
+        while gate.open == nil { await Task.yield() }
+        model.accountChanged()
+        gate.open?()
+        await old.value
+        XCTAssertNil(model.calendar, "the last account's read never lands")
+
+        gate.held = false
+        await model.loadCalendar()
+        XCTAssertEqual(friends(), ["Anna"])
+        model.accountChanged()
+        XCTAssertEqual(friends(), [], "the last account's friends go at once")
+        await model.loadCalendar()
+        XCTAssertEqual(friends(), ["Anna"], "the same rows, read as the new account, show its friends Going")
+    }
+
     /// The schools' read pages through every activity: Supabase answers at most 1,000 rows a request, and the Town's
     /// schools list 489 already.
     func testTheSchoolsReadPagesThroughEveryActivity() async throws {
