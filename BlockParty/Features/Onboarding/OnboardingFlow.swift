@@ -27,14 +27,15 @@ enum OnboardingStep: Int, CaseIterable {
     /// The dashes show on this step.
     var dashed: Bool { rawValue >= Self.firstDashed.rawValue }
 
-    /// Clubhouse's narrow "Next →" pill in Clubhouse's spots, on the Name and Photo steps (onboarding 55).
-    var clubhouse: Bool { self == .profile || self == .photo }
+    /// Clubhouse's narrow "Next →" pill in Clubhouse's spots, on the Name step (onboarding 55). The Photo step's is
+    /// the Reference's wide round one on the Code step's fade (onboarding 57).
+    var clubhouse: Bool { self == .profile }
 
     var question: String {
         switch self {
         case .welcome:   "Love where\nyou live."
         case .profile:   "What Mom calls you"
-        case .photo:     "Add a photo?"
+        case .photo:     "Add a profile pic"
         case .birthday:  "When's your birthday?"
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."
@@ -96,6 +97,11 @@ enum OnboardingScreen: Hashable {
     var night: Bool { step?.night ?? false }
     var clubhouse: Bool { step?.clubhouse ?? false }
     var dashes: Bool { step?.dashed ?? false }
+
+    /// Hinge's grey fade: Log in, Create account and the like, or the Photo step (onboarding 57).
+    var hingeFade: Bool {
+        if case .account = self { true } else { self == .step(.photo) }
+    }
 
     /// The colour at the top on a Big art step, and Under 13's grey; the account screens have none.
     var tint: Color? {
@@ -569,8 +575,8 @@ struct OnboardingFlow: View {
         // the chrome rather than off a blank screen, and only the question slides in.
         ZStack {
             questions
-                // Dark words on the account screens' fade, whatever the phone is set to.
-                .environment(\.colorScheme, store.account == nil ? colorScheme : .light)
+                // Dark words on the account screens' and the Photo step's fade, whatever the phone is set to.
+                .environment(\.colorScheme, screen.hingeFade ? .light : colorScheme)
                 .accessibilityHidden(screen == .step(.welcome) || phone != nil)
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, google: google,
@@ -651,12 +657,12 @@ struct OnboardingFlow: View {
         ZStack(alignment: .top) {
             // The step's colour glides to the next one's (mock v2); Reduce Motion changes it at once.
             OnboardingBackdrop(tint: screen.tint, deep: screen.deep, night: screen.night, flat: screen.clubhouse,
-                               account: store.account != nil)
+                               account: screen.hingeFade)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.tint)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.deep)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.night)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.clubhouse)
-                .animation(reduceMotion ? nil : BigArt.glide, value: store.account != nil)
+                .animation(reduceMotion ? nil : BigArt.glide, value: screen.hingeFade)
 
             if screen != .step(.welcome) {
                 question
@@ -680,23 +686,23 @@ struct OnboardingFlow: View {
                     .opacity(screen.dashes ? 1 : 0)
                     .accessibilityHidden(!screen.dashes)
             }
-            // Mock v8's top row: 44 pt tall from 54 pt down, the chevron at 6, the line 20 from the right.
+            // Mock v8's top row: 44 pt tall from 54 pt down, the chevron at 6, the line 20 from the right. On the
+            // Photo step it comes down level with Skip, the Reference's spot (onboarding 57).
             .frame(height: 44)
             .padding(.leading, 6)
             .padding(.trailing, FollowGridMetric.gutter)
-            .padding(.top, 54)
+            .padding(.top, screen == .step(.photo) ? ProfilePicStep.rowTop : 54)
             .ignoresSafeArea(.container)
 
             if store.step == .follow { foot(night: true).transition(.opacity) }
             if store.step == .contacts { foot(night: false).transition(.opacity) }
 
-            // Clubhouse's Skip at the top right of the photo step (onboarding 55): on without a photo.
+            // The Photo step's Skip pill, top right (onboarding 57): on without a photo.
             if screen == .step(.photo) {
-                OnboardingLink(title: "Skip", font: .apple(17), color: Hue.inkSecondary, action: go { [store] in store.next() })
-                    .frame(height: 44)
+                OnboardingSkipPill(action: go { [store] in store.next() })
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 5)
-                    .padding(.top, 54)
+                    .padding(.trailing, ProfilePicStep.nextSide)
+                    .padding(.top, ProfilePicStep.rowTop)
                     .ignoresSafeArea(.container)
                     .transition(.opacity)
             }
@@ -774,7 +780,7 @@ struct OnboardingFlow: View {
                 OnboardingNameStep(store: store, headingFocused: $questionFocused, typing: $naming,
                                    submit: go { [store] in if store.profileDone { store.next() } })
             case .step(.photo):
-                OnboardingPhotoStep(store: store, headingFocused: $questionFocused, bottomClear: Self.clubhouseClear)
+                OnboardingPhotoStep(store: store, headingFocused: $questionFocused)
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
@@ -891,9 +897,10 @@ struct OnboardingFlow: View {
     }
 
     /// The Next pill, 84 pt from the bottom with a fixed 44 pt slot under it, or 12 pt above an
-    /// open keyboard or the wheel (the slot hides then), 20 pt in from each side (mock v8). On the Name and
-    /// Photo steps it is Clubhouse's: 199 pt wide and centred, "Next →", 55 pt from the bottom with no slot,
-    /// or 30.5 pt above the keyboard (onboarding 55).
+    /// open keyboard or the wheel (the slot hides then), 20 pt in from each side (mock v8). On the Name step it is
+    /// Clubhouse's: 199 pt wide and centred, "Next →", 30.5 pt above the keyboard (onboarding 55). On the Photo step
+    /// it is the Reference's: 16 pt in from each side, 58 pt from the bottom, with no slot, the Code step's black
+    /// faded until a photo is in (onboarding 57).
     private var bottom: some View {
         let next = store.nextBar(form: form, suggestions: suggestions)
         let clubhouse = screen.clubhouse
@@ -901,24 +908,28 @@ struct OnboardingFlow: View {
         return VStack(spacing: 6) {
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
                               busy: form.busy, refused: form.refusals, deep: screen.deep, night: screen.night,
-                              account: store.account != nil, arrow: clubhouse, action: act(next.action))
+                              account: screen.hingeFade, arrow: clubhouse, action: act(next.action))
                 .frame(maxWidth: clubhouse ? OnboardingNextBar.narrow : .infinity)
-            if !keyboardUp && !onWheel && !clubhouse { slot.frame(height: 44) }
+            if !keyboardUp && !onWheel && !clubhouse && screen != .step(.photo) { slot.frame(height: 44) }
         }
-        .padding(.horizontal, FollowGridMetric.gutter)
+        .padding(.horizontal, screen == .step(.photo) ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
         // Over the birthday wheel as over a keyboard.
         .padding(.bottom, onWheel ? Self.overWheel : 0)
         // The home indicator's 34 pt safe area is the mock's 34 under the slot; the keyboard's
         // safe area carries the bar up with it.
-        .padding(.bottom, keyboardUp ? (clubhouse ? Self.clubhouseOverKeyboard : 12) : (clubhouse ? Self.clubhouseLift : 0))
+        .padding(.bottom, keyboardUp ? (clubhouse ? Self.clubhouseOverKeyboard : 12) : restingLift)
+    }
+
+    /// The Next pill's lift over the safe area's bottom with no keyboard up: Clubhouse's on Name, the Reference's on Photo.
+    private var restingLift: CGFloat {
+        if screen.clubhouse { return Self.clubhouseLift }
+        return screen == .step(.photo) ? ProfilePicStep.nextLift : 0
     }
 
     /// Clubhouse's pill spots (`references/profile-clubhouse/SPEC.md`): 55 pt over the screen's bottom (the
     /// home indicator's 34 under it), or 30.6 over the keyboard.
     private static let clubhouseLift: CGFloat = 55 - 34
     private static let clubhouseOverKeyboard: CGFloat = 30.5
-    /// What the Photo step keeps clear over the safe area's bottom: the pill in its spot.
-    private static let clubhouseClear: CGFloat = OnboardingNextBar.narrowHeight + clubhouseLift
 
     /// Not now on Find your friends (which skips Contacts too), else empty.
     @ViewBuilder private var slot: some View {
