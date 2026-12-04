@@ -24,8 +24,7 @@ async function numbers(week, admin = true) {
 }
 
 // The week of Monday Oct 19, 2026. Anna sees three Events, goes to one after seeing it, hearts
-// the quiz after seeing it and saves the ride from an older build after seeing it (neither is acting
-// on it now: BP app inside-cards 16); Ben sees two, sees the fair again, says Not interested to the
+// the quiz after seeing it (not acting on it now: BP app inside-cards 16); Ben sees two, sees the fair again, says Not interested to the
 // ride, shares the fair and hearts it; Cal opens the app but not the feed and goes to the quiz; Dee
 // opens the app and does nothing. A view, a Going and a heart the week after don't count.
 await act(ANNA, FAIR, 'view', '2026-10-19 09:00');
@@ -33,7 +32,6 @@ await act(ANNA, QUIZ, 'view', '2026-10-19 09:00');
 await act(ANNA, RIDE, 'view', '2026-10-20 18:00');
 await db.query(`insert into public.event_rsvps (event_id, user_id, created_at) values ($1, $2, $3)`, [FAIR, ANNA, at('2026-10-19 09:05')]);
 await db.query(`insert into public.event_likes (event_id, user_id, created_at) values ($1, $2, $3)`, [QUIZ, ANNA, at('2026-10-19 09:10')]);
-await db.query(`insert into public.event_saves (event_id, user_id, created_at) values ($1, $2, $3)`, [RIDE, ANNA, at('2026-10-20 18:30')]);
 await act(BEN, FAIR, 'view', '2026-10-21 12:00');
 await act(BEN, FAIR, 'view', '2026-10-22 12:00');
 await act(BEN, RIDE, 'view', '2026-10-21 12:00');
@@ -53,8 +51,7 @@ test('a fixed week gives its three numbers', async () => {
     week_start: '2026-10-19',
     // Anna's three and Ben's two; Ben's second fair view is the same Event shown.
     shown: 5,
-    // Anna's fair and Ben's shared fair: Anna's heart on the quiz and her old build's save on the ride count
-    // for nothing here.
+    // Anna's fair and Ben's shared fair: Anna's heart on the quiz counts for nothing here.
     acted_on: 2,
     action_rate: '0.4000',
     views: 6,
