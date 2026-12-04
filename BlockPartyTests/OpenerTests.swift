@@ -190,14 +190,11 @@ final class OpenerTests: XCTestCase {
     }
 
     /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with
-    /// no page of its own, or none, opens the Event; a card from before it said leaves it to the read.
+    /// no page of its own, or none (a card from before it said included, codebase-health-3 22), opens the Event.
     func testACardOpensTheHostItCarriesWithNoRead() async {
         let (opener, _, _, _, _) = await made()
         let door: HostOpener = opener.hostDoor
         var item = card("e1")
-        XCTAssertNil(door.openCarried(item, picture: .zero), "a card from before it said: a read decides")
-        XCTAssertEqual(opener.last, .nothing)
-        item.hostKnown = true
         item.host = row(.page, "p-city", Town.cityPage)
         XCTAssertEqual(door.openCarried(item, picture: .zero), true)
         XCTAssertEqual(opener.last, .push(TownPageKind.city))

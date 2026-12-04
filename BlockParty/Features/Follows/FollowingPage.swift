@@ -270,8 +270,6 @@ struct HostOpener {
 extension HostOpener {
     /// A second tap inside this many seconds is the same tap.
     static let again: TimeInterval = 0.6
-    /// How long a card waits to hear who its host is before opening the Event instead.
-    static let readWait: Duration = .seconds(1)
 
     /// A Group page inside a sheet: it pushes onto the sheet's own stack. The shell's sits beneath the sheet, where a
     /// push shows nothing; its hosts' pages are there, so none opens from here.
@@ -280,10 +278,9 @@ extension HostOpener {
     }
 
     /// The host a card carries (codebase-health-3 10), opened at once with no read: true when its page opened, false when
-    /// it has none and the Event's opened instead, nil for a card from before it said who its host is (a read decides).
+    /// it has none and the Event's opened instead.
     @discardableResult
-    func openCarried(_ item: FeedCardItem, picture: CGRect) -> Bool? {
-        guard item.hostKnown else { return nil }
+    func openCarried(_ item: FeedCardItem, picture: CGRect) -> Bool {
         if let host = item.host, opens(host) {
             open(host, picture)
             return true
@@ -325,8 +322,7 @@ extension EnvironmentValues {
 /// button needs to be simplified"), the host's logo in a white circle, its name, "Host" or its kind, and
 /// Instagram's Follow (70 x 32, 8 pt corners) on the page's colour; on a game's page still Meetup's grey card
 /// under the day and place (event-page-formats 06; ticket 21). Its card says who hosts it (codebase-health-3 10), so the
-/// row is there when the page opens; a card from before it said reads it when the page opens and draws nothing until
-/// then. Nothing for an Event with no host to follow. The row opens the host's page,
+/// row is there when the page opens. Nothing for an Event with no host to follow. The row opens the host's page,
 /// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still.
 struct EventHostRow: View {
     let item: FeedCardItem
@@ -336,8 +332,6 @@ struct EventHostRow: View {
     var plain = false
     var sun = false
     @Environment(RealLifeActions.self) private var actions
-    /// Its host, then each business it was made with (town-feed 58), all from one read so they show together.
-    @State private var hosts: [FollowRow] = []
 
     /// The approved mock's card (Meetup's): 16 pt inside, a 52 pt picture with 14 pt corners (a
     /// person's stays round, picked), 14 pt to the words.
@@ -347,8 +341,7 @@ struct EventHostRow: View {
     static let gap: CGFloat = 14
 
     var body: some View {
-        let hosts = Self.carried(item) ?? self.hosts
-        // Always something on screen, even before the read, so the read starts.
+        let hosts = Self.carried(item)
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 0)
             if !hosts.isEmpty {
@@ -359,29 +352,29 @@ struct EventHostRow: View {
                     }
                 }
                 .padding(.top, top)
-                .transition(.opacity)
             }
         }
-        .animation(Motion.smooth, value: hosts)
         .task(id: item.id) {
-            if let carried = Self.carried(item) {
-                for host in carried { await actions.refreshFollow(host.target) }
-                return
-            }
-            guard let found = try? await Self.readAll(item), !found.isEmpty else { return }
-            self.hosts = found
-            for host in found { await actions.refreshFollow(host.target) }
+            for host in hosts { await actions.refreshFollow(host.target) }
         }
     }
 
-    /// Its host, then each business it was made with, as its card carries them (codebase-health-3 10): each once, as
-    /// `event_host` gives them. nil for a card from before it said who its host is.
-    static func carried(_ item: FeedCardItem) -> [FollowRow]? {
-        guard item.hostKnown else { return nil }
-        // A Group's Event names no host here, as `event_host` never did: its page is the Group's.
+    /// Its host, then each business it was made with, as its card carries them (codebase-health-3 10 and 22): each
+    /// once. A Group's Event names none: its page is the Group's.
+    static func carried(_ item: FeedCardItem) -> [FollowRow] {
         guard item.groupID == nil else { return [] }
         var seen = Set<String>()
-        return ([item.host].compactMap { $0 } + item.collabs.map(\.row)).filter { seen.insert($0.id).inserted }
+        return ([item.host ?? sampleHost(item)].compactMap { $0 } + item.collabs.map(\.row))
+            .filter { seen.insert($0.id).inserted }
+    }
+
+    /// A DEBUG sample card carries no host (until codebase-health-3 24 makes samples server answers): its place, by the
+    /// card's own words; `-town-collab`'s is a business with its logo. Live, none.
+    private static func sampleHost(_ item: FeedCardItem) -> FollowRow? {
+        guard Supabase.app.mode != .live, let place = item.whereLine else { return nil }
+        let logo = item.collabs.isEmpty ? nil : item.hostPicture
+        return FollowRow(targetType: .place, targetId: "sample-\(item.id)", name: logo == nil ? place : item.hostName,
+                         kind: "restaurant", picture: logo?.url.absoluteString, pictureKind: logo?.kind.rawValue)
     }
 
     /// The round picture shows the host's photo: a person's always, any other's unless it is the `cover` the page left
@@ -394,25 +387,6 @@ struct EventHostRow: View {
     /// "Host", or a page's or board's own kind: "City government", "City of St. Joseph".
     static func hostWord(_ host: FollowRow) -> String {
         [.page, .board].contains(host.targetType) ? host.kind ?? "Host" : "Host"
-    }
-
-    /// Who hosts it, as a card's mark opens it.
-    static func read(_ item: FeedCardItem) async throws -> FollowRow? {
-        try await readAll(item).first
-    }
-
-    /// `event_host`: its host, then each business it was made with; under DEBUG `-town-samples` its Place, by the
-    /// card's own words, then the card's own collabs.
-    static func readAll(_ item: FeedCardItem) async throws -> [FollowRow] {
-        let db = Supabase.app
-        return try await db.ask({ try await CommunityAPI(db).eventHosts(item.id) }, sample: {
-            guard let place = item.whereLine else { return [] }
-            // `-town-collab`'s host is a business with its logo; every other sample's is its place, unpictured.
-            let logo = item.collabs.isEmpty ? nil : item.hostPicture
-            return [FollowRow(targetType: .place, targetId: "sample-\(item.id)", name: logo == nil ? place : item.hostName,
-                              kind: "restaurant", picture: logo?.url.absoluteString, pictureKind: logo?.kind.rawValue)]
-                + item.collabs.map(\.row)
-        })
     }
 }
 

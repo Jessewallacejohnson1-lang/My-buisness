@@ -180,69 +180,52 @@ test('the Following list: people and Places, A to Z, without anyone who went out
   assert.deepEqual(await as(BEN, 'select * from public.my_follows()'), [], 'a brand-new list is empty');
 });
 
-test("an Event's host: who posted it if they may be found, else its Place, never a Group's", async () => {
-  await reset();
-  const host = async (event, who = ANA) => (await as(who, 'select * from public.event_host($1)', [event]))
-    .map((r) => `${r.target_type}:${r.name}`);
-  assert.deepEqual(await host(AT_KREWE), ['place:Krewe']);
-  assert.deepEqual(await host(BY_BEN), ['profile:Ben Ortiz']);
-  assert.deepEqual(await host(BY_BEN, BEN), ['place:Krewe'], 'your own Event names its Place');
-  assert.deepEqual(await host(BY_GROUP), [], "a Group's Event has Join");
-  assert.deepEqual(await host(NOWHERE), []);
-  assert.equal((await as(ANA, 'select friend from public.event_host($1)', [BY_BEN]))[0].friend, false);
-  await makeFriends(ANA, BEN);
-  assert.equal((await as(ANA, 'select friend from public.event_host($1)', [BY_BEN]))[0].friend, true,
-               'a friend already follows: no Follow');
-  await as(BEN, 'select public.block_neighbor($1)', [ANA]);
-  assert.deepEqual(await host(BY_BEN), ['place:Krewe']);
+// The card carries its host (BP app codebase-health-3 10; its only reader since 22 dropped `event_host`): whose page its
+// mark opens, as a Following row (target_type, target_id, name, kind, picture, picture_kind), so a tap needs no read.
+const cardOf = async (event, who = ANA) => (await as(who, 'select card from private.event_cards($1)', [[event]]))[0]?.card;
+const anonCard = async (event) => {
   await db.exec('set role anon');
-  assert.deepEqual((await db.query('select name from public.event_host($1)', [AT_KREWE])).rows, [{ name: 'Krewe' }]);
-  await db.exec('reset role');
-});
-
-// The card carries its host (BP app codebase-health-3 10): the row `event_host` names first, so a tap opens it with no read.
-test("an Event's card carries the host its page names first, and a Group's or a hostless Event's carries none", async () => {
-  await reset();
-  const cardHost = async (event, who = ANA) => (await as(who, 'select card from private.event_cards($1)', [[event]]))[0].card.host;
-  const first = async (event, who = ANA) => {
-    const [r] = await as(who, 'select target_type, target_id, name, kind, picture, picture_kind from public.event_host($1)', [event]);
-    return r ?? null;
-  };
-  for (const [event, who, want] of [[AT_KREWE, ANA, 'place:Krewe'], [BY_BEN, ANA, 'profile:Ben Ortiz'],
-                                    [BY_BEN, BEN, 'place:Krewe'], [BY_GROUP, ANA, null], [NOWHERE, ANA, null]]) {
-    const host = await cardHost(event, who);
-    assert.equal(host && `${host.target_type}:${host.name}`, want);
-    assert.deepEqual(host, await first(event, who), 'the same row the Event page reads first');
+  try {
+    return (await db.query('select card from private.event_cards($1)', [[event]])).rows[0]?.card;
+  } finally {
+    await db.exec('reset role');
   }
-  await db.exec('set role anon');
-  const [{ card }] = (await db.query('select card from private.event_cards($1)', [[AT_KREWE]])).rows;
-  assert.equal(card.host.name, 'Krewe', 'signed out too');
-  await db.exec('reset role');
+};
+
+test("an Event's card carries its host: who posted it if they may be found, else its Place, never a Group's", async () => {
+  await reset();
+  const host = async (event, who = ANA) => {
+    const h = (await cardOf(event, who)).host;
+    return h && `${h.target_type}:${h.name}`;
+  };
+  assert.equal(await host(AT_KREWE), 'place:Krewe');
+  const krewe = (await cardOf(AT_KREWE)).host;
+  assert.deepEqual([krewe.target_id, krewe.picture], [KREWE, 'https://pic/krewe'], 'the row a tap opens');
+  assert.equal(await host(BY_BEN), 'profile:Ben Ortiz');
+  assert.equal(await host(BY_BEN, BEN), 'place:Krewe', 'your own Event names its Place');
+  assert.equal(await host(BY_GROUP), null, "a Group's Event has Join");
+  assert.equal(await host(NOWHERE), null);
+  await as(BEN, 'select public.block_neighbor($1)', [ANA]);
+  assert.equal(await host(BY_BEN), 'place:Krewe', 'blocked: its Place');
+  assert.equal((await anonCard(AT_KREWE)).host.name, 'Krewe', 'signed out too');
 });
 
-// Two businesses, one Event (town-feed 58): its host, then each business it was made with, each followable; its card
-// names them with their pictures, in order.
-test("an Event made with another business names its host, then that business, and its card carries them", async () => {
+// Two businesses, one Event (town-feed 58): its card names its host, then each business it was made with, with their
+// pictures, in order.
+test("an Event made with another business carries its host, then that business", async () => {
   await reset();
   await db.query(`update public.club_events set collab_entry_ids = '{local-blend, gone}' where id = $1`, [AT_KREWE]);
-  assert.deepEqual((await as(ANA, 'select target_type, target_id, name, picture, friend from public.event_host($1)', [AT_KREWE])),
-    [{ target_type: 'place', target_id: KREWE, name: 'Krewe', picture: 'https://pic/krewe', friend: false },
-     { target_type: 'place', target_id: BLEND, name: 'The Local Blend', picture: 'https://pic/local-blend', friend: false }],
-    'a place no longer in the registry is left out');
-  const [{ card }] = await as(ANA, 'select card from private.event_cards($1)', [[AT_KREWE]]);
+  const card = await cardOf(AT_KREWE);
+  assert.equal(card.host.name, 'Krewe');
   assert.deepEqual(card.collabs.map((c) => [c.entry_id, c.name, c.picture?.url]),
-                   [['local-blend', 'The Local Blend', 'https://pic/local-blend']]);
+                   [['local-blend', 'The Local Blend', 'https://pic/local-blend']], 'a place no longer in the registry is left out');
   await db.query(`update public.club_events set collab_entry_ids = '{krewe, local-blend}', source_name = 'Krewe' where id = $1`, [AT_KREWE]);
-  assert.deepEqual((await as(ANA, 'select name from public.event_host($1)', [AT_KREWE])).map((r) => r.name),
-                   ['Krewe', 'The Local Blend'], 'a list naming its host again: the host once');
-  const [{ card: again }] = await as(ANA, 'select card from private.event_cards($1)', [[AT_KREWE]]);
-  assert.deepEqual(again.collabs.map((c) => c.name), ['The Local Blend'], 'and never on its card');
-  const [{ card: plain }] = await as(ANA, 'select card from private.event_cards($1)', [[BY_BEN]]);
-  assert.deepEqual(plain.collabs, [], 'made by one: none');
-  await db.exec('set role anon');
-  assert.deepEqual((await db.query('select name from public.event_host($1)', [AT_KREWE])).rows.map((r) => r.name),
-                   ['Krewe', 'The Local Blend'], 'signed out too');
-  await db.exec('reset role');
+  const again = await cardOf(AT_KREWE);
+  assert.deepEqual([again.host.name, ...again.collabs.map((c) => c.name)], ['Krewe', 'The Local Blend'],
+                   'a list naming its host again: the host once');
+  assert.deepEqual((await cardOf(BY_BEN)).collabs, [], 'made by one: none');
+  const signedOut = await anonCard(AT_KREWE);
+  assert.deepEqual([signedOut.host.name, ...signedOut.collabs.map((c) => c.name)], ['Krewe', 'The Local Blend'], 'signed out too');
 });
 
 // A host with a photo and a logo shows its logo on the Event page, as its Town card does (BP app inside-cards 31).
@@ -250,10 +233,10 @@ test("an Event page's host shows the logo its Town card shows, even when the pla
   await reset();
   await db.exec(`insert into public.place_photos (entry_id, url, source_url, kind, status, position) values
     ('krewe', 'https://pic/krewe-room', 'https://krewemn.com/', 'photo', 'live', 1)`);
-  const [row] = await as(ANA, 'select picture, picture_kind from public.event_host($1)', [AT_KREWE]);
-  assert.deepEqual(row, { picture: 'https://pic/krewe', picture_kind: 'logo' });
+  const { picture, picture_kind } = (await cardOf(AT_KREWE)).host;
+  assert.deepEqual({ picture, picture_kind }, { picture: 'https://pic/krewe', picture_kind: 'logo' });
   const [{ card }] = await db.query(`select private.host_picture('Krewe', 'krewe') as card`).then((r) => r.rows);
-  assert.equal(card.url, row.picture, 'the card and the page show one picture');
+  assert.equal(card.url, picture, 'the card and the page show one picture');
 });
 
 test("the Following list draws a person's photo only from their own folder of our avatars bucket", async () => {
