@@ -603,6 +603,10 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(cards[0].pagePhotos(), [], "its page drops the cover")
         XCTAssertEqual(cards[1].pagePhotos().compactMap { $0.url?.lastPathComponent }, ["own.jpg"],
                        "its own photo stays on its page")
+        XCTAssertEqual(cards[1].pagePhotos(failed: [URL(string: "https://x/own.jpg")!]), [],
+                       "its own photo failing never puts the place's cover or its other photos on its page (backlog 20)")
+        XCTAssertEqual(cards[1].photos(failed: [URL(string: "https://x/own.jpg")!]).compactMap { $0.url?.lastPathComponent },
+                       ["hall.webp"], "the map still falls back to the place")
         XCTAssertEqual(cards[0].image.url?.lastPathComponent, "hall.webp", "other screens keep what they show")
     }
 
