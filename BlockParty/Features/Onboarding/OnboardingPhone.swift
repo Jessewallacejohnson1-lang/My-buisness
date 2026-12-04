@@ -267,7 +267,7 @@ struct PhoneSignInScreen: View {
         .environment(\.colorScheme, .light)
         // iOS 26 inks the clock white over the grey fade; Hinge's is black. On a dark phone it stays white: dark mode's
         // pass is parked (iOS MEMORY.md, 2026-09-24).
-        .onAppear { AppearanceStore.shared.holdClock("phone", true); focus() }
+        .onAppear { AppearanceStore.shared.holdClock("phone", true); focus(); Captcha.warm() }
         .onDisappear { AppearanceStore.shared.holdClock("phone", false) }
         .onChange(of: form.stage) { focus() }
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: {
