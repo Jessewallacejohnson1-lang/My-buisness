@@ -602,10 +602,10 @@ struct OnboardingFlow: View {
             screenHeight = $0
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
-        .onChange(of: store.account, initial: true) { _, account in
-            form.forgetGoogleLine()
-            // The fade is grey under the clock, which iOS 26 would ink white, as on Phone.
-            AppearanceStore.shared.holdClock("account", account != nil)
+        .onChange(of: store.account, initial: true) { form.forgetGoogleLine() }
+        // The fade is grey under the clock, which iOS 26 would ink white, as on Phone (the Photo step's too).
+        .onChange(of: screen.hingeFade, initial: true) { _, fade in
+            AppearanceStore.shared.holdClock("account", fade)
         }
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
         // One read for Schools and for Follow 3, while the earlier steps are up.
@@ -908,7 +908,8 @@ struct OnboardingFlow: View {
         return VStack(spacing: 6) {
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
                               busy: form.busy, refused: form.refusals, deep: screen.deep, night: screen.night,
-                              account: screen.hingeFade, arrow: clubhouse, action: act(next.action))
+                              account: screen.hingeFade, wordStays: screen == .step(.photo), arrow: clubhouse,
+                              action: act(next.action))
                 .frame(maxWidth: clubhouse ? OnboardingNextBar.narrow : .infinity)
             if !keyboardUp && !onWheel && !clubhouse && screen != .step(.photo) { slot.frame(height: 44) }
         }

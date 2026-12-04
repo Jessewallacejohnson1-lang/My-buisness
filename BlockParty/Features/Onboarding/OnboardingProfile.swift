@@ -150,6 +150,8 @@ struct OnboardingPhotoStep: View {
         // Laid out as if the Name step's keyboard were already gone, so the squircle arrives in its spot
         // and only the pill rides down with the keyboard (it crossed the squircle on the way).
         .ignoresSafeArea(.keyboard)
+        // Large text grows the title and the tip, never under Skip or Next (an iPhone SE at the largest sizes).
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
@@ -224,12 +226,10 @@ struct OnboardingProfilePhoto: View {
     private var squircle: some View {
         ZStack {
             // Loading is a skeleton (LoadingGuardTests): the empty squircle shimmers while the photo comes in.
-            if loading {
-                Self.shape.fill(Hue.profilePicBlue).shimmering()
-            } else {
-                Self.shape.fill(Hue.profilePicBlue)
-                    .shadow(color: Hue.hingeWhite.opacity(0.55), radius: 12)
+            Group {
+                if loading { Self.shape.fill(Hue.profilePicBlue).shimmering() } else { Self.shape.fill(Hue.profilePicBlue) }
             }
+            .shadow(color: Hue.hingeWhite.opacity(0.55), radius: 12)
             if let picked = store.photo.flatMap(UIImage.init(data:)) {
                 Image(uiImage: picked)
                     .resizable()
@@ -242,6 +242,8 @@ struct OnboardingProfilePhoto: View {
             }
         }
         .frame(width: Self.side, height: Self.side)
+        // Before the badge, so all of the badge takes a tap, its part outside the squircle too.
+        .contentShape(Self.shape)
         .overlay {
             Image(systemName: "camera.fill")
                 .font(.glyph(18, weight: .semibold))
@@ -251,7 +253,6 @@ struct OnboardingProfilePhoto: View {
                 .overlay { Circle().strokeBorder(Hue.hingeWhite, lineWidth: 2) }
                 .offset(Self.badgeSpot)
         }
-        .contentShape(Self.shape)
     }
 }
 
