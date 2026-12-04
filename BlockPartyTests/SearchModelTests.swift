@@ -798,7 +798,7 @@ final class SearchModelTests: XCTestCase {
     /// read the last account sent never lands, and the new account's read lands even when its rows match.
     @MainActor
     func testAnAccountChangeVoidsTheCalendarReadInFlight() async {
-        final class Gate { var held = false; var open: (() -> Void)? }
+        final class Gate { var held = false; var open: (() -> Void)?; var empty = false }
         let gate = Gate()
         let rows = #"""
         [{"card":{"id":"e1","title":"Trivia night","event_date":"2026-10-12","start_time":"7 PM","going_count":1,
@@ -807,7 +807,7 @@ final class SearchModelTests: XCTestCase {
         let send = Supabase.Send { @MainActor request in
             if gate.held { await withCheckedContinuation { done in gate.open = { done.resume() } } }
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (Data(rows.utf8), response)
+            return (Data((gate.empty ? "[]" : rows).utf8), response)
         }
         let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: send), defaults: defaults)
         let friends = { model.calendar?.flatMap { $0.item.friendsGoing.map(\.name) } }
@@ -827,6 +827,11 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(friends(), [], "the last account's friends go at once")
         await model.loadCalendar()
         XCTAssertEqual(friends(), ["Anna"], "the same rows, read as the new account, show its friends Going")
+
+        model.accountChanged()
+        gate.empty = true
+        await model.loadCalendar()
+        XCTAssertEqual(model.calendar?.count, 0, "a new account with no Events never keeps the last one's")
     }
 
     /// The schools' read pages through every activity: Supabase answers at most 1,000 rows a request, and the Town's
