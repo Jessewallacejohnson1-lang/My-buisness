@@ -473,7 +473,8 @@ final class SearchModel {
             let (newPlaces, newPhotos, _) = await (readPlaces, readPhotos, groupsRead)
             if let newSchools = await readSchools { show(schools: newSchools.schools, activities: newSchools.activities) }
             // The town teams come with the schools (school-search 13), so their next days are asked once those are in.
-            async let readNext = needNext && schoolsLoaded ? try? await api.activitiesNext(teams: nextTeams) : nil
+            let askNext = needNext && schoolsLoaded, nextTeams = nextTeams
+            async let readNext = askNext ? try? await api.activitiesNext(teams: nextTeams) : nil
             if let newNames = await readNames { names = newNames }
             if let newPlaces { pois = newPlaces }
             if let newPhotos { savedPhotos = newPhotos }
