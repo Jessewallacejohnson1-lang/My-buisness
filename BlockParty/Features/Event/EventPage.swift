@@ -908,7 +908,8 @@ struct EventPage: View {
 
         let date = Self.dateLine(current)
         let price = Self.priceLine(ages: item.ages, price: item.price)
-        if date != nil || place != nil || !price.isEmpty {
+        let signup = Self.signupLine(item.signupBy)
+        if date != nil || place != nil || !price.isEmpty || signup != nil {
             VStack(spacing: EventLook.lineHeight - EventLook.lineNatural) {
                 if let date {
                     Text(date.oneLine).accessibilityLabel(date.spoken)
@@ -923,6 +924,10 @@ struct EventPage: View {
                 // box's "18+ | 10273 | 3231 pcs" (inside-cards 30); nothing when unknown, never a placeholder.
                 if !price.isEmpty {
                     Self.priceText(price).accessibilityLabel(price.joined(separator: ", "))
+                }
+                // The last day to sign up on its own line, "Sign-up closed" once it's gone (watch-every-place 51).
+                if let signup {
+                    Text(signup)
                 }
             }
             .font(.apple(EventLook.line))
@@ -962,6 +967,7 @@ struct EventPage: View {
     private func sunTop(map: EventMapRoute?, link: BusinessPage.LinkRow?, place: String?) -> some View {
         let date = Self.dateLine(current)
         let price = Self.priceLine(ages: item.ages, price: item.price)
+        let signup = Self.signupLine(item.signupBy)
         let tile = Self.dateTile(current).map { EventDateTile(month: $0.month, day: $0.day) }
         let grey = Color.white.opacity(EventLook.sunGrey)
         return VStack(alignment: .leading, spacing: 0) {
@@ -987,7 +993,7 @@ struct EventPage: View {
                 .accessibilityValue(item.cancelled ? "Canceled" : "")
                 .padding(.top, EventLook.sunTitleTop)
             // Spotify's: the date Semibold, the place Regular with its name Bold in white, at exactly 14.
-            if date != nil || place != nil || !price.isEmpty {
+            if date != nil || place != nil || !price.isEmpty || signup != nil {
                 VStack(alignment: .leading, spacing: EventLook.sunLineGap) {
                     if let date {
                         Text(date.oneLine)
@@ -1005,6 +1011,10 @@ struct EventPage: View {
                         Self.priceText(price)
                             .appleFont(EventLook.sunLine, weight: .semibold)
                             .accessibilityLabel(price.joined(separator: ", "))
+                    }
+                    if let signup {
+                        Text(signup)
+                            .appleFont(EventLook.sunLine, weight: .semibold)
                     }
                 }
                 .foregroundStyle(grey)
@@ -1296,6 +1306,21 @@ struct EventPage: View {
                         Directions.url(forPlace: place).map { openURL($0) }
                     }
                 }
+                // What a ticket costs, as the team's ticket site says it, and that site's page for the game
+                // (watch-every-place 51; Eventbrite's "from" line).
+                if let tickets = Self.ticketLine(item.price) {
+                    if day != nil || place != nil {
+                        Hue.hairline
+                            .frame(height: Metric.hairline)
+                            .padding(.leading, Metric.rowGlyph + Metric.rowGap)
+                    }
+                    let page = item.sourceURL
+                    FactRow(glyph: "ticket", lines: FactLines(first: tickets), end: page == nil ? nil : .opens,
+                            hint: "Opens the ticket page") {
+                        tapped(.link)
+                        page.map { openURL($0) }
+                    }
+                }
                 if goingChat {
                     ChatRoomRow(title: "Going chat", isIn: actions.going(current).isGoing,
                                 listed: { [id = current.id] in $0.chat(forEvent: id) },
@@ -1418,6 +1443,23 @@ struct EventPage: View {
     /// price; each only when a source said it.
     static func priceLine(ages: String?, price: String?) -> [String] {
         [nonempty(ages), nonempty(price)].compactMap { $0 }
+    }
+
+    /// The last day to sign up, under the price (watch-every-place 51): "Sign up by Thu, Dec 3" through that day, then
+    /// "Sign-up closed", in the same grey (no countdown, no red). The year past six months off, as the date line's.
+    static func signupLine(_ signupBy: String?, now: Date = .now) -> String? {
+        guard let by = DateHelpers.townDay(signupBy) else { return nil }
+        let days = Town.days(from: now, to: by)
+        if days < 0 { return "Sign-up closed" }
+        return "Sign up by " + Town.format(by, abs(days) > 183 ? "EEEMMMdyyyy" : "EEEMMMd")
+    }
+
+    /// A game's Tickets row (watch-every-place 51): "Tickets from $7" from the ticket site's "From $7", "Tickets $0 – $10"
+    /// from a range, "Free" alone; nil when no source gives a price.
+    static func ticketLine(_ price: String?) -> String? {
+        guard let p = nonempty(price) else { return nil }
+        if p.lowercased() == "free" { return "Free" }
+        return "Tickets " + (p.hasPrefix("$") ? p : p.prefix(1).lowercased() + p.dropFirst())
     }
 
     /// The facts with LEGO's thin rule between them, the rule a step lighter than the words.

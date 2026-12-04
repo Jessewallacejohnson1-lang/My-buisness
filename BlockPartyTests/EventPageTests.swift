@@ -452,6 +452,50 @@ final class EventPageTests: XCTestCase {
         XCTAssertNil(try Supabase.decode(Data(before.utf8), as: UpcomingEvent.self).price)
     }
 
+    /// The last day to sign up (watch-every-place 51): "Sign up by" its day through that day, then "Sign-up closed";
+    /// its year past six months off; nothing when no source says.
+    func testTheSignUpLineSaysTheLastDayThenClosed() {
+        let page = EventPage.self
+        let dec1 = Town.midnight("2026-12-01")!.addingTimeInterval(12 * 3600)
+        XCTAssertEqual(page.signupLine("2026-12-03", now: dec1), "Sign up by Thu, Dec 3")
+        XCTAssertEqual(page.signupLine("2026-12-03", now: Town.midnight("2026-12-03")!.addingTimeInterval(23 * 3600)),
+                       "Sign up by Thu, Dec 3", "open all its last day")
+        XCTAssertEqual(page.signupLine("2026-12-03", now: Town.midnight("2026-12-04")!), "Sign-up closed")
+        XCTAssertEqual(page.signupLine("2027-08-02", now: dec1), "Sign up by Mon, Aug 2, 2027")
+        XCTAssertNil(page.signupLine(nil, now: dec1))
+        XCTAssertNil(page.signupLine("soon", now: dec1), "a date it can't read shows nothing")
+
+        var bingo = event(imageUrl: nil)
+        bingo.signupBy = "2026-12-03"
+        XCTAssertEqual(FeedCardItem(bingo).signupBy, "2026-12-03", "the card carries it to the page")
+    }
+
+    /// A game's Tickets row (watch-every-place 51): the ticket site's words after "Tickets", "Free" alone, none when unknown.
+    func testTheTicketsRowSaysThePrice() {
+        let page = EventPage.self
+        XCTAssertEqual(page.ticketLine("From $7"), "Tickets from $7")
+        XCTAssertEqual(page.ticketLine("$0 – $10"), "Tickets $0 – $10")
+        XCTAssertEqual(page.ticketLine("$10"), "Tickets $10")
+        XCTAssertEqual(page.ticketLine("Free"), "Free")
+        XCTAssertNil(page.ticketLine(nil))
+        XCTAssertNil(page.ticketLine(" "))
+    }
+
+    /// The card sends the last day to sign up (`private.event_cards`, watch-every-place 51); a card from before says none.
+    func testTheCardCarriesTheSignUpDay() throws {
+        let card = """
+        {"id":"e1","title":"Seniors Christmas Bingo","event_date":"2026-12-10","start_time":"12 PM",
+         "location":"Fire Hall","image_url":null,"category":null,"club_name":null,"source_name":"City of St. Joseph",
+         "end_at":null,"all_day":false,"created_at":"2026-10-01T12:00:00+00:00","going_count":0,"going":false,
+         "heart_count":0,"hearted":false,"cancelled":false,"place_picture":null,"host_picture":null,"description":null,
+         "price":"$20","ages":"Older adults","signup_by":"2026-12-03","what":null,"source_url":null,"game":null,
+         "friends_going":[],"live_kind":true,"recurrence":null}
+        """
+        XCTAssertEqual(try Supabase.decode(Data(card.utf8), as: UpcomingEvent.self).signupBy, "2026-12-03")
+        let before = card.replacingOccurrences(of: #""signup_by":"2026-12-03","#, with: "")
+        XCTAssertNil(try Supabase.decode(Data(before.utf8), as: UpcomingEvent.self).signupBy)
+    }
+
     /// The day row (event-page-formats 06): the day in full over its hours, the end only when the
     /// Event gives one; its year only past six months; days it runs over, and words we can't read.
     func testTheDayRowSaysTheDayInFullOverItsHours() {
