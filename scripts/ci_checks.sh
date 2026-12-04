@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # The checks GitHub's quick jobs run (.github/workflows/ci.yml calls this script), so the same
-# checks can run on this Mac before a push: scripts/push_main.py runs them for every push to main.
+# checks can run on this Mac before a push: scripts/push_main.py runs, for every push to main, each
+# one whose files changed since it last passed (its READS).
 # Twice on 2026-10-16 a push went red because only the one changed script had been run (BP app
 # retro, 2026-10-17).
 #
