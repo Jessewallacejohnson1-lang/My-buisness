@@ -47,3 +47,10 @@ test('a photo taken down is gone; one live per team and sport; only a team can h
   await assert.rejects(db.query(`insert into public.place_photos (entry_id, url, source_url, kind, subjects)
     values ('sju', 'https://x/y.webp', 'https://x', 'action', '{basketball}')`), /place_photos_action_team/);
 });
+
+test("each team says its town, null for a school (school-search 13)", async () => {
+  await db.exec(`insert into public.teams (id, name, short_name, local, town) values
+    ('st-cloud-norsemen', 'St. Cloud Norsemen', 'Norsemen', true, 'St. Cloud') on conflict (id) do update set town = excluded.town`);
+  const { rows } = await db.query(`select private.event_game('Hockey', array['st-cloud-norsemen', 'sartell'], null) -> 'teams' t`);
+  assert.deepEqual(rows[0].t.map((team) => team.town), ['St. Cloud', null]);
+});

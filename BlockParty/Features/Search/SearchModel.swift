@@ -326,6 +326,8 @@ final class SearchModel {
     /// Each activity's next event by its id, read on its own so Search never waits for it.
     private var next: [String: EventWhen] = [:]
     private var nextLoaded = false
+    /// Whose next days Search asks for: the Schools row's schools, then the town teams (school-search 13).
+    private(set) var nextTeams = Town.searchSchools
     /// The same schools as the Schools chip's discs show them, colleges first (school-search 04, 10).
     private(set) var schoolDiscs: [SearchItem] = []
     /// The Sports chip's sports, this season's first, each with its teams from high school up (school-search 10).
@@ -468,9 +470,10 @@ final class SearchModel {
             async let groupsRead: Void = needGroups ? await readGroups() : ()
             async let readNames = needPlaces ? try? await api.getPlaceNames() : nil
             async let readSchools = needSchools ? try? await api.schoolsAndActivities() : nil
-            async let readNext = needNext ? try? await api.activitiesNext() : nil
             let (newPlaces, newPhotos, _) = await (readPlaces, readPhotos, groupsRead)
             if let newSchools = await readSchools { show(schools: newSchools.schools, activities: newSchools.activities) }
+            // The town teams come with the schools (school-search 13), so their next days are asked once those are in.
+            async let readNext = needNext && schoolsLoaded ? try? await api.activitiesNext(teams: nextTeams) : nil
             if let newNames = await readNames { names = newNames }
             if let newPlaces { pois = newPlaces }
             if let newPhotos { savedPhotos = newPhotos }
@@ -584,6 +587,7 @@ final class SearchModel {
         let towns = Dictionary(schools.compactMap { school in school.town.map { (school.uuid, $0) } },
                                uniquingKeysWith: { a, _ in a })
         sports = LocalSports.shelves(self.schools, level: { levels[$0] }, town: { towns[$0] }, now: now)
+        nextTeams = Town.searchSchools + schools.filter { $0.town != nil }.map(\.id)
         schoolsLoaded = true
         POILogoCache.shared.prefetch(schools.compactMap(\.crest?.url))
     }
