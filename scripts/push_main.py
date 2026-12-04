@@ -28,6 +28,7 @@ Exits:
   8  main moved during each of three tries (the first, and two more)
 """
 import fcntl
+import hashlib
 import os
 import shutil
 import signal
@@ -55,8 +56,21 @@ if [ ! -d "$cache/$pkg/node_modules" ]; then
     mkdir -p "$cache/$pkg" && cp "$tree/supabase/tests/package.json" "$cache/$pkg/"
     (cd "$cache/$pkg" && npm install --no-audit --no-fund --silent >/dev/null 2>&1) || rm -rf "$cache/$pkg"
 fi
-BP_CI_NODE_MODULES="$cache/$pkg/node_modules" bash "$tree/scripts/ci_checks.sh"
+BP_CI_NODE_MODULES="$cache/$pkg/node_modules" bash "$tree/scripts/ci_checks.sh" "${@:4}"
 """
+
+# What each of ci_checks.sh's checks reads. A check runs only when what it reads differs from every
+# commit it passed on, so a Swift-only Ship skips the database stories and the registry (BP app
+# faster-ships 02); GitHub still runs all four. Wider than a check's own folder where it reads across:
+# the database stories run sources/scripts/writer_wins.py, the morning job's self-tests read
+# supabase/ and Interests.swift, and the rules check's drift guard reads the whole repo. Every check
+# also reads ci_checks.sh itself.
+READS = {
+    "rules": ["."],
+    "functions": ["supabase/functions"],
+    "db": ["supabase", "sources"],
+    "registry": ["sources", "supabase", "BlockParty/Backend/Interests.swift"],
+}
 
 
 def git(*args):
@@ -121,13 +135,13 @@ def merge(main):
                    "Test it merged (xc.sh test), then run this again.")
 
 
-def passed(sha=""):
-    """The commits that passed the checks, sha added when there is one: the hook lets through no other."""
+def passed(*lines):
+    """The commits that passed the checks, and each check with what it read when it passed
+    ("db:<hash>"), lines added: the hook lets through no commit but these."""
     try:
         CACHE.mkdir(parents=True, exist_ok=True)
         with PASSED.open("a+") as f:
-            if sha:
-                f.write(f"{sha}\n")
+            f.writelines(f"{line}\n" for line in lines)
             f.seek(0)
             return f.read().split()
     except OSError as e:
@@ -135,16 +149,31 @@ def passed(sha=""):
                    f"Make {PASSED} writable, then run this again.")
 
 
+def read_by(sha, part):
+    """"part:<hash>" of the files a check reads in the commit; None when git can't say, so it runs."""
+    out = git("ls-tree", "--full-tree", sha, "--", "scripts/ci_checks.sh", *READS[part])
+    return None if out.returncode else f"{part}:{hashlib.sha1(out.stdout.encode()).hexdigest()}"
+
+
 def check(sha):
-    """Runs the checks on the commit, unless it passed them before, and records that it passed."""
-    if sha in passed():
+    """Runs the checks on the commit, each unless what it reads passed before, and records what passed."""
+    done = passed()
+    if sha in done:
         return
+    todo = {part: key for part in READS if (key := read_by(sha, part)) is None or key not in done}
+    if not todo:  # ci_checks.sh with no check named would run all four
+        say(f"{sha[:7]}: every check passed before on the same files")
+        passed(sha)
+        return
+    skip = [part for part in READS if part not in todo]
     tree = tempfile.mkdtemp(prefix="bp-push-check.", dir="/tmp")
-    say(f"running GitHub's quick checks on {sha[:7]} (about a minute)")
+    say(f"running GitHub's quick checks on {sha[:7]}: {' '.join(todo)}"
+        + (f" ({' '.join(skip)} passed before on the same files)" if skip else " (about a minute)"))
     log = Path(f"{tree}.log")
     try:
         with log.open("w") as f:
-            out = subprocess.run(["bash", "-c", CHECKS, "checks", sha, tree, str(CACHE)], stdout=f, stderr=f)
+            out = subprocess.run(["bash", "-c", CHECKS, "checks", sha, tree, str(CACHE), *todo],
+                                 stdout=f, stderr=f)
     finally:
         shutil.rmtree(tree, ignore_errors=True)
     if out.returncode:
@@ -152,7 +181,7 @@ def check(sha):
         raise Stop(6, f"a check failed, so {sha[:7]} was not pushed. The end of {log}:\n{end}",
                    "Fix it (bash scripts/ci_checks.sh runs them all) and commit, then run this again.")
     log.unlink()
-    passed(sha)
+    passed(*filter(None, todo.values()), sha)
 
 
 def github_main():
