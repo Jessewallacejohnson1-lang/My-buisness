@@ -1,8 +1,8 @@
 //
 //  FakeTokenProvider.swift
 //  BlockPartyTests — stand-ins for AuthStore and the network, so the API layer and Models can be
-//  tested with no live Supabase session and nothing sent: `CommunityAPI(auth: FakeTokenProvider(),
-//  send: FakeServer().send)` needs no Keychain, no network, no auth.
+//  tested with no live Supabase session and nothing sent: `CommunityAPI(Supabase(auth: FakeTokenProvider(),
+//  send: FakeServer().send))` needs no Keychain, no network, no auth.
 //
 
 import Foundation

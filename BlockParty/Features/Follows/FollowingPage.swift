@@ -91,11 +91,9 @@ struct FollowingPage: View {
 
     /// `my_follows`; under DEBUG `-town-samples` a few samples, and `-town-offline` a failed read.
     private static func read() async throws -> [FollowRow] {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).myFollows()
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples:
-            return Neighbor.samples.filter { $0.relation == .friends }.prefix(2).map {
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).myFollows() }, sample: {
+            Neighbor.samples.filter { $0.relation == .friends }.prefix(2).map {
                 FollowRow(targetType: .profile, targetId: $0.id, name: $0.displayName, kind: nil,
                           picture: $0.avatarUrl, pictureKind: "photo")
             } + [FollowRow(targetType: .team, targetId: "d2d14f41-35bc-4b0c-bc03-680f28de7674", name: "Cathedral",
@@ -108,7 +106,7 @@ struct FollowingPage: View {
                            picture: nil, pictureKind: nil),
                  FollowRow(targetType: .board, targetId: "sample-board-1", name: "City Council", kind: nil,
                            picture: nil, pictureKind: nil)]
-        }
+        })
     }
 }
 
@@ -199,14 +197,11 @@ struct FollowPicture: View {
     /// An Event's host: round, as every host is, a neighbour included (Jesse's yes to hosts staying circles).
     var host = false
 
-    /// `picture_kind` for the Town's own logo, bundled in the app (`Town.logo`).
-    static let townKind = "town"
-
     var body: some View {
         let url = row.picture.flatMap(URL.init)
         // Round is a square with half its side for corners.
         let shape = RoundedRectangle(cornerRadius: corner ?? size / 2, style: corner == nil ? .circular : .continuous)
-        if row.pictureKind == Self.townKind {
+        if row.pictureKind == FollowRow.townKind {
             Image(Town.logo)
                 .resizable()
                 .interpolation(.high)
@@ -409,17 +404,15 @@ struct EventHostRow: View {
     /// `event_host`: its host, then each business it was made with; under DEBUG `-town-samples` its Place, by the
     /// card's own words, then the card's own collabs.
     static func readAll(_ item: FeedCardItem) async throws -> [FollowRow] {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).eventHosts(item.id)
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples:
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).eventHosts(item.id) }, sample: {
             guard let place = item.whereLine else { return [] }
             // `-town-collab`'s host is a business with its logo; every other sample's is its place, unpictured.
             let logo = item.collabs.isEmpty ? nil : item.hostPicture
             return [FollowRow(targetType: .place, targetId: "sample-\(item.id)", name: logo == nil ? place : item.hostName,
                               kind: "restaurant", picture: logo?.url.absoluteString, pictureKind: logo?.kind.rawValue)]
                 + item.collabs.map(\.row)
-        }
+        })
     }
 }
 
@@ -461,9 +454,8 @@ private struct EventHostLine: View {
             Group {
                 Group {
                     // A logo as the plain row draws it, trimmed on a white disc (BP app inside-cards 34).
-                    if host.pictureKind == "logo", let url = host.picture.flatMap(URL.init) {
-                        HostMarkDisc(picture: PlacePicture(url: url, kind: .logo), name: host.name, size: EventHostRow.picture,
-                                     ringColor: .white)
+                    if let face = host.face, face.kind == .logo, host.pictureKind != FollowRow.townKind {
+                        HostMarkDisc(picture: face, name: host.name, size: EventHostRow.picture, ringColor: .white)
                             .accessibilityHidden(true)
                     } else {
                         FollowPicture(row: host, size: EventHostRow.picture,
@@ -566,11 +558,11 @@ private struct EventHostLine: View {
         }
     }
 
-    /// The host's logo as its Town card draws it, trimmed and fitted on a white disc in a white ring (BP app
-    /// inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
+    /// The host's logo as its Town card draws it (`FollowRow.face`), trimmed and fitted on a white disc in a white ring
+    /// (BP app inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
     @ViewBuilder private func hostPicture(_ host: FollowRow, size: CGFloat) -> some View {
-        if host.pictureKind == "logo", let url = host.picture.flatMap(URL.init) {
-            HostMarkDisc(picture: PlacePicture(url: url, kind: .logo), name: host.name, size: size)
+        if let face = host.face, face.kind == .logo {
+            HostMarkDisc(picture: face, name: host.name, size: size)
                 .accessibilityHidden(true)
         } else if EventHostRow.showsPhoto(host, cover: cover) {
             FollowPicture(row: host, size: size, host: true)

@@ -269,7 +269,7 @@ struct EventPage: View {
             #endif
             // Only a neighbour's own Event can have more (a found one or a game never does), and only a real id.
             guard game == nil, !item.found, UUID(uuidString: item.id) != nil else { return }
-            morePlaces = await CommunityAPI(auth: AuthStore.shared).morePlaces(event: item.id)
+            morePlaces = await CommunityAPI(.app).morePlaces(event: item.id)
         }
         .task(id: item.id) {
             #if DEBUG
@@ -278,14 +278,14 @@ struct EventPage: View {
             #endif
             // A game never has parts; a sample's id isn't a real one.
             guard game == nil, UUID(uuidString: item.id) != nil else { return }
-            parts = await CommunityAPI(auth: AuthStore.shared).parts(event: item.id)
+            parts = await CommunityAPI(.app).parts(event: item.id)
         }
         .task(id: item.id) {
             // Only a college basketball game's file has player lines, and its plays come first: a high school game has
             // neither. A sample's id isn't a real one.
             guard let game, game.isBasketball, !game.plays.isEmpty, game.players == nil,
                   UUID(uuidString: item.id) != nil else { return }
-            let read = await CommunityAPI(auth: AuthStore.shared).playerStats(event: item.id)
+            let read = await CommunityAPI(.app).playerStats(event: item.id)
             withAnimation(reduceMotion ? nil : Motion.smooth) { players = read }
         }
         .task(id: smallMap ? width : nil) {

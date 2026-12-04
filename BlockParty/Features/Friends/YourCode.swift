@@ -210,7 +210,7 @@ struct YourCodeSheet: View {
 
     private var owner: CodeOwner? {
         #if DEBUG
-        if LaunchFlags.backend != .live { return .sample }
+        if Supabase.app.mode != .live { return .sample }
         #endif
         return auth.userId.map { CodeOwner(id: $0, name: model.displayName, avatarUrl: model.avatarUrl, since: model.sinceLabel) }
     }
@@ -516,10 +516,7 @@ extension Neighbor {
     /// One neighbour by id (`get_neighbor`); under DEBUG `-town-samples` the sample by that id. nil
     /// for nobody you can find.
     static func read(_ id: String) async throws -> Neighbor? {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).getNeighbor(id)
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples: return Neighbor.samples.first { $0.id == id }
-        }
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).getNeighbor(id) }, sample: { Neighbor.samples.first { $0.id == id } })
     }
 }

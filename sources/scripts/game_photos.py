@@ -35,10 +35,10 @@ COLLEGES = {  # team id: (athletics site, credit, the gender of every sport it p
     "saint-benedict": ("https://gobennies.com", "Saint Ben's Athletics", "girls", "activities-athletic-csb"),
 }
 # The sports a game between two teams is played in, as private.event_subject names them, and the words that find them.
-# Only those it names: a baseball game's subject is 'place' there, so a baseball photo would never reach its game
-# (review). Baseball, softball, lacrosse, tennis and golf wait until event_subject names them.
+# Only those it names, or the photo never reaches its game; the spring five since game-card 43.
 SPORTS = {"hockey": r"hockey", "basketball": r"basketball", "wrestling": r"wrestl", "swimming": r"swim|diving",
-          "volleyball": r"volleyball", "football": r"football", "soccer": r"soccer"}
+          "volleyball": r"volleyball", "football": r"football", "soccer": r"soccer", "baseball": r"baseball",
+          "softball": r"softball", "lacrosse": r"lacrosse", "tennis": r"tennis", "golf": r"golf"}
 GIRLS = re.compile(r"\b(girls|women|womens|women's|lady|ladies)\b")
 BOYS = re.compile(r"\b(boys|men|mens|men's)\b")
 BIG = 4             # a high school's game is looked at only as a Big game: both importance helpers at 4 or more
@@ -364,6 +364,9 @@ def selftest():
        "one look per team and sport; a high school only for a Big game; no sport, no look")
     ok(site_path("hockey", "girls") == "/sports/womens-ice-hockey" and site_path("football", "boys") == "/sports/football",
        "the athletics site's sport page")
+    ok(subject("Baseball") == "baseball" and subject("Softball") == "softball" and site_path("baseball", "boys") == "/sports/baseball"
+       and site_path("softball", "girls") == "/sports/softball" and site_path("golf", "girls") == "/sports/womens-golf",
+       "the spring sports and their pages (game-card 43)")
     page = ('x"story":{"title":"Johnnies Win","image_source":"/images/2026/11/14/a.jpg","url":"/news/2026/11/14/a.aspx",'
             '"content_date":"2026-11-15T01:00:12"} y"story":{"title":"No photo","image_source":null,"url":"/news/b.aspx",'
             '"content_date":"2026-11-20T01:00"} z"story":{"title":"Older","image_source":"/images/c.jpg","url":"/news/c.aspx",'

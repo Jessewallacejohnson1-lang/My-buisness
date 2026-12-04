@@ -25,6 +25,14 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Whose page the host's mark opens, and whether the card said (`UpcomingEvent.host`, codebase-health-3 10).
     var host: FollowRow? = nil
     var hostKnown = false
+
+    /// The host's mark on its card, its picture and name (BP app codebase-health-3 21): the host a tap opens, as its Event
+    /// page shows it (`FollowRow.face`); one with no picture, or a card that carries none (an older server, a Group's
+    /// Event, samples), the card's own: a neighbour's photo, else its host picture. nil picture: the first letter.
+    var hostMark: (picture: PlacePicture?, name: String) {
+        if let host, let face = host.face { return (face, host.name) }
+        return (hostAvatar.map { PlacePicture(url: $0, kind: .photo) } ?? hostPicture, hostName)
+    }
     /// Going as the read gave it. What a card and its page show is
     /// `RealLifeActions.going`, which lays the neighbour's own taps over this.
     let goingCount: Int

@@ -85,16 +85,16 @@ final class CalendarSync {
 
     /// EventKit and `get_my_going`, or under DEBUG the You tab's sample Going
     /// (`-town-samples`) and failing reads (`-town-offline`), as `YouModel` has them.
-    convenience init() {
+    /// A view's stored property makes one, so `.app` is read here and not as a default argument, which Swift reads
+    /// off the main actor.
+    convenience init() { self.init(supabase: .app) }
+
+    convenience init(supabase: Supabase) {
         var read: (String, String) async throws -> [UpcomingEvent] = { from, to in
-            try await CommunityAPI(auth: AuthStore.shared).getMyGoing(from: from, to: to)
+            try await CommunityAPI(supabase).getMyGoing(from: from, to: to)
         }
         #if DEBUG
-        switch LaunchFlags.backend {
-        case .offline: read = { _, _ in throw URLError(.notConnectedToInternet) }
-        case .samples: read = { _, _ in YouCalendar.samples(now: Date()) }
-        case .live: break
-        }
+        if supabase.mode != .live { read = { _, _ in try supabase.sample { YouCalendar.samples(now: Date()) } } }
         #endif
         self.init(calendar: EventKitCalendar(), account: { AuthStore.shared.userId }, read: read)
     }

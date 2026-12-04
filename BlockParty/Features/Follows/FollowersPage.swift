@@ -53,10 +53,7 @@ struct FollowersPage: View {
 
     /// `my_followers`; under DEBUG `-town-samples` the sample neighbours, and `-town-offline` a failed read.
     private static func read() async throws -> [Neighbor] {
-        switch LaunchFlags.backend {
-        case .live: return try await CommunityAPI(auth: AuthStore.shared).myFollowers()
-        case .offline: throw URLError(.notConnectedToInternet)
-        case .samples: return Array(Neighbor.samples.prefix(3))
-        }
+        let db = Supabase.app
+        return try await db.ask({ try await CommunityAPI(db).myFollowers() }, sample: { Array(Neighbor.samples.prefix(3)) })
     }
 }

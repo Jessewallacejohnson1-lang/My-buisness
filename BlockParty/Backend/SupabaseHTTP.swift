@@ -107,10 +107,55 @@ enum SupabaseHTTP {
 /// The one client for what the app asks Supabase's database, Storage and edge functions
 /// (BP app codebase-health 16). It holds what every call shares: the keys and the token, the
 /// signed-in check, the decoder, the encoding of every query value, and the 401 hook. It sends
-/// through `send`, the network unless a test hands it a fake.
+/// through `send`, the network unless a test hands it a fake. It alone knows whether the launch
+/// is live, offline or showing samples (`mode`, BP app codebase-health-3 07).
 struct Supabase {
     let auth: any TokenProviding
     var send: Send = .live
+    var mode: Mode = .live
+
+    /// How the DEBUG launch flags stage the network (`LaunchFlags.mode`); a Release build is always live.
+    nonisolated enum Mode: Equatable, Sendable {
+        case live
+        /// `-town-samples`: each screen shows its samples. Nothing goes out as an account: a call that needs one
+        /// (every write) is answered on the phone, accepted, or refused when `refuse` (`-town-refuse`). Reads open
+        /// to everyone still go out, with the public key alone.
+        case samples(refuse: Bool)
+        /// `-town-offline`: every call fails as with no signal, or as the server's 500 when `fault`
+        /// (`-town-server-fault`), until `back` (`-town-offline-for`); then it is the samples. `kept`: the
+        /// screens keep their samples, as from a last visit; a first launch (`-town-offline-for`) has none.
+        case offline(back: Date, fault: Bool, kept: Bool)
+
+        /// Showing samples, not offline.
+        var samples: Bool { if case .samples = self { true } else { false } }
+        /// Offline with the samples kept from a last visit, not a first launch.
+        var keepsSamples: Bool { if case .offline(_, _, true) = self { true } else { false } }
+    }
+
+    /// A screen's hand-built sample, as this client answers it: live, `live`'s answer; showing samples, the
+    /// sample; offline, its failure, then the sample once it's back.
+    func ask<T>(_ live: () async throws -> T, sample: () throws -> T) async throws -> T {
+        mode == .live ? try await live() : try self.sample(sample)
+    }
+
+    /// A screen's hand-built sample while not live: failing while offline, then the sample.
+    func sample<T>(_ make: () throws -> T) throws -> T {
+        try stillOffline()
+        return try make()
+    }
+
+    /// A write this run keeps on the phone, as `perform` answers every write while not live: refused under
+    /// `-town-refuse`, failing while offline, else accepted. Live, nothing: the caller sends it.
+    func keptWrite() throws {
+        try stillOffline()
+        if case .samples(refuse: true) = mode { throw SupabaseError(message: "refused (-town-refuse)", status: 403) }
+    }
+
+    /// Offline and not back yet: its failure.
+    private func stillOffline() throws {
+        guard case .offline(let back, let fault, _) = mode, Date() < back else { return }
+        throw fault ? SupabaseError(message: "server fault", status: 500) : URLError(.notConnectedToInternet)
+    }
 
     /// Where a request goes and what came back.
     struct Send {
@@ -124,9 +169,6 @@ struct Supabase {
             return (data, http)
         }
 
-        /// No signal: every call fails as offline and nothing leaves the phone (`-town-offline`).
-        static let offline = Send { _ in throw URLError(.notConnectedToInternet) }
-
         private static let session = URLSession(configuration: .default)
     }
 
@@ -134,10 +176,11 @@ struct Supabase {
     typealias Query = [(String, String)]
 
     /// The signed-in account's id. A call that writes as someone throws the app's own 401
-    /// without one, before anything is sent.
+    /// without one, before anything is sent. Not live, nothing is sent, so a stand-in will do.
     var userID: String {
         get throws {
             guard let id = auth.userId else {
+                if mode != .live { return "00000000-0000-0000-0000-000000000000" }
                 throw SupabaseError.sessionEnded
             }
             return id
@@ -236,8 +279,16 @@ struct Supabase {
     /// key alone.
     @discardableResult
     private func perform(_ request: URLRequest, type: String, anon: Bool = false) async throws -> Data {
-        let token: String? = anon ? (try? await auth.validAccessToken())
-                                  : try await auth.validAccessToken()
+        // Not live: nothing goes out as an account, so a write is answered here.
+        if mode != .live {
+            try stillOffline()
+            if !anon {
+                try keptWrite()
+                return Data()
+            }
+        }
+        let token: String? = mode != .live ? nil
+            : anon ? (try? await auth.validAccessToken()) : try await auth.validAccessToken()
         var request = request
         request.setValue(SupabaseConfig.publishableKey, forHTTPHeaderField: "apikey")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -275,8 +326,8 @@ struct Supabase {
 }
 
 extension Supabase {
-    /// The app's one live client: the signed-in account's token, over the network. `AppSession`
-    /// makes it once and hands it to every model it holds (BP app codebase-health 22), so a test
-    /// can hand them all a fake instead.
-    @MainActor static var app: Supabase { Supabase(auth: AuthStore.shared) }
+    /// The app's one client: the signed-in account's token, over the network, staged as the launch's flags say.
+    /// `AppSession` hands it to every model it holds (BP app codebase-health 22), so a test can hand them all a
+    /// fake instead; a screen outside them reads through it too, never a client of its own (codebase-health-3 07).
+    @MainActor static let app = Supabase(auth: AuthStore.shared, mode: LaunchFlags.mode)
 }

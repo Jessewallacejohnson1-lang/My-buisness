@@ -92,19 +92,17 @@ final class NeighborSearch {
         self.hasAccount = hasAccount
     }
 
-    /// Asks Supabase; under DEBUG `-town-samples` the sample neighbours answer instead, and
-    /// under `-town-offline` every ask fails (`RealLifeActions.backend`).
-    convenience init() {
-        switch LaunchFlags.backend {
-        case .live:
-            // No session is no account either: offline at first launch, or a failed one.
-            self.init(find: { try await CommunityAPI(auth: AuthStore.shared).searchNeighbors($0) },
-                      hasAccount: { AuthStore.shared.hasAccount })
-        case .samples:
-            self.init(find: { Self.samples(matching: $0) }, hasAccount: { true })
-        case .offline:
-            self.init(find: { _ in throw URLError(.notConnectedToInternet) }, hasAccount: { true })
-        }
+    /// Asks Supabase through the app's one client; under DEBUG `-town-samples` the sample neighbours answer
+    /// instead, and under `-town-offline` every ask fails, as the client says.
+    /// A view's stored property makes one, so `.app` is read here and not as a default argument, which Swift reads
+    /// off the main actor.
+    convenience init() { self.init(supabase: .app) }
+
+    convenience init(supabase: Supabase) {
+        // No session is no account either: offline at first launch, or a failed one. Not live, nothing needs one.
+        self.init(find: { words in try await supabase.ask({ try await CommunityAPI(supabase).searchNeighbors(words) },
+                                                          sample: { Self.samples(matching: words) }) },
+                  hasAccount: { supabase.mode != .live || supabase.auth.hasAccount })
     }
 
     /// The words typed so far. Results for older words never land over newer ones.

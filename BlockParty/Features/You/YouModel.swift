@@ -37,20 +37,14 @@ final class YouModel {
 
     /// The live read, or under DEBUG `-town-samples` sample Going, so design work has
     /// photos on the Calendar and never reads the live database; `-town-offline` fails
-    /// every read. Live, through `supabase`, the session's one client (`AppSession`). The
+    /// every read. Through `supabase`, the session's one client (`AppSession`), which says which. The
     /// Groups are `GroupsModel`'s.
     convenience init(supabase: Supabase) {
         let api = CommunityAPI(supabase)
         #if DEBUG
-        switch LaunchFlags.backend {
-        case .offline:
-            self.init(read: { _, _ in throw URLError(.notConnectedToInternet) })
+        if supabase.mode != .live {
+            self.init(read: { _, _ in try supabase.sample { YouCalendar.samples(now: Date()) } })
             return
-        case .samples:
-            self.init(read: { _, _ in YouCalendar.samples(now: Date()) })
-            return
-        case .live:
-            break
         }
         #endif
         self.init(read: { from, to in
@@ -65,16 +59,11 @@ final class YouModel {
     /// back hearted, with the sample story `-town-news` hearts, and `-town-offline` fails.
     static func likes(supabase: Supabase) -> YouModel {
         #if DEBUG
-        switch LaunchFlags.backend {
-        case .offline:
-            return YouModel(read: { _, _ in throw URLError(.notConnectedToInternet) })
-        case .samples:
-            return YouModel(reads: { _, _ in
+        if supabase.mode != .live {
+            return YouModel(reads: { _, _ in try supabase.sample {
                 (YouCalendar.samples(now: Date()).map { var event = $0; event.hearted = true; event.heartCount = 1; return event },
                  TownFixtures.newsSamples(now: Date()).compactMap(\.news).filter(\.hearted))
-            })
-        case .live:
-            break
+            } })
         }
         #endif
         return YouModel(reads: { from, _ in
