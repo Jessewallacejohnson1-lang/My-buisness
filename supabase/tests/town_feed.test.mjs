@@ -1629,12 +1629,12 @@ test('a game carries its sport, special night and both teams, the host first; an
   const games = rows.map((r) => [r.title, r.game && { ...r.game, teams: r.game.teams.map(({ id, ...t }) => t) }]);
   assert.deepEqual(games, [
     ['Albany Volleyball vs Foley', { sport: 'Volleyball', occasion: null, teams: [
-      { name: 'albany', short: 'albany', logo: null, color: null, local: false, colors: null, nickname: null },
-      { name: 'foley', short: 'foley', logo: null, color: null, local: false, colors: null, nickname: null }], final: null, live: null, plays: null }],
+      { name: 'albany', short: 'albany', logo: null, color: null, local: false, colors: null, nickname: null, town: null },
+      { name: 'foley', short: 'foley', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null }],
     ['Fall fair', null],
     ['SJU Football vs Concordia: Homecoming', { sport: 'Football', occasion: 'Homecoming', teams: [
-      { name: "Saint John's", short: "Saint John's", logo: 'https://x/sju.png', color: '#C20430', local: false, colors: null, nickname: null },
-      { name: 'Concordia', short: 'Concordia', logo: null, color: null, local: false, colors: null, nickname: null }], final: null, live: null, plays: null }]]);
+      { name: "Saint John's", short: "Saint John's", logo: 'https://x/sju.png', color: '#C20430', local: false, colors: null, nickname: null, town: null },
+      { name: 'Concordia', short: 'Concordia', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null }]]);
 });
 
 test("a game's final rides its game, host first, and keeps its card a day past the game", async () => {
