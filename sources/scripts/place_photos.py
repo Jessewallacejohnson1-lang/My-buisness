@@ -296,7 +296,6 @@ SEASONS = ('winter', 'spring', 'summer', 'fall')
 # (a "Sauna, Yoga, Ice Bath" night is sauna; a "Jazz Festival" is band, a dance team's "Varsity Jazz" is dance).
 # An orchestra is concert, not band: a jazz band photo misread Cathedral's Orchestra Concert (BP app
 # event-photos 27, 2026-11-21).
-# Baseball, softball, lacrosse, tennis and golf name a game's action photo (BP app game-card 43).
 # Fare for All sells food boxes: a market, not a dinner (BP app event-photos 13, 2026-11-02).
 SUBJECTS = [
     ('hockey', r'hockey'), ('basketball', r'basketball'), ('wrestling', r'wrestl|matness'),
@@ -319,7 +318,8 @@ SUBJECTS = [
     ('shopping', r'black friday|pink friday|days of giving|holiday launch|holiday collection|open house|boo-tique|twinkle'),
     ('library', r'learning commons|popcorn|paws for'), ('dinner', r'gala|dinner|banquet'),
     ('party', r'party|haunted'),
-    # Last, so a word before them wins (a golf outing dinner is dinner). A game reads only its sport.
+    # Last, so a word before them wins (a golf outing dinner is dinner). A game reads only its sport: these
+    # name a game's action photo (BP app game-card 43).
     ('baseball', r'baseball'), ('softball', r'softball'), ('lacrosse', r'lacrosse'), ('tennis', r'tennis'), ('golf', r'golf'),
 ]
 BY_CATEGORY = {'watch_sports': 'sports', 'play_sports': 'sports', 'live_music': 'concert', 'art_theater': 'theater',
@@ -1136,7 +1136,8 @@ def selftest():
         ('the sport field names the subject', subject('Cathedral vs Foley · JV', 'Boys Basketball') == 'basketball'),
         ('a spring sport is its own subject (game-card 43)', subject('SJU Baseball vs Buena Vista', 'Baseball') == 'baseball'
          and subject('CSB Softball vs Simpson', 'Softball') == 'softball' and subject('x', 'Boys Tennis') == 'tennis'
-         and subject('x', "Women's Golf") == 'golf' and subject('x', 'Lacrosse') == 'lacrosse'),
+         and subject('x', "Women's Golf") == 'golf' and subject('x', 'Lacrosse') == 'lacrosse'
+         and subject('Golf Outing Dinner') == 'dinner'),
         ('a game with no sport is read from its title', subject('Albany Gymnastics vs Annandale', None, 'watch_sports') == 'gymnastics'),
         ('a jazz festival is band, a powwow is festival', subject('Central Lakes Jazz Festival') == 'band'
          and subject('Ptanyetu Powwow', None, 'festivals') == 'festival'),
