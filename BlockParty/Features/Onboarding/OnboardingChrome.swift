@@ -588,6 +588,8 @@ struct OnboardingSkipPill: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish))
+        // Grows with large text as the step's title does, never into it.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
