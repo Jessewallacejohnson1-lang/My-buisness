@@ -21,9 +21,9 @@ class RuleTests(unittest.TestCase):
     def test_a_ui_test_beside_the_flaky_list_runs(self):
         self.assertTrue(ci_scope.needs_tests(["BlockPartyUITests/FLAKY.md", "BlockPartyUITests/ATests.swift"]))
 
-    def test_the_docs_file_a_test_reads_runs(self):
-        self.assertTrue(ci_scope.needs_tests(["docs/plans/x.md", "docs/debug-flags.md"]))
-        self.assertTrue(ci_scope.needs_tests(["docs/Debug-Flags.md"]))  # a Mac checkout ignores case
+    def test_the_flags_document_skips(self):
+        # LaunchFlagsTests reads each flag's line in LaunchFlags.swift, no longer this file (codebase-health-3 17).
+        self.assertFalse(ci_scope.needs_tests(["docs/plans/x.md", "docs/debug-flags.md"]))
 
     def test_a_swift_file_runs(self):
         self.assertTrue(ci_scope.needs_tests(["docs/plans/x.md", "BlockParty/App/RootView.swift"]))
@@ -175,7 +175,7 @@ class DriftGuardTests(unittest.TestCase):
             for swift in (ROOT / folder).rglob("*.swift"):
                 read |= repo_paths(swift.read_text(encoding="utf-8"), tops)
         outside = sorted(p for p in read if p.split("/")[0] not in APP_FOLDERS)
-        self.assertIn("docs/debug-flags.md", outside, "the scan found nothing it should: is it broken?")
+        self.assertIn("BlockParty/Support/LaunchFlags.swift", read, "the scan found nothing it should: is it broken?")
         for p in outside:
             self.assertTrue(ci_scope.needs_tests([p]), f"{p} is read, but changing it skips the tests")
             if (ROOT / p).is_dir():
