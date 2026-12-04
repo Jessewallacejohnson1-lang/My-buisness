@@ -593,6 +593,12 @@ final class SearchModel {
         POILogoCache.shared.prefetch(schools.compactMap(\.crest?.url))
     }
 
+    /// A local team as Search has it, for its page: its logo and colours, and a town team's one sport (inside-cards 33,
+    /// school-search 13). One Search hasn't read stays as it came.
+    func asSearchHasIt(_ team: Game.Team) -> Game.Team {
+        schools.lazy.compactMap(\.team).first { $0.id == team.id } ?? team
+    }
+
     /// Each activity's next event (school-search 06), on its row whenever the schools arrive.
     func show(next rows: [ActivityNext]) {
         next = Dictionary(rows.compactMap { row in EventWhen(date: row.date, time: row.time, endAt: nil).map { (row.id, $0) } },

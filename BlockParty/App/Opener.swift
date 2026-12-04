@@ -267,8 +267,8 @@ final class Opener {
     private func openHost(_ row: FollowRow, picture: CGRect) {
         switch row.targetType {
         case .profile: push(FollowedPersonRoute(row: row))
-        // The school as Search has it, its own logo and colours from the first frame (inside-cards 33).
-        case .team: push(search.schools.lazy.compactMap(\.team).first { $0.id == row.targetId } ?? Game.Team(followed: row))
+        // The shell's page swaps in the school as Search has it (ShellPages).
+        case .team: push(Game.Team(followed: row))
         case .page: push(TownPageKind.of(row))
         case .board:
             push(TownBoardRoute(board: .init(id: row.targetId, name: row.name,

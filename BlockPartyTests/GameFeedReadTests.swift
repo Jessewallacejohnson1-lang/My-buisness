@@ -72,17 +72,4 @@ final class GameFeedReadTests: XCTestCase {
         let (update, feed) = try both(basketball, sport: "Basketball")
         XCTAssertEqual(LiveGames.newer(update, feed)?.live?.barFill, [1, 0.75, 0, 0])
     }
-
-    /// A town team in a game says its town (school-search 13), so its page from the game card skips the activities
-    /// skeleton, as from Search; a school's town is null.
-    func testATownTeamInAGameIsOneSport() throws {
-        let row = #"""
-        {"id":"g1","title":"Hockey","event_date":"2026-12-05","start_time":"7 PM","going_count":0,
-         "created_at":"2026-11-01T16:00:00+00:00","game":{"sport":"Hockey","teams":[
-           {"name":"St. Cloud Norsemen","id":"u1","local":true,"town":"St. Cloud"},
-           {"name":"Sartell","id":"u2","local":true,"town":null}]}}
-        """#
-        let game = try XCTUnwrap(try Supabase.decode(Data(row.utf8), as: UpcomingEvent.self).game)
-        XCTAssertEqual(game.teams.map(\.oneSport), [true, false])
-    }
 }

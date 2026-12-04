@@ -130,16 +130,17 @@ final class OpenerTests: XCTestCase {
                                                          city: "City of Sartell")))
     }
 
-    /// A school opens as Search has it, its logo and colours from the first frame (inside-cards 33); one Search hasn't
-    /// read opens from the row alone.
+    /// A school's page opens as Search has it, its logo and colours from the first frame (inside-cards 33), from a host
+    /// row too; one Search hasn't read opens from the row alone.
     func testASchoolOpensAsSearchHasIt() async throws {
         let (opener, _, search, _, _) = await made()
         let school = try XCTUnwrap(search.schools.compactMap(\.team).first)
-        opener.open(.host(row(.team, try XCTUnwrap(school.id), "Cathedral", picture: "https://x/c.png", pictureKind: "logo"), picture: .zero))
-        XCTAssertEqual(opener.last, .push(school))
-        let other = row(.team, "u-other", "Other")
-        opener.open(.host(other, picture: .zero))
-        XCTAssertEqual(opener.last, .push(Game.Team(followed: other)))
+        let host = row(.team, try XCTUnwrap(school.id), "Cathedral", picture: "https://x/c.png", pictureKind: "logo")
+        opener.open(.host(host, picture: .zero))
+        XCTAssertEqual(opener.last, .push(Game.Team(followed: host)))
+        XCTAssertEqual(search.asSearchHasIt(Game.Team(followed: host)), school, "the page swaps in Search's (ShellPages)")
+        let other = Game.Team(followed: row(.team, "u-other", "Other"))
+        XCTAssertEqual(search.asSearchHasIt(other), other)
     }
 
     /// A Place Search can open flies its business page out of the row's picture, with a logo or without one (its
