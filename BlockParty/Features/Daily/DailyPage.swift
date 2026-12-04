@@ -193,6 +193,8 @@ struct DailyPage: View {
     var calendar: [Date: [DailyEvent]]? = nil
     /// The week's calendar button: the Event calendar on its own page, on the day the week shows (five-tabs 13).
     var openCalendar: (Date) -> Void = { _ in }
+    /// A pull to refresh: today's picks and Following read again (backlog 20; Jesse, 2026-12-02).
+    var refresh: () async -> Void = {}
     @Environment(RealLifeActions.self) private var actions
     /// Its hides and mutes, for the calendar's games (BP app game-card 38).
     @Environment(TownFeed.self) private var townFeed
@@ -201,6 +203,8 @@ struct DailyPage: View {
     @State private var scrolled: CGFloat = 0
     /// The topic picked under the week (daily-tab 19), nil for "Best of": everything.
     @State private var topic: String?
+    /// How far the page is pulled, and the read out now: the Town feed's loop reads it (town-feed 69).
+    @State private var refreshPull = RefreshPull()
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -247,6 +251,8 @@ struct DailyPage: View {
             Hue.paper.ignoresSafeArea()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
+                    // The Town feed's pull-to-refresh loop, in the gap above the masthead.
+                    RefreshLoop(pull: refreshPull, held: 0)
                     DailyMasthead()
                     DailyWeekRow(days: days, shown: shown, friends: friends,
                                  events: DailyWeek.photoFirst(days, in: calendar)) { tapped in
@@ -284,6 +290,16 @@ struct DailyPage: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), DailyMetric.edgeFade)
             } action: { _, offset in scrolled = offset }
+            .onScrollGeometryChange(for: RefreshPull.Scroll.self) { geometry in
+                RefreshPull.Scroll(top: -geometry.contentOffset.y, inset: geometry.contentInsets.top)
+            } action: { _, scroll in
+                refreshPull.scrolled(scroll)
+            }
+            // Apple's pull and held gap, its swirl hidden by the loop; its own task, as the Town feed's, so the
+            // lap isn't cut short when the new picks land.
+            .refreshable {
+                await Task { await read(day: day, isToday: isToday) }.value
+            }
         }
         // Today's are `EventOfTheDay`'s; a picked day reads at once, and the rest of the week reads
         // behind it, one day at a time, so a tap usually finds its day already there.
@@ -298,6 +314,17 @@ struct DailyPage: View {
         // The Town feed's frosted band behind the clock, so the page blurs under it;
         // it comes in with the first bit of scroll.
         .statusEdge(opacity: scrolled / DailyMetric.edgeFade)
+    }
+
+    /// A pull's read, as the Town feed's: today and Following, and the picked day, then the rest of one lap.
+    private func read(day: DailyWeekDay, isToday: Bool) async {
+        guard refreshPull.reading == nil else { return }
+        refreshPull.reading = .pull
+        let began = Date.now
+        await refresh()
+        if !isToday { await dayPicks.refresh(day, force: true) }
+        try? await Task.sleep(for: .seconds(LoopRide.rest(afterReading: Date.now.timeIntervalSince(began))))
+        refreshPull.reading = nil
     }
 
     @ViewBuilder

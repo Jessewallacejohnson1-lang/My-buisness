@@ -228,9 +228,10 @@ final class EventOfTheDay {
         }
     }
 
-    func refresh(now: Date = Date()) async {
+    /// `force`: a pull to refresh reads again even inside `rereadAfter`.
+    func refresh(now: Date = Date(), force: Bool = false) async {
         showKept(now: now)
-        guard needsRead(now: now) else { return }
+        guard force || needsRead(now: now) else { return }
         if let readOut, now.timeIntervalSince(readOut.since) < TownFeed.joinFor {
             await readOut.task.value
             return
