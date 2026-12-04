@@ -77,6 +77,57 @@ enum OnboardingStep: Int, CaseIterable {
     }
 }
 
+/// Which onboarding screen is up, as one value (BP app codebase-health-3 15): a step, Log in or Create account
+/// (and Forgot password's steps) over the Welcome, or "Come back when you're 13" over Birthday. Phone and its
+/// code are the flow view's own cover over the Welcome or Log in, not one of these.
+enum OnboardingScreen: Hashable {
+    case step(OnboardingStep)
+    case account(OnboardingAccount)
+    case tooYoung
+
+    /// The step, with nothing over it.
+    var step: OnboardingStep? {
+        if case .step(let step) = self { step } else { nil }
+    }
+
+    /// Interests' and Follow 3's deep backdrop, Follow 3's night, Clubhouse's pill and the dashes: the step's,
+    /// none on the account screens or Under 13.
+    var deep: Bool { step?.deep ?? false }
+    var night: Bool { step?.night ?? false }
+    var clubhouse: Bool { step?.clubhouse ?? false }
+    var dashes: Bool { step?.dashed ?? false }
+
+    /// The colour at the top on a Big art step, and Under 13's grey; the account screens have none.
+    var tint: Color? {
+        switch self {
+        case .step(let step): step.tint
+        case .tooYoung: Hue.bigArtTooYoung
+        case .account: nil
+        }
+    }
+}
+
+/// What the Next pill says on the screen that is up, whether it may go on, the number its words roll, and
+/// what a tap does (BP app codebase-health-3 15). Phone and its code draw their own pill.
+struct OnboardingNext: Equatable {
+    enum Action {
+        /// Log in, Create account or a Forgot password step sends its boxes.
+        case submit
+        /// Under 13's Close: everything goes, the account too.
+        case close
+        /// Find your friends: Apple's contacts prompt.
+        case askContacts
+        /// Interests' circles burst, then the step moves on; at once under Reduce Motion.
+        case burst
+        case next
+    }
+
+    var title: String
+    var allowed: Bool
+    var count = 0
+    var action = Action.next
+}
+
 /// Where the neighbour is in onboarding, saved on every change so a relaunch resumes there,
 /// and whether they have finished it (then it never shows again).
 @Observable
@@ -240,6 +291,63 @@ final class OnboardingStore {
     /// The name step may go on: it needs a name. The photo is optional (Skip), and the bio is no longer
     /// asked (onboarding 55): one typed before then still saves.
     var profileDone: Bool { displayName != nil }
+
+    /// The screen that is up: Log in or Create account over the Welcome, Under 13 over Birthday, else the step.
+    var screen: OnboardingScreen {
+        if let account { return .account(account) }
+        return tooYoung ? .tooYoung : .step(step)
+    }
+
+    /// The Next pill on `screen`: "Pick 2 more" until Interests has its 3, "Follow 2 more" until Follow 3 has,
+    /// Contacts' "Add 2 friends". The account screens' Next reads their boxes in `form`; Follow 3's reads the
+    /// places it shows, `suggestions` (nil while the read is out). DEBUG `-onboarding-not-yet` holds it grey,
+    /// to show the shake.
+    func nextBar(form: AccountForm, suggestions: [FollowSuggestion]?) -> OnboardingNext {
+        var bar = switch screen {
+        case .account(let way):
+            OnboardingNext(title: way == .logIn && form.hasPhone ? "Next" : way.button,
+                           allowed: form.canSubmit(way), action: .submit)
+        case .tooYoung:
+            OnboardingNext(title: "Close", allowed: true, action: .close)
+        case .step(let step):
+            stepNext(step, suggestions: suggestions)
+        }
+        #if DEBUG
+        if LaunchFlags.has(.onboardingNotYet) { bar.allowed = false }
+        #endif
+        return bar
+    }
+
+    /// A step's Next. The name step waits for a name; the photo step's Next for a photo, Skip going on without
+    /// one (onboarding 55); Birthday for the wheel to turn; Interests for 3 circles, Follow 3 for 3 follows.
+    private func stepNext(_ step: OnboardingStep, suggestions: [FollowSuggestion]?) -> OnboardingNext {
+        switch step {
+        case .welcome: return OnboardingNext(title: "Next", allowed: true)
+        case .profile: return OnboardingNext(title: "Next", allowed: profileDone)
+        case .photo: return OnboardingNext(title: "Next", allowed: photo != nil)
+        case .birthday: return OnboardingNext(title: "Next", allowed: birthday != nil)
+        case .interests:
+            return OnboardingNext(title: picksLeft > 0 ? "Pick \(picksLeft) more" : "Next", allowed: picksLeft == 0,
+                                  count: picksLeft, action: .burst)
+        case .follow:
+            let follows = followsNeeded(suggestions)
+            return OnboardingNext(title: follows > 0 ? "Follow \(follows) more" : "Next", allowed: follows == 0, count: follows)
+        case .friends: return OnboardingNext(title: "Next", allowed: true, action: .askContacts)
+        case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
+        }
+    }
+
+    /// Circles still to pick on Interests: the Schools circle and each other one count 1 (onboarding 48).
+    private var picksLeft: Int {
+        max(0, 3 - Interests.circlesPicked(interests) - (schoolsPicked ? 1 : 0))
+    }
+
+    /// Follows still to make on Follow 3; none while the read is out, when it failed or when it found
+    /// fewer than 3, so a neighbour on a weak signal is never stuck there (SPEC: never block on the network).
+    private func followsNeeded(_ suggestions: [FollowSuggestion]?) -> Int {
+        guard let suggestions, suggestions.count >= 3 else { return 0 }
+        return max(0, 3 - FollowSuggestions.followed(suggestions, follows))
+    }
 
     private static func trimmed(_ text: String) -> String? {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -449,7 +557,7 @@ struct OnboardingFlow: View {
     private static let keyboardClear: CGFloat = 12 + OnboardingNextBar.height + 16
 
     private var bottomClear: CGFloat {
-        if onWheel { return Self.birthdayClear }
+        if screen == .step(.birthday) { return Self.birthdayClear }
         return keyboardUp ? Self.keyboardClear : Self.slotClear
     }
 
@@ -463,8 +571,8 @@ struct OnboardingFlow: View {
             questions
                 // Dark words on the account screens' fade, whatever the phone is set to.
                 .environment(\.colorScheme, store.account == nil ? colorScheme : .light)
-                .accessibilityHidden(onWelcome || phone != nil)
-            if onWelcome {
+                .accessibilityHidden(screen == .step(.welcome) || phone != nil)
+            if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, google: google,
                                   start: go { [store] in
                                       if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
@@ -542,17 +650,17 @@ struct OnboardingFlow: View {
     private var questions: some View {
         ZStack(alignment: .top) {
             // The step's colour glides to the next one's (mock v2); Reduce Motion changes it at once.
-            OnboardingBackdrop(tint: tint, deep: deep, night: night, flat: clubhouse,
+            OnboardingBackdrop(tint: screen.tint, deep: screen.deep, night: screen.night, flat: screen.clubhouse,
                                account: store.account != nil)
-                .animation(reduceMotion ? nil : BigArt.glide, value: tint)
-                .animation(reduceMotion ? nil : BigArt.glide, value: deep)
-                .animation(reduceMotion ? nil : BigArt.glide, value: night)
-                .animation(reduceMotion ? nil : BigArt.glide, value: clubhouse)
+                .animation(reduceMotion ? nil : BigArt.glide, value: screen.tint)
+                .animation(reduceMotion ? nil : BigArt.glide, value: screen.deep)
+                .animation(reduceMotion ? nil : BigArt.glide, value: screen.night)
+                .animation(reduceMotion ? nil : BigArt.glide, value: screen.clubhouse)
                 .animation(reduceMotion ? nil : BigArt.glide, value: store.account != nil)
 
-            if !onWelcome {
+            if screen != .step(.welcome) {
                 question
-                    .id(store.account.map { "\($0)" } ?? (store.tooYoung ? "tooYoung" : "\(store.step)"))
+                    .id(screen)
                     .transition(reduceMotion ? .opacity : .asymmetric(
                         insertion: .offset(x: store.forward ? 36 : -36).combined(with: .opacity),
                         removal: .opacity.animation(.easeOut(duration: 0.12))))
@@ -560,17 +668,17 @@ struct OnboardingFlow: View {
 
             HStack(spacing: 4) {
                 // None on the first question: the account is made, there's no going back to make another.
-                OnboardingBackChevron(color: deep ? .white : Hue.ink, action: go { [store] in
+                OnboardingBackChevron(color: screen.deep ? .white : Hue.ink, action: go { [store] in
                     // The code signed the phone in for its new password: back out of it is a sign-out.
                     if store.account == .newPassword { Task { await AuthStore.shared.signOut() } }
                     if store.account != nil { store.accountBack() } else if store.tooYoung { store.notTooYoung() } else { store.back() }
                 })
-                    .opacity(noBack ? 0 : 1)
+                    .opacity(screen == .step(.profile) ? 0 : 1)
                     // Nor while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(noBack || form.busy || form.googleBusy)
-                OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: deep)
-                    .opacity(dashes ? 1 : 0)
-                    .accessibilityHidden(!dashes)
+                    .disabled(screen == .step(.profile) || form.busy || form.googleBusy)
+                OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: screen.deep)
+                    .opacity(screen.dashes ? 1 : 0)
+                    .accessibilityHidden(!screen.dashes)
             }
             // Mock v8's top row: 44 pt tall from 54 pt down, the chevron at 6, the line 20 from the right.
             .frame(height: 44)
@@ -583,7 +691,7 @@ struct OnboardingFlow: View {
             if store.step == .contacts { foot(night: false).transition(.opacity) }
 
             // Clubhouse's Skip at the top right of the photo step (onboarding 55): on without a photo.
-            if on(.photo) {
+            if screen == .step(.photo) {
                 OnboardingLink(title: "Skip", font: .apple(17), color: Hue.inkSecondary, action: go { [store] in store.next() })
                     .frame(height: 44)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -594,7 +702,7 @@ struct OnboardingFlow: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if onWheel {
+            if screen == .step(.birthday) {
                 OnboardingBirthdayWheel(date: birthday, now: .now, canvas: Hue.bigArtCanvas, homeBar: short ? 0 : 34)
                     .ignoresSafeArea(.container, edges: .bottom)
                     .transition(.move(edge: .bottom))
@@ -608,24 +716,11 @@ struct OnboardingFlow: View {
         Binding(get: { [store] in store.birthday ?? .now }, set: { [store] in store.birthday = $0 })
     }
 
-    /// Interests' or Follow 3's deep backdrop is up; Log in and Create account have none.
-    private var deep: Bool { store.account == nil && store.step.deep }
-    private var night: Bool { store.account == nil && store.step.night }
-
-    /// The colour at the top of the step that is up, on a Big art step; Log in and Create account have none.
-    private var tint: Color? {
-        guard store.account == nil else { return nil }
-        return store.tooYoung ? Hue.bigArtTooYoung : store.step.tint
-    }
+    /// The screen that is up: the store says which, and what it wears.
+    private var screen: OnboardingScreen { store.screen }
 
     /// A phone under 700 pt tall (the iPhone SE): no home bar, a smaller cake.
     private var short: Bool { screenHeight < BigArt.shortScreen }
-
-    /// The dashes show: from Birthday on, not on Under 13.
-    private var dashes: Bool { store.account == nil && !store.tooYoung && store.step.dashed }
-
-    /// Birthday's wheel is up: the step, with Under 13 not over it.
-    private var onWheel: Bool { on(.birthday) && !store.tooYoung }
 
     /// Where a scrolling step meets the top row: what's behind it there fading out over 16 pt.
     @ViewBuilder private var scrollEdge: some View {
@@ -636,7 +731,7 @@ struct OnboardingFlow: View {
                 .mask(alignment: .top) { OnboardingScrollEdge(color: .black, top: scrollTop) }
                 .allowsHitTesting(false)
         } else {
-            OnboardingScrollEdge(color: tint ?? Hue.onboardingCanvas, top: scrollTop)
+            OnboardingScrollEdge(color: screen.tint ?? Hue.onboardingCanvas, top: scrollTop)
         }
     }
 
@@ -645,7 +740,7 @@ struct OnboardingFlow: View {
     private var scrollTop: CGFloat { store.account == .logIn ? LogInMetric.scrollTop : FollowGridMetric.scrollTop }
     private var headingTop: CGFloat {
         if store.account == .logIn { return LogInMetric.titleTop }
-        return tint == nil ? FollowGridMetric.headingTop : BigArt.top
+        return screen.tint == nil ? FollowGridMetric.headingTop : BigArt.top
     }
 
     /// Over a list that scrolls under the Next bar, the backdrop comes back over the bottom
@@ -671,20 +766,21 @@ struct OnboardingFlow: View {
 
     private var question: some View {
         Group {
-            if store.tooYoung && store.account == nil {
+            switch screen {
+            case .tooYoung:
                 OnboardingTooYoung(focused: $questionFocused)
-            } else if on(.profile) {
+            case .step(.profile):
                 // Clubhouse's name step (onboarding 55): it draws its own question.
                 OnboardingNameStep(store: store, headingFocused: $questionFocused, typing: $naming,
                                    submit: go { [store] in if store.profileDone { store.next() } })
-            } else if on(.photo) {
+            case .step(.photo):
                 OnboardingPhotoStep(store: store, headingFocused: $questionFocused, bottomClear: Self.clubhouseClear)
-            } else if store.step == .follow {
+            case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
                                      schoolsFirst: store.schoolsPicked, under18: store.under18, follows: store.follows,
                                      focused: $questionFocused, toggle: { toggleFollow($0) })
-            } else if on(.interests) {
+            case .step(.interests):
                 // 12 photo circles on the deep backdrop (onboarding 48).
                 InterestCircles(picked: Binding(get: { store.interests }, set: { store.interests = $0 }),
                                 schools: Binding(get: { store.schoolsPicked }, set: { store.schoolsPicked = $0 }),
@@ -692,10 +788,10 @@ struct OnboardingFlow: View {
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
                                 focused: $questionFocused)
-            } else if on(.friends) {
+            case .step(.friends):
                 // Jesse's market drawing over the ask (onboarding 51), no icon circle.
                 OnboardingFriendsAsk(focused: $questionFocused)
-            } else if on(.contacts) {
+            case .step(.contacts):
                 // Contacts' question scrolls away with its search and rows, as Interests' does (onboarding 37).
                 OnboardingContactsList(model: contacts, requests: store.requests,
                                        toggle: { [store] in store.toggleRequest($0) }) {
@@ -709,13 +805,13 @@ struct OnboardingFlow: View {
                 // No fade at the top, as Follow 3: its search pins there (mock v8 `.pin`).
                 .padding(.top, FollowGridMetric.scrollTop)
                 .ignoresSafeArea(.container)
-            } else {
+            default:
                 // A step that reaches past the Next pill on a small phone or at a large text size (the
                 // Birthday's gender row, onboarding 31; any step at the largest sizes, 34) scrolls clear
                 // of it; where it fits it holds still.
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if on(.birthday) { cake } else { heading }
+                        if screen == .step(.birthday) { cake } else { heading }
                         answer
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -772,10 +868,6 @@ struct OnboardingFlow: View {
         return onApp.contains { $0.relation == .stranger }
     }
 
-    /// No back chevron on the first question: the account is made, there's no going back to make
-    /// another.
-    private var noBack: Bool { store.account == nil && store.step == .profile }
-
     /// What the step asks for, under its question; nothing yet on the placeholder steps.
     @ViewBuilder private var answer: some View {
         if let way = store.account {
@@ -803,10 +895,13 @@ struct OnboardingFlow: View {
     /// Photo steps it is Clubhouse's: 199 pt wide and centred, "Next →", 55 pt from the bottom with no slot,
     /// or 30.5 pt above the keyboard (onboarding 55).
     private var bottom: some View {
-        VStack(spacing: 6) {
-            OnboardingNextBar(title: nextTitle, count: stillToPick, allowed: nextAllowed,
-                              busy: form.busy, refused: form.refusals, deep: deep, night: night,
-                              account: store.account != nil, arrow: clubhouse, action: nextAction)
+        let next = store.nextBar(form: form, suggestions: suggestions)
+        let clubhouse = screen.clubhouse
+        let onWheel = screen == .step(.birthday)
+        return VStack(spacing: 6) {
+            OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
+                              busy: form.busy, refused: form.refusals, deep: screen.deep, night: screen.night,
+                              account: store.account != nil, arrow: clubhouse, action: act(next.action))
                 .frame(maxWidth: clubhouse ? OnboardingNextBar.narrow : .infinity)
             if !keyboardUp && !onWheel && !clubhouse { slot.frame(height: 44) }
         }
@@ -818,9 +913,6 @@ struct OnboardingFlow: View {
         .padding(.bottom, keyboardUp ? (clubhouse ? Self.clubhouseOverKeyboard : 12) : (clubhouse ? Self.clubhouseLift : 0))
     }
 
-    /// Clubhouse's pill is up: the Name or Photo step, with no Log in or Create account over it.
-    private var clubhouse: Bool { store.account == nil && store.step.clubhouse }
-
     /// Clubhouse's pill spots (`references/profile-clubhouse/SPEC.md`): 55 pt over the screen's bottom (the
     /// home indicator's 34 under it), or 30.6 over the keyboard.
     private static let clubhouseLift: CGFloat = 55 - 34
@@ -830,7 +922,7 @@ struct OnboardingFlow: View {
 
     /// Not now on Find your friends (which skips Contacts too), else empty.
     @ViewBuilder private var slot: some View {
-        if store.account == nil, let title = store.step.slot {
+        if let title = screen.step?.slot {
             OnboardingLink(title: title, action: go { [store] in
                 store.skipFriends()
             })
@@ -839,75 +931,21 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// "Pick 2 more" until Interests has its 3, "Follow 2 more" until Follow 3 has.
-    private var nextTitle: String {
-        if let way = store.account { return way == .logIn && form.hasPhone ? "Next" : way.button }
-        if store.tooYoung { return "Close" }
-        if store.step == .interests, picksMade < 3 { return "Pick \(3 - picksMade) more" }
-        if store.step == .follow, followsNeeded > 0 { return "Follow \(followsNeeded) more" }
-        if store.step == .contacts { return store.contactsButton }
-        return "Next"
-    }
-
-    /// Picks or follows the title still asks for, for its number's roll.
-    private var stillToPick: Int {
-        switch store.step {
-        case .interests: max(0, 3 - picksMade)
-        case .follow: followsNeeded
-        case .contacts: store.requests.count
-        default: 0
-        }
-    }
-
-    /// What Pick 3 counts: the circles picked on Interests, each 1 (onboarding 48).
-    private var picksMade: Int {
-        Interests.circlesPicked(store.interests) + (store.schoolsPicked ? 1 : 0)
-    }
-
-    /// Follows still to make on Follow 3; none while the read is out, when it failed or when it found
-    /// fewer than 3, so a neighbour on a weak signal is never stuck there (SPEC: never block on the network).
-    private var followsNeeded: Int {
-        guard let suggestions, suggestions.count >= 3 else { return 0 }
-        return max(0, 3 - FollowSuggestions.followed(suggestions, store.follows))
-    }
-
-    /// Placeholders always allow Next; a step that asks something says when it may (17 to 24).
-    /// The name step waits for a name; the photo step's Next for a photo, Skip going on without one (55).
-    /// DEBUG `-onboarding-not-yet` holds it grey, to show the shake.
-    private var nextAllowed: Bool {
-        #if DEBUG
-        if LaunchFlags.has(.onboardingNotYet) { return false }
-        #endif
-        if let way = store.account { return form.canSubmit(way) }
-        switch store.step {
-        case .profile: return store.profileDone
-        case .photo: return store.photo != nil
-        case .birthday: return store.birthday != nil
-        case .interests: return picksMade >= 3
-        case .follow: return followsNeeded == 0
-        default:     return true
-        }
-    }
-
-    /// The Welcome, alone: nothing past it is up yet.
-    private var onWelcome: Bool { on(.welcome) }
-
-    /// `step` is up, with no Log in or Create account over it.
-    private func on(_ step: OnboardingStep) -> Bool { store.step == step && store.account == nil }
-
-    private var nextAction: () -> Void {
-        if store.account != nil { return submitAccount }
-        if store.tooYoung {
+    /// What a tap on Next does, as the store says.
+    private func act(_ action: OnboardingNext.Action) -> () -> Void {
+        switch action {
+        case .submit: return submitAccount
+        case .close:
             return go { [store] in
                 store.reset()
                 // The account made before this step goes too: nothing stays.
                 if AuthStore.shared.hasAccount { Task { await AuthStore.shared.deleteAccount() } }
             }
-        }
-        if store.step == .friends { return askContacts }
+        case .askContacts: return askContacts
         // Interests' circles burst first, and move on when it's done; Reduce Motion goes at once.
-        if store.step == .interests, !reduceMotion { return { bursting = true } }
-        return go { [store] in store.next() }
+        case .burst where !reduceMotion: return { bursting = true }
+        case .burst, .next: return go { [store] in store.next() }
+        }
     }
 
     /// Log in or Create account's Next, or a Forgot password step's. A new account goes on to the

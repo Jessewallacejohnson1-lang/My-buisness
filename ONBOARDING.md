@@ -84,7 +84,9 @@ re-hunt is the friction — it reads as the app being unsteady, and it is the di
 between a flow that feels premium and one that feels assembled.
 
 What may change per step: the button's **title** (`Continue`, `Continue · 3`, `Done`)
-and its **enabled state**. Nothing else, apart from one look Jesse approved in mock v8
+and its **enabled state**. Both live in one place, with what a tap does: the onboarding store's
+`nextBar`, worked out from `screen`, the one value for which screen is up (BP app codebase-health-3 15).
+The flow view draws what it says. Nothing else, apart from one look Jesse approved in mock v8
 (2026-11-09): Find your friends' pill is white with ink words (onboarding 37), in the same frame.
 The second exception (Jesse's yes, 2026-11-22, BP app onboarding 55): the Name and Photo steps copy
 Clubhouse's, so their pill is Clubhouse's narrow "Next →", 199 pt wide and centred, 55 pt from the bottom
@@ -118,7 +120,7 @@ VStack(spacing: 0) {
     OnboardingTopBar(index: step.index, total: Step.total, onBack: back)   // fixed
     stepContent                                                            // the only thing that changes
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    OnboardingFooter(title: step.ctaTitle, enabled: step.canAdvance, action: next)  // fixed
+    OnboardingFooter(title: next.title, enabled: next.allowed, action: act(next.action))  // fixed
 }
 ```
 
