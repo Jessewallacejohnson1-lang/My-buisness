@@ -1,7 +1,7 @@
 //
 //  LaunchFlagsTests.swift
-//  Block Party — the DEBUG launch flags have one reader, and docs/debug-flags.md lists
-//  exactly the flags it knows (codebase-health 21).
+//  Block Party — the DEBUG launch flags have one reader, and each flag its line above its case
+//  (codebase-health 21, codebase-health-3 17).
 //
 
 import XCTest
@@ -38,21 +38,17 @@ final class LaunchFlagsTests: XCTestCase {
         XCTAssertEqual(LaunchFlags.values(.dailyHour, in: arguments), [])
     }
 
-    /// Every flag the app reads is in docs/debug-flags.md, and every flag documented there
-    /// (above its "Dead flags" list) is one the app reads. Dotted names such as
-    /// `-onboarding.step` are UserDefaults keys, not flags.
-    func testEveryFlagIsDocumentedAndEveryDocumentedFlagIsRead() throws {
-        let doc = try String(contentsOf: Self.root.appendingPathComponent("docs/debug-flags.md"), encoding: .utf8)
-        let live = doc.components(separatedBy: "## Dead flags").first ?? doc
-        let spans = live.matches(of: /`([^`]+)`/).map { String($0.1) }
-        let documented = Set(spans.flatMap { span in
-            span.matches(of: /(?:^|[^\w-])(-[a-z][a-z0-9.\-]*[a-z0-9])/).map { String($0.1) }
-        }.filter { !$0.contains(".") })
-        let read = Set(LaunchFlags.Flag.allCases.map(\.rawValue))
-
-        XCTAssertEqual(read.subtracting(documented).sorted(), [], "read by the app but not in docs/debug-flags.md")
-        XCTAssertEqual(documented.subtracting(read).sorted(), [],
-                       "in docs/debug-flags.md but read by nothing: move it to the Dead flags list")
+    /// Every flag has its line: a `///` comment right above its case, which Xcode's Quick Help shows, in place of a
+    /// second copy in a document (codebase-health-3 17).
+    func testEveryFlagHasItsLine() throws {
+        let source = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/Support/LaunchFlags.swift"),
+                                encoding: .utf8)
+        let lines = source.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        let bare = LaunchFlags.Flag.allCases.filter { flag in
+            let at = lines.firstIndex { $0.hasSuffix("= \"\(flag.rawValue)\"") } ?? 0
+            return at == 0 || !lines[at - 1].hasPrefix("/// ") || lines[at - 1].count < 5
+        }
+        XCTAssertEqual(bare.map(\.rawValue), [], "write the flag's line as a /// comment above its case")
     }
 
     /// Only the one client reads the launch's mode and makes a client (and AuthStore, whose sign-in calls and quiet

@@ -20,7 +20,7 @@ import sys
 SAFE_FOLDERS = ("supabase/", "sources/", "rules/", "scripts/", "refs/", ".claude/", ".agents/", "docs/")
 SAFE_FILES = {"AGENTS.md", "CLAUDE.md", "MEMORY.md", "DECISIONS.md", "DESIGN.md", "PRODUCT.md",
               "REVIEW.md", "ONBOARDING.md", "BlockPartyUITests/FLAKY.md"}
-TESTS_READ = {"docs/debug-flags.md"}  # LaunchFlagsTests reads it; lower case, as a Mac ignores case
+TESTS_READ = set()  # docs files a test reads, lower case, as a Mac ignores case (none since codebase-health-3 17)
 
 
 def safe(path):

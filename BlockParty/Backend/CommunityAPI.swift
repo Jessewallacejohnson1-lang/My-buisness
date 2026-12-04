@@ -370,7 +370,7 @@ struct CommunityAPI {
     func eventSpots(_ ids: [String]) async throws -> [String: EventSpot] {
         guard !ids.isEmpty else { return [:] }
         #if DEBUG
-        // `-town-spots`: the sample Events' spots, no read (docs/debug-flags.md).
+        // `-town-spots`: the sample Events' spots, no read (its line in LaunchFlags.swift).
         if LaunchFlags.has(.townSpots) { return TownFixtures.spots.filter { ids.contains($0.key) } }
         #endif
         struct Row: Decodable { let id: String; let lat: Double?; let lng: Double?; let noPlace: Bool? }
