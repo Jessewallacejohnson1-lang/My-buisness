@@ -560,7 +560,7 @@ private struct FollowSearchField: View {
     }
 }
 
-/// One place: a large circle with its photo, or its logo on milky glass (clear glass for a pale logo), and its name
+/// One place: a large circle with its photo, or its logo on milky glass (dark glass for a pale logo), and its name
 /// under it in white. The press squashes the circle alone; following adds Interests' white ring and green check, at Spotify's 33 pt in the
 /// circle's top right corner.
 private struct FollowCircle: View {
@@ -613,7 +613,7 @@ private struct FollowCircleArt: View {
 
     private var photo: URL? { photoFailed ? nil : suggestion.photo }
     private var logoSide: CGFloat { side * FollowCircleMetric.logo }
-    /// A logo whose ink vanishes on the milky glass sits on clear glass instead (`LogoInk`; Jesse, 2026-12-04:
+    /// A logo whose ink vanishes on the milky glass sits on dark glass instead (`LogoInk`; Jesse, 2026-12-04:
     /// "everything must be readable"). Milky until the logo has loaded.
     private var faint: Bool {
         guard let logo = suggestion.logo, let image = logos.image(for: logo.url) else { return false }

@@ -2,10 +2,10 @@ import XCTest
 @testable import BlockParty
 
 /// Follow 3's readable rule (`LogoInk`, BP app follow3-glass, Jesse 2026-12-04: "everything must be readable"):
-/// a logo whose ink mostly vanishes on milky glass gets clear glass instead.
+/// a logo whose ink mostly vanishes on milky glass gets dark glass instead.
 final class LogoInkTests: XCTestCase {
     /// The milky glass as the rule reads it.
-    private let milky = UIColor(red: 0.82, green: 0.83, blue: 0.85, alpha: 1)
+    private let milky = UIColor(Hue.followGlassSeen)
 
     /// A 100-pixel cut-out logo: `draw` in `color` on nothing.
     private func logo(_ color: UIColor, _ draw: (CGContext) -> Void = { $0.fillEllipse(in: CGRect(x: 20, y: 20, width: 60, height: 60)) }) -> UIImage {
@@ -56,6 +56,6 @@ final class LogoInkTests: XCTestCase {
     }
 
     func testContrastIsWCAGs() {
-        XCTAssertEqual(LogoInk.contrast(LogoInk.luminance(1, 1, 1), LogoInk.luminance(0, 0, 0)), 21, accuracy: 0.01)
+        XCTAssertEqual(LogoInk.contrast(EventLook.luminance(0xFFFFFF), EventLook.luminance(0x000000)), 21, accuracy: 0.01)
     }
 }
