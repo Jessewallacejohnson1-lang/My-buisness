@@ -23,12 +23,12 @@ test('a game not in the list is looked for again after 10 minutes', async () => 
   assert.deepEqual(await feeds(), [], 'look again');
 });
 
-test('only a file on SJU or CSB own site is kept', async () => {
-  for (const url of ['https://example.com/api/livestats?game_id=1', 'https://gobennies.com/services/x?game_id=1',
-                     'http://gojohnnies.com/api/livestats?game_id=1', 'https://gobennies.com.evil.com/api/livestats?game_id=1'])
+test('only a school site\'s stats file is kept, the home school\'s for an away game (game-card 44)', async () => {
+  for (const url of ['https://gobennies.com/services/x?game_id=1', 'http://gojohnnies.com/api/livestats?game_id=1',
+                     'https://gobennies.com/api/livestats?game_id=1&x=2', 'https://user@evil.com/api/livestats?game_id=1'])
     await assert.rejects(save(url), /live_feeds_url_check/, url);
-  await save('https://gojohnnies.com/api/livestats?game_id=17791');
-  assert.deepEqual(await feeds(), ['https://gojohnnies.com/api/livestats?game_id=17791']);
+  await save('https://csssaints.com/api/livestats?game_id=17866');
+  assert.deepEqual(await feeds(), ['https://csssaints.com/api/livestats?game_id=17866']);
 });
 
 test('the service role only', async () => {
