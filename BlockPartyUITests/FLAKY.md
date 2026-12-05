@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-05 · `OnboardingFinishTests.testNextOnTheLastStepBringsUpTheTabs` · red twice (its retry too) in a full run
+  on the Mac on feat/small-ios-fixes-6 (Search's DEBUG flag and a test; no onboarding code) at load 34 to 15: "the
+  tabs never came up after Next" · passed alone 5 of 5 straight after · no fix yet
 - 2026-12-04 · `AfterFramesTests.testRunsOnceAndNotBeforeTheFrames` · red once on GitHub (run 47272078441, 2b1c61c, a
   push that changed one comment): its 2-second wait ran out · green at 1c30249 · no fix yet
 - 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full
