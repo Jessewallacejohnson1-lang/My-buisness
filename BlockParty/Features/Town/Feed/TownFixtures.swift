@@ -509,7 +509,7 @@ enum TownFixtures {
                             "ends_at": stamp(now.addingTimeInterval(3000)), "live": true] as [String: Any]
         }
         var row: [String: Any] = ["id": id, "reason": reason ?? day(hoursUntil), "reason_name": reasonName ?? NSNull(),
-                                  "leaves_at": stamp(starts.addingTimeInterval(2 * 3600))]
+                                  "leaves_at": stamp(now.addingTimeInterval((hoursUntil + 2) * 3600))]
         // `-town-collab`: the first card is The House Food and Tap's, made with Milk & Honey Ciders (town-feed 58), both
         // places' real ids and saved logos, so the card's two marks, its menu and the Event page's two hosts show.
         if id == "e1" && LaunchFlags.has(.townCollab) {
