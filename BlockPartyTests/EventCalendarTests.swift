@@ -26,6 +26,34 @@ final class EventCalendarTests: XCTestCase {
                       goingCount: 0, createdAt: "")
     }
 
+    // MARK: Still on (data-audit 08)
+
+    /// A show that runs many days is "Still on" each day after its first, to its last: an end at midnight is the day
+    /// before, a band until 1 AM stays one day, and a show that began last month starts on the 1st. A day keeps its
+    /// own Events apart.
+    func testAShowIsStillOnEachDayAfterItsFirst() throws {
+        func event(_ id: String, _ date: String, _ time: String?, until end: String, allDay: Bool = false) throws -> DailyEvent {
+            var item = row(id, date, time)
+            item.endAt = town(end)
+            item.isAllDay = allDay
+            return try XCTUnwrap(YouCalendar.event(from: item))
+        }
+        let drawings = try event("drawings", "2026-10-28", nil, until: "2026-12-15 00:00", allDay: true)
+        let band = try event("band", "2026-12-05", "8:30 PM", until: "2026-12-06 01:00")
+        let sale = try event("sale", "2026-12-05", nil, until: "2026-12-07 17:00", allDay: true)
+        let mass = try event("mass", "2026-12-10", "8:30 AM", until: "2026-12-10 09:30")
+        let still = EventCalendar.stillOn([drawings, band, sale, mass], from: day("2026-12-01"))
+        XCTAssertEqual(EventCalendar.lastDay(of: try XCTUnwrap(drawings.when)), day("2026-12-14"))
+        XCTAssertEqual(still[day("2026-12-01")]?.map(\.id), ["drawings"], "began last month: on from the 1st")
+        XCTAssertEqual(still[day("2026-12-14")]?.map(\.id), ["drawings"])
+        XCTAssertNil(still[day("2026-12-15")], "ends at midnight: the day before is its last")
+        XCTAssertEqual(still[day("2026-12-06")]?.map(\.id), ["drawings", "sale"], "a band until 1 AM is one day")
+        XCTAssertEqual(still[day("2026-12-07")]?.map(\.id), ["drawings", "sale"])
+        XCTAssertNil(still[day("2026-12-05")]?.first { $0.id == "sale" }, "its first day is its own, not still on")
+        XCTAssertEqual(still[day("2026-12-10")]?.map(\.id), ["drawings"], "a one-day Event is never still on")
+        XCTAssertEqual(still.keys.count, 14)
+    }
+
     // MARK: The photos (five-tabs 15)
 
     /// Morning Mass's church photo on most days of a month: each day with another photo shows it, a day with only Mass
