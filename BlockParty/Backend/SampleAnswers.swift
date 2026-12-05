@@ -26,7 +26,7 @@ enum SampleAnswers {
         default: nil
         }
         if let rows { return try? JSONSerialization.data(withJSONObject: rows) }
-        return saved.answers[key(request, now: now)].flatMap { moved($0, days: Town.days(from: saved.day, to: now)) }
+        return saved.answers[key(request)].flatMap { moved($0, days: Town.days(from: saved.day, to: now)) }
     }
 
     /// Whether reads with no answer go out and are saved (`BP_SAVE_SAMPLES`).
@@ -35,7 +35,7 @@ enum SampleAnswers {
     /// Keeps the live answer to `request` with the others in Documents/sample-answers.json.
     static func save(_ request: URLRequest, _ data: Data, now: Date = Date()) {
         guard let answer = String(data: data, encoding: .utf8) else { return }
-        newlySaved[key(request, now: now)] = answer
+        newlySaved[key(request)] = answer
         let file = URL.documentsDirectory.appending(path: "sample-answers.json")
         let all: [String: Any] = ["day": Town.day(now), "answers": newlySaved]
         try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys]).write(to: file)
@@ -58,17 +58,14 @@ enum SampleAnswers {
         return (day, answers)
     }()
 
-    /// A request as its answer is filed: its method, path, query and arguments, each date in them as its days from
-    /// today ("@d0"), so tomorrow's same read finds it.
-    static func key(_ request: URLRequest, now: Date) -> String {
+    /// A request as its answer is filed: its method, path, query and arguments. None saved carries a date; one that
+    /// does would need its dates filed as days from today to be found tomorrow.
+    static func key(_ request: URLRequest) -> String {
         let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }
             .flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
             .flatMap { String(data: $0, encoding: .utf8) } ?? ""
         let url = request.url.map { $0.path + ($0.query.map { "?" + $0 } ?? "") } ?? ""
-        return ("\(request.httpMethod ?? "GET") \(url) \(body)").replacing(dated) { match in
-            guard let day = Town.midnight(String(match.output.1)) else { return String(match.output.0) }
-            return "@d\(Town.days(from: now, to: day))"
-        }
+        return "\(request.httpMethod ?? "GET") \(url) \(body)"
     }
 
     /// A saved answer with each date and time in it `days` later: a date as a whole string, "2026-12-05", or the start
@@ -87,8 +84,5 @@ enum SampleAnswers {
         }
         return text.data(using: .utf8)
     }
-
-    /// A date, alone or starting a time, anywhere in a request's query or arguments.
-    private static let dated = /(\d{4}-\d{2}-\d{2})(T[0-9:.]+(Z|[+-][0-9:]+)?)?/
 }
 #endif

@@ -102,7 +102,7 @@ enum TownFixtures {
     static func townEntries(now: Date = Date()) -> [TownFeedEntry] { entries(feedRows(now: now)) }
 
     /// The sample answer to `get_town_feed` (BP app codebase-health-3 24): its rows as the server sends them, soonest
-    /// first, each leaving two hours after it starts, as one with no end time does. Built from `now` at each read.
+    /// first, each Event leaving two hours after it starts, as one with no end time does. Built from `now` at each read.
     static func feedRows(now: Date = Date()) -> [[String: Any]] {
         let games = LaunchFlags.has(.townGames) ? gameRows(now: now) : []
         var events = followedToday(games + eventRows(now: now), now: now)
@@ -316,7 +316,7 @@ enum TownFixtures {
                 id: "e1", title: "Music in Millstream Park",
                 host: "St. Joseph Parks & Rec", hostAvatar: true,
                 time: "7 PM", place: "Millstream Park",
-                photo: true, hoursUntil: 6, going: 41,
+                photo: true, days: 0, going: 41,
                 category: .musicArts,
                 // Long on purpose: it runs past the event page's 4-line clamp.
                 description: "Bring a blanket or a lawn chair and find a spot on the grass by the river. This week it's a local bluegrass trio playing two sets, with a short break in between so the kids can run around. The lemonade stand will be going, and a food truck or two usually parks by the lot. If it rains, check back here before you head over. Leashed dogs are welcome. Please pack out what you pack in.",
@@ -329,7 +329,7 @@ enum TownFixtures {
                 id: "e2", title: "Farmers Market",
                 host: "Resurrection Lutheran", hostAvatar: true,
                 time: "8 AM", place: "Resurrection Lutheran",
-                photo: true, hoursUntil: 40, going: 128,
+                photo: true, days: 2, going: 128,
                 category: .food,
                 description: "Produce, eggs, honey and bread in the church parking lot.",
                 friends: [("Dale", nil)],
@@ -342,7 +342,7 @@ enum TownFixtures {
                 id: "e3", title: "Trail cleanup morning",
                 host: "Wobegon Trail Association", hostAvatar: false,
                 time: "9 AM", place: "Lake Wobegon Trailhead",
-                photo: false, hoursUntil: 64, going: 12,
+                photo: false, days: 3, going: 12,
                 category: .service,
                 description: "Meet at the trailhead. We'll have gloves, bags, grabbers and coffee. Wear shoes you don't mind getting muddy.",
                 // The longest age, so the white card's time line shows it whole on fixed data (inside-cards 30).
@@ -355,7 +355,7 @@ enum TownFixtures {
                 id: "e4", title: "Abbey organ recital",
                 host: "Saint John's Abbey", hostAvatar: true,
                 time: "4 PM", place: "Saint John's Abbey",
-                photo: true, hoursUntil: 24 * 27, going: 63,
+                photo: true, days: 27, going: 63,
                 category: .musicArts,
                 description: "An hour of Bach and a few newer pieces on the Abbey church organ. Open to everyone.",
                 // A price, so the Event page's price line shows on fixed data (inside-cards 14).
@@ -374,7 +374,7 @@ enum TownFixtures {
                 id: "e5", title: "City Council — regular meeting",
                 host: "City of St. Joseph", hostAvatar: false,
                 time: "6 PM", place: "City Hall",
-                photo: false, hoursUntil: 20, going: 0,
+                photo: false, days: 1, going: 0,
                 logo: "city-of-st-joseph/logo-009e4537f4.webp",
                 now: now
             ),
@@ -382,7 +382,7 @@ enum TownFixtures {
                 id: "e6", title: "Saint Ben's spring choral concert",
                 host: "College of Saint Benedict", hostAvatar: true,
                 time: "7 PM", place: "Sacred Heart Chapel",
-                photo: true, hoursUntil: -30, going: 210,
+                photo: true, days: -2, going: 210,
                 category: .musicArts,
                 description: "The college choirs sing their spring program in Sacred Heart Chapel.",
                 now: now
@@ -393,7 +393,7 @@ enum TownFixtures {
                 id: "e7", title: "Fire Department pancake breakfast and open house at the St. Joseph fire hall",
                 host: "St. Joseph Fire Department", hostAvatar: false,
                 time: "7 AM", place: "St. Joseph Fire Hall",
-                photo: true, hoursUntil: 44, going: 57,
+                photo: true, days: 3, going: 57,
                 category: .food,
                 description: "Pancakes, sausage and coffee, then a look inside the trucks. Free will offering.",
                 now: now
@@ -443,19 +443,19 @@ enum TownFixtures {
     private static func event(
         id: String, title: String, host: String, hostAvatar: Bool,
         time: String, place: String, photo: Bool,
-        hoursUntil: Double, going: Int,
+        days: Int, going: Int,
         category: EventCategory? = nil, description: String? = nil, price: String? = nil, ages: String? = nil,
         signupBy: String? = nil, reason: String? = nil, reasonName: String? = nil,
         friends: [(name: String, photo: String?)] = [], credit: String? = nil,
         logo: String? = nil,
         now: Date
     ) -> [String: Any] {
-        // At `time` on the day `hoursUntil` lands on, or the day after once that time has passed, so a sample's
-        // "7 PM" is never over by evening; a finished one (`hoursUntil` below 0) keeps its day.
+        // At `time`, `days` after today, or after tomorrow from 7 PM on, so the park concert's "7 PM" is never over
+        // and the samples keep their order whatever the hour (the finished one, `days` below 0, is over either way).
         let hour = Int(time.prefix(while: \.isNumber)).map { $0 % 12 + (time.hasSuffix("PM") ? 12 : 0) } ?? 12
-        var starts = Town.gregorian.date(bySettingHour: hour, minute: 0, second: 0,
-                                         of: now.addingTimeInterval(hoursUntil * 3600)) ?? now
-        if hoursUntil >= 0, starts < now { starts = Town.gregorian.date(byAdding: .day, value: 1, to: starts) ?? starts }
+        let day = Town.gregorian.date(byAdding: .day, value: days, to: now.addingTimeInterval(5 * 3600)) ?? now
+        let starts = Town.gregorian.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? now
+        let away = Town.days(from: now, to: starts)
         var card: [String: Any] = [
             "id": id, "title": title, "club_name": host, "event_date": townClock("yyyy-MM-dd", starts),
             "start_time": time, "location": place, "going_count": going, "created_at": "", "live_kind": true,
@@ -508,8 +508,8 @@ enum TownFixtures {
             card["part"] = ["title": "Artist talk", "starts_at": stamp(now.addingTimeInterval(-600)),
                             "ends_at": stamp(now.addingTimeInterval(3000)), "live": true] as [String: Any]
         }
-        var row: [String: Any] = ["id": id, "reason": reason ?? day(hoursUntil), "reason_name": reasonName ?? NSNull(),
-                                  "leaves_at": stamp(now.addingTimeInterval((hoursUntil + 2) * 3600))]
+        var row: [String: Any] = ["id": id, "reason": reason ?? (away == 0 ? "today" : away == 1 ? "tomorrow" : "soon"),
+                                  "reason_name": reasonName ?? NSNull(), "leaves_at": stamp(starts.addingTimeInterval(2 * 3600))]
         // `-town-collab`: the first card is The House Food and Tap's, made with Milk & Honey Ciders (town-feed 58), both
         // places' real ids and saved logos, so the card's two marks, its menu and the Event page's two hosts show.
         if id == "e1" && LaunchFlags.has(.townCollab) {
