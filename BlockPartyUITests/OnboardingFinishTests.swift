@@ -24,8 +24,8 @@ final class OnboardingFinishTests: XCTestCase {
         let next = app.buttons["onboarding-next"]
         XCTAssertTrue(next.waitForExistence(timeout: 15), "not on onboarding")
         next.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Welcome to'")).firstMatch
-                        .waitForExistence(timeout: 5), "Next didn't finish onboarding (no Welcome island)")
+        // Not the Welcome island's words: it passes in a moment, and under a full run's load the
+        // look-up missed it (2026-12-05).
         // The island holds the last step up till the answers land (`onboardingUp`), then the tabs come.
         XCTAssertTrue(app.buttons["Town"].waitForExistence(timeout: 10), "the tabs never came up after Next")
         // Gone once the 0.35 s cross-fade ends.
