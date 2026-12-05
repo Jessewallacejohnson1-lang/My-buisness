@@ -13,7 +13,9 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             smooth-mornings 03): run it again while it prints "run again". A page failing three
             mornings' reads in a row is set aside, skipped except on Mondays, and named only the
             morning it is set aside and the morning it is back; one line a morning counts the pages
-            that failed, naming the town's own (smooth-mornings 04)
+            and readers that failed, naming the town's own (smooth-mornings 04). A failing reader is
+            named the morning it starts failing and the morning it reads again, and on Mondays one line
+            counts those still failing (failing_readers, smooth-mornings 21)
   titles    list the event titles still over 40 characters once tidied (games aside), then the News titles
             past their card's 2 lines, in .runs/morning/titles.txt, for the routine's model to shorten into
             titles.json (.claude/skills/title-and-place; Jesse, 2026-10-21; BP app inside-cards 13); and lay out
@@ -108,7 +110,7 @@ import nothing_scheduled
 import meeting_times
 import ready
 from towns import TOWNS, DEFAULT, lookup
-from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines
+from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines, TRY_DAY
 from morning_run import Run, FakeDb
 from db import DbError, every_row
 
@@ -271,14 +273,43 @@ def prepare(run):
         "GET", "places?select=name,entry_id,hours&entry_id=not.is.null&hours->season=not.is.null")}
     (out / "seasons.txt").write_text(season_pages(pages, seasons))
 
+    said, failed = failing_readers(db, readers, out, today)
     summary = {"today": str(today), "fetched": report["fetched"], "changed": len(report["changed"]),
                "first_seen": sum(1 for c in report["changed"] if c.get("first_seen")),
                "to_read": len(pages), "batches": len(list((out / "batches").iterdir())),
-               "aside": aside_lines(report, today),  # a failing page is named only when set aside or back (smooth-mornings 04)
+               # a failing page or reader is named only when it starts failing or is back (smooth-mornings 04, 21)
+               "aside": aside_lines(report, today, failed) + said,
                "unrecorded": report["unrecorded"],
                "readers": readers, "interests": write_judged.interest_ids()}
     run.prepared(summary)
     say_prepared(summary, out)
+
+
+def failing_readers(db, log, out, today):
+    """A failing reader is named the morning it starts failing and the morning it reads again, as a page is
+    (smooth-mornings 21), never skipped: a reader is one plain read. Its memory is sources.reader_failing_since,
+    apart from the row's failing_* fields, which the same page's own fetch clears. On Mondays one line counts
+    the readers still failing. read_events.py failing as a whole is named every morning. Returns the lines
+    and how many readers failed."""
+    rows = [r for name in ("feeds", "games") if (out / f"{name}-items.readers.json").exists()
+            for r in json.loads((out / f"{name}-items.readers.json").read_text())]
+    was = {(r["entry_id"], r["url"]) for r in db.rest("GET", "sources?select=entry_id,url&reader_failing_since=not.is.null") or []}
+    lines = [f"Reader failed: {ln.split('FAILED', 1)[1].strip()}" for ln in log if "FAILED read_events.py itself" in ln]
+    still = 0
+    for r in rows:
+        key = (r.get("entry_id"), r["url"])
+        if r["error"] and key in was:
+            still += 1
+        elif r["error"]:
+            lines.append(f"Reader failed: {r['source']} ({r['reader']}): {r['error']}")
+            if key[0]:
+                db.record(*key, {"reader_failing_since": datetime.now(timezone.utc).isoformat()})
+        elif key in was:
+            lines.append(f"Reader back: {r['source']} ({r['reader']})")
+            db.record(*key, {"reader_failing_since": None})
+    if still and today.weekday() == TRY_DAY:
+        lines.append(f"Readers still failing: {still}")
+    return lines, sum(bool(r["error"]) for r in rows) + sum("FAILED read_events.py itself" in ln for ln in log)
 
 
 def say_prepared(s, out):
@@ -355,7 +386,6 @@ def summary_lines(prep, result, written):
     lines += [f"- Source failed: {f}" for f in prep.get("failed", [])]
     lines += [f"- {a}" for a in prep.get("aside", [])]
     lines += not_recorded_lines(prep)
-    lines += [f"- Reader failed: {r.split('FAILED', 1)[1].strip()}" for r in prep["readers"] if "FAILED" in r]
     lines += [f"- Folded: {detail}" for what, detail in result["outcomes"] if what == "folded"]
     lines += repeat_check_lines(result)
     lines += [f"- Still over {write_judged.TITLE_MAX} characters: {g['row']['title']}" for g in result["events"]
@@ -2047,7 +2077,8 @@ def selftest():
                      type("Db", (), {"rest": lambda self, *a, **k: 1 / 0})()) is None, "a failed read skips the check, not the save"),
     ]
     prep = {"today": "2026-10-15", "fetched": 12, "changed": 3, "to_read": 1, "failed": ["x https://x: HTTP 403"],
-            "readers": ["[read] ok     City (ical): 6 items", "[read] FAILED Stearns County (civicplus-hcms): TimeoutError"]}
+            "readers": ["[read] ok     City (ical): 6 items", "[read] FAILED Stearns County (civicplus-hcms): TimeoutError"],
+            "aside": ["Reader failed: Stearns County (civicplus-hcms): TimeoutError"]}
     result = {"outcomes": [("published", ""), ("repeat", "of 'x'"), ("news", ""), ("merged", "into x"),
                            ("folded", "'Wrinkle-Free Wednesdays' into 'Molly now at Well & Company', the News of the post they share")],
               "events": [], "news": []}
@@ -2451,6 +2482,7 @@ def selftest():
     checks += steps_alone()
     checks += set_aside_across_days()
     checks += one_town()
+    checks += readers_across_days()
     checks += instructions() + whole_morning()
     failed = [why for ok, why in checks if not ok]
     for why in failed:
@@ -3310,6 +3342,66 @@ def set_aside_across_days():
         (cleared == {"last_error": None, "failing_since": None, "failing_reads": 0, "set_aside_at": None,
                      "last_checked_at": "2026-10-14T16:00:00+00:00"}, "the sync clears the error row of a page no longer watched"),
     ]
+
+def readers_across_days():
+    """Mornings Monday Nov 30 to Monday Dec 7 on fake readers and a fake database, offline (smooth-mornings 21):
+    Joes's reader fails until Wednesday, reads on Thursday and fails again from Friday; one of the City's two
+    feeds fails on Tuesday, whose morning runs twice; the rest always read. Each morning runs prepare and save."""
+    import io, tempfile
+    global load, fetch_watched, start_reader
+    feeds = [("joes", "Joes", "hto", "https://joes.example/"), ("city", "City", "ical", "https://city.example/a"),
+             ("city", "City", "ical", "https://city.example/b")]
+    fails = {"https://joes.example/": {30, 1, 2, 4, 7}, "https://city.example/b": {1}}
+    db = FakeDb()
+    db.answers = {"sources?select=entry_id,url&reader_failing_since": lambda *a: [
+        dict(zip(("entry_id", "url"), k.split("|", 1))) for k, r in db.rows.items() if r.get("reader_failing_since")]}
+    today = None
+
+    def fake_fetch(every, db, picked=None, done=(), stop=None, run_dir=None, today=None):
+        (run_dir / "snapshots").mkdir(parents=True, exist_ok=True)
+        return {"results": [], "left": 0, "fetched": 0, "changed": [], "run_dir": str(run_dir),
+                "failed": [], "uncounted": False, "set_aside": [], "back": [], "still": [], "unrecorded": []}
+
+    def reader(out, day, name, which, stop):
+        rows = [{"source": n, "entry_id": i, "reader": r, "url": u, "items": 0,
+                 "error": ("HTTP Error 403" if i == "joes" else "HTTP Error 500") if day.day in fails.get(u, ()) else None}
+                for i, n, r, u in feeds] if name == "feeds" else []
+        (out / f"{name}.log").write_text("".join(f"[read] {'FAILED' if r['error'] else 'ok'} {r['source']} ({r['reader']}): "
+                                                 f"{r['error'] or '0 items'}\n" for r in rows))
+        (out / f"{name}-items.jsonl").write_text("")
+        (out / f"{name}-items.readers.json").write_text(json.dumps(rows))
+        return type("Done", (), {"wait": lambda self: 0, "kill": lambda self: None})()
+
+    saved = load, fetch_watched, start_reader, write_judged.interest_ids
+    said = []
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            load, fetch_watched, start_reader = (lambda root: ([], [])), fake_fetch, reader
+            write_judged.interest_ids = lambda: []
+            for today in [date(2026, 11, 30), date(2026, 12, 1), date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3),
+                          date(2026, 12, 4), date(2026, 12, 7)]:
+                run, report = Run(Path(tmp) / "morning", today, db, minutes=None), io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    prepare(run)
+                with contextlib.redirect_stdout(report):
+                    write(run, True)
+                run.finished()
+                said.append([ln for ln in report.getvalue().splitlines() if ln.startswith(("- Reader", "- Failed today"))])
+    finally:
+        load, fetch_watched, start_reader, write_judged.interest_ids = saved
+    joes = "- Reader failed: Joes (hto): HTTP Error 403"
+    return [
+        (said == [["- Failed today: 1", joes],
+                  ["- Failed today: 2", "- Reader failed: City (ical): HTTP Error 500"],
+                  ["- Failed today: 2"],
+                  ["- Failed today: 1", "- Reader back: City (ical)"],
+                  ["- Failed today: 0", "- Reader back: Joes (hto)"],
+                  ["- Failed today: 1", joes],
+                  ["- Failed today: 1", "- Readers still failing: 1"]],
+         "a failing reader is named the morning it starts failing and the morning it reads again, a rerun names "
+         f"nothing twice, each feed of a place is its own, and on Mondays one line counts those still failing: {said}"),
+    ]
+
 
 def one_town():
     """prepare --town with a second town in the registry (BP app codebase-health 15): only that town's
