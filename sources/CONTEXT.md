@@ -157,7 +157,9 @@ A watched page skipped for failing three mornings in a row and tried weekly unti
 again. Its entry stays watched. A social page Apify says is not available, or returns nothing
 for, three reads in a row is set aside from its paid list the same way, and tried with its day's
 weekly read; a weekly page with no new post four reads in a row is read only in the first week of
-each month, until it posts.
+each month, until it posts. A failing reader is never skipped (it is one plain read), but is named
+like a set-aside page: the morning it starts failing and the morning it reads again, and counted on
+Mondays.
 _Avoid_: parked, dead, retired
 
 **Sync**:

@@ -73,6 +73,12 @@ test('prepare and write: the registry sync, the listed events, apply_judged and 
   await asJob('prepare: clear a page no longer watched', `update public.sources set last_error = null,
     failing_since = null, failing_reads = 0, set_aside_at = null where entry_id = $1 and url = $2`,
     ['old-page', 'https://old.example/']);
+  // A failing reader's own memory (smooth-mornings 21): the ones failing, then set and cleared.
+  await asJob('prepare: failing readers', 'select entry_id, url from public.sources where reader_failing_since is not null');
+  await asJob('prepare: a reader failing', `update public.sources set reader_failing_since = now()
+    where entry_id = $1 and url = $2`, [page.entry_id, page.url]);
+  await asJob('prepare: a reader back', `update public.sources set reader_failing_since = null
+    where entry_id = $1 and url = $2`, [page.entry_id, page.url]);
   await asJob('listed_for_writer', 'select public.listed_for_writer()');
 
   const first = await apply([game(day(7))], [{ event_source_name: 'ROCORI High School', event_source_uid: uid,

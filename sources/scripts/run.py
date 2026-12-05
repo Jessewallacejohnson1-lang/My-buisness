@@ -834,13 +834,13 @@ def set_aside(r, was, today, counted=True):
     return {**memo, "set_aside_at": NOW.isoformat()}, {"aside": "set", "since": memo["failing_since"]}
 
 
-def aside_lines(report, today):
+def aside_lines(report, today, readers=0):
     """The morning report's words on failing pages: how many failed today, naming the town's own
     offices' pages; a read where most failed at once, counted against none; each page the morning it
     is set aside and the morning it is back; and on the weekly try's day, how many set-aside pages
-    were tried again and still fail."""
+    were tried again and still fail. `readers`: the readers that failed, counted in the first line too."""
     gov = [f"{r['entry_id']} {r['url']} ({r['error']})" for r in report["failed"] if r.get("category") == GOV]
-    lines = [f"Failed today: {len(report['failed'])}" + (f", the town's own among them: {'; '.join(gov)}" if gov else "")]
+    lines = [f"Failed today: {len(report['failed']) + readers}" + (f", the town's own among them: {'; '.join(gov)}" if gov else "")]
     if report["uncounted"]:
         lines.append(f"{len(report['failed'])} of {report['fetched']} pages failed, not counted")
     lines += [f"Set aside: {r['entry_id']} {r['url']}: {r['error']} (failing since {day(r['since']):%b %-d}); "
