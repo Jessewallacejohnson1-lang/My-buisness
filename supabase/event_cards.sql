@@ -10,9 +10,19 @@ as $$
   with ev as materialized (
     select e.*,
            coalesce(e.club_id, case when e.submitted_by is null and e.source_name is not null
-                                    then private.event_group(e.source_name, e.place_entry_id, e.title) end) as group_id
+                                    then private.event_group(e.source_name, e.place_entry_id, e.title) end) as group_id,
+           public.meeting_board(e) as board
     from public.club_events e
     where e.id = any (p_events)
+  ),
+  -- Each host's page once, not once per Event (data-audit 08): 841 Events have about 135 different hosts, and
+  -- `private.card_host` once per Event took 1 of the calendar's 1.8 s. Null for a Group's Event and one not approved.
+  host_pages as materialized (
+    select jsonb_object_agg(k.host, private.card_host(k.board, k.source_name, k.submitted_by, k.place_entry_id)) as pages
+    from (select distinct jsonb_build_array(e.board, e.source_name, e.submitted_by, e.place_entry_id)::text as host,
+                 e.board, e.source_name, e.submitted_by, e.place_entry_id
+          from ev e
+          where e.club_id is null and e.status = 'approved') k
   ),
   -- Each host's picture once, and all of them before any Event's picture. The host picture is read as
   -- its owner and the Event picture as the caller, so asking for both on every row makes Postgres 18 plan
@@ -50,7 +60,8 @@ as $$
            'host_picture', h.pictures -> jsonb_build_array(e.source_name, c.own_entry_id)::text,
            -- Whose page the host's mark opens (codebase-health-3 10): the host `event_host` names first, as a Following row
            -- (target_type, target_id, name, kind, picture, picture_kind), null when it has none. The card opens it with no read.
-           'host', private.card_host(e.id),
+           'host', case when e.club_id is null and e.status = 'approved'
+                        then hp.pages -> jsonb_build_array(e.board, e.source_name, e.submitted_by, e.place_entry_id)::text end,
            -- The businesses it was made with, in order (town-feed 58): each place's id, name and picture.
            'collabs', (select coalesce(jsonb_agg(jsonb_build_object('id', pl.id, 'entry_id', pl.entry_id, 'name', pl.name,
                                                                     'picture', public.place_picture(pl.entry_id)) order by k.n), '[]'::jsonb)
@@ -82,8 +93,10 @@ as $$
            -- The page it was found on, the Event page's link under About (Jesse, 2026-10-27).
            'source_url', e.source_url,
            -- A game between two teams (game-card 01): its teams, host first, its final, live score and plays.
-           'game', private.event_game(e.sport, e.team_ids, e.occasion)
-                     || jsonb_build_object('final', e.final_score, 'live', e.live_score, 'plays', e.scoring_plays),
+           -- Asked only of a game: anything else has none, and the photo half of `event_game` cost 80 ms for 841 Events.
+           'game', case when cardinality(e.team_ids) = 2 and e.sport is not null
+                        then private.event_game(e.sport, e.team_ids, e.occasion)
+                               || jsonb_build_object('final', e.final_score, 'live', e.live_score, 'plays', e.scoring_plays) end,
            -- Up to three friends Going, newest Going first (town-feed 28).
            'friends_going', coalesce(fg.people, '[]'::jsonb),
            -- How its series repeats ("Every Sunday"), the Event page's day row from every door (inside-cards 23).
@@ -94,4 +107,5 @@ as $$
   left join private.card_going(p_events) gc on gc.event_id = e.id
   left join private.series_repeats(p_events) sr on sr.id = e.id
   cross join hosts h
+  cross join host_pages hp
 $$;

@@ -31,7 +31,7 @@ nonisolated struct GoogleSignIn {
             .init(name: "response_type", value: "code"),
             .init(name: "scope", value: "openid email profile"),
             .init(name: "state", value: state),
-            .init(name: "nonce", value: SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()),
+            .init(name: "nonce", value: Self.hashed(nonce)),
             .init(name: "code_challenge", value: Self.base64url(Data(SHA256.hash(data: Data(verifier.utf8))))),
             .init(name: "code_challenge_method", value: "S256"),
             .init(name: "prompt", value: "select_account"),
@@ -94,24 +94,29 @@ nonisolated struct GoogleSignIn {
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 
-    /// 256 random bits, 43 letters.
-    private static func random() -> String {
+    /// A nonce's SHA-256 in hex: what Google's page and Apple's sheet are given (Supabase gets the nonce itself).
+    static func hashed(_ nonce: String) -> String {
+        SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// 256 random bits, 43 letters: Google's three values and Apple's nonce.
+    static func random() -> String {
         base64url(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) })
     }
 }
 
 extension AuthStore {
-    /// What came of Continue with Google.
-    nonisolated enum GoogleAnswer: Equatable {
+    /// What came of Continue with Apple or Google.
+    nonisolated enum SignInAnswer: Equatable {
         case signedIn(name: String?)
-        /// Apple's Cancel, or Google's: nothing to say.
+        /// Cancel on Apple's sheet, or in Google's page: nothing to say.
         case cancelled
         case refused(String)
     }
 
-    /// `line(for:)`, with Google's own: an email that has an account here never joins it (the live trigger
-    /// `google_never_joins`), and no token of Google's is about a typed email or password.
-    nonisolated static func googleLine(for error: Error) -> String {
+    /// `line(for:)`, with Apple's and Google's own: an email that has an account here never joins it (the live trigger
+    /// `google_never_joins`, for every provider but email and phone), and no token is about a typed email or password.
+    nonisolated static func signInLine(for error: Error) -> String {
         guard let failure = error as? SupabaseError else { return line(for: error) }
         if failure.status == 409 { return Words.taken }
         switch failure.code {
