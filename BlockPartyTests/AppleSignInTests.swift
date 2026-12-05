@@ -62,7 +62,7 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertNil(auth.userId)
     }
 
-    /// What `OnboardingFlow` throws in the sheet's place with no connection.
+    /// A dropped connection, from the sheet's side or the server's, says so.
     func testNoSignalBeforeTheSheetSaysSo() async {
         let server = server()
         let answer = await AuthStore(send: server.send).signInWithApple(ask) { _ in throw URLError(.notConnectedToInternet) }

@@ -321,8 +321,10 @@ struct AccountFields: View {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
                                     refused: form.appleRefusals) { focus = nil; apple() }
+                    .disabled(form.asking == .google)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
                                     refused: form.googleRefusals) { focus = nil; google() }
+                    .disabled(form.asking == .apple)
             }
             .disabled(form.busy)
             HStack(spacing: 12) {
