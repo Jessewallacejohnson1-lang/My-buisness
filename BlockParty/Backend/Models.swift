@@ -350,6 +350,18 @@ nonisolated struct PlaceLink: Decodable, Hashable, Sendable {
     let url: String
 }
 
+extension PlaceLink {
+    /// Never throws: one badly written link would fail the whole read of the places, Search's and the map's
+    /// (BP app data-audit 08). Missing parts are empty, so `BusinessPage.rows` leaves the link out.
+    init(from decoder: Decoder) throws {
+        let row = try? decoder.container(keyedBy: CodingKeys.self)
+        kind = (try? row?.decode(String.self, forKey: .kind)) ?? ""
+        url = (try? row?.decode(String.self, forKey: .url)) ?? ""
+    }
+
+    private enum CodingKeys: String, CodingKey { case kind, url }
+}
+
 /// One row of `get_town_feed` (`supabase/migrations/*_town_feed*.sql`): an event (its card, which says how
 /// it repeats), when it leaves the Town feed, why it's there (the recipe's top reason and the one name it
 /// needs), for the admin the points behind its place, and its hearts (everyone's, and
