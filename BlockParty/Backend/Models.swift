@@ -348,7 +348,7 @@ nonisolated struct PlaceLink: Decodable, Hashable, Sendable {
     let url: String
 }
 
-extension PlaceLink {
+nonisolated extension PlaceLink {
     /// Never throws: one badly written link would fail the whole read of the places, Search's and the map's
     /// (BP app data-audit 08). Missing parts are empty, so `BusinessPage.rows` leaves the link out.
     init(from decoder: Decoder) throws {
