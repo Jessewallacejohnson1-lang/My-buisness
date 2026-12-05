@@ -248,12 +248,12 @@ struct SearchPage: View {
         .navigationDestination(for: SportShelf.self) { sport in
             SportPage(sport: sport).environment(model)
         }
-        .visitTask {
-            await model.load()
-            #if DEBUG
-            openDebugBusiness()
-            #endif
-        }
+        .visitTask { await model.load() }
+        #if DEBUG
+        // As soon as the places are in: `load()` returns only once every read is, and one that keeps failing held
+        // the page back for minutes (BP app backlog 20).
+        .onChange(of: model.places.count, initial: true) { openDebugBusiness() }
+        #endif
         .onAppear {
             opener.reduceMotion = reduceMotion
             #if DEBUG
@@ -596,12 +596,14 @@ struct SearchPage: View {
     private static var debugWords: String? { LaunchFlags.value(.searchWords) }
     /// Once a launch, so coming back to Search doesn't open it again.
     private static var debugBusinessOpened = false
-    /// `-open-business <place id>` (with `-open-tab search`): opens that business's page once
+    /// `-open-business <id>` (with `-open-tab search`): opens that Place's page once
     /// Search has read it, out of a small tile mid-screen as from a photo card, so a
-    /// place-photos check needn't find it on the wall (BP app backlog 03).
+    /// place-photos check needn't find it on the wall (BP app backlog 03). The id is the
+    /// place's `places.id` or its Google `place_id`.
     private func openDebugBusiness() {
         guard !Self.debugBusinessOpened, let id = LaunchFlags.value(.openBusiness),
-              let item = model.items.first(where: { $0.id == id || $0.id == "p:\(id)" }), item.opens else { return }
+              let item = model.items.first(where: { $0.id == id || $0.id == "p:\(id)" || $0.placeID == id }),
+              item.opens else { return }
         Self.debugBusinessOpened = true
         let size = SearchMetric.logoOnTile, rect = CGRect(x: 160, y: 400, width: size, height: size)
         opener.open(item, from: .tile(item, box: rect, radius: 0))

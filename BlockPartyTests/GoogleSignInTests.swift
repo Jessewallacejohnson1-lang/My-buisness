@@ -85,7 +85,7 @@ final class GoogleSignInTests: XCTestCase {
         return server
     }
 
-    private func signIn(_ server: FakeServer, _ auth: AuthStore? = nil, back answer: String = "state=a-state&code=4%2F0Abc%2B") async -> AuthStore.GoogleAnswer {
+    private func signIn(_ server: FakeServer, _ auth: AuthStore? = nil, back answer: String = "state=a-state&code=4%2F0Abc%2B") async -> AuthStore.SignInAnswer {
         let auth = auth ?? AuthStore(send: server.send)
         return await auth.signInWithGoogle(ask) { _ in self.back(answer) }
     }
@@ -200,26 +200,26 @@ final class GoogleSignInTests: XCTestCase {
 
     func testItsLineIsItsOwnAndTypingOrAnotherTryClearsIt() async {
         let form = AccountForm()
-        await form.google({ .refused("No.") }) { _ in XCTFail("nothing comes after a no"); return nil }
-        XCTAssertEqual(form.googleLine, "No.")
+        await form.signIn(.google, { .refused("No.") }) { _ in XCTFail("nothing comes after a no"); return nil }
+        XCTAssertEqual(form.signInLine, "No.")
         XCTAssertEqual(form.googleRefusals, 1)
         XCTAssertEqual(form.refusals, 0, "the black pill holds still")
-        XCTAssertFalse(form.googleBusy)
+        XCTAssertFalse(form.signingIn)
         form.email = "a"
-        XCTAssertNil(form.googleLine)
+        XCTAssertNil(form.signInLine)
 
-        await form.google({ .refused("No.") }) { _ in nil }
-        await form.google({ .cancelled }) { _ in XCTFail("nor after a cancel"); return nil }
-        XCTAssertNil(form.googleLine)
+        await form.signIn(.google, { .refused("No.") }) { _ in nil }
+        await form.signIn(.google, { .cancelled }) { _ in XCTFail("nor after a cancel"); return nil }
+        XCTAssertNil(form.signInLine)
         XCTAssertEqual(form.googleRefusals, 2, "a cancel shakes nothing")
     }
 
     func testWhatComesNextGetsTheNameAndItsLineShakesToo() async {
         let form = AccountForm()
         var named: String?
-        await form.google({ .signedIn(name: "Avery Lind") }) { named = $0; return AuthStore.Words.offline }
+        await form.signIn(.google, { .signedIn(name: "Avery Lind") }) { named = $0; return AuthStore.Words.offline }
         XCTAssertEqual(named, "Avery Lind")
-        XCTAssertEqual(form.googleLine, AuthStore.Words.offline)
+        XCTAssertEqual(form.signInLine, AuthStore.Words.offline)
         XCTAssertEqual(form.googleRefusals, 1)
     }
 
@@ -227,10 +227,10 @@ final class GoogleSignInTests: XCTestCase {
         let form = AccountForm(), server = FakeServer(), auth = AuthStore(send: server.send)
         form.email = "avery@example.com"
         form.password = "joetown"
-        await form.google({
-            XCTAssertTrue(form.googleBusy)
+        await form.signIn(.google, {
+            XCTAssertTrue(form.signingIn)
             await form.submit(.logIn, auth: auth) { nil }
-            await form.google({ XCTFail("a second ask"); return .cancelled }) { _ in nil }
+            await form.signIn(.google, { XCTFail("a second ask"); return .cancelled }) { _ in nil }
             return .cancelled
         }) { _ in nil }
         XCTAssertEqual(server.requests.count, 0)

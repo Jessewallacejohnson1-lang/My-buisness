@@ -2,7 +2,8 @@
 //
 // SIDEARM's live stats page gets each change pushed over SignalR 2.0 (BP app
 // references/game-card/live-channel.md): hub `sidearm` at v2-realtime.sidearmsports.com, a channel per
-// school, sport and topic (`livestats/csbsju/football/game`, `.../plays` for the scoring plays, ticket 05). pg_cron's private.wake_live_scores calls this every
+// school, sport and topic (`livestats/csbsju/football/game`, `.../plays` for the scoring plays, ticket 05, `.../stats`
+// for each player's line, game-card 44). pg_cron's private.wake_live_scores calls this every
 // minute while an SJU or CSB game is on; it answers at once and listens about a minute in the background,
 // writing each pushed Game to the card. public.start_live_scores hands out the games at most once in 50 seconds, so a
 // second call, from anyone, listens to nothing: verify_jwt is off.
@@ -83,8 +84,8 @@ if (typeof Deno !== "undefined") Deno.serve(async () => {
 
 export async function listen(games: Game[], rpc: Rpc, start = Date.now()) {
   const feeds = await feedsOf(games, rpc, start).catch((e) => (console.error("[live-scores] feeds", e), new Map()))
-  // Each game's score channel and its plays channel, both read as the push source.
-  const groups = games.flatMap((g) => [g.grp, g.grp.replace(/\/game$/, "/plays")].map((grp) => ({ id: g.id, grp })))
+  // Each game's score, plays and stats channels, all read as the push source.
+  const groups = games.flatMap((g) => ["game", "plays", "stats"].map((t) => ({ id: g.id, grp: g.grp.replace(/\/game$/, `/${t}`) })))
   const byGroup = new Map(groups.map((g) => [g.grp.toLowerCase(), g.id]))
   // Reads are written one at a time, in the order they began: a score and its play arrive together, and writes
   // racing each other could land an older score last. The backup's read, if any, goes first.
@@ -92,12 +93,25 @@ export async function listen(games: Game[], rpc: Rpc, start = Date.now()) {
   // Each read is settled as it starts, not only at its turn in the line: a read that fails while an earlier write is
   // still going has no one listening yet, and the runtime ends the whole run on it ("event loop error"; 2026-11-07,
   // 12 of 16 minutes lost CSB hockey's 2nd school read).
-  const record = (id: string, source: Source, got: Promise<unknown>) => {
+  const record = (id: string, source: Source, got: Promise<unknown>, then?: (result: unknown, game: unknown) => void) => {
     const read = settle(got)
     writes = writes
       .then(() => read)
-      .then((r) => rpc("record_live_read", { p_event: id, p_source: source, p_game: r.game, p_why: r.why }))
+      .then(async (r) => {
+        const result = await rpc("record_live_read", { p_event: id, p_source: source, p_game: r.game, p_why: r.why })
+        then?.(result, r.game)
+      })
       .catch((e) => console.error(`[live-scores] ${source}`, e))
+  }
+  // A stats push has no date or teams: it goes to the database with the newest game push the database took for that
+  // game, and only when its teams' totals are that game's score (game-card 44).
+  const pushed = new Map<string, { game?: unknown; stats?: unknown }>()
+  const sendStats = (id: string) => {
+    const p = pushed.get(id)
+    const file = p && statsFile(p.game, p.stats)
+    if (!file) return
+    p.stats = undefined
+    record(id, "push", Promise.resolve(file))
   }
   const school = (async () => {
     for (const r of schoolReads(feeds, start)) {
@@ -128,7 +142,18 @@ export async function listen(games: Game[], rpc: Rpc, start = Date.now()) {
         if (!id) continue
         // Every push, raw, until the first live games show what SIDEARM sends.
         console.log(`[live-scores] ${message.group}: ${JSON.stringify(message.data).slice(0, 2000)}`)
-        record(id, "push", gameOf(message.data))
+        const p = pushed.get(id) ?? {}
+        pushed.set(id, p)
+        const topic = String(message.group).split("/").pop()?.toLowerCase()
+        if (topic === "stats") {
+          gameOf(message.data).then((stats) => (p.stats = stats, sendStats(id)), (e) => console.error("[live-scores] stats", e))
+        } else if (topic === "game") {
+          record(id, "push", gameOf(message.data), (result, game) => {
+            if (result !== "failed" && game) (p.game = game, sendStats(id))
+          })
+        } else {
+          record(id, "push", gameOf(message.data))
+        }
       }
     }
     ws.onerror = (e) => console.error("[live-scores] socket", (e as ErrorEvent).message)
@@ -233,6 +258,20 @@ async function backupRead(games: Game[], rpc: Rpc, now: number) {
   const file = g.grp.replace(/^livestats\/|\/game$/g, "")
   const r = await settle(wholeFile(`https://sidearmstats.com/${file}/game.json?detail=full`))
   await rpc("record_live_read", { p_event: g.id, p_source: "backup", p_game: r.game, p_why: r.why })
+}
+
+// A stats push joined to its game: only when both teams' totals (points, or goals in hockey) are the game's score, so
+// a stats file left from another game, or a second behind the score, is never kept as this game's.
+type Side = { Score?: unknown; Totals?: { Values?: { Points?: unknown; Goals?: unknown } } }
+export function statsFile(game: unknown, stats: unknown): { Game: unknown; Stats: unknown } | null {
+  const g = game as Record<string, Side> | undefined
+  const s = stats as Record<string, Side> | undefined
+  const same = (side: string) => {
+    const v = s?.[side]?.Totals?.Values
+    const total = v?.Points ?? v?.Goals
+    return total != null && g?.[side]?.Score != null && String(total).trim() === String(g[side].Score).trim()
+  }
+  return same("HomeTeam") && same("VisitingTeam") ? { Game: g, Stats: s } : null
 }
 
 // A read's file, or why there is none, in words the morning report can show.

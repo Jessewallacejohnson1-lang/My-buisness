@@ -512,6 +512,8 @@ struct OnboardingFlow: View {
     @State private var phone: PhoneForm?
     /// Apple's web sign-in sheet, for Google's page (onboarding 39).
     @Environment(\.webAuthenticationSession) private var webSignIn
+    /// Apple's Sign in with Apple sheet (onboarding 25).
+    @Environment(\.authorizationController) private var authorization
     @AccessibilityFocusState private var questionFocused: Bool
     /// The Name step's box has the keyboard. Every move drops it first, so the keyboard slides down and the
     /// pill rides it, rather than the keyboard vanishing under the step change.
@@ -579,7 +581,7 @@ struct OnboardingFlow: View {
                 .environment(\.colorScheme, screen.hingeFade ? .light : colorScheme)
                 .accessibilityHidden(screen == .step(.welcome) || phone != nil)
             if screen == .step(.welcome) {
-                OnboardingWelcome(form: form, google: google,
+                OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
                                   start: go { [store] in
                                       if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
                                   },
@@ -602,7 +604,7 @@ struct OnboardingFlow: View {
             screenHeight = $0
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
-        .onChange(of: store.account, initial: true) { form.forgetGoogleLine() }
+        .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
         // The fade is grey under the clock, which iOS 26 would ink white, as on Phone (the Photo step's too).
         .onChange(of: screen.hingeFade, initial: true) { _, fade in
             AppearanceStore.shared.holdClock("account", fade)
@@ -681,7 +683,7 @@ struct OnboardingFlow: View {
                 })
                     .opacity(screen == .step(.profile) ? 0 : 1)
                     // Nor while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(screen == .step(.profile) || form.busy || form.googleBusy)
+                    .disabled(screen == .step(.profile) || form.busy || form.signingIn)
                 OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: screen.deep)
                     .opacity(screen.dashes ? 1 : 0)
                     .accessibilityHidden(!screen.dashes)
@@ -714,7 +716,7 @@ struct OnboardingFlow: View {
                     .transition(.move(edge: .bottom))
             }
         }
-        .overlay(alignment: .bottom) { bottom.disabled(form.googleBusy) }
+        .overlay(alignment: .bottom) { bottom.disabled(form.signingIn) }
     }
 
     /// The wheel's date: today until it turns, as Instagram's starts.
@@ -877,7 +879,8 @@ struct OnboardingFlow: View {
     /// What the step asks for, under its question; nothing yet on the placeholder steps.
     @ViewBuilder private var answer: some View {
         if let way = store.account {
-            AccountFields(form: form, way: way, submit: submitAccount, google: google,
+            AccountFields(form: form, way: way, submit: submitAccount,
+                          apple: { signIn(.apple) }, google: { signIn(.google) },
                           forgot: go { [store] in store.open(.forgot) },
                           resend: { Task { await form.resend(auth: .shared) } })
         } else {
@@ -994,22 +997,34 @@ struct OnboardingFlow: View {
         return nil
     }
 
-    /// Continue with Google, on the Welcome and Log in (onboarding 39). Signed in with no answer from Your profile,
-    /// the sign-in goes again, so the Welcome never holds a half-made one.
-    private func google() {
+    /// Continue with Apple or Google, on the Welcome and Log in (onboardings 25, 39). No signal is said before a sheet
+    /// goes up: Google's would open on an error page, and Apple's says nothing of why. Signed in with no answer from
+    /// Your profile, the sign-in goes again, so the Welcome never holds a half-made one.
+    private func signIn(_ way: SignInWay) {
         Task {
-            await form.google {
+            await form.signIn(way) {
                 #if DEBUG
-                // `-google-refused taken|offline`: that no's shake and line, with no page and nothing sent.
-                if let why = LaunchFlags.value(.googleRefused) {
+                // `-sign-in-refused taken|offline`: that no's shake and line, with no sheet and nothing sent.
+                if let why = LaunchFlags.value(.signInRefused) {
                     try? await Task.sleep(for: .seconds(1))
                     return .refused(why == "offline" ? AuthStore.Words.offline : AuthStore.Words.taken)
                 }
                 #endif
-                return await AuthStore.shared.signInWithGoogle { page in
-                    if await GoogleSignIn.noSignal() { throw URLError(.notConnectedToInternet) }
-                    return try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
-                                                            additionalHeaderFields: [:])
+                // Before either sheet: no signal says so at once.
+                if await GoogleSignIn.noSignal() { return .refused(AuthStore.Words.offline) }
+                switch way {
+                case .apple:
+                    return await AuthStore.shared.signInWithApple { request in
+                        guard case .appleID(let credential) = try await authorization.performRequest(request) else {
+                            return (nil, nil)
+                        }
+                        return (credential.identityToken, credential.fullName)
+                    }
+                case .google:
+                    return await AuthStore.shared.signInWithGoogle { page in
+                        return try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
+                                                                additionalHeaderFields: [:])
+                    }
                 }
             } then: { name in
                 let stuck = await loggedIn(name: name)
@@ -1041,10 +1056,11 @@ struct OnboardingFlow: View {
 
 /// Step 1, Nextdoor's welcome in BP's words (ticket 25 mock, Jesse 2026-10-24): a St. Joseph
 /// photo full bleed, the white wordmark and headline top left, the Terms line and Log in. Nextdoor's white pills, 56 pt
-/// apart: Continue with Google (onboarding 39) over Continue with phone, or Continue with email until texts work
-/// (`PhoneSignIn`, onboarding 17). Apple comes above them once it can make an account (ticket 25).
+/// apart: Continue with Apple (onboarding 25) over Continue with Google (onboarding 39) over Continue with phone, or
+/// Continue with email until texts work (`PhoneSignIn`, onboarding 17).
 struct OnboardingWelcome: View {
     let form: AccountForm
+    let apple: () -> Void
     let google: () -> Void
     let start: () -> Void
     let logIn: () -> Void
@@ -1133,21 +1149,25 @@ struct OnboardingWelcome: View {
     private var actions: some View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
-                OnboardingWhitePill(title: "Continue with Google", busy: form.googleBusy,
+                OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
+                                    refused: form.appleRefusals, action: apple)
+                    .disabled(form.asking == .google)
+                OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
                                     refused: form.googleRefusals, action: google)
+                    .disabled(form.asking == .apple)
                 OnboardingWhitePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
                                     symbol: PhoneSignIn.isOn ? "phone" : "envelope", action: start)
-                    .disabled(form.googleBusy)
+                    .disabled(form.signingIn)
             }
             .rise(shown, delay: 0.16)
             .padding(.horizontal, 24)
             terms
-                .opacity(form.googleLine == nil ? 1 : 0)
-                .accessibilityHidden(form.googleLine != nil)
+                .opacity(form.signInLine == nil ? 1 : 0)
+                .accessibilityHidden(form.signInLine != nil)
                 // Google's no, midway in the Terms line's place: the photo is darkest there, and nothing moves. 12 pt
                 // wider each side, so it is one line where the Terms line is.
                 .overlay {
-                    if let line = form.googleLine {
+                    if let line = form.signInLine {
                         Text("\(Image(systemName: "exclamationmark.circle.fill")) \(line)")
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, -12)
@@ -1159,11 +1179,11 @@ struct OnboardingWelcome: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
                 .padding(.top, 18)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.googleLine)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.signInLine)
                 .rise(shown, delay: 0.22)
             Button(action: logIn) { logInLine }
                 .buttonStyle(.press(.dim))
-                .disabled(form.googleBusy)
+                .disabled(form.signingIn)
                 .padding(.top, 10)
                 .rise(shown, delay: 0.22)
         }

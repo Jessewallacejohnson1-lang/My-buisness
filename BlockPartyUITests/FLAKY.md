@@ -10,6 +10,11 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-05 · `OnboardingFinishTests.testNextOnTheLastStepBringsUpTheTabs` · red twice (its retry too) in a full run
+  on the Mac on feat/small-ios-fixes-6 (Search's DEBUG flag and a test; no onboarding code) at load 34 to 15: "the
+  tabs never came up after Next" · passed alone 5 of 5 straight after · no fix yet
+- 2026-12-04 · `AfterFramesTests.testRunsOnceAndNotBeforeTheFrames` · red once on GitHub (run 47272078441, 2b1c61c, a
+  push that changed one comment): its 2-second wait ran out · green at 1c30249 · no fix yet
 - 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full
   run on the Mac on feat/post-day-limit (New post's day limit; no sign-in code), at load over 20 with three runs building,
   and the run was interrupted · passed alone straight after, and the other 1,399 passed without it · no fix yet
@@ -18,7 +23,8 @@ flake moves to Fixed, dated, and stays there.
   runner's speed
 - 2026-11-23 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` · red once on the Mac in a full run on
   feat/new-tab-pops-in: the double tap did nothing ("Not liked", no page pushed) · main 10716d7's own code fails the same
-  way, 3 of 40 repeats (the branch 1 of 40), at load 2 to 12 · no fix yet: a lost double tap, not a slow one
+  way, 3 of 40 repeats (the branch 1 of 40), at load 2 to 12 · no fix yet: a lost double tap, not a slow one · 40 of 40
+  passed on 2026-12-05 (small-ios-fixes-6, main 254c3ad's double-tap code) at load 10 to 56, so left unchanged
 - 2026-11-22 · `EventCardPhotoTapTests.testSingleTapOnPhotoPushesTheEventPage` · red once on the Mac in a full run on
   feat/new-tab-pops-in (the tap pushed nothing) · passed alone straight after and in the next full runs · no fix yet
   · red again 2026-11-25 in a full run on feat/follow3-rating (onboarding's Follow 3; no Town card code) at load about 36,
@@ -33,20 +39,6 @@ flake moves to Fixed, dated, and stays there.
 - 2026-11-15 · `LaunchBallTests.testTownIsThereAndTappableAfterTheLaunch` · red once on the Mac in a full run on
   feat/search-titles (Search's header and pills only; no launch or Town code) at load over 100: "Town's card didn't
   open after the launch" · passed alone straight after, and in the next full run at load about 15 · no fix yet
-- 2026-11-15 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName` · red once on the Mac in a full run on
-  feat/search-titles (no New post code) at load about 18: "typing @dal showed no row" · passed alone straight after,
-  and in the full run before it · red again 2026-11-16 in a full run on feat/town-live-midnight (fixtures only),
-  passed alone straight after · red again 2026-11-17 in a full run on feat/launch-squeeze (launch only), passed alone
-  straight after · red again 2026-11-17 in a full run on feat/chat-leftovers-2 (chat only) and once more alone at
-  load about 5, passed alone on the next try · red again 2026-11-24 in a full
-  run on feat/meets-place-check (a Group's Place; no @ names code), passed alone straight after · red again 2026-11-26
-  in a full run on feat/profile-left (Profile only) and once alone, passed alone on the next try · red again 2026-11-30
-  in a full run on feat/bp-tab-calendar (the Block Party tab's week; no @ names code) and once alone, passed alone on
-  the next try · red again 2026-12-02 in a full run on feat/google-sign-in (onboarding only) at load about 3, passed
-  alone straight after · red again 2026-12-04 in a full run on feat/onboarding-next-15 (onboarding only), green on
-  its retry · red three times in a row on 2026-11-19 about 19:25 on the Mac (a full run on
-  feat/business-profile-look, then twice alone, once on main a6a6c5c), green in big-art-shared's run at 19:09 and
-  on GitHub · no fix yet
 - 2026-10-30 · `town_feed.test.mjs` "the feed is read in under 100 ms with 5,000 people" · red on
   fix/rootview-typecheck (run 41157284060, a Swift-only change): median 250.2 ms against CI's 250 ms
   budget · a slow GitHub runner; green on main at fbd23337 and 4d97358e · no fix yet on GitHub (the
@@ -103,6 +95,11 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-05 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName` ("typing @dal showed no row", red in
+  full runs and alone about 14 times since 2026-11-15, three in a row on 2026-11-19) · typed in one burst, faster than
+  the field's redraws, the cursor slipped back a letter and the words read "@dla" (main red 3 of about 120 on
+  2026-12-05) · the test types the name a key at a time, as a thumb does: 120 of 120 (small-ios-fixes-6). The app's
+  cursor slip at burst speed is BP app backlog 20's
 - 2026-12-03 · `YouCalendarTests.testRealLifeActionsDriveLiked` (red at 0b154f22, 2026-11-08),
   `FriendsBookTests.testAFailedUnfriendComesBackAndShakes` (red at load 38, 2026-10-30) and
   `FriendsBookSuggestionTests.testAnXThatFailsBringsThemBackWhereTheyWere` (red at load about 200, 2026-11-14) ·
