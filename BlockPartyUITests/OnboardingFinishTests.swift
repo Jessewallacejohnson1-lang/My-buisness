@@ -26,7 +26,10 @@ final class OnboardingFinishTests: XCTestCase {
         next.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Welcome to'")).firstMatch
                         .waitForExistence(timeout: 5), "Next didn't finish onboarding (no Welcome island)")
+        // The island holds the last step up till the answers land (`onboardingUp`), then the tabs come.
+        XCTAssertTrue(app.buttons["Town"].waitForExistence(timeout: 10), "the tabs never came up after Next")
+        // Gone once the 0.35 s cross-fade ends.
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: next)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 15), .completed, "onboarding stayed on screen after Next")
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 3), .completed, "onboarding stayed on screen over the tabs")
     }
 }
