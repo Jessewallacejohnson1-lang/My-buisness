@@ -1591,9 +1591,10 @@ sources:
 ```
 Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56506, -94.31790. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
-## Justina Massage
+## YOUnique Wellness
 ```yaml
 id: justina-massage
+aka: ["Justina Massage"]
 status: active
 tier: listed
 category: shop=massage
@@ -1607,6 +1608,7 @@ sources:
     trust: official
 ```
 Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56454, -94.31962. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+2026-12-04: renamed from Justina Massage: its own site and Birdeye say YOUnique Wellness (owner Justina); two agent checks agreed (BP app data-audit 03).
 
 ## KPower Yoga
 ```yaml
@@ -2291,6 +2293,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56730, -94.320
 ## St Joseph Off-Sale Liquor
 ```yaml
 id: joseph-liquor-off-sale-st
+aka: ["St. Joseph Offsale Liquor"]
 status: active
 tier: listed
 category: shop=alcohol
@@ -2302,6 +2305,7 @@ sources:
     trust: official
 ```
 Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56802, -94.31309. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+2026-12-04: the Hollander's name is gone from the app's name: the city's 2026-27 licence list says 'St. Joseph Offsale Liquor'; two agent checks agreed (BP app data-audit 03).
 
 ## Church of Saint Joseph
 ```yaml
@@ -3003,7 +3007,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps li
 ## Amcon Block & Precast
 ```yaml
 id: amcon-block-precast
-status: proposed
+status: retired
 tier: listed
 category: "hardware_home_and_garden_store"
 place_type: "Business"
@@ -3018,6 +3022,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.66). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Retired 2026-12-04: TCC Materials' St. Joseph yard: TCC's own St. Joseph page gives Amcon's 8644 Ridgewood Rd and phone (Amcon sold to Cemstone/TCC in 2016). Its name is tcc-materials' aka (two agent checks agreed; BP app data-audit 03).
 
 ## American Manufacturing Co Group
 ```yaml
@@ -3661,6 +3666,44 @@ sources:
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-02: Bloom Styling & Events website (copyright 2026) says it is based in St. Joseph and offers The Bloom Booth DSLR photo booth; nominated best new business 2026.. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Its `/photobooth` page went 404 by
 2026-10-25 (the site was rebuilt); the homepage stands in, the only page the picker found.
 
+## Blooming Buds Dispensary
+```yaml
+id: blooming-buds-dispensary
+status: proposed
+tier: listed
+category: "cannabis_store"
+place_type: "Business"
+address: "710 County Road 75 E, Unit 106"
+at: [45.567085, -94.308017]  # the St. Joseph Business Center's point (Overture's, as anfinson-thompson-pa at 710 County Road 75 E)
+phone: "+13202145100"
+added_by: agent:data-audit-03
+sources:
+  - url: https://www.bloomingbudsdispensary.com/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-04 (BP app data-audit 03 PL-07; Jesse: "Add both"). A cannabis dispensary, grand opening Sept. 26, 2026 (Newsleaders, 2026-09-23); 21 and over only, so its app page is adults-only. Its old domain bloomingbudsmn.com points to this site.
+
+## Thai Bodywork
+```yaml
+id: thai-bodywork
+status: retired
+tier: listed
+category: "massage"
+place_type: "Business"
+address: "106 2nd Ave NW"
+at: [45.56551, -94.32212]  # the Census geocoder's point
+phone: "+17633707102"
+added_by: agent:data-audit-03
+sources:
+  - url: https://www.fresha.com/a/thai-bodywork-blush-salon-and-suites-saint-joseph-106-2nd-avenue-northwest-lhm1k5v3
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-04 (BP app data-audit 03 PL-07; Jesse: "Add both"). Kate Meemken's Thai yoga bodywork studio in the Blush Salon building, open since March 2026 (Newsleaders, 2026-03-06). Its own pages are its Fresha booking page (the Newsleaders' tinyurl.com/thaibodywork goes there) and Instagram @yogi_kate16; it has no website of its own. Not added to the app (2026-12-04): two agent checks found no current St. Joseph sign of life. Its Fresha page now says it is no longer listed, and Kate Meemken's own site (katemthaihealing.com, 'Thai Healing') gives only St. Cloud and Waite Park; recheck before adding.
+
 ## Blush Salon
 ```yaml
 id: blush-salon
@@ -4068,7 +4111,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Collegeville Brokerage
 ```yaml
 id: collegeville-brokerage
-status: proposed
+status: retired
 tier: listed
 category: "real_estate_service"
 place_type: "Business"
@@ -4084,6 +4127,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 5 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Retired 2026-12-04: moved to Avon: its own site (2025-2026 copies) gives 31426 Hundred Acre Rd, Avon, MN 56310, same phone (two agent checks agreed; BP app data-audit 03).
 
 ## Collegeville Communities Llc
 ```yaml
@@ -4325,8 +4369,8 @@ id: curtis-marketing-group
 status: proposed
 tier: listed
 place_type: "Business"
-address: "38 E Birch Street"
-at: [45.56701, -94.31591]  # the Census geocoder's point; the state's address point is 82 m off (two checks, watch-every-place 60)
+address: "9402 November Dr"
+at: [45.58949, -94.30576]  # the Census geocoder's point for 9402 November Dr
 phone: "(320) 363-0210"
 added_by: agent:town-verify
 sources:
@@ -4336,6 +4380,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Same phone on live curtisgroup.com (dental marketing); site pages updated Sept 2026; now at a rural St. Joseph address.. Unreviewed — tier `listed`, so it publishes nothing until promoted.
+2026-12-04: moved within town to 9402 November Dr (its own site, curtisgroup.com); two agent checks agreed (BP app data-audit 03).
 
 ## Custom Vinyl Graphics and Signs
 ```yaml
@@ -4824,7 +4869,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Fieldstone Farm
 ```yaml
 id: fieldstone-farm
-status: proposed
+status: retired
 tier: listed
 category: "sport_or_fitness_facility"
 place_type: "Business"
@@ -4839,6 +4884,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://fieldstonefarmmn.com/ no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes).
+Retired 2026-12-04: closed: house listings (2024 to Nov 2026) on Collegeville Rd describe 'formerly Fieldstone Farm', now a home (two agent checks agreed; BP app data-audit 03).
 
 ## Fifth Gear Repair
 ```yaml
@@ -4860,7 +4906,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Fine Line Entertainment
 ```yaml
 id: fine-line-entertainment
-status: active
+status: retired
 tier: watched
 category: "event_or_party_service"
 place_type: "Business"
@@ -4875,6 +4921,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Retired 2026-12-04: moved to Watkins: its own site gives only 250 Central Ave S, Watkins, MN 55389, with the same phone (two agent checks agreed; BP app data-audit 03).
 
 ## Finken Companies
 ```yaml
@@ -5010,7 +5057,7 @@ place_type: "Business"
 address: "30801 Pearl Dr"
 at: [45.57102, -94.27336]  # Overture's point; the Census geocoder's is 42 m off (two checks, watch-every-place 60)
 phone: "3205294035"
-aka: ["Avista"]
+aka: ["Avista", "Pristine Environmental"]
 added_by: agent:town-verify
 sources:
   - url: https://fullcirclewater.com/feed/
@@ -5966,7 +6013,7 @@ Notes: Not watched (2026-10-15): its website is a parked domain (a Porkbun place
 ## King of Hearths
 ```yaml
 id: king-of-hearths
-status: active
+status: retired
 tier: watched
 category: "home_service"
 place_type: "Business"
@@ -5981,6 +6028,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Retired 2026-12-04: kingofhearths.com forwards to tccmaterials.com and it shares TCC Materials' address and phone; its name is tcc-materials' aka; its app page was hidden 2026-11-29 (BP app data-audit 03 PL-04, Jesse's yes).
 
 ## King's Kennels
 ```yaml
@@ -6038,7 +6086,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Goo
 ## Kostreba Appliance Services Center
 ```yaml
 id: kostreba-appliance-services-center
-status: active
+status: retired
 tier: listed
 category: "home_service"
 place_type: "Business"
@@ -6053,6 +6101,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.95). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-01: back to `listed`, website TODO. Overture's website, omegaforceappliancerepair.com, is a different Twin Cities company (its vans and staff say Omega Force), so its photos and pages were never this place's; a web search finds no site for Kostreba (Jesse: "yes").
+Retired 2026-12-04: gone: by 2024 kostrebaappliance.com sent visitors to Omega Force Appliance Repair (St. Cloud), which now answers Kostreba's old phone (two agent checks agreed; BP app data-audit 03).
 
 ## Kraft Mechanical St Cloud
 ```yaml
@@ -6732,7 +6781,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## North Central Distributing
 ```yaml
 id: north-central-distributing
-status: proposed
+status: retired
 tier: listed
 category: "auto_dealer"
 place_type: "Business"
@@ -6747,6 +6796,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Open now). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Retired 2026-12-04: the same shop as truck-accessories-direct (same building, website and Instagram; its own About says it sells through Truck Accessories Direct). Its name is that entry's aka; its app page was hidden 2026-11-29 (BP app data-audit 03 PL-04, Jesse's yes).
 
 ## North Floors
 ```yaml
@@ -7226,7 +7276,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps li
 ## Pristine Environmental
 ```yaml
 id: pristine-environmental
-status: proposed
+status: retired
 tier: listed
 category: "manufacturer"
 place_type: "Business"
@@ -7241,6 +7291,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Retired 2026-12-04: the same business as full-circle-water (same address, phone, website and About; 'Full Circle Water a division of Pristine Environmental, LLC'). Its name is that entry's aka; its app page was hidden 2026-11-29 (BP app data-audit 03 PL-04, Jesse's yes).
 
 ## Pro-Tech Forklift Service Inc.
 ```yaml
@@ -8079,7 +8130,7 @@ Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submi
 ## St Joseph Plumbing Heating & Irrigation
 ```yaml
 id: st-joseph-plumbing-heating-irrigation
-status: active
+status: retired
 tier: watched
 category: "home_service"
 place_type: "Business"
@@ -8095,6 +8146,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Google Maps lists it, not closed (Open now). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Retired 2026-12-04: closed: its owner since 1967, Nicholas Froehle, died Oct. 6, 2015 (Newsleaders obituary), no trace since (two agent checks agreed; BP app data-audit 03).
 
 ## St. Stephen Storage
 ```yaml
@@ -8132,7 +8184,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps listing (via Composio search), same address and phone, listed as Heymans Design, open. Unreviewed — tier `listed`, so it publishes nothing until promoted.
 
-## Steve's Landscape Service
+## Prairiescapes
 ```yaml
 id: steves-landscape-service
 status: proposed
@@ -8140,7 +8192,7 @@ tier: listed
 place_type: "Business"
 address: "29641 95th Avenue"
 phone: "(320) 333-5931"
-aka: ["Steve's Landscape Services"]
+aka: ["Steve's Landscape Services", "Steve's Landscape Service"]
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -8149,6 +8201,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps lists it open at the same address and phone; its LLC ended in 2018, so it likely runs without one. Unreviewed — tier `listed`, so it publishes nothing until promoted.
+2026-12-04: renamed from Steve's Landscape Service: prairie-scapes.com names Steve Heymans with the same phone and address; two agent checks agreed (BP app data-audit 03).
 
 ## StorageLink
 ```yaml
@@ -8325,7 +8378,7 @@ place_type: "Business"
 address: "8646 Ridgewood Rd"
 at: [45.56882, -94.28946]  # Overture's point; the state's address point is 276 m off (two checks, watch-every-place 60)
 phone: "13203634671"
-aka: ["Borgert Products Inc", "Bremix"]
+aka: ["Borgert Products Inc", "Bremix", "King of Hearths", "Amcon Block & Precast"]
 added_by: agent:town-verify
 sources:
   - url: https://www.tccmaterials.com/feed/
@@ -8424,6 +8477,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps li
 ## Truck Accessories Direct
 ```yaml
 id: truck-accessories-direct
+aka: ["North Central Distributing"]
 status: proposed
 tier: listed
 category: "vehicle_parts_store"
@@ -8574,7 +8628,7 @@ Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submi
 ## Victory Nutrition
 ```yaml
 id: victory-nutrition
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "14 College Ave N Ste B"
@@ -8587,6 +8641,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.85). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: https://victory-nutrition.business.site/ is gone: Google closed its business.site sites. The place stays (place-photos 07, Jesse's yes).
+Retired 2026-12-04: closed: the building's sale listing (Dec 3, 2026) has Suite B leased to Wandering Cow Ice Cream Shop (two agent checks agreed; BP app data-audit 03).
 
 ## Viking Log Furniture
 ```yaml
@@ -8823,7 +8878,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so thi
 ## Winters Family Chiropractic
 ```yaml
 id: winters-family-chiropractic
-status: active
+status: retired
 tier: watched
 category: "complementary_and_alternative_medicine"
 place_type: "Business"
@@ -8838,6 +8893,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closes soon · 1 PM · Opens 12 PM Wed). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Retired 2026-12-04: its own home page says 'OUR SAINT JOSEPH PRACTICE IS NOW CLOSED'; Dr. Mark Winters practices only in Sauk Centre. App page hidden 2026-11-29 (BP app data-audit 03 PL-08, Jesse's yes).
 
 ## Yamry Construction
 ```yaml
@@ -9156,7 +9212,7 @@ status: proposed
 tier: listed
 category: "dog_park"
 place_type: "Government"
-address: "31015 County Rd 3"
+address: "725 County Rd 75 W"
 at: [45.57195, -94.33221]  # Overture's point; the Census geocoder's is 294 m off (two checks, watch-every-place 60)
 added_by: agent:town-verify
 sources:
@@ -9166,6 +9222,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4:30 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+2026-12-04: it is in Millstream Park (WJON 2017; the city's park page gives 725 County Rd 75 W); no source backs 31015 County Rd 3. Two agent checks agreed (BP app data-audit 03).
 
 ## St. Joseph Government Center
 ```yaml
@@ -9327,10 +9384,10 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-05: The pin sits about 180 m from the Township Hall at 935 College Ave S (Co Rd 121), where the township park's Lions-funded shelter and playground are; officially called St. Joseph Township Park.. Named by Newsleaders 2024-25 St. Joseph Resource Guide and stjosephtownship.org (as St. Joseph Township Park and Shelter); St. Joseph Lions Club projects page (ADR-016). Unreviewed — tier `listed`, so it publishes nothing until promoted.
 
-## St Benedicts Art & Heritage
+## Art and Heritage Place
 ```yaml
 id: st-benedicts-art-heritage
-aka: ["Art & Heritage Place"]
+aka: ["Art & Heritage Place", "St Benedicts Art & Heritage"]
 status: proposed
 tier: listed
 category: "museum"
@@ -9346,6 +9403,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.95). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://www.cityseekr.com/st-joseph/museums-galleries/poi-haehn-museum-934496.html was a cityseekr.com directory page, never the museum's own, and is now filtered as a gambling site. The place stays (place-photos 07, Jesse's yes).
+2026-12-04: renamed from St Benedicts Art & Heritage: the monastery's own page heads it 'Art and Heritage Place'; two agent checks agreed (BP app data-audit 03).
 
 ## St. Joseph Blockhouse
 ```yaml
