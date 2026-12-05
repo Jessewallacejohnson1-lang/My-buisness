@@ -38,6 +38,7 @@ extension FeedCardItem {
             description: event.description,
             price: event.price,
             ages: event.ages,
+            signupBy: event.signupBy,
             spot: event.spot,
             category: event.category == .other ? nil : event.category,
             cancelled: event.cancelled,

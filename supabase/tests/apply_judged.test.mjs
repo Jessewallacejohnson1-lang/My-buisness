@@ -196,6 +196,14 @@ test('the save writes a listed Event as given, and refuses a malformed one', asy
   // A whole row under a listed key is that row's change, every column as given: no rule here decides between writers.
   await apply([{ ...bingo, title: 'Bingo Again', category: 'live_music' }]);
   assert.equal((await row())[0].title, 'Bingo Again', 'a whole row under a listed key is that row\'s change');
+  // The last day to sign up (watch-every-place 51): written as sent, kept when a change leaves it out.
+  await apply([{ ...key, signup_by: '2026-12-01' }]);
+  await apply([{ ...key, title: 'Bingo Again' }]);
+  assert.equal((await db.query(`select signup_by::text as d from public.club_events`)).rows[0].d, '2026-12-01');
+  await apply([{ ...bingo, source_uid: 'later', title: 'Later Bingo', signup_by: '2026-12-02' }]);
+  assert.equal((await db.query(`select signup_by::text as d from public.club_events where source_uid = 'later'`)).rows[0].d,
+    '2026-12-02', 'a new Event is added with it');
+  await db.exec(`delete from public.club_events where source_uid = 'later'`);
   await assert.rejects(apply([{ ...key, ages: 'all ages' }, { ...bingo, source_uid: 'other', title: 'Other' }]),
     /club_events_ages_shape/, 'a malformed row is refused');
   assert.equal((await db.query('select count(*)::int as n from public.club_events')).rows[0].n, 1, 'and nothing of it is written');
@@ -208,7 +216,7 @@ test('the save writes a listed Event as given, and refuses a malformed one', asy
     ($1, 't', 'r', 'fine', '{"price": "$5"}', now())`, [id]);
   const [listed] = (await db.query('select public.listed_for_writer() as l')).rows[0].l;
   assert.deepEqual(listed.judge_was, { location: 'The La', title: 'Bingo' });
-  for (const k of ['description', 'about_written_at', 'source_words', 'photo_checked_at', 'ages', 'for_gender',
+  for (const k of ['description', 'about_written_at', 'source_words', 'photo_checked_at', 'ages', 'signup_by', 'for_gender',
     'collab_entry_ids', 'followers_only', 'activity_team', 'activity_name', 'sport', 'team_ids', 'occasion', 'place_entry_id']) {
     assert.ok(k in listed, `the plan decides from ${k}`);
   }

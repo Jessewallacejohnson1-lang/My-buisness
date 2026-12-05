@@ -46,7 +46,7 @@ struct OnboardingBackdrop: View {
     var deep = false
     /// Follow 3's night over that (onboarding 50).
     var night = false
-    /// Clubhouse's Name and Photo steps (onboarding 55): the colour all the way down, no fade.
+    /// Clubhouse's Name step (onboarding 55): the colour all the way down, no fade.
     var flat = false
     /// Log in, Create account and Forgot password, over the rest as they come and go.
     var account = false
@@ -290,9 +290,12 @@ struct OnboardingNextBar: View {
     var deep = false
     /// Its not-allowed fill is solid on Follow 3's night, where places scroll under it (onboarding 50).
     var night = false
-    /// Phone's not-allowed look on the account screens' fade, the black pill at 28% (onboarding 39): the grey one is lost there.
+    /// Phone's not-allowed look on the account screens' fade and the Photo step's, the black pill at 28% (onboarding 39, 57):
+    /// the grey one is lost there.
     var account = false
-    /// Clubhouse's "Next →" on the Name and Photo steps (onboarding 55): 20 pt words and an arrow, on the
+    /// The Photo step's off look on that fade: only the fill at 28%, its white word still solid (mock v3, onboarding 57).
+    var wordStays = false
+    /// Clubhouse's "Next →" on the Name step (onboarding 55): 20 pt words and an arrow, on the
     /// `narrow` pill. VoiceOver hears the title alone.
     var arrow = false
     let action: () -> Void
@@ -312,7 +315,7 @@ struct OnboardingNextBar: View {
             if allowed { action() } else { shakes += 1; Haptics.error() }
         } label: {
             // One view around the branches: bare, the style's frame and capsule went round each branch, and a
-            // move to or from the Name and Photo steps cross-faded two pills (onboarding 55's frames).
+            // move to or from the Name step cross-faded two pills (onboarding 55's frames).
             // The one "Next" stays put between the pills; only the arrow comes and goes.
             ZStack {
                 if busy {
@@ -326,7 +329,7 @@ struct OnboardingNextBar: View {
                             // number roll, the bar holding still.
                             .contentTransition(.numericText(value: Double(count)))
                             .animation(.snappy, value: title)
-                        // Always here, shut to nothing off the Name and Photo steps: added and taken away, it
+                        // Always here, shut to nothing off the Name step: added and taken away, it
                         // trailed behind on the wrong side of Next as the pill changed width.
                         Image(systemName: "arrow.right")
                             .padding(.leading, 8)
@@ -337,7 +340,7 @@ struct OnboardingNextBar: View {
                 }
             }
         }
-        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, height: arrow ? Self.narrowHeight : Self.height))
+        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, wordStays: wordStays, height: arrow ? Self.narrowHeight : Self.height))
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
@@ -416,6 +419,7 @@ private struct NextBarStyle: ButtonStyle {
     let deep: Bool
     let night: Bool
     let account: Bool
+    let wordStays: Bool
     let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
@@ -430,7 +434,7 @@ private struct NextBarStyle: ButtonStyle {
                     .animation(.easeOut(duration: Press.inSeconds), value: down)
             }
             .contentShape(Capsule())
-            .opacity(account && !allowed ? 0.28 : 1)
+            .opacity(account && !allowed && !wordStays ? 0.28 : 1)
             .press(.squish, down: down)
             .animation(.easeOut(duration: 0.2), value: allowed)
             .onChange(of: down) { _, pressed in if pressed { Haptics.light() } }
@@ -444,6 +448,7 @@ private struct NextBarStyle: ButtonStyle {
 
     private func fill(down: Bool) -> Color {
         if deep { return allowed ? (down ? Hue.deepPressed : Color.white) : night ? Hue.nightOff : Hue.deepOff }
+        if account && !allowed && wordStays { return Hue.ink.opacity(0.28) }
         return allowed || account ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
     }
 }
@@ -552,21 +557,39 @@ struct OnboardingFieldLabel: View {
 /// sink to 95% and dim under the finger.
 struct OnboardingLink: View {
     let title: String
-    /// The Photo step's Skip is Clubhouse's grey 17 pt (onboarding 55): `inkSecondary`, not Clubhouse's lighter
-    /// grey, which reads under 4.5:1 on white.
-    var font: Font = .apple(15, weight: .semibold)
-    var color: Color = Hue.ink
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(font)
-                .foregroundStyle(color)
+                .font(.apple(15, weight: .semibold))
+                .foregroundStyle(Hue.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.dim))
+    }
+}
+
+/// The Photo step's Skip (onboarding 57, `references/profile-pic-tip/SPEC.md`): a 35 pt pill with a thin ring on the
+/// grey fade, 17 pt medium, in a 44 pt target; it squishes under the finger.
+struct OnboardingSkipPill: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text("Skip")
+                .font(.apple(17, weight: .medium))
+                .foregroundStyle(Hue.hingeInk)
+                .padding(.horizontal, 14)
+                .frame(minHeight: ProfilePicStep.skipHeight)
+                .background(Hue.hingeWhite.opacity(0.14), in: Capsule())
+                .overlay { Capsule().strokeBorder(Hue.hingeInk.opacity(0.28), lineWidth: 1) }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        // Grows with large text as the step's title does, never into it.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 

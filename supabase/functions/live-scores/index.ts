@@ -8,7 +8,8 @@
 // second call, from anyone, listens to nothing: verify_jwt is off.
 //
 // An SJU or CSB game also has its school's own file read every 30 s (`schoolReads`, game-card 21): the stat crew's
-// file on gojohnnies.com or gobennies.com, uncached, which kept up while every push failed (2026-11-07). And once in
+// file on gojohnnies.com or gobennies.com (an away game's on the home school's site, game-card 44), uncached, which kept
+// up while every push failed (2026-11-07). And once in
 // 10 minutes one game's whole file from sidearmstats.com (`backupRead`), cached.
 //
 // Every read, failed or not, goes through public.record_live_read with its source (game-card 22), which keeps a mark
@@ -30,10 +31,11 @@ const UA = { "User-Agent": "BlockPartyBot/1.0 (+https://blockpartystjoe.com)" }
 const LISTEN_MS = 50_000
 // The backup's one read of sidearmstats.com, as its robots.txt asks (Crawl-delay: 600).
 const BACKUP_MS = 600_000
-// SJU's and CSB's own sites, by SIDEARM folder: SIDEARM's list names the school as a team.
-const SITES: Record<string, { host: string; school: RegExp }> = {
-  csb: { host: "gobennies.com", school: /benedict/i },
-  csbsju: { host: "gojohnnies.com", school: /\b(saint|st\.?) john['’]?s\b/i },
+// SJU's and CSB's own sites, by SIDEARM folder, and the school's id in SIDEARM's list: by id, never by name, as New
+// York's St. John's (id 62) plays the same sports.
+const SITES: Record<string, { host: string; school: number }> = {
+  csb: { host: "gobennies.com", school: 1111 },
+  csbsju: { host: "gojohnnies.com", school: 1115 },
 }
 // Their robots.txt allows /api/ at one read per 30 s (Crawl-delay: 30). Each site's slots fall at :05 and :35 past
 // the minute, so this minute's listener and the next never read a site closer than 30 s apart.
@@ -45,13 +47,14 @@ const LIST = "https://aggregation-service.sidearmsports.com/services/games.ashx"
 type Game = { id: string; grp: string }
 type Source = "school" | "push" | "backup"
 type Rpc = (name: string, body: unknown) => Promise<unknown>
+type Team = { name?: string; school_global_id?: number }
 type Listed = {
   id?: number
   date_info?: { datetime_utc?: string }
   sport?: { shortname?: string }
   media?: { livestats?: string | null; livestats_feed?: string | null }
-  home_team?: { name?: string }
-  away_team?: { name?: string }
+  home_team?: Team
+  away_team?: Team
 }
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
@@ -158,29 +161,35 @@ export async function feedsOf(games: Game[], rpc: Rpc, now = Date.now()): Promis
   return new Map([...feeds].filter((f): f is [string, string] => !!f[1]))
 }
 
-// Our game in SIDEARM's list: its file on the school's own site, in its sport, with the school as a team (CSB's gym
-// also hosts other schools' games: Hamline vs Morris, 2026-11-07), the nearest to now if two.
+// Our game in SIDEARM's list: in its sport, with the school as a team (CSB's gym also hosts other schools' games:
+// Hamline vs Morris, 2026-11-07), the nearest to now if two. Its file is on the home school's site: ours at home, the
+// other school's away (game-card 44).
 export function feedOf(list: Listed[], g: Game, now: number): string | null {
   const [, folder, sport] = g.grp.split("/")
   const site = SITES[folder]
   if (!site) return null
-  const file = new RegExp(`^https://${site.host.replace(".", "\\.")}/api/livestats\\?game_id=\\d+$`)
   const away = (x: Listed) => {
     const at = Date.parse(x.date_info?.datetime_utc ?? "")
     return Number.isNaN(at) ? Infinity : Math.abs(at - now)
   }
   return list
-    .map((x) => ({ x, url: x.media?.livestats_feed || ownFile(x, site.host) }))
-    .filter(({ x, url }) => x.sport?.shortname === sport && file.test(url ?? "") &&
-                            [x.home_team?.name, x.away_team?.name].some((n) => site.school.test(n ?? "")))
-    .sort((a, b) => away(a.x) - away(b.x))[0]?.url ?? null
+    .map((x) => ({ x, url: fileOf(x) }))
+    .filter(({ x, url }) => url && x.sport?.shortname === sport &&
+                            [x.home_team, x.away_team].some((t) => t?.school_global_id === site.school))
+    // The same game listed by both schools: the listing with a real feed first.
+    .sort((a, b) => away(a.x) - away(b.x) || Number(a.url !== a.x.media?.livestats_feed) - Number(b.url !== b.x.media?.livestats_feed))[0]
+    ?.url ?? null
 }
 
-// SJU's games carry no feed in the list, only their live page on the school's site (gojohnnies.com/sidearmstats/...):
-// the file is the school's /api/livestats with the list's game id, the feed's id in 263 of 270 games (2026-12-02). A
-// wrong one is refused by record_live_read, which checks the file's date and teams (game-card 35).
-function ownFile(x: Listed, host: string): string | null {
-  return x.id && x.media?.livestats?.startsWith(`https://${host}/`) ? `https://${host}/api/livestats?game_id=${x.id}` : null
+// A listed game's stat-crew file: its feed, else, when there is no feed at all (SJU's games), the live page's site's
+// /api/livestats with the list's id, the feed's id in 263 of 270 games (2026-12-02). A feed still without its id (CSB's
+// "game_id=" the day before, where the list's id is not the file's) is none yet: a miss is looked for again in 10
+// minutes, and the id comes by the game. A wrong file is refused by record_live_read, which checks its date and teams.
+export function fileOf(x: Listed): string | null {
+  const feed = x.media?.livestats_feed
+  if (feed) return /^https:\/\/[a-z0-9.-]+\/api\/livestats\?game_id=\d+$/.test(feed) ? feed : null
+  const page = /^https:\/\/([a-z0-9.-]+)\/sidearmstats\//.exec(x.media?.livestats ?? "")
+  return page && x.id ? `https://${page[1]}/api/livestats?game_id=${x.id}` : null
 }
 
 // The reads in one listener's minute: each site's slots at :05 and :35, its games taking turns slot by slot.

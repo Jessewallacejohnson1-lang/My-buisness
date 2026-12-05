@@ -1032,6 +1032,8 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
            "location": "Online" if is_online else place_line(place, it.get("town") or home, home),
            "description": clip(it.get("blurb"), ABOUT_MAX) or None, "price": clip(it.get("price"), PRICE_MAX) or None,
            "ages": ages_of(it.get("ages")),
+           # The last day to sign up, as its source says it: the Event page's line under the price (watch-every-place 51).
+           "signup_by": signup.isoformat() if signup else None,
            "gender": gender_of(it.get("gender")),
            "source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
            "source_uid": uid, "category": interest, "shows_from": shows.isoformat(),
@@ -2860,6 +2862,8 @@ def t_show_from_by_size():
     assert r["events"][0]["row"]["shows_from"] == "2026-08-29", "sized up to big to land a week before sign-up closes"
     r = plan([item(size="notable", signup_by="2026-08-30")], [], date(2026, 8, 1), INTERESTS)
     assert r["events"][0]["row"]["shows_from"] == "2026-08-23", "even big misses it: the deadline minus a week"
+    assert r["events"][0]["row"]["signup_by"] == "2026-08-30", "the last day to sign up is kept, for the Event page (51)"
+    assert run([item()])["events"][0]["row"]["signup_by"] is None
     r = run([item(size="huge")])
     assert r["events"][0]["row"]["shows_from"] == "2026-10-10" and "size" in " ".join(r["notes"])
 

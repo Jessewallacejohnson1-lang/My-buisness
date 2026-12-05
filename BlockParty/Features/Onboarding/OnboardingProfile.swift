@@ -2,8 +2,10 @@
 //  OnboardingProfile.swift
 //  Block Party — onboarding's Profile as Clubhouse's two steps (BP app onboarding 55, Jesse 2026-11-22: "keep my
 //  words remove the people use real names on bp and and slice the where you type pill by 20 percent i agree").
-//  On white: "What Mom calls you" over one name box, then "Add a photo?" over a squircle to tap. Apple's font
-//  at Clubhouse's sizes and spots, measured in BP app `references/profile-clubhouse/SPEC.md`. The answers
+//  On white: "What Mom calls you" over one name box, at Clubhouse's sizes and spots (BP app
+//  `references/profile-clubhouse/SPEC.md`). Then "Add a profile pic" (onboarding 57, mock v2, Jesse 2026-12-04:
+//  "yes remove the top text just keep the bottem tip"): the blue face squircle on the Code step's grey fade, a
+//  plain Tip over the Next pill, at the spots measured in BP app `references/profile-pic-tip/SPEC.md`. The answers
 //  live in `OnboardingStore`; `OnboardingFlow` owns the backdrop, the back arrow, Skip and the Next pill.
 //  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
 //
@@ -18,6 +20,25 @@ enum ClubhouseStep {
     static let nameBoxTop: CGFloat = 214
     static let nameBoxWidth: CGFloat = 290
     static let nameBoxHeight: CGFloat = 40
+}
+
+/// "Add a profile pic"'s spots on the Reference's 874 pt screen (onboarding 57, `references/profile-pic-tip/SPEC.md`).
+enum ProfilePicStep {
+    /// The title's ink starts 146 pt down.
+    static let titleTop: CGFloat = 139
+    /// The top row (back and Skip) comes down so its middle is Skip's, 94.5 pt down.
+    static let rowTop: CGFloat = 72.5
+    static let skipHeight: CGFloat = 35
+    /// Next is the Reference's: 16 pt in from each side, 58 pt over the screen's bottom (the home indicator's 34
+    /// under it), 48 tall and round (Jesse: "same size next button just round").
+    static let nextSide: CGFloat = 16
+    static let nextLift: CGFloat = 58 - 34
+    /// The tip's last line ends 31 pt over Next.
+    static let tipOverNext: CGFloat = 31
+    /// What the step keeps clear over the safe area's bottom: Next in its spot, and the gap to the tip.
+    static let bottomClear: CGFloat = OnboardingNextBar.height + nextLift + tipOverNext
+    /// The face sits this much lower than midway between the title and the tip (182 pt over it, 136 under).
+    static let faceLower: CGFloat = 46
 }
 
 /// The question on Clubhouse's steps: Apple's font, 22 pt regular, centred.
@@ -89,34 +110,55 @@ struct OnboardingNameStep: View {
     }
 }
 
-/// "Add a photo?" over the squircle, which sits midway between the question and the Next pill.
+/// "Add a profile pic" over the blue squircle, and a plain Tip over the Next pill (onboarding 57).
 struct OnboardingPhotoStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
-    /// What it keeps clear over the safe area's bottom: the Next pill in its spot (`OnboardingFlow`).
-    let bottomClear: CGFloat
 
     var body: some View {
         VStack(spacing: 0) {
-            OnboardingClubhouseQuestion(words: OnboardingStep.photo.question, focused: $headingFocused)
+            Text(OnboardingStep.photo.question)
+                .font(.apple(28, weight: .bold))
+                .foregroundStyle(Hue.hingeInk)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, FollowGridMetric.gutter)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($headingFocused)
+            // Lower than midway, as the Reference's; on a short phone the spacers give way first.
+            Color.clear.frame(height: ProfilePicStep.faceLower)
             Spacer(minLength: 16)
             OnboardingProfilePhoto(store: store)
             Spacer(minLength: 16)
+            VStack(spacing: 5) {
+                Text("Tip")
+                    .font(.apple(15, weight: .semibold))
+                    .foregroundStyle(Hue.hingeInk)
+                Text("Neighbors spot you faster at events with a profile picture")
+                    .font(.apple(15))
+                    .foregroundStyle(Hue.hingeSub)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 40)
+            .accessibilityElement(children: .combine)
         }
-        .padding(.top, ClubhouseStep.questionTop)
-        .padding(.bottom, bottomClear)
+        .padding(.top, ProfilePicStep.titleTop)
+        .padding(.bottom, ProfilePicStep.bottomClear)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .top)
         // Laid out as if the Name step's keyboard were already gone, so the squircle arrives in its spot
         // and only the pill rides down with the keyboard (it crossed the squircle on the way).
         .ignoresSafeArea(.keyboard)
+        // Large text grows the title and the tip, never under Skip or Next (an iPhone SE at the largest sizes).
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
-/// Clubhouse's 158 pt squircle, 160 with its ring (measured, `references/profile-clubhouse/SPEC.md`): cream with a 1 pt ring and
-/// a photo glyph while empty, shimmering while a picked photo loads (an iCloud one can take a while), then the
-/// photo filling it. A tap opens Apple's photo picker, or asks library or camera when the phone has one, and
-/// the photo goes through Adjust's squircle before it lands.
+/// The face squircle at the Reference's 184 pt (onboarding 57, `references/profile-pic-tip/SPEC.md`): blue with the
+/// app's blank figure while empty and a soft white glow, shimmering while a picked photo loads (an iCloud one can
+/// take a while), then the photo filling it; a black camera badge on its lower right. A tap opens Apple's photo
+/// picker, or asks library or camera when the phone has one, and the photo goes through Adjust's squircle before it lands.
 struct OnboardingProfilePhoto: View {
     @Bindable var store: OnboardingStore
 
@@ -131,8 +173,10 @@ struct OnboardingProfilePhoto: View {
     /// The camera's photo, held until the camera has gone so Adjust can come up.
     @State private var taken: UIImage?
 
-    /// 160 with its ring, so the inside is Clubhouse's 158.
-    static let side: CGFloat = 160
+    static let side: CGFloat = 184
+    /// The camera badge: 47 pt, its middle 67.5 right of the squircle's and 64.5 under it.
+    private static let badge: CGFloat = 47
+    private static let badgeSpot = CGSize(width: 67.5, height: 64.5)
     private static let shape = FaceShape()
     private static var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
@@ -182,12 +226,10 @@ struct OnboardingProfilePhoto: View {
     private var squircle: some View {
         ZStack {
             // Loading is a skeleton (LoadingGuardTests): the empty squircle shimmers while the photo comes in.
-            if loading {
-                Self.shape.fill(Hue.onboardingCream).shimmering()
-            } else {
-                Self.shape.fill(Hue.onboardingCream)
+            Group {
+                if loading { Self.shape.fill(Hue.profilePicBlue).shimmering() } else { Self.shape.fill(Hue.profilePicBlue) }
             }
-            Self.shape.strokeBorder(Hue.onboardingCreamRing, lineWidth: 1)
+            .shadow(color: Hue.hingeWhite.opacity(0.55), radius: 12)
             if let picked = store.photo.flatMap(UIImage.init(data:)) {
                 Image(uiImage: picked)
                     .resizable()
@@ -196,13 +238,21 @@ struct OnboardingProfilePhoto: View {
                     .clipShape(Self.shape)
                     .transition(.opacity)
             } else if !loading {
-                Image(systemName: "photo")
-                    .font(.glyph(50, weight: .semibold))
-                    .foregroundStyle(Hue.ink)
+                BlankFigure().fill(Hue.profilePicFigure).clipShape(Self.shape)
             }
         }
         .frame(width: Self.side, height: Self.side)
+        // Before the badge, so all of the badge takes a tap, its part outside the squircle too.
         .contentShape(Self.shape)
+        .overlay {
+            Image(systemName: "camera.fill")
+                .font(.glyph(18, weight: .semibold))
+                .foregroundStyle(Hue.hingeWhite)
+                .frame(width: Self.badge, height: Self.badge)
+                .background(Hue.hingePill, in: Circle())
+                .overlay { Circle().strokeBorder(Hue.hingeWhite, lineWidth: 2) }
+                .offset(Self.badgeSpot)
+        }
     }
 }
 
