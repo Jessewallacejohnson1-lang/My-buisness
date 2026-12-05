@@ -1010,10 +1010,11 @@ struct OnboardingFlow: View {
                     return .refused(why == "offline" ? AuthStore.Words.offline : AuthStore.Words.taken)
                 }
                 #endif
+                // Before either sheet: no signal says so at once.
+                if await GoogleSignIn.noSignal() { return .refused(AuthStore.Words.offline) }
                 switch way {
                 case .apple:
                     return await AuthStore.shared.signInWithApple { request in
-                        if await GoogleSignIn.noSignal() { throw URLError(.notConnectedToInternet) }
                         guard case .appleID(let credential) = try await authorization.performRequest(request) else {
                             return (nil, nil)
                         }
@@ -1021,7 +1022,6 @@ struct OnboardingFlow: View {
                     }
                 case .google:
                     return await AuthStore.shared.signInWithGoogle { page in
-                        if await GoogleSignIn.noSignal() { throw URLError(.notConnectedToInternet) }
                         return try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
                                                                 additionalHeaderFields: [:])
                     }
@@ -1151,8 +1151,10 @@ struct OnboardingWelcome: View {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
                                     refused: form.appleRefusals, action: apple)
+                    .disabled(form.asking == .google)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
                                     refused: form.googleRefusals, action: google)
+                    .disabled(form.asking == .apple)
                 OnboardingWhitePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
                                     symbol: PhoneSignIn.isOn ? "phone" : "envelope", action: start)
                     .disabled(form.signingIn)
