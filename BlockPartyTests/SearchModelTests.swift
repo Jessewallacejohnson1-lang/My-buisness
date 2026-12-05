@@ -240,6 +240,23 @@ final class SearchModelTests: XCTestCase {
                                          PlaceLink(kind: "facebook", url: "not a url")]).isEmpty)
     }
 
+    /// A badly written link costs only itself (data-audit 08): the places still read, Search's and the map's.
+    func testABadLinkNeverCostsThePlaces() throws {
+        let json = """
+        [{"id": "a", "place_id": "stjoe-krewe", "name": "Krewe", "lat": 45.5, "lon": -94.3, "family": "food",
+          "primary_type": null, "types": [], "address": null, "logo_url": null,
+          "links": [{"kind": "website"}, {"url": "https://www.facebook.com/krewe/"}, null, "https://x.example",
+                    {"kind": "instagram", "url": "https://www.instagram.com/krewe/"},
+                    {"kind": "website", "url": "https://www.krewemn.com/"}]},
+         {"id": "b", "place_id": "stjoe-plain", "name": "Plain Shop", "lat": 45.5, "lon": -94.3, "family": "business",
+          "primary_type": null, "types": [], "address": null, "logo_url": null, "links": []}]
+        """
+        let places = try Supabase.decode(Data(json.utf8), as: [POI].self)
+        XCTAssertEqual(places.map(\.name), ["Krewe", "Plain Shop"])
+        XCTAssertEqual(BusinessPage.rows(places[0].links ?? []).map(\.text), ["krewemn.com", "Instagram"],
+                       "a website with no address never hides the one after it")
+    }
+
     /// The logo rests at the left with its middle on the cover's foot, a person's picture's spot (profile-left 03):
     /// Luma's cover, 228 pt down a 402 pt phone, with a straight edge; its 80 pt disc 20 pt from the side, the logo
     /// 70 pt square inside it.

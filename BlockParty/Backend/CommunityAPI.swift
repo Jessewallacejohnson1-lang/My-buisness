@@ -1171,14 +1171,28 @@ struct CommunityAPI {
 
     /// Search's Event calendar (BP app five-tabs 10): a year of the Town's public Events from the 1st of this month,
     /// every date of a series, as Event cards: `get_town_calendar`. Signed out, it reads with the public key, as the
-    /// Town feed does. Decoded off the main thread: it is about four times the feed's cards.
-    func getTownCalendar() async throws -> [UpcomingEvent] {
-        try await Self.calendarRows(await db.rpc("get_town_calendar", anon: true))
+    /// Town feed does. Decoded off the main thread: it is about four times the feed's cards. One request answers at
+    /// most `page` rows, so a full page reads on (BP app data-audit 08): past 1,000 the latest dates went missing with
+    /// no word. Its order (day, title, id) never changes.
+    func getTownCalendar(page: Int = Supabase.pageMax) async throws -> [UpcomingEvent] {
+        var events: [UpcomingEvent] = [], rows = 0, seen = Set<String>()
+        while true {
+            let next = try await Self.calendarRows(await db.rest("rpc/get_town_calendar", method: "POST",
+                                                                 [("limit", "\(page)"), ("offset", "\(rows)")],
+                                                                 body: [String: Any](), anon: true))
+            // An Event added between two pages moves the rest along one: its neighbour comes again, once is enough.
+            events += next.events.filter { seen.insert($0.id).inserted }
+            rows += next.rows
+            if next.rows < page { return events }
+        }
     }
 
+    /// A page's Event cards, and how many rows it had: a card that doesn't decode is left out, never the read.
     @concurrent
-    private nonisolated static func calendarRows(_ data: Data) async throws -> [UpcomingEvent] {
-        try myGoingRows(from: data)
+    private nonisolated static func calendarRows(_ data: Data) async throws -> (events: [UpcomingEvent], rows: Int) {
+        struct Row: Decodable { let card: UpcomingEvent.Lenient? }
+        let rows = try Supabase.decode(data, as: [Row].self)
+        return (rows.compactMap { $0.card?.value }, rows.count)
     }
 
     /// `get_my_going`'s rows as events, each one the neighbour is Going to, and `get_my_likes`', whose

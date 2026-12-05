@@ -187,4 +187,24 @@ final class EventCalendarTests: XCTestCase {
         let rows = try CommunityAPI.myGoingRows(from: data)
         XCTAssertEqual(rows.map(\.title), ["Bingo night"])
     }
+
+    /// The calendar reads on past a full page (data-audit 08): one request answers at most 1,000 rows, and past that
+    /// the latest dates went missing. A card that doesn't decode still counts as a row, so the next page starts after it.
+    func testTheCalendarReadsEveryPage() async throws {
+        var offsets: [String] = []
+        let send = Supabase.Send { @MainActor request in
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let offset = Int(query.first { $0.name == "offset" }?.value ?? "") ?? 0
+            offsets.append("\(offset)")
+            let rows = (0..<5).dropFirst(offset).prefix(2).map {
+                $0 == 1 ? #"{"card": null}"#
+                    : #"{"card": {"id": "e\#($0)", "title": "E\#($0)", "event_date": "2026-12-1\#($0)", "start_time": null, "going_count": 0, "created_at": ""}}"#
+            }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data("[\(rows.joined(separator: ","))]".utf8), response)
+        }
+        let events = try await CommunityAPI(Supabase(auth: FakeTokenProvider(), send: send)).getTownCalendar(page: 2)
+        XCTAssertEqual(events.map(\.id), ["e0", "e2", "e3", "e4"])
+        XCTAssertEqual(offsets, ["0", "2", "4"], "a short page is the last")
+    }
 }
