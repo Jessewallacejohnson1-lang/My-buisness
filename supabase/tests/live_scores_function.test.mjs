@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { listen, schoolReads } from '../functions/live-scores/index.ts';
+import { feedOf, fileOf, listen, schoolReads } from '../functions/live-scores/index.ts';
 
 const SCHOOL = 'https://gobennies.com/api/livestats?game_id=10289';
 const hockey = readFileSync(new URL('sidearm-live-csb-whockey.json', import.meta.url), 'utf8');
@@ -106,4 +106,38 @@ test("one minute: every failure reaches the database with its reason, a failed p
   assert.deepEqual(fetched.filter((f) => f.url.startsWith(SCHOOL)).map((f) => f.at), [4500, 34500],
                    "the school's site at :05 and :35 only");
   assert.deepEqual(loose, [], 'no failed read left unheard');
+});
+
+test("each game's stat-crew file from SIDEARM's list: SJU's built from the list id, an away game's on the home " +
+     "school's site, CSB's blank id waited for, New York's St. John's never ours", () => {
+  // SIDEARM's list, 2026-12-02 and 2026-12-04, trimmed.
+  const game = (id, utc, sport, home, away, page, feed) => ({ id, date_info: { datetime_utc: utc }, sport: { shortname: sport },
+    media: { livestats: page, livestats_feed: feed }, home_team: home, away_team: away });
+  const sju = { name: "Saint John's University", school_global_id: 1115 };
+  const csb = { name: 'College of Saint Benedict', school_global_id: 1111 };
+  const list = [
+    game(9434, '2026-12-03T01:00:00Z', 'mbball', sju, { name: 'Hamline', school_global_id: 1109 },
+         'https://gojohnnies.com/sidearmstats/mbball/summary', null),
+    game(9756, '2026-12-03T01:00:00Z', 'wbball', { name: 'Hamline University', school_global_id: 1109 },
+         { name: 'Saint Benedict', school_global_id: 1111 },
+         'https://hamlineathletics.com/sidearmstats/wbball/summary', 'https://hamlineathletics.com/api/livestats?game_id=9756'),
+    game(21234, '2026-12-05T21:00:00Z', 'wbball', csb, { name: 'St. Olaf College', school_global_id: 1132 },
+         'https://gobennies.com/sidearmstats/wbball/summary', 'https://gobennies.com/api/livestats?game_id='),
+    game(15420, '2026-12-03T01:00:00Z', 'mbball', { name: "St. John's University", school_global_id: 62 },
+         { name: 'Arizona', school_global_id: 5 }, 'https://redstormsports.com/sidearmstats/mbball/summary',
+         'https://redstormsports.com/api/livestats?game_id=15420'),
+  ];
+  const at = Date.parse('2026-12-03T01:30:00Z');
+  assert.equal(feedOf(list, { id: 'sju', grp: 'livestats/csbsju/mbball/game' }, at),
+               'https://gojohnnies.com/api/livestats?game_id=9434');
+  assert.equal(feedOf(list, { id: 'csb', grp: 'livestats/csb/wbball/game' }, at),
+               'https://hamlineathletics.com/api/livestats?game_id=9756');
+  // CSB's feed before its id comes: none yet, so it is looked for again (gobennies.com's list id 21234 is not its file).
+  assert.equal(feedOf(list.slice(2, 3), { id: 'csb', grp: 'livestats/csb/wbball/game' }, Date.parse('2026-12-05T21:30:00Z')),
+               null);
+  // Only New York's game that night: SJU has none.
+  assert.equal(feedOf(list.slice(3), { id: 'sju', grp: 'livestats/csbsju/mbball/game' }, at), null);
+  // A live page off SIDEARM's stats, and no id: no file.
+  assert.equal(fileOf(game(1, '', 'mbball', sju, {}, 'https://stats.statbroadcast.com/broadcast/?id=1', null)), null);
+  assert.equal(fileOf(game(undefined, '', 'mbball', sju, {}, 'https://gojohnnies.com/sidearmstats/mbball/summary', null)), null);
 });

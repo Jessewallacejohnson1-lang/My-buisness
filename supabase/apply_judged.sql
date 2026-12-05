@@ -34,7 +34,7 @@ begin
       start_time text, end_at timestamptz, all_day boolean, location text, description text,
       source_name text, source_url text, source_uid text, category text, shows_from date,
       place_entry_id text, sport text, team_ids text[], occasion text,
-      followers_only boolean, activity_team text, activity_name text, price text, ages text, gender text, for_gender text,
+      followers_only boolean, activity_team text, activity_name text, price text, ages text, signup_by date, gender text, for_gender text,
       collab_entry_ids text[], source_words text, about_written_at timestamptz, photo_checked_at timestamptz)
   ), listed as (
     select g.*, e.id as event_id
@@ -62,6 +62,7 @@ begin
       source_url = case when l.item ? 'source_url' then l.source_url else e.source_url end,
       price = case when l.item ? 'price' then l.price else e.price end,
       ages = case when l.item ? 'ages' then l.ages else e.ages end,
+      signup_by = case when l.item ? 'signup_by' then l.signup_by else e.signup_by end,
       for_gender = case when l.item ? 'for_gender' then l.for_gender else e.for_gender end,
       collab_entry_ids = case when l.item ? 'collab_entry_ids' then l.collab_entry_ids else e.collab_entry_ids end,
       category = case when l.item ? 'category' then l.category else e.category end,
@@ -79,12 +80,12 @@ begin
     insert into public.club_events (status, kind, title, event_date, start_time, end_at, all_day,
       location, description, source_name, source_url, source_uid, category, shows_from, place_entry_id,
       sport, team_ids, occasion, followers_only, activity_team, activity_name, price, ages, for_gender, collab_entry_ids,
-      source_words)
+      source_words, signup_by)
     select x.status, 'event', x.title, x.event_date, x.start_time, x.end_at, x.all_day, x.location,
       x.description, x.source_name, x.source_url, x.source_uid, x.category, x.shows_from, x.place_entry_id,
       x.sport, x.team_ids, x.occasion, coalesce(x.followers_only, false), x.activity_team, x.activity_name,
       nullif(x.price, ''), nullif(x.ages, ''), nullif(x.gender, ''), coalesce(x.collab_entry_ids, '{}'),
-      nullif(x.source_words, '')
+      nullif(x.source_words, ''), x.signup_by
     from given as x
     where not exists (select 1 from listed l where l.n = x.n)
     on conflict on constraint club_events_source_uid_key do nothing

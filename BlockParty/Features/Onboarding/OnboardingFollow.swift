@@ -560,8 +560,8 @@ private struct FollowSearchField: View {
     }
 }
 
-/// One place: a large circle with its photo, or its logo on white, and its name under it in white. The press
-/// squashes the circle alone; following adds Interests' white ring and green check, at Spotify's 33 pt in the
+/// One place: a large circle with its photo, or its logo on milky glass (dark glass for a pale logo), and its name
+/// under it in white. The press squashes the circle alone; following adds Interests' white ring and green check, at Spotify's 33 pt in the
 /// circle's top right corner.
 private struct FollowCircle: View {
     let suggestion: FollowSuggestion
@@ -613,10 +613,22 @@ private struct FollowCircleArt: View {
 
     private var photo: URL? { photoFailed ? nil : suggestion.photo }
     private var logoSide: CGFloat { side * FollowCircleMetric.logo }
+    /// A logo whose ink vanishes on the milky glass sits on dark glass instead (`LogoInk`; Jesse, 2026-12-04:
+    /// "everything must be readable"). Milky until the logo has loaded.
+    private var faint: Bool {
+        guard let logo = suggestion.logo, let image = logos.image(for: logo.url) else { return false }
+        return LogoInk.isFaint(image, url: logo.url, on: UIColor(Hue.followGlassSeen))
+    }
+    private var glass: Glass {
+        guard photo == nil else { return .identity }
+        return .regular.tint(faint ? Hue.followGlassDark : Hue.followGlass)
+    }
 
     var body: some View {
-        // White behind a logo; a photo still loading is a faint disc on the night.
-        Circle().fill(photo == nil ? Color.white : Hue.deepTrack)
+        // Glass behind a logo, the Town's mark or letters (BP app follow3-glass); a photo still loading is a
+        // faint disc on the night.
+        Circle().fill(photo == nil ? Color.clear : Hue.deepTrack)
+            .glassEffect(glass, in: Circle())
             .overlay {
                 if let photo {
                     FeedCardURLPhoto(url: photo, onFailure: { photoFailed = true }, loadingFill: .clear, centered: true)
@@ -625,7 +637,7 @@ private struct FollowCircleArt: View {
                 } else if suggestion.isTown {
                     Image(Town.logo).resizable().interpolation(.high).scaledToFit().frame(width: logoSide, height: logoSide)
                 } else if let url = suggestion.picture, suggestion.logo == nil {
-                    FeedCardURLPhoto(url: url, loadingFill: Color.white)
+                    FeedCardURLPhoto(url: url, loadingFill: .clear)
                         .padding(suggestion.isLogo ? side * 0.16 : 0)
                 } else {
                     Text(suggestion.initials)
@@ -638,6 +650,7 @@ private struct FollowCircleArt: View {
             .overlay(alignment: .topTrailing) { PickCheck(on: on, side: FollowCircleMetric.check, glyph: 14) }
             .frame(width: side, height: side)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: on)
+            .animation(reduceMotion ? nil : Motion.smooth, value: faint)
             .press(.squish, down: pressed)
             .accessibilityHidden(true)
     }

@@ -64,6 +64,9 @@ as $$
            -- Who it's for by age as a source said it, "21+" or "Ages 6–14" (inside-cards 30): the Event page's price
            -- line and the Town card's time line show it like a LEGO box's "18+", nothing when unknown.
            'ages', e.ages,
+           -- The last day to sign up, as its source said it: the Event page's line under the price, "Sign up by
+           -- Thu, Dec 3" and "Sign-up closed" after it (watch-every-place 51).
+           'signup_by', e.signup_by,
            -- Where it is on the map, or at no one place (Online, a bare town, several places): what its page's Map and
            -- a held card's View on Map do, known with the card, offline too (inside-cards 19, review).
            'lat', e.lat,
