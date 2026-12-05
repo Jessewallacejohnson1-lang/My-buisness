@@ -1182,12 +1182,13 @@ struct CommunityAPI {
     /// most `page` rows, so a full page reads on (BP app data-audit 08): past 1,000 the latest dates went missing with
     /// no word. Its order (day, title, id) never changes.
     func getTownCalendar(page: Int = Supabase.pageMax) async throws -> [UpcomingEvent] {
-        var events: [UpcomingEvent] = [], rows = 0
+        var events: [UpcomingEvent] = [], rows = 0, seen = Set<String>()
         while true {
             let next = try await Self.calendarRows(await db.rest("rpc/get_town_calendar", method: "POST",
                                                                  [("limit", "\(page)"), ("offset", "\(rows)")],
                                                                  body: [String: Any](), anon: true))
-            events += next.events
+            // An Event added between two pages moves the rest along one: its neighbour comes again, once is enough.
+            events += next.events.filter { seen.insert($0.id).inserted }
             rows += next.rows
             if next.rows < page { return events }
         }

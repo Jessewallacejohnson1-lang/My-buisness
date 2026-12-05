@@ -212,7 +212,7 @@ struct BusinessPage: View {
     /// doesn't know, or an address that isn't a web page, is left out.
     static func rows(_ links: [PlaceLink]) -> [LinkRow] {
         ["website", "facebook", "instagram"].compactMap { kind in
-            guard let link = links.first(where: { $0.kind == kind }),
+            guard let link = links.first(where: { $0.kind == kind && !$0.url.isEmpty }),
                   let url = URL(string: link.url), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
                   let host = url.host(), !host.isEmpty
             else { return nil }
