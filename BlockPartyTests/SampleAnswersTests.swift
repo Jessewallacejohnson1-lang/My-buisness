@@ -71,6 +71,15 @@ final class SampleAnswersTests: XCTestCase {
         }
     }
 
+    /// The map finds tonight's sample concert at Millstream Park, and nothing for an id that isn't a sample's.
+    func testTheMapFindsTheSamplesSpots() throws {
+        var request = URLRequest(url: URL(string: "https://x.co/rest/v1/club_events?select=id,lat,lng,no_place&id=in.(e1,x9)")!)
+        request.httpMethod = "GET"
+        let rows = try XCTUnwrap(SampleAnswers.answer(request).flatMap { try JSONSerialization.jsonObject(with: $0) as? [[String: Any]] })
+        XCTAssertEqual(rows.map { $0["id"] as? String }, ["e1"])
+        XCTAssertEqual(rows.first?["lat"] as? Double, 45.57007)
+    }
+
     /// A saved answer's dates and times move on by the days since it was saved; an address with a date in it stays.
     func testASavedAnswerMovesOnToToday() throws {
         let saved = #"[{"d":"2026-12-05","t":"2026-12-05T18:00:00+00:00","u":"https://x.co/2026-12-05.jpg"}]"#

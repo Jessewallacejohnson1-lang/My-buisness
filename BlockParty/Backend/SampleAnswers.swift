@@ -23,10 +23,24 @@ enum SampleAnswers {
         case "rpc/get_town_feed": args["p_later"] as? Bool == true ? [] : TownFixtures.feedRows(now: now)
         case "rpc/get_my_going": YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": YouCalendar.likedRows(now: now)
+        case "club_events" where request.url?.query?.contains("no_place") == true: spotRows(request)
         default: nil
         }
         if let rows { return try? JSONSerialization.data(withJSONObject: rows) }
         return saved.answers[key(request)].flatMap { moved($0, days: Town.days(from: saved.day, to: now)) }
+    }
+
+    /// The map's `CommunityAPI.eventSpots` for the sample Events it asks about: each at its place in `TownFixtures.spots`.
+    private static func spotRows(_ request: URLRequest) -> [[String: Any]] {
+        let ids = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?
+            .first { $0.name == "id" }?.value?.trimmingPrefix("in.(").dropLast().split(separator: ",").map(String.init) ?? []
+        return ids.compactMap { id -> [String: Any]? in
+            switch TownFixtures.spots[id] {
+            case .at(let spot)?: ["id": id, "lat": spot.latitude, "lng": spot.longitude]
+            case .noPlace?: ["id": id, "no_place": true]
+            case nil: nil
+            }
+        }
     }
 
     /// Whether reads with no answer go out and are saved (`BP_SAVE_SAMPLES`).
