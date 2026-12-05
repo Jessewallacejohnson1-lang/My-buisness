@@ -269,23 +269,28 @@ final class AuthStore: ObservableObject, TokenProviding {
     // MARK: Google (BP app onboarding 39)
 
     /// `open` puts Google's page up and answers where it came back to.
-    func signInWithGoogle(_ ask: GoogleSignIn = GoogleSignIn(), open: (URL) async throws -> URL) async -> GoogleAnswer {
+    func signInWithGoogle(_ ask: GoogleSignIn = GoogleSignIn(), open: (URL) async throws -> URL) async -> SignInAnswer {
         do {
             guard let code = try ask.code(in: await open(ask.url)) else { return .cancelled }
             let token = try await ask.idToken(for: code, send: send ?? .live)
-            let data = try await gotrue("token?grant_type=id_token",
-                                                   body: ["provider": "google", "id_token": token, "nonce": ask.nonce])
-            try setSession(from: data)
-            await markIfMadeHere(data)
+            try await signIn(provider: "google", token: token, nonce: ask.nonce)
             return .signedIn(name: GoogleSignIn.name(in: token))
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             return .cancelled
         } catch {
-            return .refused(Self.googleLine(for: error))
+            return .refused(Self.signInLine(for: error))
         }
     }
 
-    /// Google's token swap takes no `data`, so an account it makes on a simulator gets the test mark just after
+    /// Hands Apple's or Google's ID token to GoTrue, with the nonce whose hash is inside it.
+    func signIn(provider: String, token: String, nonce: String) async throws {
+        let data = try await gotrue("token?grant_type=id_token",
+                                    body: ["provider": provider, "id_token": token, "nonce": nonce])
+        try setSession(from: data)
+        await markIfMadeHere(data)
+    }
+
+    /// An ID-token sign-in takes no `data`, so an account it makes on a simulator gets the test mark just after
     /// (BP app backlog 20). An account made elsewhere stays unmarked.
     private func markIfMadeHere(_ answer: Data) async {
         #if targetEnvironment(simulator)

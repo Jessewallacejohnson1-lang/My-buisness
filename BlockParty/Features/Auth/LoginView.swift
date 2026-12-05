@@ -58,12 +58,15 @@ enum OnboardingAccount {
     }
 }
 
+/// The pills that sign in with someone else's account.
+enum SignInWay { case apple, google }
+
 /// What's typed into Log in or Create account, and the server's answer.
 @MainActor @Observable
 final class AccountForm {
     /// Log in's box: an email, or a phone number where phone sign-in is on (onboarding 17).
-    var email = "" { didSet { message = nil; googleLine = nil } }
-    var password = "" { didSet { message = nil; googleLine = nil } }
+    var email = "" { didSet { message = nil; signInLine = nil } }
+    var password = "" { didSet { message = nil; signInLine = nil } }
     /// The emailed code, digits only, up to 6.
     var code = "" { didSet { message = nil } }
     private(set) var busy = false
@@ -78,12 +81,17 @@ final class AccountForm {
     private(set) var message: String?
     /// Bumped on each no, for the Next bar's shake.
     private(set) var refusals = 0
-    /// Continue with Google (onboarding 39), on the Welcome and Log in: its page is up, or its answer is out.
-    private(set) var googleBusy = false
-    /// Why Google or the server said no, until a typed letter, another try or another screen.
-    private(set) var googleLine: String?
-    /// Bumped on each of those, for the Google pill's shake.
+    /// Continue with Apple or Google (onboardings 25, 39), on the Welcome and Log in: whose sheet is up, or whose
+    /// answer is out.
+    private(set) var asking: SignInWay?
+    var signingIn: Bool { asking != nil }
+    /// Why Apple, Google or the server said no, until a typed letter, another try or another screen.
+    private(set) var signInLine: String?
+    /// Bumped on each of those, for the pressed pill's shake.
+    private(set) var appleRefusals = 0
     private(set) var googleRefusals = 0
+    /// Apple sends the name only on an Apple ID's first sign-in here, so it is kept for a retry this launch.
+    private var appleName: String?
 
     /// Log in's box holds a phone number: no password, and its Next texts a code (onboarding 17).
     var hasPhone: Bool { PhoneSignIn.isOn && PhoneNumber.looksLike(email) }
@@ -113,10 +121,10 @@ final class AccountForm {
     /// question), which answers a line when it couldn't go on. A retry once the account is in only
     /// runs `then` again.
     func submit(_ way: OnboardingAccount, auth: AuthStore, then: () async -> String?) async {
-        guard canSubmit(way), !busy, !googleBusy else { return }
+        guard canSubmit(way), !busy, !signingIn else { return }
         busy = true
         defer { busy = false }
-        googleLine = nil
+        signInLine = nil
         textedPhone = nil
         let refused: String?
         switch way {
@@ -167,38 +175,43 @@ final class AccountForm {
         AccessibilityNotification.Announcement(line).post()
     }
 
-    /// Continue with Google: `ask` puts its page up and signs in, then `then` is what comes next, given Google's
-    /// name, and answers a line when it couldn't go on.
-    func google(_ ask: () async -> AuthStore.GoogleAnswer, then: (String?) async -> String?) async {
-        guard !busy, !googleBusy else { return }
+    /// Continue with Apple or Google: `ask` puts its sheet up and signs in, then `then` is what comes next, given the
+    /// person's name, and answers a line when it couldn't go on.
+    func signIn(_ way: SignInWay, _ ask: () async -> AuthStore.SignInAnswer, then: (String?) async -> String?) async {
+        guard !busy, !signingIn else { return }
         message = nil
-        googleLine = nil
-        googleBusy = true
-        defer { googleBusy = false }
+        signInLine = nil
+        asking = way
+        defer { asking = nil }
         switch await ask() {
         case .cancelled: break
-        case .refused(let line): refuseGoogle(line)
-        case .signedIn(let name): if let stuck = await then(name) { refuseGoogle(stuck) }
+        case .refused(let line): refuse(way, line)
+        case .signedIn(var name):
+            if way == .apple { appleName = name ?? appleName; name = appleName }
+            if let stuck = await then(name) { refuse(way, stuck) }
         }
     }
 
     /// Off the screen it was said on.
-    func forgetGoogleLine() { googleLine = nil }
+    func forgetSignInLine() { signInLine = nil }
 
-    private func refuseGoogle(_ line: String) {
-        googleLine = line
-        googleRefusals += 1
+    private func refuse(_ way: SignInWay, _ line: String) {
+        signInLine = line
+        if way == .apple { appleRefusals += 1 } else { googleRefusals += 1 }
         AccessibilityNotification.Announcement(line).post()
     }
 }
 
 /// Log in's spots (onboarding 39, BP app `references/google-sign-in/SPEC.md`): the title where the icon circle was,
-/// 81 pt higher than under it, Google's pill 147 pt down, "or" midway to the boxes, which keep their place.
+/// 81 pt higher than under it, Apple's pill 147 pt down and Google's 56 under it (onboarding 25), "or" midway to the
+/// boxes.
 enum LogInMetric {
     static let titleTop: CGFloat = 99
     static let scrollTop: CGFloat = 82
-    static let pillTop: CGFloat = 19.4
-    static let orGap: CGFloat = 11
+    // 10 and 7, down from 19.4 and 11 when Apple's pill came (onboarding 25): Forgot password? clears the Log in
+    // pill over the keyboard on a 402 pt phone.
+    static let pillTop: CGFloat = 10
+    static let orGap: CGFloat = 7
 }
 
 /// The boxes, Luma's (onboarding 34): each a small grey label over a grey box; the hint on
@@ -208,7 +221,8 @@ struct AccountFields: View {
     @Bindable var form: AccountForm
     let way: OnboardingAccount
     let submit: () -> Void
-    /// Log in's Continue with Google (onboarding 39).
+    /// Log in's Continue with Apple and Continue with Google (onboardings 25, 39).
+    var apple: () -> Void = {}
     var google: () -> Void = {}
     /// Log in's "Forgot password?".
     var forgot: () -> Void = {}
@@ -226,7 +240,7 @@ struct AccountFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if way == .logIn { googleFirst }
+            if way == .logIn { outsideFirst }
             if way == .forgot { OnboardingSubline("We'll email you a code.", color: Hue.hingeSub) }
             if way == .code {
                 Text("We sent it to \(Text(form.mail).fontWeight(.semibold).foregroundStyle(Hue.ink)).")
@@ -273,7 +287,7 @@ struct AccountFields: View {
                     .foregroundStyle(Hue.hingeSub)
                     .padding(.top, 12)
             }
-            if let message = form.message ?? form.googleLine {
+            if let message = form.message ?? form.signInLine {
                 Label { Text(message) } icon: { Image(systemName: "exclamationmark.circle.fill") }
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
@@ -282,7 +296,7 @@ struct AccountFields: View {
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
             if way == .logIn, !phoned {
-                link("Forgot password?", action: forgot).disabled(form.googleBusy).transition(.opacity)
+                link("Forgot password?", action: forgot).disabled(form.signingIn).transition(.opacity)
             }
             if way == .code {
                 link(form.resent ? "Sent" : "Send code again", action: resend)
@@ -291,7 +305,7 @@ struct AccountFields: View {
                     .animation(.easeInOut(duration: 0.2), value: form.resent)
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.googleLine)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.signInLine)
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: phoned)
         .onSubmit { if focus == .email && way != .forgot && !phoned { focus = .password } else { submit() } }
         .onAppear {
@@ -300,12 +314,19 @@ struct AccountFields: View {
         }
     }
 
-    /// ClassPass's order (onboarding 39): Google's pill, "or" on a hairline, then the boxes.
-    private var googleFirst: some View {
+    /// ClassPass's order (onboardings 25, 39): Apple's pill, Google's, "or" on a hairline, then the boxes. A pill puts
+    /// the keyboard away, so a refusal line has room above the Log in pill.
+    private var outsideFirst: some View {
         VStack(spacing: LogInMetric.orGap) {
-            OnboardingWhitePill(title: "Continue with Google", busy: form.googleBusy,
-                                refused: form.googleRefusals, action: google)
-                .disabled(form.busy)
+            VStack(spacing: 8) {
+                OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
+                                    refused: form.appleRefusals) { focus = nil; apple() }
+                    .disabled(form.asking == .google)
+                OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
+                                    refused: form.googleRefusals) { focus = nil; google() }
+                    .disabled(form.asking == .apple)
+            }
+            .disabled(form.busy)
             HStack(spacing: 12) {
                 hairline
                 Text("or").font(.apple(13)).foregroundStyle(Hue.hingeSub)

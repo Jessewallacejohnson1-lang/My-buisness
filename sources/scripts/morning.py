@@ -1502,6 +1502,7 @@ def finish(run, dry_run):
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
                        ("away finals", lambda: away_finals(run, dry_run)),
+                       ("league finals", lambda: league_finals(run, dry_run)),
                        ("live games ahead", lambda: live_ahead(db, today)),
                        ("since the last report", lambda: since_lines(db, today)),
                        ("event photos", lambda: photo_lines(db, today)),
@@ -1585,6 +1586,75 @@ def away_finals(run, dry_run, get=None):
     word = "to save" if dry_run else "saved"
     return [f"- Away finals: {len(saved)} {word}" + (f" ({', '.join(saved)})" if saved else "")
             + (f"; {'; '.join(failed)}" if failed else "")]
+
+
+LATE_FINAL_DAYS = 7
+
+
+def league_finals(run, dry_run, get=None):
+    """High school varsity finals the 15-minute check (private.read_finals) never got, from the league's schedules (BP
+    app data-audit 05, GM-06): a score a school posts after that check's two days (Kimball 69-76 Foley, Dec 1, still
+    blank on Dec 3), and an away game from Bound, which has no league page of its own (Anoka 3, St. Cloud 2, Nov 21).
+    Each varsity game of the last week with no final is found on its school's league schedule by its day and its two
+    teams, one read per school and sport. The home team's score first. No final_checked_at: a days-old final drops no
+    hello pill."""
+    from read_events import league_fetch, league_sports, short_team
+    get = get or league_fetch
+    since = run.today - timedelta(LATE_FINAL_DAYS)
+    rows = [r for r in run.db.rest("GET", "club_events?select=id,title,event_date,sport,team_ids,source_uid,source_url,"
+                                   f"source_name&final_score=is.null&team_ids=not.is.null&cancelled_at=is.null"
+                                   f"&status=eq.approved&event_date=gte.{since}&event_date=lt.{run.today}") or []
+            if (r.get("source_uid") or "").startswith("mshsl:")
+            or (r.get("source_uid") or "").startswith("bound:") and "·" not in (r.get("sport") or "")]
+    if not rows:
+        return []
+    by_name = {e["_name"]: s for e in town_entries(find_root(SCRIPTS), run.town)
+               for s in e.get("sources") or [] if s.get("reader") == "mshsl"}
+    league = {str(s["league_id"]): s for s in by_name.values()}
+    known = write_judged.known_teams(run.db)
+    team = lambda name: known.get(write_judged.team_key(short_team(name)), write_judged.team_key(short_team(name)))
+    sports, schedules, saved, failed = {}, {}, [], set()
+    for r in rows:
+        group = re.search(r"/group/(\d+)/", r["source_url"] or "")
+        src = league.get(group[1]) if r["source_uid"].startswith("mshsl:") and group else by_name.get(r["source_name"])
+        if not src:
+            continue  # a Bound school with no league page
+        try:
+            if r["source_uid"].startswith("mshsl:"):
+                act = int(r["source_uid"].split(":")[1])
+            else:
+                if src["url"] not in sports:
+                    sports[src["url"]] = league_sports(get(src["url"]), run.today)
+                act = next((a for a, (_, words, *_) in sports[src["url"]].items() if words == r["sport"]), None)
+            if act is None:
+                continue
+            k = (src["league_id"], act)
+            if k not in schedules:
+                schedules[k] = json.loads(get(f"https://www.mshsl.org/api/team-data/schedule/{src['league_id']}/varsity/"
+                                              f"{act}?start_date={since}&end_date={run.today}"))
+        except Exception as e:  # the league down or refusing: a line, the other schools' finals still go in
+            failed.add(f"league {src['league_id']} not read ({' '.join(str(e).split())[:80]})")
+            continue
+        day = date.fromisoformat(r["event_date"])
+        found = [x for x in schedules[k] if datetime.strptime(x["event_date"], "%m/%d/%Y").date() == day
+                 and {team((x.get("school_name") or "").strip() or src["team"]), team(x.get("opponent") or "")}
+                 == set(r["team_ids"])]
+        s = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", found[0].get("scores") or "") if len(found) == 1 else None
+        if not s:
+            continue  # not posted yet, or two games of the pair that day
+        us, them, wl = int(s[1]), int(s[2]), (found[0].get("w_l") or "").strip().upper()
+        if wl != ("W" if us > them else "L" if us < them else "T"):
+            continue
+        mine = team((found[0].get("school_name") or "").strip() or src["team"])
+        final = [us, them] if r["team_ids"][0] == mine else [them, us]
+        if not dry_run:
+            run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
+                        prefer="return=minimal")
+        saved.append(f"{r['title']} {final[0]}-{final[1]}")
+    if not saved and not failed:
+        return []
+    return [f"- League finals: {len(saved)} {'to save' if dry_run else 'saved'}"
+            + (f" ({', '.join(saved)})" if saved else "") + (f"; {'; '.join(sorted(failed))}" if failed else "")]
 
 def map_spots(run, dry_run):
     """Each upcoming Event's spot from the registry, the hand files and addresses (spots.fill; BP app inside-cards 20).
@@ -1891,6 +1961,41 @@ def selftest():
     patched.clear()
     checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 2 to save") and not patched,
                    "a dry run saves nothing"))
+    # League finals (data-audit 05, GM-06): a score Kimball posted late, and Bound's away game found on Apollo's league
+    # schedule by its day and two teams; a JV game, a blank score and a game that day's schedule lacks are left alone.
+    games = [{"id": "k", "title": "Kimball Girls Basketball vs Foley", "event_date": "2026-12-01", "sport": "Girls Basketball",
+              "team_ids": ["kimball", "foley"], "source_uid": "mshsl:121:foley|kimball area:1",
+              "source_url": "https://www.mshsl.org/group/284/full-schedule", "source_name": "Kimball Area High School"},
+             {"id": "a", "title": "Anoka Girls Hockey vs St. Cloud", "event_date": "2026-11-28", "sport": "Girls Hockey",
+              "team_ids": ["anoka", "st-cloud"], "source_uid": "bound:h1", "source_url": "https://gobound.com/x",
+              "source_name": "Apollo High School"},
+             {"id": "w", "title": "Willmar Girls Hockey vs St. Cloud", "event_date": "2026-11-29", "sport": "Girls Hockey",
+              "team_ids": ["willmar", "st-cloud"], "source_uid": "bound:h2", "source_url": "https://gobound.com/y",
+              "source_name": "Apollo High School"},
+             {"id": "j", "title": "Anoka Girls Hockey vs St. Cloud · JV", "event_date": "2026-11-28",
+              "sport": "Girls Hockey · JV", "team_ids": ["anoka", "st-cloud"], "source_uid": "bound:h3",
+              "source_url": "https://gobound.com/z", "source_name": "Apollo High School"}]
+    patched.clear()
+    league_rest = lambda method, path, body=None, prefer=None: (
+        patched.append((path, body)) if method == "PATCH" else games if path.startswith("club_events") else [])
+    page = ('<script data-drupal-selector="drupal-settings-json">{"activitiesList": [{"id": 133, "name": "Hockey, Girls"}],'
+            ' "activityDates": {"133": {"start": "2026-11-01", "end": "2027-03-01"}}}</script>')
+    schedule = {"284/varsity/121": [{"event_date": "12/1/2026", "school_name": "Kimball Area", "opponent": "Foley",
+                                     "scores": "69-76", "w_l": "L"}],
+                "635/varsity/133": [{"event_date": "11/28/2026", "school_name": "St. Cloud", "opponent": "Anoka",
+                                     "scores": "2-3", "w_l": "L"},
+                                    {"event_date": "11/29/2026", "school_name": "St. Cloud", "opponent": "Willmar",
+                                     "scores": "", "w_l": ""}]}
+    league_get = lambda url: page if url.endswith("full-schedule") else json.dumps(
+        next(v for k, v in schedule.items() if f"/{k}?" in url))
+    league_run = type("Run", (), {"db": type("Db", (), {"rest": staticmethod(league_rest)}), "today": date(2026, 12, 4),
+                                  "town": DEFAULT})
+    lines = league_finals(league_run, False, league_get)
+    checks.append((sorted(patched) == [("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
+                                       ("club_events?id=eq.k&final_score=is.null", {"final_score": [69, 76]})]
+                   and lines == ["- League finals: 2 saved (Kimball Girls Basketball vs Foley 69-76, "
+                                 "Anoka Girls Hockey vs St. Cloud 3-2)"],
+                   f"league finals: a late score and Bound's away game, the home team's score first ({lines}, {patched})"))
     tmp = Path(__file__).resolve().parents[2] / ".runs" / "morning-selftest.md"
     tmp.parent.mkdir(exist_ok=True)
     tmp.write_text("---\nentry_id: milk\nurl: https://m\n---\n\nPlant Bingo Oct 24\n")

@@ -207,11 +207,15 @@ def game_title(teams, sport, ours=None, level=""):
     if len(title()) > TITLE_MAX:
         names = [SCHOOL_KIND.sub("", n) for n in names]
     if len(title()) > TITLE_MAX and ours is not None:
-        names[ours] = ""
+        whole, names[ours] = list(names), ""
+        if len(title()) > TITLE_MAX:  # not enough alone: the co-ops' first towns, keeping our team if that fits
+            names = [n.split("-")[0] for n in whole]  # "River Lakes Girls Hockey vs Buffalo" (data-audit 05, GM-07)
+            if len(title()) > TITLE_MAX:
+                names[ours] = ""
     if len(title()) > TITLE_MAX:
         names = [n.split("-")[0] for n in names]
     if len(title()) > TITLE_MAX:
-        lv = LEVEL_SHORT.get(lv) or re.sub(r"^(\d+th) grade$", r"\1", lv, flags=re.I)
+        lv = LEVEL_SHORT.get(lv) or re.sub(r"^(\d+th) grade\b", r"\1", lv, flags=re.I)
     if len(title()) > TITLE_MAX:
         # ponytail: the boys or girls go only when nothing else fits (48 of Bound's 791 games on
         # 2026-10-29, a C-squad or JV with a long opponent); two names longer still stay long.
@@ -964,6 +968,15 @@ LEAGUE = "https://www.mshsl.org"
 # add it here. Left out on purpose: Eden Valley-Watkins Football Field (20.3 mi), Stone
 # Creek Golf Course (Foley, 21.5), Upsala High School (20.5).
 NEARBY = {
+    # Added 2026-12-05 (BP app data-audit 05, GM-01): St. John's Prep's gym, ROCORI's middle school gym, SJU's two arenas
+    # (the holiday tournament) and Albany's gymnastics gym, all under 20 miles; their varsity games fell between the
+    # league reader and Bound, which leaves a nearby varsity game to the league.
+    "Albany Area Gymnastics Association": ("Albany", "Albany High School"),
+    "Guild Hall": ("Collegeville", "St. John's Prep"),
+    "ROCORI Middle School": ("Cold Spring", "ROCORI High School"),
+    "ROCORI High School, ROCORI Middle School": ("Cold Spring", "ROCORI High School"),
+    "St. John's University, Sexton Arena": ("Collegeville", None),
+    "St. John's University Donald McNeely Spectrum": ("Collegeville", None),
     "Albany High School": ("Albany", "Albany High School"),
     "College of Saint Benedict": ("St. Joseph", None),
     "College of St. Benedict": ("St. Joseph", None),
@@ -1389,6 +1402,14 @@ def bound_items(text, entry, src, today):
         if g in varsity and g["start"] < last[pair_day(g)]:
             g["blurb"] = "JV" + g["blurb"].removeprefix("Varsity")
             games[n] = (g, "JV")
+    # Two games at one level between the same two schools on one day are two teams of that level, back to back: the
+    # later says so, "7th Grade, Game 2" (BP app data-audit 05, GM-09: Sartell's 7th grade girls and Willmar, Dec 8).
+    count = Counter()
+    for n, (g, words) in sorted(enumerate(games), key=lambda x: x[1][0]["start"]):
+        if words:
+            count[(*pair_day(g), words)] += 1
+            if count[(*pair_day(g), words)] > 1:
+                games[n] = (g, f"{words}, Game {count[(*pair_day(g), words)]}")
     # The school's own team, which a title too long for both leaves out: its own name, or a co-op's
     # ("St. Cloud", "River Lakes") as the one team in more than half that activity's games here.
     played = Counter(g["activity_name"] for g, _ in games)
@@ -2666,6 +2687,53 @@ def t_bound_two_varsity_games_one_day():
         ("Roseau Boys Hockey vs St. Cloud", "Boys Hockey", "Varsity boys hockey: Roseau hosts St. Cloud.")], got
 
 
+def t_league_collegeville_and_rocori_gyms():
+    """St. John's Prep plays at home in Guild Hall, ROCORI in its middle school gym, the holiday tournament at SJU's
+    Sexton Arena: none was on the list, and Bound leaves a nearby varsity game to the league, so none came in (BP app
+    data-audit 05, GM-01: St. John's Prep vs Kimball, Dec 8)."""
+    row = lambda lister, team, them, venue: {
+        "lister": lister, "page": f"{LEAGUE}/group/542/full-schedule", "activity": 120, "family": "Basketball",
+        "sport": "Boys Basketball", "day": LEAGUE_DAY + timedelta(3), "time": "7:15 PM", "team": team, "opponent": them,
+        "named": False, "venue": venue, "n": 1}
+    got, left = games([row("St. John's Prep", "St. John's Prep", "Kimball Area", "Guild Hall"),
+                       row("ROCORI High School", "ROCORI", "Big Lake", "ROCORI Middle School"),
+                       row("ROCORI High School", "ROCORI", "Delano", "ROCORI High School, ROCORI Middle School"),
+                       row("Sartell High School", "Sartell", "Albany", "St. John's University, Sexton Arena"),
+                       row("ROCORI High School", "ROCORI", "Cathedral", "St. John's University Donald McNeely Spectrum"),
+                       dict(row("Albany High School", "Albany", "Foley", "Albany Area Gymnastics Association"),
+                            family="Gymnastics", sport="Gymnastics", activity=124)], LEAGUE_DAY)
+    assert not left["unplaced"], left["unplaced"]
+    assert [(i["title"], i["town"]) for i in got] == [
+        ("Albany Gymnastics vs Foley", "Albany"), ("Boys Basketball vs Kimball", "Collegeville"),
+        ("ROCORI Boys Basketball vs Big Lake", "Cold Spring"),
+        ("ROCORI Boys Basketball vs Cathedral", "Collegeville"), ("ROCORI Boys Basketball vs Delano", "Cold Spring"),
+        ("Sartell Boys Basketball vs Albany", "Collegeville")], got
+    assert got[1]["source_name"] == "St. John's Prep" and got[1]["blurb"] == "Varsity boys basketball: St. John's Prep hosts Kimball."
+
+
+def t_title_keeps_the_host_when_the_co_op_shortens():
+    """River Lakes hosts Buffalo-Annandale-Maple Lake (Dec 22): leaving River Lakes out still didn't fit, and the co-op's
+    first town then did, so the host was left out for nothing: "Girls Hockey vs Buffalo" (BP app data-audit 05, GM-07).
+    The host goes only when that alone makes it fit."""
+    assert game_title(["River Lakes", "Buffalo-Annandale-Maple Lake"], "Girls Hockey", 0) == "River Lakes Girls Hockey vs Buffalo"
+    assert game_title(["River Lakes", "Cloquet-Esko-Carlton"], "Girls Hockey", 0) == "Girls Hockey vs Cloquet-Esko-Carlton"
+
+
+def t_bound_second_game_same_level_same_day():
+    """Sartell's two 7th grade teams play Willmar back to back, 4:15 and 5:15 PM: two real games under one title (BP
+    app data-audit 05, GM-09). The later one says so."""
+    def ev(uid, start):
+        return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:{start}\r\nGEO:45.6;-94.2\r\n"
+                f"LOCATION:Sartell Middle School Gym\r\nSTATUS:CONFIRMED\r\nSUMMARY:Basketball\\, Girls: Willmar vs Sartell (7th Grade)\r\n"
+                f"UID:{uid}\r\nX-BND-ACTIVITYKEY:basketball\r\nX-BND-ACTIVITYLEVEL:7th Grade\r\n"
+                f"X-BND-ACTIVITYNAME:Basketball\\, Girls\r\nEND:VEVENT\r\n")
+    got = bound_items(ev("m2", "20261208T171500") + ev("m1", "20261208T161500"), {"_name": "Sartell High School"},
+                      {"url": "u"}, date(2026, 12, 1))
+    assert sorted((i["start"][11:16], i["title"], i["game"]["sport"]) for i in got if "game" in i) == [
+        ("16:15", "Girls Basketball vs Willmar · 7th Grade", "Girls Basketball · 7th Grade"),
+        ("17:15", "Basketball vs Willmar · 7th, Game 2", "Girls Basketball · 7th Grade, Game 2")], got
+
+
 def t_nearby_hosts_are_registry_schools():
     names ={e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
              if s.get("reader") == "mshsl"}
@@ -3311,6 +3379,7 @@ def t_town_teams():
 TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_bound_two_varsity_games_one_day,
+         t_league_collegeville_and_rocori_gyms, t_title_keeps_the_host_when_the_co_op_shortens, t_bound_second_game_same_level_same_day,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 
