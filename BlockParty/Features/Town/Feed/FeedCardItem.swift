@@ -55,6 +55,8 @@ struct FeedCardItem: Identifiable, Hashable {
     var price: String? = nil
     /// Who it's for by age (`UpcomingEvent.ages`): leads the Event page's price line, ends the card's time line.
     var ages: String? = nil
+    /// The last day to sign up (`UpcomingEvent.signupBy`): the Event page's line under the price.
+    var signupBy: String? = nil
     /// Where it is (`UpcomingEvent.spot`): what its page's Map and a held card's View on Map do (`EventMapRoute`).
     var spot: EventSpot? = nil
     var category: EventCategory? = nil
