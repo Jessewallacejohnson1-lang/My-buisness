@@ -4,6 +4,7 @@
 //
 
 #if DEBUG
+import CoreLocation
 import Foundation
 
 /// Each read the client answers on the phone while not live, as the server would answer it, in the server's own
