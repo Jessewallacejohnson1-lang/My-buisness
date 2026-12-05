@@ -1915,7 +1915,8 @@ def read_all(entries, today, readers=READERS, saved=None, stop=None):
             # A reader's own trouble with one listing is a line in the report; the rest of what it read stands.
             error = error or "; ".join(g["problem"] for g in got if "problem" in g) or None
             got = [g for g in got if "problem" not in g]
-            row = {"source": e["_name"], "reader": name, "url": s["url"], "items": len(got), "error": error}
+            row = {"source": e["_name"], "entry_id": e.get("id"), "reader": name, "url": s["url"], "items": len(got),
+                   "error": error}
             # A listing's day comes back from a part's file as text.
             listings += [{**g["listing"], "day": date.fromisoformat(str(g["listing"]["day"]))} for g in got if "listing" in g]
             items += [dict(g) for g in got if "listing" not in g]  # one_each changes them; the part's file keeps them whole
@@ -3373,6 +3374,8 @@ def main():
         print("[read] proposed entries included: a dry run to look at, not for a live write (ADR-008)")
     if args.items:
         Path(args.items).write_text("".join(json.dumps(i, ensure_ascii=False) + "\n" for i in items))
+        # Each reader's row, for the morning's memory of a failing reader (morning.failing_readers).
+        Path(args.items).with_suffix(".readers.json").write_text(json.dumps(summary, default=str))
         print(f"[read] judged items written to {args.items}; next: write_judged.py {args.items} --existing ...")
 
 
