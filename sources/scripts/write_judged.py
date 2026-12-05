@@ -912,7 +912,19 @@ def skip_reason(it, town):
     if it["area"] == "town" and (it.get("town") and town_key(it["town"]) != town_key(town["label"])
                                  or zips and not zips & set(town["zips"])):
         return f"outside the area (marked town, but in {it.get('town')} {' '.join(sorted(zips))})".replace(" )", ")")
+    # A place from another town kept only for what it holds at this town's places (`home_only`, sources/README.md): the
+    # rest it posts is outside, its own building included (the Stearns History Museum's St. Cloud escape room and its
+    # Gingerbread day at a St. Cloud museum; BP app data-audit 04, Jesse 2026-12-05). The venue alone is looked up: the
+    # judge gave Bad Habit Brewing the museum's town (Hops and History, Nov 19).
+    poster = (names().get(place_key(it["source_name"])) or [None])[0]
+    if it["area"] == "announced" and poster in home_only() \
+            and place_of((it.get("place") or "").split(",")[0], it["source_name"], None, town["label"])[0] == poster:
+        return f"outside the area ({it['source_name']} counts only at its town's places)"
     return None
+
+
+def home_only():
+    return {e["id"] for e in entries() if e.get("home_only") is True}
 
 
 def when(start, all_day=False):
@@ -2976,6 +2988,17 @@ def t_area():
     assert [o[0] for o in r["outcomes"]] == ["skipped", "skipped"], r["outcomes"]
     bare = run([item(place="St. Joseph, MN 56374")])
     assert bare["events"][0]["row"]["location"] is None, "a place naming only the town is no place"
+    # The Stearns History Museum (St. Cloud, `home_only`) counts only at St. Joseph's places (data-audit 04).
+    museum = dict(source_name="Stearns History Museum", town="St. Cloud", area="announced")
+    r = run([item(title="History Heist Escape Room", place="Stearns History Museum", **museum),
+             item(title="Gingerbread Architecture", place="Great River Children's Museum", **museum),
+             item(title="Hops and History", place="Bad Habit Brewing", **museum),
+             item(title="Gingerbread Architecture", place="Church of Saint Joseph", **dict(museum, town="St. Joseph", area="town")),
+             item(title="Family Zoo Day", place="Hemker Park & Zoo", town="Freeport", area="announced",
+                  source_name="Holistic Flower Farm")])
+    assert [o[0] for o in r["outcomes"]][:2] == ["skipped", "skipped"] and "counts only" in r["outcomes"][0][1], r["outcomes"]
+    assert [g["row"]["title"] for g in r["events"]] == ["Hops and History", "Gingerbread Architecture", "Family Zoo Day"], \
+        [g["row"]["title"] for g in r["events"]]
 
 
 def t_past_and_invalid_skipped():

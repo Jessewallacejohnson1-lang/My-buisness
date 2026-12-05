@@ -2536,6 +2536,7 @@ id: history-museum-stearns
 status: active
 tier: watched
 category: nonprofits-charities
+home_only: true  # in St. Cloud: only what it holds at St. Joseph's places counts (data-audit 04)
 added_by: agent:discover
 sources:
   - url: https://stearnshistorymuseum.wildapricot.org/events
@@ -2543,7 +2544,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. The museum is in St. Cloud (235 33rd Ave S) but holds events in St. Joseph: Gingerbread Architecture at the Church of Saint Joseph, Hops and History at Bad Habit Brewing. Its event list (Wild Apricot) is plain text. Found through a JoeTown Instagram story; watched since 2026-11-14 (Jesse: "yes").
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. The museum is in St. Cloud (235 33rd Ave S) but holds events in St. Joseph: Gingerbread Architecture at the Church of Saint Joseph, Hops and History at Bad Habit Brewing (both in St. Joseph). `home_only`: what it holds in St. Cloud, at its own building (History Heist) or another (Gingerbread at Great River Children's Museum), is outside (Jesse, 2026-12-05). Its event list (Wild Apricot) is plain text. Found through a JoeTown Instagram story; watched since 2026-11-14 (Jesse: "yes").
 
 ## Subway
 ```yaml
