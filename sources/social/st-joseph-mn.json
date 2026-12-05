@@ -341,8 +341,8 @@
   "day": "sat"
  },
  {
-  "entry_id": "amcon-block-precast",
-  "name": "Amcon Block & Precast",
+  "entry_id": "tcc-materials",
+  "name": "TCC Materials",
   "kind": "facebook",
   "url": "https://www.facebook.com/TCCMaterialsMasonry",
   "busy": false,
@@ -350,8 +350,8 @@
   "mirror": true
  },
  {
-  "entry_id": "amcon-block-precast",
-  "name": "Amcon Block & Precast",
+  "entry_id": "tcc-materials",
+  "name": "TCC Materials",
   "kind": "instagram",
   "url": "https://www.instagram.com/tcc_materials_masonry",
   "busy": false,
@@ -948,15 +948,6 @@
   "url": "https://www.facebook.com/fabral",
   "busy": false,
   "day": "thu"
- },
- {
-  "entry_id": "fine-line-entertainment",
-  "name": "Fine Line Entertainment",
-  "kind": "facebook",
-  "url": "https://www.facebook.com/Fine-Line-Entertainment-173780779087",
-  "busy": false,
-  "day": "fri",
-  "skip": "Uncaptioned photos and a Halloween greeting"
  },
  {
   "entry_id": "finken-companies",
