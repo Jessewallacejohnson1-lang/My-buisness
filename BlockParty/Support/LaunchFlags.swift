@@ -251,10 +251,10 @@ nonisolated enum LaunchFlags {
         case onboardingNoIsland = "-onboarding-no-island"
         /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"
-        /// `-google-refused taken|offline` answers Continue with Google (on the Welcome and on Log in) with that no a
-        /// second after the tap, with its shake and line, no page and nothing sent (onboarding 39): `offline` gives the
-        /// offline line, any other word the taken line.
-        case googleRefused = "-google-refused"
+        /// `-sign-in-refused taken|offline` answers Continue with Apple or Google (on the Welcome and on Log in) with
+        /// that no a second after the tap, with its shake and line, no sheet and nothing sent (onboardings 25, 39):
+        /// `offline` gives the offline line, any other word the taken line.
+        case signInRefused = "-sign-in-refused"
         /// `-open-business <place id>` (with `-open-tab search`) opens that business's page once Search has read it,
         /// out of a small tile mid-screen as from a photo card, so a place-photos check needs no scrolling; the id may
         /// come with or without its `p:`, and a place with no page of its own opens nothing. Its logo, read from the
