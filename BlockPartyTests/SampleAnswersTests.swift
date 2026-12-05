@@ -35,6 +35,13 @@ final class SampleAnswersTests: XCTestCase {
         XCTAssertEqual(cards["e4"]?.price, "Free, donations welcome")
     }
 
+    /// A sample keeps its clock time and is never over: late in the evening, tonight's 7 PM concert is tomorrow's.
+    func testASampleIsNeverOverByEvening() {
+        let evening = Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 21))!
+        let card = TownFixtures.entries(TownFixtures.eventRows(now: evening)).compactMap(\.card).first { $0.id == "e1" }
+        XCTAssertEqual(card?.eventDate, "2026-12-06")
+    }
+
     /// You's Going and Liked samples are rows their reads' decoders keep, Liked's hearted.
     func testYouSamplesDecode() throws {
         let going = YouCalendar.goingRows(now: now)
