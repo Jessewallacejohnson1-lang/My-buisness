@@ -197,6 +197,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// Who it's for by age as a source said it, "21+" or "Ages 6–14" (`club_events.ages`, BP app inside-cards 30): it
     /// leads the Event page's price line and ends the Town card's time line, like a LEGO box's "18+". nil shows nothing.
     var ages: String? = nil
+    /// The last day to sign up, "2026-12-03" (`club_events.signup_by`, BP app watch-every-place 51): the Event page's line
+    /// under the price. nil when no source says, and the page shows nothing then.
+    var signupBy: String? = nil
     /// Where it is (the card's `lat`, `lng` and `no_place`, BP app inside-cards 19): its spot, at no one place, or nil
     /// when not known, on a row with no card or one read before the card said so. What its page's Map does.
     var spot: EventSpot? = nil

@@ -218,6 +218,9 @@ enum TownFixtures {
             let hoursUntil: Double
             let went: Int
             let game: Game
+            // A ticket price and the game's own ticket page, so the game page's Tickets row shows on fixed data (watch-every-place 51).
+            let price: String?
+            let url: String?
         }
         guard let url = Bundle.main.url(forResource: "town-games", withExtension: "json"),
               let data = try? Data(contentsOf: url),
@@ -238,6 +241,8 @@ enum TownFixtures {
             card.eventDate = started ? today : g.day
             card.startTime = started ? Self.townClock("h:mm a", startedAnHourAgo(now: now)) : g.time
             card.location = g.place
+            card.price = g.price
+            card.sourceURL = g.url.flatMap(URL.init(string:))
             // A game replaying starts with no score: `-town-shootout`'s sample is its final.
             card.game = started ? g.game.with(final: nil, live: nil, plays: []) : g.game
             if let photo = LaunchFlags.value(.townGamePhoto).flatMap(URL.init(string:)) {
@@ -312,6 +317,8 @@ enum TownFixtures {
                 description: "Meet at the trailhead. We'll have gloves, bags, grabbers and coffee. Wear shoes you don't mind getting muddy.",
                 // The longest age, so the white card's time line shows it whole on fixed data (inside-cards 30).
                 ages: "Ages 12 and under",
+                // Its sign-up closed yesterday: the no-picture page's "Sign-up closed" (watch-every-place 51).
+                signupBy: townClock("yyyy-MM-dd", now.addingTimeInterval(-86400)),
                 now: now
             ),
             event(
@@ -323,6 +330,8 @@ enum TownFixtures {
                 description: "An hour of Bach and a few newer pieces on the Abbey church organ. Open to everyone.",
                 // A price, so the Event page's price line shows on fixed data (inside-cards 14).
                 price: "Free, donations welcome",
+                // A sign-up day, so the Event page's sign-up line shows on fixed data (watch-every-place 51).
+                signupBy: townClock("yyyy-MM-dd", now.addingTimeInterval(20 * 86400)),
                 // Lifted by what your taps taught (feed-learns 06): its hold menu's grey line.
                 reason: "learned", reasonName: "organ music",
                 now: now
@@ -405,7 +414,7 @@ enum TownFixtures {
         chip: String, meta: String, photo: Bool,
         hoursUntil: Double, going: Int,
         category: EventCategory? = nil, description: String? = nil, price: String? = nil, ages: String? = nil,
-        reason: String? = nil, reasonName: String? = nil,
+        signupBy: String? = nil, reason: String? = nil, reasonName: String? = nil,
         friends: [(name: String, photo: String?)] = [], credit: String? = nil,
         logo: String? = nil,
         now: Date
@@ -434,6 +443,7 @@ enum TownFixtures {
             ages: ages,
             category: category
         )
+        item.signupBy = signupBy
         // Why each is in the feed, as `get_town_feed` would say it by default: the day.
         let day = reason ?? (hoursUntil < 18 ? "today" : hoursUntil < 42 ? "tomorrow" : "soon")
         item.why = FeedCardMenu.line(reason: day, name: reasonName)

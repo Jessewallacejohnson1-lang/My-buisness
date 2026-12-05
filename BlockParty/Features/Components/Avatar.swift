@@ -119,8 +119,8 @@ struct Avatar: View {
 
 /// Instagram's blank figure, measured as fractions of the side: a head 0.284 wide whose top
 /// sits 0.268 down, and shoulders, an ellipse 0.72 wide and 0.86 tall centred on the bottom
-/// edge, which the picture's edge cuts off.
-private struct BlankFigure: Shape {
+/// edge, which the picture's edge cuts off. Onboarding's Photo step draws it in blue (onboarding 57).
+struct BlankFigure: Shape {
     func path(in rect: CGRect) -> Path {
         let d = min(rect.width, rect.height)
         let x = rect.midX

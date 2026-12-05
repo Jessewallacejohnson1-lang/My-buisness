@@ -583,9 +583,52 @@ SIDEARM_WAITS = re.compile(r"^(tbd|tba|high seed host)$", re.I)  # a place still
 # opponent is its meet ("MIAC Championship") and stays.
 SIDEARM_NO_TEAM = re.compile(r"^$|^(tbd|tba)$|\bncaa\b|\bmiac\b|\btrip\b", re.I)
 SIDEARM_TICKETS = re.compile(r"Tickets:\s*(\S+)")
+# The colleges' own ticket portal (vivenu) lists each home game with its lowest price, "$7.00" in its "from" box; a
+# game sold elsewhere or free has none. A game's ticket price is that (BP app watch-every-place 51); robots.txt allows
+# the section pages (it bars /api/, /ticket/ and checkout).
+PORTAL = "tickets.csbsju.edu"
+PORTAL_SECTION = re.compile(r"https://tickets\.csbsju\.edu/section/[\w-]+")
+PORTAL_LISTING = re.compile(r'<a title="([^"]+)" class="other-event-box-link" href="(/event/[^"]+)">.*?<div class="from">(.*?)</div>'
+                            r'.*?<span class="month[^"]*">(\w{3})</span><span class="date">(\d{1,2})</span>', re.S)
 
 
-def sidearm_items(text, entry, src, today):
+def money(x):
+    """A price as a ticket site gives it, as people say it: 7.0 -> "$7", 11.5 -> "$11.50"."""
+    return f"${x:,.2f}".removesuffix(".00")
+
+
+def match_words(s):
+    """A title's words for matching one site's game to another's: "SJU Basketball vs. Saint Mary&#x27;s" -> "sju basketball saint marys"."""
+    return " ".join(w for w in re.sub(r"[^a-z0-9 ]", "", html.unescape(s).lower().replace("-", " ")).split() if w != "vs")
+
+
+def portal_listings(page, today):
+    """The portal section's games: {day, words, url, price}, price "From $7" when the listing gives one, else None."""
+    out = []
+    for chunk in page.split('<a title="')[1:]:
+        m = PORTAL_LISTING.match('<a title="' + chunk)
+        if not m:
+            continue
+        day = season_day(datetime.strptime(m[4], "%b").month, int(m[5]), today)
+        cost = re.search(r"\$(\d[\d,]*(?:\.\d\d)?)", m[3])
+        out.append({"day": day, "words": match_words(m[1]), "url": f"https://{PORTAL}{m[2]}",
+                    "price": cost and "From " + money(float(cost[1].replace(",", "")))})
+    return out
+
+
+def portal_game(listings, url, day, sport, them):
+    """The portal's listing for a game: its own page when SIDEARM links to it, else the one listing that day whose
+    title names the sport and the other team; None when none or several do."""
+    if not listings:
+        return None
+    own = [l for l in listings if l["url"] == url]
+    if own:
+        return own[0]
+    found = [l for l in listings if l["day"] == day and match_words(sport) in l["words"] and match_words(them) in l["words"]]
+    return found[0] if len(found) == 1 else None
+
+
+def sidearm_items(text, entry, src, today, portal=None):
     from write_judged import COLLEGES, NOT_A_TEAM, tidy_title
     host = SIDEARM_HOSTS[urlparse(src["url"]).netloc.removeprefix("www.")]
     team, ours, short = SIDEARM_TEAMS[host]
@@ -600,6 +643,7 @@ def sidearm_items(text, entry, src, today):
         title, place = re.sub(r"^\[[WLTN]\]\s*", "", get("SUMMARY")), get("LOCATION").strip(" ,")
         for college, name in COLLEGES:
             title = college.sub(name, title)
+        title = re.sub(r"^(CSB|SJU) #\d+\s+", r"\1 ", title)  # "CSB #15 Hockey": the poll's ranking, not the sport
         g = SIDEARM_GAME.match(title)
         if not g or g["sport"].startswith("Dance") or SIDEARM_WAITS.match(place):
             continue
@@ -623,6 +667,13 @@ def sidearm_items(text, entry, src, today):
             about = game_about("", g["sport"], teams[0], teams[1], hosted=g["how"] == "at", occasion=night)
             kw["game"] = {"sport": g["sport"], "teams": teams, "occasion": night}
         url = (SIDEARM_TICKETS.search(get("DESCRIPTION")) or [None, None])[1] or get("URL").replace("&amp;", "&")
+        # A home game the portal sells: its lowest price, and its own ticket page in place of the section's list.
+        listing = home and urlparse(url).netloc == PORTAL and \
+            portal_game(portal, url, start if all_day else start.date(), g["sport"], them)
+        if listing:
+            url = listing["url"]
+            if listing["price"]:
+                kw["price"] = listing["price"]
         end = when(ev["DTEND"])[0] if "DTEND" in ev and not all_day else None
         out.append(judged(entry, src, title=tidy_title(title, host), start=start.isoformat(),
                           end=end and end.isoformat(), all_day=all_day, place=place, town=campus_town(place) if near else None,
@@ -655,7 +706,14 @@ def sidearm_results(text, today, days=3):
     return out
 
 def read_sidearm(src, entry, today):
-    return sidearm_items(fetch(src["url"])[1], entry, src, today)
+    text = fetch(src["url"])[1]
+    portal = []
+    for section in sorted(set(PORTAL_SECTION.findall(text))):
+        try:
+            portal += portal_listings(fetch(section, headers={"Accept": "text/html"})[1], today)
+        except Exception:  # no prices this morning; the games come in as before
+            pass
+    return sidearm_items(text, entry, src, today, portal)
 
 # Minnesota 511 ---------------------------------------------------------------------------
 
@@ -1523,6 +1581,30 @@ def rec1_dates(s):
     return f.get("dates"), f.get("days")
 
 
+# "Registration: Nov 2-Dec 3" (or "Dec 1-3"), the catalog's line for a session's sign-ups (BP app watch-every-place 51).
+REC1_SIGNUP = re.compile(r"Registration:\s*(\w{3}) \d{1,2}\s*-\s*(?:(\w{3}) )?(\d{1,2})\b")
+
+
+def rec1_signup_by(s, day):
+    """The last day to sign up for a session on `day`, as its catalog line says it ("Registration: Nov 2-Dec 3"): the
+    such date nearest `day`, as an ISO date; None when the catalog gives none."""
+    m = next(filter(None, (REC1_SIGNUP.search(i) for i in s.get("basicInfo") or [])), None)
+    if not m:
+        return None
+    try:
+        month = datetime.strptime(m[2] or m[1], "%b").month
+    except ValueError:
+        return None
+    # The year that puts it nearest the session: sign-ups can close after a class starts ("Nov 2-Dec 20" for Dec 8).
+    days = []
+    for year in (day.year - 1, day.year, day.year + 1):
+        try:
+            days.append(date(year, month, int(m[3])))
+        except ValueError:  # Feb 29 outside a leap year
+            continue
+    return min(days, key=lambda d: abs(d - day)).isoformat() if days else None
+
+
 def rec1_opened(s):
     """The day a session's sign-ups opened ("09/22/2025"), or None."""
     m = re.fullmatch(r"(\d\d)/(\d\d)/(\d{4})", s.get("regStart") or "")
@@ -1568,7 +1650,7 @@ def rec1_items(catalog, entry, src, today, infos=None, whole=True):
                           all_day=not start, place="" if place.lower() in REC1_NO_PLACE else place,
                           blurb=" ".join(p for p in (about, cost) if p), price=None if price is None else f"${price:g}" if price else "Free",
                           closed=bool(s.get("sessionFull") or s.get("registrationOver")),
-                          source_url=src["url"], source_uid=f"rec1:{sid}"))
+                          signup_by=rec1_signup_by(s, day), source_url=src["url"], source_uid=f"rec1:{sid}"))
     # A catalog that lists nothing is a bad read, not a City with no programs: it closes nothing.
     here = [f"rec1:{sid}" for sid, (_, s) in seen.items() if not s.get("canceled")]
     return out + ([{"kind": "catalog", "uid_prefix": "rec1:", "source_name": entry["_name"], "uids": here}] if here and whole else [])
@@ -1749,6 +1831,18 @@ def read_igniter(src, entry, today):
     return igniter_items(fetch(src["url"], headers={"Accept": "text/html"})[1], entry, src, today)
 
 
+def tix_price(e):
+    """A Tix.com game's price from its list's lowest and highest: "$10", "From $1", "Free to $10", "Free" (BP app
+    watch-every-place 51), None when the team hides its prices or gives none."""
+    lo, hi = e.get("MinPrice"), e.get("MaxPrice")
+    if e.get("SuppressPrices") or lo is None or hi is None or hi < lo:
+        return None
+    if lo == hi:
+        return money(lo) if lo else "Free"
+    # Jesse's "Tickets from $N" (watch-every-place 51); a free seat at the bottom says so.
+    return f"Free to {money(hi)}" if not lo else f"From {money(lo)}"
+
+
 def tix_items(data, entry, src, today):
     me, items = src.get("team") or entry["_name"], []
     for e in (e for group in data["payload"]["groupedEvents"] for e in group):
@@ -1762,6 +1856,8 @@ def tix_items(data, entry, src, today):
                                other, e.get("VenueName") or src["venue"], src["town"], "Hockey"))
         if src.get("page"):  # the game's own ticket page, not the list's data (watch-every-place 51)
             items[-1]["source_url"] = f"{src['page'].rstrip('/')}/event/{e['EventId']}"
+        if price := tix_price(e):
+            items[-1]["price"] = price
     return items
 
 
@@ -2784,6 +2880,7 @@ def t_sidearm():
     away = sju["St. Scholastica Hockey vs SJU"]
     assert (away["game"]["teams"], away["followers_only"], away["activity_team"], away["town"]) == (
         ["St. Scholastica", "Saint John's"], True, "saint-johns", None), away
+    assert away["game"]["sport"] == "Hockey", "the feed's \"#15 Hockey\" is a ranking: live scores follow \"Hockey\""
     trine = sju["SJU Basketball vs Trine"]
     assert (trine["game"]["teams"], trine["followers_only"], trine["blurb"]) == (
         ["Saint John's", "Trine"], True, "Basketball: Saint John's and Trine play."), "Stevens Point, Wis. is far"
@@ -2798,6 +2895,50 @@ def t_sidearm():
     assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
     meet = csb["CSB Swim and Dive vs Rochester Invite"]
     assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
+
+def t_game_ticket_prices():
+    """A game's ticket price from the site that sells it (BP app watch-every-place 51): the colleges' portal gives each
+    home game's lowest ("From $7") and its own page; Tix.com its list's lowest and highest; nothing when none is given."""
+    day = date(2026, 11, 30)
+    portal = portal_listings(sample("csbsju-tickets.html"), day)
+    # The season pass has no game's day box and is left out.
+    assert [(l["day"], l["price"]) for l in portal] == [(date(2026, 12, 5), "From $7"), (date(2026, 12, 10), None),
+                                                       (date(2026, 12, 2), "From $7")], portal
+    read = {i["title"]: i for i in sidearm_items(sample("sidearm-gojohnnies.ics"), {"_name": "SJU Athletics"},
+                                                  {"url": "https://gojohnnies.com/calendar.ashx/calendar.ics"}, day, portal)
+            if i["kind"] == "event"}
+    home = read["SJU Basketball vs Hamline"]
+    assert (home["price"], home["source_url"]) == ("From $7", "https://tickets.csbsju.edu/event/sju-basketball-vs-hamline-ab12cd"), home
+    assert "price" not in read["St. Scholastica Hockey vs SJU"], "an away game: the portal sells only home games"
+    hockey = next(l for l in portal if "hockey" in l["words"])
+    assert portal_game(portal, "https://tickets.csbsju.edu/section/x", date(2026, 12, 10), "Hockey", "St. Olaf") is hockey
+    assert portal_game(portal, hockey["url"], date(2027, 1, 1), "Football", "x") is hockey, "its own page, whatever the day"
+    assert portal_game(portal, "https://tickets.csbsju.edu/section/x", date(2026, 12, 5), "Hockey", "St. Olaf") is None, \
+        "another day: none"
+    assert portal_game([], "u", day, "Basketball", "Hamline") is None
+    t = lambda lo, hi, hide=False: tix_price({"MinPrice": lo, "MaxPrice": hi, "SuppressPrices": hide})
+    assert (t(10.0, 10.0), t(0.0, 10.0), t(1.0, 11.5), t(0, 0), t(5, 10, True), t(None, 10), t(10, 5)) == \
+        ("$10", "Free to $10", "From $1", "Free", None, None, None)
+    assert (money(7.0), money(1250), money(0.5)) == ("$7", "$1,250", "$0.50")
+
+
+def t_rec1_signup_by():
+    """The last day to sign up, from the catalog's "Registration: Nov 2-Dec 3" line (watch-every-place 51)."""
+    by = lambda line, day: rec1_signup_by({"basicInfo": [line, "Dates: Dec 10"]}, day)
+    assert by("Registration: Nov 2-Dec 3", date(2026, 12, 10)) == "2026-12-03"
+    assert by("Registration: Dec 1-3", date(2026, 12, 10)) == "2026-12-03", "one month named once"
+    assert by("Registration: Dec 1-Jan 5", date(2027, 1, 9)) == "2027-01-05", "over New Year"
+    assert by("Registration: Nov 20-Dec 20", date(2027, 1, 4)) == "2026-12-20", "a January class whose sign-ups end in December"
+    assert by("Registration: Nov 2-Dec 20", date(2026, 12, 8)) == "2026-12-20", "sign-ups still open once the class starts"
+    assert by("Dates: Dec 10", date(2026, 12, 10)) is None and rec1_signup_by({}, date(2026, 12, 10)) is None
+    assert by("Registration: Foo 1-Bar 3", date(2026, 12, 10)) is None, "a month it can't read: none"
+    src = {"url": "https://secure.rec1.com/MN/st-joseph-mn/catalog", "trust": "official"}
+    group = next(g for g in json.loads(sample("rec1-catalog.json")) if g["sessions"][0]["text"] == "Winter Paint and Sip")
+    item = rec1_items([{**group, "sessions": [{**group["sessions"][0], "basicInfo": ["Registration: Nov 2-Dec 3"]}]}],
+                      CITY, src, date(2026, 10, 24))[0]
+    assert item["signup_by"] == "2026-12-03", item
+    assert rec1_items([group], CITY, src, date(2026, 10, 24))[0]["signup_by"] is None, "no line: no date"
+
 
 def t_gobound():
     def ev(uid, summary, key="", level="", name="", geo="45.570271;-94.210471", status="CONFIRMED",
@@ -3166,7 +3307,7 @@ def t_town_teams():
         page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_bound_two_varsity_games_one_day,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]

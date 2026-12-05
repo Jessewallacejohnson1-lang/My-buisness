@@ -35,6 +35,7 @@ TABLE = {
              "describe helper writes one nobody wrote; it and the judge stamp about_written_at.",
     "price": "A source's when it gives one, but a social post never over its own page's (data-audit 01); describe's "
              "over a source's. The judge's fix stands while the source says what it replaced.",
+    "sign-up date": "A source's when it gives one, else the one listed (watch-every-place 51).",
     "who it's for": "Age and gender: a source's when it says one, and describe's age; the audience helper's word only "
                     "where no age is (audience_at). The judge's age fix stands while the source says what it replaced.",
     "status": "write_judged.plan decides: pending -> approved on a found Event the writer left pending; a decline for a "
@@ -172,6 +173,7 @@ def by_source(row, f):
         out["source_url"] = row["source_url"]
     out["price"] = row.get("price") if kept("price") else (row.get("price") if social else None) or f.get("price") or row.get("price")
     out["ages"] = row.get("ages") if kept("ages") else f.get("ages") or row.get("ages")
+    out["signup_by"] = f.get("signup_by") or row.get("signup_by")
     out["for_gender"] = f.get("gender") or row.get("for_gender")
     out["collab_entry_ids"] = f.get("collab_entry_ids") or row.get("collab_entry_ids") or []
     # Once a public page lists it, it stays everyone's.
@@ -353,6 +355,10 @@ def t_rules_moved_from_the_database():
     kept = sent({}, price="$30", ages="21+", for_gender="female")
     assert not {"price", "ages", "for_gender"} & set(kept), kept
     assert sent({"price": "$35"}, price="$30")["price"] == "$35"
+    # The last day to sign up: a source's when it says one, else the listed one (watch-every-place 51).
+    assert sent({"signup_by": "2026-10-20"})["signup_by"] == "2026-10-20"
+    assert "signup_by" not in sent({}, signup_by="2026-10-20"), "a re-read that doesn't say keeps it"
+    assert sent({"signup_by": "2026-10-21"}, signup_by="2026-10-20")["signup_by"] == "2026-10-21"
     # Once public, it stays everyone's; the first category stands; the show-from day stays unless the date moved.
     assert "followers_only" not in sent({"followers_only": True}, followers_only=False)
     assert "category" not in sent({"interest": "live_music"})
@@ -381,8 +387,8 @@ def t_helpers_write_through_the_table():
     assert change(row, "tag", {"interests": ["bars"], "category": "live_music"}) == {"interests": ["bars"]}
     assert change(dict(row, category=None), "tag", {"interests": ["bars"], "category": "bars"}) == \
         {"interests": ["bars"], "category": "bars"}
-    assert set(TABLE) == {"title", "time", "date", "place", "About", "price", "who it's for", "status", "show-from day",
-                          "category"}, "every fact of a listed Event has its row"
+    assert set(TABLE) == {"title", "time", "date", "place", "About", "price", "sign-up date", "who it's for", "status",
+                          "show-from day", "category"}, "every fact of a listed Event has its row"
 
 
 def t_review_fixes():

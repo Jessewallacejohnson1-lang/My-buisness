@@ -64,7 +64,7 @@ extension UpcomingEvent: Decodable {
     private enum CardKeys: String, CodingKey {
         case id, title, eventDate, startTime, location, imageUrl, category, clubName, sourceName, endAt, allDay,
              createdAt, goingCount, going, heartCount, hearted, cancelled, placePicture, hostPicture, host, collabs, description, price, ages,
-             what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part
+             signupBy, what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part
     }
 
     init(from decoder: Decoder) throws {
@@ -90,6 +90,8 @@ extension UpcomingEvent: Decodable {
         // A card kept from before it carried the heart (inside-cards 16) says none.
         heartCount = try c.decodeIfPresent(Int.self, forKey: .heartCount) ?? 0
         hearted = try c.decodeIfPresent(Bool.self, forKey: .hearted) ?? false
+        // The last day to sign up (watch-every-place 51); a card from before it said so has none.
+        signupBy = try text(.signupBy)
         // The businesses it was made with (town-feed 58); a card from before it said so names none.
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
