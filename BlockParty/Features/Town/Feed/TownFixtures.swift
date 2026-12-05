@@ -450,7 +450,12 @@ enum TownFixtures {
         logo: String? = nil,
         now: Date
     ) -> [String: Any] {
-        let starts = now.addingTimeInterval(hoursUntil * 3600)
+        // At `time` on the day `hoursUntil` lands on, or the day after once that time has passed, so a sample's
+        // "7 PM" is never over by evening; a finished one (`hoursUntil` below 0) keeps its day.
+        let hour = Int(time.prefix(while: \.isNumber)).map { $0 % 12 + (time.hasSuffix("PM") ? 12 : 0) } ?? 12
+        var starts = Town.gregorian.date(bySettingHour: hour, minute: 0, second: 0,
+                                         of: now.addingTimeInterval(hoursUntil * 3600)) ?? now
+        if hoursUntil >= 0, starts < now { starts = Town.gregorian.date(byAdding: .day, value: 1, to: starts) ?? starts }
         var card: [String: Any] = [
             "id": id, "title": title, "club_name": host, "event_date": townClock("yyyy-MM-dd", starts),
             "start_time": time, "location": place, "going_count": going, "created_at": "", "live_kind": true,
@@ -504,7 +509,7 @@ enum TownFixtures {
                             "ends_at": stamp(now.addingTimeInterval(3000)), "live": true] as [String: Any]
         }
         var row: [String: Any] = ["id": id, "reason": reason ?? day(hoursUntil), "reason_name": reasonName ?? NSNull(),
-                                  "leaves_at": stamp(now.addingTimeInterval((hoursUntil + 2) * 3600))]
+                                  "leaves_at": stamp(starts.addingTimeInterval(2 * 3600))]
         // `-town-collab`: the first card is The House Food and Tap's, made with Milk & Honey Ciders (town-feed 58), both
         // places' real ids and saved logos, so the card's two marks, its menu and the Event page's two hosts show.
         if id == "e1" && LaunchFlags.has(.townCollab) {
