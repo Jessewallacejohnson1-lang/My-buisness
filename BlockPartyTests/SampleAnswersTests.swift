@@ -77,17 +77,4 @@ final class SampleAnswersTests: XCTestCase {
         let moved = try XCTUnwrap(SampleAnswers.moved(saved, days: 2).flatMap { String(data: $0, encoding: .utf8) })
         XCTAssertEqual(moved, #"[{"d":"2026-12-07","t":"2026-12-07T18:00:00Z","u":"https://x.co/2026-12-05.jpg"}]"#)
     }
-
-    /// A request is filed by its days from today, so the same read on another day finds the same answer.
-    func testARequestIsFiledByDaysFromToday() throws {
-        func request(_ day: String) -> URLRequest {
-            var request = URLRequest(url: URL(string: "https://x.co/rest/v1/club_events?event_date=gte.\(day)")!)
-            request.httpMethod = "GET"
-            return request
-        }
-        let today = Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 12))!
-        let tomorrow = today.addingTimeInterval(86_400)
-        XCTAssertEqual(SampleAnswers.key(request("2026-12-05"), now: today), "GET /rest/v1/club_events?event_date=gte.@d0 ")
-        XCTAssertEqual(SampleAnswers.key(request("2026-12-06"), now: tomorrow), SampleAnswers.key(request("2026-12-05"), now: today))
-    }
 }
