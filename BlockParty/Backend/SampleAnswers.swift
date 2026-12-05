@@ -41,7 +41,12 @@ enum SampleAnswers {
         try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys]).write(to: file)
     }
 
-    private static var newlySaved: [String: String] = [:]
+    /// What earlier launches saved, so each launch adds to the file.
+    private static var newlySaved: [String: String] = {
+        let file = URL.documentsDirectory.appending(path: "sample-answers.json")
+        let all = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return all?["answers"] as? [String: String] ?? [:]
+    }()
 
     /// The bundled answers, read once: each the server's bytes as text, by request.
     private static let saved: (day: Date, answers: [String: String]) = {
