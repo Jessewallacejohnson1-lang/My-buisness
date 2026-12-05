@@ -4,7 +4,7 @@
 //  the Welcome island came up, the gate chose the tabs, and onboarding stayed on screen for good,
 //  on Jesse's iPhone and on every simulator (BP app docs/plans/onboarding/issues/58). The gate's
 //  two screens sat in a `Group`, straight in `LaunchHost`'s `ZStack` beside the launch's
-//  `TimelineView` (docs/rules/swift-traps.md).
+//  `TimelineView`; `LaunchHost` now gives the app a parent of its own (docs/rules/swift-traps.md).
 //
 //  Run on the "BlockParty Tests" simulator, never the screenshot one (`sim-guard.sh`).
 //

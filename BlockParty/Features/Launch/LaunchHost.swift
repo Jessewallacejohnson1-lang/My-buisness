@@ -77,7 +77,10 @@ struct LaunchHost<Content: View>: View {
         // The app stays outside the launch's timeline, and whether the launch shows is decided
         // here, never inside the timeline.
         ZStack {
-            content
+            // A parent of its own: the app's root is a Group, whose screens otherwise sit straight in
+            // this ZStack beside the timeline, and the gate's switch from onboarding to the tabs
+            // then left onboarding on screen (swift-traps; BP app onboarding 58, `OnboardingFinishTests`).
+            ZStack { content }
                 // A scaled view is a wall the app's full-bleed parts can't reach past: scaled as
                 // laid out in the safe area, the whole app stopped at the safe area and its tab bar
                 // sat 34 pt high till the launch ended (measured, 2026-11-01). So while the launch

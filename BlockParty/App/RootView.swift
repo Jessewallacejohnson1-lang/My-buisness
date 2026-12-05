@@ -187,10 +187,7 @@ struct RootView: View {
 
     private var gate: some View {
         // Onboarding (the Welcome, Log in and Create account with no account), then the tabs.
-        // A ZStack, never a Group: a Group's screens sit straight in `LaunchHost`'s ZStack beside the
-        // launch's TimelineView, and onboarding stayed on screen after the gate chose the tabs
-        // (swift-traps; BP app onboarding 58, `OnboardingFinishTests`).
-        ZStack {
+        Group {
             if flowUp {
                 // Finished, the last screen waits under the island for the answers: nothing on it answers.
                 OnboardingFlow(store: onboarding)
