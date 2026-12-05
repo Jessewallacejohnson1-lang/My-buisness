@@ -97,35 +97,52 @@ enum TownFixtures {
         townEntries(now: now).filter { $0.leavesAt > now }.compactMap { $0.card.map(TownFeedItem.event) }
     }
 
-    /// The sample events as the Town feed gets them (`-town-samples`): soonest first,
-    /// as `get_town_feed` sends them, each leaving two hours after it starts, as one
-    /// with no end time does.
-    static func townEntries(now: Date = Date()) -> [TownFeedEntry] {
-        let games = LaunchFlags.has(.townGames) ? gameSamples(now: now) : []
-        var events = followedToday(games + sampleEvents(now: now).sorted { $0.leavesAt < $1.leavesAt }, now: now)
+    /// The sample events as the Town feed gets them (`-town-samples`): `feedRows`, read through `get_town_feed`'s own
+    /// decoder and mapping.
+    static func townEntries(now: Date = Date()) -> [TownFeedEntry] { entries(feedRows(now: now)) }
+
+    /// The sample answer to `get_town_feed` (BP app codebase-health-3 24): its rows as the server sends them, soonest
+    /// first, each leaving two hours after it starts, as one with no end time does. Built from `now` at each read.
+    static func feedRows(now: Date = Date()) -> [[String: Any]] {
+        let games = LaunchFlags.has(.townGames) ? gameRows(now: now) : []
+        var events = followedToday(games + eventRows(now: now), now: now)
         // `-town-posts`: two neighbours' posts among the events (town-feed 29), a photo one second.
-        if LaunchFlags.has(.townPosts) { events.insert(contentsOf: postSamples(now: now), at: min(1, events.count)) }
-        if LaunchFlags.has(.townNewsFlyer) { return [flyerSample(now: now)] + events }
+        if LaunchFlags.has(.townPosts) { events.insert(contentsOf: postRows(now: now), at: min(1, events.count)) }
+        if LaunchFlags.has(.townNewsFlyer) { return [flyerRow(now: now)] + events }
         guard LaunchFlags.has(.townNews) else { return events }
         // `-town-news`: tonight's social watch posts as the feed places them (town-feed 35): one that
         // shares your interests among the events, the rest after the last one. Logos read from Storage.
-        let news = newsSamples(now: now)
+        let news = newsRows(now: now)
         return Array(events.prefix(2)) + news.prefix(1) + events.dropFirst(2) + news.dropFirst()
+    }
+
+    /// Rows as the Town feed reads them: through `get_town_feed`'s decoder and mapping. A row that doesn't decode is
+    /// left out, as the feed leaves it out (`SampleAnswersTests` fails on one).
+    static func entries(_ rows: [[String: Any]]) -> [TownFeedEntry] {
+        guard let data = try? JSONSerialization.data(withJSONObject: rows),
+              let lines = try? CommunityAPI.townFeedLines(from: data) else { return [] }
+        return lines.map(TownFeed.entry)
     }
 
     /// `-hello-follows game|place` (BP app hello-drop 09): the first game (its first team followed), or the park concert with no friends
     /// Going, two hours from now today and of something you follow, for the morning pill's lines 4 and 5.
-    private static func followedToday(_ entries: [TownFeedEntry], now: Date) -> [TownFeedEntry] {
-        guard let pick = LaunchFlags.value(.helloFollows) else { return entries }
+    private static func followedToday(_ rows: [[String: Any]], now: Date) -> [[String: Any]] {
+        guard let pick = LaunchFlags.value(.helloFollows) else { return rows }
         let start = now.addingTimeInterval(2 * 3600)
-        return entries.map { entry in
-            guard var card = entry.card, pick == "game" ? card.game != nil && card.id == entries.first?.card?.id
-                    : card.id == "e1" else { return entry }
-            card.eventDate = townClock("yyyy-MM-dd", start)
-            card.startTime = townClock("h:00 a", start)
-            card.followed = card.game?.teams.first?.short ?? card.hostName
-            card.friendsGoing = []
-            return TownFeedEntry(card: card, leavesAt: start.addingTimeInterval(3 * 3600))
+        let first = (rows.first?["card"] as? [String: Any])?["id"] as? String
+        return rows.map { row in
+            guard var card = row["card"] as? [String: Any], let id = card["id"] as? String else { return row }
+            let game = card["game"] as? [String: Any]
+            guard pick == "game" ? game != nil && id == first : id == "e1" else { return row }
+            card["event_date"] = townClock("yyyy-MM-dd", start)
+            card["start_time"] = townClock("h:00 a", start)
+            card["friends_going"] = []
+            var row = row
+            row["card"] = card
+            row["reason"] = "follow"
+            row["reason_name"] = ((game?["teams"] as? [[String: Any]])?.first?["short"] as? String) ?? (card["club_name"] as? String)
+            row["leaves_at"] = stamp(start.addingTimeInterval(3 * 3600))
+            return row
         }
     }
 
@@ -133,26 +150,29 @@ enum TownFixtures {
     /// Party tab's Following samples take them too (daily-tab 23). Marlene's names Sam and Bad Habit Brewing (its
     /// real place id) with `@` and tags #JoeTownNights (town-feed 60).
     static func postSamples(now: Date, posted: TimeInterval = 2 * 3600) -> [TownFeedEntry] {
-        let photo = Bundle.main.url(forResource: "downtown", withExtension: "jpg")
+        entries(postRows(now: now, posted: posted))
+    }
+
+    /// `postSamples`' rows, as `get_town_feed` sends a post.
+    static func postRows(now: Date, posted: TimeInterval = 2 * 3600) -> [[String: Any]] {
         // Marlene's night in four photos (town-feed 46): it swipes, with "1/4" and the dots.
-        let more = ["farmers-market", "rocktoberfest", "millstream-arts-festival"]
-            .compactMap { Bundle.main.url(forResource: $0, withExtension: "jpg") }
-        let posts = [
-            TownPost(id: "sample-post-1", poster: .init(id: "sample:Marlene Ostendorf", name: "Marlene Ostendorf"),
-                     posterPhoto: avatarURL("p1"),
-                     words: "Downtown was packed tonight with @Sam Rivera. Thanks @Bad Habit Brewing for the pints! #JoeTownNights",
-                     photo: photo, aspect: 4.0 / 3.0, morePhotos: more,
-                     atNames: [AtName(kind: .user, id: "sample:Sam Rivera", name: "Sam Rivera"),
-                               AtName(kind: .place, id: "3f3c5259-67f9-491e-9af5-5c4b21a80b58", name: "Bad Habit Brewing")],
-                     posted: now.addingTimeInterval(-posted),
-                     leavesAt: now.addingTimeInterval(5 * 86_400), heartCount: 12),
-            TownPost(id: "sample-post-2", poster: .init(id: "sample:Sam Rivera", name: "Sam Rivera"),
-                     words: "Anyone up for #sledding after school? The big hill by the river is packed down and fast after last night. Bring a sled, a thermos and dry socks. We will be there from 3:30 until it gets dark, and the porch on Minnesota Street is open for hot chocolate after. Kids of all ages welcome, parents too. Text me if you need a ride.",
-                     place: "Millstream Park",
-                     tagged: [.init(id: "sample:Ana Nguyen", name: "Ana Nguyen")], friendsOnly: true,
-                     posted: now.addingTimeInterval(-40 * 60), leavesAt: now.addingTimeInterval(6 * 86_400)),
+        let more = ["farmers-market", "rocktoberfest", "millstream-arts-festival"].compactMap(bundled)
+        return [
+            ["id": "sample-post-1", "kind": "post", "created_at": stamp(now.addingTimeInterval(-posted)),
+             "leaves_at": stamp(now.addingTimeInterval(5 * 86_400)), "heart_count": 12,
+             "title": "Downtown was packed tonight with @Sam Rivera. Thanks @Bad Habit Brewing for the pints! #JoeTownNights",
+             "image_url": bundled("downtown") ?? NSNull(),
+             "poster": ["id": "sample:Marlene Ostendorf", "name": "Marlene Ostendorf",
+                        "photo": avatarURL("p1")?.absoluteString ?? NSNull(), "aspect": 4.0 / 3.0, "more_photos": more,
+                        "at_names": [["kind": "user", "id": "sample:Sam Rivera", "name": "Sam Rivera"],
+                                     ["kind": "place", "id": "3f3c5259-67f9-491e-9af5-5c4b21a80b58",
+                                      "name": "Bad Habit Brewing"]]] as [String: Any]],
+            ["id": "sample-post-2", "kind": "post", "created_at": stamp(now.addingTimeInterval(-40 * 60)),
+             "leaves_at": stamp(now.addingTimeInterval(6 * 86_400)), "location": "Millstream Park",
+             "title": "Anyone up for #sledding after school? The big hill by the river is packed down and fast after last night. Bring a sled, a thermos and dry socks. We will be there from 3:30 until it gets dark, and the porch on Minnesota Street is open for hot chocolate after. Kids of all ages welcome, parents too. Text me if you need a ride.",
+             "poster": ["id": "sample:Sam Rivera", "name": "Sam Rivera", "friends_only": true,
+                        "tagged": [["id": "sample:Ana Nguyen", "name": "Ana Nguyen"]]] as [String: Any]],
         ]
-        return posts.map { TownFeedEntry(item: .post($0), leavesAt: $0.leavesAt) }
     }
 
     /// The places' saved logos in Storage, read from the network.
@@ -160,7 +180,10 @@ enum TownFixtures {
 
     /// JoeTown's new merch with its post's own photo, as the photo step saved it (town-feed 53), first; the rest the
     /// white card, The Wandering Cow's sharing your interests.
-    static func newsSamples(now: Date) -> [TownFeedEntry] {
+    static func newsSamples(now: Date) -> [TownFeedEntry] { entries(newsRows(now: now)) }
+
+    /// `newsSamples`' rows, as `get_town_feed` sends a story.
+    static func newsRows(now: Date) -> [[String: Any]] {
         let samples: [(String, String, String, String, String?)] = [
             ("JoeTown", "New Joetown merch",
              "Fresh Joetown tees, sweatshirts, winter caps and baseball hats are for sale at Minnesota Street Market and The House Food & Tap.",
@@ -177,30 +200,32 @@ enum TownFixtures {
              "https://www.stearnscountymn.gov/", nil),
         ]
         return samples.enumerated().map { i, s in
-            let news = TownNews(id: "n\(i + 1)", place: s.0, words: s.2, post: URL(string: s.3)!,
-                                picture: s.4.flatMap { URL(string: logos + $0) }.map { PlacePicture(url: $0, kind: .logo) },
-                                leavesAt: now.addingTimeInterval(7 * 86_400),
-                                published: now.addingTimeInterval(-Double(i * 22 + 2) * 3600), title: s.1,
-                                interest: i == 1 ? "dining" : nil,
-                                // You hearted The Wandering Cow's (inside-cards 22): red on its card and in Liked.
-                                hearted: i == 1, heartCount: i == 1 ? 1 : 0,
-                                photo: i == 0 ? URL(string: logos + "news/news-866b1517a3.webp") : nil,
-                                photoAspect: i == 0 ? 720.0 / 960.0 : nil)
-            return TownFeedEntry(item: .news(news), leavesAt: news.leavesAt)
+            var row: [String: Any] = [
+                "id": "n\(i + 1)", "kind": "news", "source_name": s.0, "title": s.1, "description": s.2, "source_url": s.3,
+                "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)),
+                "created_at": stamp(now.addingTimeInterval(-Double(i * 22 + 2) * 3600)),
+                // You hearted The Wandering Cow's (inside-cards 22): red on its card and in Liked.
+                "hearted": i == 1, "heart_count": i == 1 ? 1 : 0,
+            ]
+            if let logo = s.4 { row["place_picture"] = ["url": logos + logo, "kind": "logo"] }
+            if i == 1 { row["reason"] = "interest"; row["reason_name"] = "dining" }
+            if i == 0 {
+                row["image_url"] = logos + "news/news-866b1517a3.webp"
+                row["poster"] = ["aspect": 720.0 / 960.0]
+            }
+            return row
         }
     }
 
     /// `-town-news-flyer`: WELL & Company's Black Friday post as the photo step saved it (town-feed 77): its own
     /// graphic first, so the card drops our headline, and the post's three pictures for the News page to swipe.
-    static func flyerSample(now: Date) -> TownFeedEntry {
-        let photos = ["news-91cf0d0cee", "news-4695f4af96", "news-8c2eb4fbf2"].map { URL(string: logos + "news/\($0).webp")! }
-        let news = TownNews(id: "a99d06e1-abe6-4bec-a1f4-2a45f18a9f55", place: "WELL & Company",
-                            words: "Filler and Sculptra with a free facial, and 20% off skincare, Nov. 27 to 30.",
-                            post: URL(string: "https://www.facebook.com/wellandcompanymn/")!,
-                            leavesAt: now.addingTimeInterval(7 * 86_400), published: now.addingTimeInterval(-22 * 3600),
-                            title: "Black Friday Glow Offers", photo: photos[0], photoAspect: 1080.0 / 1350.0,
-                            photoIsFlyer: true, photos: photos)
-        return TownFeedEntry(item: .news(news), leavesAt: news.leavesAt)
+    static func flyerRow(now: Date) -> [String: Any] {
+        let photos = ["news-91cf0d0cee", "news-4695f4af96", "news-8c2eb4fbf2"].map { logos + "news/\($0).webp" }
+        return ["id": "a99d06e1-abe6-4bec-a1f4-2a45f18a9f55", "kind": "news", "source_name": "WELL & Company",
+                "description": "Filler and Sculptra with a free facial, and 20% off skincare, Nov. 27 to 30.",
+                "source_url": "https://www.facebook.com/wellandcompanymn/", "title": "Black Friday Glow Offers",
+                "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)), "created_at": stamp(now.addingTimeInterval(-22 * 3600)),
+                "image_url": photos[0], "poster": ["aspect": 1080.0 / 1350.0, "flyer": true, "photos": photos] as [String: Any]]
     }
 
     /// `-town-games`: four games first, as `get_town_feed` sends them (game-card 02): SJU vs
@@ -211,58 +236,49 @@ enum TownFixtures {
     /// SJU vs Augsburg's soccer, with `-town-basketball` CSB vs Loras's basketball, with `-town-hockey` SJU vs St. Olaf's
     /// hockey (game-card 09), with `-town-shootout` Saint Ben's 1-1 Macalester, won 5-4 on penalties (game-card 15), and
     /// with `-town-basketball-final` Saint Ben's 54-61 Simpson, its 61 real scoring plays behind "Show all" (game-card 34).
-    private static func gameSamples(now: Date) -> [TownFeedEntry] {
-        struct Sample: Decodable {
-            let id, title, host, place, day: String
-            let time: String?
-            let hoursUntil: Double
-            let went: Int
-            let game: Game
-            // A ticket price and the game's own ticket page, so the game page's Tickets row shows on fixed data (watch-every-place 51).
-            let price: String?
-            let url: String?
-        }
+    static func gameRows(now: Date) -> [[String: Any]] {
         guard let url = Bundle.main.url(forResource: "town-games", withExtension: "json"),
               let data = try? Data(contentsOf: url),
-              let all = try? JSONDecoder().decode([Sample].self, from: data) else { return [] }
+              let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
         let first = LaunchFlags.has(.townVolleyball) ? "v1" : LaunchFlags.has(.townSoccer) ? "s1"
             : LaunchFlags.has(.townBasketballFinal) ? "f1"
             : LaunchFlags.has(.townBasketball) ? "b1" : LaunchFlags.has(.townHockey) ? "h1" : LaunchFlags.has(.townShootout) ? "p1"
             : LaunchFlags.has(.townLevel) ? "l1" : "g1"
-        let samples = all.filter { !["v1", "s1", "b1", "f1", "h1", "g1", "p1", "l1"].contains($0.id) || $0.id == first }
+        let samples = all.filter {
+            let id = $0["id"] as? String ?? ""
+            return !["v1", "s1", "b1", "f1", "h1", "g1", "p1", "l1"].contains(id) || id == first
+        }
         // `-town-live`: the first game started an hour ago today; TownFeed plays its score (game-card 03).
         let live = LaunchFlags.has(.townLive)
-        let today = Self.townClock("yyyy-MM-dd", now)
         return samples.enumerated().map { i, g in
             let started = live && i == 0
-            let entry = event(id: g.id, title: g.title, host: g.host, hostAvatar: false, chip: "", meta: g.place,
-                              photo: false, hoursUntil: started ? -1 : g.hoursUntil, going: g.went, now: now)
-            guard var card = entry.card else { return entry }
-            card.eventDate = started ? today : g.day
-            card.startTime = started ? Self.townClock("h:mm a", startedAnHourAgo(now: now)) : g.time
-            card.location = g.place
-            card.price = g.price
-            card.sourceURL = g.url.flatMap(URL.init(string:))
+            let hours = started ? -1 : g["hoursUntil"] as? Double ?? 0
+            var game = g["game"] as? [String: Any] ?? [:]
             // A game replaying starts with no score: `-town-shootout`'s sample is its final.
-            card.game = started ? g.game.with(final: nil, live: nil, plays: []) : g.game
-            if let photo = LaunchFlags.value(.townGamePhoto).flatMap(URL.init(string:)) {
-                card.game = card.game?.with(photo: PlacePicture(url: photo, kind: .photo, credit: "Saint John's Athletics"))
+            if started { game["final"] = nil; game["live"] = nil; game["plays"] = [] }
+            if let photo = LaunchFlags.value(.townGamePhoto) {
+                game["photo"] = ["url": photo, "kind": "photo", "credit": "Saint John's Athletics"] as [String: Any]
             }
-            // You's Going lists the game on (`liveGameGoing`): its card says Going too.
-            card.isJoined = started
-            return TownFeedEntry(card: card, leavesAt: entry.leavesAt)
+            let card: [String: Any] = [
+                "id": g["id"] ?? "", "title": g["title"] ?? "", "club_name": g["host"] ?? "", "location": g["place"] ?? "",
+                "event_date": started ? townClock("yyyy-MM-dd", now) : g["day"] as? String ?? "",
+                "start_time": (started ? townClock("h:mm a", startedAnHourAgo(now: now)) : g["time"] as? String) ?? NSNull(),
+                "going_count": g["went"] ?? 0, "created_at": "", "live_kind": true, "game": game,
+                // A ticket price and the game's own ticket page, so the game page's Tickets row shows on fixed data (watch-every-place 51).
+                "price": g["price"] ?? NSNull(), "source_url": g["url"] ?? NSNull(),
+                // You's Going lists the game on (`liveGameCard`): its card says Going too.
+                "going": started,
+            ]
+            return ["id": g["id"] ?? "", "card": card, "reason": day(hours),
+                    "leaves_at": stamp(now.addingTimeInterval((hours + 2) * 3600))] as [String: Any]
         }
     }
 
     /// `-town-live`'s game as You's Going read sends it (BP app codebase-health-2 08): the Town feed's
     /// first game, started an hour ago today, with its teams, so its Event page opens from You too.
-    static func liveGameGoing(now: Date) -> UpcomingEvent? {
-        guard LaunchFlags.has(.townGames), LaunchFlags.has(.townLive),
-              let card = gameSamples(now: now).first?.card, let day = card.eventDate else { return nil }
-        var event = UpcomingEvent(id: card.id, title: card.title, eventDate: day, startTime: card.startTime,
-                                  location: card.location, goingCount: card.goingCount, createdAt: "", rsvpd: true)
-        event.game = card.game
-        return event
+    static func liveGameCard(now: Date) -> [String: Any]? {
+        guard LaunchFlags.has(.townGames), LaunchFlags.has(.townLive) else { return nil }
+        return gameRows(now: now).first?["card"] as? [String: Any]
     }
 
     /// An hour before `now`, but never before the Town's midnight, so a sample that "started an hour
@@ -280,12 +296,26 @@ enum TownFixtures {
         return f.string(from: date)
     }
 
-    private static func sampleEvents(now: Date) -> [TownFeedEntry] {
+    /// A moment as the server writes one.
+    static func stamp(_ date: Date) -> String { DateHelpers.timestampString(date) }
+
+    /// Why a sample is in the feed, as `get_town_feed` would say it by default: its day.
+    private static func day(_ hoursUntil: Double) -> String {
+        hoursUntil < 18 ? "today" : hoursUntil < 42 ? "tomorrow" : "soon"
+    }
+
+    /// A bundled town photo's address.
+    private static func bundled(_ name: String) -> String? {
+        Bundle.main.url(forResource: name, withExtension: "jpg")?.absoluteString
+    }
+
+    /// The sample Events `e1` to `e7`, soonest first.
+    static func eventRows(now: Date) -> [[String: Any]] {
         [
             event(
                 id: "e1", title: "Music in Millstream Park",
                 host: "St. Joseph Parks & Rec", hostAvatar: true,
-                chip: "TONIGHT", meta: "7pm · Millstream Park",
+                time: "7 PM", place: "Millstream Park",
                 photo: true, hoursUntil: 6, going: 41,
                 category: .musicArts,
                 // Long on purpose: it runs past the event page's 4-line clamp.
@@ -298,7 +328,7 @@ enum TownFixtures {
             event(
                 id: "e2", title: "Farmers Market",
                 host: "Resurrection Lutheran", hostAvatar: true,
-                chip: "SAT", meta: "8am · Resurrection Lutheran",
+                time: "8 AM", place: "Resurrection Lutheran",
                 photo: true, hoursUntil: 40, going: 128,
                 category: .food,
                 description: "Produce, eggs, honey and bread in the church parking lot.",
@@ -311,7 +341,7 @@ enum TownFixtures {
             event(
                 id: "e3", title: "Trail cleanup morning",
                 host: "Wobegon Trail Association", hostAvatar: false,
-                chip: "SUN", meta: "9am · Lake Wobegon Trailhead",
+                time: "9 AM", place: "Lake Wobegon Trailhead",
                 photo: false, hoursUntil: 64, going: 12,
                 category: .service,
                 description: "Meet at the trailhead. We'll have gloves, bags, grabbers and coffee. Wear shoes you don't mind getting muddy.",
@@ -324,7 +354,7 @@ enum TownFixtures {
             event(
                 id: "e4", title: "Abbey organ recital",
                 host: "Saint John's Abbey", hostAvatar: true,
-                chip: "NEXT MONTH", meta: "4pm · Saint John's Abbey",
+                time: "4 PM", place: "Saint John's Abbey",
                 photo: true, hoursUntil: 24 * 27, going: 63,
                 category: .musicArts,
                 description: "An hour of Bach and a few newer pieces on the Abbey church organ. Open to everyone.",
@@ -343,7 +373,7 @@ enum TownFixtures {
             event(
                 id: "e5", title: "City Council — regular meeting",
                 host: "City of St. Joseph", hostAvatar: false,
-                chip: "TUE", meta: "6pm · City Hall",
+                time: "6 PM", place: "City Hall",
                 photo: false, hoursUntil: 20, going: 0,
                 logo: "city-of-st-joseph/logo-009e4537f4.webp",
                 now: now
@@ -351,7 +381,7 @@ enum TownFixtures {
             event(
                 id: "e6", title: "Saint Ben's spring choral concert",
                 host: "College of Saint Benedict", hostAvatar: true,
-                chip: "FINISHED", meta: "7pm · Sacred Heart Chapel",
+                time: "7 PM", place: "Sacred Heart Chapel",
                 photo: true, hoursUntil: -30, going: 210,
                 category: .musicArts,
                 description: "The college choirs sing their spring program in Sacred Heart Chapel.",
@@ -362,13 +392,13 @@ enum TownFixtures {
             event(
                 id: "e7", title: "Fire Department pancake breakfast and open house at the St. Joseph fire hall",
                 host: "St. Joseph Fire Department", hostAvatar: false,
-                chip: "SAT", meta: "7am · St. Joseph Fire Hall",
+                time: "7 AM", place: "St. Joseph Fire Hall",
                 photo: true, hoursUntil: 44, going: 57,
                 category: .food,
                 description: "Pancakes, sausage and coffee, then a look inside the trucks. Free will offering.",
                 now: now
             ),
-        ]
+        ].sorted { ($0["leaves_at"] as? String ?? "") < ($1["leaves_at"] as? String ?? "") }
     }
 
     /// `-town-spots`: where the samples are on the map (inside-cards 19), off the places table: the park concert today,
@@ -409,98 +439,89 @@ enum TownFixtures {
     private static let whats = ["e1": "Concert", "e2": "Market", "e3": "Volunteer day", "e4": "Recital",
                                 "e5": "Council meeting", "e6": "Concert", "e7": "Pancake breakfast"]
 
+    /// A sample Event's row as `get_town_feed` sends it: its card, why it's in the feed, and when it leaves.
     private static func event(
         id: String, title: String, host: String, hostAvatar: Bool,
-        chip: String, meta: String, photo: Bool,
+        time: String, place: String, photo: Bool,
         hoursUntil: Double, going: Int,
         category: EventCategory? = nil, description: String? = nil, price: String? = nil, ages: String? = nil,
         signupBy: String? = nil, reason: String? = nil, reasonName: String? = nil,
         friends: [(name: String, photo: String?)] = [], credit: String? = nil,
         logo: String? = nil,
         now: Date
-    ) -> TownFeedEntry {
-        let placeLogo = logo.flatMap { URL(string: Self.logos + $0) }
-            .map { FeedCardImageSource.placeLogo(PlacePicture(url: $0, kind: .logo, hue: 35)) }
-        var item = FeedCardItem(
-            id: id,
-            title: title,
-            dateChip: chip,
-            metaLine: meta,
-            // `-town-photo <url>`: the first card wears that photo, for a pale or busy one no sample has
-            // (BP app inside-cards 26: the time under the title on Nov 6's pale gallery photo).
-            image: (id == "e1" ? Self.wholeFlyer ?? Self.townPhoto : nil) ?? (photo ? Self.photoURL(id, credit: credit) : placeLogo ?? .fallback),
-            recurrence: nil,
-            hostName: host,
-            hostAvatar: hostAvatar ? Self.avatarURL(id) : nil,
-            goingCount: going,
-            goingAvatars: [],
-            likeCount: 0,
-            isLiked: false,
-            isJoined: false,
+    ) -> [String: Any] {
+        let starts = now.addingTimeInterval(hoursUntil * 3600)
+        var card: [String: Any] = [
+            "id": id, "title": title, "club_name": host, "event_date": townClock("yyyy-MM-dd", starts),
+            "start_time": time, "location": place, "going_count": going, "created_at": "", "live_kind": true,
+            "what": whats[id] ?? NSNull(), "category": category?.rawValue ?? NSNull(),
             // `-town-no-about`: no sample has an About, for a short Event page (inside-cards 19's small map, review).
-            description: LaunchFlags.has(.townNoAbout) ? nil : description,
-            price: price,
-            ages: ages,
-            category: category
-        )
-        item.signupBy = signupBy
-        // Why each is in the feed, as `get_town_feed` would say it by default: the day.
-        let day = reason ?? (hoursUntil < 18 ? "today" : hoursUntil < 42 ? "tomorrow" : "soon")
-        item.why = FeedCardMenu.line(reason: day, name: reasonName)
-        item.what = whats[id]
-        item.whole = id == "e1" && Self.wholeFlyer != nil
-        item.friendsGoing = friends.map { friend in
-            FeedFriend(name: friend.name,
-                       photo: friend.photo.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg") })
+            "description": (LaunchFlags.has(.townNoAbout) ? nil : description) ?? NSNull(),
+            "price": price ?? NSNull(), "ages": ages ?? NSNull(), "signup_by": signupBy ?? NSNull(),
+            "friends_going": friends.map { ["name": $0.name, "photo": $0.photo.flatMap(bundled) ?? NSNull()] as [String: Any] },
+        ]
+        // `-whole-flyer` and `-town-photo <url>`: the first card wears that flyer or photo, for one no sample has (BP
+        // app town-feed 57; inside-cards 26: the time under the title on Nov 6's pale gallery photo).
+        if id == "e1", let flyer = LaunchFlags.value(.wholeFlyer).flatMap(URL.init(string:)) {
+            let aspect = flyer.fragment.flatMap(Double.init) ?? 1
+            card["place_picture"] = ["url": flyer.absoluteString, "kind": "photo", "whole": true,
+                                     "w": Int(1000 * aspect), "h": 1000] as [String: Any]
+        } else if id == "e1", let photo = LaunchFlags.value(.townPhoto) {
+            card["image_url"] = photo
+        } else if photo, let url = photoAddress(id) {
+            if let credit { card["place_picture"] = ["url": url, "kind": "photo", "credit": credit] } else { card["image_url"] = url }
+        } else if let logo {
+            card["place_picture"] = ["url": logos + logo, "kind": "logo", "hue": 35] as [String: Any]
         }
+        if hostAvatar, let face = avatarURL(id) { card["host_picture"] = ["url": face.absoluteString, "kind": "photo"] }
         // `-town-cancelled`: the first card and the photo-less council meeting are called
         // off, for the red Canceled pill on a card and an Event page with a photo and with none.
-        item.cancelled = ["e1", "e5"].contains(id) && LaunchFlags.has(.townCancelled)
+        card["cancelled"] = ["e1", "e5"].contains(id) && LaunchFlags.has(.townCancelled)
         // `-town-now`: the same two started an hour ago, so a photo card and a white card both say Now
         // under their titles (BP app inside-cards 26).
         // `-town-soon`: the same two start 20 minutes from launch, so both count down, "In 20 min" (BP app
         // happening-now 01).
         if ["e1", "e5"].contains(id), LaunchFlags.has(.townNow) || LaunchFlags.has(.townSoon) {
             let start = LaunchFlags.has(.townNow) ? startedAnHourAgo(now: now) : now.addingTimeInterval(20 * 60)
-            // Its place first: with a start time of its own the meta line no longer gives it.
-            item.location = item.whereLine
-            item.eventDate = townClock("yyyy-MM-dd", start)
-            item.startTime = townClock("h:mm a", start)
+            card["event_date"] = townClock("yyyy-MM-dd", start)
+            card["start_time"] = townClock("h:mm a", start)
+        } else if LaunchFlags.has(.townSpots) {
+            // `-town-spots`: each sample on its own day with its place line, the organ recital next week and the
+            // council meeting Online, so the map and the Event page's small map show them (inside-cards 19). Their
+            // spots: `spots`, on the card as the server's card carries them.
+            switch spots[id] {
+            case .at(let spot)?: card["lat"] = spot.latitude; card["lng"] = spot.longitude
+            case .noPlace?: card["no_place"] = true; card["location"] = "Online"
+            case nil: break
+            }
+            if id == "e4" { card["event_date"] = townClock("yyyy-MM-dd", now.addingTimeInterval(24 * 7 * 3600)) }
         }
         // `-town-part`: the same two hold an artist talk that began 10 minutes ago, so both read "Now · Artist talk"
         // (BP app happening-now 04).
         if ["e1", "e5"].contains(id), LaunchFlags.has(.townPart) {
-            item.liveKind = false
-            item.part = EventPart(title: "Artist talk", start: now.addingTimeInterval(-600), end: now.addingTimeInterval(3000))
+            card["live_kind"] = false
+            card["part"] = ["title": "Artist talk", "starts_at": stamp(now.addingTimeInterval(-600)),
+                            "ends_at": stamp(now.addingTimeInterval(3000)), "live": true] as [String: Any]
         }
-        // `-town-spots`: each sample on its own day with its place line, the organ recital next week and the council
-        // meeting Online, so the map and the Event page's small map show them (inside-cards 19). Their spots: `spots`,
-        // on the card as the server's card carries them.
-        if LaunchFlags.has(.townSpots), item.eventDate == nil {
-            item.spot = spots[id]
-            item.location = id == "e5" ? "Online" : item.whereLine
-            item.startTime = item.shareTime
-            item.eventDate = townClock("yyyy-MM-dd", now.addingTimeInterval((id == "e4" ? 24 * 7 : hoursUntil) * 3600))
-        }
+        var row: [String: Any] = ["id": id, "reason": reason ?? day(hoursUntil), "reason_name": reasonName ?? NSNull(),
+                                  "leaves_at": stamp(now.addingTimeInterval((hoursUntil + 2) * 3600))]
         // `-town-collab`: the first card is The House Food and Tap's, made with Milk & Honey Ciders (town-feed 58), both
         // places' real ids and saved logos, so the card's two marks, its menu and the Event page's two hosts show.
         if id == "e1" && LaunchFlags.has(.townCollab) {
-            item.hostName = "The House Food and Tap"
-            item.hostAvatar = nil
-            item.hostPicture = URL(string: Self.logos + "ChIJy9h63EtZtFIRYVJtkqYK2zQ/logo-8c6a222a.webp")
-                .map { PlacePicture(url: $0, kind: .logo) }
-            item.collabs = [EventCollab(id: "796f4577-dd1a-49f6-aac5-49d3f8632ecb", name: "Milk & Honey Ciders",
-                                        picture: URL(string: Self.logos + "stjoe-milk-honey-ciders/logo-5d9d05fa.webp")
-                                            .map { PlacePicture(url: $0, kind: .logo) })]
+            card["club_name"] = "The House Food and Tap"
+            card["host_picture"] = ["url": logos + "ChIJy9h63EtZtFIRYVJtkqYK2zQ/logo-8c6a222a.webp", "kind": "logo"]
+            card["collabs"] = [["id": "796f4577-dd1a-49f6-aac5-49d3f8632ecb", "name": "Milk & Honey Ciders",
+                                "picture": ["url": logos + "stjoe-milk-honey-ciders/logo-5d9d05fa.webp", "kind": "logo"]] as [String: Any]]
         }
         // `-town-group`: the first card is the St. Joe Rod and Gun Club's, the real group's id, so
         // its Join and the club's Group page in Search are one (rsvp-and-groups 07).
         if id == "e1" && LaunchFlags.has(.townGroup) {
-            item.hostName = "St. Joe Rod and Gun Club"
-            item.hostAvatar = nil
-            item.groupID = "2e8db1f0-2090-407d-885f-b9fb7e8e01b4"
+            card["club_name"] = "St. Joe Rod and Gun Club"
+            card["host_picture"] = nil
+            row["club_id"] = "2e8db1f0-2090-407d-885f-b9fb7e8e01b4"
         }
-        return TownFeedEntry(card: item, leavesAt: now.addingTimeInterval((hoursUntil + 2) * 3600))
+        row["card"] = card
+        return row
     }
 
     /// Real bundled photos of the real town, so the fixtures render with no network
@@ -528,17 +549,17 @@ enum TownFixtures {
         LaunchFlags.value(.townPhoto).flatMap { URL(string: $0) }.map { .eventPhoto($0) }
     }
 
-    /// With a credit, the photo is one Block Party saved of the place, not the event's own.
-    private static func photoURL(_ seed: String, credit: String? = nil) -> FeedCardImageSource {
-        // "p7" / "e3" → 7 / 3. Stable, readable, and a missing suffix lands on 0.
-        // Events start halfway down the list so a posting and an event never open
-        // the feed showing the same photograph.
+    /// A posting's bundled photo.
+    private static func photoURL(_ seed: String) -> FeedCardImageSource {
+        photoAddress(seed).flatMap(URL.init(string:)).map { .eventPhoto($0) } ?? .fallback
+    }
+
+    /// A sample's bundled photo's address, as a card's `image_url` sends one. "p7" / "e3" → 7 / 3: stable, readable,
+    /// and a missing suffix lands on 0. Events start halfway down the list so a posting and an event never open the
+    /// feed showing the same photograph.
+    private static func photoAddress(_ seed: String) -> String? {
         let index = (Int(seed.dropFirst()) ?? 0) + (seed.hasPrefix("e") ? 6 : 0)
-        let name = photoNames[index % photoNames.count]
-        guard let url = Bundle.main.url(forResource: name, withExtension: "jpg") else {
-            return .fallback
-        }
-        return credit.map { .placePhoto(url, credit: $0) } ?? .eventPhoto(url)
+        return bundled(photoNames[index % photoNames.count])
     }
 
     /// Reuses the same bundled set for faces. There are no portrait assets in the

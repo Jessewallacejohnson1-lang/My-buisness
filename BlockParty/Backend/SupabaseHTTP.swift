@@ -279,13 +279,19 @@ struct Supabase {
     /// key alone.
     @discardableResult
     private func perform(_ request: URLRequest, type: String, anon: Bool = false) async throws -> Data {
-        // Not live: nothing goes out as an account, so a write is answered here.
+        // Not live: nothing goes out. A read is answered here as the server would (`SampleAnswers`), and a write kept.
         if mode != .live {
             try stillOffline()
+            #if DEBUG
+            if let answer = SampleAnswers.answer(request) { return answer }
+            #endif
             if !anon {
                 try keptWrite()
                 return Data()
             }
+            #if DEBUG
+            if !SampleAnswers.saving { throw SupabaseError(message: "no sample answer", status: 404) }
+            #endif
         }
         let token: String? = mode != .live ? nil
             : anon ? (try? await auth.validAccessToken()) : try await auth.validAccessToken()
@@ -299,6 +305,9 @@ struct Supabase {
             if code == 401 { Task { await auth.handleUnauthorized() } }
             throw SupabaseError(message: SupabaseHTTP.parseRestError(data) ?? "The server couldn't complete this request. Check your connection and try again. (Code \(code))", status: code)
         }
+        #if DEBUG
+        if mode != .live { SampleAnswers.save(request, data) }
+        #endif
         return data
     }
 
