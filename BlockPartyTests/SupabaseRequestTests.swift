@@ -369,7 +369,8 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(going.count, YouCalendar.goingRows(now: Date()).count)
         let liked = try await CommunityAPI(db).getMyLikes(from: "2026-01-01")
         XCTAssertEqual(liked.events.count + liked.news.count, YouCalendar.likedRows(now: Date()).count)
-        XCTAssertTrue(try await CommunityAPI(db).getTownFeedLater().isEmpty, "no later samples")
+        let later = try await CommunityAPI(db).getTownFeedLater()
+        XCTAssertTrue(later.isEmpty, "no later samples")
         await XCTAssertThrowsStatus(404, message: "no sample answer") {
             _ = try await db.rest("no_such_read", anon: true)
         }
