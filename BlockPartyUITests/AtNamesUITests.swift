@@ -20,7 +20,7 @@ final class AtNamesUITests: XCTestCase {
         XCTAssertTrue(words.waitForExistence(timeout: 10), "no New post")
         words.tap()
         // The name a key at a time, as a thumb types it: typed in one burst, faster than the field's redraws, the
-        // cursor slipped back a letter about 1 in 20 runs ("@dla", BP app backlog 20).
+        // cursor slipped back a letter in about 3 of 120 runs ("@dla", BP app backlog 20).
         words.typeText("Pint night with @")
         "dal".forEach { words.typeText(String($0)) }
         let dale = app.buttons["Dale Brunner"]

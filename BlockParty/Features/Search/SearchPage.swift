@@ -596,7 +596,7 @@ struct SearchPage: View {
     private static var debugWords: String? { LaunchFlags.value(.searchWords) }
     /// Once a launch, so coming back to Search doesn't open it again.
     private static var debugBusinessOpened = false
-    /// `-open-business <id>` (with `-open-tab search`): opens that business's page once
+    /// `-open-business <id>` (with `-open-tab search`): opens that Place's page once
     /// Search has read it, out of a small tile mid-screen as from a photo card, so a
     /// place-photos check needn't find it on the wall (BP app backlog 03). The id is the
     /// place's `places.id` or its Google `place_id`.
