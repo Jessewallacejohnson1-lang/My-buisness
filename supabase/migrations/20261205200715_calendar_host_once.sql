@@ -1,14 +1,15 @@
--- The calendar reads in under a second again (BP app data-audit 08). Signed out, `get_town_calendar` took about 2 s
--- (1.9 to 2.1 s with gzip, 2026-12-05), against the 3 s limit for signed-out reads, and 8 reads at once all timed out.
--- Of `private.event_cards`' 1.8 s for 841 Events, `private.card_host` took 1.0 s: once per Event, each call planned
--- again. The host depends only on the Event's board, source, poster and venue, about 135 different ones for 841 Events,
--- so the card now asks once per host (`private.card_host_of`). `private.card_host` asks the same function, so
--- `event_host` and the card can't disagree. Every card the same as before.
+-- The calendar reads in under a second and a half again (BP app data-audit 08). Signed out, `get_town_calendar` took
+-- about 2 s (1.9 to 2.1 s with gzip, 2026-12-05), against the 3 s limit for signed-out reads, and 8 reads at once all
+-- timed out. Of `private.event_cards`' 1.8 s for 841 Events, `private.card_host` took 1.0 s: once per Event, each call
+-- planned again. The host depends only on the Event's City board, source, poster and venue, about 135 different ones
+-- for 841 Events, so `private.card_host` now takes those four and the card asks it once per host. Its one other
+-- caller, `event_host`, is gone (20261204210114). Every card the same as before.
 
--- The host as `private.card_host` names it (20261201185804), from what it depends on: the Event's City board
--- (`public.meeting_board`), its source's name, who posted it and its venue. Security definer: `sources` and
--- `host_entries` are closed to the caller.
-create or replace function private.card_host_of(p_board uuid, p_source text, p_by uuid, p_place text)
+-- 20261201185804_card_host.sql's host, from what it depends on: the Event's City board (`public.meeting_board`), its
+-- source's name, who posted it and its venue. Security definer: `sources` and `host_entries` are closed to the caller.
+drop function private.card_host(uuid);
+
+create or replace function private.card_host(p_board uuid, p_source text, p_by uuid, p_place text)
 returns jsonb
 language sql
 stable
@@ -57,24 +58,11 @@ as $$
     ) h (target_type, target_id, name, kind, picture, picture_kind, rank)
 $$;
 
-revoke execute on function private.card_host_of(uuid, text, uuid, text) from public;
-grant execute on function private.card_host_of(uuid, text, uuid, text) to anon, authenticated;
+revoke execute on function private.card_host(uuid, text, uuid, text) from public;
+grant execute on function private.card_host(uuid, text, uuid, text) to anon, authenticated;
 
--- 20261201185804_card_host.sql, now from `private.card_host_of`. Null for a Group's Event and one not approved.
-create or replace function private.card_host(p_event uuid)
-returns jsonb
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select private.card_host_of(public.meeting_board(e), e.source_name, e.submitted_by, e.place_entry_id)
-  from public.club_events e
-  where e.id = p_event and e.club_id is null and e.status = 'approved'
-$$;
-
--- supabase/event_cards.sql: `ev` keeps each Event's City board, and `host_pages` asks `private.card_host_of` once per
--- host, in place of `private.card_host` once per Event, and `event_game` is asked only of a game.
+-- supabase/event_cards.sql: `ev` keeps each Event's City board, and `host_pages` asks `private.card_host` once per
+-- host, in place of once per Event, and `event_game` is asked only of a game.
 create or replace function private.event_cards(p_events uuid[])
 returns table (id uuid, card jsonb)
 language sql
@@ -95,7 +83,7 @@ as $$
   -- Each host's page once, not once per Event (data-audit 08): 841 Events have about 135 different hosts, and
   -- `private.card_host` once per Event took 1 of the calendar's 1.8 s. Null for a Group's Event and one not approved.
   host_pages as materialized (
-    select jsonb_object_agg(k.host, private.card_host_of(k.board, k.source_name, k.submitted_by, k.place_entry_id)) as pages
+    select jsonb_object_agg(k.host, private.card_host(k.board, k.source_name, k.submitted_by, k.place_entry_id)) as pages
     from (select distinct jsonb_build_array(e.board, e.source_name, e.submitted_by, e.place_entry_id)::text as host,
                  e.board, e.source_name, e.submitted_by, e.place_entry_id
           from ev e

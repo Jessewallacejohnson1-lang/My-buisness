@@ -18,7 +18,7 @@ as $$
   -- Each host's page once, not once per Event (data-audit 08): 841 Events have about 135 different hosts, and
   -- `private.card_host` once per Event took 1 of the calendar's 1.8 s. Null for a Group's Event and one not approved.
   host_pages as materialized (
-    select jsonb_object_agg(k.host, private.card_host_of(k.board, k.source_name, k.submitted_by, k.place_entry_id)) as pages
+    select jsonb_object_agg(k.host, private.card_host(k.board, k.source_name, k.submitted_by, k.place_entry_id)) as pages
     from (select distinct jsonb_build_array(e.board, e.source_name, e.submitted_by, e.place_entry_id)::text as host,
                  e.board, e.source_name, e.submitted_by, e.place_entry_id
           from ev e
