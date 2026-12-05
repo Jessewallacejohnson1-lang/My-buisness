@@ -125,6 +125,9 @@ test('the backup takes the quiet game it tried longest ago, never one the school
     assert.equal(await turn(10), GAME, 'both quiet: hockey, never tried by the backup');
     await read('backup', whole(hockey, score(2, 0)), 10);
     assert.equal(await turn(20), other, 'then basketball, tried longest ago');
+    await read('backup', null, 20, 'HTTP 503', other);
+    assert.equal(await read('push', whole(hockey, score(3, 0)), 21), 'live', 'the push scores hockey');
+    assert.equal(await turn(22), GAME, 'a game only the push carries still gets its stats from the backup (game-card 44)');
   } finally {
     await db.query('delete from public.club_events where id = $1', [other]);
   }
