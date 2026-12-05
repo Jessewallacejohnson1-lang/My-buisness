@@ -208,8 +208,10 @@ final class AccountForm {
 enum LogInMetric {
     static let titleTop: CGFloat = 99
     static let scrollTop: CGFloat = 82
-    static let pillTop: CGFloat = 19.4
-    static let orGap: CGFloat = 11
+    // 10 and 7, down from 19.4 and 11 when Apple's pill came (onboarding 25): Forgot password? clears the Log in
+    // pill over the keyboard on a 402 pt phone.
+    static let pillTop: CGFloat = 10
+    static let orGap: CGFloat = 7
 }
 
 /// The boxes, Luma's (onboarding 34): each a small grey label over a grey box; the hint on
@@ -312,14 +314,15 @@ struct AccountFields: View {
         }
     }
 
-    /// ClassPass's order (onboardings 25, 39): Apple's pill, Google's, "or" on a hairline, then the boxes.
+    /// ClassPass's order (onboardings 25, 39): Apple's pill, Google's, "or" on a hairline, then the boxes. A pill puts
+    /// the keyboard away, so a refusal line has room above the Log in pill.
     private var outsideFirst: some View {
         VStack(spacing: LogInMetric.orGap) {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
-                                    refused: form.appleRefusals, action: apple)
+                                    refused: form.appleRefusals) { focus = nil; apple() }
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
-                                    refused: form.googleRefusals, action: google)
+                                    refused: form.googleRefusals) { focus = nil; google() }
             }
             .disabled(form.busy)
             HStack(spacing: 12) {
