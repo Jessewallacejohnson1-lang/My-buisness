@@ -600,6 +600,7 @@ def sidearm_items(text, entry, src, today):
         title, place = re.sub(r"^\[[WLTN]\]\s*", "", get("SUMMARY")), get("LOCATION").strip(" ,")
         for college, name in COLLEGES:
             title = college.sub(name, title)
+        title = re.sub(r"^(CSB|SJU) #\d+\s+", r"\1 ", title)  # "CSB #15 Hockey": the poll's ranking, not the sport
         g = SIDEARM_GAME.match(title)
         if not g or g["sport"].startswith("Dance") or SIDEARM_WAITS.match(place):
             continue
@@ -2784,6 +2785,7 @@ def t_sidearm():
     away = sju["St. Scholastica Hockey vs SJU"]
     assert (away["game"]["teams"], away["followers_only"], away["activity_team"], away["town"]) == (
         ["St. Scholastica", "Saint John's"], True, "saint-johns", None), away
+    assert away["game"]["sport"] == "Hockey", "the feed's \"#15 Hockey\" is a ranking: live scores follow \"Hockey\""
     trine = sju["SJU Basketball vs Trine"]
     assert (trine["game"]["teams"], trine["followers_only"], trine["blurb"]) == (
         ["Saint John's", "Trine"], True, "Basketball: Saint John's and Trine play."), "Stevens Point, Wis. is far"
