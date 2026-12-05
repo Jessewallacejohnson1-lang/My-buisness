@@ -64,7 +64,6 @@ struct FeedEventCard: View {
     /// The collab menu's logos, by URL, drawn once each is in (town-feed 58; Jesse at Check-in 2: "add logos to names").
     @State private var menuLogos: [URL: Image] = [:]
     @State private var hostTapped = Date.distantPast
-    @State private var hostRead: Task<Void, Never>?
     @Environment(\.hostOpener) private var hostOpener
     /// A tap on its host goes up with the Town feed's views (feed-learns 02).
     @Environment(\.feedViews) private var taps
@@ -167,10 +166,7 @@ struct FeedEventCard: View {
         // On screen: a heart or RSVP that fails may shake here. Scrolled away or covered
         // by the Event page, it turns back without a shake or a buzz.
         .onAppear { actions.cardOpened(item.id, group: item.groupID) }
-        .onDisappear {
-            actions.cardClosed(item.id, group: item.groupID)
-            hostRead?.cancel()
-        }
+        .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
         .task { await runDebugAutoplay() }
         .task { await openMenuForDebug() }
         .task { await pressForDebug() }
@@ -288,8 +284,7 @@ struct FeedEventCard: View {
     }
 
     /// The host's own page (follows 08): the card's Group, else the host the card carries (codebase-health-3 10), with no
-    /// read; one with no page of its own opens the Event's. A card from before it carried one asks `event_host`, waiting a
-    /// second at most, then opens the Event; a card scrolled away meanwhile opens nothing.
+    /// read; one with no page of its own opens the Event's.
     private func openHost() {
         guard let opener = hostOpener, Date().timeIntervalSince(hostTapped) > HostOpener.again else { return }
         hostTapped = Date()
@@ -302,28 +297,7 @@ struct FeedEventCard: View {
             }
             return
         }
-        let picture = hostFrame.rect
-        if let opened = opener.openCarried(item, picture: picture) {
-            if opened { taps?.tapped(item.id, .place) }
-            return
-        }
-        hostRead?.cancel()
-        hostRead = Task {
-            let reading = Task { try? await EventHostRow.read(item) }
-            let timeout = Task {
-                try? await Task.sleep(for: HostOpener.readWait)
-                reading.cancel()
-            }
-            let host = await reading.value
-            timeout.cancel()
-            guard !Task.isCancelled else { return }
-            if let host, opener.opens(host) {
-                taps?.tapped(item.id, .place)
-                opener.open(host, picture)
-            } else {
-                opener.push(item)
-            }
-        }
+        if opener.openCarried(item, picture: hostFrame.rect) { taps?.tapped(item.id, .place) }
     }
 
     // MARK: - Image
