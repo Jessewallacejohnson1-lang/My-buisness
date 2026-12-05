@@ -393,16 +393,16 @@ struct CommunityAPI {
     /// gets the events alone. `top`: the top five's roll (`TownTop.args`, town-feed 73).
     func getTownFeed(top: [String: Any] = [:]) async throws -> [TownFeedLine] {
         let data = try await db.rpc("get_town_feed", top.merging(["p_news": true]) { _, news in news }, anon: true)
-        return try await Self.unpackTownFeed(data)
+        return try await Self.unpackTownFeed(data, keep: db.mode == .live)
     }
 
     /// The feed's rows, unpacked and kept on disk off the main thread: on it, they froze the
     /// launch's ball for 70 ms as they landed (Jesse's phone, 2026-11-07, BP app
-    /// references/launch-glitch).
+    /// references/launch-glitch). Samples are never kept (`keep`), so a live launch never opens on them.
     @concurrent
-    private nonisolated static func unpackTownFeed(_ data: Data) async throws -> [TownFeedLine] {
+    private nonisolated static func unpackTownFeed(_ data: Data, keep: Bool) async throws -> [TownFeedLine] {
         let lines = try townFeedLines(from: data)
-        TownFeedCache.save(data)
+        if keep { TownFeedCache.save(data) }
         return lines
     }
 
@@ -433,7 +433,7 @@ struct CommunityAPI {
         let args = moment.map { ["p_now": DateHelpers.timestampString($0)] } ?? [:]
         let data = try await db.rpc("get_event_of_the_day", args, anon: true)
         let rows = try Self.townFeedRows(from: data)
-        if moment == nil { TownFeedCache.save(data, .eventOfTheDay) }
+        if moment == nil && db.mode == .live { TownFeedCache.save(data, .eventOfTheDay) }
         return rows
     }
 

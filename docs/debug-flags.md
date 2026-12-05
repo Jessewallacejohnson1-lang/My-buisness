@@ -11,8 +11,9 @@ no line (codebase-health-3 17). This file keeps only what holds across flags.
 ## How flags work together
 
 - **Samples and offline.** Only the app's one client (`Supabase.mode`) acts on them. Under
-  `-town-samples` nothing goes out as an account and every write (Join, heart, save) is answered on the
-  phone; under `-town-offline` every call fails before it is sent, so a Join or heart stays tapped and
+  `-town-samples` nothing leaves the phone: every write (Join, heart, save) is answered on the phone, and
+  every read as the server would answer it (`SampleAnswers`: the Town feed's and You's built from now,
+  the reads open to everyone as the live server answered on the day they were saved, moved on to today); under `-town-offline` every call fails before it is sent, so a Join or heart stays tapped and
   keeps trying. When both are passed, offline wins on every screen. `-town-refuse`, `-town-server-fault`
   and `-town-offline-for` are read with them (codebase-health-3 07).
 - **Most `-town-*` flags need `-town-samples`**, and each game flag needs `-town-games`: a flag's line
