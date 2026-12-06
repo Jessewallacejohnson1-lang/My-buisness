@@ -87,6 +87,10 @@ final class AccountForm {
     var signingIn: Bool { asking != nil }
     /// Why Apple, Google or the server said no, until a typed letter, another try or another screen.
     private(set) var signInLine: String?
+    /// The line as `way` shows it: on Log in, "Log in instead" points at the boxes below.
+    func signInLine(on way: OnboardingAccount) -> String? {
+        way == .logIn && signInLine == AuthStore.Words.taken ? AuthStore.Words.takenHere : signInLine
+    }
     /// Bumped on each of those, for the pressed pill's shake.
     private(set) var appleRefusals = 0
     private(set) var googleRefusals = 0
@@ -287,7 +291,7 @@ struct AccountFields: View {
                     .foregroundStyle(Hue.hingeSub)
                     .padding(.top, 12)
             }
-            if let message = form.message ?? form.signInLine {
+            if let message = form.message ?? form.signInLine(on: way) {
                 Label { Text(message) } icon: { Image(systemName: "exclamationmark.circle.fill") }
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
