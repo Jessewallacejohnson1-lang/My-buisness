@@ -614,7 +614,9 @@ nonisolated enum LaunchFlags {
         /// `-ui-tests` marks a UI test run: the app lets it in with no account and makes none, and sends no tap kept
         /// from before and no Town feed views (`AuthStore.isTestRun`); it skips onboarding unless `-onboarding` is
         /// passed, and skips the launch so no test waits it out unless `-launch-play` is passed; and the Town bar runs
-        /// without its blur, whose paused animation would hold every XCUITest step to its 60 s idle timeout.
+        /// without its blur, whose paused animation would hold every XCUITest step to its 60 s idle timeout; and photos
+        /// skip Vision's look for faces (`FeedCardImageLoader.load`), centred instead: on the simulator's CPU, a page of
+        /// them held XCUITest's every look for up to 25 s (BP app calendar-month-turn-flake, 2026-12-06).
         case uiTests = "-ui-tests"
         /// `-welcome-photo dogs|millstream` shows that Welcome photo, where each new person otherwise gets one at
         /// random, for a screenshot; the Welcome keeps it for the whole launch (onboarding 54).
