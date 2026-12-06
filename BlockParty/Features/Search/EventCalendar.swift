@@ -595,9 +595,10 @@ struct StillOnRow: View {
                 .scrollTargetLayout()
             }
             // Snaps to a chip as the mock's; chips that fit leave the swipe to the day pager.
-            .contentMargins(.horizontal, CalendarMetric.rowLead, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollBounceBehavior(.basedOnSize)
+            // The row cuts off at the card's margin, as the mock's does, not at its edge.
+            .padding(.horizontal, CalendarMetric.rowLead)
             .scrollIndicators(.hidden)
             .padding(.bottom, CalendarMetric.stillBottom)
             Rectangle()
