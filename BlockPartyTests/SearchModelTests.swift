@@ -822,7 +822,10 @@ final class SearchModelTests: XCTestCase {
           "going":false,"created_at":"2026-10-06T16:08:20+00:00","friends_going":[{"name":"Anna","photo":null}]}}]
         """#
         let send = Supabase.Send { @MainActor request in
-            if gate.held { await withCheckedContinuation { done in gate.open = { done.resume() } } }
+            // Only the year's read is held: the order's (feed-learns 24) answers at once, and finds no order in it.
+            if gate.held && request.url!.lastPathComponent == "get_town_calendar" {
+                await withCheckedContinuation { done in gate.open = { done.resume() } }
+            }
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (Data((gate.empty ? "[]" : rows).utf8), response)
         }
