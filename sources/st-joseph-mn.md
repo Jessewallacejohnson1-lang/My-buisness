@@ -467,6 +467,40 @@ calendar also lists merge into its Events. The Jung recital: the page was edited
 between Dec 6 and Dec 9, while its photo is still named "11_19" and the portal's entry hasn't changed since Oct 14,
 so the page's Dec 8 is the newer word; the portal's Nov 19 copy is taken out (`wrong_when`) so the two are one Event.
 
+## CSB SJU Libraries
+```yaml
+id: csbsju-libraries
+status: active
+tier: listed
+category: college
+added_by: agent:claude
+sources:
+  - url: https://www.csbsju.edu/libraries/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: The app's College page "CSB SJU Libraries" (BP app business-accounts 12, Jesse's yes 2026-12-06). Its events
+come through `csbsju-events` (campus calendar 224), so nothing here is read. Website and Instagram found by two
+separate agent checks.
+
+## CSB SJU Outdoor U
+```yaml
+id: csbsju-outdoor-u
+aka: ["Saint John's Outdoor University"]
+status: active
+tier: listed
+category: college
+added_by: agent:claude
+sources:
+  - url: https://www.csbsju.edu/outdooru/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: The app's College page "CSB SJU Outdoor U" (BP app business-accounts 12, Jesse's yes 2026-12-06). Its events
+come through `sju` (outdooru/events), so nothing here is read. Links found by two separate agent checks.
+
 ## The Central Minnesota Catholic events
 ```yaml
 id: central-minnesota-catholic-events
