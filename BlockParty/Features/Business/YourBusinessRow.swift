@@ -43,7 +43,7 @@ struct YourBusinessRow: View {
                             .font(.sans(14))
                             .foregroundStyle(Hue.inkSecondary)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
@@ -54,12 +54,12 @@ struct YourBusinessRow: View {
 
             if mine.state == .linked {
                 Button { owner.composing = true } label: {
-                    SideCapsule { Image(systemName: "plus"); Text("Post") }
+                    pill(dark: true) { Image(systemName: "plus"); Text("Post") }
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel("Post")
             } else {
-                SideCapsule(light: true) { Image(systemName: "clock"); Text("Waiting for approval") }
+                pill(dark: false) { Image(systemName: "clock"); Text("Waiting for approval") }
                     .accessibilityElement(children: .combine)
             }
         }
@@ -67,6 +67,18 @@ struct YourBusinessRow: View {
         .padding(.vertical, 10)
         .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .padding(.top, 18)
+    }
+
+    /// The row's pill, a size under the page's (mock D and E), so the name keeps its line.
+    private func pill(dark: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 5) { content() }
+            .font(.sansSemibold(14))
+            .foregroundStyle(dark ? Hue.surface : Hue.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 32)
+            .background(dark ? Hue.ink : Hue.fill, in: Capsule())
     }
 
     /// The logo's disc, Instagram's strip height less its padding.
