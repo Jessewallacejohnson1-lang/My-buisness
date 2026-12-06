@@ -39,9 +39,16 @@ struct YourBusinessRow: View {
                         Text(name)
                             .font(.sansSemibold(16))
                             .foregroundStyle(Hue.ink)
-                        Text("Your business")
-                            .font(.sans(14))
-                            .foregroundStyle(Hue.inkSecondary)
+                        // While Jesse checks, the clock and the words under the name: a pill beside it cut the name.
+                        if mine.state == .linked {
+                            Text("Your business")
+                                .font(.sans(14))
+                                .foregroundStyle(Hue.inkSecondary)
+                        } else {
+                            HStack(spacing: 4) { Image(systemName: "clock"); Text("Waiting for approval") }
+                                .font(.sans(14))
+                                .foregroundStyle(Hue.inkSecondary)
+                        }
                     }
                     .lineLimit(1)
                     Spacer(minLength: 0)
@@ -54,13 +61,10 @@ struct YourBusinessRow: View {
 
             if mine.state == .linked {
                 Button { owner.composing = true } label: {
-                    pill(dark: true) { Image(systemName: "plus"); Text("Post") }
+                    pill { Image(systemName: "plus"); Text("Post") }
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel("Post")
-            } else {
-                pill(dark: false) { Image(systemName: "clock"); Text("Waiting for approval") }
-                    .accessibilityElement(children: .combine)
             }
         }
         .padding(.horizontal, 12)
@@ -70,17 +74,18 @@ struct YourBusinessRow: View {
     }
 
     /// The row's pill, a size under the page's (mock D and E), so the name keeps its line.
-    private func pill(dark: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+    private func pill(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: 5) { content() }
             .font(.sansSemibold(14))
-            .foregroundStyle(dark ? Hue.surface : Hue.ink)
+            .foregroundStyle(Hue.surface)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 12)
             .frame(minHeight: 32)
-            .background(dark ? Hue.ink : Hue.fill, in: Capsule())
+            .background(Hue.ink, in: Capsule())
     }
 
     /// The logo's disc, Instagram's strip height less its padding.
     static let logo: CGFloat = 48
 }
+
