@@ -14,13 +14,16 @@ enum OnboardingAccount {
     case create, logIn
     /// Forgot password (onboarding 40, Instagram's flow): the email, the emailed code, a new password.
     case forgot, code, newPassword
+    /// A new account's emailed code (onboarding 60), after Create account, or after Log in for an account whose code
+    /// was never typed. The same screen as Forgot password's code.
+    case confirm
 
     var title: String {
         switch self {
         case .create: "Create account"
         case .logIn: "Log in"
         case .forgot: "Find your account"
-        case .code: "Enter the code"
+        case .code, .confirm: "Enter the code"
         case .newPassword: "Make a new password"
         }
     }
@@ -28,7 +31,7 @@ enum OnboardingAccount {
     var button: String {
         switch self {
         case .logIn, .newPassword: "Log in"
-        case .create, .code: "Next"
+        case .create, .code, .confirm: "Next"
         case .forgot: "Send code"
         }
     }
@@ -39,15 +42,18 @@ enum OnboardingAccount {
         switch self {
         case .logIn: nil
         case .forgot, .newPassword: "lock"
-        case .create, .code: "envelope"
+        case .create, .code, .confirm: "envelope"
         }
     }
 
     /// Forgot password's steps.
     var resets: Bool { self == .forgot || self == .code || self == .newPassword }
 
+    /// The emailed code's screen, Forgot password's or a new account's.
+    var takesCode: Bool { self == .code || self == .confirm }
+
     /// Where the back chevron goes: Forgot password steps back through itself to Log in, the rest to
-    /// the Welcome (nil). The new password's goes to Log in too, dropping the code's sign-in (Jesse,
+    /// the Welcome (nil), but a new account's code, which goes back where it came from (`AccountForm.codeFor`). The new password's goes to Log in too, dropping the code's sign-in (Jesse,
     /// 2026-11-19: "add", the mock's chevron).
     var back: OnboardingAccount? {
         switch self {
@@ -74,6 +80,9 @@ final class AccountForm {
     private(set) var textedPhone: String?
     /// "Send code again" went: its link says Sent until the screen is left.
     private(set) var resent = false
+    /// Create account or Log in, when its email still wants its code (onboarding 60): the code screen goes back
+    /// there, and after Create account the code saves its password too.
+    private(set) var codeFor: OnboardingAccount?
     /// The new password reached the server, so a retry after a failed profile read doesn't send it
     /// again (the server would call it the old one).
     private var passwordSaved = false
@@ -103,7 +112,7 @@ final class AccountForm {
         case .logIn: Self.looksLikeEmail(email) && password.count >= 6
         case .create: Self.looksLikeEmail(email) && password.count >= Self.newPasswordLength
         case .forgot: Self.looksLikeEmail(email)
-        case .code: code.count == 6
+        case .code, .confirm: code.count == 6
         case .newPassword: password.count >= Self.newPasswordLength
         }
     }
@@ -133,11 +142,22 @@ final class AccountForm {
             refused = await auth.sendCode(to: PhoneNumber.sent(digits))
             textedPhone = refused == nil ? digits : nil
         case .logIn where !auth.hasAccount:
-            refused = await auth.signIn(email: mail, password: password)
+            codeFor = nil
+            refused = await logIn(auth: auth)
         case .create where !auth.hasAccount:
+            codeFor = nil
             let made = await auth.signUp(email: mail, password: password)
-            refused = made.error ?? (made.needsConfirm ? "Check your email to confirm, then log in." : nil)
+            if made.needsCode { askForCode(after: .create) }
+            refused = made.error
         case .logIn, .create:
+            refused = nil
+        case .confirm where !auth.hasAccount:
+            refused = await auth.verifyEmailCode(email: mail, code: code)
+            passwordSaved = false
+            if refused == nil, codeFor == .create { refused = await saveNewPassword(auth: auth) }
+        case .confirm where codeFor == .create && !passwordSaved:
+            refused = await saveNewPassword(auth: auth)
+        case .confirm:
             refused = nil
         case .forgot:
             refused = await auth.sendResetCode(email: mail)
@@ -145,7 +165,7 @@ final class AccountForm {
             // Back here and sent again: the old code no longer works, so its box starts empty.
             if refused == nil { code = "" }
         case .code:
-            refused = await auth.verifyResetCode(email: mail, code: code)
+            refused = await auth.verifyEmailCode(email: mail, code: code)
             // The new password's box starts empty, not with the one that didn't work, and this
             // code's new password is still to be saved (a reset backed out of and done again).
             if refused == nil { password = ""; passwordSaved = false }
@@ -159,12 +179,39 @@ final class AccountForm {
         if let stuck = await then() { refuse(stuck) }
     }
 
-    /// The code screen's "Send code again".
-    func resend(auth: AuthStore) async {
+    /// Log in's password, and for an account whose code was never typed, its code sent and asked for. A code sent to
+    /// this email in the last minute still works, so the server's "not yet" goes to the code too.
+    private func logIn(auth: AuthStore) async -> String? {
+        let refused = await auth.signIn(email: mail, password: password)
+        guard refused == AuthStore.Words.noCodeYet else { return refused }
+        let sent = await auth.sendSignUpCode(email: mail)
+        guard sent == nil || sent == AuthStore.Words.tooMany else { return sent }
+        askForCode(after: .logIn)
+        return nil
+    }
+
+    private func askForCode(after way: OnboardingAccount) {
+        codeFor = way
+        code = ""
+        resent = false
+    }
+
+    /// After a new account's code: the password just typed becomes its own, so a password someone else gave this
+    /// email first, before anyone proved it, stops working (GoTrue keeps the first sign-up's). The same one is fine.
+    private func saveNewPassword(auth: AuthStore) async -> String? {
+        let refused = await auth.setPassword(password)
+        guard refused == nil || refused == AuthStore.Words.samePassword else { return refused }
+        passwordSaved = true
+        return nil
+    }
+
+    /// The code screen's "Send code again": a new account's, or Forgot password's.
+    func resend(_ way: OnboardingAccount, auth: AuthStore) async {
         guard !busy, !resent else { return }
         busy = true
         defer { busy = false }
-        if let refused = await auth.sendResetCode(email: mail) { return refuse(refused) }
+        let refused = way == .confirm ? await auth.sendSignUpCode(email: mail) : await auth.sendResetCode(email: mail)
+        if let refused { return refuse(refused) }
         resent = true
         AccessibilityNotification.Announcement("Code sent").post()
     }
@@ -176,8 +223,8 @@ final class AccountForm {
     }
 
     /// Continue with Apple or Google: `ask` puts its sheet up and signs in, then `then` is what comes next, given the
-    /// person's name, and answers a line when it couldn't go on. On Log in, "Log in instead" points at its own boxes.
-    func signIn(_ way: SignInWay, logIn: Bool = false, _ ask: () async -> AuthStore.SignInAnswer,
+    /// person's name, and answers a line when it couldn't go on.
+    func signIn(_ way: SignInWay, _ ask: () async -> AuthStore.SignInAnswer,
                 then: (String?) async -> String?) async {
         guard !busy, !signingIn else { return }
         message = nil
@@ -186,7 +233,7 @@ final class AccountForm {
         defer { asking = nil }
         switch await ask() {
         case .cancelled: break
-        case .refused(let line): refuse(way, logIn && line == AuthStore.Words.taken ? AuthStore.Words.takenHere : line)
+        case .refused(let line): refuse(way, line)
         case .signedIn(var name):
             if way == .apple { appleName = name ?? appleName; name = appleName }
             if let stuck = await then(name) { refuse(way, stuck) }
@@ -243,7 +290,7 @@ struct AccountFields: View {
         VStack(alignment: .leading, spacing: 0) {
             if way == .logIn { outsideFirst }
             if way == .forgot { OnboardingSubline("We'll email you a code.", color: Hue.hingeSub) }
-            if way == .code {
+            if way.takesCode {
                 Text("We sent it to \(Text(form.mail).fontWeight(.semibold).foregroundStyle(Hue.ink)).")
                     .font(.apple(15))
                     .foregroundStyle(Hue.hingeSub)
@@ -251,7 +298,7 @@ struct AccountFields: View {
                     .padding(.top, 6)
             }
             VStack(alignment: .leading, spacing: 0) {
-                if way != .code && way != .newPassword {
+                if !way.takesCode && way != .newPassword {
                     box(takesPhone ? "Phone number or email" : "Email", .email,
                         top: way == .logIn ? LogInMetric.orGap : 24) {
                         TextField("", text: $form.email)
@@ -263,8 +310,8 @@ struct AccountFields: View {
                             .accessibilityLabel(takesPhone ? "Phone number or email" : "Email")
                     }
                 }
-                if way == .code { codeBox }
-                if way != .forgot && way != .code && !phoned {
+                if way.takesCode { codeBox }
+                if way != .forgot && !way.takesCode && !phoned {
                     box(way == .newPassword ? "New password" : "Password", .password) {
                         HStack(spacing: 0) {
                             Group {
@@ -299,7 +346,7 @@ struct AccountFields: View {
             if way == .logIn, !phoned {
                 link("Forgot password?", action: forgot).disabled(form.signingIn).transition(.opacity)
             }
-            if way == .code {
+            if way.takesCode {
                 link(form.resent ? "Sent" : "Send code again", action: resend)
                     .disabled(form.resent)
                     .contentTransition(.opacity)
@@ -310,7 +357,7 @@ struct AccountFields: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: phoned)
         .onSubmit { if focus == .email && way != .forgot && !phoned { focus = .password } else { submit() } }
         .onAppear {
-            focus = way == .code ? .code : way == .newPassword ? .password : .email
+            focus = way.takesCode ? .code : way == .newPassword ? .password : .email
             Captcha.warm()  // the robot check's pass, made while they type
         }
     }

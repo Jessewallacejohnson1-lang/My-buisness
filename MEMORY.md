@@ -100,8 +100,9 @@ or its `docs/rules/` file and leaves here.
   read-only SQL `select ... from get_town_feed()` fails "permission denied" on
   `private.heart_count`.
 - 2026-10-13 — Anonymous sign-in is on in the live project, so a POST to `/auth/v1/signup`
-  without an email quietly makes an anonymous account. Proof accounts sign up with email and
-  password (sign-up confirms itself); delete their avatar files through the Storage API (SQL
+  without an email quietly makes an anonymous account. Proof accounts are made through the admin
+  API already proved (a sign-up waits for its emailed code since BP app onboarding 60), then log in with
+  email and password; delete their avatar files through the Storage API (SQL
   deletes on `storage.objects` are refused) before deleting the users.
 - 2026-11-05 — Supabase's publishable key ships in the app, on `apikey` only (BP app backlog 11). The
   master key is server-side only and never enters the client, a screenshot, or a commit.

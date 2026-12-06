@@ -22,7 +22,7 @@ final class Captcha: NSObject, WKScriptMessageHandler {
     /// The auth calls the server checks (GoTrue: sign-up, anonymous ones too, email sign-in, the codes'
     /// sends). Google, a refresh and typing a code need no pass.
     static func guards(_ path: String) -> Bool {
-        ["signup", "token?grant_type=password", "otp", "recover"].contains(path)
+        ["signup", "token?grant_type=password", "otp", "recover", "resend"].contains(path)
     }
 
     /// The check takes 4 to 6 s on the simulator (2026-12-03), so the email and phone screens make a pass
