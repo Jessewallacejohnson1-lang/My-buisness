@@ -218,7 +218,7 @@ test("a School page whose entry is a Place shows that Place's Search logo and ph
                  delete from public.place_photos where entry_id = 'test-school'`);
 });
 
-// business-accounts 03: the setup's Find lists Organizer pages beside Places (`match_pages`, *_place_claim_state.sql).
+// business-accounts 03: the setup's Find lists Organizer pages beside Places (`match_pages`, *_match_pages.sql).
 test("the setup's Find lists an Organizer's page by name, with its kind and own email, till someone runs it", async () => {
   await reset();
   const find = (who, name) => as(who, 'select * from public.match_pages($1, $2)', [TOWN, name]);

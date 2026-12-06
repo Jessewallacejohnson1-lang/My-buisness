@@ -37,7 +37,8 @@ struct PlaceMatch: Decodable, Hashable, Identifiable {
     var isPage: Bool { page == true }
 }
 
-/// The calls a Claim makes (migrations `*_place_claims.sql`, `*_place_claim_state.sql`).
+/// The calls a Claim makes (migrations `*_place_claims.sql`, `*_organizers.sql`, `*_place_claim_state.sql`,
+/// `*_match_pages.sql`).
 struct ClaimAPI {
     let db: Supabase
 
