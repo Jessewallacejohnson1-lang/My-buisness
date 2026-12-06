@@ -1139,10 +1139,14 @@ struct OnboardingWelcome: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// The two words are Apple's links in `Text` (launch-ready 02); the line's `openURL` takes them to the in-app browser.
     private var terms: Text {
-        let terms = Text("Terms").fontWeight(.semibold).underline()
-        let privacy = Text("Privacy Policy").fontWeight(.semibold).underline()
-        return Text("By continuing, you agree to our \(terms) and \(privacy).")
+        func link(_ word: String, _ url: URL) -> Text {
+            var words = AttributedString(word)
+            words.link = url
+            return Text(words).fontWeight(.semibold).underline()
+        }
+        return Text("By continuing, you agree to our \(link("Terms", Legal.terms)) and \(link("Privacy Policy", Legal.privacy)).")
     }
 
     /// The pills, the Terms line and Log in, from the bottom up.
@@ -1176,6 +1180,8 @@ struct OnboardingWelcome: View {
                 }
                 .font(.apple(13))
                 .foregroundStyle(.white.opacity(0.88))
+                .tint(.white.opacity(0.88))             // the links keep the line's white
+                .environment(\.openURL, OpenURLAction { InAppBrowser.open($0); return .handled })
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
                 .padding(.top, 18)

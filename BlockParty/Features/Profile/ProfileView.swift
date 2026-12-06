@@ -290,6 +290,14 @@ struct ProfileView: View {
                 }
                 ProfileRow(icon: "info.circle", title: "About BlockParty.",
                            action: { showAbout = true })
+                // launch-ready 02: the website's two pages in the in-app browser, and an email to Jesse.
+                ProfileRowDivider()
+                ProfileRow(icon: "doc.text", title: "Terms", action: { InAppBrowser.open(Legal.terms) })
+                ProfileRowDivider()
+                ProfileRow(icon: "lock", title: "Privacy Policy", action: { InAppBrowser.open(Legal.privacy) })
+                ProfileRowDivider()
+                ProfileRow(icon: "questionmark.circle", title: "Contact us",
+                           action: { UIApplication.shared.open(Legal.contact) })
                 // Only a real account has a number to change; only you see it (onboarding 17).
                 if PhoneSignIn.isOn, friendsBook.hasAccount() {
                     ProfileRowDivider()

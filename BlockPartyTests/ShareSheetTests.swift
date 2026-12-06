@@ -263,7 +263,7 @@ final class ShareSheetTests: XCTestCase {
         let parts = try XCTUnwrap(URLComponents(url: PhotoReport.wrongDetail(place: "Flour & Flower"),
                                                 resolvingAgainstBaseURL: false))
         XCTAssertEqual(parts.scheme, "mailto")
-        XCTAssertEqual(parts.path, "contact@blockpartyapp.com")
+        XCTAssertEqual(parts.path, "blockparty.mn.app@gmail.com")
         XCTAssertEqual(parts.queryItems?.first { $0.name == "subject" }?.value, "Wrong detail on Flour & Flower")
         XCTAssertEqual(parts.queryItems?.count, 2)
     }
