@@ -1,0 +1,132 @@
+//
+//  Push.swift
+//  Block Party — push alerts reach the phone (BP app docs/plans/notifications, ticket 02). Once the person says yes
+//  to Apple's ask, Apple gives this phone a token. It goes to the server as the signed-in account's at each launch
+//  and each sign-in (`register_push_token`), with whether this is a development build (Apple's sandbox) or a
+//  TestFlight or App Store one; Log out takes it back (`forget_push_token`), and Delete account takes it with the
+//  account. The server's `send-push` Edge Function sends. A tap on an alert opens the page its link names (an Event,
+//  a person, a Group) or its chat.
+//
+
+import UIKit
+import UserNotifications
+
+enum Push {
+    /// The phone's token, kept so Log out can name it.
+    nonisolated static let tokenKey = "bp.push.token"
+
+    /// The tap waiting for the shell to open it (`RootView`).
+    static let taps = PushTaps()
+
+    /// Apple's ask (Apple shows it only the first time); a yes asks Apple for the token.
+    static func ask() async {
+        let yes = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        if yes { UIApplication.shared.registerForRemoteNotifications() }
+    }
+
+    /// Apple's ask hasn't been shown yet.
+    static func notAsked() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+    }
+
+    /// At each launch and each sign-in: with alerts allowed, Apple hands the token over again (`PushDelegate`).
+    static func refresh() async {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral: UIApplication.shared.registerForRemoteNotifications()
+        default: break
+        }
+    }
+
+    /// Apple's token for this phone: kept, and sent as the signed-in account's. Signed out, it waits for the next
+    /// sign-in's `refresh`.
+    static func arrived(_ token: Data, supabase: Supabase? = nil, phone: UserDefaults = .standard,
+                        sandbox: Bool = Push.sandbox(provision: Push.provision)) async {
+        let supabase = supabase ?? .app
+        let hex = hex(token)
+        phone.set(hex, forKey: tokenKey)
+        guard supabase.auth.userId != nil else { return }
+        do {
+            try await supabase.rpc("register_push_token", ["p_token": hex, "p_sandbox": sandbox])
+        } catch {
+            Log.network("Push: token not kept: \(error)")
+        }
+    }
+
+    /// Log out: this phone stops getting the account's alerts. ponytail: offline, the row stays until the next
+    /// sign-in on this phone takes it over (`register_push_token`); a retry queue if that ever matters.
+    static func forget(supabase: Supabase, phone: UserDefaults = .standard) async {
+        guard let hex = phone.string(forKey: tokenKey), supabase.auth.userId != nil else { return }
+        do {
+            try await supabase.rpc("forget_push_token", ["p_token": hex])
+        } catch {
+            Log.network("Push: token not forgotten: \(error)")
+        }
+    }
+
+    nonisolated static func hex(_ token: Data) -> String { token.map { String(format: "%02x", $0) }.joined() }
+
+    /// The build's own provisioning profile: a development or ad hoc build carries one; Apple strips it from a
+    /// TestFlight or App Store build.
+    nonisolated static var provision: Data? {
+        Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
+    }
+
+    /// Whether Apple gave this build's tokens on its sandbox: only when its profile says `development`.
+    nonisolated static func sandbox(provision: Data?) -> Bool {
+        guard let provision, let text = String(data: provision, encoding: .isoLatin1) else { return false }
+        return text.range(of: #"<key>aps-environment</key>\s*<string>development</string>"#,
+                          options: .regularExpression) != nil
+    }
+
+    /// What a tap on an alert opens.
+    nonisolated enum Tap: Equatable {
+        /// An Event's, a person's or a Group's link, as the app opens it from anywhere.
+        case link(URL)
+        case chat(String)
+
+        /// From the alert's payload (`send-push`): its `chat`, else its `link`.
+        init?(_ payload: [AnyHashable: Any]) {
+            if let chat = payload["chat"] as? String, UUID(uuidString: chat) != nil {
+                self = .chat(chat.lowercased())
+            } else if let link = (payload["link"] as? String).flatMap(URL.init(string:)) {
+                self = .link(link)
+            } else {
+                return nil
+            }
+        }
+    }
+}
+
+/// The last tap on an alert, until the shell takes it.
+@Observable
+final class PushTaps {
+    var waiting: Push.Tap?
+
+    func take() -> Push.Tap? {
+        defer { waiting = nil }
+        return waiting
+    }
+}
+
+/// Apple's calls about push: the token, and a tap on an alert, even one that launched the app.
+final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { await Push.arrived(deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Log.network("Push: Apple gave no token: \(error)")
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse) async {
+        let tap = Push.Tap(response.notification.request.content.userInfo)
+        await MainActor.run { Push.taps.waiting = tap }
+    }
+}

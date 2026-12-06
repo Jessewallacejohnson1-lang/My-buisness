@@ -11,6 +11,8 @@ import MapboxMaps
 @main
 struct BlockPartyApp: App {
     @StateObject private var auth = AuthStore.shared
+    /// Push's token and alert taps (BP app notifications 02).
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
 
     init() {
         registerBlockPartyFonts()

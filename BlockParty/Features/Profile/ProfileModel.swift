@@ -438,7 +438,11 @@ final class ProfileModel {
         return square.jpegData(compressionQuality: 0.85)
     }
 
-    func signOut() async { await endSession() }
+    /// Log out: the phone's push token leaves the account first, while the call can still go as it (notifications 02).
+    func signOut() async {
+        await Push.forget(supabase: supabase, phone: phone)
+        await endSession()
+    }
 
     /// Settings' Delete account (BP app launch-ready 01; Apple 5.1.1(v)): the server takes the rows, the
     /// files and the account, and only then does the phone sign out. A failure stays signed in and says

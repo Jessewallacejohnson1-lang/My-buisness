@@ -130,6 +130,8 @@ nonisolated struct WaitingCode {
     private(set) var group: String?
     /// An Event's link (share-sheet 03): its page once the tabs are up.
     private(set) var event: String?
+    /// A chat an alert named (notifications 02): it opens once the tabs are up.
+    private(set) var chat: String?
 
     /// `signedOut`: the launch has looked and found no account. While it's still looking that's
     /// false, and `foundNoAccount` puts it right.
@@ -177,6 +179,15 @@ nonisolated struct WaitingCode {
         guard ready, let event else { return nil }
         self.event = nil
         return event
+    }
+
+    mutating func openChat(_ id: String) { chat = id }
+
+    /// The chat to open now, once. Nothing until `ready`, and it stays till then.
+    mutating func takeChat(ready: Bool) -> String? {
+        guard ready, let chat else { return nil }
+        self.chat = nil
+        return chat
     }
 
     /// An account ended: what it was waiting for isn't the next person's.
