@@ -44,7 +44,7 @@ enum CalendarMetric {
     /// third under its glass, a fourth on the tallest iPhones (picked). The rest follow with the next step.
     static let firstRows = 4
     /// The "Still on" row on top of a day's card (data-audit 08): Apple Calendar's all-day row, as the mock drew it.
-    static let stillTitleTop: CGFloat = 2
+    static let stillTitleTop: CGFloat = 4
     static let stillTitleBottom: CGFloat = 8
     static let stillBottom: CGFloat = 12
     static let chipGap: CGFloat = 10
@@ -586,18 +586,23 @@ struct StillOnRow: View {
                                 NavigationLink(value: event.item) { chip(event) }
                             }
                         }
-                        .buttonStyle(.press(.squish))
+                        // A chip with a photo takes the Picture press (taste.md 2026-12-02); none, the squish.
+                        .buttonStyle(.press(event.photo != nil ? .picture(corner: CalendarMetric.chipRadius) : .squish))
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(event.item.title), \(Self.until(event))")
                     }
                 }
-                .padding(.horizontal, CalendarMetric.rowLead)
+                .scrollTargetLayout()
             }
+            // Snaps to a chip as the mock's; chips that fit leave the swipe to the day pager.
+            .contentMargins(.horizontal, CalendarMetric.rowLead, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
             .padding(.bottom, CalendarMetric.stillBottom)
             Rectangle()
                 .fill(Hue.hairline)
-                .frame(height: 0.5)
+                .frame(height: 1)
         }
     }
 
@@ -613,6 +618,7 @@ struct StillOnRow: View {
             Hue.edge
                 .frame(width: CalendarMetric.chipPhoto, height: CalendarMetric.chipPhoto)
                 .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.edge) } }
+                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: CalendarMetric.chipPhotoRadius, style: .continuous))
             VStack(alignment: .leading, spacing: CalendarMetric.rowLines) {
                 Text(event.item.title)
