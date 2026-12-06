@@ -239,6 +239,8 @@ final class EventKitCalendar: PhoneCalendar {
     private var store: EKEventStore { Self.store }
     /// Shown in the entry's notes, so the person knows where it came from.
     static let note = "Added by BlockParty"
+    /// The note before the name became BlockParty. (2026-12-05): entries already on phones still carry it.
+    static let oldNote = "Added by Block Party"
 
     var hasAccess: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
@@ -255,7 +257,7 @@ final class EventKitCalendar: PhoneCalendar {
         let day = YouCalendar.calendar.startOfDay(for: entry.starts)
         let next = YouCalendar.calendar.date(byAdding: .day, value: 1, to: day) ?? day
         let found = store.events(matching: store.predicateForEvents(withStart: day, end: next, calendars: nil))
-        return found.first { $0.notes == Self.note && $0.title == entry.title && $0.isAllDay == entry.allDay
+        return found.first { ($0.notes == Self.note || $0.notes == Self.oldNote) &&$0.title == entry.title && $0.isAllDay == entry.allDay
                              && (entry.allDay || $0.startDate == entry.starts) }?.calendarItemIdentifier
     }
 
