@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feedOf, fileOf, listen, schoolReads } from '../functions/live-scores/index.ts';
+import { feedOf, fileOf, listen, schoolReads, statsFile } from '../functions/live-scores/index.ts';
 
 const SCHOOL = 'https://gobennies.com/api/livestats?game_id=10289';
 const hockey = readFileSync(new URL('sidearm-live-csb-whockey.json', import.meta.url), 'utf8');
@@ -140,4 +140,71 @@ test("each game's stat-crew file from SIDEARM's list: SJU's built from the list 
   // A live page off SIDEARM's stats, and no id: no file.
   assert.equal(fileOf(game(1, '', 'mbball', sju, {}, 'https://stats.statbroadcast.com/broadcast/?id=1', null)), null);
   assert.equal(fileOf(game(undefined, '', 'mbball', sju, {}, 'https://gojohnnies.com/sidearmstats/mbball/summary', null)), null);
+});
+
+// SJU vs St. Olaf, 2026-12-05 5:40 PM: the game push and the stats push of the same second (game-card 44).
+const sju = JSON.parse(readFileSync(new URL('sidearm-push-csbsju-mbball-stats.json', import.meta.url), 'utf8'));
+
+test("a stats push is kept only with a game whose score its teams' totals are", () => {
+  assert.deepEqual([sju.game.HomeTeam.Score, sju.game.VisitingTeam.Score], [48, 36]);
+  assert.deepEqual(statsFile(sju.game, sju.stats), { Game: sju.game, Stats: sju.stats }, '48-36 both ways');
+  const ahead = { ...sju.game, HomeTeam: { ...sju.game.HomeTeam, Score: 50 } };
+  assert.equal(statsFile(ahead, sju.stats), null, 'the score moved on before the stats: wait for the next');
+  assert.equal(statsFile(undefined, sju.stats), null, 'no game the database took yet');
+  assert.equal(statsFile(sju.game, { HomeTeam: {}, VisitingTeam: {} }), null, 'no totals');
+});
+
+test("one minute's stats push reaches the database with its game, never before the database takes the game", async (t) => {
+  const start = Date.parse('2026-12-05T23:40:00.500Z'); // not a backup minute
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start });
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  const realFetch = globalThis.fetch;
+  const file = (o) => new Response(`cb(${JSON.stringify(o)});`);
+  globalThis.fetch = async (url) => {
+    url = String(url);
+    if (url.includes('/negotiate')) return Response.json({ ConnectionToken: 'token' });
+    if (url.endsWith('jsonp:old_game')) return file({ ...sju.game, Date: '12/2/2026' });
+    if (url.endsWith('jsonp:csbsju_mbball_game')) return file(sju.game);
+    if (url.endsWith('jsonp:csbsju_mbball_stats')) return file(sju.stats);
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const joined = [];
+  const realSocket = globalThis.WebSocket;
+  globalThis.WebSocket = class {
+    constructor() {
+      const say = (ms, frame) => setTimeout(() => this.onmessage({ data: JSON.stringify(frame) }), ms);
+      const push = (topic, file) => ({ M: [{ M: 'message', A: [{ group: `livestats/csbsju/mbball/${topic}`,
+        data: `GET:https://api-realtime-stats.prod.sidearmdev.com/jsonp:${file}` }] }] });
+      say(10, { S: 1 });
+      say(1000, push('stats', 'csbsju_mbball_stats')); // before any game: kept, not sent
+      say(2000, push('game', 'old_game')); // Dec 2's game: the database refuses it
+      say(3000, push('game', 'csbsju_mbball_game')); // today's: the waiting stats go with it
+    }
+    send(m) { joined.push(JSON.parse(m).A[0]); }
+    close() {}
+  };
+  const reads = [];
+  const rpc = async (name, body) => {
+    if (name === 'live_feeds') return [];
+    assert.equal(name, 'record_live_read');
+    reads.push(body);
+    return body.p_game?.Date === '12/2/2026' ? 'failed' : 'live';
+  };
+  try {
+    let done = false;
+    const run = listen([{ id: 'sju', grp: 'livestats/csbsju/mbball/game' }], rpc, start).finally(() => { done = true; });
+    for (let i = 0; i < 200 && !done; i++) {
+      await new Promise((go) => setImmediate(go));
+      t.mock.timers.tick(500);
+    }
+    await run;
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.WebSocket = realSocket;
+  }
+  assert.deepEqual(joined, ['livestats/csbsju/mbball/game', 'livestats/csbsju/mbball/plays', 'livestats/csbsju/mbball/stats']);
+  assert.deepEqual(reads.map((r) => [r.p_game?.Date ?? r.p_game?.Game?.Date, 'Stats' in (r.p_game ?? {})]),
+                   [['12/2/2026', false], ['12/5/2026', false], ['12/5/2026', true]]);
+  assert.equal(reads[2].p_game.Stats.HomeTeam.Totals.Values.Points, '48');
 });

@@ -1,7 +1,8 @@
 // Each player's stats on a college basketball game's page (supabase/migrations/*_player_stats.sql, BP app
 // docs/plans/game-card/issues/35-player-stats.md), run in PGlite on SIDEARM's own file of CSB 54, Simpson 61
 // (2026-11-14, sidearmstats.com/csb/wbball): the whole file's player lines reach club_events.player_stats, the host
-// first and most points first, from the school's file and the backup but never from a push. Run: `npm test` here.
+// first and most points first, from the school's file, the backup, and a stats push the live-scores function joined to
+// its game (game-card 44), never a game push alone. Run: `npm test` here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -70,6 +71,13 @@ test("another game's file, a push, and a file with no players write nothing", as
   await read('push', { Game: file.Game });
   await read('school', whole({}, { HomeTeam: {}, VisitingTeam: {} }));
   assert.equal(await stats(), null);
+});
+
+test('a stats push joined to its game writes the lines, even while the school file carries the score (game-card 44)', async () => {
+  await fresh();
+  await read('school', whole({}, null));
+  assert.equal(await read('push', whole(), 1), 'held', "the school's score stays");
+  assert.equal((await stats())[0].total.pts, 54);
 });
 
 test("the backup held behind the school's file keeps the school's stats", async () => {
