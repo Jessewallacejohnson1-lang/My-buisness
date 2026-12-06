@@ -1169,6 +1169,16 @@ struct CommunityAPI {
         return Set(rows.map(\.id))
     }
 
+    /// The reader's order for the Event calendar's next 14 Town days (BP app feed-learns 24): each public Event's care
+    /// points from the Town feed's recipe and whether it fits them, by id (`get_calendar_order`). Signed out, the
+    /// public key's: importance and in town only.
+    func getCalendarOrder() async throws -> CalendarOrder {
+        struct Row: Decodable { let id: String; let points: Double; let fits: Bool }
+        let rows: [Row] = try Supabase.decode(await db.rpc("get_calendar_order", anon: true))
+        return CalendarOrder(ranks: Dictionary(rows.map { ($0.id, CalendarOrder.Rank(points: $0.points, fits: $0.fits)) },
+                                               uniquingKeysWith: { first, _ in first }))
+    }
+
     /// Search's Event calendar (BP app five-tabs 10): a year of the Town's public Events from the 1st of this month,
     /// every date of a series, as Event cards: `get_town_calendar`. Signed out, it reads with the public key, as the
     /// Town feed does. Decoded off the main thread: it is about four times the feed's cards. One request answers at

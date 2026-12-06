@@ -45,6 +45,17 @@ enum CalendarMetric {
     static let firstRows = 4
 }
 
+/// The reader's order for the calendar's next 14 Town days (BP app feed-learns 24, `get_calendar_order`): each Event's
+/// care points from the Town feed's recipe and whether it fits them, by Event id, and when it was read.
+struct CalendarOrder {
+    struct Rank: Equatable {
+        var points: Double
+        var fits: Bool
+    }
+    var ranks: [String: Rank]
+    var at = Date.now
+}
+
 /// The calendar's rules: which months, how a month lays out, which day a move lands on. Pure, so the tests
 /// drive it with fixed dates.
 enum EventCalendar {
@@ -83,6 +94,26 @@ enum EventCalendar {
     /// Every day of the months, in order.
     static func days(_ months: [Date]) -> [Date] {
         months.flatMap { grid($0).compactMap { $0 } }
+    }
+
+    /// A day's Events in the reader's order (BP app feed-learns 24; Jesse, 2026-12-05): up to 3 on now that fit them
+    /// first, then the rest by points, then the Going count, then the calendar's order; those already over last, in
+    /// the calendar's order. A day the order has none of (past days, 15 days on, a failed read) keeps the calendar's
+    /// order, and an Event it lacks (added since the read) comes after those it has. `now` is the order's read time,
+    /// so rows move only with a new read, never under a finger.
+    static func forYou(_ events: [DailyEvent], order: CalendarOrder?, now: Date) -> [DailyEvent] {
+        guard let ranks = order?.ranks, events.contains(where: { ranks[$0.id] != nil }) else { return events }
+        typealias Row = (at: Int, event: DailyEvent, points: Double)
+        let rows: [Row] = events.enumerated().map { ($0.offset, $0.element, ranks[$0.element.id]?.points ?? -1) }
+        let best = { (a: Row, b: Row) in
+            (a.points, a.event.item.goingCount, -a.at) > (b.points, b.event.item.goingCount, -b.at)
+        }
+        let over = rows.filter { $0.event.isOver(now) }
+        let first = rows.filter { !$0.event.isOver(now) && $0.event.isNow(now) && ranks[$0.event.id]?.fits == true }
+            .sorted(by: best).prefix(3)
+        let firstAt = Set(first.map(\.at))
+        let rest = rows.filter { !$0.event.isOver(now) && !firstAt.contains($0.at) }.sorted(by: best)
+        return (Array(first) + rest + over).map(\.event)
     }
 
     /// The read's Events in the calendar's order: by day, a day's timed Events soonest first and then its
@@ -252,7 +283,8 @@ struct EventCalendarView: View {
                     // for their photos: a year of them at once kept the month on screen waiting behind the rest.
                     if EventCalendar.drawn(page, shown: month, furthest: furthest, reach: reach.months, in: months) {
                         let near = EventCalendar.near(page, month, in: months, reach: reach.months)
-                        // Each circle's photo without repeats (five-tabs 15); the day card keeps the read's order.
+                        // Each circle's photo without repeats (five-tabs 15), from the read's order; the day card is
+                        // the reader's (`forYou`).
                         grid(page, byDay: near ? model.calendarPhotos ?? byDay : [:], today: today, day: day,
                              loaded: events != nil)
                             .padding(.horizontal, CalendarMetric.gridInset)
@@ -397,7 +429,9 @@ struct EventCalendarView: View {
             AgendaPager(pages: pages, day: day, pick: { pick($0, from: day) }) { page in
                 // The picked day with the tap, the two each side a part at a time after (`reach`), as the months.
                 if EventCalendar.near(page, day, in: pages, reach: reach) {
-                    dayCard(page, events: byDay[page] ?? [], today: today, now: now, planned: planned, first: step == 0)
+                    let order = model.calendarOrder
+                    dayCard(page, events: EventCalendar.forYou(byDay[page] ?? [], order: order, now: order?.at ?? now),
+                            today: today, now: now, planned: planned, first: step == 0)
                 } else {
                     Color.clear.frame(height: 0)
                 }
