@@ -1542,9 +1542,8 @@ struct EventPage: View {
         // A game whose final is in shows its day alone, as its card (game-card 02).
         if item.game?.final != nil { return FactLines(first: day(when.start)) }
         guard when.timed else {
-            let last = when.end.addingTimeInterval(-1)
-            if Town.days(from: when.start, to: last) > 0 {
-                return FactLines(first: day(when.start), second: "Until \(day(last))")
+            if Town.days(from: when.start, to: when.lastDay) > 0 {
+                return FactLines(first: day(when.start), second: "Until \(day(when.lastDay))")
             }
             let written = item.allDay ? nil : nonempty(item.startTime)
             return FactLines(first: day(when.start), second: written)
@@ -1553,7 +1552,7 @@ struct EventPage: View {
         let start = Town.gregorian.component(.hour, from: when.start) * 60 + Town.gregorian.component(.minute, from: when.start)
         let length = Int(when.end.timeIntervalSince(when.start) / 60)
         guard length < PlaceHours.day else {
-            return FactLines(first: day(when.start), second: "\(Town.clock(when.start)) until \(day(when.end))")
+            return FactLines(first: day(when.start), second: "\(Town.clock(when.start)) until \(day(when.lastDay))")
         }
         return FactLines(first: day(when.start),
                          second: length > 0 ? PlaceHours.line([start..<start + length]) : Town.clock(when.start))

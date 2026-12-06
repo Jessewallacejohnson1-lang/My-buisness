@@ -43,7 +43,7 @@ final class EventCalendarTests: XCTestCase {
         let sale = try event("sale", "2026-12-05", nil, until: "2026-12-07 17:00", allDay: true)
         let mass = try event("mass", "2026-12-10", "8:30 AM", until: "2026-12-10 09:30")
         let still = EventCalendar.stillOn([drawings, band, sale, mass], from: day("2026-12-01"))
-        XCTAssertEqual(EventCalendar.lastDay(of: try XCTUnwrap(drawings.when)), day("2026-12-14"))
+        XCTAssertEqual(try XCTUnwrap(drawings.when).lastDay, day("2026-12-14"))
         XCTAssertEqual(still[day("2026-12-01")]?.map(\.id), ["drawings"], "began last month: on from the 1st")
         XCTAssertEqual(still[day("2026-12-14")]?.map(\.id), ["drawings"])
         XCTAssertNil(still[day("2026-12-15")], "ends at midnight: the day before is its last")
@@ -52,6 +52,19 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertNil(still[day("2026-12-05")]?.first { $0.id == "sale" }, "its first day is its own, not still on")
         XCTAssertEqual(still[day("2026-12-10")]?.map(\.id), ["drawings"], "a one-day Event is never still on")
         XCTAssertEqual(still.keys.count, 14)
+    }
+
+    /// The chip, the Event page and every "Until" give one last day (data-audit 09): a show to midnight Dec 15 is on to
+    /// Dec 14, and a band until 1 AM is that night's.
+    func testEveryUntilReadsOneLastDay() {
+        let show = EventWhen(start: town("2026-10-28 10:00"), end: town("2026-12-15 00:00"), timed: true)
+        XCTAssertEqual(show.lastDay, day("2026-12-14"))
+        XCTAssertEqual(show.until(town("2026-12-06 12:00")), "Dec 14")
+        XCTAssertEqual(show.until(town("2026-12-10 12:00")), "Mon")
+        let band = EventWhen(start: town("2026-12-05 20:30"), end: town("2026-12-06 01:00"), timed: true)
+        XCTAssertEqual(band.lastDay, day("2026-12-05"))
+        XCTAssertEqual(band.until(band.start), "1 AM", "tonight's small hours, not tomorrow")
+        XCTAssertEqual(band.until(town("2026-12-06 00:30")), "1 AM", "still tonight after midnight")
     }
 
     // MARK: The photos (five-tabs 15)
