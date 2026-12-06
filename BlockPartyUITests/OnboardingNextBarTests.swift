@@ -45,21 +45,9 @@ final class OnboardingNextBarTests: XCTestCase {
         return next.frame
     }
 
-    /// Taps iPhone's contacts prompt through to allowed until the bar reads step 5: SpringBoard's
-    /// Continue, then the Contacts sheet's "Share All 7 Contacts" (iOS 26), whichever comes up.
+    /// Taps iPhone's contacts prompt through to allowed until the bar reads step 5.
     private func allowContacts(_ app: XCUIApplication) {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let sheet = XCUIApplication(bundleIdentifier: "com.apple.ContactsUI.LimitedAccessPromptView")
-        let allow = NSPredicate(format: "label == 'Continue' OR label BEGINSWITH 'Share All' OR label == 'Allow Full Access'")
-        let deadline = Date().addingTimeInterval(20)
-        while !bar(app, 5).exists, Date() < deadline {
-            // One tap a round: the sheet's button tapped while SpringBoard's alert still leaves goes stale.
-            for owner in [springboard, sheet] {
-                let button = owner.buttons.matching(allow).firstMatch
-                if button.exists, button.isHittable { button.tap(); break }
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        }
+        ContactsPrompt.allow { bar(app, 5).exists }
     }
 
     func testNextBarHoldsStillOnEveryStep() {
