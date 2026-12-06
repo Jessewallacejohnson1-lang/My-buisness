@@ -454,16 +454,18 @@ test('the Watch key never reaches a post: read, change, approve, write, or an Ev
   await asJob('change every row it can', 'update public.club_events set importance = 4');
   assert.deepEqual(await asJob('approve a post', `update public.club_events set status = 'approved' where id = $1 returning id`,
     [waiting]), []);
-  const refused = async (what, sql, params) => {
+  const refused = async (what, sql, params, why = /row-level security policy "watch never posts"/) => {
     await db.exec(`discard plans; set role watch; set request.jwt.claims = '{"role": "watch"}'`);
     try {
-      await assert.rejects(db.query(sql, params), /row-level security policy "watch never posts"/, what);
+      await assert.rejects(db.query(sql, params), why, what);
     } finally {
       await db.exec('reset role; reset request.jwt.claims');
     }
   };
   await refused('write a post', `insert into public.club_events (kind, status, title) values ('post', 'approved', 'x')`, []);
-  await refused('turn an Event into a post', `update public.club_events set kind = 'post' where id = $1`, [event]);
+  // A neighbour's Event: the lock on their own fields (loopholes 23) refuses it first.
+  await refused('turn an Event into a post', `update public.club_events set kind = 'post' where id = $1`, [event],
+                /watch never posts|only the job's own fields/);
   await refused("save an Event onto a post's id", `insert into public.club_events (id, status, title) values ($1, 'approved', 'x')
     on conflict (id) do update set title = excluded.title`, [post]);
   assert.deepEqual(await posts(), before, 'every post is as the neighbour left it');
