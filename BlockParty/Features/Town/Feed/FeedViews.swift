@@ -43,6 +43,12 @@ final class FeedViews {
         unsent.append(FeedAction(itemID: id, kind: kind, onNews: news))
     }
 
+    /// For Insights (BP app business-accounts 10): a Place or Organizer page opened, a tap on its directions or links,
+    /// or a card seen outside the Town feed. The server keeps one a day for each thing and kind.
+    func insight(_ id: String, _ on: FeedAction.Insight, _ kind: FeedAction.Kind) {
+        unsent.append(FeedAction(itemID: id, kind: kind, insight: on))
+    }
+
     /// Sends what is waiting, at most every 30 seconds, or now when the app leaves the
     /// screen. A batch that found no network, no account or a server down goes back in
     /// front of the next; one the server refuses (a bad row) is dropped, or it would
@@ -63,6 +69,31 @@ final class FeedViews {
     /// A new account: the last one's waiting views and opens are not this one's.
     func reset() {
         unsent = []
+    }
+}
+
+extension View {
+    /// A card outside the Town feed, seen for Insights (BP app business-accounts 10) as the feed counts a view: half
+    /// on screen for a second. Inside a scroll view; the Town feed keeps its own count.
+    func countsSeen(_ id: String, _ on: FeedAction.Insight) -> some View {
+        modifier(CountsSeen(id: id, on: on))
+    }
+}
+
+private struct CountsSeen: ViewModifier {
+    let id: String
+    let on: FeedAction.Insight
+    @Environment(\.feedViews) private var taps
+    @State private var halfOn = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollVisibilityChange(threshold: 0.5) { halfOn = $0 }
+            // Gone or scrolled off within the second: the wait is cancelled and nothing counts.
+            .task(id: halfOn) {
+                guard halfOn, (try? await Task.sleep(for: .seconds(TownFeed.viewAfter))) != nil else { return }
+                taps?.insight(id, on, .seen)
+            }
     }
 }
 

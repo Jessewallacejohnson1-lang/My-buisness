@@ -1,0 +1,281 @@
+// Fixed stories for the match and the link (supabase/migrations/*_place_claims.sql; BP app docs/plans/business-accounts,
+// ticket 02, SPEC's Testing Decisions, "Stories owed"; postcards skipped for Launch). Every open St. Joseph Place is
+// loaded from st_joseph_places.json (names and other names as live on 2026-12-06), beside a few made-up Places the
+// stories claim. Run in PGlite like the others: `npm install && npm test` in this folder.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { realDatabase } from './fixture.mjs';
+import { signedIn } from './as.mjs';
+
+const db = await realDatabase();
+const as = signedIn(db);
+const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+const [OWNER, RIVAL, KID, ADMIN, ANON] = [1, 2, 3, 4, 5].map(id);
+const TOWN = 'st-joseph-mn';
+const PHONE = '+1 (320) 555-0101';   // Own Cafe's listed number, and the owner's own checked one
+const real = JSON.parse(readFileSync(new URL('./st_joseph_places.json', import.meta.url), 'utf8'));
+
+// [entry, name, website, phone, town, closed]
+const MADE_UP = [
+  ['own-cafe', 'Own Cafe', 'https://www.owncafe.com/', PHONE, TOWN, false],
+  ['hosted-salon', 'Hosted Salon', 'https://hostedsalon.squarespace.com/', null, TOWN, false],
+  ['chain-north', 'Chain Store North', 'https://chainstore.com/', null, TOWN, false],
+  ['chain-south', 'Chain Store South', 'https://chainstore.com/', null, TOWN, false],
+  ['gone-diner', 'Gone Diner', 'https://gonediner.com/', null, TOWN, true],
+  ['far-cafe', 'Own Cafe Cold Spring', 'https://farcafe.com/', null, 'cold-spring-mn', false],
+];
+
+async function reset() {
+  await db.exec(`reset role; reset request.jwt.claims;
+    delete from public.place_claims; delete from public.place_facts; delete from public.places;
+    delete from public.town_profiles; delete from auth.users; delete from fake.calls; delete from fake.answer;
+    delete from vault.decrypted_secrets;
+    insert into fake.answer values (200, '{"id": "sent"}');
+    insert into vault.decrypted_secrets values ('resend', 're_test');`);
+  for (const [who, birthday, phone] of [[OWNER, '1980-04-02', '13205550101'], [RIVAL, '1985-06-01', null],
+                                        [KID, '2012-01-01', null], [ADMIN, '1990-01-01', null]]) {
+    await db.query(`insert into auth.users (id, email, phone, phone_confirmed_at)
+                    values ($1::uuid, $1 || '@example.com', $2::text, case when $2::text is not null then now() end)`, [who, phone]);
+    await db.query('insert into public.town_profiles (user_id, display_name, birthday) values ($1, $2, $3)',
+                   [who, `Person ${who.slice(-1)}`, birthday]);
+  }
+  await db.query('insert into auth.users (id, is_anonymous) values ($1, true)', [ANON]);
+  await db.query(`insert into public.places (entry_id, name, lat, lon, family)
+                  select e ->> 'entry_id', e ->> 'name', 45.56, -94.32, 'business' from jsonb_array_elements($1::jsonb) e`,
+                 [JSON.stringify(real)]);
+  await db.query(`insert into public.place_facts (entry_id, town, other_names)
+                  select distinct on (e ->> 'entry_id') e ->> 'entry_id', $2,
+                         array(select jsonb_array_elements_text(e -> 'other_names'))
+                  from jsonb_array_elements($1::jsonb) e`, [JSON.stringify(real), TOWN]);  // two rows share 'coborns'
+  for (const [entry, name, site, phone, town, closed] of MADE_UP) {
+    await db.query(`insert into public.places (entry_id, name, lat, lon, family, links, closed_at)
+                    values ($1, $2, 45.56, -94.32, 'business', $3, case when $4::boolean then now() end)`,
+                   [entry, name, JSON.stringify([{ kind: 'website', url: site }]), closed]);
+    await db.query('insert into public.place_facts (entry_id, town, phone) values ($1, $2, $3)', [entry, town, phone]);
+  }
+}
+
+const match = (who, name, town = TOWN) => as(who, 'select * from public.match_places($1, $2)', [town, name]);
+const claim = async (who, entry, typed = null) =>
+  (await as(who, 'select public.claim_place($1, $2) as s', [entry, typed]))[0].s;
+const runs = async (who, entry) => (await as(who, 'select public.runs_place($1) as yes', [entry]))[0].yes;
+const sendCode = async (who, local) => (await as(who, 'select public.send_claim_code($1) as email', [local]))[0].email;
+const checkCode = async (who, code) => (await as(who, 'select public.check_claim_code($1) as s', [code]))[0].s;
+/** The code in the last email sent, read as the owner would read it. */
+const lastCode = async () => {
+  const { rows } = await db.query(`select content from fake.calls where uri = 'https://api.resend.com/emails'`);
+  return JSON.parse(rows.at(-1).content).subject.slice(0, 6);
+};
+async function asAdmin(sql, params = []) {
+  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: ADMIN, app_metadata: { admin: true } })}'`);
+  try { return (await db.query(sql, params)).rows; } finally { await db.exec('reset role; reset request.jwt.claims'); }
+}
+const claimOf = async (who) => (await db.query('select * from public.place_claims where user_id = $1', [who])).rows[0];
+
+test('the match never returns a phone number, and nobody but Jesse reads one', async () => {
+  await reset();
+  const rows = await match(OWNER, 'own cafe');
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['address', 'email_domain', 'entry_id', 'logo_url', 'name', 'phone_match']);
+  assert.equal(JSON.stringify(rows).includes('555'), false);
+  assert.deepEqual(await as(OWNER, 'select * from public.place_facts'), [], 'a neighbour reads no facts');
+  await assert.rejects(as(null, 'select * from public.place_facts'), /permission denied/);
+  await assert.rejects(as(null, 'select * from public.match_places($1, $2)', [TOWN, 'own cafe']), /permission denied/);
+  assert.equal((await asAdmin(`select phone from public.place_facts where entry_id = 'own-cafe'`))[0].phone, PHONE);
+});
+
+test('a phone match comes first and marked, and alone it waits', async () => {
+  await reset();
+  assert.deepEqual((await match(OWNER, '')).map((r) => [r.entry_id, r.phone_match]), [['own-cafe', true]]);
+  const typed = await match(OWNER, 'chain store');
+  assert.equal(typed[0].entry_id, 'own-cafe', 'the phone match leads whatever name is typed');
+  assert.equal(typed.slice(1).every((r) => !r.phone_match), true);
+  assert.equal(await claim(OWNER, 'own-cafe'), 'waiting');
+  assert.equal(await runs(OWNER, 'own-cafe'), false);
+  const row = await claimOf(OWNER);
+  assert.equal(row.phone_match, true);
+  assert.equal(row.proof, null);
+});
+
+test('a name pick waits, and keeps what was typed for Review', async () => {
+  await reset();
+  const rows = await match(RIVAL, 'Own Cafe');
+  assert.equal(rows[0].entry_id, 'own-cafe');
+  assert.equal(rows[0].phone_match, false);
+  assert.equal(await claim(RIVAL, 'own-cafe', 'Own Cafe'), 'waiting');
+  assert.equal(await runs(RIVAL, 'own-cafe'), false);
+  assert.equal((await claimOf(RIVAL)).typed, 'Own Cafe');
+});
+
+test('an email code at the Place\'s own domain links at once, and anyone else waiting is turned down', async () => {
+  await reset();
+  assert.equal((await match(RIVAL, 'own cafe'))[0].email_domain, 'owncafe.com');
+  await claim(RIVAL, 'own-cafe');
+  await claim(OWNER, 'own-cafe');
+  assert.equal(await sendCode(OWNER, 'Jo.Owner'), 'jo.owner@owncafe.com');
+  const sent = (await db.query('select content from fake.calls')).rows.map((r) => JSON.parse(r.content));
+  assert.deepEqual(sent.map((m) => m.to), [['jo.owner@owncafe.com']]);
+  const code = await lastCode();
+  assert.match(code, /^\d{6}$/);
+  assert.equal(await checkCode(OWNER, code === '000000' ? '000001' : '000000'), 'wrong');
+  assert.equal(await runs(OWNER, 'own-cafe'), false, 'a wrong code links nothing');
+  assert.equal(await checkCode(OWNER, code), 'linked');
+  assert.equal(await runs(OWNER, 'own-cafe'), true);
+  const row = await claimOf(OWNER);
+  assert.deepEqual([row.state, row.proof, row.proof_email], ['linked', 'email', 'jo.owner@owncafe.com']);
+  assert.equal((await claimOf(RIVAL)).state, 'turned_down');
+});
+
+test('a code works five tries, and a Claim gets five codes', async () => {
+  await reset();
+  await claim(OWNER, 'own-cafe');
+  await sendCode(OWNER, 'jo');
+  const code = await lastCode();
+  const wrong = code === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i++) assert.equal(await checkCode(OWNER, wrong), 'wrong');
+  await assert.rejects(checkCode(OWNER, code), /claim_code_expired/);
+  for (let i = 0; i < 4; i++) await sendCode(OWNER, 'jo');
+  await assert.rejects(sendCode(OWNER, 'jo'), /claim_code_limit/);
+  assert.equal(await checkCode(OWNER, await lastCode()), 'linked', 'a new code starts its own five tries');
+});
+
+test('a shared domain is refused: a site host\'s or a chain\'s, and only the part before the @ is typed', async () => {
+  await reset();
+  for (const [entry, name] of [['hosted-salon', 'hosted salon'], ['chain-north', 'chain store north']]) {
+    const row = (await match(RIVAL, name)).find((r) => r.entry_id === entry);
+    assert.equal(row.email_domain, null, entry);
+    await claim(RIVAL, entry);
+    await assert.rejects(sendCode(RIVAL, 'owner'), /claim_shared_domain/, entry);
+  }
+  await claim(RIVAL, 'own-cafe');
+  await assert.rejects(sendCode(RIVAL, 'x@evil.com'), /claim_bad_email/, 'only the part before the @ is the owner\'s');
+  assert.equal((await db.query('select count(*)::int as n from fake.calls')).rows[0].n, 0, 'no email went out');
+});
+
+test('approve links, and only Jesse\'s admin account decides', async () => {
+  await reset();
+  await claim(RIVAL, 'own-cafe');
+  const { id: claimId } = await claimOf(RIVAL);
+  await assert.rejects(as(RIVAL, 'select public.decide_claim($1, $2)', [claimId, 'linked']), /claim_admin_only/);
+  assert.equal(await runs(RIVAL, 'own-cafe'), false);
+  await asAdmin('select public.decide_claim($1, $2)', [claimId, 'linked']);
+  assert.equal(await runs(RIVAL, 'own-cafe'), true);
+  assert.equal((await claimOf(RIVAL)).proof, 'jesse');
+});
+
+test('turn down blocks a repeat; a removed link can\'t be claimed again either', async () => {
+  await reset();
+  await claim(RIVAL, 'own-cafe');
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(RIVAL)).id, 'turned_down']);
+  await assert.rejects(claim(RIVAL, 'own-cafe'), /claim_turned_down/);
+  assert.equal(await claim(RIVAL, 'chain-north'), 'waiting', 'another Place is still open to them');
+  await claim(OWNER, 'own-cafe');
+  const { id: owners } = await claimOf(OWNER);
+  await asAdmin('select public.decide_claim($1, $2)', [owners, 'linked']);
+  await asAdmin('select public.decide_claim($1, $2)', [owners, 'removed']);
+  assert.equal(await runs(OWNER, 'own-cafe'), false);
+  await assert.rejects(claim(OWNER, 'own-cafe'), /claim_turned_down/);
+});
+
+test('a claimed or closed Place never comes back as a match, nor one in another Town', async () => {
+  await reset();
+  assert.equal((await match(RIVAL, 'gone diner')).some((r) => r.entry_id === 'gone-diner'), false);
+  await assert.rejects(claim(RIVAL, 'gone-diner'), /claim_no_place/);
+  assert.equal((await match(RIVAL, 'own cafe')).some((r) => r.entry_id === 'far-cafe'), false);
+  assert.deepEqual((await match(RIVAL, 'own cafe', 'cold-spring-mn')).map((r) => r.entry_id), ['far-cafe']);
+  await claim(OWNER, 'own-cafe');
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(OWNER)).id, 'linked']);
+  assert.equal((await match(RIVAL, 'own cafe')).some((r) => r.entry_id === 'own-cafe'), false);
+  assert.deepEqual(await match(OWNER, ''), [], 'not even to its own number');
+});
+
+test('a second account can\'t claim a linked Place, and one account runs one Place', async () => {
+  await reset();
+  await claim(OWNER, 'own-cafe');
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(OWNER)).id, 'linked']);
+  await assert.rejects(claim(RIVAL, 'own-cafe'), /claim_taken/);
+  await assert.rejects(claim(OWNER, 'chain-north'), /claim_one_place/);
+});
+
+test('an account holds one waiting Claim: a new pick replaces it', async () => {
+  await reset();
+  await claim(RIVAL, 'chain-north');
+  await claim(RIVAL, 'own-cafe', 'own cafe');
+  const { rows } = await db.query('select target, state from public.place_claims where user_id = $1', [RIVAL]);
+  assert.deepEqual(rows, [{ target: 'own-cafe', state: 'waiting' }]);
+});
+
+test('delete account frees the Place; unlink frees it and keeps the account', async () => {
+  await reset();
+  await claim(OWNER, 'own-cafe');
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(OWNER)).id, 'linked']);
+  await db.query('delete from auth.users where id = $1', [OWNER]);   // what Delete account does last
+  assert.equal((await match(RIVAL, 'own cafe'))[0].entry_id, 'own-cafe');
+  await claim(RIVAL, 'own-cafe');
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(RIVAL)).id, 'linked']);
+  await as(RIVAL, 'select public.unlink_place()');
+  assert.equal(await runs(RIVAL, 'own-cafe'), false);
+  assert.equal((await match(KID, 'own cafe'))[0].entry_id, 'own-cafe');
+  assert.equal((await db.query('select count(*)::int as n from auth.users where id = $1', [RIVAL])).rows[0].n, 1);
+});
+
+test('one account can\'t read another\'s claim, write a claim row, or read a code', async () => {
+  await reset();
+  await claim(OWNER, 'own-cafe');
+  await claim(RIVAL, 'chain-north');
+  await as(OWNER, 'select public.send_claim_code($1)', ['jo']);
+  assert.deepEqual((await as(RIVAL, 'select target from public.place_claims')).map((r) => r.target), ['chain-north']);
+  assert.deepEqual(await as(null, 'select * from public.match_places($1, $2)', [TOWN, '']).catch((e) => e.message),
+                   'permission denied for function match_places');
+  await assert.rejects(as(RIVAL, `update public.place_claims set state = 'linked', proof = 'jesse'`), /permission denied/);
+  await assert.rejects(as(RIVAL, `insert into public.place_claims (user_id, target, state, proof)
+                                  values ('${RIVAL}', 'own-cafe', 'linked', 'jesse')`), /permission denied/);
+  await assert.rejects(as(OWNER, 'select * from private.claim_codes'), /permission denied/);
+  assert.equal((await asAdmin('select count(*)::int as n from public.place_claims'))[0].n, 2, 'Jesse reads every Claim');
+});
+
+test('an Owner is 18 or older, with a real account', async () => {
+  await reset();
+  await assert.rejects(claim(KID, 'own-cafe'), /claim_owner_age/);
+  await assert.rejects(as(ANON, 'select public.claim_place($1)', ['own-cafe'], { anonymous: true }), /claim_needs_account/);
+});
+
+// The name check (SPEC, Testing Decisions): 20 real Places from the census, drawn at random (seed 12) from the open
+// businesses Block Party has a page for, each typed the way an owner would. The right Place is in the five returned
+// for at least 19.
+const TYPED = [
+  ['mainstay insurance', 'Mainstay'],
+  ['Finkens', 'Finken Companies'],
+  ['six twelve', 'Six · Twelve Boutique'],
+  ['Nami solutions', 'NAMI Solutions, Inc.'],
+  ['solar nails', 'Solar Nails of St Joseph'],
+  ['Hartland Door', 'Heartland Door Sales Inc'],
+  ['chemdry', 'Chem-Dry of St. Cloud'],
+  ['Huls Brothers Trucking', 'Huls Bros Trucking Inc'],
+  ['adam mcarthur', 'Adam McArthur Agency LLC'],
+  ['Hometown Title', 'Home Town Title'],
+  ['mcdonalds', "McDonald's"],
+  ['Flatten Taxidermy', 'Flaten Taxidermy'],
+  ['Scott Investigations', 'Scott Investigation'],
+  ['Little Shop Welding and Repair', 'Little Shop Welding & Repair'],
+  ['Stearns Electric', 'Stearns Electric Association'],
+  ["River's Bend Cottages", 'Rivers Bend Cottage Homes'],
+  ['dollar general', 'Dollar General'],
+  ['Kollman Monuments', 'Paul Kollmann Monuments, LLC'],
+  ['24 North Lofts', '24 North: Lofts on College Avenue'],
+  ['snap fitness st joe', 'Snap Fitness'],
+];
+
+test('the name check: the right Place is in the five for at least 19 of 20', async () => {
+  await reset();
+  const table = [];
+  for (const [typed, place] of TYPED) {
+    const names = (await match(RIVAL, typed)).map((r) => r.name);
+    const at = names.indexOf(place);
+    table.push({ typed, place, found: at >= 0 ? `#${at + 1} of ${names.length}` : `missed: ${names.join(' | ') || 'none'}` });
+  }
+  console.table(table);
+  const found = table.filter((r) => r.found.startsWith('#')).length;
+  console.log(`name check: ${found} of ${TYPED.length}`);
+  assert.ok(found >= 19, `${found} of 20`);
+});

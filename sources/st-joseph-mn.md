@@ -9699,3 +9699,357 @@ sources:
     trust: official
 ```
 Notes: Added 2026-11-20 for BP app watch-every-place 34: the social search kept finding its Facebook events (Holiday Hooplah sale, Fly-Out Tour Meet & Greet, Mystery Daycation tours) with no entry to read them from. A tour company with a gift shop (What Not's Shoppe) at its office, 124 1st Ave SE, the building Little Saints Academy uses too. Two separate checks agreed: its own website gives the office address, phone (320) 345-1581 and Facebook page jeannebstoursandshoppe, and that page's own Facebook events name the same office. Its Facebook page and Events tab are read weekly (`sources/social/st-joseph-mn.json`); the website (`/upcomingtours`, `/meet-greet-schedule`) stays `listed` until Jesse says to watch it.
+
+# Organizers: put on Events here with no spot of their own (BP app business-accounts 08)
+
+<!-- Jesse, 2026-12-06: "yes to all three" (each Organizer gets a registry entry and an app page, a `town_pages` row).
+`tier: listed`: nothing here is read or publishes. A link is written only when two separate agent checks found the same
+one; else the entry waits as `submission` with url TODO. -->
+
+## JoeTown WinterWalk Festival
+```yaml
+id: joetown-winterwalk-festival
+status: active
+tier: listed
+place_type: "Community group"
+category: festival
+added_by: agent:claude
+sources:
+  - url: TODO
+    kind: facebook
+    method: submission
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Winter festival in downtown St. Joseph (Dec 4, 2026: 17 Events at Bad Habit, Obbink, the church and downtown). Two checks found two different Facebook pages (joetownwinterwalk, joetownwinterwalkfestival), so neither is written here.
+
+## The Hero and The Villain
+```yaml
+id: the-hero-and-the-villain
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/herovillainmusic/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). A St. Cloud singer-songwriter act; plays Obbink Distillery.
+
+## Run Beer Repeat - Saint Cloud
+```yaml
+id: run-beer-repeat-saint-cloud
+status: active
+tier: listed
+place_type: "Community group"
+category: run-club
+added_by: agent:claude
+sources:
+  - url: TODO
+    kind: facebook
+    method: submission
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud chapter of the Twin Cities run club Run Beer Repeat; 2nd and 4th Thursday runs from St. Cloud breweries. Neither check found the chapter's own page (likely a private Facebook group); the parent club's pages are not the chapter's.
+
+## St. Cloud Symphony Orchestra
+```yaml
+id: st-cloud-symphony-orchestra
+status: active
+tier: listed
+place_type: "Community group"
+category: orchestra
+added_by: agent:claude
+sources:
+  - url: https://stcloudsymphony.com/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/StCloudSymphony
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Plays the Benedicta Arts Center. Its own site links its Facebook page.
+
+## Central Minnesota Americana Music Venues
+```yaml
+id: central-minnesota-americana-music-venues
+status: active
+tier: listed
+place_type: "Community group"
+category: concert-series
+added_by: agent:claude
+sources:
+  - url: TODO
+    kind: facebook
+    method: submission
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Songwriter shows at Meyer's Barn. Neither check found its page.
+
+## STMA Youth Hockey Association
+```yaml
+id: stma-youth-hockey-association
+status: active
+tier: listed
+place_type: "Community group"
+category: youth-hockey
+added_by: agent:claude
+sources:
+  - url: https://www.stmayha.org/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/STMAYouthHockey/
+    kind: facebook
+    method: search_snippet
+    trust: official
+  - url: https://www.instagram.com/stmayha
+    kind: instagram
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Michael-Albertville youth hockey; its weekly meat raffle is at Neighbors on 75. Its own site links Facebook and Instagram.
+
+## Moxie Events
+```yaml
+id: moxie-events
+status: active
+tier: listed
+place_type: "Business"
+category: promoter
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/mymoxieevents/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). A touring show producer from Warren, Ohio (The Magic of Motown at Saint John's), not a local one.
+
+## Minnesota Center Chorale
+```yaml
+id: minnesota-center-chorale
+status: active
+tier: listed
+place_type: "Community group"
+category: choir
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/mncenterchorale/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud community chorus (PO Box 471, St. Cloud); its holiday Cabaret is at Saint John's. One check also found minnesotacenterchorale.org; the other didn't, so it isn't written yet.
+
+## MacDowell Male Chorus
+```yaml
+id: macdowell-male-chorus
+aka: ["Appleton MacDowell Male Chorus"]
+status: active
+tier: listed
+place_type: "Community group"
+category: choir
+added_by: agent:claude
+sources:
+  - url: https://www.macdowellchorus.com/
+    kind: website
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Both checks found it in Appleton, Wisconsin. Its Event here is the 2027 Big Sing at Saint John's Abbey, hosted by the Cold Spring Maennerchor.
+
+## Traditional Values Foundation
+```yaml
+id: tvf-mn
+aka: ["TVF MN"]
+status: active
+tier: listed
+place_type: "Community group"
+category: nonprofit
+added_by: agent:claude
+sources:
+  - url: https://tvfmn.org/
+    kind: website
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). A Big Lake nonprofit; its 2A Bingo is at Sand Pine Pheasants.
+
+## Great River Chorale
+```yaml
+id: great-river-chorale
+status: active
+tier: listed
+place_type: "Community group"
+category: choir
+added_by: agent:claude
+sources:
+  - url: https://greatriverchorale.org/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/greatriverchorale/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud community choir; its Dec 4, 2026 concert was at the Church of Saint Joseph. Its own site links its Facebook page.
+
+## Chamber Music Society of Saint Cloud
+```yaml
+id: chamber-music-society-of-saint-cloud
+status: active
+tier: listed
+place_type: "Community group"
+category: concert-series
+added_by: agent:claude
+sources:
+  - url: https://chambermusicstcloud.org/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/p/Chamber-Music-Society-of-Saint-Cloud-100063669725071/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Concerts at Saint John's Humphrey Theater. Its own site links its Facebook page.
+
+## Trivia Mafia
+```yaml
+id: trivia-mafia
+status: active
+tier: listed
+place_type: "Business"
+category: trivia
+added_by: agent:claude
+sources:
+  - url: https://triviamafia.com/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/triviamafia
+    kind: facebook
+    method: search_snippet
+    trust: official
+  - url: https://www.instagram.com/triviamafia
+    kind: instagram
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Minneapolis trivia company; Thursday trivia at Obbink Distilling (its own page triviamafia.com/obbink).
+
+## Jindo Music Bingo
+```yaml
+id: jindo-music-bingo
+aka: ["Jindo Music Bingo - Minnesota Events & Community"]
+status: active
+tier: listed
+place_type: "Business"
+category: bingo
+added_by: agent:claude
+sources:
+  - url: TODO
+    kind: facebook
+    method: submission
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Music bingo nights at Bad Habit Brewing. Neither check found the Minnesota host's own page; Jindo the national company (playjindo.com) is not it.
+
+## Paint & Sip Minnesota
+```yaml
+id: paint-and-sip-minnesota
+status: active
+tier: listed
+place_type: "Business"
+category: classes
+added_by: agent:claude
+sources:
+  - url: TODO
+    kind: facebook
+    method: submission
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Craft classes at Bad Habit Brewing. One check found paintandsipmn.com and its Facebook (Minneapolis); the other found nothing, so neither is written yet.
+
+## Stone Road
+```yaml
+id: stone-road
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://stoneroadband.com/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/stoneroadbandrocks/
+    kind: facebook
+    method: search_snippet
+    trust: official
+  - url: https://www.instagram.com/stoneroadbandrocks/
+    kind: instagram
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Central Minnesota variety band; plays La Playette. Its own site links Facebook and Instagram.
+
+## Nordic Ski Club of Central Minnesota
+```yaml
+id: nordic-ski-club-of-central-minnesota
+status: active
+tier: listed
+place_type: "Community group"
+category: ski-club
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/CentralMNNordicSkiClub/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud ski club; hikes and skis at Kraemer Lake-Wildwood park.
+
+## 13th Senate District DFL
+```yaml
+id: 13th-senate-district-dfl
+aka: ["Senate District 13 DFL"]
+status: active
+tier: listed
+place_type: "Community group"
+category: political
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/MNSD13DFL
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Meets the third Wednesday at Sal's Bar & Grill. One check also found 13thsenatedistrictdfl.com; not written until both agree.
+
+## Minnesota Prescribed Fire Council
+```yaml
+id: minnesota-prescribed-fire-council
+status: active
+tier: listed
+place_type: "Community group"
+category: council
+added_by: agent:claude
+sources:
+  - url: https://www.mnprescribedfire.org/
+    kind: website
+    method: search_snippet
+    trust: official
+  - url: https://www.facebook.com/minnesotarxfire/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Statewide council; its annual meeting is at the College of Saint Benedict. Its own site links its Facebook page.

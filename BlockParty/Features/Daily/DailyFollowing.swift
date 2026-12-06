@@ -274,8 +274,9 @@ struct FollowingSection: View {
                     ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                         Group {
                             switch card {
-                            case .post(let post): FeedPostCard(post: post)
-                            case .news(let news): TownNewsCard(news: news)
+                            // Seen here counts for Insights, never as a Town feed view (business-accounts 10).
+                            case .post(let post): FeedPostCard(post: post).countsSeen(post.id, .event)
+                            case .news(let news): TownNewsCard(news: news).countsSeen(news.id, .news)
                             }
                         }
                         // The pictures of the two screens below come in before they scroll on (BP app tab-lag 03).
@@ -314,6 +315,7 @@ private struct FollowingRow: View {
     var body: some View {
         NavigationLink(value: item.event.item) { face }
             .buttonStyle(.press(.squish))
+            .countsSeen(item.event.item.id, .event)
             .accessibilityLabel("\(item.name) \(item.what) \(item.event.startSpoken(now: now))")
     }
 
