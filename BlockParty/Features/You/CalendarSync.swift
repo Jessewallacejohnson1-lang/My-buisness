@@ -238,7 +238,7 @@ final class EventKitCalendar: PhoneCalendar {
     static let store = EKEventStore()
     private var store: EKEventStore { Self.store }
     /// Shown in the entry's notes, so the person knows where it came from.
-    static let note = "Added by Block Party"
+    static let note = "Added by BlockParty"
 
     var hasAccess: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 

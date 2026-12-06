@@ -5,7 +5,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDisplayName</key>
-	<string>Block Party</string>
+	<string>BlockParty.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -30,7 +30,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Block Party adds the events you're Going to and keeps them up to date. It only changes events it added.</string>
+	<string>BlockParty adds the events you're Going to and keeps them up to date. It only changes events it added.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -47,9 +47,9 @@
 	<key>NSContactsUsageDescription</key>
 	<string>See which neighbors are already here. Only scrambled codes leave your phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Block Party uses your location to show what's happening close by in St. Joseph.</string>
+	<string>BlockParty uses your location to show what's happening close by in St. Joseph.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Block Party saves the share card to your Photos when you tap Save image.</string>
+	<string>BlockParty saves the share card to your Photos when you tap Save image.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

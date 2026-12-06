@@ -40,7 +40,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."
         case .friends:   "Find your friends"
-        case .contacts:  "Friends on Block Party"
+        case .contacts:  "Friends on BlockParty"
         }
     }
 
