@@ -266,6 +266,23 @@ const TYPED = [
   ['snap fitness st joe', 'Snap Fitness'],
 ];
 
+test('a Place page learns where its Claim stands, its own email domain, and never who', async () => {
+  await reset();
+  const state = async (who, entry) => (await as(who, 'select * from public.place_claim_state($1)', [entry]))[0];
+  assert.deepEqual(await state(RIVAL, 'own-cafe'), { state: 'open', email_domain: 'owncafe.com' });
+  assert.equal((await state(RIVAL, 'hosted-salon')).email_domain, null, 'a shared domain offers no code');
+  await claim(OWNER, 'own-cafe');
+  assert.equal((await state(OWNER, 'own-cafe')).state, 'waiting');
+  assert.equal((await state(RIVAL, 'own-cafe')).state, 'open', 'a waiting Claim is nobody else\'s business');
+  await sendCode(OWNER, 'jo');
+  assert.equal(await checkCode(OWNER, await lastCode()), 'linked');
+  assert.equal((await state(OWNER, 'own-cafe')).state, 'linked');
+  assert.deepEqual(Object.keys(await state(RIVAL, 'own-cafe')).sort(), ['email_domain', 'state']);
+  assert.equal((await state(RIVAL, 'own-cafe')).state, 'taken');
+  await assert.rejects(as(null, 'select * from public.place_claim_state($1)', ['own-cafe']), /permission denied/);
+  assert.equal((await state(KID, 'chain-north')).state, 'young', 'under 18, nothing to claim');
+});
+
 test('the name check: the right Place is in the five for at least 19 of 20', async () => {
   await reset();
   const table = [];

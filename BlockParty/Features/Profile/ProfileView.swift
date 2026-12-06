@@ -33,6 +33,7 @@ struct ProfileView: View {
     /// Your three weeks of Going, the You tab's (`RootView`), and the Town's Groups, for yours.
     @Environment(YouModel.self) private var you
     @Environment(GroupsModel.self) private var groups
+    @Environment(OwnerModel.self) private var owner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revealed = false
@@ -62,7 +63,8 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) })) {
+        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
+                    business: owner.mine.map { YourBusinessRow(mine: $0) }) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // Your code: only a real account can be found, so the quiet one's would lead nowhere.

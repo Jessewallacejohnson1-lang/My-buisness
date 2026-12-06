@@ -1,0 +1,183 @@
+//
+//  OwnerModel.swift
+//  Block Party — a business account's Place (BP app docs/plans/business-accounts, ticket 03): which Place this account
+//  runs or waits on, where a Place page's Claim stands, and the server calls the business setup makes. Only the
+//  server decides linked or waiting (`place_claims`, ticket 02); the app asks and shows.
+//
+
+import Foundation
+import Observation
+
+/// Where a Place's Claim stands for this account (`place_claim_state`).
+enum ClaimState: String, Decodable {
+    /// You run it.
+    case linked
+    /// Your Claim on it waits for Jesse's check: the Place stays locked.
+    case waiting
+    /// Someone else runs it.
+    case taken
+    /// Nobody does: its page asks "Is this your business?".
+    case open
+    /// Nobody does, but you're under 18 (an Owner is 18 or older): its page asks nothing.
+    case young
+}
+
+/// One Place or Organizer page the match found: a Place by its registry id, as Search draws it; an Organizer's page
+/// (business-accounts 08) by its page id, its kind line ("Arts festival") as its address.
+struct PlaceMatch: Decodable, Hashable, Identifiable {
+    let entryId: String
+    let name: String
+    let address: String?
+    let logoUrl: String?
+    /// Its own website domain, where the email code can go; nil when it has none of its own.
+    let emailDomain: String?
+    /// An Organizer's page (`match_pages`); nil for a Place.
+    var page: Bool? = nil
+    var id: String { entryId }
+    var isPage: Bool { page == true }
+}
+
+/// The calls a Claim makes (migrations `*_place_claims.sql`, `*_place_claim_state.sql`).
+struct ClaimAPI {
+    let db: Supabase
+
+    /// Up to five open, unclaimed Places for the name typed, best first, then up to five Organizer pages.
+    func match(_ name: String) async throws -> [PlaceMatch] {
+        let args: [String: Any] = ["p_town": Town.slug, "p_name": name]
+        let places: [PlaceMatch] = try Supabase.decode(await db.rpc("match_places", args))
+        return try places + Supabase.decode(await db.rpc("match_pages", args), as: [PlaceMatch].self)
+    }
+
+    /// A waiting Claim on the Place or Organizer page (one per account: a new pick replaces the last).
+    func claim(_ match: PlaceMatch, typed: String?) async throws {
+        var args: [String: Any] = match.isPage ? ["p_page": match.entryId] : ["p_entry": match.entryId]
+        if let typed { args["p_typed"] = typed }
+        try await db.rpc(match.isPage ? "claim_page" : "claim_place", args)
+    }
+
+    /// Sends a six-digit code to `local`@ the Place's own domain; answers the address it went to.
+    func sendCode(_ local: String) async throws -> String {
+        try Supabase.decode(await db.rpc("send_claim_code", ["p_local": local]))
+    }
+
+    /// The right code links at once.
+    func check(_ code: String) async throws -> Bool {
+        try Supabase.decode(await db.rpc("check_claim_code", ["p_code": code]), as: String.self) == "linked"
+    }
+
+    /// Drops your waiting Claim, or lets go of your Place.
+    func cancel() async throws { try await db.rpc("unlink_place") }
+
+    /// Where this Place's Claim stands for you, and its own email domain.
+    func state(_ entry: String) async throws -> (state: ClaimState, emailDomain: String?) {
+        struct Row: Decodable { let state: ClaimState; let emailDomain: String? }
+        let rows: [Row] = try Supabase.decode(await db.rpc("place_claim_state", ["p_entry": entry]))
+        return (rows.first?.state ?? .open, rows.first?.emailDomain)
+    }
+
+    /// Your own Claim that waits or is linked, if any (one at a time); an Organizer page's with its name and picture.
+    func mine() async throws -> OwnerModel.Mine? {
+        let rows: [OwnerModel.Mine] = try Supabase.decode(await db.rest("place_claims", [
+            ("select", "target,state,kind"), ("user_id", "eq.\(try db.userID)"), ("kind", "in.(place,page)"),
+            ("state", "in.(waiting,linked)")]))
+        guard var mine = rows.first else { return nil }
+        if mine.kind == "page" {
+            struct Page: Decodable { let name: String; let picture: String? }
+            let page: [Page] = try Supabase.decode(await db.rest("town_pages", [
+                ("select", "name,picture"), ("id", "eq.\(mine.target)")]))
+            mine.name = page.first?.name
+            mine.picture = page.first?.picture
+        }
+        return mine
+    }
+
+    /// Typed as an owner might type it: the part before any @, no spaces.
+    static func local(_ typed: String) -> String {
+        String(typed.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+            .filter { !$0.isWhitespace }
+    }
+
+    /// A server refusal as one plain line on the screen it happened on.
+    static func words(_ error: Error) -> String {
+        let text = (error as? SupabaseError)?.message ?? ""
+        switch true {
+        case text.contains("claim_owner_age"): return "You need to be 18 or older to run a business page."
+        case text.contains("claim_taken"): return "This business already has an owner."
+        case text.contains("claim_turned_down"): return "We couldn't confirm this one. Write to blockparty.mn.app@gmail.com"
+        case text.contains("claim_one_place"): return "You already run a business page."
+        case text.contains("claim_no_place"): return "We can't find this business right now."
+        case text.contains("claim_bad_email"): return "Check the email and try again."
+        case text.contains("claim_code_expired"), text.contains("claim_no_code"): return "That code ran out. Send a new one."
+        case text.contains("claim_code_limit"): return "Too many codes. We'll check it instead."
+        default: return "No connection. Try again."
+        }
+    }
+}
+
+/// The account's Place, for the tab bar, You and the Place page: one read at the launch, on an account change and
+/// after the business setup. A business account is one with a Claim waiting or linked (picked, Jesse's yes
+/// 2026-12-06: Create takes Friends' place in its tab bar).
+@Observable
+final class OwnerModel {
+    struct Mine: Decodable, Equatable {
+        let target: String
+        let state: ClaimState
+        /// "place" or "page" (an Organizer's, business-accounts 08).
+        var kind = "place"
+        /// An Organizer page's name and picture (a Place's come from Search).
+        var name: String? = nil
+        var picture: String? = nil
+    }
+
+    /// Where the business setup opens.
+    enum Setup: Identifiable, Equatable {
+        /// From sign-up: find your business by name.
+        case find
+        /// From a Place page's "Is this your business?": that Place, at Confirm it's yours.
+        case place(PlaceMatch)
+        var id: String { if case .place(let p) = self { p.entryId } else { "find" } }
+    }
+
+    private(set) var mine: Mine?
+    /// The setup's cover is up.
+    var setup: Setup?
+    /// Post on your Place's page, or Create in the tab bar: New post opens.
+    var composing = false
+    var business: Bool { mine != nil }
+
+    let api: ClaimAPI
+
+    init(supabase: Supabase) { api = ClaimAPI(db: supabase) }
+
+    func refresh() async {
+        guard let read = try? await api.mine() else { return }
+        mine = read
+    }
+
+    func accountChanged() { mine = nil }
+
+    /// Cancel request on the waiting pill.
+    func cancel() async throws {
+        try await api.cancel()
+        mine = nil
+    }
+
+    /// A sign-up that said yes to the business pop-up asks for the setup once the app is up
+    /// (`OnboardingStore.takeSetup`).
+    func openSetupIfAsked(_ defaults: UserDefaults = .standard) {
+        #if DEBUG
+        if LaunchFlags.has(.businessSetup), !Self.flagUsed {
+            Self.flagUsed = true
+            setup = LaunchFlags.value(.businessSetup).flatMap(SampleClaim.place).map(Setup.place) ?? .find
+            return
+        }
+        #endif
+        guard OnboardingStore.takeSetup(defaults) else { return }
+        setup = .find
+    }
+
+    #if DEBUG
+    /// `-business-setup` opens it once a launch.
+    private static var flagUsed = false
+    #endif
+}

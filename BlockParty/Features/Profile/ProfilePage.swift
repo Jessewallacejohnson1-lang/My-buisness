@@ -158,6 +158,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
     /// Your own page: your full Calendar and Agenda under "Going", where a neighbour's page has
     /// its Going rows (five-tabs 03). Nil on a neighbour's.
     var calendar: YouPage?
+    /// Your own page, as a business account: your Place's row under your counts (business-accounts 03).
+    var business: YourBusinessRow? = nil
     /// The flat white circles at the top (`ProfileGlassButton`): your share and gear, or a
     /// neighbour's Back, Message and •••.
     @ViewBuilder let buttons: () -> Buttons
@@ -190,6 +192,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 head
+
+                business
 
                 if let calendar {
                     section("Going")

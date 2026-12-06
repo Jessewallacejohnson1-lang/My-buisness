@@ -192,6 +192,10 @@ final class OnboardingStore {
     /// Contacts' Add friend picks (ticket 23), people's ids in the order made. Kept on the phone: the
     /// server refuses a request from an account with no name, and the name waits here until the flow
     /// is done, so they go up after it (`sendRequests`).
+    /// The pop-up after Birthday is up: "Do you run a business or organization?" (business-accounts 03).
+    private(set) var askingBusiness = false
+    /// It was answered this time through, so Back then Next doesn't ask again.
+    private var businessAnswered = false
     private(set) var requests: [String] {
         didSet { defaults.set(requests, forKey: Self.requestsKey) }
     }
@@ -216,6 +220,8 @@ final class OnboardingStore {
     private static let requestsKey = "onboarding.requests"
     static let interestsKey = "onboarding.interests"
     private static let schoolsPickedKey = "onboarding.schoolsOpened"
+    /// The business setup waits for the app to come up (`takeSetup`).
+    private static let setupKey = "onboarding.businessSetup"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -379,6 +385,13 @@ final class OnboardingStore {
             tooYoung = true
             return
         }
+        // An adult is asked once whether they run a business or an organization (Jesse, 2026-12-06: "on signup a pop
+        // up question asks if you would like to setup a organizer or buisness account"). Under 18 is never asked:
+        // an Owner is 18 or older.
+        if step == .birthday, !businessAnswered, let birthday, OnboardingAge.years(from: birthday, to: now) >= 18 {
+            askingBusiness = true
+            return
+        }
         guard let after = OnboardingStep(rawValue: step.rawValue + 1) else { return finish() }
         move(to: after, forward: true)
     }
@@ -426,6 +439,25 @@ final class OnboardingStore {
     /// account (signed out, or the server turned its token down), so the next account starts from
     /// the beginning. Every answer is dropped, then every `onboarding.` key the device kept, and the
     /// tabs' last look, so the next account isn't taken for an install from before onboarding.
+    /// The pop-up's answer. Yes: the account goes in and the business setup opens there, finding its Place or
+    /// Organizer page, so the questions that tailor a neighbour's feeds are skipped. No (or swiped away): on as a
+    /// neighbour, as before.
+    func answerBusiness(_ yes: Bool, now: Date = .now) {
+        guard askingBusiness else { return }
+        askingBusiness = false
+        businessAnswered = true
+        guard yes else { return next(now: now) }
+        defaults.set(true, forKey: Self.setupKey)
+        finish()
+    }
+
+    /// The business setup's turn, once: true when a sign-up just said yes (`OwnerModel.openSetupIfAsked`).
+    static func takeSetup(_ defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.bool(forKey: setupKey) else { return false }
+        defaults.removeObject(forKey: setupKey)
+        return true
+    }
+
     func reset() {
         name = ""
         bio = ""
@@ -610,6 +642,11 @@ struct OnboardingFlow: View {
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
+        // After Birthday, an adult's one question: a business or an organization? (business-accounts 03)
+        .sheet(isPresented: Binding(get: { store.askingBusiness },
+                                    set: { if !$0 { store.answerBusiness(false) } })) {
+            BusinessAsk(answer: { yes in withAnimation(Motion.outQuint(0.34)) { store.answerBusiness(yes) } })
+        }
         // Reached Follow 3 with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
             if step == .follow { readAgain() }

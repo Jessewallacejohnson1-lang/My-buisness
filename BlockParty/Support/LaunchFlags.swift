@@ -14,6 +14,14 @@ nonisolated enum LaunchFlags {
         /// after launch), through the real setter, so the whole app's live repaint with no relaunch can be recorded.
         /// Each step is a kept write, so the run leaves the choice on System.
         case appearanceDemo = "-appearance-demo"
+        /// `-business-setup` (with `-town-samples`) opens the business setup at Find your business once the app is up,
+        /// as a business sign-up does; `-business-setup <entry>` opens it at Confirm it's yours for that Place, as its
+        /// page's "Is this your business?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
+        /// Habit Brewing with an email at badhabitbeer.com, a salon has none; the code 123456 links, any other is wrong.
+        case businessSetup = "-business-setup"
+        /// `-claim waiting|linked` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits for Jesse's
+        /// check, or is linked, so its page, You and the tab bar show it (business-accounts 03).
+        case claim = "-claim"
         /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
         /// send that bundled photo, since AXe can't reach Apple's picker.

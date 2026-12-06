@@ -54,6 +54,8 @@ final class AppSession {
     let helloPill: HelloPill
     /// Where a tap goes: the shell's stack, the map and the business page over it (codebase-health-3 06).
     let opener: Opener
+    /// The Place this account runs or waits on (business-accounts 03).
+    let owner: OwnerModel
     private let hello: HelloInbox
     private let supabase: Supabase
     private let phone: UserDefaults
@@ -93,6 +95,7 @@ final class AppSession {
                               inbox: hello, phone: phone)
         self.supabase = supabase
         self.phone = phone
+        owner = OwnerModel(supabase: supabase)
         opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
     }
 
@@ -128,6 +131,7 @@ final class AppSession {
             // Search's places, so a Place host opens its page from the first tap.
             jobs.addTask { @MainActor in if !self.searchModel.placesLoaded { await self.searchModel.load() } }
             jobs.addTask { await self.friendsBook.refreshDot() }
+            jobs.addTask { await self.owner.refresh() }
             // Canceled or moved since you last looked.
             jobs.addTask { await self.notices.refresh() }
             jobs.addTask {
@@ -163,6 +167,8 @@ final class AppSession {
             dayPicks.accountChanged()
             followingNews.accountChanged()
             notices.reset()
+            owner.accountChanged()
+            reads.append(Task { await owner.refresh() })
             // Only lets go: the root view's read is the one for each new account (it runs while
             // onboarding is up too, before this shell exists).
             profile.accountChanged()
