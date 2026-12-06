@@ -73,6 +73,16 @@ test('the whole year from the first of this month, every earlier day of it too, 
                                     '2027-04-09 Spring gala', '2027-10-31 Last day']);
 });
 
+test('a show that began last month and is still on comes too; one over, or a night out past midnight, does not', async () => {
+  await reset();
+  // Each end in the Town's time; an end before 6 AM counts as the night before (data-audit 08).
+  await add('Drawings exhibition', '2026-10-28', { end_at: '2026-11-15 06:00+00' });
+  await add('Ended at midnight', '2026-10-20', { end_at: '2026-11-01 05:00+00' });
+  await add('Band until 1 AM', '2026-10-31', { end_at: '2026-11-01 06:00+00' });
+  await add('Lights until 9 PM on the 1st', '2026-10-25', { end_at: '2026-11-02 03:00+00' });
+  assert.deepEqual(await titles(), ['2026-10-25 Lights until 9 PM on the 1st', '2026-10-28 Drawings exhibition']);
+});
+
 test('signed out reads the same public Events, each with every card key', async () => {
   await reset();
   const id = await add('Bake sale', '2026-11-20');
