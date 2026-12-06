@@ -187,7 +187,7 @@ struct ProfileView: View {
                 return nil
             })
         }
-        .confirmationDialog("Log out of Block Party?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Log out of BlockParty?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             // Back to You, which starts over for the account that follows (`AppSession`).
             Button("Log out", role: .destructive) { Task { await model.signOut(); closeSettings() } }
             Button("Cancel", role: .cancel) {}
@@ -288,7 +288,7 @@ struct ProfileView: View {
                     .buttonStyle(.press(.squish))
                     ProfileRowDivider()
                 }
-                ProfileRow(icon: "info.circle", title: "About Block Party",
+                ProfileRow(icon: "info.circle", title: "About BlockParty.",
                            action: { showAbout = true })
                 // Only a real account has a number to change; only you see it (onboarding 17).
                 if PhoneSignIn.isOn, friendsBook.hasAccount() {
@@ -437,7 +437,7 @@ struct AboutBlockPartySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("About Block Party").font(.display(26)).foregroundStyle(Hue.ink)
+                Text("About BlockParty.").font(.display(26)).foregroundStyle(Hue.ink)
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
@@ -448,7 +448,7 @@ struct AboutBlockPartySheet: View {
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel("Close About Block Party")
             }
-            Text("Block Party puts today's events, the town calendar, and a live map of \(Town.everyday) in one place. Neighbors can share events, groups, and trails.")
+            Text("BlockParty puts today's events, the town calendar, and a live map of \(Town.everyday) in one place. Neighbors can share events, groups, and trails.")
                 .font(.sans(16)).foregroundStyle(Hue.inkSecondary).lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
             Text(versionLine).font(.monoMedium(13)).monospacedDigit().foregroundStyle(Hue.inkSecondary)

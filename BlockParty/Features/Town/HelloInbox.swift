@@ -226,7 +226,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     func row(now: Date = Date()) -> (name: String, words: String, picture: Picture) {
         switch what {
         case .joined(let person):
-            (person.displayName, "joined Block Party.", .photo(person.avatarUrl))
+            (person.displayName, "joined BlockParty.", .photo(person.avatarUrl))
         case .accepted(let person):
             (person.displayName, "accepted your friend request.", .photo(person.avatarUrl))
         case .final(let final):

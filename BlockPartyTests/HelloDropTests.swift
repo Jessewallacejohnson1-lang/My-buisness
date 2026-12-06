@@ -64,7 +64,7 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(hello("2026-10-31 08:00", lastSeen: "2026-10-30 20:00"), "Happy Halloween, Jesse")
         XCTAssertEqual(hello("2026-11-26 08:00", lastSeen: "2026-11-25 20:00"), "Happy Thanksgiving, Jesse")
         XCTAssertEqual(hello("2026-10-21 08:00", lastSeen: "2026-10-17 20:00"), "Welcome back, Jesse")
-        XCTAssertEqual(hello("2026-10-21 08:00", lastSeen: nil), "Welcome to Block Party, Jesse")
+        XCTAssertEqual(hello("2026-10-21 08:00", lastSeen: nil), "Welcome to BlockParty, Jesse")
     }
 
     /// Never "neighbor": someone who hasn't given a name gets the hello alone (Jesse, 2026-11-15).
@@ -782,9 +782,9 @@ final class HelloDropTests: XCTestCase {
     /// Each kind as the pill and the bell say it.
     func testThePillAndTheBellSayEachKind() {
         let joined = HelloItem(what: .joined(sam), at: Date())
-        XCTAssertEqual(joined.message(town: [])?.text, "Sam joined Block Party")
+        XCTAssertEqual(joined.message(town: [])?.text, "Sam joined BlockParty")
         XCTAssertEqual(joined.row().name, "Sam Rivera")
-        XCTAssertEqual(joined.row().words, "joined Block Party.")
+        XCTAssertEqual(joined.row().words, "joined BlockParty.")
         XCTAssertEqual(joined.row().picture, .photo("https://x/sam.jpg"))
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
         XCTAssertEqual(score.message(town: [])?.text, "Johnnies beat Gusties 33–23")
@@ -1043,7 +1043,7 @@ final class HelloDropTests: XCTestCase {
         let sam = person("1", "Sam Rivera", since: "2026-10-21T01:00:00Z")
         let news = [post("new", published: "2026-10-21 07:00")]
         XCTAssertEqual(message("2026-10-21 09:00", lastSeen: "2026-10-20 20:00", news: news, joined: sam),
-                       "Sam joined Block Party")
+                       "Sam joined BlockParty")
         XCTAssertEqual(message("2026-10-21 09:00", going: [event("Farmers Market", "2026-10-22", "8 AM")], joined: sam),
                        "Farmers Market is tomorrow")
         let said = HelloDrop.joined(person("1", "Sam Rivera", since: nil, photo: "https://x/sam.jpg"))
@@ -1275,7 +1275,7 @@ final class HelloDropTests: XCTestCase {
     func testTheMorningSaysItsHelloOnceAndKnowsTheVeryFirstOpen() async {
         let rig = pillRig()
         let first = rig.pill.morning()
-        XCTAssertEqual(first?.hello, "Welcome to Block Party, Jesse")
+        XCTAssertEqual(first?.hello, "Welcome to BlockParty, Jesse")
         XCTAssertEqual(first?.first, true)
         XCTAssertNil(rig.pill.morning(), "a second open the same day")
         await first?.reads.value
@@ -1725,7 +1725,7 @@ final class HelloDropTests: XCTestCase {
         rig.fakes.now = town("2026-11-20 09:00")
         let said = await wholeMorning(rig)
         XCTAssertEqual(rig.fakes.joinedSince.last, town("2026-11-13 09:00"), "a week back at most")
-        XCTAssertEqual(words(said), "Sam joined Block Party")
+        XCTAssertEqual(words(said), "Sam joined BlockParty")
     }
 
     /// A count isn't said two days running: the next one down stands in. A day with no line clears
@@ -1765,7 +1765,7 @@ final class HelloDropTests: XCTestCase {
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3000)
-        XCTAssertEqual(words(dropShown(rig)), "Sam joined Block Party", "an hour after the last that counted")
+        XCTAssertEqual(words(dropShown(rig)), "Sam joined BlockParty", "an hour after the last that counted")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3600)

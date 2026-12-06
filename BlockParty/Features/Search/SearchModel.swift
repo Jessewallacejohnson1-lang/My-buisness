@@ -344,6 +344,9 @@ final class SearchModel {
     /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
     /// five-tabs 15), made once per read.
     private(set) var calendarPhotos: [Date: [DailyEvent]]?
+    /// The Events still on each day after their first (`EventCalendar.stillOn`, data-audit 08), made once per read:
+    /// the day card's "Still on" row.
+    private(set) var calendarStillOn: [Date: [DailyEvent]] = [:]
     /// The day those photos were walked from.
     @ObservationIgnored private var photosDay: Date?
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
@@ -560,6 +563,7 @@ final class SearchModel {
         calendarDays = YouCalendar.byDay(ordered)
         photosDay = EventCalendar.calendar.startOfDay(for: now)
         calendarPhotos = calendarDays.map { EventCalendar.photoFirst($0, today: photosDay ?? now) }
+        calendarStillOn = EventCalendar.stillOn(ordered, from: EventCalendar.month(of: now))
         findCalendar(now: now)
     }
 

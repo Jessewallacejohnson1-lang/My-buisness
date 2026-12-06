@@ -40,7 +40,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."
         case .friends:   "Find your friends"
-        case .contacts:  "Friends on Block Party"
+        case .contacts:  "Friends on BlockParty"
         }
     }
 
@@ -1002,7 +1002,7 @@ struct OnboardingFlow: View {
     /// Your profile, the sign-in goes again, so the Welcome never holds a half-made one.
     private func signIn(_ way: SignInWay) {
         Task {
-            await form.signIn(way) {
+            await form.signIn(way, logIn: store.account == .logIn) {
                 #if DEBUG
                 // `-sign-in-refused taken|offline`: that no's shake and line, with no sheet and nothing sent.
                 if let why = LaunchFlags.value(.signInRefused) {

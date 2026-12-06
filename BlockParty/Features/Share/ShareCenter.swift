@@ -250,7 +250,7 @@ extension SharePayload {
         var text = "Come to \(title) with me. \(dateLabel)"
         if let time, !time.isEmpty { text += " at \(time)" }
         if let location, !location.isEmpty { text += ", \(location)" }
-        text += ". Shared from Block Party."
+        text += ". Shared from BlockParty."
         let line = [dateLabel, time].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
         var payload = SharePayload(story: ShareStory(title: title, line: line), shareText: text)
         payload.isEvent = true
@@ -304,12 +304,12 @@ extension SharePayload {
     static func place(_ item: SearchItem) -> SharePayload {
         SharePayload(story: ShareStory(title: item.name, line: item.sub ?? "\(Town.everyday), \(Town.state)",
                                        photo: item.photos.first { $0.kind == .photo }?.url ?? item.cover),
-                     shareText: "\(item.name) in \(Town.everyday). Shared from Block Party.")
+                     shareText: "\(item.name) in \(Town.everyday). Shared from BlockParty.")
     }
 
     static func appInvite() -> SharePayload {
         SharePayload(story: ShareStory(title: "Come see what's happening in town", line: "\(Town.everyday), \(Town.state)"),
-                     shareText: "Come see what's happening in \(Town.everyday). Block Party has today's events, the town calendar, and a live map.")
+                     shareText: "Come see what's happening in \(Town.everyday). BlockParty has today's events, the town calendar, and a live map.")
     }
 
     /// A photo the card can show: an Event's own or its place's; a logo isn't one.

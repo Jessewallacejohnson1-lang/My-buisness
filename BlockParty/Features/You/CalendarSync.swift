@@ -83,20 +83,15 @@ final class CalendarSync {
         isOn = defaults.bool(forKey: Self.onKey)
     }
 
-    /// EventKit and `get_my_going`, or under DEBUG the You tab's sample Going
-    /// (`-town-samples`) and failing reads (`-town-offline`), as `YouModel` has them.
+    /// EventKit and `get_my_going`, which the client answers under DEBUG with the You tab's sample Going
+    /// (`-town-samples`) or fails (`-town-offline`), as `YouModel` has them.
     /// A view's stored property makes one, so `.app` is read here and not as a default argument, which Swift reads
     /// off the main actor.
     convenience init() { self.init(supabase: .app) }
 
     convenience init(supabase: Supabase) {
-        var read: (String, String) async throws -> [UpcomingEvent] = { from, to in
-            try await CommunityAPI(supabase).getMyGoing(from: from, to: to)
-        }
-        #if DEBUG
-        if supabase.mode != .live { read = { _, _ in try supabase.sample { YouCalendar.samples(now: Date()) } } }
-        #endif
-        self.init(calendar: EventKitCalendar(), account: { AuthStore.shared.userId }, read: read)
+        self.init(calendar: EventKitCalendar(), account: { AuthStore.shared.userId },
+                  read: { from, to in try await CommunityAPI(supabase).getMyGoing(from: from, to: to) })
     }
 
     // MARK: The switch
@@ -238,7 +233,9 @@ final class EventKitCalendar: PhoneCalendar {
     static let store = EKEventStore()
     private var store: EKEventStore { Self.store }
     /// Shown in the entry's notes, so the person knows where it came from.
-    static let note = "Added by Block Party"
+    static let note = "Added by BlockParty"
+    /// The note before the name became BlockParty. (2026-12-05): entries already on phones still carry it.
+    static let oldNote = "Added by Block Party"
 
     var hasAccess: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
@@ -255,7 +252,7 @@ final class EventKitCalendar: PhoneCalendar {
         let day = YouCalendar.calendar.startOfDay(for: entry.starts)
         let next = YouCalendar.calendar.date(byAdding: .day, value: 1, to: day) ?? day
         let found = store.events(matching: store.predicateForEvents(withStart: day, end: next, calendars: nil))
-        return found.first { $0.notes == Self.note && $0.title == entry.title && $0.isAllDay == entry.allDay
+        return found.first { ($0.notes == Self.note || $0.notes == Self.oldNote) && $0.title == entry.title && $0.isAllDay == entry.allDay
                              && (entry.allDay || $0.startDate == entry.starts) }?.calendarItemIdentifier
     }
 

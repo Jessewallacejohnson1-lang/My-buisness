@@ -311,7 +311,7 @@ struct FriendsHomePage: View {
 
     /// Events in the next three weeks your friends are going to, soonest first (Daily's own
     /// filter: a friend's "Show my plans to friends" off already keeps them off a card). Under
-    /// DEBUG `-daily-samples`, Daily's sample ones, since the Town samples carry no days.
+    /// DEBUG `-daily-samples`, Daily's sample ones.
     private var going: [DailyEvent] { DailyEvent.sampleFriendsGoing(now: Date()) ?? Self.going(cards, now: Date()) }
 
     static func going(_ cards: [FeedCardItem], now: Date) -> [DailyEvent] {

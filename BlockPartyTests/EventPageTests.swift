@@ -805,13 +805,13 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(parts.scheme, "mailto")
         XCTAssertEqual(parts.path, "contact@blockpartyapp.com")
         XCTAssertEqual(query["subject"], "Photo of Flour & Flower")
-        XCTAssertEqual(query["body"], "Please take this photo off Block Party:\n\(photo.absoluteString)")
+        XCTAssertEqual(query["body"], "Please take this photo off BlockParty:\n\(photo.absoluteString)")
         XCTAssertEqual(query.count, 2, "the & in the name doesn't split the subject")
 
         XCTAssertEqual(
             URLComponents(url: PhotoReport(place: nil, photo: photo).mail, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "subject" }?.value,
-            "A photo on Block Party", "no place name, still a subject")
+            "A photo on BlockParty", "no place name, still a subject")
     }
 
     /// Only a photo Block Party saved of a place can be reported here; the event's own photo,

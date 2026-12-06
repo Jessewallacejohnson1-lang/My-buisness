@@ -97,7 +97,7 @@ struct OnboardingFriendsAsk: View {
             }
             .foregroundStyle(Hue.ink)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Bring your friends to the Block Party")
+            .accessibilityLabel("Bring your friends to BlockParty")
             .accessibilityAddTraits(.isHeader)
             .accessibilityFocused($focused)
             Text("Connect and share events with friends.")
@@ -182,11 +182,11 @@ struct OnboardingContactsList<Heading: View>: View {
             let people = onApp.filter { $0.relation == .stranger && matches($0.displayName) }
             let others = invite.filter { matches($0.name) }
             if !people.isEmpty {
-                section("On Block Party")
+                section("On BlockParty")
                 card(people) { index, person in personRow(person, index: index) }
             }
             if !others.isEmpty {
-                section("Invite to Block Party")
+                section("Invite to BlockParty")
                 card(others) { index, contact in inviteRow(contact, index: people.count + index) }
             }
             if people.isEmpty, others.isEmpty {
