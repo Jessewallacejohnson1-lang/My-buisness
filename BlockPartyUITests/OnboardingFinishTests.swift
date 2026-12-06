@@ -28,7 +28,7 @@ final class OnboardingFinishTests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 15), "not on onboarding")
         // Allowed till the step shows what it read: a wait for the prompt to go wasn't enough at load 200, its
         // sheet came up late and took Next's tap.
-        let read = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["On Block Party", "Invite to Block Party",
+        let read = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["On BlockParty", "Invite to BlockParty",
             "No contacts with a phone number or email.", "Contacts are off."])).firstMatch
         ContactsPrompt.allow { read.exists }
         XCTAssertTrue(read.exists, "Contacts never showed what it read")
