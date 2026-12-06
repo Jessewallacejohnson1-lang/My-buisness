@@ -609,9 +609,10 @@ struct StillOnRow: View {
 
     private func chip(_ event: DailyEvent) -> some View {
         HStack(spacing: CalendarMetric.chipTextGap) {
-            Hue.fill
+            // A shade darker than the chip, as the mock's: a photo still on its way, or none, shows as a square.
+            Hue.edge
                 .frame(width: CalendarMetric.chipPhoto, height: CalendarMetric.chipPhoto)
-                .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
+                .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.edge) } }
                 .clipShape(RoundedRectangle(cornerRadius: CalendarMetric.chipPhotoRadius, style: .continuous))
             VStack(alignment: .leading, spacing: CalendarMetric.rowLines) {
                 Text(event.item.title)
