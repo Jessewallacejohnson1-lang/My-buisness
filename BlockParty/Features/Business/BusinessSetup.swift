@@ -144,7 +144,12 @@ struct BusinessSetup: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(api: ClaimAPI, start: OwnerModel.Setup, done: @escaping (_ seePage: PlaceMatch?) -> Void) {
-        _flow = State(initialValue: ClaimFlow(api: api, start: start))
+        let flow = ClaimFlow(api: api, start: start)
+        #if DEBUG
+        // AXe can't type on the simulator: `-business-find <name>` fills Find's box (business-accounts 03).
+        if let typed = LaunchFlags.value(.businessFind) { flow.query = typed }
+        #endif
+        _flow = State(initialValue: flow)
         self.done = done
     }
 
@@ -480,5 +485,5 @@ struct BusinessAsk: View {
         .presentationBackground(Hue.paper)
     }
 
-    static let height: CGFloat = 372
+    static let height: CGFloat = 340
 }

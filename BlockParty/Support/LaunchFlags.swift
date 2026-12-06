@@ -22,6 +22,8 @@ nonisolated enum LaunchFlags {
         /// `-claim waiting|linked` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits for Jesse's
         /// check, or is linked, so its page, You and the tab bar show it (business-accounts 03).
         case claim = "-claim"
+        /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
+        case businessFind = "-business-find"
         /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
         /// send that bundled photo, since AXe can't reach Apple's picker.
