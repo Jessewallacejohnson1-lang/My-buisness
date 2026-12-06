@@ -168,6 +168,16 @@ struct RootView: View {
     /// next `onOpenURL` to appear, whoever's account that is.
     @State private var code = WaitingCode()
 
+    /// A tap on an alert (notifications 02) waits like a link, once the launch has found the account; with none it's
+    /// let go, so an alert never sends a friend request as a scanned code would.
+    private func openTap() {
+        guard !auth.booting, Push.taps.waiting != nil, let tap = Push.taps.take(), hasAccount else { return }
+        switch tap {
+        case .link(let url): code.opened(url, signedOut: false)
+        case .chat(let id): code.openChat(id)
+        }
+    }
+
     /// Onboarding's steps and answers on the phone; its finish hands them to Your profile, which
     /// stamps and saves them once an account exists (BP app codebase-health-2 10).
     @State private var onboarding = OnboardingStore()
@@ -200,6 +210,8 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: flowUp)
         // The launch plays on over whatever a link opened.
         .onOpenURL { url in code.opened(url, signedOut: signedOut) }
+        .onChange(of: Push.taps.waiting, initial: true) { openTap() }
+        .onChange(of: auth.booting) { openTap() }
         .overlay {
             if onboarding.welcoming {
                 OnboardingDone(name: onboarding.displayName ?? "") { onboarding.welcoming = false }
@@ -207,6 +219,8 @@ struct RootView: View {
         }
         // The launch's account, or a new one: your profile's read, and what onboarding owes it.
         .task(id: auth.userId) { await profile.arrived(onboarding) }
+        // At the launch and each sign-in, the phone's push token goes to the account (notifications 02).
+        .task(id: auth.userId) { if auth.userId != nil { await Push.refresh() } }
         // Signed out, or a token the server turned down: the next account starts on a clean Welcome.
         .onChange(of: signedOut, initial: true) { _, out in
             guard out else { return }
@@ -363,6 +377,7 @@ struct MainTabsView: View {
         .onChange(of: code.id, initial: true) { openWaitingCode() }
         .onChange(of: code.group, initial: true) { openWaitingCode() }
         .onChange(of: code.event, initial: true) { openWaitingCode() }
+        .onChange(of: code.chat, initial: true) { openWaitingCode() }
         .onChange(of: codeReady) { openWaitingCode() }
         // A Group's link the Town can't see yet (start-a-group 07).
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
@@ -551,7 +566,17 @@ struct MainTabsView: View {
 
     private var codeReady: Bool { launch.finished && !welcoming }
 
-    private func openWaitingCode() { opener.openWaiting(&code, ready: codeReady) }
+    private func openWaitingCode() {
+        opener.openWaiting(&code, ready: codeReady)
+        // An alert's chat (notifications 02): read the chats first, since a new one may not be on the list yet; one
+        // that still isn't (left, or blocked since) opens Messages.
+        guard let id = code.takeChat(ready: codeReady) else { return }
+        Task {
+            await chats.refresh()
+            let chat = chats.chats?.first { $0.chatId.lowercased() == id }
+            opener.open(.chat(chat.map(ChatRoute.chat) ?? .messages))
+        }
+    }
 
     private var shell: some View {
         ZStack(alignment: .bottom) {
