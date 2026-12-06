@@ -95,6 +95,16 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertEqual(googled, .some(nil), "Apple's name is Apple's alone")
     }
 
+    func testLogInPointsATakenEmailAtItsOwnBoxes() async {
+        let form = AccountForm()
+        await form.signIn(.apple, logIn: true, { .refused(AuthStore.Words.taken) }) { _ in nil }
+        XCTAssertEqual(form.signInLine, AuthStore.Words.takenHere)
+        await form.signIn(.google, logIn: true, { .refused(AuthStore.Words.offline) }) { _ in nil }
+        XCTAssertEqual(form.signInLine, AuthStore.Words.offline, "only the taken line changes")
+        await form.signIn(.apple, { .refused(AuthStore.Words.taken) }) { _ in nil }
+        XCTAssertEqual(form.signInLine, AuthStore.Words.taken, "the Welcome keeps Log in instead")
+    }
+
     func testOnlyThePressedPillSpinsAndNothingElseIsSent() async {
         let form = AccountForm()
         await form.signIn(.apple, {
