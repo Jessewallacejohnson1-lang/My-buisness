@@ -6,13 +6,17 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+
+// The platform's extensions a migration uses that PGlite only has as a loadable part.
+const extensions = { pg_trgm };
 
 export const migrations = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
 export async function realDatabase() {
   const copy = process.env.BP_DB_COPY;
   if (!copy) return build();
-  const db = await PGlite.create({ loadDataDir: new Blob([readFileSync(join(copy, 'data.tar'))]) });
+  const db = await PGlite.create({ loadDataDir: new Blob([readFileSync(join(copy, 'data.tar'))]), extensions });
   // A saved copy keeps the data but not the session the build left (UTC, function bodies unchecked).
   for (const { name, setting } of JSON.parse(readFileSync(join(copy, 'session.json'), 'utf8'))) {
     await db.query('select set_config($1, $2, false)', [name, setting]);
@@ -40,15 +44,16 @@ export function globalTeardown() {
 }
 
 async function build() {
-  const db = await PGlite.create();
+  const db = await PGlite.create({ extensions });
   await db.exec(`set timezone = 'UTC'`);
   // The API roles (service_role skips row security), their grants and the owner's default grants, and
-  // stand-ins for the platform's auth, storage and Realtime (row security on, as live), cron, Vault and pgsql-http.
+  // stand-ins for the platform's auth, storage and Realtime (row security on, as live), cron, Vault and pgsql-http,
+  // and pg_trgm in schema extensions, as live.
   // No other role may use schema auth, as live. A web call is kept in fake.calls and answered from the
   // one row a story puts in fake.answer. A pg_cron job is kept by its name in fake.schedules.
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-    create schema extensions; create schema auth; create schema storage; create schema cron; create schema fake;
+    create schema extensions; create extension pg_trgm schema extensions; create schema auth; create schema storage; create schema cron; create schema fake;
     grant usage on schema public, extensions, auth, storage to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

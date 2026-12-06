@@ -235,6 +235,8 @@ final class SearchModelTests: XCTestCase {
         ])
         XCTAssertEqual(rows.map(\.text), ["krewemn.com", "Facebook", "Instagram"])
         XCTAssertEqual(rows.map(\.glyph), ["globe", "f.circle", "camera"])
+        // Each tap counts for the Place's Insights as its own kind (business-accounts 10).
+        XCTAssertEqual(rows.map(\.kind), [.website, .facebook, .instagram])
         XCTAssertEqual(rows.first?.url.absoluteString, "https://www.krewemn.com/")
         XCTAssertTrue(BusinessPage.rows([PlaceLink(kind: "website", url: "mailto:a@b.c"),
                                          PlaceLink(kind: "facebook", url: "not a url")]).isEmpty)
