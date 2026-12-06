@@ -236,8 +236,7 @@ nonisolated enum LaunchFlags {
         /// `-open-notifications` and `-open-tab town` to screenshot the bell's screen, whose only real way in is a tap.
         case noticeSamples = "-notice-samples"
         /// `-onboarding` shows onboarding as a first launch would, even on an install that opened the tabs before, and
-        /// under `-ui-tests` too. It lets the run past the account gate with no account (outside samples and tests it
-        /// makes a quiet test-marked anonymous one, so the Town feed and Follow 3's places read). Its saved step and
+        /// under `-ui-tests` too. It lets the run past the account gate with no account (it reads signed out). Its saved step and
         /// finished flag live in `UserDefaults` (`onboarding.step`, `onboarding.finished`), so `-onboarding.step 0
         /// -onboarding.finished NO` starts it on the Welcome on a test runner that keeps the app's data.
         case onboarding = "-onboarding"
@@ -343,8 +342,7 @@ nonisolated enum LaunchFlags {
         /// `-profile-bottom` (with `-open-tab you` or `-open-profile`) opens You's Settings, as `-profile-settings`
         /// does, and scrolls it to the Log out row 0.7 s after it shows, so the bottom of Settings can be
         /// screenshotted. Log out and Delete account show only for a real signed-in account (a proof login), not for
-        /// the quiet anonymous one a screenshot run makes or for a samples run, so without one there is nothing to
-        /// scroll to.
+        /// a run with no account or a samples run, so without one there is nothing to scroll to.
         case profileBottom = "-profile-bottom"
         /// `-profile-edit` (with `-open-tab you` or `-open-profile`) opens the Edit profile sheet over your Profile at
         /// launch. `-profile-adjust` and `-profile-edit-interests` need it.
@@ -414,8 +412,7 @@ nonisolated enum LaunchFlags {
         case showSkeletons = "-show-skeletons"
         /// `-skip-onboarding` skips onboarding, which a first launch shows (BP app onboarding 24), and lets the run
         /// past the Welcome with no account; `-ui-tests` without `-onboarding` skips it too. eyes.py adds it to every
-        /// launch whose flags don't hold `-onboarding`. On a live run (no `-town-samples`, `-town-offline` or test run)
-        /// with no kept account, it makes a quiet anonymous account with the test mark, which reads the Town feed.
+        /// launch whose flags don't hold `-onboarding`. With no kept account the run reads signed out.
         case skipOnboarding = "-skip-onboarding"
         /// `-tab-cycle` steps forward through the tab bar, from the second tab, 1.4 s after the app's tabs appear (or
         /// after `-tab-cycle-wait`) and every 1.4 s after, wrapping, so the tab motion can be recorded with no tap
