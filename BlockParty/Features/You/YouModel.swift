@@ -347,7 +347,7 @@ enum YouCalendar {
                 : index == 3 ? [("Dale", nil)] : []
             return ["id": "you-sample-\(index)", "title": row.2, "event_date": soon.map(Town.day) ?? Town.day(date),
                     "start_time": soon.map { TownFixtures.townClock("h:mm a", $0) } ?? row.1, "location": row.4,
-                    "going_count": 3, "created_at": "", "image_url": photo(row.3) ?? NSNull(), "going": true,
+                    "going_count": 3, "created_at": "", "live_kind": true, "image_url": photo(row.3) ?? NSNull(), "going": true,
                     "category": row.5.rawValue, "cancelled": index == 4 && cancelledSample,
                     "friends_going": friends.map { ["name": $0.0, "photo": photo($0.1) ?? NSNull()] as [String: Any] }] as [String: Any]
         }
