@@ -10,6 +10,7 @@
 //  Motion: the house SpringReveal cascade on Settings; press-scale on every control.
 //
 
+import AuthenticationServices
 import SwiftUI
 
 /// Settings, the You tab's own page on the shell's stack.
@@ -20,6 +21,7 @@ struct ProfileView: View {
     /// shows them at once while they read again.
     let model: ProfileModel
     @EnvironmentObject private var auth: AuthStore
+    @Environment(\.authorizationController) private var authorization
     /// Where a tap goes: the shell's stack, and the map as the Town bar's yellow disc opens it.
     @Environment(Opener.self) private var opener
     @Environment(CalendarSync.self) private var calendarSync
@@ -197,11 +199,22 @@ struct ProfileView: View {
         // only button in sight is the one that can't be undone.
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) {
-                Task { if await model.deleteAccount() { closeSettings() } }
+                Task { if await model.deleteAccount(askApple: askApple) { closeSettings() } }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Your profile, posts, messages and photos will be erased. This can't be undone.")
+        }
+    }
+
+    /// An account made with Apple asks Apple's own sheet once more at Delete, for a fresh code (BP app onboarding 59).
+    private var askApple: (() async throws -> Data?)? {
+        guard auth.appleID != nil else { return nil }
+        return { [authorization] in
+            guard case .appleID(let credential) = try await authorization.performRequest(AppleSignIn().request) else {
+                return nil
+            }
+            return credential.authorizationCode
         }
     }
 

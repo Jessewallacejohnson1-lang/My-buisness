@@ -27,6 +27,8 @@ final class AuthStore: ObservableObject, TokenProviding {
     var phone: String? { session?.user.phone.flatMap { $0.isEmpty ? nil : $0 } }
     var isAdmin: Bool { session?.user.appMetadata?.admin == true }
     var userId: String? { session?.user.id }
+    /// Apple's user id for this account, when it signs in with Apple (BP app onboarding 59).
+    var appleID: String? { session?.user.appleID }
 
     private var refreshTask: Task<Void, Error>?
     /// Bumped whenever the signed-in identity intentionally changes (sign-out). An
@@ -57,9 +59,9 @@ final class AuthStore: ObservableObject, TokenProviding {
     func restore() async {
         if let saved = Keychain.load() {
             session = saved
-            // A session saved before the app kept `app_metadata` (2026-11-07) refreshes once, so the
-            // admin flag arrives at launch rather than when the token runs out.
-            if saved.isExpired || saved.user.appMetadata == nil {
+            // A session saved before the app kept `app_metadata` (2026-11-07) or `identities` (2026-12-06)
+            // refreshes once, so the admin flag and the Apple id arrive at launch rather than when the token runs out.
+            if saved.isExpired || saved.user.appMetadata == nil || saved.user.identities == nil {
                 // refresh() clears the session only on a definitive token rejection;
                 // a transient/offline failure leaves the stale session in place so a
                 // later call can retry — don't sign the user out just for being offline.
@@ -373,6 +375,17 @@ final class AuthStore: ObservableObject, TokenProviding {
         if let token {
             _ = try? await gotrue("logout", bearer: token)
         }
+    }
+
+    /// BlockParty turned off in the phone's Settings > Sign in with Apple: signed out, back to the Welcome (BP app
+    /// onboarding 59). Only `.revoked`: an email login to an account with Apple linked, on a phone signed in to another
+    /// Apple ID, reads `.notFound`, and offline reads as no answer.
+    func checkApple(_ state: (String) async -> ASAuthorizationAppleIDProvider.CredentialState? = { id in
+        try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: id)
+    }) async {
+        guard let id = appleID, await state(id) == .revoked, appleID == id else { return }
+        Log.network("AuthStore: Apple sign-in turned off in Settings, signing out")
+        await signOut()
     }
 
     /// A REST call came back 401 — the access token was rejected server-side even

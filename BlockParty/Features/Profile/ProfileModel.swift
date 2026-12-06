@@ -9,6 +9,7 @@
 //  (`Interests`). What you're Going to lives in `YouModel`, not here.
 //
 
+import AuthenticationServices
 import SwiftUI
 
 @MainActor @Observable
@@ -443,21 +444,41 @@ final class ProfileModel {
     /// Settings' Delete account (BP app launch-ready 01; Apple 5.1.1(v)): the server takes the rows, the
     /// files and the account, and only then does the phone sign out. A failure stays signed in and says
     /// so, and another try finishes the job. True when the account is gone.
-    func deleteAccount() async -> Bool {
-        deletingAccount = true
+    /// An account made with Apple first asks Apple's sheet once more (`askApple`), and its fresh code goes with the
+    /// delete so the server can take BlockParty off the phone's Sign in with Apple list (BP app onboarding 59). The
+    /// sheet's X keeps the account and says nothing; any other no from the sheet is a failed delete.
+    func deleteAccount(askApple: (() async throws -> Data?)? = nil) async -> Bool {
         deleteFailed = false
+        var body: [String: Any] = [:]
+        if let askApple {
+            do {
+                guard let code = try await askApple().flatMap({ String(data: $0, encoding: .utf8) }) else {
+                    throw SupabaseError(message: "Apple gave no code", status: nil)
+                }
+                body["apple_code"] = code
+            } catch let error as ASAuthorizationError where error.code == .canceled {
+                return false
+            } catch {
+                return deleteDidFail()
+            }
+        }
+        deletingAccount = true
         defer { deletingAccount = false }
         do {
-            try await supabase.invoke("delete-account", [:])
+            try await supabase.invoke("delete-account", body)
         } catch {
-            deleteFailed = true
-            deleteFailures += 1
-            Haptics.error()
-            AccessibilityNotification.Announcement(Self.deleteFailedLine).post()
-            return false
+            return deleteDidFail()
         }
         await endSession()
         return true
+    }
+
+    private func deleteDidFail() -> Bool {
+        deleteFailed = true
+        deleteFailures += 1
+        Haptics.error()
+        AccessibilityNotification.Announcement(Self.deleteFailedLine).post()
+        return false
     }
 
     /// The switch answers at once. One write at a time: taps made while one is out are sent

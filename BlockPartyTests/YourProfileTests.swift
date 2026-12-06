@@ -5,6 +5,7 @@
 //  the fake server, so nothing leaves the phone, and the phone's copy is a store of the test's own.
 //
 
+import AuthenticationServices
 import XCTest
 @testable import BlockParty
 
@@ -232,6 +233,35 @@ final class YourProfileTests: XCTestCase {
         XCTAssertEqual(signOuts, 1)
         XCTAssertFalse(profile.deleteFailed)
         XCTAssertEqual(profile.deleteFailures, 1)
+    }
+
+    /// An account made with Apple (BP app onboarding 59): Apple's sheet is asked first, and its fresh code goes with
+    /// the delete. The sheet's X keeps the account with no line; any other no is a failed delete with nothing sent.
+    func testAnAppleAccountsDeleteCarriesApplesFreshCode() async throws {
+        var signOuts = 0
+        let profile = ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone,
+                                   signOut: { signOuts += 1 })
+
+        let kept = await profile.deleteAccount(askApple: { throw ASAuthorizationError(.canceled) })
+        XCTAssertFalse(kept)
+        XCTAssertFalse(profile.deleteFailed, "the X says nothing")
+        let failed = await profile.deleteAccount(askApple: { throw ASAuthorizationError(.failed) })
+        XCTAssertFalse(failed)
+        XCTAssertTrue(profile.deleteFailed)
+        let empty = await profile.deleteAccount(askApple: { nil })
+        XCTAssertFalse(empty)
+        XCTAssertEqual(profile.deleteFailures, 2)
+        XCTAssertTrue(server.requests.isEmpty, "nothing reaches the server without Apple's code")
+
+        let gone = await profile.deleteAccount(askApple: { Data("apple-code".utf8) })
+
+        XCTAssertTrue(gone)
+        XCTAssertEqual(signOuts, 1)
+        XCTAssertFalse(profile.deleteFailed)
+        let request = try XCTUnwrap(server.requests.first)
+        XCTAssertEqual(request.url?.path, "/functions/v1/delete-account")
+        let sent = try XCTUnwrap(request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String])
+        XCTAssertEqual(sent, ["apple_code": "apple-code"])
     }
 
     /// The read keeps your name and Interests on the phone, so the next launch opens on them; signing

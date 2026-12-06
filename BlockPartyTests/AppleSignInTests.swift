@@ -79,6 +79,50 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertNil(auth.userId)
     }
 
+    // MARK: Turned off in Settings, and the Apple id (onboarding 59)
+
+    private func appleSession(_ identities: String) -> String {
+        #"{"access_token":"a","refresh_token":"r","expires_at":2000000000,"user":{"id":"u1","app_metadata":{},"identities":\#(identities)}}"#
+    }
+
+    private func signedIn(_ identities: String) async throws -> (AuthStore, FakeServer) {
+        let server = FakeServer()
+        server.answers["token"] = .init(body: appleSession(identities))
+        let auth = AuthStore(send: server.send)
+        _ = await auth.signInWithApple(ask) { _ in (Data("t".utf8), nil) }
+        XCTAssertEqual(auth.userId, "u1")
+        return (auth, server)
+    }
+
+    func testTheSessionKnowsItsAppleIdAndAnOddIdentityCantSignAnyoneOut() throws {
+        let decode = { (identities: String) in
+            try JSONDecoder().decode(Session.self, from: Data(self.appleSession(identities).utf8))
+        }
+        XCTAssertEqual(try decode(#"[{"provider":"email","id":"u1"},{"provider":"apple","id":"001234.abc"}]"#).user.appleID, "001234.abc")
+        XCTAssertNil(try decode(#"[{"provider":"email","id":"u1"}]"#).user.appleID)
+        XCTAssertNil(try decode(#"[{"provider":7,"id":null},"odd"]"#).user.appleID, "an odd identity reads as none")
+        let kept = try decode(#"[{"provider":"apple","id":"001234.abc"}]"#)
+        XCTAssertEqual(try JSONDecoder().decode(Session.self, from: JSONEncoder().encode(kept)), kept, "the Keychain copy keeps it")
+    }
+
+    func testTurnedOffInSettingsSignsOutAndNothingElseDoes() async throws {
+        let (auth, _) = try await signedIn(#"[{"provider":"apple","id":"001234.abc"}]"#)
+        var asked: [String] = []
+        for state: ASAuthorizationAppleIDProvider.CredentialState? in [.authorized, .notFound, .transferred, nil] {
+            await auth.checkApple { asked.append($0); return state }
+            XCTAssertEqual(auth.userId, "u1", "\(String(describing: state)) keeps the account")
+        }
+        XCTAssertEqual(asked, Array(repeating: "001234.abc", count: 4))
+        await auth.checkApple { _ in .revoked }
+        XCTAssertNil(auth.userId)
+    }
+
+    func testAnAccountWithoutAppleNeverAsksApple() async throws {
+        let (auth, _) = try await signedIn(#"[{"provider":"email","id":"u1"}]"#)
+        await auth.checkApple { _ in XCTFail("asked Apple"); return .revoked }
+        XCTAssertEqual(auth.userId, "u1")
+    }
+
     // MARK: The screens
 
     func testApplesNameIsKeptForATryAfterAFailedOne() async {
