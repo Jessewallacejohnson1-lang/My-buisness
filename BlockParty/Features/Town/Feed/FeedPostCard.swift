@@ -294,7 +294,7 @@ struct FeedPostCard: View {
         let name = post.poster.name
         ShareCenter.shared.present(
             SharePayload(story: ShareStory(title: post.words.isEmpty ? name : post.words, line: name, photo: post.photo),
-                         shareText: post.words.isEmpty ? "\(name) posted on Block Party." : "\(name): \(post.words)")
+                         shareText: post.words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(post.words)")
         )
     }
 }

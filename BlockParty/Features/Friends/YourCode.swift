@@ -374,7 +374,7 @@ struct CodeScanner: View {
             case .off:
                 Hue.paper.ignoresSafeArea()
                 ContactsNote(glyph: "camera", title: "Camera is off",
-                             line: "Allow Block Party to use the camera to scan a neighbor's code.",
+                             line: "Allow BlockParty to use the camera to scan a neighbor's code.",
                              button: "Allow in Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
@@ -423,7 +423,7 @@ struct CodeScanner: View {
     private func seen(_ words: String) {
         guard !reading else { return }
         guard let code = ScannedCode(words) else {
-            say("Not a Block Party code")
+            say("Not a BlockParty code")
             return
         }
         let id: String
@@ -445,7 +445,7 @@ struct CodeScanner: View {
                     Haptics.success()
                     found(neighbor)
                 } else {
-                    say("Not a Block Party code")
+                    say("Not a BlockParty code")
                 }
             } catch {
                 say(FeedStateCopy.retryMessage)

@@ -177,7 +177,7 @@ struct OnboardingTooYoung: View {
 
     var body: some View {
         OnboardingBigArt(question: "Come back when you're 13",
-                         line: "Block Party is for neighbors 13 and up. We didn't save anything you entered.",
+                         line: "BlockParty is for neighbors 13 and up. We didn't save anything you entered.",
                          focused: $focused) {
             Text(Self.art)
                 .font(.glyph(92))   // artwork at the mock's size, not text

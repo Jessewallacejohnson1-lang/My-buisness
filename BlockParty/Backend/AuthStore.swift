@@ -349,7 +349,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         static let leaked = "This password showed up in a data leak. Pick another one."
         static let badEmail = "Check your email address."
         static let tooMany = "Too many tries. Wait a minute, then try again."
-        static let offline = "Couldn't reach Block Party. Check your connection and try again."
+        static let offline = "Couldn't reach BlockParty. Check your connection and try again."
         static let other = "Something went wrong. Try again."
         static let badCode = "That code didn't work. Check it, or send a new one."
         static let samePassword = "That's your old password. Pick a new one."

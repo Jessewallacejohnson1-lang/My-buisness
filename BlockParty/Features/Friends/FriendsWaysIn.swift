@@ -43,7 +43,7 @@ extension FriendsMetric {
 enum FriendsInvite {
     static let link = URL(string: "https://blockpartymn.com")!
     /// The words alone: Apple's share sheet sends them beside the link, so the link isn't twice.
-    static let words = "Join me on Block Party, \(Town.everyday)'s events, clubs and neighbors in one app."
+    static let words = "Join me on BlockParty, \(Town.everyday)'s events, clubs and neighbors in one app."
     /// Messages gets one text, the words and the website.
     static let message = words + " blockpartymn.com"
 }
@@ -178,7 +178,7 @@ struct FriendsEmptyInvite: View {
                 .foregroundStyle(Hue.ink)
                 .padding(.top, FriendsMetric.emptyTitleTop)
                 .accessibilityAddTraits(.isHeader)
-            Text("Invite your neighbors to Block Party.")
+            Text("Invite your neighbors to BlockParty.")
                 .font(.sans(15))
                 .foregroundStyle(Hue.inkSecondary)
                 .multilineTextAlignment(.center)

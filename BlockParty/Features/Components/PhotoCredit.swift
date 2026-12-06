@@ -105,8 +105,8 @@ struct PhotoReport: Hashable {
 
     /// The draft the neighbour's own mail app opens, Gmail included.
     var mail: URL {
-        Self.mail(subject: place.map { "Photo of \($0)" } ?? "A photo on Block Party",
-                  body: "Please take this photo off Block Party:\n\(photo.absoluteString)")
+        Self.mail(subject: place.map { "Photo of \($0)" } ?? "A photo on BlockParty",
+                  body: "Please take this photo off BlockParty:\n\(photo.absoluteString)")
     }
 
     /// A place's ••• "Report a wrong detail" (BP app place-pages 11): the same email, naming the place, for the
