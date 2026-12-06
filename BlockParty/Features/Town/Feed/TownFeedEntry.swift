@@ -57,11 +57,17 @@ extension TownFeedEntry {
 struct FeedAction: Equatable {
     /// `news` is a view of Town news, which goes apart from the rest (`see_news`, town-feed 41). The taps: a photo swiped
     /// to the next, the place or host, a map, the link to where it was found.
-    enum Kind: String { case view, open, share, news, photo, place, map, link }
+    /// For Insights (BP app business-accounts 10): `seen`, a card seen outside the Town feed; a Place page's taps on
+    /// its directions and links.
+    enum Kind: String { case view, open, share, news, photo, place, map, link, seen, directions, website, facebook, instagram }
+    /// What an Insights row is about, for `insight_actions`: a Place or Organizer page, or an Event, post or News card.
+    enum Insight: String { case place, page, event, news }
     let itemID: String
     let kind: Kind
     /// A News item's open or tap, for `news_actions`: `feed_actions` holds only Events and posts.
     var onNews = false
+    /// Counted for Insights only, in `insight_actions`, which the Town feed never reads.
+    var insight: Insight? = nil
 }
 
 /// Not interested, Mute and their undoing, for the server (ticket 21). Mute names an Event and
