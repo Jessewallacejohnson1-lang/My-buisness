@@ -1,7 +1,7 @@
 //
 //  FriendsContacts.swift
 //  Block Party — Contacts on the Friends page (BP app docs/plans/friends, ticket 06). Pushed from the
-//  ways-in card; only then does iPhone ask for contacts. Then "On Block Party" (neighbours whose
+//  ways-in card; only then does iPhone ask for contacts. Then "On BlockParty" (neighbours whose
 //  email, or a phone number a text code checked, is in your contacts, with the search row's buttons)
 //  and "Invite" (everyone else with a phone number: Messages to them, with the invite filled in, for
 //  you to send). Approved mock: https://claude.ai/artifact/5bBLpExQgLNkQvdLNLFJFP
@@ -203,7 +203,7 @@ struct FriendsContactsPage: View {
             LoadingRows()
         case .off:
             ContactsNote(title: "Contacts are off",
-                         line: "Allow Block Party to see your contacts to find neighbors you already know.",
+                         line: "Allow BlockParty to see your contacts to find neighbors you already know.",
                          button: "Allow in Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
@@ -218,7 +218,7 @@ struct FriendsContactsPage: View {
             // Less anyone you just blocked.
             let people: [Neighbor] = if case .found(let people) = book.visible(.found(onApp)) { people } else { [] }
             if !people.isEmpty {
-                ContactsSectionTitle(text: "On Block Party")
+                ContactsSectionTitle(text: "On BlockParty")
                 ForEach(people) { ResultRow(person: $0) }
             }
             if !invite.isEmpty {

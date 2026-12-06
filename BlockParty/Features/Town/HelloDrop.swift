@@ -117,7 +117,7 @@ enum HelloDrop {
 
     /// A contact who joined, as the pill says it: their photo round at the left, when they have one.
     static func joined(_ person: Neighbor) -> Message {
-        Message(text: "\(person.firstName) joined Block Party", target: .person(person),
+        Message(text: "\(person.firstName) joined BlockParty", target: .person(person),
                 logo: person.avatarUrl.flatMap(URL.init(string:)), photo: true)
     }
 
@@ -158,7 +158,7 @@ enum HelloDrop {
         func said(_ words: String, _ key: String? = nil) -> Hello {
             Hello(text: name.map { "\(words), \($0)" } ?? words, key: key ?? words)
         }
-        guard let lastSeen else { return said("Welcome to Block Party") }
+        guard let lastSeen else { return said("Welcome to BlockParty") }
         if now.timeIntervalSince(lastSeen) >= 3 * 86_400 { return said("Welcome back") }
         if let holiday = holiday(now, calendar: calendar) { return said(holiday) }
         if gameDay, yesterday != "Happy game day" { return said("Happy game day") }

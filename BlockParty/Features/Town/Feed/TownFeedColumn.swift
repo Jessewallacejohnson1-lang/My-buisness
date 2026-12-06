@@ -146,7 +146,7 @@ struct TownFeedColumn: View {
                 story: ShareStory(title: posting.caption.isEmpty ? posting.authorName : posting.caption,
                                   line: posting.authorName, photo: SharePayload.photo(posting.image)),
                 shareText: posting.caption.isEmpty
-                    ? "\(posting.authorName) posted on Block Party."
+                    ? "\(posting.authorName) posted on BlockParty."
                     : "\(posting.authorName): \(posting.caption)"
             )
         )

@@ -10,9 +10,6 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
-- 2026-12-05 · `OnboardingFinishTests.testNextOnTheLastStepBringsUpTheTabs` · red twice (its retry too) in a full run
-  on the Mac on feat/small-ios-fixes-6 (Search's DEBUG flag and a test; no onboarding code) at load 34 to 15: "the
-  tabs never came up after Next" · passed alone 5 of 5 straight after · no fix yet
 - 2026-12-04 · `AfterFramesTests.testRunsOnceAndNotBeforeTheFrames` · red once on GitHub (run 47272078441, 2b1c61c, a
   push that changed one comment): its 2-second wait ran out · green at 1c30249 · no fix yet
 - 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full
@@ -95,6 +92,11 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-05 · `OnboardingFinishTests.testNextOnTheLastStepBringsUpTheTabs` ("the tabs never came up after Next": red twice
+  in a full run on feat/small-ios-fixes-6, on GitHub at 8372222, and 39 of 40 on a fresh simulator) · Contacts reads
+  iPhone's contacts as it shows; on a simulator that had never answered, Apple's sheet came up and Next's tap landed on
+  its "Select Contacts" · the test asks fresh each run and allows the prompt (`ContactsPrompt`, shared with
+  `OnboardingNextBarTests`) till the step shows what it read: 20 of 20 on a fresh simulator at load 110 to 180
 - 2026-12-05 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName` ("typing @dal showed no row", red in
   full runs and alone about 14 times since 2026-11-15, three in a row on 2026-11-19) · typed in one burst, faster than
   the field's redraws, the cursor slipped back a letter and the words read "@dla" (main red 3 of about 120 on
