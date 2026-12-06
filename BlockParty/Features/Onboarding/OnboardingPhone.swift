@@ -319,7 +319,7 @@ struct PhoneSignInScreen: View {
             Spacer(minLength: 4)
             OnboardingHingePill(title: "Continue", size: 15, allowed: form.canSend, busy: form.busy,
                                 refused: form.refusals) { form.send() }
-            Text("Block Party will send you a text with a verification code. Message and data rates may apply.")
+            Text("BlockParty will send you a text with a verification code. Message and data rates may apply.")
                 .appleFont(10)
                 .foregroundStyle(Hue.hingeSmall)
                 .multilineTextAlignment(.center)

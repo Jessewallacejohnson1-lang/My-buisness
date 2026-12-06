@@ -89,15 +89,38 @@ test('a report without its numbers says it could not be checked', async () => {
     ["The morning report has no Pages, Failed today or Events line, so it couldn't be checked."]);
 });
 
-test("a neighbour's post waiting over a day is named; a newer one or a found Event waiting is not", async () => {
+// BP app launch-ready 17: a post or Group the instant check couldn't answer waits in Review; the email counts them.
+test("neighbours' posts and new Groups waiting 15 minutes are counted with the oldest's age, never their words", async () => {
   await story();
   await db.exec(`insert into public.club_events (title, status, submitted_by, created_at) values
     ('Farmers market', 'pending', '${POSTER}', '2026-11-01 13:00+00'),
-    ('Bake sale', 'pending', '${POSTER}', '2026-11-01 15:00+00'),
+    ('Bake sale', 'pending', '${POSTER}', '2026-11-02 13:30+00'),
+    ('Still in its check', 'pending', '${POSTER}', '2026-11-02 13:50+00'),
     ('Pancake breakfast', 'approved', '${POSTER}', '2026-10-20 15:00+00'),
-    ('Dave''s Hot Chicken opening', 'pending', null, '2026-10-22 11:00+00')`);
-  assert.deepEqual(await problems(),
-    ['A neighbour\'s post has waited over a day for your approval: "Farmers market" (since Nov 1).']);
+    ('Turned down', 'rejected', '${POSTER}', '2026-10-20 15:00+00'),
+    ('Dave''s Hot Chicken opening', 'pending', null, '2026-10-22 11:00+00');
+    insert into public.clubs (name, status, created_at) values
+      ('Knitting circle', 'pending', '2026-11-02 13:15+00'),
+      ('Just started', 'pending', '2026-11-02 13:55+00'),
+      ('Lions', 'approved', '2026-10-01 13:00+00')`);
+  assert.deepEqual(await problems(), [
+    '2 neighbour posts are waiting for your Review. The oldest has waited 25 hours.',
+    '1 new group is waiting for your Review. It has waited under an hour.']);
+  await db.exec('delete from public.clubs');
+});
+
+test("a waiting post's age reads in hours up to 2 days, then in days", async () => {
+  const ages = {};
+  for (const at of ['2026-11-02 12:30+00', '2026-11-01 15:00+00', '2026-10-31 13:00+00', '2026-10-28 14:00+00']) {
+    await story();
+    await db.exec(`insert into public.club_events (title, status, submitted_by, created_at) values ('Waits', 'pending', '${POSTER}', '${at}')`);
+    ages[at] = (await problems())[0];
+  }
+  assert.deepEqual(Object.values(ages), [
+    '1 neighbour post is waiting for your Review. It has waited 1 hour.',
+    '1 neighbour post is waiting for your Review. It has waited 23 hours.',
+    '1 neighbour post is waiting for your Review. It has waited 2 days.',
+    '1 neighbour post is waiting for your Review. It has waited 5 days.']);
 });
 
 const SHOWING = '00000000-0000-0000-0000-0000000000e1';

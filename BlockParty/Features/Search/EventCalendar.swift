@@ -43,6 +43,18 @@ enum CalendarMetric {
     /// The rows the picked day's card draws with the pill's tap: two show above the tab bar on an iPhone 16 Pro, a
     /// third under its glass, a fourth on the tallest iPhones (picked). The rest follow with the next step.
     static let firstRows = 4
+    /// The "Still on" row on top of a day's card (data-audit 08): Apple Calendar's all-day row, as the mock drew it.
+    static let stillTitleTop: CGFloat = 4
+    static let stillTitleBottom: CGFloat = 8
+    static let stillBottom: CGFloat = 12
+    static let chipGap: CGFloat = 10
+    static let chipPhoto: CGFloat = 38
+    static let chipPhotoRadius: CGFloat = 11
+    static let chipRadius: CGFloat = 16
+    static let chipInset: CGFloat = 7
+    static let chipTrail: CGFloat = 12
+    static let chipTextGap: CGFloat = 9
+    static let chipText: CGFloat = 180
 }
 
 /// The calendar's rules: which months, how a month lays out, which day a move lands on. Pure, so the tests
@@ -161,6 +173,32 @@ enum EventCalendar {
             picked.merge(DailyWeek.photoFirst(walk, in: byDay)) { kept, _ in kept }
         }
         return picked
+    }
+
+    /// The last day an Event is on: the day its end falls on, an end before 6 AM counting as the night before, so a
+    /// show to midnight Dec 15 ends Dec 14 and a band until 1 AM stays one day (data-audit 08; the database's
+    /// `get_town_calendar` counts it the same way).
+    static func lastDay(of when: EventWhen) -> Date {
+        max(calendar.startOfDay(for: when.start), calendar.startOfDay(for: when.end.addingTimeInterval(-6 * 3600)))
+    }
+
+    /// The Events still on each day after their first, from `first` up to `monthsShown` months on: the day card's
+    /// "Still on" row (data-audit 08, APP-03; Jesse, 2026-12-05). Each day's own Events, its photo and count, stay
+    /// its own.
+    static func stillOn(_ events: [DailyEvent], from first: Date) -> [Date: [DailyEvent]] {
+        let end = calendar.date(byAdding: .month, value: monthsShown, to: first) ?? first
+        var days: [Date: [DailyEvent]] = [:]
+        for event in events {
+            guard let when = event.when else { continue }
+            let last = min(lastDay(of: when), end)
+            var day = max(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: when.start)) ?? last, first)
+            while day <= last {
+                days[day, default: []].append(event)
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
+            }
+        }
+        return days
     }
 
     /// "Friday, November 13, 3 Events"; "Today, …" for today. No count before the read is in (nil).
@@ -397,7 +435,8 @@ struct EventCalendarView: View {
             AgendaPager(pages: pages, day: day, pick: { pick($0, from: day) }) { page in
                 // The picked day with the tap, the two each side a part at a time after (`reach`), as the months.
                 if EventCalendar.near(page, day, in: pages, reach: reach) {
-                    dayCard(page, events: byDay[page] ?? [], today: today, now: now, planned: planned, first: step == 0)
+                    dayCard(page, events: byDay[page] ?? [], still: model.calendarStillOn[page] ?? [], today: today,
+                            now: now, planned: planned, first: step == 0)
                 } else {
                     Color.clear.frame(height: 0)
                 }
@@ -410,8 +449,8 @@ struct EventCalendarView: View {
 
     /// `first`: only its first rows (`CalendarMetric.firstRows`), as the pill's tap draws it: a day of 25 Events
     /// built them all with the first frame (BP app tab-lag 02).
-    private func dayCard(_ day: Date, events: [DailyEvent]?, today: Date, now: Date, planned: [Date],
-                         first: Bool = false) -> some View {
+    private func dayCard(_ day: Date, events: [DailyEvent]?, still: [DailyEvent] = [], today: Date, now: Date,
+                         planned: [Date], first: Bool = false) -> some View {
         let card = RoundedRectangle(cornerRadius: Radius.dayCard, style: .continuous)
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -431,7 +470,8 @@ struct EventCalendarView: View {
             }
             .padding(.horizontal, CalendarMetric.cardHeadSide)
             .frame(height: CalendarMetric.cardHead)
-            rows(events, now: now, first: first)
+            if !still.isEmpty { StillOnRow(events: still) }
+            rows(events, now: now, first: first, stillOn: !still.isEmpty)
         }
         .padding(.bottom, CalendarMetric.cardBottom)
         .background {
@@ -458,15 +498,18 @@ struct EventCalendarView: View {
     }
 
     @ViewBuilder
-    private func rows(_ events: [DailyEvent]?, now: Date, first: Bool) -> some View {
+    private func rows(_ events: [DailyEvent]?, now: Date, first: Bool, stillOn: Bool = false) -> some View {
         if let events {
             if events.isEmpty {
+                // A day whose only Events are still on from before shows just those.
+                if !stillOn {
                 // A working line; Jesse writes the final words.
                 Text("Nothing on this day")
                     .font(.sans(15))
                     .foregroundStyle(Hue.inkSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, YouMetric.emptyLine)
+                }
             } else {
                 VStack(spacing: 0) {
                     ForEach(first ? Array(events.prefix(CalendarMetric.firstRows)) : events) {
@@ -514,6 +557,86 @@ struct EventCalendarView: View {
         if month != shown { Haptics.selection() }
         shown = month
         picked = next
+    }
+}
+
+/// The Events still on from an earlier day, on top of the day's card apart from its own (data-audit 08, APP-03; Jesse,
+/// 2026-12-05): a sideways row of chips, each its photo, title and "Until Dec 14". A tap opens its Event page.
+struct StillOnRow: View {
+    let events: [DailyEvent]
+    @Environment(\.openEvent) private var openEvent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A working line; Jesse writes the final words.
+            Text("Still on")
+                .font(.sansSemibold(13))
+                .foregroundStyle(Hue.inkSecondary)
+                .padding(.top, CalendarMetric.stillTitleTop)
+                .padding(.bottom, CalendarMetric.stillTitleBottom)
+                .padding(.leading, CalendarMetric.rowLead)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) {
+                HStack(spacing: CalendarMetric.chipGap) {
+                    ForEach(events) { event in
+                        Group {
+                            if let openEvent {
+                                Button { openEvent.open(event.item) } label: { chip(event) }
+                            } else {
+                                NavigationLink(value: event.item) { chip(event) }
+                            }
+                        }
+                        // A chip with a photo takes the Picture press (taste.md 2026-12-02); none, the squish.
+                        .buttonStyle(.press(event.photo != nil ? .picture(corner: CalendarMetric.chipRadius) : .squish))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(event.item.title), \(Self.until(event))")
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            // Snaps to a chip as the mock's; chips that fit leave the swipe to the day pager.
+            .scrollTargetBehavior(.viewAligned)
+            .scrollBounceBehavior(.basedOnSize)
+            // The row cuts off at the card's margin, as the mock's does, not at its edge.
+            .padding(.horizontal, CalendarMetric.rowLead)
+            .scrollIndicators(.hidden)
+            .padding(.bottom, CalendarMetric.stillBottom)
+            Rectangle()
+                .fill(Hue.hairline)
+                .frame(height: 1)
+        }
+    }
+
+    /// "Until Dec 14": its last day (`EventCalendar.lastDay`), always as a date on a calendar's day.
+    static func until(_ event: DailyEvent) -> String {
+        guard let when = event.when else { return "" }
+        return "Until " + Town.format(EventCalendar.lastDay(of: when), "MMMd")
+    }
+
+    private func chip(_ event: DailyEvent) -> some View {
+        HStack(spacing: CalendarMetric.chipTextGap) {
+            // A shade darker than the chip, as the mock's: a photo still on its way, or none, shows as a square.
+            Hue.edge
+                .frame(width: CalendarMetric.chipPhoto, height: CalendarMetric.chipPhoto)
+                .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.edge) } }
+                .pictureGrows()
+                .clipShape(RoundedRectangle(cornerRadius: CalendarMetric.chipPhotoRadius, style: .continuous))
+            VStack(alignment: .leading, spacing: CalendarMetric.rowLines) {
+                Text(event.item.title)
+                    .font(.sansSemibold(15))
+                    .foregroundStyle(Hue.ink)
+                    .lineLimit(1)
+                Text(Self.until(event))
+                    .font(.sans(13))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: CalendarMetric.chipText, alignment: .leading)
+        }
+        .padding(.vertical, CalendarMetric.chipInset)
+        .padding(.leading, CalendarMetric.chipInset)
+        .padding(.trailing, CalendarMetric.chipTrail)
+        .background(Hue.fill, in: RoundedRectangle(cornerRadius: CalendarMetric.chipRadius, style: .continuous))
     }
 }
 
