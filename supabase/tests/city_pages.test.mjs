@@ -165,7 +165,8 @@ test("a campus calendar is a page: a follow round-trips, it lists its own Events
   assert.deepEqual((await as(CAL, 'select public.town_page_by_id($1) as p', [LIBRARIES]))[0].p, read, 'by its id, the same');
   assert.deepEqual(await hostOf(clinic, ['target_type', 'target_id', 'name']),
                    { target_type: 'page', target_id: LIBRARIES, name: 'CSB SJU Libraries' });
-  assert.equal((await db.query(`select count(*)::int n from public.town_pages where kind = 'College'`)).rows[0].n, 5);
+  assert.equal((await db.query(`select count(*)::int n from public.town_pages where kind = 'College'`)).rows[0].n, 6,
+               'CSB SJU, its campus calendar, libraries, Outdoor U, School of Theology and Music');
 });
 
 // An Event page names who its Town card names (BP app inside-cards 32): the source's page, else the place its name

@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-06 · `EventCalendarPageTests.testNextMonthTurnsTheMonthOnTheBlockPartyTabsCalendar` · red once on the Mac in a
+  full run on feat/calendar-for-you (the day card's order; no month or button code) at load up to 95 with another run
+  building: the app never went idle for 3 minutes, so Next month's tap came late · green on its second try straight
+  after, 1,491 others passed · no fix yet
 - 2026-12-04 · `AfterFramesTests.testRunsOnceAndNotBeforeTheFrames` · red once on GitHub (run 47272078441, 2b1c61c, a
   push that changed one comment): its 2-second wait ran out · green at 1c30249 · no fix yet
 - 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full

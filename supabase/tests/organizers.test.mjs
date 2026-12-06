@@ -154,6 +154,13 @@ test('its page sends what the app draws: About, links, its logo, and whether it 
   assert.equal(p.about, `${FESTIVAL} in St. Joseph.`);
   assert.deepEqual(p.links.map((l) => l.kind), ['website', 'facebook']);
   assert.deepEqual(p.logo, { url: 'https://example.com/logo.png', hue: 210 });
+  assert.equal(p.picture, null, 'no photo of its own yet, and none carried');
+  await db.query(`insert into public.place_photos (entry_id, town, url, source_url, status, kind, position, credit)
+                  values ('millstream-arts-festival', $1, 'https://example.com/fair.webp', 'https://millstreamartsfestival.org/',
+                          'live', 'photo', 1, 'millstreamartsfestival.org')`, [TOWN]);
+  const lit = await townPage(null, ARTS);
+  assert.deepEqual([lit.picture, lit.picture_kind, lit.picture_credit],
+                   ['https://example.com/fair.webp', 'photo', 'millstreamartsfestival.org'], 'its own photo is its cover');
   assert.equal(p.email_domain, 'millstreamartsfestival.org');
   assert.equal((await townPage(null, RUNS)).email_domain, null, 'a Facebook page is no own website');
   const city = await townPage(null, CITY);
@@ -177,4 +184,36 @@ test("two pages of one Town can't share a source name", async () => {
   await assert.rejects(db.query(`insert into public.town_pages (town, slug, name, kind, source_name, organizer)
                                  values ($1, 'arts-2', 'Arts', 'Festival', 'millstream arts festival', true)`, [TOWN]),
                        /town_pages_one_source/);
+});
+
+test("a Place's own source name names that Place as host, wherever its Event is held", async () => {
+  await reset();
+  await db.query(`insert into public.places (entry_id, name, lat, lon, family)
+                  values ('kays-kitchen', 'Kay''s Kitchen', 45.56, -94.32, 'food')`);
+  const [{ id: event }] = (await db.query(
+    `insert into public.club_events (title, status, source_name, place_entry_id, event_date, start_time, location)
+     values ('Treats in the park', 'approved', 'Kay''s Kitchen', 'millstream-park', $1, '10:00', 'Millstream Park')
+     returning id`, [townDay(2)])).rows;
+  const { host } = (await as(OWNER, 'select card from private.event_cards($1)', [[event]]))[0].card;
+  assert.deepEqual([host.target_type, host.name], ['place', "Kay's Kitchen"]);
+});
+
+test("a School page whose entry is a Place shows that Place's Search logo and photo (business-accounts 12)", async () => {
+  await reset();
+  await db.exec(`
+    insert into public.places (name, lat, lon, family, entry_id, search_logo) values
+      ('Test School', 45.5, -94.3, 'business', 'test-school', '{"url": "https://x/school.webp", "hue": 200, "chroma": true}');
+    insert into public.place_photos (entry_id, town, url, source_url, status, kind, position) values
+      ('test-school', '${TOWN}', 'https://x/kids.webp', 'https://test-school.org/', 'live', 'photo', 1);
+    insert into public.town_pages (town, slug, name, kind, source_name, entry_id)
+      values ('${TOWN}', 'test-school', 'Test School', 'School', 'Test School', 'test-school');`);
+  const p = await townPage(null, await page('test-school'));
+  assert.deepEqual(p.logo, { url: 'https://x/school.webp', hue: 200 });
+  assert.equal(p.picture, 'https://x/kids.webp');
+  await db.exec(`insert into public.place_photos (entry_id, town, url, source_url, status, kind, position, hue) values
+                   ('test-school', '${TOWN}', 'https://x/own.webp', 'https://test-school.org/', 'live', 'logo', 2, 10)`);
+  assert.deepEqual((await townPage(null, await page('test-school'))).logo, { url: 'https://x/own.webp', hue: 10 },
+                   'its own published logo first');
+  await db.exec(`delete from public.town_pages where slug = 'test-school'; delete from public.places where entry_id = 'test-school';
+                 delete from public.place_photos where entry_id = 'test-school'`);
 });
