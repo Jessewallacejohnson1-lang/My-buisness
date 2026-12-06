@@ -304,8 +304,9 @@ enum TownFixtures {
         hoursUntil < 18 ? "today" : hoursUntil < 42 ? "tomorrow" : "soon"
     }
 
-    /// A bundled town photo's address.
-    private static func bundled(_ name: String) -> String? {
+    /// A bundled town photo's address. Nonisolated, as `compactMap(bundled)` passes it where GitHub's older Xcode
+    /// reads it as called off the main actor.
+    nonisolated private static func bundled(_ name: String) -> String? {
         Bundle.main.url(forResource: name, withExtension: "jpg")?.absoluteString
     }
 
