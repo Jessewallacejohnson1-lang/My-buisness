@@ -13,8 +13,7 @@
 --                                                  website domain, under the same rules as a Place's.
 --   runs_page(page)                                does this account run this Organizer's page?
 --
--- decide_claim, unlink_place and delete account work on any Claim already. No Organizer row is made here: which hosts
--- become Organizers waits on Jesse's look at the list (BP app business-accounts/assets/08-organizer-hosts.md).
+-- decide_claim, unlink_place and delete account work on any Claim already. The 21 Organizer rows are at the end.
 
 alter table public.town_pages
   add column if not exists organizer boolean not null default false,  -- puts on Events with no spot of its own
@@ -266,6 +265,34 @@ as $$
   where p.town = p_town and p.slug = p_slug
 $$;
 
+
+-- The 21 hosts on the list Jesse said yes to (2026-12-06, "yes to all three"; BP app business-accounts/assets/
+-- 08-organizer-hosts.md). Each page's source name is the one its Events arrive under. Logo, photo, About and the other
+-- links come after, each live once two separate agent checks agree (Jesse's same yes): only the two registry websites
+-- go in here.
+insert into public.town_pages (town, slug, name, kind, source_name, organizer, entry_id, links) values
+  ('st-joseph-mn', 'joetown-winterwalk-festival', 'JoeTown WinterWalk Festival', 'Winter festival', 'JoeTown WinterWalk Festival', true, null, '[]'),
+  ('st-joseph-mn', 'millstream-arts-festival', 'Millstream Arts Festival', 'Arts festival', 'Millstream Arts Festival', true, 'millstream-arts-festival', '[{"kind": "website", "url": "https://www.millstreamartsfestival.org/"}]'),
+  ('st-joseph-mn', 'rock-for-alzheimers', 'Rock for Alzheimers', 'Benefit concert', 'Rock for Alzheimers', true, 'alzheimers-for-rock', '[{"kind": "website", "url": "https://www.rock4alz.com/"}]'),
+  ('st-joseph-mn', 'the-hero-and-the-villain', 'The Hero and The Villain', 'Band', 'The Hero and The Villain', true, null, '[]'),
+  ('st-joseph-mn', 'run-beer-repeat', 'Run Beer Repeat', 'Run club', 'Run Beer Repeat - Saint Cloud', true, null, '[]'),
+  ('st-joseph-mn', 'st-cloud-symphony-orchestra', 'St. Cloud Symphony Orchestra', 'Orchestra', 'St. Cloud Symphony Orchestra', true, null, '[]'),
+  ('st-joseph-mn', 'central-minnesota-americana-music-venues', 'Central Minnesota Americana Music Venues', 'Concert series', 'Central Minnesota Americana Music Venues', true, null, '[]'),
+  ('st-joseph-mn', 'stma-youth-hockey-association', 'STMA Youth Hockey Association', 'Youth hockey', 'STMA Youth Hockey Association', true, null, '[]'),
+  ('st-joseph-mn', 'moxie-events', 'Moxie Events', 'Concert promoter', 'Moxie Events', true, null, '[]'),
+  ('st-joseph-mn', 'minnesota-center-chorale', 'Minnesota Center Chorale', 'Choir', 'Minnesota Center Chorale', true, null, '[]'),
+  ('st-joseph-mn', 'macdowell-male-chorus', 'MacDowell Male Chorus', 'Choir', 'MacDowell Male Chorus', true, null, '[]'),
+  ('st-joseph-mn', 'traditional-values-foundation', 'Traditional Values Foundation', 'Nonprofit', 'TVF MN', true, null, '[]'),
+  ('st-joseph-mn', 'great-river-chorale', 'Great River Chorale', 'Choir', 'Great River Chorale', true, null, '[]'),
+  ('st-joseph-mn', 'chamber-music-society-of-saint-cloud', 'Chamber Music Society of Saint Cloud', 'Concert series', 'Chamber Music Society of Saint Cloud', true, null, '[]'),
+  ('st-joseph-mn', 'trivia-mafia', 'Trivia Mafia', 'Trivia nights', 'Trivia Mafia', true, null, '[]'),
+  ('st-joseph-mn', 'jindo-music-bingo', 'Jindo Music Bingo', 'Music bingo', 'Jindo Music Bingo - Minnesota Events & Community', true, null, '[]'),
+  ('st-joseph-mn', 'paint-and-sip-minnesota', 'Paint & Sip Minnesota', 'Craft classes', 'Paint & Sip Minnesota', true, null, '[]'),
+  ('st-joseph-mn', 'stone-road', 'Stone Road', 'Band', 'Stone Road', true, null, '[]'),
+  ('st-joseph-mn', 'nordic-ski-club-of-central-minnesota', 'Nordic Ski Club of Central Minnesota', 'Ski club', 'Nordic Ski Club of Central Minnesota', true, null, '[]'),
+  ('st-joseph-mn', '13th-senate-district-dfl', '13th Senate District DFL', 'Political party', '13th Senate District DFL', true, null, '[]'),
+  ('st-joseph-mn', 'minnesota-prescribed-fire-council', 'Minnesota Prescribed Fire Council', 'Council', 'Minnesota Prescribed Fire Council', true, null, '[]')
+on conflict (town, slug) do nothing;
 
 revoke execute on function private.claim_domain(text, text), private.check_claimer(),
   private.start_claim(text, text, text, boolean) from public, anon, authenticated;

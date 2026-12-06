@@ -63,6 +63,12 @@ async function asAdmin(sql, params = []) {
   try { return (await db.query(sql, params)).rows; } finally { await db.exec('reset role; reset request.jwt.claims'); }
 }
 
+test("the list's 21 Organizers are in, each named as its Events' host", async () => {
+  const { rows } = await db.query(`select name, source_name from public.town_pages where town = $1 and organizer`, [TOWN]);
+  assert.equal(rows.length, 21);
+  assert.equal(rows.find((r) => r.source_name === 'TVF MN').name, 'Traditional Values Foundation');
+});
+
 test("an account Claims an Organizer's page with a code at its own website, and runs it", async () => {
   await reset();
   assert.equal(await claim(OWNER, ARTS, 'millstream'), 'waiting');
