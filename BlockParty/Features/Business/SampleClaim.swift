@@ -85,7 +85,7 @@ enum SampleClaim {
     /// The Town's Places as the samples have them (`places?select=*`).
     private static func places() -> [[String: Any]]? {
         guard let url = URL(string: SupabaseConfig.restURL.absoluteString + "/places?select=*") else { return nil }
-        return (try? SampleAnswers.answer(URLRequest(url: url)))?.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }
+        return (try? SampleAnswers.answer(URLRequest(url: url))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }
     }
 }
 #endif
