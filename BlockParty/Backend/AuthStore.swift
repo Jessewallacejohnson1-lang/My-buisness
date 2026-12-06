@@ -343,6 +343,8 @@ final class AuthStore: ObservableObject, TokenProviding {
     nonisolated enum Words {
         static let wrong = "Wrong email or password. Try again."
         static let taken = "There's already an account with this email. Log in instead."
+        /// Log in's, for an Apple or Google email that has a password account (BP app onboarding 25).
+        static let takenHere = "This email has a password. Log in with it below."
         /// The app asks for 8 before it sends, so the server's no is its leaked-password check (BP app data-audit 06).
         static let leaked = "This password showed up in a data leak. Pick another one."
         static let badEmail = "Check your email address."

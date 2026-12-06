@@ -563,10 +563,11 @@ nonisolated enum LaunchFlags {
         /// `-town-server-fault` (with `-town-offline`) makes every call, reads and writes, fail as the server's 500
         /// instead of no connection, so the Town bar's pill says "Couldn't refresh feed." (town-feed 68).
         case townServerFault = "-town-server-fault"
-        /// `-town-samples` makes every screen show its samples: nothing goes out as an account and every write is
-        /// answered on the phone (codebase-health-3 07), while reads open to everyone still go out with the public key
-        /// alone, so Search's places and the Town's Groups stay real; `-town-offline` beats it when both are passed.
-        /// The Town feed reads `TownFixtures.townEntries`: the sample Events `e1` to `e7` (for `-open-event`), no
+        /// `-town-samples` makes every screen show its samples: nothing leaves the phone, every write is answered on
+        /// the phone (codebase-health-3 07) and every read in the server's own shape (`SampleAnswers`, 24), the reads open
+        /// to everyone as the live server answered on the day they were saved, so Search's places and the Town's Groups
+        /// stay real; `-town-offline` beats it when both are passed.
+        /// The Town feed reads `TownFixtures.feedRows`: the sample Events `e1` to `e7` (for `-open-event`), no
         /// postings, views and opens going nowhere; the Farmers Market sample (`e2`) carries a photo saved of its
         /// place, so the credit chip and Report photo show on fixed data. Join and the heart succeed and write nowhere,
         /// and both are offered with no account. In Search, typed words find the sample neighbours, a star follows

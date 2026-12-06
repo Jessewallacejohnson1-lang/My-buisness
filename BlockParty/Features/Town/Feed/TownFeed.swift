@@ -171,16 +171,18 @@ final class TownFeed {
         views = FeedViews(send: send)
     }
 
-    /// The live feed, or under DEBUG `-town-samples` the sample events, so design work has photos under the chrome
-    /// and never reads the live database; `-town-offline` keeps the samples on screen as from a last visit, with every
-    /// read failing as the client says. Every read and write goes through `supabase`, the session's one client
-    /// (`AppSession`), which alone knows which it is.
+    /// The live feed, or under DEBUG `-town-samples` the sample events, which the client answers in the server's
+    /// shape (`TownFixtures.feedRows`), so design work has photos under the chrome and never reads the live database;
+    /// `-town-offline` keeps the samples on screen as from a last visit, with every read failing as the client says.
+    /// Every read and write goes through `supabase`, the session's one client (`AppSession`), which alone knows which
+    /// it is.
     convenience init(supabase: Supabase, actions: RealLifeActions? = nil, live: LiveGames? = nil) {
+        let api = CommunityAPI(supabase)
         #if DEBUG
         if supabase.mode != .live {
             // Mute and the Muted list kept in memory, so the Eyes pass shows both (ticket 21).
             let mutes = SampleMutes()
-            self.init(read: { try supabase.sample { TownFixtures.townEntries() } },
+            self.init(read: { try await api.getTownFeed().map(TownFeed.entry) },
                       kept: { supabase.mode.keepsSamples ? TownFixtures.townEntries() : nil }, actions: actions,
                       choose: mutes.choose, readMuted: { mutes.list }, live: live)
             return
@@ -190,7 +192,6 @@ final class TownFeed {
         // closure, not a choice between one and the live send: Xcode 26.6's compiler, which
         // GitHub's check builds with, gave up on that (red from 2026-10-13).
         let testRun = AuthStore.isTestRun
-        let api = CommunityAPI(supabase)
         let top = TownTop()
         self.init(read: { try await api.getTownFeed(top: top.args).map(TownFeed.entry) }, kept: Self.keptOnDisk,
                   keptLater: { await Self.keptLines()?.map(TownFeed.entry) }, actions: actions,

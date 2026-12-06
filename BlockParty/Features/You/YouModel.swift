@@ -35,18 +35,11 @@ final class YouModel {
         self.read = reads
     }
 
-    /// The live read, or under DEBUG `-town-samples` sample Going, so design work has
-    /// photos on the Calendar and never reads the live database; `-town-offline` fails
-    /// every read. Through `supabase`, the session's one client (`AppSession`), which says which. The
-    /// Groups are `GroupsModel`'s.
+    /// Your Going, through `supabase`, the session's one client (`AppSession`): under DEBUG `-town-samples` it answers
+    /// with the sample Going (`YouCalendar.goingRows`), so design work has photos on the Calendar and never reads the
+    /// live database, and `-town-offline` fails every read. The Groups are `GroupsModel`'s.
     convenience init(supabase: Supabase) {
         let api = CommunityAPI(supabase)
-        #if DEBUG
-        if supabase.mode != .live {
-            self.init(read: { _, _ in try supabase.sample { YouCalendar.samples(now: Date()) } })
-            return
-        }
-        #endif
         self.init(read: { from, to in
             try await api.getMyGoing(from: from, to: to)
         })
@@ -55,18 +48,10 @@ final class YouModel {
     /// You's Liked list (inside-cards 16, Saved's before it), kept the same way: `get_my_likes` from this
     /// week's Sunday on (`to` is unused; hearts run as far ahead as they go), and `going` holds what you
     /// hearted, then the stories (`news`). The page leaves out what's over or called off (`YouCalendar.liked`), and a
-    /// story once the Town feed lets it go (`YouCalendar.likedNews`). Under DEBUG `-town-samples` the You samples come
-    /// back hearted, with the sample story `-town-news` hearts, and `-town-offline` fails.
+    /// story once the Town feed lets it go (`YouCalendar.likedNews`). Under DEBUG `-town-samples` the client answers with
+    /// the You samples hearted and the sample story `-town-news` hearts (`YouCalendar.likedRows`); `-town-offline` fails.
     static func likes(supabase: Supabase) -> YouModel {
-        #if DEBUG
-        if supabase.mode != .live {
-            return YouModel(reads: { _, _ in try supabase.sample {
-                (YouCalendar.samples(now: Date()).map { var event = $0; event.hearted = true; event.heartCount = 1; return event },
-                 TownFixtures.newsSamples(now: Date()).compactMap(\.news).filter(\.hearted))
-            } })
-        }
-        #endif
-        return YouModel(reads: { from, _ in
+        YouModel(reads: { from, _ in
             try await CommunityAPI(supabase).getMyLikes(from: from)
         })
     }
@@ -301,8 +286,29 @@ enum YouCalendar {
     #if DEBUG
     /// INVENTED: Going at real St. Joseph places with the bundled town photos, spread
     /// over the three weeks around `now`, today busy, one with no photo of its own. Every
-    /// title and time is made up.
+    /// title and time is made up. Read through `get_my_going`'s own decoder.
     static func samples(now: Date) -> [UpcomingEvent] {
+        (try? JSONSerialization.data(withJSONObject: goingRows(now: now)))
+            .flatMap { try? CommunityAPI.myGoingRows(from: $0) } ?? []
+    }
+
+    /// The sample answer to `get_my_going` (BP app codebase-health-3 24): `samples`' rows as the server sends them.
+    static func goingRows(now: Date) -> [[String: Any]] {
+        cards(now: now).map { ["card": $0] as [String: Any] }
+    }
+
+    /// The sample answer to `get_my_likes`: the sample plans hearted, then the sample story `-town-news` hearts.
+    static func likedRows(now: Date) -> [[String: Any]] {
+        cards(now: now).map { card in
+            var card = card
+            card["hearted"] = true
+            card["heart_count"] = 1
+            return ["card": card] as [String: Any]
+        } + TownFixtures.newsRows(now: now).filter { $0["hearted"] as? Bool == true }.map { ["news": $0] as [String: Any] }
+    }
+
+    /// The sample plans' Event cards.
+    private static func cards(now: Date) -> [[String: Any]] {
         let calendar = calendar
         let today = calendar.startOfDay(for: now)
         let first = firstDay(of: now)
@@ -327,27 +333,23 @@ enum YouCalendar {
             (10, "8 AM", "Fall market", "farmers-market", "Centennial Park", .food),
             (15, "5 PM", "Trail cleanup", "boardwalk-loop-trail", "Boardwalk Loop Trail", .service),
         ]
+        let photo = { (name: String?) in name.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg")?.absoluteString } }
         // `-town-live`: today's game, Going, first (codebase-health-2 08).
-        let live = [TownFixtures.liveGameGoing(now: now)].compactMap { $0 }
+        let live = [TownFixtures.liveGameCard(now: now)].compactMap { $0 }
         return live + rows.enumerated().compactMap { index, row in
             guard let date = day(row.0 == 0 && freeToday ? 2 : row.0) else { return nil }
-            let photo = row.3.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg") }
             // `-town-soon`: the coffee starts 20 minutes from launch, so the Agenda and the Event calendar count
             // down, "In 20 min" (BP app happening-now 07).
             let soon = index == 2 && LaunchFlags.has(.townSoon) ? now.addingTimeInterval(20 * 60) : nil
-            var event = UpcomingEvent(id: "you-sample-\(index)", title: row.2,
-                                      eventDate: soon.map(Town.day) ?? Town.day(date),
-                                      startTime: soon.map { TownFixtures.townClock("h:mm a", $0) } ?? row.1, location: row.4, goingCount: 3, createdAt: "",
-                                      imageUrl: photo?.absoluteString, rsvpd: true, category: row.5,
-                                      cancelled: index == 4 && cancelledSample)
             // The coffee and the book club: two of the sample friends (`Neighbor.samples`), and one
             // with no photo, who shows their initial (ticket 07).
             let friends: [(String, String?)] = index == 2 ? [("Sam", "centennial-park"), ("Marlene", "memorial-park")]
                 : index == 3 ? [("Dale", nil)] : []
-            event.friendsGoing = friends.map { name, photo in
-                FeedFriend(name: name, photo: photo.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg") })
-            }
-            return event
+            return ["id": "you-sample-\(index)", "title": row.2, "event_date": soon.map(Town.day) ?? Town.day(date),
+                    "start_time": soon.map { TownFixtures.townClock("h:mm a", $0) } ?? row.1, "location": row.4,
+                    "going_count": 3, "created_at": "", "live_kind": true, "image_url": photo(row.3) ?? NSNull(), "going": true,
+                    "category": row.5.rawValue, "cancelled": index == 4 && cancelledSample,
+                    "friends_going": friends.map { ["name": $0.0, "photo": photo($0.1) ?? NSNull()] as [String: Any] }] as [String: Any]
         }
     }
     #endif

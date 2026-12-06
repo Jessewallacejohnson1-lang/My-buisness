@@ -176,8 +176,9 @@ final class AccountForm {
     }
 
     /// Continue with Apple or Google: `ask` puts its sheet up and signs in, then `then` is what comes next, given the
-    /// person's name, and answers a line when it couldn't go on.
-    func signIn(_ way: SignInWay, _ ask: () async -> AuthStore.SignInAnswer, then: (String?) async -> String?) async {
+    /// person's name, and answers a line when it couldn't go on. On Log in, "Log in instead" points at its own boxes.
+    func signIn(_ way: SignInWay, logIn: Bool = false, _ ask: () async -> AuthStore.SignInAnswer,
+                then: (String?) async -> String?) async {
         guard !busy, !signingIn else { return }
         message = nil
         signInLine = nil
@@ -185,7 +186,7 @@ final class AccountForm {
         defer { asking = nil }
         switch await ask() {
         case .cancelled: break
-        case .refused(let line): refuse(way, line)
+        case .refused(let line): refuse(way, logIn && line == AuthStore.Words.taken ? AuthStore.Words.takenHere : line)
         case .signedIn(var name):
             if way == .apple { appleName = name ?? appleName; name = appleName }
             if let stuck = await then(name) { refuse(way, stuck) }

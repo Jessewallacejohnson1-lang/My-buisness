@@ -353,23 +353,32 @@ final class SupabaseRequestTests: XCTestCase {
 
     private func client(_ mode: Supabase.Mode) -> Supabase { Supabase(auth: auth, send: server.send, mode: mode) }
 
-    /// Showing samples, nothing goes out as an account: a write, an upload and an edge function are answered on the
-    /// phone, accepted, and a read open to everyone goes with the public key alone, even with a session kept.
-    func testSamplesSendNoWriteAndNothingAsTheAccount() async throws {
+    /// Showing samples, nothing leaves the phone (codebase-health-3 24): a write, an upload and an edge function are
+    /// answered on the phone, accepted; the Town feed's and You's reads in the server's shape; a read open to everyone
+    /// with no saved answer fails, and never goes out, with a session kept or none.
+    func testNothingLeavesThePhoneUnderSamples() async throws {
         let db = client(.samples(refuse: false))
         try await CommunityAPI(db).rsvpEvent(UUID().uuidString)
         try await CommunityAPI(db).joinClub(UUID().uuidString)
         _ = try await ProfileAPI(db).uploadPhoto(Data([1]))
         try await db.invoke("moderate-post", ["id": "a"])
-        XCTAssertEqual(server.requests.count, 0, "no write left the phone")
 
-        _ = try await CommunityAPI(db).eventSpots(["a1"])
-        XCTAssertEqual(server.requests.count, 1)
-        XCTAssertNil(last.value(forHTTPHeaderField: "Authorization"), "never as the kept account")
+        let feed = try await CommunityAPI(db).getTownFeed()
+        XCTAssertEqual(feed.count, TownFixtures.feedRows().count, "the Town feed's sample answer, every row")
+        let going = try await CommunityAPI(db).getMyGoing(from: "2026-01-01", to: "2026-12-31")
+        XCTAssertEqual(going.count, YouCalendar.goingRows(now: Date()).count)
+        let liked = try await CommunityAPI(db).getMyLikes(from: "2026-01-01")
+        XCTAssertEqual(liked.events.count + liked.news.count, YouCalendar.likedRows(now: Date()).count)
+        let later = try await CommunityAPI(db).getTownFeedLater()
+        XCTAssertTrue(later.isEmpty, "no later samples")
+        await XCTAssertThrowsStatus(404, message: "no sample answer") {
+            _ = try await db.rest("no_such_read", anon: true)
+        }
 
         auth.userId = nil
         try await CommunityAPI(db).joinClub(UUID().uuidString)
-        XCTAssertEqual(server.requests.count, 1, "no account needed: nothing is sent")
+        _ = try await CommunityAPI(db).getTownFeed()
+        XCTAssertEqual(server.requests.count, 0, "nothing left the phone")
     }
 
     /// `-town-refuse`: every write is refused on the phone, so the shake can be recorded.
@@ -380,8 +389,8 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(server.requests.count, 0)
     }
 
-    /// Offline, every call fails as no signal without sending, or as the server's 500; once it's back, a read
-    /// open to everyone goes out again.
+    /// Offline, every call fails as no signal without sending, or as the server's 500; once it's back, the samples
+    /// answer, and still nothing goes out.
     func testOfflineFailsEveryCallUntilItIsBack() async throws {
         let offline = CommunityAPI(client(.offline(back: .distantFuture, fault: false, kept: true)))
         let calls: [() async throws -> Void] = [{ _ = try await offline.eventSpots(["a1"]) }, { try await offline.rsvpEvent("x") }]
@@ -395,8 +404,9 @@ final class SupabaseRequestTests: XCTestCase {
         }
         XCTAssertEqual(server.requests.count, 0)
 
-        _ = try await CommunityAPI(client(.offline(back: Date(), fault: false, kept: false))).eventSpots(["a1"])
-        XCTAssertEqual(server.requests.count, 1, "back")
+        let back = try await CommunityAPI(client(.offline(back: Date(), fault: false, kept: false))).getTownFeed()
+        XCTAssertFalse(back.isEmpty, "back: the samples")
+        XCTAssertEqual(server.requests.count, 0)
     }
 
     /// A screen's hand-built sample is the client's to give: live asks the server, samples answer at once, offline
