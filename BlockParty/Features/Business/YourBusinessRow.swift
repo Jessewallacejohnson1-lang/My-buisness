@@ -62,6 +62,8 @@ struct YourBusinessRow: View {
             if mine.state == .linked {
                 Button { owner.composing = true } label: {
                     pill { Image(systemName: "plus"); Text("Post") }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel("Post")

@@ -403,6 +403,12 @@ private struct BusinessPageContent: View {
     @State private var claim: (state: ClaimState, emailDomain: String?)?
     @State private var cancelling = false
 
+    /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
+    private var state: ClaimState? {
+        if let mine = owner.mine, mine.kind == "place", mine.target == item.entryId { return mine.state }
+        return claim?.state
+    }
+
     /// What its Follow follows: the place itself.
     private var follow: FollowTarget? { item.placeID.map { FollowTarget(type: .place, id: $0) } }
 
@@ -546,7 +552,8 @@ private struct BusinessPageContent: View {
             }
 
             // One line under About while nobody runs the Place (07's screen 3, from Google Maps), About or not.
-            if claim?.state == .open, let entry = item.entryId {
+            // Not for someone who already runs or waits on a Place: a second Claim would replace theirs.
+            if state == .open, owner.mine == nil, let entry = item.entryId {
                 Button {
                     owner.setup = .place(PlaceMatch(entryId: entry, name: item.name, address: item.street,
                                                     logoUrl: nil, emailDomain: claim?.emailDomain))
@@ -698,7 +705,7 @@ private struct BusinessPageContent: View {
     private var sideButtons: some View {
         HStack(spacing: ProfileMetric.sideGap) {
             // Your own Place: Post once linked, "Waiting for approval" while Jesse checks (03, mock A and B).
-            switch claim?.state {
+            switch state {
             case .linked?:
                 Button { owner.composing = true } label: {
                     SideCapsule { Image(systemName: "plus"); Text("Post") }

@@ -3,7 +3,8 @@
 //  Block Party — the business setup (BP app docs/plans/business-accounts, ticket 03; screens 2, 4 and 5 of
 //  `references/business-screens/mock.html`, Jesse's yes 2026-12-05 and 2026-12-06): Find your business, Confirm it's
 //  yours, the code, then "You're all set" or "We'll check it". From sign-up it starts at Find; from a Place page's
-//  "Is this your business?", at Confirm. Closing it at any step leaves a normal account.
+//  "Is this your business?", at Confirm. Closing it before the proof leaves a normal account; once a code was
+//  sent, the Claim waits for Jesse's check as a request does.
 //
 
 import SwiftUI
@@ -49,8 +50,14 @@ final class ClaimFlow {
     func search() async {
         let typed = query.trimmingCharacters(in: .whitespaces)
         guard !typed.isEmpty else { matches = nil; return }
-        guard let found = try? await api.match(typed), !Task.isCancelled else { return }
-        matches = found
+        do {
+            let found = try await api.match(typed)
+            guard !Task.isCancelled else { return }
+            matches = found
+            line = nil
+        } catch {
+            if !Task.isCancelled { line = "No connection. Try again." }
+        }
     }
 
     /// A tap on a match: "Is this your business?", with its picture and name.
@@ -181,6 +188,7 @@ struct BusinessSetup: View {
             title("Find your business")
             OnboardingSearchField(prompt: "Your business's name", query: $flow.query)
                 .padding(.top, 20)
+            problem
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(flow.matches ?? []) { place in
@@ -480,7 +488,8 @@ struct BusinessAsk: View {
         .padding(.horizontal, 24)
         .padding(.top, 32)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(Self.height)])
+        // Larger text can push "No" past the sheet: it pulls up to full height.
+        .presentationDetents([.height(Self.height), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Hue.paper)
     }

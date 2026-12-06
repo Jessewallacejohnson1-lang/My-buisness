@@ -45,7 +45,9 @@ struct ClaimAPI {
     func match(_ name: String) async throws -> [PlaceMatch] {
         let args: [String: Any] = ["p_town": Town.slug, "p_name": name]
         let places: [PlaceMatch] = try Supabase.decode(await db.rpc("match_places", args))
-        return try places + Supabase.decode(await db.rpc("match_pages", args), as: [PlaceMatch].self)
+        // Organizer pages are the extra: a failed read of them keeps the Places.
+        let pages = try? Supabase.decode(await db.rpc("match_pages", args), as: [PlaceMatch].self)
+        return places + (pages ?? [])
     }
 
     /// A waiting Claim on the Place or Organizer page (one per account: a new pick replaces the last).
@@ -150,8 +152,8 @@ final class OwnerModel {
     init(supabase: Supabase) { api = ClaimAPI(db: supabase) }
 
     func refresh() async {
-        guard let read = try? await api.mine() else { return }
-        mine = read
+        // A Claim turned down or cancelled reads as none; no signal keeps what was there.
+        do { mine = try await api.mine() } catch {}
     }
 
     func accountChanged() { mine = nil }
