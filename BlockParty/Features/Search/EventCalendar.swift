@@ -48,7 +48,7 @@ enum CalendarMetric {
 /// The reader's order for the calendar's next 14 Town days (BP app feed-learns 24, `get_calendar_order`): each Event's
 /// care points from the Town feed's recipe and whether it fits them, by Event id, and when it was read.
 struct CalendarOrder {
-    struct Rank: Equatable {
+    struct Rank {
         var points: Double
         var fits: Bool
     }
@@ -507,6 +507,8 @@ struct EventCalendarView: View {
                         CalendarRow(event: $0, now: now)
                     }
                 }
+                // A newer order (an Event gone Over, a friend's Going) slides the rows to their places, never a snap.
+                .animation(reduceMotion ? nil : Motion.smooth, value: model.calendarOrder?.at)
             }
         } else if model.calendarFailed {
             FeedRetryButton { Task { await model.loadCalendar() } }

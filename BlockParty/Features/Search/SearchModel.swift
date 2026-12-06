@@ -417,8 +417,9 @@ final class SearchModel {
             let order = await readOrder
             guard mine == latestCalendar else { return }
             calendarFailed = false
-            // A new order lands even when the year's rows match the last read's (a new Interest, a friend's Going).
-            if let order, order.ranks != calendarOrder?.ranks { calendarOrder = order }
+            // Every read's order lands, even when the year's rows match the last read's (a new Interest, a friend's
+            // Going), so Live and Over are told by this read's time, never an older one's.
+            if let order { calendarOrder = order }
             // The same year as on screen: nothing to redraw. Re-reading it on every visit to the pill
             // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02). A new day
             // walks the photos again from it, so the calendar's today matches the week's (five-tabs 15's review).
