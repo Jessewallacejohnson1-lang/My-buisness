@@ -45,11 +45,6 @@ final class OnboardingNextBarTests: XCTestCase {
         return next.frame
     }
 
-    /// Taps iPhone's contacts prompt through to allowed until the bar reads step 5.
-    private func allowContacts(_ app: XCUIApplication) {
-        ContactsPrompt.allow { bar(app, 5).exists }
-    }
-
     func testNextBarHoldsStillOnEveryStep() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -136,7 +131,7 @@ final class OnboardingNextBarTests: XCTestCase {
                 next.tap()
             case 5:
                 next.tap()
-                allowContacts(app)
+                ContactsPrompt.allow { bar(app, 5).exists }
             default:
                 next.tap()
             }
