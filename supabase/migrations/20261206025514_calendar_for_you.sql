@@ -12,7 +12,8 @@
 --                                  the same host twice, the top five. `fits`: a friend Going, a follow, an Interest,
 --                                  the reader's age or past taps say it is theirs (the Live that goes first, Jesse).
 --                                  tests/calendar_for_you.test.mjs checks it against the Town feed's Score line: a
---                                  change to either recipe without the other fails it.
+--                                  change to either recipe without the other fails it. The Score line has no City
+--                                  meeting part, so that x 0.3 is the one part the story can't compare.
 --   public.get_calendar_order(now) The next 14 Town days' public Events the caller may see, picked as
 --                                  get_town_calendar picks them, each with its points and fits. Signed out: importance,
 --                                  in town and says little only.
