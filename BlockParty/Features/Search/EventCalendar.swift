@@ -677,6 +677,8 @@ struct CalendarRow: View {
             heart
                 .padding(.trailing, trail)
         }
+        // Seen here counts for its Insights (business-accounts 10): Search's calendar and a Place page's month.
+        .countsSeen(event.item.id, .event)
     }
 
     private var label: some View {

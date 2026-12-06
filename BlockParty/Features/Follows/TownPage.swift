@@ -259,6 +259,7 @@ nonisolated enum TownPageMetric {
 struct TownPageView: View {
     @State private var model: TownPageModel
     @Environment(RealLifeActions.self) private var actions
+    @Environment(\.feedViews) private var taps
     @Environment(\.dismiss) private var dismiss
     /// Scrolled up past the photo: the top turns paper, so the words never run under the clock.
     @State private var pastPhoto = false
@@ -294,7 +295,11 @@ struct TownPageView: View {
         .background(Hue.paper.ignoresSafeArea())
         .overlay(alignment: .top) { top }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: model.shown) { await model.load(actions) }
+        .task(id: model.shown) {
+            await model.load(actions)
+            // Each page shown counts as an open for its Insights (business-accounts 10); the server keeps one a day.
+            if let page = model.page { taps?.insight(page.id, .page, .open) }
+        }
         .sensoryFeedback(.selection, trigger: model.shown)
     }
 
@@ -509,6 +514,8 @@ struct TownEventRow: View {
         // here doesn't count toward the Town feed's popularity.
         NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row }
             .buttonStyle(.press(.squish))
+            // Seen on an Organizer's page counts for its Insights (business-accounts 10).
+            .countsSeen(event.id, .event)
     }
 
     /// The Town feed's own card when it has this Event (its photo, Going and the rest); else the row's Event
