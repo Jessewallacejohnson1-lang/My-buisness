@@ -416,7 +416,7 @@ final class SearchModel {
         do {
             // The order beside the year, a small read that lands first, so a day's rows come in already in it.
             async let readOrder = readCalendarOrder()
-            let rows = try await readCalendar()
+            let rows = try await api.getTownCalendar()
             let order = await readOrder
             guard mine == latestCalendar else { return }
             calendarFailed = false
@@ -444,26 +444,10 @@ final class SearchModel {
         let needsCalendar = calendar == nil && !calendarReading
         async let calendarRead: Void = needsCalendar ? loadCalendar() : ()
         guard placeEventIDs[entry] == nil else { return await calendarRead }
-        #if DEBUG
-        if supabase.mode != .live {
-            await calendarRead
-            placeEventIDs[entry] = try? supabase.sample { Set((calendar ?? []).prefix(6).map(\.id)) }
-            return
-        }
-        #endif
         let first = Town.day(EventCalendar.month(of: Date()))
         let ids = try? await api.getPlaceEventIDs(entry, from: first)
         await calendarRead
         if let ids { placeEventIDs[entry] = ids }
-    }
-
-    private func readCalendar() async throws -> [UpcomingEvent] {
-        #if DEBUG
-        if supabase.mode != .live {
-            return try supabase.sample { YouCalendar.samples(now: Date()).map { var row = $0; row.rsvpd = false; return row } }
-        }
-        #endif
-        return try await api.getTownCalendar()
     }
 
     /// The reader's day order (`calendarOrder`); nil when it can't be read. Under DEBUG's samples, none: their days keep

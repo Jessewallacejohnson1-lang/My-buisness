@@ -100,8 +100,7 @@ final class NeighborSearch {
 
     convenience init(supabase: Supabase) {
         // No session is no account either: offline at first launch, or a failed one. Not live, nothing needs one.
-        self.init(find: { words in try await supabase.ask({ try await CommunityAPI(supabase).searchNeighbors(words) },
-                                                          sample: { Self.samples(matching: words) }) },
+        self.init(find: { try await CommunityAPI(supabase).searchNeighbors($0) },
                   hasAccount: { supabase.mode != .live || supabase.auth.hasAccount })
     }
 
@@ -131,8 +130,9 @@ final class NeighborSearch {
         }
     }
 
+    #if DEBUG
     /// The sample neighbours (`Neighbor.samples`), matched as `search_neighbors` matches: the
-    /// name, or a later word, starts with the words.
+    /// name, or a later word, starts with the words (`SampleAnswers`).
     static func samples(matching words: String) -> [Neighbor] {
         let words = words.lowercased()
         return Neighbor.samples.filter { n in
@@ -141,6 +141,7 @@ final class NeighborSearch {
             return name.hasPrefix(words) || name.split(separator: " ").contains { $0.hasPrefix(words) }
         }
     }
+    #endif
 }
 
 extension Neighbor {

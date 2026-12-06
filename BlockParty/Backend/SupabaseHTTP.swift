@@ -117,9 +117,9 @@ struct Supabase {
     /// How the DEBUG launch flags stage the network (`LaunchFlags.mode`); a Release build is always live.
     nonisolated enum Mode: Equatable, Sendable {
         case live
-        /// `-town-samples`: each screen shows its samples. Nothing goes out as an account: a call that needs one
-        /// (every write) is answered on the phone, accepted, or refused when `refuse` (`-town-refuse`). Reads open
-        /// to everyone still go out, with the public key alone.
+        /// `-town-samples` (and `-daily-samples`): each screen shows its samples and nothing leaves the phone. Each
+        /// read is answered in the server's shape (`SampleAnswers`); each write is accepted, or refused when `refuse`
+        /// (`-town-refuse`).
         case samples(refuse: Bool)
         /// `-town-offline`: every call fails as with no signal, or as the server's 500 when `fault`
         /// (`-town-server-fault`), until `back` (`-town-offline-for`); then it is the samples. `kept`: the
@@ -132,27 +132,15 @@ struct Supabase {
         var keepsSamples: Bool { if case .offline(_, _, true) = self { true } else { false } }
     }
 
-    /// A screen's hand-built sample, as this client answers it: live, `live`'s answer; showing samples, the
-    /// sample; offline, its failure, then the sample once it's back.
-    func ask<T>(_ live: () async throws -> T, sample: () throws -> T) async throws -> T {
-        mode == .live ? try await live() : try self.sample(sample)
-    }
-
-    /// A screen's hand-built sample while not live: failing while offline, then the sample.
-    func sample<T>(_ make: () throws -> T) throws -> T {
-        try stillOffline()
-        return try make()
-    }
-
     /// A write this run keeps on the phone, as `perform` answers every write while not live: refused under
-    /// `-town-refuse`, failing while offline, else accepted. Live, nothing: the caller sends it.
-    func keptWrite() throws {
+    /// `-town-refuse`, failing while offline, else accepted.
+    private func keptWrite() throws {
         try stillOffline()
         if case .samples(refuse: true) = mode { throw SupabaseError(message: "refused (-town-refuse)", status: 403) }
     }
 
-    /// Offline and not back yet: its failure.
-    private func stillOffline() throws {
+    /// Offline and not back yet: its failure. Live or showing samples, nothing.
+    func stillOffline() throws {
         guard case .offline(let back, let fault, _) = mode, Date() < back else { return }
         throw fault ? SupabaseError(message: "server fault", status: 500) : URLError(.notConnectedToInternet)
     }
@@ -283,10 +271,13 @@ struct Supabase {
         if mode != .live {
             try stillOffline()
             #if DEBUG
-            if let answer = SampleAnswers.answer(request) { return answer }
+            if let answer = try SampleAnswers.answer(request, you: try? userID) { return answer }
             #endif
             if !anon {
                 try keptWrite()
+                #if DEBUG
+                SampleAnswers.kept(request)
+                #endif
                 return Data()
             }
             #if DEBUG

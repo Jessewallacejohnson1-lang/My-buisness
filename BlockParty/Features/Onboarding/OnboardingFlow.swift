@@ -530,16 +530,13 @@ struct OnboardingFlow: View {
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
-        #if DEBUG
-        if Supabase.app.mode.samples { return OnboardingFlow.sampleMatches(phones) }
-        #endif
-        guard AuthStore.shared.hasAccount else { return [] }
+        guard Supabase.app.mode.samples || AuthStore.shared.hasAccount else { return [] }
         return try await CommunityAPI(.app).matchContacts(emails: emails, phones: phones)
     }
 
     #if DEBUG
-    /// `-town-samples`: the sample neighbours you could add, found as the phone's first contacts, so
-    /// Contacts shows people on Block Party with no account and nothing asked of the server.
+    /// `-town-samples`' answer to `match_contacts` (`SampleAnswers`): the sample neighbours you could add, found as
+    /// the phone's first contacts, so Contacts shows people on Block Party with no account.
     /// `-onboarding-first-here` finds nobody, as a town's first neighbours would.
     static func sampleMatches(_ phones: [String]) -> [(code: String, neighbor: Neighbor)] {
         guard !LaunchFlags.has(.onboardingFirstHere) else { return [] }
