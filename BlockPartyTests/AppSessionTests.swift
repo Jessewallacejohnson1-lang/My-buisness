@@ -130,6 +130,7 @@ final class AppSessionTests: XCTestCase {
         XCTAssertNil(session.notices.list, "a's bell")
         XCTAssertFalse(session.friendsBook.dot, "a's friends dot")
         XCTAssertNil(session.chats.chats, "a's chats")
+        XCTAssertNil(session.owner.mine, "a's Place")
         XCTAssertNil(session.profile.avatarUrl, "a's photo")
         XCTAssertEqual(session.searchModel.calendar?.flatMap(\.item.friendsGoing), [], "a's friends Going (game-card 42)")
         XCTAssertTrue(session.townFeed.views.unsent.isEmpty, "a's views never go up as b")
@@ -143,7 +144,9 @@ final class AppSessionTests: XCTestCase {
                                                     "friends_dot", "get_chats",
                                                     // The Event calendar, for b's friends Going (BP app game-card 42),
                                                     // and its days in b's order (feed-learns 24).
-                                                    "get_town_calendar", "get_calendar_order"],
+                                                    "get_town_calendar", "get_calendar_order",
+                                                    // b's own Claim, for its tab bar (business-accounts 03).
+                                                    "place_claims"],
                        "no profile read: the root view's read is the one for each account")
         XCTAssertEqual(Set(server.requests[sent...].map { $0.value(forHTTPHeaderField: "Authorization") }),
                        ["Bearer token-b"])
