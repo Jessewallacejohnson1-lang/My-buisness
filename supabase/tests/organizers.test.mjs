@@ -178,3 +178,15 @@ test("two pages of one Town can't share a source name", async () => {
                                  values ($1, 'arts-2', 'Arts', 'Festival', 'millstream arts festival', true)`, [TOWN]),
                        /town_pages_one_source/);
 });
+
+test("a Place's own source name names that Place as host, wherever its Event is held", async () => {
+  await reset();
+  await db.query(`insert into public.places (entry_id, name, lat, lon, family)
+                  values ('kays-kitchen', 'Kay''s Kitchen', 45.56, -94.32, 'food')`);
+  const [{ id: event }] = (await db.query(
+    `insert into public.club_events (title, status, source_name, place_entry_id, event_date, start_time, location)
+     values ('Treats in the park', 'approved', 'Kay''s Kitchen', 'millstream-park', $1, '10:00', 'Millstream Park')
+     returning id`, [townDay(2)])).rows;
+  const { host } = (await as(OWNER, 'select card from private.event_cards($1)', [[event]]))[0].card;
+  assert.deepEqual([host.target_type, host.name], ['place', "Kay's Kitchen"]);
+});
