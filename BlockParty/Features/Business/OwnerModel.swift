@@ -168,7 +168,7 @@ final class OwnerModel {
         #if DEBUG
         if LaunchFlags.has(.businessSetup), !Self.flagUsed {
             Self.flagUsed = true
-            setup = LaunchFlags.value(.businessSetup).flatMap(SampleClaim.place).map(Setup.place) ?? .find
+            setup = LaunchFlags.value(.businessSetup).flatMap { SampleClaim.place($0) }.map { .place($0) } ?? .find
             return
         }
         #endif
