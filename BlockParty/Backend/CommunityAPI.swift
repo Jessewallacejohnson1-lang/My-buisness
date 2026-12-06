@@ -1164,7 +1164,9 @@ struct CommunityAPI {
     func getPlaceEventIDs(_ entry: String, from day: String) async throws -> Set<String> {
         struct Row: Decodable { let id: String }
         let rows: [Row] = try Supabase.decode(await db.rest("club_events", [
-            ("select", "id"), ("place_entry_id", "eq.\(entry)"), ("event_date", "gte.\(day)"),
+            // A show that opened before `day` and is still on counts too (BP app data-audit 10). An end late on the
+            // day before slips in as well; the calendar's own rule (`get_town_calendar`) and the list's "over" leave it out.
+            ("select", "id"), ("place_entry_id", "eq.\(entry)"), ("or", "(event_date.gte.\(day),end_at.gte.\(day))"),
         ], anon: true))
         return Set(rows.map(\.id))
     }
