@@ -524,10 +524,8 @@ private struct Scanner: UIViewControllerRepresentable {
 }
 
 extension Neighbor {
-    /// One neighbour by id (`get_neighbor`); under DEBUG `-town-samples` the sample by that id. nil
-    /// for nobody you can find.
+    /// One neighbour by id (`get_neighbor`); nil for nobody you can find.
     static func read(_ id: String) async throws -> Neighbor? {
-        let db = Supabase.app
-        return try await db.ask({ try await CommunityAPI(db).getNeighbor(id) }, sample: { Neighbor.samples.first { $0.id == id } })
+        try await CommunityAPI(.app).getNeighbor(id)
     }
 }

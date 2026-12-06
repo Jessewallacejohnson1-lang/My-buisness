@@ -803,7 +803,7 @@ final class EventPageTests: XCTestCase {
         let query = Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
 
         XCTAssertEqual(parts.scheme, "mailto")
-        XCTAssertEqual(parts.path, "contact@blockpartyapp.com")
+        XCTAssertEqual(parts.path, "blockparty.mn.app@gmail.com")
         XCTAssertEqual(query["subject"], "Photo of Flour & Flower")
         XCTAssertEqual(query["body"], "Please take this photo off BlockParty:\n\(photo.absoluteString)")
         XCTAssertEqual(query.count, 2, "the & in the name doesn't split the subject")

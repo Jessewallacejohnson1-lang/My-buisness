@@ -93,6 +93,14 @@ struct PhotoCredit: View {
     }
 }
 
+/// The Terms and Privacy Policy on the website (launch-ready 02), opened from the Welcome and Settings. `.html`:
+/// the site has no clean URLs, and neither path is one of the app's own links.
+enum Legal {
+    static let terms = URL(string: "https://blockpartymn.com/terms.html")!
+    static let privacy = URL(string: "https://blockpartymn.com/privacy.html")!
+    static let contact = URL(string: "mailto:\(PhotoReport.address)")!
+}
+
 /// A saved place photo someone wants taken down (BP app place-photos 06): an owner asking for
 /// their photo, or a neighbour who spots the wrong place's. Email, not a table (Jesse,
 /// 2026-10-18): it names the place and the exact photo, and the place-photos skill's retire
@@ -101,7 +109,8 @@ struct PhotoReport: Hashable {
     let place: String?
     let photo: URL
 
-    static let address = "contact@blockpartyapp.com"
+    /// The app's one contact address, Jesse's (launch-ready 02).
+    static let address = "blockparty.mn.app@gmail.com"
 
     /// The draft the neighbour's own mail app opens, Gmail included.
     var mail: URL {

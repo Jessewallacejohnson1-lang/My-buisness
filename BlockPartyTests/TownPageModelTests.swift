@@ -137,7 +137,9 @@ final class TownPageModelTests: XCTestCase {
         XCTAssertNil(TownPageKind(slug: "csbsju-libraries"))
 
         let server = Server()
-        server.pages[libraries] = TownPageModel.sample(libraries)
+        server.pages[libraries] = TownPageInfo(id: "id-CSB SJU Libraries", name: "CSB SJU Libraries", kind: "College",
+                                               picture: "https://x.co/photo.webp", pictureKind: "photo",
+                                               pictureCredit: "csbsju.edu", events: [], boards: [])
         let model = TownPageModel(shown: libraries, read: server.read)
         await model.load(actions(server))
         XCTAssertEqual(model.page?.pictureCredit, "csbsju.edu")

@@ -17,6 +17,9 @@ struct BlockPartyApp: App {
     init() {
         registerBlockPartyFonts()
         MapboxOptions.accessToken = MAPBOX_ACCESS_TOKEN
+        // Mapbox's usage reports off at every launch (launch-ready 02, Jesse 2026-12-05): the switch its ⓘ menu flips,
+        // read by the SDK's `EventsManager` when the first map loads.
+        UserDefaults.standard.set(false, forKey: "MGLMapboxMetricsEnabled")
     }
 
     var body: some Scene {

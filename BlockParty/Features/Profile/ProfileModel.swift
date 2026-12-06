@@ -100,7 +100,7 @@ final class ProfileModel {
             plansToFriends = true
             plansToNeighbors = true
             suggestMe = true
-            sampleWrite = { [supabase = self.supabase] in try supabase.sample {} }
+            sampleWrite = { [supabase = self.supabase] in try supabase.stillOffline() }
         }
         #endif
     }
@@ -157,21 +157,13 @@ final class ProfileModel {
         return true
     }
 
-    /// You's visit: your row, then the counts and groups only a real account has.
+    /// You's visit: your row, then the counts and groups only a real account has (showing samples, the client's).
     func load() async {
-        #if DEBUG
-        // `-town-samples` and `-town-offline` read no `get_profile`: the sample counts, at once.
-        if supabase.mode != .live {
-            extras = .sample
-            await read()
-            return
-        }
-        #endif
         await read()
-        guard canDescribe, let uid = auth.userId else { return }
+        guard supabase.mode != .live || canDescribe, let uid = try? supabase.userID else { return }
         let read = try? await profiles.getProfile(uid)
         // Another account came while it was out: that one's own visit reads it.
-        guard auth.userId == uid else { return }
+        guard (try? supabase.userID) == uid else { return }
         if let read { extras = read }
         extrasAnswered = true
     }

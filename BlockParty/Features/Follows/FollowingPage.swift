@@ -89,25 +89,28 @@ struct FollowingPage: View {
         }
     }
 
-    /// `my_follows`; under DEBUG `-town-samples` a few samples, and `-town-offline` a failed read.
+    /// `my_follows`.
     private static func read() async throws -> [FollowRow] {
-        let db = Supabase.app
-        return try await db.ask({ try await CommunityAPI(db).myFollows() }, sample: {
-            Neighbor.samples.filter { $0.relation == .friends }.prefix(2).map {
-                FollowRow(targetType: .profile, targetId: $0.id, name: $0.displayName, kind: nil,
-                          picture: $0.avatarUrl, pictureKind: "photo")
-            } + [FollowRow(targetType: .team, targetId: "d2d14f41-35bc-4b0c-bc03-680f28de7674", name: "Cathedral",
-                           kind: "team", picture: "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/cathedral/logo-160e29d911.png",
-                           pictureKind: "logo"),
-                 // Krewe's real place id, so its row opens the page Search reads for it.
-                 FollowRow(targetType: .place, targetId: "02280501-5d7d-4c2b-8a6b-2ec671ce9c7c", name: "Krewe",
-                           kind: "cajun_restaurant", picture: nil, pictureKind: nil),
-                 FollowRow(targetType: .page, targetId: "sample-city", name: Town.cityPage, kind: "City government",
-                           picture: nil, pictureKind: nil),
-                 FollowRow(targetType: .board, targetId: "sample-board-1", name: "City Council", kind: nil,
-                           picture: nil, pictureKind: nil)]
-        })
+        try await CommunityAPI(.app).myFollows()
     }
+
+    #if DEBUG
+    /// `-town-samples`' answer to `my_follows` (`SampleAnswers`): two friends, a team, a Place, the City's page and a board.
+    static var sampleRows: [[String: Any]] {
+        let row = { (type: String, id: String, name: String, kind: String?, picture: String?, pictureKind: String?) -> [String: Any] in
+            ["target_type": type, "target_id": id, "name": name, "kind": kind ?? NSNull(), "picture": picture ?? NSNull(),
+             "picture_kind": pictureKind ?? NSNull()]
+        }
+        return Neighbor.samples.filter { $0.relation == .friends }.prefix(2).map {
+            row("profile", $0.id, $0.displayName, nil, $0.avatarUrl, "photo")
+        } + [row("team", "d2d14f41-35bc-4b0c-bc03-680f28de7674", "Cathedral", "team",
+                 "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/cathedral/logo-160e29d911.png", "logo"),
+             // Krewe's real place id, so its row opens the page Search reads for it.
+             row("place", "02280501-5d7d-4c2b-8a6b-2ec671ce9c7c", "Krewe", "cajun_restaurant", nil, nil),
+             row("page", "sample-city", Town.cityPage, "City government", nil, nil),
+             row("board", "sample-board-1", "City Council", nil, nil, nil)]
+    }
+    #endif
 }
 
 /// One Following row: its picture and name open what it follows, pressed with the Friends rows'

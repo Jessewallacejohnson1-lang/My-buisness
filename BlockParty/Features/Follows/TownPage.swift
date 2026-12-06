@@ -185,56 +185,47 @@ final class TownPageModel {
         String(name.split(separator: " ").compactMap(\.first).filter(\.isUppercase).prefix(3))
     }
 
-    /// `town_page`; under DEBUG `-town-samples` the samples, and `-town-offline` a failed read.
+    /// `town_page`.
     static func live(_ kind: TownPageKind) async throws -> TownPageInfo? {
-        let db = Supabase.app
-        return try await db.ask({ try await CommunityAPI(db).townPage(kind) }, sample: { sample(kind) })
+        try await CommunityAPI(.app).townPage(kind)
     }
 
-    /// `board_meetings`, the same way.
+    /// `board_meetings`.
     static func meetings(_ board: String) async throws -> [TownPageInfo.Event] {
-        let db = Supabase.app
-        return try await db.ask({ try await CommunityAPI(db).boardMeetings(board) },
-                                sample: { sample(.city).events.filter { $0.title.hasPrefix("City Council") } })
+        try await CommunityAPI(.app).boardMeetings(board)
     }
 
-    /// Sample pages, dated from today, for previews and the Eyes pass.
-    static func sample(_ kind: TownPageKind) -> TownPageInfo {
-        let day = { (ahead: Int) in Town.day(Date().addingTimeInterval(Double(ahead) * 86_400)) }
-        let event = { (n: Int, title: String, ahead: Int, time: String) in
-            TownPageInfo.Event(id: "sample-\(kind.name)-\(n)", title: title, date: day(ahead), time: time, location: nil)
-        }
-        // Hearted, 12 hearts, by its card alone (inside-cards 27): the Town feed's samples haven't it, so its Event
-        // page shows the card's heart. The City Council board's meetings are the City's, so its meeting carries it too.
-        let hearted = { (row: TownPageInfo.Event) in
-            var row = row
-            row.card = UpcomingEvent(id: row.id, title: row.title, eventDate: row.date, startTime: row.time,
-                                     location: row.location, goingCount: 0, createdAt: "", heartCount: 12,
-                                     hearted: true, liveKind: false)
+    #if DEBUG
+    /// `-town-samples`' answer to `town_page` (`SampleAnswers`), and with the City Council's meetings to
+    /// `board_meetings`: sample pages dated from today.
+    static func sampleRow(_ kind: TownPageKind, now: Date) -> [String: Any] {
+        let day = { (ahead: Int) in Town.day(now.addingTimeInterval(Double(ahead) * 86_400)) }
+        let event = { (n: Int, title: String, ahead: Int, time: String, hearted: Bool) -> [String: Any] in
+            let id = "sample-\(kind.name)-\(n)", date = day(ahead)
+            var row: [String: Any] = ["id": id, "title": title, "date": date, "time": time, "location": NSNull()]
+            // Hearted, 12 hearts, by its card alone (inside-cards 27): the Town feed's samples haven't it, so its Event
+            // page shows the card's heart. The City Council board's meetings are the City's, so its meeting carries it too.
+            if hearted {
+                row["card"] = ["id": id, "title": title, "event_date": date, "start_time": time, "location": NSNull(),
+                               "going_count": 0, "created_at": "", "heart_count": 12, "hearted": true, "live_kind": false]
+            }
             return row
         }
-        let board = { (n: Int, name: String, ahead: Int?) in
-            TownPageInfo.Board(id: "sample-board-\(n)", name: name, following: false,
-                               next: ahead.map { .init(date: day($0), time: "18:00") })
+        let board = { (n: Int, name: String, ahead: Int?) -> [String: Any] in
+            ["id": "sample-board-\(n)", "name": name, "following": false,
+             "next": ahead.map { ["date": day($0), "time": "18:00"] } ?? NSNull()]
         }
-        switch kind {
-        case .page(let id, let name):
-            return TownPageInfo(id: id, name: name, kind: "College",
-                                picture: "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/csbsju-events/photo-774a7306de.webp",
-                                pictureKind: "photo", pictureCredit: "csbsju.edu",
-                                events: [event(1, "Fix-It Clinic", 1, "15:00"), event(2, "Bones & Brushes", 3, "17:00")],
-                                boards: [])
-        case .town:
-            return TownPageInfo(id: "sample-town", name: kind.name, kind: "Town events", picture: nil, pictureKind: "town",
-                                events: [hearted(event(1, "Shop Small Crawl", 3, "10:00")), event(2, "Winterwalk", 8, "17:00")],
-                                boards: [])
-        case .city:
-            return TownPageInfo(id: "sample-city", name: kind.name, kind: "City government", picture: nil, pictureKind: nil,
-                                events: [hearted(event(1, "City Council Meeting", 1, "18:00")), event(2, "Park Board Meeting", 6, "18:00")],
-                                boards: [board(1, "City Council", 1), board(2, "Economic Development Authority", nil),
-                                         board(3, "Park Board", 6), board(4, "Planning Commission", 13)])
+        guard kind == .city else {
+            return ["id": "sample-town", "name": kind.name, "kind": "Town events", "picture": NSNull(), "picture_kind": "town",
+                    "events": [event(1, "Shop Small Crawl", 3, "10:00", true), event(2, "Winterwalk", 8, "17:00", false)],
+                    "boards": [] as [Any]]
         }
+        return ["id": "sample-city", "name": kind.name, "kind": "City government", "picture": NSNull(), "picture_kind": NSNull(),
+                "events": [event(1, "City Council Meeting", 1, "18:00", true), event(2, "Park Board Meeting", 6, "18:00", false)],
+                "boards": [board(1, "City Council", 1), board(2, "Economic Development Authority", nil),
+                           board(3, "Park Board", 6), board(4, "Planning Commission", 13)]]
     }
+    #endif
 }
 
 nonisolated enum TownPageMetric {
