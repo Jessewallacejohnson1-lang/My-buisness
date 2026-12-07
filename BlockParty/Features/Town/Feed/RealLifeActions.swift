@@ -220,39 +220,19 @@ final class RealLifeActions {
                   realAccount: { auth.hasAccount }, hold: Self.hold, flip: .seconds(Self.flip),
                   keep: live && !AuthStore.isTestRun ? .standard : nil, owner: { auth.userId },
                   setGoing: { eventID, going in
-                      // Daily's sample Events ("daily-e1") are Going on this run only.
-                      guard UUID(uuidString: eventID) != nil else { return try supabase.keptWrite() }
                       if going { try await api.rsvpEvent(eventID) } else { try await api.unRsvpEvent(eventID) }
                   },
                   setHeart: { eventID, hearted in
-                      // Daily's sample Suggestions ("daily-s1") are hearted on this run only.
-                      guard UUID(uuidString: eventID) != nil else { return try supabase.keptWrite() }
                       if hearted { try await social.likeEvent(eventID) } else { try await social.unlikeEvent(eventID) }
                   },
                   setNewsHeart: { newsID, hearted in
-                      // The sample stories ("n1") are hearted on this run only.
-                      guard UUID(uuidString: newsID) != nil else { return try supabase.keptWrite() }
                       if hearted { try await social.likeNews(newsID) } else { try await social.unlikeNews(newsID) }
                   },
                   setMember: { groupID, member in
                       if member { try await api.joinClub(groupID) } else { try await api.leaveClub(groupID) }
                   },
                   setFollow: { try await api.followWrite($0, $1) },
-                  readFollow: { target in try await supabase.ask({ try await api.followCard(target) },
-                                                               sample: { Self.sampleFollowCard(target) }) })
-    }
-
-    /// `-town-samples`: Krewe's numbers off the Check-in 1 mock (128 followers, Sam and two more
-    /// friends), and a person's, with no count.
-    private static func sampleFollowCard(_ target: FollowTarget) -> FollowCard {
-        guard [.place, .page, .board].contains(target.type) else {
-            // Friends follow each other.
-            let friend = Neighbor.samples.contains { $0.id == target.id && $0.relation == .friends }
-            return FollowCard(following: friend, followers: nil, friends: [], friendsCount: 0)
-        }
-        let friends = Neighbor.samples.filter { $0.relation == .friends }.prefix(3)
-            .map { FollowCard.Friend(name: $0.displayName, avatarUrl: $0.avatarUrl) }
-        return FollowCard(following: false, followers: 128, friends: Array(friends), friendsCount: friends.count)
+                  readFollow: { try await api.followCard($0) })
     }
 
     #if DEBUG
@@ -642,9 +622,7 @@ final class RealLifeActions {
     private func save() {
         guard let keep, let keptFor else { return }
         var taps: [Key: Waiting.Tap] = [:]
-        // Only real Events: Daily's sample Suggestions ("daily-s1") are this run's only.
-        for (key, on) in chosen where !turnedBack.contains(key) && failedFrom[key] == nil
-            && UUID(uuidString: key.id) != nil {
+        for (key, on) in chosen where !turnedBack.contains(key) && failedFrom[key] == nil {
             taps[key] = Waiting.Tap(on: on, at: tappedOn[key] ?? Date())
         }
         if taps.isEmpty {

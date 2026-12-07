@@ -5,16 +5,22 @@
 //  Native SwiftUI build, ported from the Expo / React Native app.
 //
 
+import AuthenticationServices
 import SwiftUI
 import MapboxMaps
 
 @main
 struct BlockPartyApp: App {
     @StateObject private var auth = AuthStore.shared
+    /// Push's token and alert taps (BP app notifications 02).
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
 
     init() {
         registerBlockPartyFonts()
         MapboxOptions.accessToken = MAPBOX_ACCESS_TOKEN
+        // Mapbox's usage reports off at every launch (launch-ready 02, Jesse 2026-12-05): the switch its ⓘ menu flips,
+        // read by the SDK's `EventsManager` when the first map loads.
+        UserDefaults.standard.set(false, forKey: "MGLMapboxMetricsEnabled")
     }
 
     var body: some Scene {
@@ -26,7 +32,14 @@ struct BlockPartyApp: App {
             LaunchHost {
                 RootView()
                     .environmentObject(auth)
-                    .task { await auth.restore() }
+                    .task { await auth.restore(); await auth.checkApple() }
+                    // Back from the phone's Settings, where Sign in with Apple may have been turned off (BP app onboarding 59).
+                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                        Task { await auth.checkApple() }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+                        Task { await auth.checkApple() }
+                    }
             }
         }
     }

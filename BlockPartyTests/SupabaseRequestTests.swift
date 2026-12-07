@@ -409,25 +409,117 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(server.requests.count, 0)
     }
 
-    /// A screen's hand-built sample is the client's to give: live asks the server, samples answer at once, offline
-    /// fails as no signal; only offline keeps the samples as from a last visit, and a first launch keeps none.
-    func testTheClientPicksLiveSampleOrFailure() async throws {
-        let live = { () async throws -> String in "server" }
-        let answer = try await client(.live).ask(live, sample: { "sample" })
-        XCTAssertEqual(answer, "server")
-        let sample = try await client(.samples(refuse: true)).ask(live, sample: { "sample" })
-        XCTAssertEqual(sample, "sample")
-        do {
-            _ = try await client(.offline(back: .distantFuture, fault: false, kept: true)).ask(live, sample: { "sample" })
-            XCTFail("offline answered")
-        } catch { XCTAssertTrue(SupabaseHTTP.noSignal(error)) }
-        let back = try await client(.offline(back: Date(), fault: false, kept: false)).ask(live, sample: { "sample" })
-        XCTAssertEqual(back, "sample", "back: the samples")
-
+    /// Only offline keeps the samples as from a last visit, and a first launch keeps none.
+    func testOnlyOfflineKeepsSamples() {
         XCTAssertFalse(Supabase.Mode.live.keepsSamples)
         XCTAssertFalse(Supabase.Mode.samples(refuse: false).keepsSamples)
         XCTAssertTrue(Supabase.Mode.offline(back: .distantFuture, fault: false, kept: true).keepsSamples)
         XCTAssertFalse(Supabase.Mode.offline(back: .distantFuture, fault: false, kept: false).keepsSamples)
+    }
+
+    /// Every read a sample screen makes is answered on the phone through the real read and its decoder
+    /// (codebase-health-3 26): the request finds its answer, not only the rows decode. Nothing leaves the phone.
+    func testEverySampleReadAnswersThroughItsRead() async throws {
+        let db = client(.samples(refuse: false)), api = CommunityAPI(db)
+        let sam = Neighbor.samples[0], marlene = Neighbor.samples[3]
+
+        let friends = try await api.getFriends()
+        XCTAssertEqual(friends.map(\.kind), FriendsBook.samplePage().map(\.kind))
+        XCTAssertEqual(friends.map(\.neighbor), FriendsBook.samplePage().map(\.neighbor))
+        let blocked = try await api.getBlocked()
+        XCTAssertEqual(blocked.map(\.displayName), ["Hank Feldner", "Tess Marrow"])
+        let dot = try await api.friendsDot()
+        XCTAssertTrue(dot)
+        try await api.markFriendsSeen()
+        let suggestions = try await api.peopleYouMayKnow()
+        XCTAssertEqual(suggestions, Neighbor.sampleSuggestions)
+        let found = try await api.searchNeighbors("sa")
+        XCTAssertEqual(found.map(\.displayName), ["Sam Rivera", "Sarah Lindgren", "Ana Samuels"])
+        let one = try await api.getNeighbor(sam.id)
+        XCTAssertEqual(one, sam)
+        let followers = try await api.myFollowers()
+        XCTAssertEqual(followers, Array(Neighbor.samples.prefix(3)))
+        let follows = try await api.myFollows()
+        XCTAssertEqual(follows.map(\.targetType), [.profile, .profile, .team, .place, .page, .board])
+        let place = try await api.followCard(FollowTarget(type: .place, id: "02280501-5d7d-4c2b-8a6b-2ec671ce9c7c"))
+        XCTAssertEqual(place.followers, 128)
+        XCTAssertEqual(place.friends.map(\.name), ["Sam Rivera", "Marlene Ostendorf", "Dale Brunner"])
+        let person = try await api.followCard(FollowTarget(type: .profile, id: sam.id))
+        XCTAssertTrue(person.following, "friends follow each other")
+        XCTAssertNil(person.followers)
+
+        let calendar = try await api.getTownCalendar()
+        XCTAssertEqual(calendar.map(\.id), YouCalendar.samples(now: Date()).map(\.id))
+        XCTAssertFalse(calendar.contains(where: \.rsvpd), "the Town's, none of them yours")
+        let atPlace = try await api.getPlaceEventIDs("krewe", from: "2026-01-01")
+        XCTAssertEqual(atPlace, Set(calendar.prefix(6).map(\.id)))
+
+        let yours = try await ProfileAPI(db).getProfile(db.userID)
+        XCTAssertEqual(yours, ProfileExtras(friends: 24, following: 9, followers: 3))
+        let theirs = try await ProfileAPI(db).getProfile(marlene.id)
+        XCTAssertEqual(theirs?.bio, "Dad of two. Coach at the rink in winter.")
+        XCTAssertEqual(theirs?.bothGoing, ["you-sample-6", "you-sample-7"], "a friend's shared plans")
+        let someone = try await ProfileAPI(db).getProfile(UUID().uuidString)
+        XCTAssertEqual(someone?.friends, 12, "anyone else's page is a neighbour's, never yours")
+        XCTAssertEqual(someone?.bothGoing, [])
+        let contacts = try await api.matchContacts(emails: [], phones: ["c1", "c2"])
+        XCTAssertEqual(contacts.map(\.code), ["c1", "c2"])
+
+        let city = try await api.townPage(.city)
+        XCTAssertEqual(city?.boards.count, 4)
+        XCTAssertEqual(city?.events.first?.card?.heartCount, 12, "the hearted card")
+        let town = try await api.townPage(.town)
+        XCTAssertEqual(town?.events.map(\.title), ["Shop Small Crawl", "Winterwalk"])
+        let meetings = try await api.boardMeetings("sample-board-1")
+        XCTAssertEqual(meetings.map(\.title), ["City Council Meeting"])
+
+        // Nothing found for a sample: an Event's parts, places and player lines, its place's name, a post's comments,
+        // a Group's Calendar and Events, a school activity's Events.
+        let parts = await api.parts(event: "e1")
+        XCTAssertTrue(parts.isEmpty)
+        let places = await api.morePlaces(event: "e1")
+        XCTAssertTrue(places.isEmpty)
+        let lines = await api.playerStats(event: "e1")
+        XCTAssertNil(lines)
+        let activity = try await api.activityEvents(UUID().uuidString)
+        XCTAssertTrue(activity.isEmpty)
+        let name = try await api.eventPlaceName("e1")
+        XCTAssertNil(name)
+        let comments = try await api.postComments("p1")
+        XCTAssertTrue(comments.isEmpty)
+        let group = try await api.groupCalendar(UUID().uuidString)
+        XCTAssertEqual(group, GroupCalendar.Read())
+        let groupEvents = try await api.groupEvents(UUID().uuidString)
+        XCTAssertTrue(groupEvents.isEmpty)
+        XCTAssertEqual(server.requests.count, 0, "nothing left the phone")
+    }
+
+    /// Who's Going to a sample Event: the card's friends first, four at most until you're Going, then everyone.
+    func testWhosGoingToASampleShowsEveryoneOnceYoureGoing() async throws {
+        let api = CommunityAPI(client(.samples(refuse: false)))
+        // The run's Going taps last the whole test run: start from not Going, whatever an earlier test tapped.
+        try await api.unRsvpEvent("e1")
+        let before = try await api.eventGoing("e1")
+        XCTAssertEqual(before.prefix(2).map(\.firstName), ["Sam", "Marlene"])
+        try await api.rsvpEvent("e1")
+        let going = try await api.eventGoing("e1")
+        XCTAssertGreaterThan(going.count, GoingWords.most)
+        try await api.unRsvpEvent("e1")
+        let after = try await api.eventGoing("e1")
+        XCTAssertEqual(after.count, before.count)
+        XCTAssertEqual(server.requests.count, 0)
+    }
+
+    /// The friend taps answer where you two now stand; `-friends-fail` and `-friends-limit` refuse them (a launch flag,
+    /// so this checks the answer alone).
+    func testASampleFriendTapAnswersWhereYouStand() async throws {
+        let api = CommunityAPI(client(.samples(refuse: true)))
+        let sent = try await api.friendWrite(.add, Neighbor.samples[2].id)
+        XCTAssertEqual(sent, .sent, "accepted even under -town-refuse, as before")
+        let friends = try await api.friendWrite(.confirm, Neighbor.samples[1].id)
+        XCTAssertEqual(friends, .friends)
+        try await api.hideSuggestion(Neighbor.sampleSuggestions[0].id)
+        XCTAssertEqual(server.requests.count, 0)
     }
 
     // MARK: - Moderation

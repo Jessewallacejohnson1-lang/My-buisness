@@ -338,6 +338,9 @@ final class SearchModel {
     private(set) var calendarFailed = false
     /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
     private(set) var calendarDays: [Date: [DailyEvent]]?
+    /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
+    /// lands or when it can't be read, and those days keep the calendar's order.
+    private(set) var calendarOrder: CalendarOrder?
     /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
     /// five-tabs 15), made once per read.
     private(set) var calendarPhotos: [Date: [DailyEvent]]?
@@ -411,9 +414,15 @@ final class SearchModel {
         let mine = latestCalendar
         if calendar == nil { calendarFailed = false }
         do {
-            let rows = try await readCalendar()
+            // The order beside the year, a small read that lands first, so a day's rows come in already in it.
+            async let readOrder = readCalendarOrder()
+            let rows = try await api.getTownCalendar()
+            let order = await readOrder
             guard mine == latestCalendar else { return }
             calendarFailed = false
+            // Every read's order lands, even when the year's rows match the last read's (a new Interest, a friend's
+            // Going), so Live and Over are told by this read's time, never an older one's.
+            if let order { calendarOrder = order }
             // The same year as on screen: nothing to redraw. Re-reading it on every visit to the pill
             // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02). A new day
             // walks the photos again from it, so the calendar's today matches the week's (five-tabs 15's review).
@@ -435,26 +444,19 @@ final class SearchModel {
         let needsCalendar = calendar == nil && !calendarReading
         async let calendarRead: Void = needsCalendar ? loadCalendar() : ()
         guard placeEventIDs[entry] == nil else { return await calendarRead }
-        #if DEBUG
-        if supabase.mode != .live {
-            await calendarRead
-            placeEventIDs[entry] = try? supabase.sample { Set((calendar ?? []).prefix(6).map(\.id)) }
-            return
-        }
-        #endif
         let first = Town.day(EventCalendar.month(of: Date()))
         let ids = try? await api.getPlaceEventIDs(entry, from: first)
         await calendarRead
         if let ids { placeEventIDs[entry] = ids }
     }
 
-    private func readCalendar() async throws -> [UpcomingEvent] {
+    /// The reader's day order (`calendarOrder`); nil when it can't be read. Under DEBUG's samples, none: their days keep
+    /// the calendar's order.
+    private func readCalendarOrder() async -> CalendarOrder? {
         #if DEBUG
-        if supabase.mode != .live {
-            return try supabase.sample { YouCalendar.samples(now: Date()).map { var row = $0; row.rsvpd = false; return row } }
-        }
+        if supabase.mode != .live { return nil }
         #endif
-        return try await api.getTownCalendar()
+        return try? await api.getCalendarOrder()
     }
 
     /// Typing finds what loads here, so the Event calendar and the Town's pages are read with the rest, before the first
@@ -533,6 +535,8 @@ final class SearchModel {
     func accountChanged() {
         latestCalendar += 1
         calendarRows = nil
+        // The last account's order is theirs: time order until this one's lands.
+        calendarOrder = nil
         guard let calendar else { return }
         show(calendar: calendar.map { var event = $0; event.item.friendsGoing = []; return event })
     }

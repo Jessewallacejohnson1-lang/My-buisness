@@ -19,6 +19,7 @@ final class LaunchFlagsTests: XCTestCase {
         let now = Date()
         XCTAssertEqual(LaunchFlags.mode(for: ["-open-tab", "town", "-town-samples"]), .samples(refuse: false))
         XCTAssertEqual(LaunchFlags.mode(for: ["-town-samples", "-town-refuse"]), .samples(refuse: true))
+        XCTAssertEqual(LaunchFlags.mode(for: ["-daily-samples"]), .samples(refuse: false), "Daily's samples leave nothing")
         XCTAssertEqual(LaunchFlags.mode(for: ["-town-offline"]), .offline(back: .distantFuture, fault: false, kept: true))
         XCTAssertEqual(LaunchFlags.mode(for: ["-town-samples", "-town-offline"]), .offline(back: .distantFuture, fault: false, kept: true))
         XCTAssertEqual(LaunchFlags.mode(for: ["-town-offline", "-town-samples", "-town-server-fault"]),

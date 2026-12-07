@@ -31,8 +31,28 @@ struct AuthUser: Codable, Equatable {
         init(admin: Bool? = nil) { self.admin = admin }
     }
 
+    /// GoTrue's `identities`: each way this account signs in. Absent from sessions stored before 2026-12-06, which
+    /// refresh once at launch to get it (BP app onboarding 59).
+    var identities: [Identity]? = nil
+
+    struct Identity: Codable, Equatable {
+        var provider: String? = nil
+        /// The sign-in's own id for this person: for Apple, the user id Apple's sheet answers.
+        var id: String? = nil
+
+        /// A field that isn't a string reads as missing, rather than failing the session's decode and signing out.
+        init(from decoder: Decoder) throws {
+            let fields = try? decoder.container(keyedBy: CodingKeys.self)
+            provider = try? fields?.decode(String.self, forKey: .provider)
+            id = try? fields?.decode(String.self, forKey: .id)
+        }
+    }
+
+    /// Apple's user id for this person, when the account signs in with Apple.
+    var appleID: String? { identities?.first { $0.provider == "apple" }?.id }
+
     enum CodingKeys: String, CodingKey {
-        case id, email, phone
+        case id, email, phone, identities
         case isAnonymous = "is_anonymous"
         case appMetadata = "app_metadata"
     }

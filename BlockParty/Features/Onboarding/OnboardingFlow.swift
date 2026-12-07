@@ -530,16 +530,13 @@ struct OnboardingFlow: View {
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
-        #if DEBUG
-        if Supabase.app.mode.samples { return OnboardingFlow.sampleMatches(phones) }
-        #endif
-        guard AuthStore.shared.hasAccount else { return [] }
+        guard Supabase.app.mode.samples || AuthStore.shared.hasAccount else { return [] }
         return try await CommunityAPI(.app).matchContacts(emails: emails, phones: phones)
     }
 
     #if DEBUG
-    /// `-town-samples`: the sample neighbours you could add, found as the phone's first contacts, so
-    /// Contacts shows people on Block Party with no account and nothing asked of the server.
+    /// `-town-samples`' answer to `match_contacts` (`SampleAnswers`): the sample neighbours you could add, found as
+    /// the phone's first contacts, so Contacts shows people on Block Party with no account.
     /// `-onboarding-first-here` finds nobody, as a town's first neighbours would.
     static func sampleMatches(_ phones: [String]) -> [(code: String, neighbor: Neighbor)] {
         guard !LaunchFlags.has(.onboardingFirstHere) else { return [] }
@@ -1139,10 +1136,14 @@ struct OnboardingWelcome: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// The two words are Apple's links in `Text` (launch-ready 02); the line's `openURL` takes them to the in-app browser.
     private var terms: Text {
-        let terms = Text("Terms").fontWeight(.semibold).underline()
-        let privacy = Text("Privacy Policy").fontWeight(.semibold).underline()
-        return Text("By continuing, you agree to our \(terms) and \(privacy).")
+        func link(_ word: String, _ url: URL) -> Text {
+            var words = AttributedString(word)
+            words.link = url
+            return Text(words).fontWeight(.semibold).underline()
+        }
+        return Text("By continuing, you agree to our \(link("Terms", Legal.terms)) and \(link("Privacy Policy", Legal.privacy)).")
     }
 
     /// The pills, the Terms line and Log in, from the bottom up.
@@ -1176,6 +1177,8 @@ struct OnboardingWelcome: View {
                 }
                 .font(.apple(13))
                 .foregroundStyle(.white.opacity(0.88))
+                .tint(.white.opacity(0.88))             // the links keep the line's white
+                .environment(\.openURL, OpenURLAction { InAppBrowser.open($0); return .handled })
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
                 .padding(.top, 18)

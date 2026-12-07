@@ -366,6 +366,8 @@ struct PlaceEventsSection: View {
 
         return VStack(alignment: .leading, spacing: 0) {
             opener(event.item, press: event.photo != nil ? .picture(corner: 0) : .row) { label }
+                // Seen on a Place page counts for its Insights (business-accounts 10).
+                .countsSeen(event.item.id, .event)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([event.item.title, event.startSpoken(now: now), tag, more]
                     .compactMap { $0 }.joined(separator: ", "))

@@ -125,29 +125,11 @@ final class FriendsBook {
         self.flip = flip ?? .seconds(RealLifeActions.flip)
     }
 
-    /// Supabase; under DEBUG `-town-samples` the sample neighbours, every tap succeeding and
-    /// going nowhere, and under `-town-offline` every read and tap failing, as the client says.
-    /// Through `supabase`, the session's one client (`AppSession`).
+    /// Supabase, through `supabase`, the session's one client (`AppSession`), which answers the sample neighbours
+    /// under DEBUG `-town-samples` (every tap accepted and going nowhere, `-friends-fail` failing each, `-friends-limit`
+    /// Add friend at the daily limit) and fails every read and tap under `-town-offline`. Showing samples needs no
+    /// account.
     convenience init(supabase: Supabase) {
-        #if DEBUG
-        if supabase.mode != .live {
-            // DEBUG `-friends-fail` makes every tap fail, `-friends-limit` every Add friend hit
-            // the daily limit, so the flip back, the shake and the alert can be recorded.
-            let fails = LaunchFlags.has(.friendsFail), limited = LaunchFlags.has(.friendsLimit)
-            self.init(read: { try supabase.sample { Self.samplePage() } },
-                      readBlocked: { try supabase.sample { Neighbor.samples.filter { $0.relation == .blocked } } },
-                      readDot: { try supabase.sample { true } }, markSeen: { try supabase.sample {} },
-                      write: { action, _ in try supabase.sample {
-                          if fails { throw URLError(.notConnectedToInternet) }
-                          if limited, action == .add { throw SupabaseError(message: "friend_limit", status: 400) }
-                          return Self.answer(to: action)
-                      } },
-                      readSuggestions: { try supabase.sample { Neighbor.sampleSuggestions } },
-                      writeHide: { _ in try supabase.sample { if fails { throw URLError(.notConnectedToInternet) } } },
-                      hasAccount: { true })
-            return
-        }
-        #endif
         let api = CommunityAPI(supabase)
         self.init(read: { try await api.getFriends() },
                   readBlocked: { try await api.getBlocked() },
@@ -156,7 +138,7 @@ final class FriendsBook {
                   write: { try await api.friendWrite($0, $1) },
                   readSuggestions: { try await api.peopleYouMayKnow() },
                   writeHide: { try await api.hideSuggestion($0) },
-                  hasAccount: { supabase.auth.hasAccount })
+                  hasAccount: { supabase.mode != .live || supabase.auth.hasAccount })
     }
 
     // MARK: What screens read
@@ -408,7 +390,8 @@ final class FriendsBook {
         }
     }
 
-    /// `-town-samples`: the sample neighbours as the Friends page reads them.
+    #if DEBUG
+    /// `-town-samples`: the sample neighbours as the Friends page reads them (`SampleAnswers`).
     static func samplePage() -> [(kind: String, neighbor: Neighbor)] {
         let byName = Dictionary(uniqueKeysWithValues: Neighbor.samples.map { ($0.displayName, $0) })
         let accepted = ["Marlene Ostendorf"].compactMap { byName[$0] }.map { (kind: "accepted", neighbor: $0) }
@@ -417,4 +400,5 @@ final class FriendsBook {
             .sorted { $0.displayName < $1.displayName }.map { (kind: "friend", neighbor: $0) }
         return accepted + requests + friends
     }
+    #endif
 }

@@ -235,6 +235,8 @@ final class SearchModelTests: XCTestCase {
         ])
         XCTAssertEqual(rows.map(\.text), ["krewemn.com", "Facebook", "Instagram"])
         XCTAssertEqual(rows.map(\.glyph), ["globe", "f.circle", "camera"])
+        // Each tap counts for the Place's Insights as its own kind (business-accounts 10).
+        XCTAssertEqual(rows.map(\.kind), [.website, .facebook, .instagram])
         XCTAssertEqual(rows.first?.url.absoluteString, "https://www.krewemn.com/")
         XCTAssertTrue(BusinessPage.rows([PlaceLink(kind: "website", url: "mailto:a@b.c"),
                                          PlaceLink(kind: "facebook", url: "not a url")]).isEmpty)
@@ -822,7 +824,10 @@ final class SearchModelTests: XCTestCase {
           "going":false,"created_at":"2026-10-06T16:08:20+00:00","friends_going":[{"name":"Anna","photo":null}]}}]
         """#
         let send = Supabase.Send { @MainActor request in
-            if gate.held { await withCheckedContinuation { done in gate.open = { done.resume() } } }
+            // Only the year's read is held: the order's (feed-learns 24) answers at once, and finds no order in it.
+            if gate.held && request.url!.lastPathComponent == "get_town_calendar" {
+                await withCheckedContinuation { done in gate.open = { done.resume() } }
+            }
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (Data((gate.empty ? "[]" : rows).utf8), response)
         }

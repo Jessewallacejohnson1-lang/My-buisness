@@ -91,8 +91,8 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 - **Every read and write goes through the one client** `[test]`: a model's is the session's (`AppSession`), and a
   screen outside one uses `Supabase.app`; never a client of its own. Live, samples or offline is the client's
   `mode`, never a screen's. Under samples the client answers each read in the server's shape (`SampleAnswers`) and
-  nothing leaves the phone, so a new sample is a server-shaped answer, never a hand-built card; a screen whose sample
-  is still hand-built asks `ask(live, sample:)` (codebase-health-3 07, 24).
+  nothing leaves the phone, so a new sample is a server-shaped answer, never a hand-built card (codebase-health-3
+  07, 24, 26).
 - **Any share calls `ShareCenter.shared.present(SharePayload(...))`**; the preview is what is sent.
   Add a share as a `SharePayload` factory.
 

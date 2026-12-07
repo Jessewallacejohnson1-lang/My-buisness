@@ -136,6 +136,59 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertEqual(events.map(\.id), ["bingo", "coffee", "auction", "supper", "fair"])
     }
 
+    // MARK: The day, ordered for you (BP app feed-learns 24)
+
+    /// Saturday at 4:40 PM: one on now that fits you leads; one on now that doesn't ranks with the rest; the rest go by
+    /// points, then the Going count; those already over go last, in the calendar's order.
+    func testADayOrderedForYou() {
+        var popular = row("popular", "2026-12-05", "8 PM")
+        popular.goingCount = 9
+        let events = EventCalendar.ordered([
+            row("over-big", "2026-12-05", "9 AM"), row("over-small", "2026-12-05", "8 AM"),
+            row("live-yours", "2026-12-05", "4 PM"), row("live-not", "2026-12-05", "3:30 PM"),
+            row("tie", "2026-12-05", "7 PM"), popular, row("best", "2026-12-05", "9 PM"),
+        ].compactMap(YouCalendar.event(from:)))
+        let order = CalendarOrder(ranks: [
+            "over-big": .init(points: 9, fits: true), "over-small": .init(points: 1, fits: false),
+            "live-yours": .init(points: 2, fits: true), "live-not": .init(points: 3, fits: false),
+            "tie": .init(points: 4, fits: false), "popular": .init(points: 4, fits: false),
+            "best": .init(points: 8, fits: true),
+        ], at: town("2026-12-05 16:40"))
+        XCTAssertEqual(EventCalendar.forYou(events, order: order, now: order.at).map(\.id),
+                       ["live-yours", "best", "popular", "tie", "live-not", "over-small", "over-big"])
+    }
+
+    /// At most three on now go first, the best of them; the others rank with the rest.
+    func testAtMostThreeOnNowGoFirst() {
+        let events = (1...4).map { row("live-\($0)", "2026-12-05", "4 PM") } + [row("evening", "2026-12-05", "8 PM")]
+        let order = CalendarOrder(ranks: [
+            "live-1": .init(points: 1, fits: true), "live-2": .init(points: 2, fits: true),
+            "live-3": .init(points: 3, fits: true), "live-4": .init(points: 4, fits: true),
+            "evening": .init(points: 5, fits: true),
+        ], at: town("2026-12-05 16:30"))
+        let days = events.compactMap(YouCalendar.event(from:))
+        XCTAssertEqual(EventCalendar.forYou(days, order: order, now: order.at).map(\.id),
+                       ["live-4", "live-3", "live-2", "evening", "live-1"])
+    }
+
+    /// A day the order has none of (a past day, 15 days on, no read) keeps the calendar's order; an Event the order
+    /// lacks comes after those it has; and the order's clock decides what is on and over, not the minute on screen.
+    func testADayTheOrderDoesntCoverKeepsTheCalendarsOrder() {
+        let events = EventCalendar.ordered([
+            row("morning", "2026-12-05", "9 AM"), row("noon", "2026-12-05", "12 PM"), row("night", "2026-12-05", "8 PM"),
+        ].compactMap(YouCalendar.event(from:)))
+        let at = town("2026-12-05 08:00")
+        XCTAssertEqual(EventCalendar.forYou(events, order: nil, now: at).map(\.id), ["morning", "noon", "night"])
+        let other = CalendarOrder(ranks: ["elsewhere": .init(points: 9, fits: true)], at: at)
+        XCTAssertEqual(EventCalendar.forYou(events, order: other, now: at).map(\.id), ["morning", "noon", "night"])
+        let partial = CalendarOrder(ranks: ["night": .init(points: 2, fits: false), "noon": .init(points: 1, fits: false)],
+                                    at: at)
+        XCTAssertEqual(EventCalendar.forYou(events, order: partial, now: at).map(\.id), ["night", "noon", "morning"],
+                       "morning, added since the read, comes after")
+        XCTAssertEqual(EventCalendar.forYou(events, order: partial, now: town("2026-12-05 23:00")).map(\.id),
+                       ["morning", "noon", "night"], "at 11 PM all three are over: the calendar's order")
+    }
+
     /// The day card's arrows go to the day before or after with Events, and stop at the ends.
     func testTheArrowsStepToDaysWithEvents() {
         let planned = ["2026-11-14", "2026-11-19", "2026-12-04"].map(day)
