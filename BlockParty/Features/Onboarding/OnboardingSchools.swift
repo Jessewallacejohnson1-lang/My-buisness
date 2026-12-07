@@ -78,7 +78,7 @@ struct OnboardingSchoolsGrid: View {
     }
 
     @ViewBuilder private func tiles(_ side: CGFloat) -> some View {
-        let shown = suggestions.map(FollowSuggestions.schoolsStep) ?? []
+        let shown = suggestions.map { FollowSuggestions.schoolsStep($0) } ?? []
         if !shown.isEmpty {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
                 ForEach(shown) { school in
@@ -131,7 +131,7 @@ private struct SchoolPickSheet: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 SchoolTop(fold: fold, logo: profile?.logo.flatMap(URL.init(string:)) ?? school.picture,
-                          initial: String(school.name.prefix(1)), name: profile?.name ?? school.name)
+                          initial: String(school.name.prefix(1)), name: school.name)
                 SchoolSearchField(query: $query)
                 list(colors)
             }
