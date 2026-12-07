@@ -46,7 +46,6 @@ struct AuthUser: Codable, Equatable {
             provider = try? fields?.decode(String.self, forKey: .provider)
             id = try? fields?.decode(String.self, forKey: .id)
         }
-        init(provider: String? = nil, id: String? = nil) { self.provider = provider; self.id = id }
     }
 
     /// Apple's user id for this person, when the account signs in with Apple.

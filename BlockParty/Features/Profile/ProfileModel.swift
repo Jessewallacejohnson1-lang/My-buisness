@@ -449,7 +449,7 @@ final class ProfileModel {
         if let askApple {
             do {
                 guard let code = try await askApple().flatMap({ String(data: $0, encoding: .utf8) }) else {
-                    throw SupabaseError(message: "Apple gave no code", status: nil)
+                    return deleteDidFail()
                 }
                 body["apple_code"] = code
             } catch let error as ASAuthorizationError where error.code == .canceled {
