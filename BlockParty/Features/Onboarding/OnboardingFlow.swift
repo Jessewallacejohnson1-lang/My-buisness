@@ -1144,13 +1144,14 @@ struct OnboardingWelcome: View {
     }
 
     /// The two words are Apple's links in `Text` (launch-ready 02); the line's `openURL` takes them to the in-app browser.
+    /// Its last sentence is Apple's ask for permission before data goes to a third-party AI (5.1.2(i), launch-ready 22).
     private var terms: Text {
         func link(_ word: String, _ url: URL) -> Text {
             var words = AttributedString(word)
             words.link = url
             return Text(words).fontWeight(.semibold).underline()
         }
-        return Text("By continuing, you agree to our \(link("Terms", Legal.terms)) and \(link("Privacy Policy", Legal.privacy)).")
+        return Text("By continuing, you agree to our \(link("Terms", Legal.terms)) and \(link("Privacy Policy", Legal.privacy)). An AI checks posts before they go live.")
     }
 
     /// The pills, the Terms line and Log in, from the bottom up.
