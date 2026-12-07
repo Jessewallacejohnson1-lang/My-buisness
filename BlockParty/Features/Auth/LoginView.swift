@@ -152,9 +152,9 @@ final class AccountForm {
         case .logIn, .create:
             refused = nil
         case .confirm where !auth.hasAccount:
-            refused = await auth.verifyEmailCode(email: mail, code: code)
+            let wrong = await auth.verifyEmailCode(email: mail, code: code)
             passwordSaved = false
-            if refused == nil, codeFor == .create { refused = await saveNewPassword(auth: auth) }
+            refused = wrong == nil && codeFor == .create ? await saveNewPassword(auth: auth) : wrong
         case .confirm where codeFor == .create && !passwordSaved:
             refused = await saveNewPassword(auth: auth)
         case .confirm:
