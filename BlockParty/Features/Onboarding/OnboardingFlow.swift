@@ -19,7 +19,7 @@ import SwiftUI
 /// steps: the first and last name (`profile`, its saved name), what Mom calls you (`called`, the name shown), then the
 /// photo (onboarding 55; BP app launch-ready 25).
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, profile, called, photo, birthday, interests, follow, friends, contacts
+    case welcome, profile, called, photo, birthday, interests, follow, schools, friends, contacts
 
     /// The dashes start at Birthday: the Name and Photo steps have none, as Clubhouse's (onboarding 55).
     static let firstDashed: OnboardingStep = .birthday
@@ -41,6 +41,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .birthday:  "When's your birthday?"
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."
+        case .schools:   "Follow any schools?"
         case .friends:   "Find your friends"
         case .contacts:  "Friends on BlockParty"
         }
@@ -54,6 +55,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .birthday:  "birthday.cake"
         case .interests: "heart"
         case .follow:    "mappin.and.ellipse"
+        case .schools:   "graduationcap"
         case .friends:   "person.2"
         case .contacts:  "person.2"
         }
@@ -69,10 +71,10 @@ enum OnboardingStep: Int, CaseIterable {
         }
     }
 
-    /// Interests sits on the deep Dusk backdrop with white words and chrome (onboarding 48), Follow 3 on its night
-    /// (onboarding 50); the others stay light.
+    /// Interests sits on the deep Dusk backdrop with white words and chrome (onboarding 48), Follow 3 and Schools on
+    /// its night (onboarding 50, 61); the others stay light.
     var deep: Bool { self == .interests || night }
-    var night: Bool { self == .follow }
+    var night: Bool { self == .follow || self == .schools }
 
     /// The link in the slot under the Next bar, where the step has one.
     var slot: String? {
@@ -187,9 +189,6 @@ final class OnboardingStore {
     /// The picks that reach Your profile and the account: under 18, the Fun & games circle saves no bars, as the
     /// feed shows them none (BP app backlog 20). Read at the hand-off, so a birthday put right later loses nothing.
     var picks: [String] { under18 ? interests.filter { $0 != "bars" } : interests }
-    /// Picked the Schools circle on Interests, so schools lead Follow 3 (onboarding 48; opened the Schools row
-    /// before it, onboarding 28, under the same key).
-    var schoolsPicked: Bool { didSet { defaults.set(schoolsPicked, forKey: Self.schoolsPickedKey) } }
     /// Follow 3's picks (ticket 22), in the order made. Kept on the phone: following needs a signed-up
     /// account, so the shell sends them once there is one (`takeFollows`).
     private(set) var follows: [FollowTarget] {
@@ -225,7 +224,6 @@ final class OnboardingStore {
     private static let followsKey = "onboarding.follows"
     private static let requestsKey = "onboarding.requests"
     static let interestsKey = "onboarding.interests"
-    private static let schoolsPickedKey = "onboarding.schoolsOpened"
     /// The business setup waits for the app to come up (`takeSetup`).
     private static let setupKey = "onboarding.businessSetup"
 
@@ -250,7 +248,6 @@ final class OnboardingStore {
         gender = defaults.string(forKey: Self.genderKey)
         // A flow begun before the picks had a key of their own kept them in the phone's copy.
         interests = defaults.stringArray(forKey: Self.interestsKey) ?? Interests.get(defaults)
-        schoolsPicked = defaults.bool(forKey: Self.schoolsPickedKey)
         follows = Self.savedFollows(defaults)
         requests = defaults.stringArray(forKey: Self.requestsKey) ?? []
         arrivedBefore = before
@@ -344,7 +341,8 @@ final class OnboardingStore {
     }
 
     /// A step's Next. The name step waits for a name; the photo step's Next for a photo, Skip going on without
-    /// one (onboarding 55); Birthday for the wheel to turn; Interests for 3 circles, Follow 3 for 3 follows.
+    /// one (onboarding 55); Birthday for the wheel to turn; Interests for 3 circles, Follow 3 for 3 follows. Schools
+    /// says Skip till a school or one of its activities is followed (onboarding 61).
     private func stepNext(_ step: OnboardingStep, suggestions: [FollowSuggestion]?) -> OnboardingNext {
         switch step {
         case .welcome: return OnboardingNext(title: "Next", allowed: true)
@@ -358,21 +356,24 @@ final class OnboardingStore {
         case .follow:
             let follows = followsNeeded(suggestions)
             return OnboardingNext(title: follows > 0 ? "Follow \(follows) more" : "Next", allowed: follows == 0, count: follows)
+        case .schools:
+            let schools = Set((suggestions ?? []).filter(\.schoolLike).map(\.target))
+            let any = follows.contains { $0.type == .activity || schools.contains($0) }
+            return OnboardingNext(title: any ? "Next" : "Skip", allowed: true)
         case .friends: return OnboardingNext(title: "Next", allowed: true, action: .askContacts)
         case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
         }
     }
 
-    /// Circles still to pick on Interests: the Schools circle and each other one count 1 (onboarding 48).
-    private var picksLeft: Int {
-        max(0, 3 - Interests.circlesPicked(interests) - (schoolsPicked ? 1 : 0))
-    }
+    /// Circles still to pick on Interests (onboarding 48).
+    private var picksLeft: Int { max(0, 3 - Interests.circlesPicked(interests)) }
 
     /// Follows still to make on Follow 3; none while the read is out, when it failed or when it found
     /// fewer than 3, so a neighbour on a weak signal is never stuck there (SPEC: never block on the network).
     private func followsNeeded(_ suggestions: [FollowSuggestion]?) -> Int {
-        guard let suggestions, suggestions.count >= 3 else { return 0 }
-        return max(0, 3 - FollowSuggestions.followed(suggestions, follows))
+        // A school followed on the step after doesn't count here (onboarding 61).
+        guard let places = suggestions?.filter({ !$0.schoolLike }), places.count >= 3 else { return 0 }
+        return max(0, 3 - FollowSuggestions.followed(places, follows))
     }
 
     private static func trimmed(_ text: String) -> String? {
@@ -493,7 +494,6 @@ final class OnboardingStore {
         follows = []
         requests = []
         interests = []
-        schoolsPicked = false
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("onboarding.") {
             defaults.removeObject(forKey: key)
         }
@@ -673,9 +673,9 @@ struct OnboardingFlow: View {
                                     set: { if !$0 { store.answerBusiness(false) } })) {
             BusinessAsk(answer: { yes in withAnimation(Motion.outQuint(0.34)) { store.answerBusiness(yes) } })
         }
-        // Reached Follow 3 with nothing read (no signal back then): read again.
+        // Reached Follow 3 or Schools with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
-            if step == .follow { readAgain() }
+            if step == .follow || step == .schools { readAgain() }
             bursting = false
         }
         // A pick lifts places into the first rows.
@@ -706,7 +706,7 @@ struct OnboardingFlow: View {
         Task { await readSuggestions() }
     }
 
-    /// A follow on Follow 3. One under the college picks its interests (Campus life).
+    /// A follow on Follow 3 or Schools. One under the college picks its interests (Campus life).
     private func toggleFollow(_ target: FollowTarget) {
         store.toggleFollow(target, with: suggestions?.first { $0.target == target }?.twin)
         let college = FollowSuggestions.collegeTargets(in: suggestions ?? [])
@@ -757,7 +757,7 @@ struct OnboardingFlow: View {
             .padding(.top, screen.profilePart ? ProfilePicStep.rowTop : 54)
             .ignoresSafeArea(.container)
 
-            if store.step == .follow { foot(night: true).transition(.opacity) }
+            if store.step == .follow || store.step == .schools { foot(night: true).transition(.opacity) }
             if store.step == .contacts { foot(night: false).transition(.opacity) }
 
             // The Photo step's Skip pill, top right (onboarding 57): on without a photo.
@@ -850,12 +850,15 @@ struct OnboardingFlow: View {
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
-                                     schoolsFirst: store.schoolsPicked, under18: store.under18, follows: store.follows,
+                                     under18: store.under18, follows: store.follows,
                                      focused: $questionFocused, toggle: { toggleFollow($0) })
+            case .step(.schools):
+                // The Town's schools in Follow 3's circles; one opens its activities to star (onboarding 61).
+                OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
+                                      focused: $questionFocused, toggle: { toggleFollow($0) })
             case .step(.interests):
-                // 12 photo circles on the deep backdrop (onboarding 48).
+                // 11 photo circles on the deep backdrop (onboarding 48, 61).
                 InterestCircles(picked: Binding(get: { store.interests }, set: { store.interests = $0 }),
-                                schools: Binding(get: { store.schoolsPicked }, set: { store.schoolsPicked = $0 }),
                                 bursting: bursting,
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,

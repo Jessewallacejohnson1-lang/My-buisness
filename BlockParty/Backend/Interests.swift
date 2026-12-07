@@ -197,13 +197,13 @@ enum Interests {
         ])),
     ]
 
-    /// The Interests step's 12 photo circles (BP app onboarding 48): one for each row, picking all it holds in
-    /// one tap. Schools holds none: picking it makes Follow 3 lead with schools.
-    static let circles: [InterestPick] = rows.map { row in
+    /// The Interests step's 11 photo circles (BP app onboarding 48): one for each row, picking all it holds in
+    /// one tap. Schools has none: they have a step of their own after Follow 3 (onboarding 61).
+    static let circles: [InterestPick] = rows.compactMap { row in
         switch row.kind {
         case .pick(let pick): InterestPick(label: row.label, ids: pick.ids)
         case .chips(let picks): InterestPick(label: row.label, ids: picks.flatMap(\.ids))
-        case .schools: InterestPick(label: row.label, ids: [])
+        case .schools: nil
         }
     }
 
@@ -215,7 +215,7 @@ enum Interests {
 
     /// How many circles are picked, Schools aside (the onboarding store keeps that one).
     static func circlesPicked(_ picked: [String]) -> Int {
-        circles.filter { !$0.ids.isEmpty && $0.isOn(in: picked) }.count
+        circles.filter { $0.isOn(in: picked) }.count
     }
 
     /// Every pick the rows hold, top to bottom.

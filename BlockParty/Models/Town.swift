@@ -64,6 +64,15 @@ nonisolated enum Town {
                    isCollege: true),
     ]
 
+    /// Onboarding's Schools step (BP app onboarding 61), by team id or page slug as short as a tile shows them: the
+    /// Town's own first, then CSB and SJU, then the nearest (the approved mock v2). One with no live row stays out.
+    static let schoolsStep: [(key: String, name: String)] = [
+        ("kennedy", "Kennedy"), ("st-joseph-catholic", "St. Joseph Catholic"), ("st-johns-prep", "St. John's Prep"),
+        ("saint-benedict", "Saint Benedict"), ("saint-johns", "Saint John's"), ("csbsju-campus-events", "CSB SJU Campus Events"),
+        ("apollo", "Apollo"), ("tech", "Tech"), ("cathedral", "Cathedral"), ("sartell", "Sartell"), ("rocori", "ROCORI"),
+        ("sauk-rapids-rice", "Sauk Rapids-Rice"),
+    ]
+
     /// Search's Schools row by team id: the Town's own school first, then the mock Jesse picked (2026-11-11, BP app
     /// school-search 01). A local team not named here stays off it: the Apollo-Cathedral co-op is a team, not a school.
     static let searchSchools = ["kennedy", "apollo", "cathedral", "rocori", "sartell", "sauk-rapids-rice", "tech",

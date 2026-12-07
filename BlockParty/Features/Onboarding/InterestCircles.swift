@@ -1,6 +1,6 @@
 //
 //  InterestCircles.swift
-//  Block Party — "What do you love doing?" as 12 photo circles on the Dusk backdrop (BP app onboarding 48,
+//  Block Party — "What do you love doing?" as 11 photo circles on the Dusk backdrop (BP app onboarding 48,
 //  mock v5; Reference: Jesse's "Intrests ref" clip, BP app references/onboarding-interests/circles/). One tap
 //  picks a circle's whole group: a white ring and a green check. On Next the words fade, the circles gather at
 //  the middle and burst out, picked ones larger, in under a second; a tap skips it, Reduce Motion has none.
@@ -33,8 +33,6 @@ enum InterestBurst { case rest, grow, gather, out }
 struct InterestCircles: View {
     /// The interests saved: a circle saves its whole group.
     @Binding var picked: [String]
-    /// Schools saves no interest: picked, Follow 3 leads with schools.
-    @Binding var schools: Bool
     /// Set by Next: the burst plays, then `done` moves on. A tap while it plays moves on at once.
     let bursting: Bool
     let done: () -> Void
@@ -104,29 +102,32 @@ struct InterestCircles: View {
 
     /// The circles all in one stack, each at its spot, so a picked one rides over every other in the burst.
     private var grid: some View {
-        let rows = Interests.circles.count / 3
+        let rows = (Interests.circles.count + 2) / 3
         let cell = Metric.circle + Metric.labelGap + Metric.label
         return ZStack {
             ForEach(Array(Interests.circles.enumerated()), id: \.element.id) { index, circle in
                 self.cell(circle, index: index, rows: rows)
                     .frame(width: column, height: cell)
-                    .position(x: (CGFloat(index % 3) + 0.5) * column, y: CGFloat(index / 3) * Metric.pitch + cell / 2)
+                    .position(x: (CGFloat(index % 3) + 0.5) * column + shift(index),
+                              y: CGFloat(index / 3) * Metric.pitch + cell / 2)
             }
         }
         .frame(height: CGFloat(rows) * Metric.pitch - Metric.rowGap)
         .padding(.horizontal, Metric.side)
     }
 
-    private func isOn(_ circle: InterestPick) -> Bool {
-        circle.ids.isEmpty ? schools : circle.isOn(in: picked)
+    /// The last row sits in the middle when it isn't full: 11 circles end on 2, under the gaps above (onboarding 61).
+    private func shift(_ index: Int) -> CGFloat {
+        let count = Interests.circles.count, full = count / 3 * 3
+        return index >= full ? CGFloat(3 - (count - full)) * column / 2 : 0
     }
 
     private func cell(_ circle: InterestPick, index: Int, rows: Int) -> some View {
-        let on = isOn(circle)
+        let on = circle.isOn(in: picked)
         let move = burstMove(index: index, rows: rows, on: on)
         return Button {
             Haptics.light()
-            if circle.ids.isEmpty { schools.toggle() } else { picked = Interests.toggled(circle, in: picked) }
+            picked = Interests.toggled(circle, in: picked)
         } label: {
             VStack(spacing: Metric.labelGap) {
                 InterestPhotoCircle(photo: Interests.photo(circle), on: on)
@@ -152,7 +153,7 @@ struct InterestCircles: View {
 
     /// Where a circle is in the burst, from where it rests: the grid's middle is (0, 0).
     private func burstMove(index: Int, rows: Int, on: Bool) -> (offset: CGSize, scale: CGFloat) {
-        let x = CGFloat(index % 3 - 1) * column
+        let x = CGFloat(index % 3 - 1) * column + shift(index)
         let y = (CGFloat(index / 3) - CGFloat(rows - 1) / 2) * Metric.pitch
         switch burst {
         case .rest: return (.zero, 1)
