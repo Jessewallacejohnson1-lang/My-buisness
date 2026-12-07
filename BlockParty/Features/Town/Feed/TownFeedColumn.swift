@@ -21,6 +21,12 @@ nonisolated enum TownFeedMetric {
     /// (Jesse, 2026-09-20: Instagram's feed, which is what a posting is).
     static let contentInset: CGFloat = 16
 
+    /// In the Town feed itself, a card's sides and the room between two cards: Nextdoor's 8
+    /// (Jesse, 2026-12-07, BP app references/card-spacing). The lines between cards keep to the
+    /// same edge. The Block Party tab draws the same cards at `contentInset`.
+    static let cardInset: CGFloat = 8
+    static let cardGap: CGFloat = 8
+
     /// The corner on a posting's picture. Square on purpose (Jesse, 2026-09-24:
     /// straight-edged cards). Still applied as a clip because the like-burst heart exits
     /// through this edge. An event's picture is inset with `Radius.card` since 2026-10-19.
@@ -59,11 +65,11 @@ struct TownFeedColumn: View {
     private static let nearEnd = 5
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 28) {
+        LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
             if items.isEmpty {
                 TownFeedEmptyState()
                     .padding(.top, 72)
-                    .padding(.horizontal, TownFeedMetric.contentInset)
+                    .padding(.horizontal, TownFeedMetric.cardInset)
             } else {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     card(for: item)
@@ -87,13 +93,13 @@ struct TownFeedColumn: View {
                     // The next card's shape, as the feed's own skeleton draws one (never a spinner).
                     SkeletonBlock(cornerRadius: Radius.card)
                         .aspectRatio(3.0 / 2.0, contentMode: .fit)
-                        .padding(.horizontal, TownFeedMetric.contentInset)
+                        .padding(.horizontal, TownFeedMetric.cardInset)
                         .accessibilityLabel("Loading more")
                 }
             }
         }
-        // NO horizontal inset: the cards' media runs edge to edge. Each card insets
-        // its own copy and controls by `TownFeedMetric.contentInset`.
+        // NO horizontal inset: a neighbour's post runs edge to edge. Each other card
+        // insets itself by `TownFeedMetric.cardInset`.
         .padding(.top, 12)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
             // The first cards appear before the column is measured: they ask once it is.
@@ -105,7 +111,7 @@ struct TownFeedColumn: View {
     @ViewBuilder
     private func card(for item: TownFeedItem) -> some View {
         if let feed, let hide = feed.hides.undo, hide.id == item.hideID {
-            FeedUndoLine(hide: hide, feed: feed)
+            FeedUndoLine(hide: hide, feed: feed, inset: TownFeedMetric.cardInset)
         } else {
             plainCard(for: item)
         }
@@ -122,13 +128,14 @@ struct TownFeedColumn: View {
         case .event(let event), .again(.event(let event), _):
             FeedEventCard(
                 item: event,
-                onShare: { ShareCenter.shared.present(.event(event)) }
+                onShare: { ShareCenter.shared.present(.event(event)) },
+                inset: TownFeedMetric.cardInset
             )
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
-                .padding(.horizontal, TownFeedMetric.contentInset)
+                .padding(.horizontal, TownFeedMetric.cardInset)
         case .news(let news), .again(.news(let news), _):
-            TownNewsCard(news: news)
+            TownNewsCard(news: news, inset: TownFeedMetric.cardInset)
         case .post(let post), .again(.post(let post), _):
             FeedPostCard(post: post)
         case .caughtUp:
@@ -159,6 +166,8 @@ struct TownFeedColumn: View {
 struct FeedUndoLine: View {
     let hide: FeedHide
     let feed: TownFeed
+    /// Its sides: the Town feed's card edge there, else the copy's.
+    var inset: CGFloat = TownFeedMetric.contentInset
 
     private static let height: CGFloat = 52
 
@@ -183,7 +192,7 @@ struct FeedUndoLine: View {
             }
             .buttonStyle(.press(.squish))
         }
-        .padding(.horizontal, TownFeedMetric.contentInset)
+        .padding(.horizontal, inset)
         .frame(height: Self.height)
         .transition(.opacity)
         // The feed ends the line after 5 seconds (`TownFeed.hide`), so scrolling it away can't keep it.
@@ -218,7 +227,7 @@ struct TownFeedEmptyState: View {
 /// No going line: a card shows one only once someone is going.
 struct TownFeedSkeleton: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
             ForEach(0..<2, id: \.self) { _ in
                 // The card's own spacing (`FeedEventCard.body`): 10 to the picture,
                 // 2 to the action row.
@@ -227,12 +236,12 @@ struct TownFeedSkeleton: View {
                         SkeletonCircle(diameter: 32)
                         SkeletonLine(widthFraction: 0.4)
                     }
-                    .padding(.horizontal, TownFeedMetric.contentInset)
+                    .padding(.horizontal, TownFeedMetric.cardInset)
 
                     // Each card takes its photo's shape; 3:2 is the one it has without a size.
                     SkeletonBlock(cornerRadius: Radius.card)
                         .aspectRatio(3.0 / 2.0, contentMode: .fit)
-                        .padding(.horizontal, TownFeedMetric.contentInset)
+                        .padding(.horizontal, TownFeedMetric.cardInset)
                         .padding(.top, 10)
 
                     // The heart and share row: no shapes, its height only.

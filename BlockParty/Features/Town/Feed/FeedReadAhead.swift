@@ -77,19 +77,19 @@ extension TownFeedEntry.Item {
 }
 
 extension TownFeedItem {
-    /// The pictures this Town card draws in a column `width` points wide.
-    func pictures(width: CGFloat) -> FeedPictures {
-        let inset = width - 2 * TownFeedMetric.contentInset
+    /// The pictures this Town card draws in a column `width` points wide, `inset` in from each side.
+    func pictures(width: CGFloat, inset side: CGFloat = TownFeedMetric.contentInset) -> FeedPictures {
+        let cardWidth = width - 2 * side
         switch self {
         case .event(let item), .again(.event(let item), _):
-            return .of(item, width: inset)
+            return .of(item, width: cardWidth)
         case .eventOfTheDay(let event):
             // The poster's photo is square (a flyer whole, as on a card).
-            return .of(event.item, width: inset, aspect: 1)
+            return .of(event.item, width: cardWidth, aspect: 1)
         case .news(let news), .again(.news(let news), _):
             var pictures = FeedPictures()
             if let photo = news.photoSource, let url = photo.url {
-                let box = CGSize(width: inset, height: inset / CGFloat(photo.cardAspect))
+                let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(photo.cardAspect))
                 pictures.photos.append(.init(url: url, box: box))
                 pictures.height = box.height + 60
             }
@@ -97,7 +97,7 @@ extension TownFeedItem {
             return pictures
         case .post(let post), .again(.post(let post), _):
             var pictures = FeedPictures()
-            let box = CGSize(width: inset, height: inset / CGFloat(post.photoAspect))
+            let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(post.photoAspect))
             // The first photo only: the rest wait for a swipe.
             pictures.photos = post.photos.prefix(1).map { .init(url: $0, box: box) }
             pictures.faces = [post.posterPhoto].compactMap { $0 }
@@ -147,7 +147,9 @@ enum FeedReadAhead {
     }
 
     static func read(_ items: [TownFeedItem], after index: Int, width: CGFloat, scale: CGFloat) {
-        read(count: items.count, after: index, width: width, scale: scale) { items[$0].pictures(width: width) }
+        read(count: items.count, after: index, width: width, scale: scale) {
+            items[$0].pictures(width: width, inset: TownFeedMetric.cardInset)
+        }
     }
 
     /// Any list's read ahead: `pictures` says what its row at an index draws, and only the rows in the window are

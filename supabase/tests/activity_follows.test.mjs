@@ -151,3 +151,25 @@ test("a co-op's game is on each member school's page, once, and in Search's next
   const [{ n }] = await as(null, `select public.activities_next(array['tech']) n`);
   assert.deepEqual(n, [{ id: await id('tech', 'Girls Hockey'), date: soon(4), time: '7 PM' }]);
 });
+
+test("Search's next days are a copy built every 5 minutes, what a build gives (BP app launch-ready 15)", async () => {
+  const refresh = () => db.exec('reset role; refresh materialized view concurrently private.activities_next_copy');
+  const sorted = (n) => [...n].sort((a, b) => a.id.localeCompare(b.id));
+  await refresh();
+  for (const teams of [['apollo', 'tech'], ['tech'], ['cathedral'], ['albany']]) {
+    const [{ n }] = await as(null, 'select public.activities_next($1) n', [teams]);
+    const { rows: [{ b }] } = await db.query('select private.activities_next_build($1) b', [teams]);
+    assert.deepEqual(sorted(n), sorted(b), teams.join());
+  }
+  await db.query(`insert into public.club_events (status, title, sport, team_ids, activity_team, event_date, start_time)
+                  values ('approved', 'Tech Boys Soccer vs Sartell', 'Soccer, Boys', array['tech', 'sartell'], 'tech', $1, '4 PM')`,
+                 [soon(1)]);
+  const boys = await id('tech', 'Boys Soccer');
+  const next = async () => (await as(null, `select public.activities_next(array['tech']) n`))[0].n.find((r) => r.id === boys);
+  assert.equal(await next(), undefined, 'a new game waits for the next refresh');
+  await refresh();
+  assert.deepEqual(await next(), { id: boys, date: soon(1), time: '4 PM' });
+  await assert.rejects(as(null, 'select * from private.activities_next_copy'), 'no one may read the copy itself');
+  const [{ cmd }] = (await db.query(`select cmd from fake.schedules where name = 'activities-next'`)).rows;
+  assert.match(cmd, /refresh materialized view concurrently private\.activities_next_copy/);
+});
