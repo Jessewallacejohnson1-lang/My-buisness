@@ -28,6 +28,14 @@ final class PushAlertsTests: XCTestCase {
         XCTAssertNil(Push.Tap(["kind": "a kind from a later build"]))
     }
 
+    func testWhileOpenOnlyAMessageOutsideItsChatDropsABanner() {
+        XCTAssertTrue(Push.banner(kind: "message", chat: "C1", openChat: nil))
+        XCTAssertTrue(Push.banner(kind: "going_chat", chat: "c1", openChat: "c2"))
+        XCTAssertFalse(Push.banner(kind: "group_chat", chat: "C1", openChat: "c1"), "inside that chat")
+        XCTAssertFalse(Push.banner(kind: "comment", chat: nil, openChat: nil), "the dots tell the rest")
+        XCTAssertFalse(Push.banner(kind: nil, chat: "c1", openChat: nil))
+    }
+
     func testTheBellOrTownWaitsForTheTabsOnce() {
         var code = WaitingCode()
         code.openPage(.bell)

@@ -7,8 +7,9 @@
 //  account. The server's `send-push` Edge Function sends. A tap on an alert opens the page its link names (an Event,
 //  a person, a Group), its chat, the bell for a comment, or Town for a post's review (ticket 03).
 //
-//  While the app is open an alert doesn't pop up: it goes to the iPhone's list and the dots read again (ticket 03's
-//  Q3, Jesse's yes: the message drop and the bubble come in 1.0.1). The app icon's number is the server's
+//  While the app is open, a new message drops Apple's banner, as Instagram's does (taste.md, Alerts), except inside
+//  that chat; anything else goes to the iPhone's list and the dots read again (ticket 03's Q3, Jesse's yes: the drop
+//  in the hello pill's shape and the bubble come in 1.0.1). The app icon's number is the server's
 //  (`my_badge`: unread chats and unseen friend requests), set again after each read that can change it.
 //
 
@@ -112,6 +113,15 @@ enum Push {
     /// An alert came while the app was open: the screens whose dots it may change read again (`AppSession`).
     static let arrived = Notification.Name("bp.push.arrived")
 
+    /// The chat on screen, if any (`ChatBook.open`).
+    static var openChatID: () -> String? = { nil }
+
+    /// While the app is open, only a message drops a banner, and not inside its own chat.
+    nonisolated static func banner(kind: String?, chat: String?, openChat: String?) -> Bool {
+        guard let kind = kind.flatMap(PushKind.init(rawValue:)), kind.isMessage else { return false }
+        return chat == nil || chat?.lowercased() != openChat?.lowercased()
+    }
+
     /// The app icon's number, the server's count. ponytail: read again after each read that can lower it and on each
     /// alert; a realtime count if a stale number ever shows.
     static func badge(supabase: Supabase? = nil) async {
@@ -153,12 +163,17 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
         Log.network("Push: Apple gave no token: \(error)")
     }
 
-    /// While the app is open nothing pops up (ticket 03, Q3): the alert goes to the iPhone's list, the number on the
-    /// icon takes the server's, and the dots read again.
+    /// While the app is open (ticket 03): a message's banner unless its chat is on screen; every alert goes to the
+    /// iPhone's list, the icon's number takes the server's, and the dots read again.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        await MainActor.run { NotificationCenter.default.post(name: Push.arrived, object: nil) }
-        return [.list, .badge]
+        let info = notification.request.content.userInfo
+        let kind = info["kind"] as? String, chat = info["chat"] as? String
+        let banner = await MainActor.run {
+            NotificationCenter.default.post(name: Push.arrived, object: nil)
+            return Push.banner(kind: kind, chat: chat, openChat: Push.openChatID())
+        }
+        return banner ? [.banner, .sound, .list, .badge] : [.list, .badge]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

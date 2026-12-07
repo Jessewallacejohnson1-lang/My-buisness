@@ -72,6 +72,8 @@ final class AppSession {
         self.liveGames = liveGames ?? LiveGames(listen: { _ in })
         let chats = chats ?? ChatBook(supabase: supabase)
         self.chats = chats
+        // An alert for the chat on screen drops no banner (notifications 03).
+        Push.openChatID = { [weak chats] in chats?.open?.chatID }
         actions.memberWritten = { member in
             Task { await chats.refresh() }
             // A private Group you left isn't yours to walk back into, and one still waiting goes (start-a-group 09).
