@@ -1550,7 +1550,8 @@ struct EventPage: View {
         guard item.endAt != nil else { return FactLines(first: day(when.start), second: Town.clock(when.start)) }
         let start = Town.gregorian.component(.hour, from: when.start) * 60 + Town.gregorian.component(.minute, from: when.start)
         let length = Int(when.end.timeIntervalSince(when.start) / 60)
-        guard length < PlaceHours.day else {
+        // A day or more that still ends on its first day (a midnight-to-midnight lock-in) reads as its hours.
+        guard length < PlaceHours.day || Town.days(from: when.start, to: when.lastDay) == 0 else {
             return FactLines(first: day(when.start), second: "\(Town.clock(when.start)) until \(day(when.lastDay))")
         }
         return FactLines(first: day(when.start),
