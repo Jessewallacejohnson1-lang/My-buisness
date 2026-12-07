@@ -329,6 +329,8 @@ final class OnboardingStoreTests: XCTestCase {
         let store = onBirthday()
         store.birthday = day("2013-10-25")
         store.next(now: day("2026-10-25"))
+        XCTAssertTrue(store.askingBusiness, "13 may run a page (Jesse, 2026-12-06)")
+        store.answerBusiness(false, now: day("2026-10-25"))
         XCTAssertEqual(store.step, .interests)
         XCTAssertFalse(store.tooYoung)
     }

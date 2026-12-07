@@ -389,7 +389,8 @@ final class OnboardingStore {
         // Everyone is asked once whether they run a business or an organization (Jesse, 2026-12-06: "on signup a pop
         // up question asks if you would like to setup a organizer or buisness account"; "propose the question to
         // anyone"). An Owner is 13 or older, the app's own floor ("any age above 13 can run a page").
-        if step == .birthday, !businessAnswered {
+        // Birthday's Next needs a birthday, so on screen everyone is asked.
+        if step == .birthday, !businessAnswered, birthday != nil {
             askingBusiness = true
             return
         }
