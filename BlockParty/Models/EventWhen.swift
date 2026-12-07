@@ -33,14 +33,19 @@ nonisolated struct EventWhen: Hashable {
     /// Began before today and isn't over: what the map says "Until" for (inside-cards 19).
     func stillOnFromBefore(_ now: Date) -> Bool { Town.days(from: now, to: start) < 0 && now < end }
 
-    /// Its last day as "Until" says it from `now`: the time when that's today ("9 PM"), the weekday within
-    /// the week ("Sat"), else the date ("Dec 14"). An end at midnight counts as the day before.
+    /// Its last day: an end before 6 AM counts as the night before (Jesse, 2026-12-05, BP app data-audit 08), never
+    /// before its first day. The Event calendar's Still on chip, the Event page and every "Until" read it (data-audit 09).
+    var lastDay: Date {
+        max(Town.gregorian.startOfDay(for: start), Town.gregorian.startOfDay(for: end.addingTimeInterval(-6 * 3600)))
+    }
+
+    /// Its last day as "Until" says it from `now`: the time when that's today, or tonight's small hours ("9 PM",
+    /// "1 AM"), the weekday within the week ("Sat"), else the date ("Dec 14").
     func until(_ now: Date) -> String {
-        let last = end.addingTimeInterval(-60)
-        return switch Town.days(from: now, to: last) {
-        case 0: Town.clock(end)
-        case 1..<7: Town.format(last, "EEE")
-        default: Town.format(last, "MMMd")
+        switch Town.days(from: now, to: lastDay) {
+        case ...0: Town.clock(end)
+        case 1..<7: Town.format(lastDay, "EEE")
+        default: Town.format(lastDay, "MMMd")
         }
     }
 

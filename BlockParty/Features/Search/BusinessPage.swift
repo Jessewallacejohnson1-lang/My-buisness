@@ -398,6 +398,16 @@ private struct BusinessPageContent: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.openURL) private var openURL
     @Environment(\.feedViews) private var taps
+    @Environment(OwnerModel.self) private var owner
+    /// Where this Place's Claim stands for you, and its own email domain (business-accounts 03); nil until read.
+    @State private var claim: (state: ClaimState, emailDomain: String?)?
+    @State private var cancelling = false
+
+    /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
+    private var state: ClaimState? {
+        if let mine = owner.mine, mine.kind == "place", mine.target == item.entryId { return mine.state }
+        return claim?.state
+    }
 
     /// What its Follow follows: the place itself.
     private var follow: FollowTarget? { item.placeID.map { FollowTarget(type: .place, id: $0) } }
@@ -541,6 +551,25 @@ private struct BusinessPageContent: View {
                     .padding(.top, SearchMetric.bizAboutTop - overhang)
             }
 
+            // One line under About while nobody runs the Place (07's screen 3, from Google Maps), About or not.
+            // Not for someone who already runs or waits on a Place: a second Claim would replace theirs.
+            if state == .open, owner.mine == nil, let entry = item.entryId {
+                Button {
+                    owner.setup = .place(PlaceMatch(entryId: entry, name: item.name, address: item.street,
+                                                    logoUrl: nil, emailDomain: claim?.emailDomain))
+                } label: {
+                    Text("Is this your business?")
+                        .font(.sansSemibold(15))
+                        .foregroundStyle(Hue.ink)
+                        .underline(color: Hue.hairline)
+                        .frame(minHeight: PageMetric.tapMin)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.dim))
+                .padding(.top, item.about == nil ? SearchMetric.bizAboutTop - overhang : 4)
+                .transition(.opacity)
+            }
+
             // Its Events, last on the page (profile-left 05): no section when nothing is coming up.
             if let entry = item.entryId {
                 PlaceEventsSection(entryId: entry)
@@ -557,6 +586,11 @@ private struct BusinessPageContent: View {
         .background(alignment: .top) { Hue.paper.padding(.bottom, -size.height) }
         // The follower count on the kind line and the friends under the buttons.
         .task(id: follow) { if let follow { await actions.refreshFollow(follow) } }
+        // Read again when your own Claim changes (the setup ends, Cancel request).
+        .task(id: [item.entryId, owner.mine?.target, owner.mine?.state.rawValue]) {
+            guard let entry = item.entryId, let read = try? await owner.api.state(entry) else { return }
+            withAnimation(Motion.smooth) { claim = read }
+        }
     }
 
     /// A person's head (`ProfilePage`, profile-left 03): the logo's lower half at the left (`FlyingLogo`
@@ -670,8 +704,31 @@ private struct BusinessPageContent: View {
     /// a commit.
     private var sideButtons: some View {
         HStack(spacing: ProfileMetric.sideGap) {
-            if let follow {
-                FollowButton(target: follow, name: item.name, size: .side)
+            // Your own Place: Post once linked, "Waiting for approval" while Jesse checks (03, mock A and B).
+            switch state {
+            case .linked?:
+                Button { owner.composing = true } label: {
+                    SideCapsule { Image(systemName: "plus"); Text("Post") }
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel("Post")
+            case .waiting?:
+                Button { cancelling = true } label: {
+                    SideCapsule(light: true) { Image(systemName: "clock"); Text("Waiting for approval") }
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel("Waiting for approval")
+                .accessibilityHint("Cancels your request")
+                .confirmationDialog("Cancel request?", isPresented: $cancelling, titleVisibility: .visible) {
+                    Button("Cancel request", role: .destructive) { Task { try? await owner.cancel() } }
+                    Button("Keep waiting", role: .cancel) {}
+                } message: {
+                    Text("You can ask again later.")
+                }
+            default:
+                if let follow {
+                    FollowButton(target: follow, name: item.name, size: .side)
+                }
             }
             if let map = Directions.url(forPlace: item.street ?? item.name) {
                 Button { openDirections(map) } label: {

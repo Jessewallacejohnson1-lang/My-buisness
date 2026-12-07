@@ -206,13 +206,6 @@ enum EventCalendar {
         return picked
     }
 
-    /// The last day an Event is on: the day its end falls on, an end before 6 AM counting as the night before, so a
-    /// show to midnight Dec 15 ends Dec 14 and a band until 1 AM stays one day (data-audit 08; the database's
-    /// `get_town_calendar` counts it the same way).
-    static func lastDay(of when: EventWhen) -> Date {
-        max(calendar.startOfDay(for: when.start), calendar.startOfDay(for: when.end.addingTimeInterval(-6 * 3600)))
-    }
-
     /// The Events still on each day after their first, from `first` up to `monthsShown` months on: the day card's
     /// "Still on" row (data-audit 08, APP-03; Jesse, 2026-12-05). Each day's own Events, its photo and count, stay
     /// its own.
@@ -221,7 +214,7 @@ enum EventCalendar {
         var days: [Date: [DailyEvent]] = [:]
         for event in events {
             guard let when = event.when else { continue }
-            let last = min(lastDay(of: when), end)
+            let last = min(when.lastDay, end)
             var day = max(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: when.start)) ?? last, first)
             while day <= last {
                 days[day, default: []].append(event)
@@ -643,10 +636,11 @@ struct StillOnRow: View {
         }
     }
 
-    /// "Until Dec 14": its last day (`EventCalendar.lastDay`), always as a date on a calendar's day.
+    /// "Until Dec 14": its last day (`EventWhen.lastDay`; the database's `get_town_calendar` counts it the same way),
+    /// always as a date on a calendar's day.
     static func until(_ event: DailyEvent) -> String {
         guard let when = event.when else { return "" }
-        return "Until " + Town.format(EventCalendar.lastDay(of: when), "MMMd")
+        return "Until " + Town.format(when.lastDay, "MMMd")
     }
 
     private func chip(_ event: DailyEvent) -> some View {

@@ -404,8 +404,9 @@ private struct AgendaCard: View {
         AgendaCards.when(event, now: now, withDay: withDay, pill: pill)
     }
 
-    /// "Until 9 PM", or "Until Sat" / "Until Dec 14" when it ends another day than it starts, as the map and Search
-    /// say it (Jesse, 2026-12-02, BP app backlog 20). A get-together's end isn't known: none.
+    /// "Until 9 PM" (or "Until 1 AM", tonight's small hours), or "Until Sat" / "Until Dec 14" when its last day is
+    /// another day than it starts (`EventWhen.lastDay`), as the map and Search say it (Jesse, 2026-12-02, BP app
+    /// backlog 20). A get-together's end isn't known: none.
     private var until: String? {
         guard event.timed, event.group == nil else { return nil }
         let when = EventWhen(start: event.starts, end: event.when?.end ?? event.ends, timed: true)

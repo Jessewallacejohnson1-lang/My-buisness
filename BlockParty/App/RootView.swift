@@ -385,6 +385,29 @@ struct MainTabsView: View {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
         }
+        // The business setup: from a business sign-up once the app is up, or a Place page's "Is this your business?"
+        // (business-accounts 03). Closing it reads your Place again; See your page opens it.
+        .fullScreenCover(item: Bindable(session.owner).setup) { start in
+            BusinessSetup(api: session.owner.api, start: start) { page in
+                session.owner.setup = nil
+                Task {
+                    await session.owner.refresh()
+                    if let page, page.isPage {
+                        opener.open(.townPage(.page(id: page.entryId, name: page.name)))
+                    } else if let page {
+                        opener.openPlace(entry: page.entryId, from: Self.seePageBox)
+                    }
+                }
+            }
+            .environment(searchModel)
+        }
+        .onChange(of: codeReady, initial: true) { if codeReady { session.owner.openSetupIfAsked() } }
+        // Post on your Place's page.
+        .onChange(of: session.owner.composing) { _, asked in
+            guard asked else { return }
+            session.owner.composing = false
+            creating = true
+        }
         // Edit on your own post's ••• (town-feed 44), from Town, Following or the bell's post page: New post on it.
         .sheet(item: Bindable(townFeed.hides).editing) { post in
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, editing: post,
@@ -439,6 +462,8 @@ struct MainTabsView: View {
         .environment(notices)
         .environment(friendsBook)
         .environment(chats)
+        // Your Place, for its page, You and the tab bar (business-accounts 03).
+        .environment(session.owner)
         .onAppear {
             // Who the share sheet's people row lists and sends through (BP app share-sheet 01).
             ShareCenter.shared.chats = chats
@@ -565,6 +590,8 @@ struct MainTabsView: View {
     }
 
     private var codeReady: Bool { launch.finished && !welcoming }
+    /// Where See your page's Place flies from: the middle of the screen, where the setup's logo sat.
+    static let seePageBox = CGRect(x: 149, y: 300, width: 104, height: 104)
 
     private func openWaitingCode() {
         opener.openWaiting(&code, ready: codeReady)
@@ -621,7 +648,8 @@ struct MainTabsView: View {
                                  avatarURL: profile.avatarUrl, compact: tabBarCompact,
                                  friendsDot: friendsBook.dot || chats.unread,
                                  friendsLabel: friendsBook.dot ? "Friends, new friend request"
-                                     : chats.unread ? "Friends, unread message" : nil)
+                                     : chats.unread ? "Friends, unread message" : nil,
+                                 create: session.owner.business)
             }
                 // Apple's measured spot: 21pt above the PHYSICAL bottom edge, not
                 // above the home-indicator safe area. The full-height frame is what
@@ -824,6 +852,12 @@ struct MainTabsView: View {
     /// real change. Town tapped again goes to its top, then reads again, as Instagram's
     /// Home does (BP app town-feed 61); the other tabs' second tap is a no-op.
     private func select(_ newTab: Tab) {
+        // A business account's Create, in Friends' slot: New post, and the tab stays (business-accounts 03).
+        if newTab == .friends, session.owner.business {
+            Haptics.selection()
+            creating = true
+            return
+        }
         guard newTab != tabs.going else {
             if newTab == .town {
                 Haptics.selection()
