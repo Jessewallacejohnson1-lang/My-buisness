@@ -499,6 +499,13 @@ final class SearchModel {
         }
     }
 
+    /// The Places read again: a page an owner just added (business-accounts 05) opens from See your page.
+    func reloadPlaces() async {
+        guard let newPlaces = try? await api.getPlaces() else { return }
+        pois = newPlaces
+        show(pois, photos: savedPhotos)
+    }
+
     /// `photos` by registry entry; nil when they couldn't be read.
     func show(_ pois: [POI], photos: [String: [PlacePicture]]? = [:]) {
         places = Self.places(from: pois, photos: photos ?? [:], names: names)

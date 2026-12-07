@@ -395,6 +395,8 @@ struct MainTabsView: View {
                     if let page, page.isPage {
                         opener.open(.townPage(.page(id: page.entryId, name: page.name)))
                     } else if let page {
+                        // A Place the owner just added isn't in Search yet.
+                        if !searchModel.items.contains(where: { $0.entryId == page.entryId }) { await searchModel.reloadPlaces() }
                         opener.openPlace(entry: page.entryId, from: Self.seePageBox)
                     }
                 }

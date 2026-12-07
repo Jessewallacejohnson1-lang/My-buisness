@@ -26,11 +26,13 @@ final class ClaimFlow {
     var local = ""
     var code = ""
     private(set) var sentTo: String?
-    /// "Add your business" (business-accounts 05): an Organizer's page, not a Place; its name, street and website.
+    /// "Add your business" (business-accounts 05): an Organizer's page, not a Place; its name, street and links.
     var addPage = false
     var addName = ""
     var addStreet = ""
     var addWebsite = ""
+    var addInstagram = ""
+    var addFacebook = ""
     /// The search the name came from: a new search fills it again.
     private var addFrom: String?
     private(set) var busy = false
@@ -100,17 +102,36 @@ final class ClaimFlow {
             && (addPage || !addStreet.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
-    /// Asks for it to be added: it waits for the checks and Jesse's yes, then the Claim is made by itself.
+    /// Send on Add: the AI check reads it like a post (Jesse, 2026-12-07). Two yeses: its page is live and you run
+    /// it, "You're all set". Two noes: why, here, to fix and send again. Else an agent looks: "We'll check it". A name
+    /// BlockParty already has: that page's own "Is this your business?".
     func propose() async {
         guard addAllowed, !busy else { return }
         busy = true
         defer { busy = false }
+        let name = addName.trimmingCharacters(in: .whitespaces)
         do {
-            try await api.propose(page: addPage, name: addName, address: addStreet, website: addWebsite)
-            line = nil
-            step = .asked
+            let id = try await api.propose(page: addPage, name: name, address: addStreet, website: addWebsite,
+                                           instagram: addInstagram, facebook: addFacebook)
+            switch await api.checkAsk(id) {
+            case .live(let target):
+                picked = PlaceMatch(entryId: target, name: name, address: addPage ? nil : addStreet, logoUrl: nil,
+                                    emailDomain: nil, page: addPage ? true : nil)
+                line = nil
+                step = .linked
+            case .declined(let why):
+                line = why
+            case .waiting:
+                line = nil
+                step = .asked
+            }
         } catch {
-            line = ClaimAPI.words(error)
+            if (error as? SupabaseError)?.message.contains("proposal_exists") == true,
+               let found = try? await api.match(name).first {
+                pick(found)
+            } else {
+                line = ClaimAPI.words(error)
+            }
         }
     }
 
@@ -233,14 +254,25 @@ struct BusinessSetup: View {
                         Button { Haptics.selection(); flow.pick(place) } label: { MatchRow(place: place, item: item(place)) }
                             .buttonStyle(.press(.row))
                     }
+                    // Nothing found: "Not here?" and the big button, in place of "No matches" (business-accounts 05,
+                    // Jesse's pick 2A). With matches, one line after them: the owner looks at the matches first.
                     if flow.matches?.isEmpty == true {
-                        Text("No matches")
-                            .font(.sans(16))
-                            .foregroundStyle(Hue.inkSecondary)
-                            .padding(.top, 20)
-                    }
-                    // Once a search answered: the owner looks at the matches first (business-accounts 05, the 07 mock's words).
-                    if flow.matches != nil {
+                        VStack(spacing: 0) {
+                            Text("Not here?")
+                                .font(.display(28))
+                                .foregroundStyle(Hue.ink)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Add it, and we'll make its page.")
+                                .font(.sans(16))
+                                .foregroundStyle(Hue.ink)
+                                .padding(.top, 8)
+                            pill("Add your business", allowed: true) { flow.add() }
+                                .padding(.top, 16)
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 28)
+                    } else if flow.matches != nil {
                         Button { Haptics.selection(); flow.add() } label: {
                             Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
                                 .font(.sans(16))
@@ -374,7 +406,8 @@ struct BusinessSetup: View {
     // MARK: - Add your business (business-accounts 05; Reference: Yelp's Add Business, references/business-not-listed)
 
     private var addStep: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // Five fields: it scrolls above the keyboard.
+        ScrollView { VStack(alignment: .leading, spacing: 0) {
             topButton("chevron.left", label: "Back") { flow.back() }
             title("Add your business")
             sub("We'll check it, then add its page.")
@@ -388,12 +421,14 @@ struct BusinessSetup: View {
             addField(flow.addPage ? "Street address (optional)" : "Street address", text: $flow.addStreet,
                      content: .fullStreetAddress)
             addField("Website (optional)", text: $flow.addWebsite, content: .URL, keyboard: .URL)
+            addField("Instagram (optional)", text: $flow.addInstagram, content: .URL, keyboard: .URL)
+            addField("Facebook (optional)", text: $flow.addFacebook, content: .URL, keyboard: .URL)
             problem
             pill("Send", allowed: flow.addAllowed) { await flow.propose() }
                 .padding(.top, 16)
-            Spacer()
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 20) }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func addField(_ prompt: String, text: Binding<String>, content: UITextContentType,

@@ -175,6 +175,7 @@ final class BusinessClaimTests: XCTestCase {
     func testNotHereAddsWithFindsWordsAndWaits() async {
         let server = FakeServer()
         server.answers["rpc/propose_place"] = .init(body: #""5e0c""#)
+        server.answers["moderate-post"] = .init(status: 202, body: #"{"ok":false,"reason":"Waiting."}"#)
         let flow = flow(server, start: .find)
         flow.query = "Joetown Winter Rock "
         await flow.search()
@@ -185,12 +186,16 @@ final class BusinessClaimTests: XCTestCase {
         flow.addPage = true
         XCTAssertTrue(flow.addAllowed, "an Organizer's page has no street")
         flow.addWebsite = "joetownrocks.com"
+        flow.addInstagram = "joetownrocks"
         await flow.propose()
-        XCTAssertEqual(flow.step, .asked)
-        let body = server.lastBody as? [String: String]
+        XCTAssertEqual(flow.step, .asked, "a split or no answer: an agent looks")
+        let body = server.requests.first { $0.url?.lastPathComponent == "propose_place" }?.httpBody
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
         XCTAssertEqual(body?["p_kind"], "page")
         XCTAssertEqual(body?["p_website"], "joetownrocks.com")
-        XCTAssertEqual(called(server).last, "propose_place")
+        XCTAssertEqual(body?["p_instagram"], "joetownrocks")
+        XCTAssertEqual(called(server).suffix(2), ["propose_place", "moderate-post"])
+        XCTAssertEqual(server.lastBody as? [String: String], ["ask": "5e0c"], "the check reads that ask")
         flow.back()
         flow.addName = "Joetown Winter Rock Festival"
         flow.add()
@@ -199,6 +204,47 @@ final class BusinessClaimTests: XCTestCase {
         flow.query = "Cold Spring Bakery"
         flow.add()
         XCTAssertEqual(flow.addName, "Cold Spring Bakery", "a new search fills the name again")
+    }
+
+    func testTwoYesesMakeThePageAndYouRunIt() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(body: #""5e0c""#)
+        server.answers["moderate-post"] = .init(body: #"{"ok":true,"reason":"","target":"brand-new-bakery-5e0c"}"#)
+        let flow = flow(server, start: .find)
+        flow.add()
+        flow.addName = " Brand New Bakery"
+        flow.addStreet = "1 Main St"
+        await flow.propose()
+        XCTAssertEqual(flow.step, .linked)
+        XCTAssertEqual(flow.picked?.entryId, "brand-new-bakery-5e0c", "See your page opens the new Place")
+        XCTAssertEqual(flow.picked?.name, "Brand New Bakery")
+        XCTAssertFalse(flow.picked?.isPage ?? true)
+    }
+
+    func testTwoNoesSayWhyOnAdd() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(body: #""5e0c""#)
+        server.answers["moderate-post"] = .init(body: #"{"ok":false,"reason":"Use the business's own name."}"#)
+        let flow = flow(server, start: .find)
+        flow.add()
+        flow.addName = "lol test"
+        flow.addStreet = "1 Main St"
+        await flow.propose()
+        XCTAssertEqual(flow.step, .add, "fix it and send again")
+        XCTAssertEqual(flow.line, "Use the business's own name.")
+    }
+
+    func testANameWeHaveOpensItsClaim() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(status: 400, body: #"{"message":"proposal_exists"}"#)
+        server.answers["rpc/match_places"] = .init(body: #"[{"entry_id":"bad-habit-brewing","name":"Bad Habit Brewing Company","address":"25 College Ave N"}]"#)
+        let flow = flow(server, start: .find)
+        flow.add()
+        flow.addName = "Bad Habit Brewing Company"
+        flow.addStreet = "25 College Ave N"
+        await flow.propose()
+        XCTAssertEqual(flow.step, .match, "Is this your business?")
+        XCTAssertEqual(flow.picked?.entryId, "bad-habit-brewing")
     }
 
     func testASecondAskIsRefusedInPlainWords() async {

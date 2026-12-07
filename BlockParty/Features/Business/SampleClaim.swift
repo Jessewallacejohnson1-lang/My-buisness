@@ -17,6 +17,8 @@ enum SampleClaim {
     /// The one sample Organizer page (business-accounts 08), with its live photo for its picture.
     static let festival = "00000000-0000-0000-0000-00000000f357"
     static let code = "123456"
+    /// The last "Add your business" Send's arguments.
+    private static var asked: [String: Any] = [:]
 
     /// The answer for a Claim call, or nil for any other request.
     static func answer(_ path: String, _ args: [String: Any]) -> Data? {
@@ -33,7 +35,14 @@ enum SampleClaim {
             guard args["p_code"] as? String == code, let target = mine?.target else { value = "wrong"; break }
             mine = (target, "linked", mine?.kind ?? "place"); value = "linked"
         case "rpc/unlink_place": mine = nil; value = NSNull()
-        case "rpc/propose_place": value = "00000000-0000-0000-0000-000000000005"
+        case "rpc/propose_place": asked = args; value = "00000000-0000-0000-0000-000000000005"
+        // The AI check's two yeses on the ask (business-accounts 05): its page is live and the owner runs it. The
+        // samples have no new page, so it is Bad Habit Brewing's or the festival's.
+        case "/functions/v1/moderate-post" where args["ask"] != nil:
+            let kind = asked["p_kind"] as? String == "page" ? "page" : "place"
+            let target = kind == "page" ? festival : "bad-habit-brewing"
+            mine = (target, "linked", kind)
+            value = ["ok": true, "reason": "", "target": target]
         case "rpc/place_claim_state": value = [["state": state(entry), "email_domain": null(domains[entry])]]
         case "place_claims": value = mine.map { [["target": $0.target, "state": $0.state, "kind": $0.kind]] } ?? []
         default: return nil

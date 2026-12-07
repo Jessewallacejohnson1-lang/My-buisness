@@ -296,8 +296,8 @@ def open_places(entries, town_id):
 
 
 def waits(entry):
-    """A new Place an owner asked for (`proposal:`, BP app business-accounts 05) gets no row until Jesse's yes,
-    `status: active`. A Place that already has a row and gains an owner's ask keeps it."""
+    """A new Place an owner asked for (`proposal:`, BP app business-accounts 05) the AI check left open gets no row until an
+    agent's checks set `status: active`. A Place that already has a row and gains an owner's ask keeps it."""
     return bool(entry.get("proposal")) and entry.get("status", "proposed") != "active"
 
 
