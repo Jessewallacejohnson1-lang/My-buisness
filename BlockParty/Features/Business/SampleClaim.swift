@@ -33,6 +33,7 @@ enum SampleClaim {
             guard args["p_code"] as? String == code, let target = mine?.target else { value = "wrong"; break }
             mine = (target, "linked", mine?.kind ?? "place"); value = "linked"
         case "rpc/unlink_place": mine = nil; value = NSNull()
+        case "rpc/propose_place": value = "00000000-0000-0000-0000-000000000005"
         case "rpc/place_claim_state": value = [["state": state(entry), "email_domain": null(domains[entry])]]
         case "place_claims": value = mine.map { [["target": $0.target, "state": $0.state, "kind": $0.kind]] } ?? []
         default: return nil

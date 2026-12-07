@@ -299,3 +299,76 @@ test('the name check: the right Place is in the five for at least 19 of 20', asy
   console.log(`name check: ${found} of ${TYPED.length}`);
   assert.ok(found >= 19, `${found} of 20`);
 });
+
+// Ticket 05: the business isn't in Block Party yet (migration *_place_proposals.sql).
+const propose = async (who, name, address = '1 Main St', kind = 'place', website = null) =>
+  (await as(who, 'select public.propose_place($1, $2, $3, $4, $5) as id', [TOWN, kind, name, address, website]))[0].id;
+const decide = async (id, state, kind = null, target = null, note = null) =>
+  (await as('service', 'select public.decide_proposal($1, $2, $3, $4, $5) as s', [id, state, kind, target, note]))[0].s;
+const proposalOf = async (id) => (await db.query('select * from public.place_proposals where id = $1', [id])).rows[0];
+
+test('an owner asks for their Place, and a second ask while one is open is refused', async () => {
+  await reset();
+  const id = await propose(OWNER, '  Joetown Winter Rock Festival ', null, 'page', 'joetownrocks.com');
+  const p = await proposalOf(id);
+  assert.deepEqual([p.name, p.kind, p.town, p.state, p.website], ['Joetown Winter Rock Festival', 'page', TOWN, 'open', 'joetownrocks.com']);
+  await assert.rejects(propose(OWNER, 'Another Cafe'), /proposal_open/);
+  await assert.rejects(propose(RIVAL, 'No Street Cafe', ' '), /proposal_needs_address/, 'a business gives its street');
+  await assert.rejects(propose(RIVAL, 'x'), /proposal_bad_name/);
+  await assert.rejects(propose(KID, 'Kid Cafe'), /claim_owner_age/);
+  await assert.rejects(propose(null, 'Anon Cafe'), /permission denied/);
+  await assert.rejects(as(OWNER, `insert into public.place_proposals (user_id, town, kind, name) values ('${OWNER}', '${TOWN}', 'place', 'x')`),
+                       /permission denied/);
+  await assert.rejects(as(OWNER, 'select public.decide_proposal($1, $2, $3, $4)', [id, 'linked', 'place', 'own-cafe']),
+                       /permission denied/, 'only the agent decides');
+  assert.deepEqual((await as(RIVAL, 'select id from public.place_proposals')), [], 'nobody reads another\'s ask');
+  assert.equal((await asAdmin('select count(*)::int as n from public.place_proposals'))[0].n, 1, 'Jesse reads every ask');
+});
+
+test('once its page is live the owner\'s Claim waits by itself; deciding twice does nothing more', async () => {
+  await reset();
+  const id = await propose(OWNER, 'Own Café');
+  assert.equal(await decide(id, 'linked', 'place', 'own-cafe'), 'linked');
+  assert.deepEqual(await as(OWNER, 'select kind, target, state, typed from public.place_claims'),
+                   [{ kind: 'place', target: 'own-cafe', state: 'waiting', typed: 'Own Café' }]);
+  assert.equal(await decide(id, 'linked', 'place', 'own-cafe'), 'linked');
+  assert.equal((await db.query('select count(*)::int as n from public.place_claims')).rows[0].n, 1);
+  assert.equal(await propose(OWNER, 'Second Ask') != null, true, 'a decided ask frees the account to ask again');
+});
+
+test('an ask for a Place we already have under another name joins it: no second place row', async () => {
+  await reset();
+  const before = (await db.query('select count(*)::int as n from public.places')).rows[0].n;
+  const id = await propose(OWNER, 'Owns Coffee House');   // the agent finds it is Own Cafe
+  assert.equal(await decide(id, 'linked', 'place', 'own-cafe'), 'linked');
+  assert.equal((await db.query('select count(*)::int as n from public.places')).rows[0].n, before);
+  assert.equal((await claimOf(OWNER)).target, 'own-cafe');
+});
+
+test('an ask never takes a run Place, a turned-down one, or another waiting Claim; Jesse\'s no closes it', async () => {
+  await reset();
+  await claim(RIVAL, 'own-cafe');
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(RIVAL)).id, 'linked']);
+  const taken = await propose(OWNER, 'Own Cafe');
+  assert.equal(await decide(taken, 'linked', 'place', 'own-cafe'), 'declined');
+  assert.equal((await proposalOf(taken)).note, 'someone runs it');
+  const busy = await propose(OWNER, 'Chain Store');
+  await claim(OWNER, 'chain-north');
+  assert.equal(await decide(busy, 'linked', 'place', 'chain-south'), 'declined');
+  assert.equal((await claimOf(OWNER)).target, 'chain-north', 'the waiting Claim stays');
+  const no = await propose(OWNER, 'Not Real Cafe');
+  assert.equal(await decide(no, 'declined', null, null, 'no such business'), 'declined');
+  assert.deepEqual([(await proposalOf(no)).state, (await proposalOf(no)).note], ['declined', 'no such business']);
+  assert.equal(await decide(no, 'linked', 'place', 'gone-diner'), 'declined', 'a closed ask stays closed');
+  await assert.rejects(decide(await propose(OWNER, 'Odd Ask'), 'maybe'), /proposal_bad_decision/);
+});
+
+test('an Organizer\'s ask links to its page once the page is made', async () => {
+  await reset();
+  const id = await propose(OWNER, 'Joetown Winter Rock Festival', null, 'page');
+  const page = (await db.query(`insert into public.town_pages (town, slug, name, kind, source_name, organizer)
+                                values ($1, 'joetown-winter-rock', 'Joetown Winter Rock Festival', 'Music festival', 'x', true)
+                                returning id::text`, [TOWN])).rows[0].id;
+  assert.equal(await decide(id, 'linked', 'page', page), 'linked');
+  assert.deepEqual([(await claimOf(OWNER)).kind, (await claimOf(OWNER)).state], ['page', 'waiting']);
+});

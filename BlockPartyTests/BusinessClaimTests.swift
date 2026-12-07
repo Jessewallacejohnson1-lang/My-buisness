@@ -169,4 +169,42 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertFalse(store.askingBusiness)
         XCTAssertTrue(store.tooYoung)
     }
+
+    // MARK: - Not here? Add your business (business-accounts 05)
+
+    func testNotHereAddsWithFindsWordsAndWaits() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(body: #""5e0c""#)
+        let flow = flow(server, start: .find)
+        flow.query = "Joetown Winter Rock "
+        await flow.search()
+        flow.add()
+        XCTAssertEqual(flow.step, .add)
+        XCTAssertEqual(flow.addName, "Joetown Winter Rock", "Find's words become its name")
+        XCTAssertFalse(flow.addAllowed, "a business gives its street")
+        flow.addPage = true
+        XCTAssertTrue(flow.addAllowed, "an Organizer's page has no street")
+        flow.addWebsite = "joetownrocks.com"
+        await flow.propose()
+        XCTAssertEqual(flow.step, .asked)
+        let body = server.lastBody as? [String: String]
+        XCTAssertEqual(body?["p_kind"], "page")
+        XCTAssertEqual(body?["p_website"], "joetownrocks.com")
+        XCTAssertEqual(called(server).last, "propose_place")
+        flow.back()
+        flow.add()
+        XCTAssertEqual(flow.addName, "Joetown Winter Rock", "back and again keeps what was typed")
+    }
+
+    func testASecondAskIsRefusedInPlainWords() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(status: 400, body: #"{"message":"proposal_open"}"#)
+        let flow = flow(server, start: .find)
+        flow.add()
+        flow.addName = "Own Cafe"
+        flow.addStreet = "1 Main St"
+        await flow.propose()
+        XCTAssertEqual(flow.step, .add)
+        XCTAssertEqual(flow.line, "You already asked us to add one.")
+    }
 }

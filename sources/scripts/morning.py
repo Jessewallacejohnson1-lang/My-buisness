@@ -507,6 +507,17 @@ def place_lines(db):
             f"{sum(1 for r in rows if r.get('entry_id') in photos)} with a photo"]
 
 
+def ask_lines(db):
+    """Owners' asks for a page BlockParty doesn't have yet (BP app business-accounts 05), so none waits unseen: the
+    source-registry skill's "An owner asked for a page" carries each into the registry. A read that fails is one line."""
+    try:
+        rows = db.rest("GET", "place_proposals?select=name,created_at&state=eq.open&order=created_at") or []
+    except Exception as e:
+        return [f"- Owners asking for a page: not read ({' '.join(str(e).split())[:200]})"]
+    return [f"- Owners asking for a page: {len(rows)}, since {str(rows[0]['created_at'])[:10]}: "
+            + ", ".join(r["name"] for r in rows[:10]) + (", and more" if len(rows) > 10 else "")] if rows else []
+
+
 BUSY_DAYS = 60
 BUSY_NAMED = 10
 
@@ -1511,6 +1522,7 @@ def finish(run, dry_run):
                        ("feed judge", lambda: feed_judge.report_lines(db, today)),
                        ("map spots", lambda: map_spots(run, dry_run)),
                        ("places", lambda: place_lines(db)),
+                       ("owners' asks", lambda: ask_lines(db)),
                        ("busy places", lambda: busy_lines(db, load(find_root(SCRIPTS))[0], today)),
                        ("Apple Maps", lambda: apple_lines(run, dry_run)),
                        ("Sunday steps", lambda: sunday_lines(run, dry_run))):
@@ -1926,6 +1938,11 @@ def selftest():
     checks.append((waiting_lines(waiting([{"team_ids": ["a", "pierz"]}, {"team_ids": ["pierz", "b"]}]))
                    == ["- Waiting on a logo: 2 games, teams Pierz 2"] and waiting_lines(waiting([])) == [],
                    "the morning report names the games waiting on a logo, and says nothing with none"))
+    asks = lambda rows: type("Db", (), {"rest": staticmethod(lambda m, p: rows)})
+    checks.append((ask_lines(asks([{"name": "Joetown Winter Rock Festival", "created_at": "2026-12-07T18:00:00Z"}]))
+                   == ["- Owners asking for a page: 1, since 2026-12-07: Joetown Winter Rock Festival"]
+                   and ask_lines(asks([])) == [] and ask_lines(type("Db", (), {"rest": staticmethod(lambda m, p: 1 / 0)}))[0].startswith("- Owners asking for a page: not read"),
+                   "the morning report names owners' asks for a page, and says nothing with none"))
     # Away finals (sourcing-costs 05): the home team's score first; a row the portal listed first found by its mention;
     # a game without the college's team and a feed that fails are left alone.
     feed = lambda uid, start, score: (f"BEGIN:VEVENT\nUID:{uid}\nDTSTART:{start}\nSUMMARY:x\n"

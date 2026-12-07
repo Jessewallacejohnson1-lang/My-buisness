@@ -13,7 +13,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class ClaimFlow {
-    enum Step: Equatable { case find, match, confirm, code, linked, waiting }
+    enum Step: Equatable { case find, match, confirm, code, linked, waiting, add, asked }
 
     private(set) var step: Step
     /// It started at Find, so Confirm's back goes there.
@@ -26,6 +26,11 @@ final class ClaimFlow {
     var local = ""
     var code = ""
     private(set) var sentTo: String?
+    /// "Add your business" (business-accounts 05): an Organizer's page, not a Place; its name, street and website.
+    var addPage = false
+    var addName = ""
+    var addStreet = ""
+    var addWebsite = ""
     private(set) var busy = false
     /// The server's no, in plain words, on the screen it happened on.
     private(set) var line: String?
@@ -76,6 +81,33 @@ final class ClaimFlow {
     func back() {
         line = nil
         step = .find
+    }
+
+    /// "Not here? Add your business": Add, with Find's words as its name.
+    func add() {
+        if addName.isEmpty { addName = query.trimmingCharacters(in: .whitespaces) }
+        line = nil
+        step = .add
+    }
+
+    /// Send on Add: a name, and a street for a Place (an Organizer's page has none).
+    var addAllowed: Bool {
+        addName.trimmingCharacters(in: .whitespaces).count >= 2
+            && (addPage || !addStreet.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    /// Asks for it to be added: it waits for the checks and Jesse's yes, then the Claim is made by itself.
+    func propose() async {
+        guard addAllowed, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await api.propose(page: addPage, name: addName, address: addStreet, website: addWebsite)
+            line = nil
+            step = .asked
+        } catch {
+            line = ClaimAPI.words(error)
+        }
     }
 
     /// Send code: the Claim, then its code to the Place's own email. A Place whose code can't go waits for Jesse.
@@ -171,6 +203,8 @@ struct BusinessSetup: View {
                 case .code: codeStep
                 case .linked: ending(linked: true)
                 case .waiting: ending(linked: false)
+                case .add: addStep
+                case .asked: asked
                 }
             }
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
@@ -200,6 +234,18 @@ struct BusinessSetup: View {
                             .font(.sans(16))
                             .foregroundStyle(Hue.inkSecondary)
                             .padding(.top, 20)
+                    }
+                    // Once a search answered: the owner looks at the matches first (business-accounts 05, the 07 mock's words).
+                    if flow.matches != nil {
+                        Button { Haptics.selection(); flow.add() } label: {
+                            Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
+                                .font(.sans(16))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.press(.row))
+                        .padding(.top, 8)
+                        .accessibilityLabel("Add your business")
                     }
                 }
                 .padding(.top, 12)
@@ -321,6 +367,74 @@ struct BusinessSetup: View {
         .padding(.horizontal, 20)
     }
 
+    // MARK: - Add your business (business-accounts 05; Reference: Yelp's Add Business, references/business-not-listed)
+
+    private var addStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topButton("chevron.left", label: "Back") { flow.back() }
+            title("Add your business")
+            sub("We'll check it, then add its page.")
+            Picker("Kind", selection: $flow.addPage) {
+                Text("Business").tag(false)
+                Text("Organizer").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.top, 20)
+            addField("Name", text: $flow.addName, content: .organizationName)
+            addField(flow.addPage ? "Street address (optional)" : "Street address", text: $flow.addStreet,
+                     content: .fullStreetAddress)
+            addField("Website (optional)", text: $flow.addWebsite, content: .URL, keyboard: .URL)
+            problem
+            pill("Send", allowed: flow.addAllowed) { await flow.propose() }
+                .padding(.top, 16)
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func addField(_ prompt: String, text: Binding<String>, content: UITextContentType,
+                          keyboard: UIKeyboardType = .default) -> some View {
+        TextField("", text: text, prompt: Text(prompt).foregroundStyle(Hue.inkSecondary))
+            .textContentType(content)
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(keyboard == .URL ? .never : .words)
+            .autocorrectionDisabled(keyboard == .URL)
+            .font(.apple(16))
+            .onboardingField()
+            .accessibilityLabel(prompt)
+            .padding(.top, 12)
+    }
+
+    /// Sent: today's "We'll check it", a storefront in place of the logo it doesn't have yet.
+    private var asked: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            ZStack(alignment: .bottomTrailing) {
+                Image(systemName: "storefront")
+                    .font(.glyph(40, weight: .regular))
+                    .foregroundStyle(Hue.ink)
+                    .frame(width: 104, height: 104)
+                    .background(Hue.onboardingField, in: Circle())
+                badge(linked: false)
+            }
+            .accessibilityHidden(true)
+            Text("We'll check it")
+                .font(.display(28))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 26)
+                .accessibilityAddTraits(.isHeader)
+            Text("We'll add its page, then link it to you.")
+                .font(.sans(16))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+            Spacer()
+            pill("Done", allowed: true) { done(nil) }
+                .padding(.bottom, 24)
+        }
+        .padding(.horizontal, 24)
+    }
+
     // MARK: - The endings (screen 5)
 
     private func ending(linked: Bool) -> some View {
@@ -328,14 +442,7 @@ struct BusinessSetup: View {
             Spacer()
             ZStack(alignment: .bottomTrailing) {
                 logo(side: 104)
-                Image(systemName: linked ? "checkmark" : "clock")
-                    .font(.glyph(15, weight: .bold))
-                    .foregroundStyle(linked ? Hue.surface : Hue.ink)
-                    .frame(width: 32, height: 32)
-                    .background(linked ? Hue.open : Hue.onboardingField, in: Circle())
-                    .overlay { Circle().strokeBorder(Hue.paper, lineWidth: 3) }
-                    .offset(x: 2, y: -2)
-                    .accessibilityHidden(true)
+                badge(linked: linked)
             }
             Text(linked ? "You're all set" : "We'll check it")
                 .font(.display(28))
@@ -353,6 +460,18 @@ struct BusinessSetup: View {
         }
         .padding(.horizontal, 24)
         .sensoryFeedback(.success, trigger: flow.step == .linked)
+    }
+
+    /// The tick or the clock on an ending's picture.
+    private func badge(linked: Bool) -> some View {
+        Image(systemName: linked ? "checkmark" : "clock")
+            .font(.glyph(15, weight: .bold))
+            .foregroundStyle(linked ? Hue.surface : Hue.ink)
+            .frame(width: 32, height: 32)
+            .background(linked ? Hue.open : Hue.onboardingField, in: Circle())
+            .overlay { Circle().strokeBorder(Hue.paper, lineWidth: 3) }
+            .offset(x: 2, y: -2)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private func logo(side: CGFloat) -> some View {

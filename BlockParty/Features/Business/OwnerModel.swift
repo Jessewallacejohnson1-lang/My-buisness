@@ -68,6 +68,13 @@ struct ClaimAPI {
         try Supabase.decode(await db.rpc("check_claim_code", ["p_code": code]), as: String.self) == "linked"
     }
 
+    /// Asks for a Place or an Organizer's page that isn't in BlockParty yet (business-accounts 05): it waits for the
+    /// agent's checks and Jesse's yes, and the owner's Claim is made once its page is live.
+    func propose(page: Bool, name: String, address: String, website: String) async throws {
+        try await db.rpc("propose_place", ["p_town": Town.slug, "p_kind": page ? "page" : "place", "p_name": name,
+                                            "p_address": address, "p_website": website])
+    }
+
     /// Drops your waiting Claim, or lets go of your Place.
     func cancel() async throws { try await db.rpc("unlink_place") }
 
@@ -112,6 +119,9 @@ struct ClaimAPI {
         case text.contains("claim_bad_email"): return "Check the email and try again."
         case text.contains("claim_code_expired"), text.contains("claim_no_code"): return "That code ran out. Send a new one."
         case text.contains("claim_code_limit"): return "Too many codes. We'll check it instead."
+        case text.contains("proposal_open"): return "You already asked us to add one."
+        case text.contains("proposal_needs_address"): return "Add its street address."
+        case text.contains("proposal_bad_name"): return "Check the name and try again."
         default: return "No connection. Try again."
         }
     }
