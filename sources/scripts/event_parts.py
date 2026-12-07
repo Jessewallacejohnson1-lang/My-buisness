@@ -30,6 +30,9 @@ which cost nothing more, and one small paid read (`bp-times-<kind>`) of the host
 - Sunday sweep: every Event in the next SWEEP_DAYS against its host's newest posts; a missing show becomes a part.
 - Follow-up (Sunday): last week's "Time fixed" and "Times disagree" lines, read back from the morning reports
   (morning_reports), go to the helpers first; a fix that came undone is made again, one that held is closed.
+- Day of a show (noon, `prepare --shows`, its own routine: sources/models/shows.md): each show (SHOW) starting today or
+  tomorrow, against its host's newest posts read fresh for pay (fresh: a post since last night's read is the one
+  that matters), so a show is read the day before and on its day. `keep --noon` adds its lines to today's report.
 Besides parts, each helper gives the Event's own day and start when the host's newest words differ from the card
 (`when`). Both alike: the card moves there ("Time fixed"), not as a move when its old start is still one of its shows.
 One alone, or two that differ: a "Times disagree" line, and the card stays. A show's performances are each a part, its
@@ -37,6 +40,8 @@ listed start too. The post a kept part or fix quotes is kept as the host's words
 
   python3 sources/scripts/event_parts.py prepare
   python3 sources/scripts/event_parts.py prepare --sunday     (the Sunday sweep, any day: a dry run's measure)
+  python3 sources/scripts/event_parts.py prepare --shows      (the noon check of today's and tomorrow's shows)
+  python3 sources/scripts/event_parts.py keep --noon          (its keep, its lines added to today's morning report)
   python3 sources/scripts/event_parts.py keep --dry-run
   python3 sources/scripts/event_parts.py --selftest
 """
@@ -170,6 +175,8 @@ POSTS_CAP = 0.50            # USD a paid run of each kind, the least Apify takes
                             # topapi $0.0004 an Instagram one, nothing for a page with no new post
 READ_WITHIN = timedelta(days=2)  # a host page the social watch read this lately: its saved posts, no paid read
 PAID_BACK = timedelta(days=8)    # how far back a paid read reaches: a weekly page's last read was a week ago
+SHOW_DAYS = 1               # the noon check: shows starting today or tomorrow, so each is read the day before and its day
+FRESH_BACK = timedelta(days=2)   # how far back the noon check's paid read reaches
 SWEEP_DAY = 6               # Sunday (weekday 6): the sweep and the follow-up
 SWEEP_DAYS = 14             # the sweep's days ahead
 SWEEP_MAX = 50              # Events the sweep sends besides the new and followed-up ones
@@ -348,11 +355,12 @@ def saved_posts(tasks, by_url, now):
     return out, read
 
 
-def host_posts(events, now=None):
+def host_posts(events, now=None, fresh=False):
     """(the newest posts of the Events' hosts' Facebook and Instagram pages as social.post_pages lays them out, what
     was paid in USD, how many pages came from the social watch's reads, how many were read for this). A page the watch
     read in the last READ_WITHIN comes from its run; every other one gets one paid run of `bp-times-<kind>` (made the
-    first time) back PAID_BACK, POSTS_READ posts a page, capped at POSTS_CAP. Each run starts without waiting (a call
+    first time) back PAID_BACK, POSTS_READ posts a page, capped at POSTS_CAP. `fresh` (the noon check): every page is
+    read for pay, back FRESH_BACK, since a post this morning is newer than any read the watch saved. Each run starts without waiting (a call
     that waits can be retried into a second paid run: what-not-to-try 2026-10-05), then is waited on, 5 minutes at most."""
     import social
     now = now or datetime.now(timezone.utc)
@@ -360,7 +368,7 @@ def host_posts(events, now=None):
     if not by_url:
         return [], 0.0, 0, 0
     tasks = social.by_name("/actor-tasks")
-    out, read = saved_posts(tasks, by_url, now)
+    out, read = ([], set()) if fresh else saved_posts(tasks, by_url, now)
     unread = {u: p for u, p in by_url.items() if u not in read}
     runs = []
     for kind in ("facebook", "instagram"):
@@ -371,7 +379,8 @@ def host_posts(events, now=None):
         task = tasks.get(name)
         tid = (task["id"] if task and social.on_actor(task, actor)
                else social.put_task(tasks, name, actor, {"options": {"timeoutSecs": 300}}))
-        body = dict(social.actor_input(kind, urls, (now - PAID_BACK).strftime("%Y-%m-%dT%H:%M:%S")), resultsLimit=POSTS_READ)
+        back = FRESH_BACK if fresh else PAID_BACK
+        body = dict(social.actor_input(kind, urls, (now - back).strftime("%Y-%m-%dT%H:%M:%S")), resultsLimit=POSTS_READ)
         runs.append((kind, social.api("POST", f"/actor-tasks/{tid}/runs?waitForFinish=0&maxTotalChargeUsd={POSTS_CAP:.2f}",
                                       body)["data"]))
     cost, stop = 0.0, monotonic() + 300
@@ -387,12 +396,14 @@ def host_posts(events, now=None):
     return out, cost, len(read), len(unread)
 
 
-def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, posts=None, sunday=None):
+def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, posts=None, sunday=None, shows=False):
     """Lays out the helpers' batch and found.json (the Events sent, by key, the step's line for the report, and on
     Sundays last week's lines to follow up). `posts` (host_posts, or a fake) reads the hosts' newest posts: for this
     morning's new Events, and on Sundays (`sunday`, else today's weekday) for every Event in the next SWEEP_DAYS. The
-    new and followed-up Events go first, NEW_MAX at most; then those whose pages state another time, `cap` at most."""
-    sunday = today.weekday() == SWEEP_DAY if sunday is None else sunday
+    new and followed-up Events go first, NEW_MAX at most; then those whose pages state another time, `cap` at most.
+    `shows` (the noon check): only the shows starting by tomorrow, every one's hosts' posts read (posts reads them fresh),
+    no new Events and no follow-up."""
+    sunday = not shows and (today.weekday() == SWEEP_DAY if sunday is None else sunday)
     cap = cap if cap is not None else SWEEP_MAX if sunday else MAX
     for name in READINGS:  # an earlier prepare's answers: their keys were other Events'
         (folder.parent / name).unlink(missing_ok=True)
@@ -402,14 +413,16 @@ def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, pos
     folder.mkdir(parents=True, exist_ok=True)
     try:
         db.rest("GET", "event_parts?select=id&limit=1")  # not applied yet: the morning goes on without this step
-        days = SWEEP_DAYS if sunday else LOOKAHEAD
+        days = SHOW_DAYS if shows else SWEEP_DAYS if sunday else LOOKAHEAD
         listed = candidates(db, today, days)
-        new = new_events(db, today)
+        if shows:
+            listed = [e for e in listed if is_show(e) and e["starts"].date() <= today + timedelta(SHOW_DAYS)]
+        new = [] if shows else new_events(db, today)
         listed = sorted({e["id"]: e for e in listed + new}.values(), key=lambda e: e["starts"])
         new = {e["id"] for e in new}
         again = last_week(db, today) if sunday else {"fixed": {}, "disagree": {}}
         followed = set(again["fixed"]) | set(again["disagree"])
-        checked = [e for e in listed if sunday or e["id"] in new]
+        checked = [e for e in listed if shows or sunday or e["id"] in new]
         began = monotonic()
         got, cost, saved, paid = posts(checked) if posts and checked else ([], 0.0, 0, 0)
         if got:  # the posts' minutes come out of the fetches'
@@ -422,7 +435,7 @@ def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, pos
     first = [e for e in listed if e["id"] in followed or e["id"] in new and own(e)][:NEW_MAX]
     passed = [e for e in listed if e not in first and more_times(e, pages.get(e["id"]))]
     events = first + passed[:cap]
-    said = (f"{len(listed)} Events running or within {days} days"
+    said = ((f"{len(listed)} shows today or tomorrow" if shows else f"{len(listed)} Events running or within {days} days")
             + (f", {len(new)} of them new this morning" if new else "")
             + (f", their hosts' newest posts: {len(got)} ({saved} pages from the social watch's reads, {paid} read for "
                f"${cost:.3f})" if posts and checked else "")
@@ -446,7 +459,8 @@ def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, pos
         lines.append(json.dumps({"event": key, "title": e["title"], "listed": shown, "from": frm.isoformat(),
                                  "to": e["ends"].isoformat(), "place": e.get("location") or "",
                                  "pages": pages[e["id"]]}, ensure_ascii=False))
-    (folder / "found.json.new").write_text(json.dumps({"today": str(today), "sunday": sunday, "again": again, "events": found,
+    (folder / "found.json.new").write_text(json.dumps({"today": str(today), "sunday": sunday, "shows": shows, "again": again,
+                                                      "events": found,
                                                       "line": f"- Parts: {said}"}, indent=1, ensure_ascii=False))
     (folder / "found.json.new").replace(folder / "found.json")  # whole or not at all
     if lines:
@@ -685,6 +699,22 @@ def kept_lines(run_, dry_run):
     lines = head + ([f"- Parts of Events: {len(put)}"] + put if put else []) + left
     done.save(lines)
     return lines
+
+
+def noon_report(run_, lines, dry_run=False):
+    """The noon check's lines, added to today's morning report (morning_reports), so Jesse reads them there and next
+    Sunday's follow-up finds its "Time fixed" and "Times disagree" lines. Once a day: a keep run again adds nothing."""
+    done = run_.part(f"parts/noon-reported{'-dry-run' if dry_run else ''}.json")
+    if done.saved or not lines:
+        return []
+    row = run_.db.rest("GET", f"morning_reports?select=report&day=eq.{run_.today}") or []
+    if not row:
+        return ["[parts] no morning report today to add the noon show check's lines to"]
+    if not dry_run:
+        run_.db.rest("PATCH", f"morning_reports?day=eq.{run_.today}",
+                     {"report": f"{row[0]['report']}\n\nNoon show check\n" + "\n".join(lines)}, prefer="return=minimal")
+    done.save(True)
+    return [f"[parts] the noon show check's lines added to today's morning report{' (dry run: nothing written)' if dry_run else ''}"]
 
 
 def selftest():
@@ -927,7 +957,8 @@ def selftest():
            "a database without the table skips the step: nothing is read, no helper runs")
 
     # event-schedule 04: St. John's Prep's Christmas concert was listed at 7 PM; its 1:30 PM show was only in a Facebook
-    # post at 10 AM on its day. Read among its host's newest posts, it makes two parts and the card starts at 1:30 PM.
+    # post at 10 AM on its day. The noon check of today's and tomorrow's shows reads it among its host's newest posts:
+    # it makes two parts, and the card starts at 1:30 PM.
     prep = {"id": "c1", "title": "Upper School Christmas Concert", "what": "Concert", "event_date": "2026-12-07",
             "start_time": "7 PM", "end_at": None, "all_day": False, "location": "Great Hall",
             "place_entry_id": "st-johns-prep", "source_url": "https://sjprep.net/concert"}
@@ -955,15 +986,16 @@ def selftest():
         r = Run(folder, date(2026, 12, 7), FakeDb(answers=on_day))
         out = io.StringIO()
         with redirect_stdout(out):
-            got = prepare(folder / "parts", r.db, date(2026, 12, 7), site.get, posts=fake_posts, sunday=True)
+            got = prepare(folder / "parts", r.db, date(2026, 12, 7), site.get, posts=fake_posts, shows=True)
         batch = [json.loads(l) for l in (folder / "parts" / "batch.txt").read_text().splitlines()]
-        prep_line = next(b for b in batch if b["title"] == prep["title"])
-        ok(asked_posts == [["c1", "c2"]] and prep_line["from"] == "2026-12-07T00:00:00"
-           and prep_line["listed"] == "2026-12-07 7 PM"
+        prep_line = batch[0]
+        ok(asked_posts == [["c1"]] and [b["title"] for b in batch] == [prep["title"]] and prep_line["from"] == "2026-12-07T00:00:00"
+           and prep_line["listed"] == "2026-12-07 7 PM" and any("event_date=lte.2026-12-08" in c[1] for c in r.db.calls)
            and any(p["url"] == post["url"] and "1:30pm 7:00pm" in p["text"] for p in prep_line["pages"]),
-           f"the sweep reads every Event's hosts' newest posts; a show's day counts from its start: {asked_posts} {batch}")
-        ok("their hosts' newest posts: 1 (3 pages from the social watch's reads, 1 read for $0.004)" in out.getvalue(),
-           f"its line says what the posts cost: {out.getvalue()}")
+           f"the noon check reads the shows of today and tomorrow only, with their hosts' newest posts; a show's day "
+           f"counts from its start: {asked_posts} {batch}")
+        ok("1 shows today or tomorrow, their hosts' newest posts: 1 (3 pages from the social watch's reads, 1 read for "
+           "$0.004)" in out.getvalue(), f"its line says what the posts cost: {out.getvalue()}")
         (folder / "parts.jsonl").write_text(answer(afternoon, evening, first))
         (folder / "parts-2.jsonl").write_text(answer(dict(afternoon, title="Matinee"), evening, first))
         r.db.calls.clear()
@@ -984,6 +1016,15 @@ def selftest():
            f"the Prep's day-of post makes two parts, its words kept on a mention, and a 1:30 PM card start that is no "
            f"move (7 PM still plays): {w}")
         ok(lines[1] == "- Parts of Events: 2" and not any("Times disagree" in l for l in lines), f"the report: {lines}")
+        r = Run(folder, date(2026, 12, 7), FakeDb(answers=dict(on_day, morning_reports=[{"report": "Morning watch\n- Parts: 9"}])))
+        said = noon_report(r, lines)
+        ok(r.db.writes() == [("PATCH", "morning_reports?day=eq.2026-12-07",
+                              {"report": "Morning watch\n- Parts: 9\n\nNoon show check\n" + "\n".join(lines)})]
+           and said == ["[parts] the noon show check's lines added to today's morning report"] and noon_report(r, lines) == []
+           and TIME_FIXED.match(next(l for l in lines if l.startswith("- Time fixed")).replace("(Event c1)", f"(Event {'0' * 36})")),
+           f"the noon lines go once into today's morning report, where Sunday's follow-up reads its fix: {r.db.writes()} {said}")
+        ok(noon_report(Run(Path(tmp) / "other", date(2026, 12, 7), FakeDb()), lines)
+           == ["[parts] no morning report today to add the noon show check's lines to"], "no morning report: a line, no write")
 
         (folder / "parts-2.jsonl").write_text(answer(evening))
         r = Run(folder, date(2026, 12, 7), FakeDb(answers=on_day))
@@ -1160,6 +1201,10 @@ def selftest():
                     "timestamp": "2026-12-13T16:00:00Z"}]}[ds]
         got, cost, saved, paid = host_posts([{"place_entry_id": "prep"}], datetime(2026, 12, 13, 18, tzinfo=timezone.utc))
         started = [(p, b) for m, p, b in asked if "/runs?waitForFinish=0" in p]
+        asked.clear()
+        noon = host_posts([{"place_entry_id": "prep"}], datetime(2026, 12, 13, 18, tzinfo=timezone.utc), fresh=True)
+        noon_started = [b for m, p, b in asked if "/runs?waitForFinish=0" in p]
+        noon_saved = [p for m, p, b in asked if p.startswith("/actor-tasks/tb/")]
     finally:
         for k, v in was.items():
             setattr(social, k, v)
@@ -1169,6 +1214,9 @@ def selftest():
        and not any(p.startswith("/actor-tasks/tw/") for m, p, b in asked),
        f"the busy read's Facebook post is reused free; only the Instagram page no read reached in 2 days is paid for, back "
        f"8 days; another host's post is not taken: {got} {started} {asked}")
+    ok(noon[2:] == (0, 2) and not noon_saved and len(noon_started) == 2
+       and {b.get("onlyPostsNewerThan") for b in noon_started} == {"2026-12-11T18:00:00"},
+       f"the noon check reads every host page fresh for pay, back 2 days, and no saved read: {noon} {noon_started}")
 
     failed = [why for good_, why in checks if not good_]
     for why in failed:
@@ -1181,6 +1229,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("step", nargs="?", choices=["prepare", "keep"])
     ap.add_argument("--sunday", action="store_true", help="prepare the Sunday sweep and follow-up on any day")
+    ap.add_argument("--shows", action="store_true", help="prepare the noon check of today's and tomorrow's shows")
+    ap.add_argument("--noon", action="store_true", help="keep: add the lines to today's morning report")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -1189,9 +1239,11 @@ def main():
     from morning_run import Run
     r = Run(registry.find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
     if a.step == "prepare":
-        prepare(r.folder / "parts", r.db, r.today, posts=host_posts, sunday=a.sunday or None)
+        posts = (lambda evs: host_posts(evs, fresh=True)) if a.shows else host_posts
+        prepare(r.folder / "parts", r.db, r.today, posts=posts, sunday=a.sunday or None, shows=a.shows)
     elif a.step == "keep":
-        print("\n".join(keep(r, a.dry_run)))
+        lines = keep(r, a.dry_run)
+        print("\n".join(lines + (noon_report(r, lines, a.dry_run) if a.noon else [])))
     else:
         ap.print_help()
 
