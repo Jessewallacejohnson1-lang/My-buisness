@@ -160,6 +160,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
     var calendar: YouPage?
     /// Your own page, as a business account: your Place's row under your counts (business-accounts 03).
     var business: YourBusinessRow? = nil
+    /// Your name opens Switch (`switchName`): your own page once a Place is yours (business-accounts 09).
+    var canSwitch = false
     /// The flat white circles at the top (`ProfileGlassButton`): your share and gear, or a
     /// neighbour's Back, Message and •••.
     @ViewBuilder let buttons: () -> Buttons
@@ -180,9 +182,20 @@ struct ProfilePage<Buttons: View, Side: View>: View {
     var openFollowers: (() -> Void)? = nil
     /// Your own page: Start a group, the last row of Groups (BP app start-a-group 02); nil on a neighbour's.
     var startGroup: (() -> Void)? = nil
+    /// Your own page once a Place is yours: a tap on your name opens Switch (business-accounts 09).
+    var switchName: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
+
+    private var nameText: some View {
+        Text(face.name)
+            .font(.displaySemi(26))
+            .tracking(ProfileMetric.nameTracking)
+            .foregroundStyle(Hue.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
     @State private var showingPhoto = false
 
     private typealias Event = EventPage.Metric
@@ -276,13 +289,24 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                 }
             }
 
-            Text(face.name)
-                .font(.displaySemi(26))
-                .tracking(ProfileMetric.nameTracking)
-                .foregroundStyle(Hue.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, ProfileMetric.nameUnder)
+            Group {
+                if canSwitch {
+                    // Facebook's name with an arrow: a tap opens Switch.
+                    Button(action: switchName) {
+                        HStack(spacing: 6) {
+                            nameText
+                            SwitchArrow()
+                        }
+                        .frame(minHeight: PageMetric.tapMin)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.squish))
+                    .accessibilityHint("Switch accounts")
+                } else {
+                    nameText
+                }
+            }
+            .padding(.top, ProfileMetric.nameUnder)
 
             if let bio = face.bio {
                 Text(bio)

@@ -36,6 +36,8 @@ struct FeedPostCard: View {
     @Environment(\.hostOpener) private var opener
     /// The words' frame, where a place's page flies out from.
     @State private var wordsFrame = FrameBox()
+    /// The picture and name's frame, where a Place's page flies out from (business-accounts 09).
+    @State private var headerFrame = FrameBox()
     /// A link just opened: the tap under it doesn't also fold or open See more.
     @State private var linkTappedAt = Date.distantPast
     @State private var menuPresented = false
@@ -120,6 +122,12 @@ struct FeedPostCard: View {
 
     private var header: some View {
         HStack(spacing: Metric.pictureGap) {
+            // A Place's post (BP app business-accounts 09): its logo and name open the Place's page, as a card's Host mark
+            // does, with the same squish under the finger.
+            Button {
+                guard let host = post.host, let opener, opener.opens(host) else { return }
+                opener.open(host, headerFrame.rect)
+            } label: {
             HStack(spacing: Metric.pictureGap) {
                 Avatar(post.posterPhoto, size: Metric.picture)
                 VStack(alignment: .leading, spacing: 0) {
@@ -132,7 +140,13 @@ struct FeedPostCard: View {
                         .lineLimit(1)
                 }
             }
+            .contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.squish))
+            .allowsHitTesting(post.host != nil)
             .accessibilityElement(children: .combine)
+            .accessibilityRemoveTraits(post.host == nil ? .isButton : [])
+            .trackFrame(headerFrame)
             Spacer(minLength: 0)
             if sendable && mine {
                 // Your own post (town-feed 44; Jesse at Check-in 1: "i agree"): Apple's menu from the •••, Edit and then

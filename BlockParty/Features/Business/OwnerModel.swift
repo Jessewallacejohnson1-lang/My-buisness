@@ -158,6 +158,34 @@ final class OwnerModel {
     /// Post on your Place's page, or Create in the tab bar: New post opens.
     var composing = false
     var business: Bool { mine != nil }
+    /// The Place or Organizer page you run, once linked: a waiting one is locked, so it never posts.
+    var linked: Mine? { mine?.state == .linked ? mine : nil }
+
+    /// Switched to your Place (BP app business-accounts 09, Facebook's Switch to Page): New post posts as it. Kept on
+    /// the phone, by the Place's id, until you switch back; it counts only while that Place is yours, so another account
+    /// signing in here never posts as it.
+    var asPlace: Bool {
+        get { linked.map { $0.target == switchedTo } ?? false }
+        set { switchedTo = newValue ? linked?.target : nil }
+    }
+    private var switchedTo = UserDefaults.standard.string(forKey: OwnerModel.asPlaceKey) {
+        didSet { UserDefaults.standard.set(switchedTo, forKey: Self.asPlaceKey) }
+    }
+    static let asPlaceKey = "owner.switchedTo"
+
+    /// Who New post posts as: your Place while switched to it (its name from Search's read, `places`), else nil (you).
+    func postingAs(places: [SearchItem]) -> PostingAs? {
+        guard asPlace, let mine = linked else { return nil }
+        if mine.kind == "page" { return PostingAs(kind: .page, id: mine.target, name: mine.name ?? "") }
+        let name = places.first { $0.entryId == mine.target }?.name ?? mine.name ?? ""
+        return PostingAs(kind: .place, id: mine.target, name: name)
+    }
+
+    /// Post on your Place's page or its row on You: New post, as the Place.
+    func post() {
+        asPlace = true
+        composing = true
+    }
 
     let api: ClaimAPI
 

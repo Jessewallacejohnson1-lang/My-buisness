@@ -524,6 +524,9 @@ struct CommunityAPI {
                 let photo: String?
                 let tagged: [Tag]?
                 let friendsOnly: Bool?
+                /// Posted as a Place or an Organizer's page (business-accounts 09): its page, and whether you run it.
+                let host: FollowRow?
+                let runs: Bool?
             }
             let value: Poster?
             /// The photo's shape, a post's or a News's (whose poster names no neighbour, so `value` is nil; town-feed 53).
@@ -568,7 +571,7 @@ struct CommunityAPI {
                                       friendsOnly: poster.friendsOnly ?? false,
                                       posted: posted, leavesAt: leavesAt, heartCount: heartCount ?? 0,
                                       hearted: hearted ?? false, comments: self.poster?.comments ?? 0,
-                                      followed: reason == "follow"))
+                                      followed: reason == "follow", host: poster.host, runs: poster.runs ?? false))
             }
             if kind == "news" {
                 guard let post = sourceUrl.flatMap(URL.init(string:)), let title else { return nil }
@@ -696,7 +699,8 @@ struct CommunityAPI {
         try await db.rest("event_rsvps", method: "DELETE", [("event_id", "eq.\(eventId)"), ("user_id", "eq.\(uid)")])
     }
 
-    func addEvent(_ input: NewEventInput, clubId: String? = nil, status: ClubStatus = .pending) async throws {
+    func addEvent(_ input: NewEventInput, clubId: String? = nil, status: ClubStatus = .pending,
+                  asPlace: PostingAs? = nil) async throws {
         let uid = try db.userID
         var b: [String: Any] = [
             "title": input.title, "event_date": input.eventDate, "start_time": input.startTime,
@@ -709,6 +713,7 @@ struct CommunityAPI {
         if let v = input.forGender { b["for_gender"] = v }
         if let v = input.ages { b["ages"] = v }
         if !input.morePlaces.isEmpty { b["more_places"] = input.morePlaces }
+        if let asPlace { b[asPlace.column] = asPlace.id }
         try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
     }
 
@@ -761,7 +766,7 @@ struct CommunityAPI {
     /// yes: its words, maybe a photo and its shape, a Place, who can see it and the friends tagged.
     func addPost(_ post: NewPostInput) async throws {
         let uid = try db.userID
-        let b: [String: Any] = [
+        var b: [String: Any] = [
             "id": post.id, "kind": PostKind.post.rawValue, "title": post.words, "submitted_by": uid,
             "status": ClubStatus.pending.rawValue, "location": post.place ?? NSNull(),
             "image_url": post.imageURL ?? NSNull(), "image_aspect": post.aspect ?? NSNull(),
@@ -770,6 +775,7 @@ struct CommunityAPI {
             "at_names": post.atNames.isEmpty ? NSNull() : post.atNames.map { ["kind": $0.kind.rawValue, "id": $0.id, "name": $0.name] },
             "event_date": NSNull(), "start_time": NSNull(),
         ]
+        if let asPlace = post.asPlace { b[asPlace.column] = asPlace.id }
         try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
     }
 
@@ -788,18 +794,21 @@ struct CommunityAPI {
     /// Posts and Events the instant check takes from one account in any 24 hours (`claim_submit`, BP app feed-learns 17).
     nonisolated static let dayLimit = 10
 
-    /// `claim_submit`'s count, read as your own rows the check took since `now` less a day, at most `dayLimit` of them.
-    nonisolated static func checkedQuery(uid: String, now: Date) -> Supabase.Query {
-        [("select", "id"), ("submitted_by", "eq.\(uid)"),
-         ("checked_at", "gt.\(now.addingTimeInterval(-86_400).ISO8601Format())"), ("limit", "\(dayLimit)")]
+    /// `claim_submit`'s count, read as your own rows the check took since `now` less a day, at most `dayLimit` of them;
+    /// posting as your Place, the Place's (business-accounts 09: its 10 are its own, apart from yours).
+    nonisolated static func checkedQuery(uid: String, now: Date, asPlace: PostingAs? = nil) -> Supabase.Query {
+        let whose: Supabase.Query = asPlace.map { [($0.column, "eq.\($0.id)")] }
+            ?? [("submitted_by", "eq.\(uid)"), ("as_place", "is.null"), ("as_page", "is.null")]
+        return [("select", "id")] + whose
+            + [("checked_at", "gt.\(now.addingTimeInterval(-86_400).ISO8601Format())"), ("limit", "\(dayLimit)")]
     }
 
     /// Whether you've used the day's 10, so New post can say so before anything goes up (Jesse, 2026-12-02). False when
     /// it can't tell within 3 s: the post goes as before, and the database still holds the limit.
-    func usedDay(now: Date = Date()) async -> Bool {
+    func usedDay(now: Date = Date(), asPlace: PostingAs? = nil) async -> Bool {
         struct Row: Decodable { let id: String }
         guard let uid = try? db.userID else { return false }
-        let query = Self.checkedQuery(uid: uid, now: now)
+        let query = Self.checkedQuery(uid: uid, now: now, asPlace: asPlace)
         return await withTaskGroup(of: Bool?.self) { group in
             group.addTask {
                 let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", query))

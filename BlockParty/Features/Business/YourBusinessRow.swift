@@ -60,7 +60,7 @@ struct YourBusinessRow: View {
             .accessibilityHint("Opens its page")
 
             if mine.state == .linked {
-                Button { owner.composing = true } label: {
+                Button { owner.post() } label: {
                     pill { Image(systemName: "plus"); Text("Post") }
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())

@@ -9,6 +9,8 @@ const SYSTEM = `You moderate posts for Block Party, a warm, calm, hyper-local co
 
 Approve when the post is a plausible local community post of its stated kind, is not spam/advertising/scam, is not abusive/hateful/harassing, and is not sexual, violent, or otherwise inappropriate. If an image is provided it must also be appropriate. A post may have several photos, each after a "Photo n of N" line: every one must be appropriate, and when one is the problem the reason names it by its place ("The third photo ..."). A photo from another day, angle or place is fine: never turn a post down because its photo doesn't match its name or its place. An everyday post's words, Location and photo needn't match each other either: someone at a brewery may write about sledding. Minor unpolished wording is fine — do not reject for tone alone.
 
+A post with a "Posted by" line comes from a local business or organizer speaking as itself: its own news (new stock, a new menu, a sale, its hours, closed today) and its own Events are welcome community posts, not advertising. Turn one down only for the other reasons above, or when it is spam or a scam.
+
 Reject only with a clear, kind, specific reason the poster can act on, in one short sentence.
 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
@@ -69,13 +71,23 @@ Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; em
 type Ask = (request: object) => Promise<Response>
 
 // What a reading of a neighbour's Event or post is shown.
-const postFacts = (e: any) => [
+const postFacts = (e: any, by?: string | null) => [
+  // Posted as a Place or an Organizer's page (BP app business-accounts 09): who it speaks for.
+  by ? `Posted by: ${by}, a local business or organizer, as itself` : null,
   `Kind: ${e.kind}`,
   e.kind === 'post' ? `Words: ${e.title || '(none, just the photo)'}` : `Title: ${e.title}`,
   e.event_date ? `When: ${e.event_date}${e.start_time ? ` ${e.start_time}` : ''}` : null,
   e.location ? `Location: ${[e.location, ...(e.more_places ?? [])].join('; ')}` : null,
   e.description ? `Description: ${e.description}` : null,
 ].filter(Boolean).join('\n')
+// Who a posting speaks for when posted as a Place or an Organizer's page (BP app business-accounts 09): its name, so its
+// own news isn't read as an ad. Null for a neighbour's own, and when the read finds none.
+async function postedBy(admin: SupabaseClient, e: any): Promise<string | null> {
+  if (!e.as_place && !e.as_page) return null
+  const { data } = e.as_place ? await admin.from('places').select('name').eq('entry_id', e.as_place).single()
+    : await admin.from('town_pages').select('name').eq('id', e.as_page).single()
+  return data?.name ?? null
+}
 // What a reading of a Group is shown: its name, and its kind, About or where it meets when it has them.
 const groupFacts = (g: { name: string, kind?: string | null, about?: string | null, meets?: string }) => [
   `Group name: ${g.name}`, g.kind ? `Kind of group: ${g.kind}` : null, g.about ? `About: ${g.about}` : null,
@@ -145,9 +157,9 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!claimed) return reply({ ok: false, reason: 'Not checked.' }, 429)
     const { data: e } = await admin.from('club_events')
-      .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos').eq('id', id).single()
+      .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos, as_place, as_page').eq('id', id).single()
     if (!e) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
-    const said = await verdict(SYSTEM, postFacts(e), photosOf(e))
+    const said = await verdict(SYSTEM, postFacts(e, await postedBy(admin, e)), photosOf(e))
     if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (said.ok) {
       const { error: up } = await admin.from('club_events').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
@@ -241,9 +253,10 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (claimed === 'limit') return reply({ ok: false, reason: 'Not checked.' }, 429)
     if (claimed !== 'claimed') return reply({ ok: false, reason: 'Not checked.' }, 403)
-    const { data: e } = await admin.from('club_events').select('image_url, more_photos').eq('id', id).single()
+    const { data: e } = await admin.from('club_events').select('image_url, more_photos, as_place, as_page').eq('id', id).single()
     if (!e) return reply({ ok: false, reason: 'Gone.' }, 410)
-    const said = await verdict(SYSTEM, postFacts({ kind: 'post', title: words, location: place || null }), photosOf(e))
+    const said = await verdict(SYSTEM, postFacts({ kind: 'post', title: words, location: place || null }, await postedBy(admin, e)),
+      photosOf(e))
     if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!said.ok) return reply({ ok: false, reason: said.reason })
     const { data: applied, error: up } = await admin.rpc('apply_post_edit',
@@ -300,9 +313,9 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
   if (!claimed) return reply({ ok: true, reason: '' })
   const { data: e } = await admin.from('club_events')
-    .select('id, kind, title, location, more_places, description, image_url, more_photos').eq('id', body.recheck).single()
+    .select('id, kind, title, location, more_places, description, image_url, more_photos, as_place, as_page').eq('id', body.recheck).single()
   if (!e) return reply({ ok: true, reason: '' })
-  const said = await verdict(SYSTEM, postFacts(e), photosOf(e))
+  const said = await verdict(SYSTEM, postFacts(e, await postedBy(admin, e)), photosOf(e))
   if (!said) { await unclaim(); return reply({ ok: false, reason: 'Could not auto-check.' }, 502) }
   if (!said.ok) {
     await admin.from('club_events').update({ status: 'rejected', review_reason: 'reported' }).eq('id', body.recheck)

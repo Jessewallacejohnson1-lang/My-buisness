@@ -49,6 +49,8 @@ enum SampleAnswers {
         case "rpc/follow_card": [followCard(type: args["p_type"] as? String, id: args["p_id"] as? String)]
         case "rpc/get_profile": [profile(user, you: you)]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
+        // The sample Organizer page (business-accounts 08), drawn as a Place page, asking "Is this your page?".
+        case "rpc/town_page_by_id" where args["p_id"] as? String == SampleClaim.festival: TownPageModel.sampleOrganizer
         case "rpc/board_meetings":
             (TownPageModel.sampleRow(.city, now: now)["events"] as? [[String: Any]] ?? [])
                 .filter { ($0["title"] as? String)?.hasPrefix("City Council") == true }

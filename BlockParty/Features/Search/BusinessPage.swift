@@ -707,7 +707,7 @@ private struct BusinessPageContent: View {
             // Your own Place: Post once linked, "Waiting for approval" while Jesse checks (03, mock A and B).
             switch state {
             case .linked?:
-                Button { owner.composing = true } label: {
+                Button { owner.post() } label: {
                     SideCapsule { Image(systemName: "plus"); Text("Post") }
                 }
                 .buttonStyle(.press(.squish))

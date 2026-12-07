@@ -139,6 +139,8 @@ final class NewEventModel {
     private(set) var photoURL: String?
     /// The Group putting it on (start-a-group 05): New event from a Group page's Calendar.
     var clubId: String?
+    /// Posted as your Place (business-accounts 09): its Event; nil, yours.
+    var asPlace: PostingAs?
     private var posted = false
 
     /// Posts it once, then asks the check. nil while it couldn't send at all.
@@ -147,7 +149,7 @@ final class NewEventModel {
         sharing = true
         problem = nil
         defer { sharing = false }
-        if !posted, await api.usedDay() {
+        if !posted, await api.usedDay(asPlace: asPlace) {
             fail(NewEventCopy.dayLimit)
             return nil
         }
@@ -158,7 +160,7 @@ final class NewEventModel {
                     photoURL = try await Self.once { try await api.uploadEventPhoto(data, id: id) }?.absoluteString
                         ?? api.eventPhotoURL(id: id)?.absoluteString
                 }
-                try await Self.once { try await api.addEvent(draft.input(id: id, imageURL: photoURL), clubId: clubId) }
+                try await Self.once { try await api.addEvent(draft.input(id: id, imageURL: photoURL), clubId: clubId, asPlace: asPlace) }
                 posted = true
             }
         } catch {
@@ -369,6 +371,13 @@ final class NewPostModel {
     private(set) var loading = 0
     /// The Event chip: Post shares an Event exactly as town-plus's Share did.
     var event = false
+    /// Posting as your Place (BP app business-accounts 09): its Event or its News, Public, nobody tagged. nil: as you.
+    var asPlace: PostingAs? {
+        didSet {
+            eventModel.asPlace = asPlace
+            if asPlace != nil { draft.friendsOnly = false; draft.tagged = [] }
+        }
+    }
     /// The Event's name, day and time; its Place and photo are New post's own.
     let eventModel = NewEventModel()
     private(set) var saving = false
@@ -398,7 +407,8 @@ final class NewPostModel {
             return draft.ready(photo: editing.photo != nil) && draft.changed(from: editing) && draft.edit(of: editing) != refused
         }
         guard loading == 0 else { return false }
-        return event ? eventModel.draft.ready : draft.ready(photo: !photos.isEmpty)
+        // An Event's Place is New post's own (shareEvent copies it over), so its name and that Place light Post.
+        return event ? !eventModel.draft.title.isEmpty && draft.location != nil : draft.ready(photo: !photos.isEmpty)
     }
 
     /// A photo goes with it: one picked, or the post's own when editing.
@@ -538,7 +548,7 @@ final class NewPostModel {
         saving = true
         problem = nil
         defer { saving = false }
-        if await api.usedDay() {
+        if await api.usedDay(asPlace: asPlace) {
             fail(NewEventCopy.dayLimit)
             return nil
         }
@@ -552,7 +562,8 @@ final class NewPostModel {
                 }
                 for task in batch { urls.append(try await task.value) }
             }
-            let input = draft.input(id: id, photos: urls, aspect: photos.first?.aspect)
+            var input = draft.input(id: id, photos: urls, aspect: photos.first?.aspect)
+            input.asPlace = asPlace
             try await NewEventModel.once { try await api.addPost(input) }
             return input
         } catch {
@@ -605,6 +616,8 @@ final class PostOutbox {
         var picks: [PhotosPickerItem] = []
         let name: String
         let picture: URL?
+        /// Posted as your Place: its initial when it has no picture, not a person.
+        var asPlace = false
         var state = State.posting
     }
 
@@ -679,7 +692,7 @@ struct PostingPostCard: View {
         Button(action: reopen) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Avatar(sent.picture, size: 40)
+                    Avatar(sent.picture, size: 40, blank: sent.asPlace ? .initial(sent.name, font: 15) : .figure)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(sent.name).font(.sansSemibold(15)).foregroundStyle(Hue.ink)
                         HStack(spacing: 6) {
@@ -761,8 +774,21 @@ struct NewPostSheet: View {
     /// Adjust is up (backlog 32), on these photos as picked.
     @State private var adjusting: [(id: String, image: UIImage)] = []
 
-    private var name: String { me.displayName }
-    private var picture: URL? { me.avatarUrl.flatMap(URL.init(string:)) }
+    /// Who it goes up as: your Place while switched to it (business-accounts 09), an edited Place's post's own, else you.
+    private var name: String { asPlace?.name ?? model.editing.flatMap { $0.host == nil ? nil : $0.poster.name } ?? me.displayName }
+    private var picture: URL? {
+        if asPlace != nil { return placeItem?.logo?.url }
+        if let post = model.editing, post.host != nil { return post.posterPhoto }
+        return me.avatarUrl.flatMap(URL.init(string:))
+    }
+    @Environment(OwnerModel.self) private var owner
+    /// Switch, from a tap on the name (business-accounts 09).
+    @State private var switching = false
+    /// Posting as your Place: a new post or Event only, never an edit or a Group's.
+    private var asPlace: PostingAs? { model.editing == nil && group == nil ? owner.postingAs(places: places) : nil }
+    private var placeItem: SearchItem? { asPlace.flatMap { a in places.first { $0.entryId == a.id } } }
+    /// Your name opens Switch once a Place is yours.
+    private var canSwitch: Bool { model.editing == nil && group == nil && owner.linked != nil }
     @State private var picking = false
     @State private var path: [Step] = []
     @State private var discarding = false
@@ -793,6 +819,14 @@ struct NewPostSheet: View {
                     words
                         .padding(.horizontal, NewPostMetric.side)
                         .padding(.top, NewPostMetric.wordsTop)
+                    if asPlace != nil && !model.event {
+                        // News's rule (GLOSSARY: News), said once under the words.
+                        Text(NewPostCopy.newsShows)
+                            .font(.sans(14))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .padding(.horizontal, NewPostMetric.side)
+                            .padding(.top, 8)
+                    }
                     if model.loading > 0 || !model.photos.isEmpty {
                         photosView
                             .padding(.top, NewPostMetric.photoTop)
@@ -823,7 +857,7 @@ struct NewPostSheet: View {
                 }
             }
             .background(Hue.paper)
-            .navigationTitle(NewPostCopy.title(editing: model.editing != nil, group: group != nil))
+            .navigationTitle(NewPostCopy.title(editing: model.editing != nil, group: group != nil || (asPlace != nil && model.event)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -858,6 +892,12 @@ struct NewPostSheet: View {
         // A swipe down can't throw away what's typed or picked; the X asks first.
         .interactiveDismissDisabled(model.busy || model.edited)
         .task { if !me.loaded { await me.read() } }
+        .onChange(of: asPlace, initial: true) { _, now in
+            model.asPlace = now
+            // Its Event is at the Place (07's screen 7): filled in, and still changeable.
+            if let now, now.kind == .place, model.event, model.draft.location == nil { model.draft.place = now.name }
+        }
+        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me, places: places) }
         // Your friends for the `@` row.
         .task { if !book.loaded { await book.refresh() } }
         .onAppear {
@@ -913,13 +953,34 @@ struct NewPostSheet: View {
     /// Your picture, the name line, and who can see it.
     private var who: some View {
         HStack(spacing: NewPostMetric.whoGap) {
-            Avatar(picture, size: NewPostMetric.picture)
+            Group {
+                if let placeItem { PlaceMark(item: placeItem, side: NewPostMetric.picture) }
+                else { Avatar(picture, size: NewPostMetric.picture, blank: asPlace == nil ? .figure : .initial(name, font: 22)) }
+            }
+            .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
             VStack(alignment: .leading, spacing: NewPostMetric.pillTop) {
-                Text(nameLine)
-                    .foregroundStyle(Hue.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .animation(nil, value: model.draft.tagged)
-                if let group { hostPill(group) } else { audience }
+                if canSwitch {
+                    // Facebook's composer: your name, then a tap switches between you and your Place (business-accounts 09).
+                    Button { Haptics.selection(); focus = nil; switching = true } label: {
+                        HStack(spacing: 5) {
+                            Text(nameLine).foregroundStyle(Hue.ink).multilineTextAlignment(.leading)
+                            SwitchArrow(size: 12)
+                        }
+                        // 44 pt to the finger, the line's own height to the layout.
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -12)
+                    }
+                    .buttonStyle(.press(.squish))
+                    .accessibilityHint("Switch who this posts as")
+                } else {
+                    Text(nameLine)
+                        .foregroundStyle(Hue.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .animation(nil, value: model.draft.tagged)
+                }
+                // A Place's Event is the Town's: no pill, as 07's screen 7.
+                if let group { hostPill(group) } else if asPlace == nil || !model.event { audience }
             }
         }
     }
@@ -965,7 +1026,7 @@ struct NewPostSheet: View {
     }
 
     /// An Event is the Town's; an edited post keeps who could see it (town-feed 44).
-    private var audienceLocked: Bool { model.event || model.editing != nil }
+    private var audienceLocked: Bool { model.event || model.editing != nil || asPlace != nil }
 
     /// A Group's Event: its pill names the Group, which hosts it and, when private, is all who see it.
     private func hostPill(_ group: TownGroup) -> some View {
@@ -1003,7 +1064,7 @@ struct NewPostSheet: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: NewPostMetric.chipGap) {
                 // Editing (town-feed 44), Place alone: who it's with and what it is stay.
-                if !model.event && model.editing == nil {
+                if !model.event && model.editing == nil && asPlace == nil {
                     let tagged = model.draft.tagged
                     chip(on: !tagged.isEmpty, label: tagged.isEmpty ? NewPostCopy.tag
                                                      : tagged.count == 1 ? tagged[0].displayName
@@ -1016,18 +1077,34 @@ struct NewPostSheet: View {
                     } action: { focus = nil; path.append(.tag) }
                     .transition(.opacity)
                 }
-                chip(on: model.draft.location != nil, label: model.draft.location ?? NewEventCopy.place) {
-                    MapPinGlyph(size: NewPostMetric.chipIcon)
-                } action: { focus = nil; path.append(.place) }
+                if asPlace == nil {
+                    chip(on: model.draft.location != nil, label: model.draft.location ?? NewEventCopy.place) {
+                        MapPinGlyph(size: NewPostMetric.chipIcon)
+                    } action: { focus = nil; path.append(.place) }
+                }
                 // A Group's New event is an Event: no chip to turn it off.
                 if model.editing == nil && group == nil {
                     chip(on: model.event, label: NewPostCopy.event) {
                         Image(systemName: "calendar").font(.glyph(15))
                     } action: {
-                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(!model.event) }
+                        // As your Place, Event is one of two: a second tap keeps it on.
+                        let on = asPlace != nil ? true : !model.event
+                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(on) }
+                        if on, let asPlace, asPlace.kind == .place, model.draft.location == nil { model.draft.place = asPlace.name }
                         focus = model.event ? .name : .words
                     }
                     .accessibilityAddTraits(model.event ? .isSelected : [])
+                }
+                // As your Place (business-accounts 09, 07's screen 7): Event or News, in place of Tag friends and Place
+                // (an Event's Place row sits under its name).
+                if asPlace != nil {
+                    chip(on: !model.event, label: NewPostCopy.news) {
+                        Image(systemName: "newspaper").font(.glyph(15))
+                    } action: {
+                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(false) }
+                        focus = .words
+                    }
+                    .accessibilityAddTraits(!model.event ? .isSelected : [])
                 }
             }
             .padding(.horizontal, NewPostMetric.side)
@@ -1376,7 +1453,7 @@ struct NewPostSheet: View {
                 }
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
-                                         name: name, picture: picture))
+                                         name: name, picture: picture, asPlace: asPlace != nil))
                 dismiss()
             }
         }
@@ -1398,6 +1475,9 @@ enum NewPostCopy {
     static let friends = "Friends"
     static let tag = "Tag friends"
     static let event = "Event"
+    /// As your Place (business-accounts 09): its News, which shows 7 days as a post does.
+    static let news = "News"
+    static let newsShows = "News shows for 7 days."
     static let change = "Change photo"
     static let post = "Post"
     /// On the photos once there are several: the picker reopens to add, drop or reorder (town-feed 46).

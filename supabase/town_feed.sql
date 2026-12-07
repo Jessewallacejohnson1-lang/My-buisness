@@ -256,7 +256,7 @@ as $$
   -- The Town's pages and the City's boards the caller follows (follows 04, town-feed 27): a page by the
   -- name its Events carry, as `town_page` lists them.
   my_pages as (
-    select pg.name, lower(pg.source_name) as source
+    select pg.id, pg.name, lower(pg.source_name) as source
     from public.town_follows f
     join public.town_pages pg on pg.id = f.target_id
     where f.follower_id = auth.uid() and f.target_type = 'page'
@@ -519,10 +519,14 @@ as $$
         -- A meeting's board first (town-feed 27).
         select b.name, 0 as ord from my_boards b where b.id = s.meeting_board
         union all
-        -- Only a neighbour's own posting names them: a Group's Event never says who posted it.
+        -- Only a neighbour's own posting names them: a Group's Event never says who posted it, nor one posted as a
+        -- Place or an Organizer's page (business-accounts 09), which names that.
         select p.name, 1 from my_people p where p.id = s.submitted_by and s.club_id is null
+                                             and s.as_place is null and s.as_page is null
         union all
-        select pl.name, 2 from my_places pl where pl.entry_id = s.place_entry_id
+        select pl.name, 2 from my_places pl where pl.entry_id = s.place_entry_id or pl.entry_id = s.as_place
+        union all
+        select pg.name, 3 from my_pages pg where pg.id = s.as_page
         union all
         -- A business it was made with (town-feed 58): following either one lifts it, once.
         select pl.name, 2 from my_places pl where pl.entry_id = any(s.collab_entry_ids)
@@ -684,7 +688,10 @@ as $$
   -- This week's posts, before the checks on who may see them (`posts`).
   week_posts as not materialized (
     select e.id, e.title, e.location, e.image_url, e.image_aspect, e.more_photos, e.friends_only, e.created_at,
-           e.submitted_by, e.tagged, e.at_names, e.submitted_by = auth.uid() as mine
+           e.submitted_by, e.tagged, e.at_names, e.submitted_by = auth.uid() as mine,
+           -- Posted as a Place or an Organizer's page (business-accounts 09): its host is that, and its followers follow it.
+           e.as_place, e.as_page, coalesce(e.as_place, e.as_page::text, e.submitted_by::text) as author,
+           (e.as_place in (select pl.entry_id from my_places pl) or e.as_page in (select pg.id from my_pages pg)) as as_followed
     from public.club_events e
     where p_news and not p_later
       and e.kind = 'post' and e.status = 'approved'
@@ -696,21 +703,33 @@ as $$
   posts as (
     select p.*, true as followed
     from (select auth.uid() as id union select mp.id from my_people mp) f
-    cross join lateral (select w.* from week_posts w where w.submitted_by = f.id offset 0) p
+    -- Yours, and the people you follow's own (one they posted as a Place is the Place's, below).
+    cross join lateral (select w.* from week_posts w
+                        where w.submitted_by = f.id and (w.mine or (w.as_place is null and w.as_page is null)) offset 0) p
     -- Yours, or a real, named neighbour's, neither of you blocking the other.
     where private.shows_poster(p.submitted_by)
-      and not exists (select 1 from muted m where m.host = p.submitted_by::text)
+      and not exists (select 1 from muted m where m.host = p.author)
       -- Not interested or a report keeps out that post alone, by its id: photo-only posts share an
       -- empty title, so the series key would hide them all.
+      and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id)
+    union all
+    -- A Place's or an Organizer's page's you follow (business-accounts 09).
+    select p.*, true
+    from week_posts p
+    where p.as_followed and not p.mine
+      and private.shows_poster(p.submitted_by)
+      and not exists (select 1 from muted m where m.host = p.author)
       and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id)
     union all
     -- The same three checks as one test per post, which Postgres can't turn into a join that reads every post first.
     (select p.*, false
      from (select w.* from week_posts w order by w.created_at desc, w.id offset 0) p
      where (select p.submitted_by is distinct from auth.uid()
-                   and not exists (select 1 from my_people mp where mp.id = p.submitted_by)
+                   and not (p.as_place is null and p.as_page is null
+                            and exists (select 1 from my_people mp where mp.id = p.submitted_by))
+                   and not coalesce(p.as_followed, false)
                    and private.shows_poster(p.submitted_by)
-                   and not exists (select 1 from muted m where m.host = p.submitted_by::text)
+                   and not exists (select 1 from muted m where m.host = p.author)
                    and not exists (select 1 from private.my_not_interested() n where n.item_id = p.id))
      order by p.created_at desc, p.id
      limit 200)
@@ -835,8 +854,8 @@ as $$
     union all
     -- Posts among the Events, their poster as their host, so a second one from the same neighbour
     -- counts half (the spacing rule below).
-    select p.id, p.submitted_by::text, p.base, p.created_at, p.title, p.id::text, null::bigint, null::bigint,
-           p.submitted_by::text
+    select p.id, p.author, p.base, p.created_at, p.title, p.id::text, null::bigint, null::bigint,
+           p.author
     from posts_scored p
   ),
   -- The spacing rules (town-feed 36, 41): each further item from a host counts half, each further one of a kind
@@ -1025,7 +1044,7 @@ as $$
          s.spot
   from posts_scored p
   join placed s on s.id = p.id
-  cross join lateral (select private.post_poster(p.submitted_by, p.tagged) as poster) pp
+  cross join lateral (select private.post_poster(p.submitted_by, p.tagged, p.as_place, p.as_page) as poster) pp
   )
   select r.id, r.title, r.location, r.image_url, r.source_name, r.created_at, r.recurrence, r.leaves_at,
          r.reason, r.reason_name, r.score, r.heart_count, r.hearted, r.place_picture, r.description,

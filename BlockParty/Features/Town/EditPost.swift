@@ -93,8 +93,9 @@ extension NewPostDraft {
 }
 
 extension TownPost {
-    /// Only the poster sees Edit and Delete.
+    /// Only the poster sees Edit and Delete; a Place's post, whoever runs the Place (BP app business-accounts 09).
     func editable(by userId: String?) -> Bool {
+        if host != nil { return runs }
         guard let userId, !userId.isEmpty else { return false }
         return userId.lowercased() == poster.id.lowercased()
     }

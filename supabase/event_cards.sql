@@ -11,16 +11,22 @@ as $$
     select e.*,
            coalesce(e.club_id, case when e.submitted_by is null and e.source_name is not null
                                     then private.event_group(e.source_name, e.place_entry_id, e.title) end) as group_id,
-           public.meeting_board(e) as board
+           public.meeting_board(e) as board,
+           -- Whose card it is (business-accounts 09): posted as a Place, that Place, its logo; posted as an Organizer's
+           -- page, that page by its source name; else the source, the neighbour who posted it and its venue.
+           case when e.as_page is not null then (select pg.source_name from public.town_pages pg where pg.id = e.as_page)
+                else e.source_name end as host_source,
+           case when e.as_place is null and e.as_page is null then e.submitted_by end as host_by,
+           coalesce(e.as_place, e.place_entry_id) as host_place
     from public.club_events e
     where e.id = any (p_events)
   ),
   -- Each host's page once, not once per Event (data-audit 08): 841 Events have about 135 different hosts, and
   -- `private.card_host` once per Event took 1 of the calendar's 1.8 s. Null for a Group's Event and one not approved.
   host_pages as materialized (
-    select jsonb_object_agg(k.host, private.card_host(k.board, k.source_name, k.submitted_by, k.place_entry_id)) as pages
-    from (select distinct jsonb_build_array(e.board, e.source_name, e.submitted_by, e.place_entry_id)::text as host,
-                 e.board, e.source_name, e.submitted_by, e.place_entry_id
+    select jsonb_object_agg(k.host, private.card_host(k.board, k.host_source, k.host_by, k.host_place)) as pages
+    from (select distinct jsonb_build_array(e.board, e.host_source, e.host_by, e.host_place)::text as host,
+                 e.board, e.host_source, e.host_by, e.host_place
           from ev e
           where e.club_id is null and e.status = 'approved') k
   ),
@@ -29,7 +35,8 @@ as $$
   -- their shared place_picture again each time: 124 ms against 46 for 200 Events (PGlite, 2026-11-02).
   hosts as materialized (
     select jsonb_object_agg(k.host, private.host_picture(k.source_name, k.own_entry_id)) as pictures
-    from (select distinct jsonb_build_array(e.source_name, c.own_entry_id)::text as host, e.source_name, c.own_entry_id
+    from (select distinct jsonb_build_array(e.host_source, coalesce(c.own_entry_id, e.as_place))::text as host,
+                 e.host_source as source_name, coalesce(c.own_entry_id, e.as_place) as own_entry_id
           from ev e
           left join public.clubs c on c.id = e.group_id) k
   )
@@ -57,11 +64,11 @@ as $$
            -- A photo of what it is, else its place's picture (event-photos 07).
            'place_picture', public.event_picture(e.id),
            -- Who puts it on, its logo first (Jesse, 2026-10-23).
-           'host_picture', h.pictures -> jsonb_build_array(e.source_name, c.own_entry_id)::text,
+           'host_picture', h.pictures -> jsonb_build_array(e.host_source, coalesce(c.own_entry_id, e.as_place))::text,
            -- Whose page the host's mark opens (codebase-health-3 10): the host `event_host` names first, as a Following row
            -- (target_type, target_id, name, kind, picture, picture_kind), null when it has none. The card opens it with no read.
            'host', case when e.club_id is null and e.status = 'approved'
-                        then hp.pages -> jsonb_build_array(e.board, e.source_name, e.submitted_by, e.place_entry_id)::text end,
+                        then hp.pages -> jsonb_build_array(e.board, e.host_source, e.host_by, e.host_place)::text end,
            -- The businesses it was made with, in order (town-feed 58): each place's id, name and picture.
            'collabs', (select coalesce(jsonb_agg(jsonb_build_object('id', pl.id, 'entry_id', pl.entry_id, 'name', pl.name,
                                                                     'picture', public.place_picture(pl.entry_id)) order by k.n), '[]'::jsonb)
