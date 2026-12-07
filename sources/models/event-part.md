@@ -55,6 +55,8 @@ give this Event another day or start, answer one more line for it:
   one (each post's first line says when it was posted). A news site or town calendar never outweighs the host.
 - A show with more than one performance starts at its first: "December 7 at 1:30pm 7:00pm" listed at 7 PM is
   `"when": "2026-12-07", "start": "1:30 PM"`, besides its two parts.
-- The quote must hold the start and the day (its date; or a weekday, for the card's own day) as the page prints them.
+- The quote must hold the start and the day (its date; or a weekday, for the card's own day) as the page prints them,
+  and name this Event (words of its title): a calendar's bare "Tuesday, December 22, 7:00 PM" or a club's "2nd and 4th
+  Thursday at 6pm" proves nothing about this one. Such a line only puts the Event on a list for a person.
 - No `when` line when the host's words agree with `listed`, give no time, or you would have to guess. An all-day card
   with a time in the host's words: give the line, a person decides.

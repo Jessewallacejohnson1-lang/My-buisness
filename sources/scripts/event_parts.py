@@ -480,18 +480,20 @@ def clock(t):
 
 
 def whens(answers, e):
-    """{(day, start): the line} of one helper's `when` lines whose quote states that start and names that day (its
-    date; or, for the card's own day, what day_pinned takes)."""
-    out = {}
-    for x in answers:
+    """{(day, start): the line} of one helper's `when` lines whose quote states that start, gives that day (its date;
+    or, for the card's own day, what day_pinned takes) and names the Event (two of its title's words): a calendar's bare
+    "Tuesday, December 22, 7:00 PM" or a club's "2nd and 4th Thursday at 6pm" is no proof it is this Event's (the
+    2026-12-07 dry run). A line that falls short is kept under None, so it still makes a Times disagree line."""
+    out, want = {}, words(e["title"])
+    for x in (x for x in answers if x.get("when")):
         try:
             day = date.fromisoformat(str(x.get("when"))[:10])
         except ValueError:
-            continue
+            day = None
         start, quote = parse_clock(x.get("start")), x.get("quote")
-        if start and start in times_in(quote) and ((day.month, day.day) in days_in(quote)
-                                                   or day == e["listed"].date() and day_pinned(day, quote, e)):
-            out.setdefault((day, start), x)
+        proved = (day and start and start in times_in(quote) and len(want & words(quote)) >= min(2, len(want))
+                  and ((day.month, day.day) in days_in(quote) or day == e["listed"].date() and day_pinned(day, quote, e)))
+        out.setdefault((day, start) if proved else (None, (day, start)), x)
     return out
 
 
@@ -508,12 +510,15 @@ def new_time(e, a, b):
     wa, wb = ({k: v for k, v in w.items() if e.get("all_day") or k != card} for w in (wa, wb))
     if not wa and not wb:
         return None, None
-    if len(wa) == 1 and wa.keys() == wb.keys() and not e.get("all_day"):
+    if len(wa) == 1 and wa.keys() == wb.keys() and None not in next(iter(wa)) and not e.get("all_day"):
         (day, start), = wa
         return {"day": day, "start": start, "page": wa[(day, start)].get("page") or "",
                 "quote": str(wa[(day, start)].get("quote")).strip()}, None
-    said = " or ".join(at(d, t) for d, t in sorted(set(wa) | set(wb)))
-    return None, disagree_line(e, f"the host's words say {said}" + ("" if wa and wb else ", one helper only"))
+    keys = set(wa) | set(wb)
+    said = " or ".join(sorted({at(*k) if k[0] else at(*k[1]) if all(k[1]) else "another time" for k in keys}))
+    why = ("" if wa and wb else ", one helper only") + (", its quote not naming this Event's day, time and title"
+                                                         if any(k[0] is None for k in keys) else "")
+    return None, disagree_line(e, f"the host's words say {said}{why}")
 
 
 def disagree_line(e, why):
@@ -630,6 +635,15 @@ def kept_lines(run_, dry_run):
             left.append(f"- No change: {e['title']}: one helper named parts, the other none; its parts left as they were")
             if e.get("show") and not disagree:
                 disagree = disagree_line(e, "one helper named its shows, the other none")
+        if fix and not any(datetime.fromisoformat(p["starts_at"]) == e["listed"].replace(tzinfo=LOCAL) for p in kept):
+            # The card's start is one of the Event's saved shows (a hand fix, or an earlier day-of post) that this read
+            # didn't find: older words don't take it away (the 2026-12-07 dry run would have put the Prep back at 7 PM).
+            shows = run_.db.rest("GET", f"event_parts?select=starts_at&event_id=eq.{urllib.parse.quote(e['id'])}") or []
+            if any(datetime.fromisoformat(str(p["starts_at"]).replace(" ", "T")) == e["listed"].replace(tzinfo=LOCAL)
+                   for p in shows):
+                disagree = disagree_line(e, f"the host's words say {at(fix['day'], fix['start'])} (\"{fix['quote'][:120]}\"), "
+                                            f"but {clock(e['listed'].time())} is one of its saved shows")
+                fix = None
         quoted = [p["source_url"] for p in kept] + ([fix["page"]] if fix else [])
         posts = {u: e["posts"][u] for u in quoted if u in (e.get("posts") or {})}
         if not dry_run:
@@ -1017,6 +1031,34 @@ def selftest():
                                                                            "end_at": "2026-12-12T02:00:00+00:00"})]
            and any(l.startswith("- Time fixed: Tree Lighting (Event n1): 2026-12-11 6 PM to 2026-12-11 6:30 PM") for l in lines),
            f"both helpers giving the host's 6:30 PM: the card moves there: {r.db.writes()} {lines}")
+
+    # The 2026-12-07 dry run: a calendar's bare date and time, or a club's "2nd and 4th Thursday at 6pm", is no proof
+    # of this Event's time; and older words never take away a show the Event already has (the Prep's card at 1:30 PM,
+    # its 1:30 show saved, would have gone back to 7 PM from the day before's post).
+    meeting = {"id": "g1", "title": "Monthly Meeting", "listed": datetime(2026, 12, 21, 19), "starts": datetime(2026, 12, 21, 19),
+               "ends": datetime(2026, 12, 22)}
+    bare = {"event": "p1", "when": "2026-12-22", "start": "7 PM", "page": "https://legion.example/calendar",
+            "quote": "Tuesday, December 22, 2026 Time: 7:00 PM"}
+    fix, line = new_time(meeting, [bare], [bare])
+    ok(fix is None and "its quote not naming this Event's day, time and title" in line,
+       f"a quote that doesn't name the Event moves nothing; it is a Times disagree line: {line}")
+    saved_show = dict(on_day, event_parts=[{"starts_at": "2026-12-07T19:30:00+00:00"}],
+                      **{"club_events?select=id,title": [dict(prep, start_time="1:30 PM")]})
+    older = {"event": "p1", "when": "2026-12-07", "start": "7 PM", "page": "https://www.instagram.com/p/old/",
+             "quote": "Christmas Concert on December 7 at 7:00pm"}
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "morning"
+        r = Run(folder, date(2026, 12, 6), FakeDb(answers=saved_show))
+        with redirect_stdout(io.StringIO()):
+            prepare(folder / "parts", r.db, date(2026, 12, 6), site.get, posts=fake_posts, sunday=True)
+        (folder / "parts.jsonl").write_text(answer(older))
+        (folder / "parts-2.jsonl").write_text(answer(older))
+        r.db.calls.clear()
+        lines = keep(r, dry_run=True)
+        ok(not any(l.startswith("- Time fixed") for l in lines)
+           and any(l.startswith("- Times disagree: Upper School Christmas Concert (Event c1): the card says 2026-12-07 1:30 PM; "
+                                "the host's words say 2026-12-07 7 PM") and "1:30 PM is one of its saved shows" in l for l in lines),
+           f"older words never take away a saved show: a Times disagree line, the card stays: {lines}")
 
     # Sunday sweep: every Event in the next 14 days against its host's newest posts; a missing show becomes a part.
     musical = {"id": "m1", "title": "Holiday Musical", "what": "Musical", "event_date": "2026-12-22", "start_time": "7 PM",
