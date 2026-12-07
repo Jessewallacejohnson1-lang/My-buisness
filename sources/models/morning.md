@@ -70,6 +70,9 @@ comments, places posting it, taps) changed in `.runs/morning/importance-moves/ba
 nothing to do). Then run `python3 sources/scripts/event_parts.py prepare`: it reads
 the pages of every Event in the next 7 days, and puts each whose pages state a time besides its own start and end, at most
 25, into `.runs/morning/parts/batch.txt` (BP app happening-now 03, event-schedule 01; `skipped` or no batch: nothing to do).
+It also checks each Event saved this morning against its host's pages and newest Facebook and Instagram posts, and on
+Sundays every Event in the next 14 days and last week's time fixes (event-schedule 04); a host page the social watch has
+not read in 2 days is read on Apify for a few cents.
 Its `[parts]` line (candidates, passed, sent, left by the cap) reaches the report through finish. Then start the helpers
 together, at most 10 running at once:
 - for each `.runs/morning/tag/batch-N.txt`, one helper on the cheap model (Haiku) with: "Read
