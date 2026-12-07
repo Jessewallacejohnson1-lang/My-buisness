@@ -981,7 +981,7 @@ final class OnboardingStoreTests: XCTestCase {
             XCTAssertEqual(store.screen, .account(way))
             XCTAssertTrue(seen.insert(store.screen).inserted, "\(way) shares a screen")
             XCTAssertNil(store.screen.tint)
-            XCTAssertFalse(store.screen.deep || store.screen.dashes || store.screen.clubhouse)
+            XCTAssertFalse(store.screen.deep || store.screen.dashes || store.screen.profilePart)
             XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
                            OnboardingNext(title: way.button, allowed: false, action: .submit), "\(way)")
         }
