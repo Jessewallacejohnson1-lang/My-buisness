@@ -465,15 +465,17 @@ struct BusinessAsk: View {
     /// Jesse's drawing, as Birthday's cake (launch-ready 27, picture C): an image of this name in the asset catalog
     /// takes the art's spot. Until it's there, Apple's storefront stands in.
     static let drawing = "BusinessDrawing"
+    static let artTop: CGFloat = 174
 
     var body: some View {
         ScrollView {
             OnboardingBigArt(question: "Would you like to sign up for a business or organization account?",
                              line: "Find its page and post as it.", focused: $focused) { art }
                 .padding(.horizontal, FollowGridMetric.gutter)
+                // The drawing's row 174 pt down, the mock's spot (launch-ready 27).
+                .padding(.top, Self.artTop - 98)
         }
-        // Centred where it fits, as Under 13's page; it scrolls only when larger text makes it taller.
-        .defaultScrollAnchor(.center, for: .alignment)
+        // It scrolls only when larger text makes it taller.
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         // Between the top row (54 + 44 down) and Yes with No thanks under it.
