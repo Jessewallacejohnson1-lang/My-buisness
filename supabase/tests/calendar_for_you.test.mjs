@@ -60,10 +60,10 @@ async function signIn(who, admin = false) {
 }
 
 // The calendar's order as `who` reads it (null: signed out), by title.
-async function order(who = YOU) {
+async function order(who = YOU, at = NOW) {
   await signIn(who);
   const { rows } = await db.query(
-    `select e.title, o.points, o.fits from public.get_calendar_order(${NOW}) o join public.club_events e on e.id = o.id`);
+    `select e.title, o.points, o.fits from public.get_calendar_order(${at}) o join public.club_events e on e.id = o.id`);
   await db.exec('reset role; reset request.jwt.claim.sub; reset request.jwt.claims');
   return Object.fromEntries(rows.map((r) => [r.title, r]));
 }
@@ -148,17 +148,21 @@ test('signed out: importance, in town and says little only, and nothing fits', a
 
 test('it fits you through an Interest, your age, a friend Going or a follow; being big alone does not', async () => {
   await reset();
-  await add('Jazz night', '2026-12-06', { interests: ['live_music'] });
-  await add('Kids craft', '2026-12-06', { ages: 'Kids', importance: 2 });
-  const pals = await add('Pal night', '2026-12-06');
+  // friends_going counts only Events not yet over by the real clock, so this story runs on today's clock and
+  // tomorrow's date, not NOW's fixed Saturday (it went red on 2026-12-07, the day after its old date).
+  const { rows: [{ day }] } = await db.query(
+    `select ((now() at time zone 'America/Chicago')::date + 1)::text as day`);
+  await add('Jazz night', day, { interests: ['live_music'] });
+  await add('Kids craft', day, { ages: 'Kids', importance: 2 });
+  const pals = await add('Pal night', day);
   await db.query(`insert into private.friendships (a, b, requested_by) values ($1, $2, $1)`, [YOU, PAL].sort());
   await db.query(`insert into public.event_rsvps (event_id, user_id) values ($1, $2)`, [pals, PAL]);
   await place('cal24-hall');
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
                   select $1, 'place', id from public.places where entry_id = 'cal24-hall'`, [YOU]);
-  await add('Hall night', '2026-12-06', { place: 'cal24-hall' });
-  await add('Town parade', '2026-12-06', { importance: 5 });
-  const mine = await order();
+  await add('Hall night', day, { place: 'cal24-hall' });
+  await add('Town parade', day, { importance: 5 });
+  const mine = await order(YOU, 'now()');
   assert.deepEqual(Object.fromEntries(Object.entries(mine).map(([t, r]) => [t, r.fits])), {
     'Jazz night': true, 'Kids craft': true, 'Pal night': true, 'Hall night': true, 'Town parade': false,
   });
