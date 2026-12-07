@@ -250,8 +250,7 @@ private struct SchoolPickSheet: View {
         .overlay(alignment: .top) {
             if !first { SchoolRule() }
         }
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Follow \(activity.name)")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
