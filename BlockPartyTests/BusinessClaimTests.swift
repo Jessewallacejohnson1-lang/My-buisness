@@ -140,7 +140,11 @@ final class BusinessClaimTests: XCTestCase {
     func testAnAdultIsAskedAfterBirthdayAndYesGoesInToTheSetupOnce() {
         let store = onBirthday("1990-05-01")
         XCTAssertTrue(store.askingBusiness)
-        XCTAssertEqual(store.step, .birthday, "the pop-up sits over Birthday")
+        XCTAssertEqual(store.step, .birthday, "the page sits over Birthday, its dash still Birthday's")
+        XCTAssertEqual(store.screen, .business)
+        let yes = store.nextBar(form: AccountForm(), suggestions: nil)
+        XCTAssertEqual(yes.title, "Yes")
+        XCTAssertTrue(yes.allowed)
         store.answerBusiness(true)
         XCTAssertFalse(store.askingBusiness)
         XCTAssertTrue(store.finished, "no interests, places or friends: a business finds its page instead")
@@ -159,9 +163,26 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(store.step, .interests)
     }
 
-    func testATeenIsAskedToo() {
-        // An Owner is 13 or older (Jesse, 2026-12-06: "any age above 13 can run a page").
-        XCTAssertTrue(onBirthday("2012-05-01").askingBusiness)
+    /// Sign-up asks 18 and up; 13 to 17 go on to Interests and can still run a page from the app (Jesse,
+    /// 2026-12-07, BP app launch-ready 27). An Owner stays 13 or older.
+    func testOnlyEighteenAndUpAreAsked() {
+        XCTAssertTrue(onBirthday("2008-12-06").askingBusiness, "18 today")
+        let teen = onBirthday("2008-12-07")
+        XCTAssertFalse(teen.askingBusiness, "a day short of 18")
+        XCTAssertEqual(teen.step, .interests)
+        XCTAssertFalse(onBirthday("2012-05-01").askingBusiness)
+    }
+
+    func testBackFromThePageIsBirthdayAndNextAsksAgain() {
+        let store = onBirthday("1990-05-01")
+        store.notBusiness()
+        XCTAssertFalse(store.askingBusiness)
+        XCTAssertEqual(store.screen, .step(.birthday))
+        XCTAssertFalse(store.forward)
+        store.next(now: day("2026-12-06"))
+        XCTAssertEqual(store.screen, .business, "not answered yet, so asked again")
+        store.reset()
+        XCTAssertNotEqual(store.screen, .business, "a fresh start drops the page")
     }
 
     func testUnder13StopsBeforeTheQuestion() {
