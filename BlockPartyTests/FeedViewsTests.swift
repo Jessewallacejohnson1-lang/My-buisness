@@ -102,6 +102,40 @@ final class FeedViewsTests: XCTestCase {
                                     ["item_id": event, "action": "photo"]])
     }
 
+    /// What Insights counts (BP app business-accounts 10) waits with the views and goes to `insight_actions` alone: a
+    /// Place or Organizer page's open and taps, a card seen outside the Town feed. None of it reaches the Town feed's
+    /// own tables, so it never moves the feed; a sample's id goes nowhere.
+    func testInsightsGoUpWithTheViewsButApart() async {
+        let place = "00000000-0000-0000-0000-000000000301"
+        let page = "00000000-0000-0000-0000-000000000401"
+        let event = "00000000-0000-0000-0000-000000000101"
+        let story = "00000000-0000-0000-0000-000000000201"
+        let sender = FeedSender()
+        let views = FeedViews(send: sender.send)
+        views.viewed(event, news: false)
+        views.insight(place, .place, .open)
+        views.insight(place, .place, .directions)
+        views.insight(place, .place, .website)
+        views.insight(page, .page, .open)
+        views.insight(event, .event, .seen)
+        views.insight(story, .news, .seen)
+        views.insight("sample-1", .event, .seen)
+        await views.send(at: now)
+        XCTAssertEqual(sender.batches.count, 1, "one batch, with the views")
+        let rows = CommunityAPI.feedRows(sender.batches.flatMap { $0 })
+        XCTAssertEqual(rows.insights, [
+            ["target_type": "place", "target_id": place, "action": "open"],
+            ["target_type": "place", "target_id": place, "action": "directions"],
+            ["target_type": "place", "target_id": place, "action": "website"],
+            ["target_type": "page", "target_id": page, "action": "open"],
+            ["target_type": "event", "target_id": event, "action": "seen"],
+            ["target_type": "news", "target_id": story, "action": "seen"],
+        ])
+        XCTAssertEqual(rows.cards, [["item_id": event, "action": "view"]], "only the Town feed's own view")
+        XCTAssertEqual(rows.seen, [])
+        XCTAssertEqual(rows.news, [])
+    }
+
     func testANewAccountDropsTheLastOnesWaitingViews() async {
         let sender = FeedSender()
         let views = FeedViews(send: sender.send)

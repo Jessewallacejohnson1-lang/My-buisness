@@ -141,8 +141,9 @@ final class AppSessionTests: XCTestCase {
         XCTAssertEqual(Set(functions(from: sent)), ["get_town_feed", "get_my_going", "get_groups",
                                                     "get_event_of_the_day", "get_following_news", "get_my_changes",
                                                     "friends_dot", "get_chats",
-                                                    // The Event calendar, for b's friends Going (BP app game-card 42).
-                                                    "get_town_calendar"],
+                                                    // The Event calendar, for b's friends Going (BP app game-card 42),
+                                                    // and its days in b's order (feed-learns 24).
+                                                    "get_town_calendar", "get_calendar_order"],
                        "no profile read: the root view's read is the one for each account")
         XCTAssertEqual(Set(server.requests[sent...].map { $0.value(forHTTPHeaderField: "Authorization") }),
                        ["Bearer token-b"])
@@ -226,8 +227,8 @@ final class AppSessionTests: XCTestCase {
         // activities' next days beside its schools (school-search 06), and what only typing finds: the Event calendar and the
         // Town's two pages (search-helpful 07).
         let jobs = ["places", "place_photos", "place_names", "get_groups", "teams", "team_activities", "activities_next",
-                    "friends_dot", "get_my_changes", "get_my_mentions", "get_my_comment_notices", "get_town_calendar", "town_page",
-                    "town_page"]
+                    "friends_dot", "get_my_changes", "get_my_mentions", "get_my_comment_notices", "get_town_calendar",
+                    "get_calendar_order", "town_page", "town_page"]
         try await waitWhile(!Set(self.functions(from: 0)).isSuperset(of: jobs) || !session.townFeed.views.unsent.isEmpty)
 
         XCTAssertEqual(functions(from: 0).sorted(), jobs.sorted(), "each read once, and nothing else")

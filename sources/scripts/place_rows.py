@@ -18,6 +18,8 @@ city offices included; the place type stays a filter. One row per place in `plac
     home (https before http), then Facebook, then Instagram, one of each;
   - About: the site's own description, word for word, cut at the last full sentence; blank when the site has none.
     The page is read once with run.py's polite fetch and kept in .runs/place-rows/<town>/pages/.
+Beside each row, `place_facts` gets the registry's town, phone and other names (`aka`), which the owner match reads
+and no app does (BP app business-accounts 02); every run writes them again from the registry.
 
 A dry run prints what it would add and what it would change on the rows that exist, each add with where its spot
 came from; `--apply` writes. Running it again refreshes facts and never overwrites a field a person set: an
@@ -189,6 +191,13 @@ def row_of(entry, spot, links, about, town):
             "types": types, "source": SOURCE, "about": about or None, "links": links}
 
 
+def facts_of(entry):
+    """The entry's row in `place_facts`, what the owner match reads and no app does (BP app business-accounts 02):
+    its town, its listed phone as the registry writes it, and its other names."""
+    return {"entry_id": entry["id"], "town": entry["_town"], "phone": str(entry["phone"]).strip() if entry.get("phone") else None,
+            "other_names": [str(a) for a in entry.get("aka") or []]}
+
+
 def spot_town(spot, town):
     """"St. Joseph, MN 56374" from the map's locality and postcode, else the town's own name and state. The map's
     spelling of the town itself ("St Joseph", "Saint Joseph") gives way to the town file's."""
@@ -350,8 +359,9 @@ def existing_rows(db):
                           "logo_url,search_logo,hours,apple_place_id,closed_at,source&entry_id=not.is.null") or []
 
 
-def apply(db, adds, changes):
-    """Writes: the adds in one POST, each change its own PATCH. Returns the lines to say."""
+def apply(db, adds, changes, facts=()):
+    """Writes: the adds in one POST, each change its own PATCH, then every row's facts in one upsert. Returns the
+    lines to say."""
     lines = []
     if adds:
         rows = [{k: v for k, v in a.items() if not k.startswith("_")} for a in adds]
@@ -362,6 +372,9 @@ def apply(db, adds, changes):
         db.rest("PATCH", f"places?id=eq.{quote(row_id)}", fields, prefer="return=minimal")
     if changes:
         lines.append(f"changed {len(changes)} rows")
+    if facts:
+        db.rest("POST", "place_facts?on_conflict=entry_id", list(facts), prefer="resolution=merge-duplicates,return=minimal")
+        lines.append(f"wrote the facts of {len(facts)} places, {sum(1 for f in facts if f['phone'])} with a phone")
     return lines
 
 
@@ -426,10 +439,13 @@ def main():
     (folder / "plan.json").write_text(json.dumps({"adds": adds, "changes": changes,
                                                   "unplaced": [(e["id"], why) for e, why in unplaced]}, indent=1, default=str))
     print("\n".join(say(adds, changes, unplaced, notes, folder)))
+    rows = have | {a["entry_id"] for a in adds}
+    facts = [facts_of(e) for e in open_places(entries, args.town) if e["id"] in rows]
+    print(f"  facts: {len(facts)} places, {sum(1 for f in facts if f['phone'])} with a phone")
     if args.apply:
         if not db.keys.get("Authorization"):
             sys.exit("--apply needs the service role key (SUPABASE_SERVICE_ROLE_KEY), not the publishable key")
-        print("\n".join(apply(db, adds, changes)))
+        print("\n".join(apply(db, adds, changes, facts)))
 
 
 # --- self-test ---------------------------------------------------------------------------------------------------
@@ -556,6 +572,13 @@ def selftest():
         def rest(self, method, path, body=None, prefer=None):
             self.calls.append((method, path, body))
 
+    assert facts_of({**krewe, "phone": " +13205550100 "}) == {"entry_id": "krewe", "town": "stub-mn", "phone": "+13205550100",
+                                                             "other_names": ["Krewe Restaurant"]} \
+        and facts_of(church)["phone"] is None and facts_of(church)["other_names"] == [], "the facts the owner match reads"
+    fake = FakeDb()
+    said = apply(fake, adds, changes2, [facts_of(krewe)])
+    assert fake.calls[-1] == ("POST", "place_facts?on_conflict=entry_id", [facts_of(krewe)]) \
+        and said[-1] == "wrote the facts of 1 places, 0 with a phone", (said, fake.calls[-1])
     fake = FakeDb()
     said = apply(fake, adds, changes2)
     assert said == ["added 2 places", "changed 2 rows"] and fake.calls[0][0] == "POST" and fake.calls[0][1] == "places" \

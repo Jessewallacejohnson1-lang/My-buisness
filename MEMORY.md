@@ -48,8 +48,9 @@ or its `docs/rules/` file and leaves here.
   other home is a Profile. **Search**: places, businesses and the Town feed's Events; typing still
   finds Groups and neighbours. **You**: your Profile, with your full Calendar and Agenda seen only
   by you (five-tabs 03). Ordered per person: the Town feed, friend suggestions, and the Block Party
-  tab's Event of the day and Suggestions; every other list keeps a fixed order (BP app town-feed
-  14). The map is not a tab: it opens full-screen from the yellow disc in the Town top bar.
+  tab's Event of the day and Suggestions, and the Event calendar's day card (BP app feed-learns 24);
+  every other list keeps a fixed order (BP app town-feed 14). The map is not a tab: it opens
+  full-screen from the yellow disc in the Town top bar.
   Business has no tab. **Supersedes** the Town top bar's friends mark and You as "the fourth
   tab" in `docs/rules/architecture.md`.
 - 2026-11-06 — **A neighbour's code opened with no account sends the friend request by itself** (Jesse:

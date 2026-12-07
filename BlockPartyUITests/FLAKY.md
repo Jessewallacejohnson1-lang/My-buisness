@@ -50,7 +50,7 @@ flake moves to Fixed, dated, and stays there.
   at load 33 to 40 · no fix yet · red again 2026-11-13 in a full run on feat/game-logo-lift (game card logos; no
   poster or heart code) just after merging f9d31a9e, the same timed-out like, at load 45 to 57 · passed alone straight
   after, at load 10 to 29 · red again 2026-11-25 in a full run on feat/follow3-rating (onboarding's Follow 3; no Town
-  card code) at load about 36, passed alone straight after
+  card code) at load about 36, passed alone straight after · red again 2026-12-06 in a full run on feat/terms-privacy-app (Settings rows and the Welcome line; no card code) just after merging 16bb093d, "a tap on the card's heart didn't like it", after a hung run at load 50 · passed alone straight after
 - 2026-11-13 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` · red once on the Mac in that alone
   run, at load 40: "a double tap on the photo pushed the event page" (the two taps read as one) · passed in the full
   run just before · no fix yet: on a loaded Mac the double tap's gap can outlast the single-tap wait
@@ -91,6 +91,12 @@ flake moves to Fixed, dated, and stays there.
   no fix yet: the 0.05 s press-then-drag can land as a tap on a busy Mac; drag again until the poster moves
 
 ## Fixed
+
+- 2026-12-06 · `EventCalendarPageTests.testNextMonthTurnsTheMonthOnTheBlockPartyTabsCalendar` · red in 2 of 3 full runs
+  on feat/calendar-for-you, and in 1 of 29 runs alone on main (7 more passed in 23 to 37 s, against 8 s) ·
+  each photo the Event calendar draws ran Vision's face and saliency look on the simulator's CPU, all at once, and one
+  XCUITest look at the screen then took up to 19 s, past the 20 s wait · photos skip that look under `-ui-tests`: 16 of
+  16 alone at 8 to 10 s · fix in this commit
 
 - 2026-12-05 · `OnboardingFinishTests.testNextOnTheLastStepBringsUpTheTabs` ("the tabs never came up after Next": red twice
   in a full run on feat/small-ios-fixes-6, on GitHub at 8372222, and 39 of 40 on a fresh simulator) · Contacts reads

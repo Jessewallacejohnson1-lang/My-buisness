@@ -142,7 +142,7 @@ struct EventGoingSection: View {
             let wanted = going.isGoing
             await actions.goingLanded(item.id)
             guard !Task.isCancelled else { return }
-            let read = try? await Self.read(item, going: wanted)
+            let read = try? await Self.read(item)
             guard !Task.isCancelled else { return }
             if let read { people = read }
             readFor = wanted
@@ -218,19 +218,9 @@ struct EventGoingSection: View {
         FaceShape().inset(by: -GoingMetric.gap).fill(.black).blendMode(.destinationOut)
     }
 
-    /// `get_event_going`; under DEBUG `-town-samples` the sample friends on the card, then sample neighbours.
-    private static func read(_ item: FeedCardItem, going: Bool) async throws -> [Neighbor] {
-        let db = Supabase.app
-        return try await db.ask({
-            // A sample's id isn't a real one.
-            guard UUID(uuidString: item.id) != nil else { return [] }
-            return try await CommunityAPI(db).eventGoing(item.id)
-        }, sample: {
-            let names = Set(item.friendsGoing.map(\.name))
-            let friends = Neighbor.samples.filter { $0.relation == .friends && names.contains($0.firstName) }
-            let neighbors = Neighbor.samples.filter { $0.relation == .stranger } + Neighbor.sampleSuggestions.suffix(2)
-            return Array((friends + neighbors).prefix(going ? 500 : GoingWords.most))
-        })
+    /// `get_event_going`.
+    private static func read(_ item: FeedCardItem) async throws -> [Neighbor] {
+        try await CommunityAPI(.app).eventGoing(item.id)
     }
 }
 
