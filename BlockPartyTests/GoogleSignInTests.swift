@@ -233,22 +233,28 @@ final class GoogleSignInTests: XCTestCase {
         return OnboardingStore(defaults: defaults)
     }
 
-    func testANewAccountsNameBoxIsFilledAndItLandsOnTheNameStep() {
+    func testANewAccountsNameBoxesAreFilledAndItLandsOnTheNameStep() {
         let store = store()
-        store.loggedIn(onboarded: false, name: "Avery Lind")
-        XCTAssertEqual(store.name, "Avery Lind")
+        store.loggedIn(onboarded: false, name: "Avery Van Lind")
+        XCTAssertEqual(store.first, "Avery")
+        XCTAssertEqual(store.last, "Van Lind")
         XCTAssertEqual(store.step, .profile)
+        let one = self.store()
+        one.loggedIn(onboarded: false, name: "Avery")
+        XCTAssertEqual(one.first, "Avery")
+        XCTAssertNil(one.last)
     }
 
     func testATypedNameAndAFinishedAccountsNameAreLeftAlone() {
         let typed = store()
-        typed.name = "Ave"
+        typed.firstName = "Ave"
         typed.loggedIn(onboarded: false, name: "Avery Lind")
-        XCTAssertEqual(typed.name, "Ave")
+        XCTAssertEqual(typed.first, "Ave")
+        XCTAssertNil(typed.last)
 
         let finished = store()
         finished.loggedIn(onboarded: true, name: "Avery Lind")
-        XCTAssertEqual(finished.name, "", "a filled box would be saved over the account's own name")
+        XCTAssertNil(finished.first, "a filled box would be saved over the account's own name")
         XCTAssertTrue(finished.finished)
     }
 

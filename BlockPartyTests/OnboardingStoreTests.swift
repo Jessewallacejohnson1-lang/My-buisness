@@ -22,7 +22,7 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.barIndex, 0)
         var indexes: [Int] = []
         for _ in 1..<OnboardingStep.allCases.count { store.next(); indexes.append(store.barIndex) }
-        XCTAssertEqual(indexes, [0, 0, 1, 2, 3, 4, 5], "Name and Photo have no dashes (onboarding 55)")
+        XCTAssertEqual(indexes, [0, 0, 0, 1, 2, 3, 4, 5], "the Name steps and Photo have no dashes (onboarding 55)")
         XCTAssertEqual(OnboardingStep.barTotal, 5, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55)")
         XCTAssertEqual(store.step, .contacts)
         XCTAssertFalse(store.finished)
@@ -32,20 +32,22 @@ final class OnboardingStoreTests: XCTestCase {
 
     func testBackGoesToThePreviousStepAndStopsAtTheFirstQuestion() {
         let store = OnboardingStore(defaults: defaults)
-        store.next(); store.next(); store.next()
+        store.next(); store.next(); store.next(); store.next()
         XCTAssertEqual(store.step, .birthday)
         store.back()
         XCTAssertEqual(store.step, .photo)
         XCTAssertFalse(store.forward)
         store.back()
+        XCTAssertEqual(store.step, .called)
+        store.back()
         XCTAssertEqual(store.step, .profile)
         store.back()
-        XCTAssertEqual(store.step, .profile, "the account is made before the name step: Back would make a second one")
+        XCTAssertEqual(store.step, .profile, "the first question's back is the flow's sign-out, not a step (launch-ready 25)")
     }
 
     func testRelaunchResumesOnTheSameStep() {
         let store = OnboardingStore(defaults: defaults)
-        for _ in 0..<3 { store.next() }   // Welcome, Name, Photo
+        for _ in 0..<4 { store.next() }   // Welcome, Name, What Mom calls you, Photo
         XCTAssertEqual(OnboardingStore(defaults: defaults).step, .birthday)
     }
 
@@ -178,44 +180,75 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(next.arrivedBefore)
     }
 
-    // MARK: Profile as Clubhouse's two steps (onboarding 55; one step from 35 to 55)
+    // MARK: Profile: the name, what Mom calls you, the photo (onboarding 55, launch-ready 25)
 
-    func testTheNameStepComesFirstThenThePhotoThenBirthday() {
+    func testTheNameStepsComeFirstThenThePhotoThenBirthday() {
         let store = OnboardingStore(defaults: defaults)
         store.next()
         XCTAssertEqual(store.step, .profile)
-        XCTAssertEqual(store.step.question, "What Mom calls you", "Jesse's words")
+        XCTAssertEqual(store.step.question, "What's your name?", "Jesse's words (launch-ready 25)")
         XCTAssertFalse(store.step.dashed)
-        XCTAssertTrue(store.step.clubhouse)
+        XCTAssertTrue(store.screen.hingeFade, "the grey fade (launch-ready 26)")
+        store.next()
+        XCTAssertEqual(store.step, .called)
+        XCTAssertEqual(store.step.question, "What Mom calls you", "Jesse's words")
+        XCTAssertTrue(store.screen.hingeFade)
         store.next()
         XCTAssertEqual(store.step, .photo)
         XCTAssertEqual(store.step.question, "Add a profile pic", "the Reference's words (onboarding 57)")
         XCTAssertFalse(store.step.dashed)
-        XCTAssertFalse(store.step.clubhouse, "the Reference's wide pill, not Clubhouse's (onboarding 57)")
+        XCTAssertTrue(store.screen.hingeFade)
         store.next()
         XCTAssertEqual(store.step, .birthday)
         XCTAssertEqual(store.barIndex, 1, "the dashes start at Birthday")
-        XCTAssertFalse(store.step.clubhouse, "every step's pill again")
+        XCTAssertFalse(store.screen.profilePart, "every step's pill again")
     }
 
-    func testAFlowSavedOnTheOldNameStepResumesOnProfileWithWhatWasTyped() {
+    func testAFlowSavedOnTheNameStepResumesThereWithBothNames() {
         defaults.set("name", forKey: "onboarding.step")
         defaults.set("Avery", forKey: "onboarding.firstName")
         defaults.set("Lund", forKey: "onboarding.lastName")
         let store = OnboardingStore(defaults: defaults)
         XCTAssertEqual(store.step, .profile)
-        XCTAssertEqual(store.name, "Avery Lund")
-        XCTAssertEqual(store.displayName, "Avery Lund")
+        XCTAssertEqual(store.first, "Avery")
+        XCTAssertEqual(store.last, "Lund")
+        XCTAssertNil(store.displayName, "what Mom calls you waits for its own step")
+    }
+
+    func testWhatMomCallsYouStartsOnTheFirstNameAndKeepsWhatWasTyped() {
+        let store = OnboardingStore(defaults: defaults)
+        store.next()
+        store.firstName = " Avery "
+        store.lastName = "Lund"
+        store.next()
+        XCTAssertEqual(store.step, .called)
+        XCTAssertEqual(store.displayName, "Avery")
+        store.name = "Ave"
+        store.back()
+        store.next()
+        XCTAssertEqual(store.displayName, "Ave", "a name typed there stays")
     }
 
     func testAFlowSavedOnThePhotoStepResumesThereWithItsPhoto() {
         defaults.set("photo", forKey: "onboarding.step")
-        defaults.set("Avery", forKey: "onboarding.firstName")
+        defaults.set("Avery", forKey: "onboarding.name")
         defaults.set(Data([4, 2]), forKey: "onboarding.photo")
         let store = OnboardingStore(defaults: defaults)
         XCTAssertEqual(store.step, .photo, "the Photo step is back (onboarding 55)")
         XCTAssertEqual(store.name, "Avery")
         XCTAssertEqual(store.photo, Data([4, 2]))
+    }
+
+    func testTheNameStepNeedsBothNames() {
+        let store = OnboardingStore(defaults: defaults)
+        store.next()
+        XCTAssertFalse(store.nextBar(form: AccountForm(), suggestions: nil).allowed, "nothing typed")
+        store.firstName = "Avery"
+        XCTAssertFalse(store.nextBar(form: AccountForm(), suggestions: nil).allowed, "no last name")
+        store.lastName = "  "
+        XCTAssertFalse(store.namesDone, "spaces aren't a name")
+        store.lastName = "Lund"
+        XCTAssertTrue(store.nextBar(form: AccountForm(), suggestions: nil).allowed)
     }
 
     func testProfileNeedsANameAndTheBioIsOptional() {
@@ -235,11 +268,15 @@ final class OnboardingStoreTests: XCTestCase {
     func testNameBioAndPhotoSurviveARelaunch() {
         let store = OnboardingStore(defaults: defaults)
         store.next()
+        store.firstName = "Avery"
+        store.lastName = "Lund"
         store.name = "Avery Lund"
         store.bio = "Coffee and lakes."
         store.photo = Data([1, 2, 3])
         let again = OnboardingStore(defaults: defaults)
         XCTAssertEqual(again.step, .profile)
+        XCTAssertEqual(again.first, "Avery")
+        XCTAssertEqual(again.last, "Lund")
         XCTAssertEqual(again.name, "Avery Lund")
         XCTAssertEqual(again.bio, "Coffee and lakes.")
         XCTAssertEqual(again.photo, Data([1, 2, 3]))

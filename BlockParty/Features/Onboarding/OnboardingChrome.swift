@@ -46,15 +46,12 @@ struct OnboardingBackdrop: View {
     var deep = false
     /// Follow 3's night over that (onboarding 50).
     var night = false
-    /// Clubhouse's Name step (onboarding 55): the colour all the way down, no fade.
-    var flat = false
     /// Log in, Create account and Forgot password, over the rest as they come and go.
     var account = false
 
     var body: some View {
         ZStack(alignment: .top) {
             tint == nil ? Hue.onboardingCanvas : Hue.bigArtCanvas
-            (tint ?? Hue.onboardingCanvas).opacity(flat ? 1 : 0)
             // One colour under a still mask, so a move between steps glides the colour alone.
             (tint ?? Hue.onboardingCanvas)
                 .frame(height: BigArt.fadeEnd)
@@ -293,21 +290,14 @@ struct OnboardingNextBar: View {
     /// Phone's not-allowed look on the account screens' fade and the Photo step's, the black pill at 28% (onboarding 39, 57):
     /// the grey one is lost there.
     var account = false
-    /// The Photo step's off look on that fade: only the fill at 28%, its white word still solid (mock v3, onboarding 57).
+    /// The Name and Photo steps' off look on that fade: only the fill at 28%, its white word still solid (mock v3,
+    /// onboarding 57; launch-ready 25).
     var wordStays = false
-    /// Clubhouse's "Next →" on the Name step (onboarding 55): 20 pt words and an arrow, on the
-    /// `narrow` pill. VoiceOver hears the title alone.
-    var arrow = false
     let action: () -> Void
 
     static let height: CGFloat = 48
-    /// Clubhouse's pill, 199.3 x 49.3 pt measured (`references/profile-clubhouse/SPEC.md`).
-    static let narrow: CGFloat = 199
-    static let narrowHeight: CGFloat = 49
 
     @State private var shakes = 0
-    /// The arrow and the 8 pt before it, at 20 pt (title3), growing with large text.
-    @ScaledMetric(relativeTo: .title3) private var arrowRoom: CGFloat = 28
 
     var body: some View {
         Button {
@@ -315,32 +305,23 @@ struct OnboardingNextBar: View {
             if allowed { action() } else { shakes += 1; Haptics.error() }
         } label: {
             // One view around the branches: bare, the style's frame and capsule went round each branch, and a
-            // move to or from the Name step cross-faded two pills (onboarding 55's frames).
-            // The one "Next" stays put between the pills; only the arrow comes and goes.
+            // move between steps cross-faded two pills (onboarding 55's frames).
             ZStack {
                 if busy {
                     ProgressView().tint(allowed ? Hue.surface : Hue.nextOffWords)
                 } else {
-                    HStack(spacing: 0) {
-                        Text(title)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            // "Follow 3 more" rolls to 2, and back up on an unfollow (onboarding 26): Apple's
-                            // number roll, the bar holding still.
-                            .contentTransition(.numericText(value: Double(count)))
-                            .animation(.snappy, value: title)
-                        // Always here, shut to nothing off the Name step: added and taken away, it
-                        // trailed behind on the wrong side of Next as the pill changed width.
-                        Image(systemName: "arrow.right")
-                            .padding(.leading, 8)
-                            .frame(width: arrow ? arrowRoom : 0, alignment: .leading)
-                            .opacity(arrow ? 1 : 0)
-                    }
-                    .font(arrow ? .apple(20, weight: .semibold) : .apple(17, weight: .semibold))
+                    Text(title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        // "Follow 3 more" rolls to 2, and back up on an unfollow (onboarding 26): Apple's
+                        // number roll, the bar holding still.
+                        .contentTransition(.numericText(value: Double(count)))
+                        .animation(.snappy, value: title)
+                        .font(.apple(17, weight: .semibold))
                 }
             }
         }
-        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, wordStays: wordStays, height: arrow ? Self.narrowHeight : Self.height))
+        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, wordStays: wordStays, height: Self.height))
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")

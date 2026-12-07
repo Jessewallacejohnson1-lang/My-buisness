@@ -208,13 +208,15 @@ final class ProfileModel {
     /// the answers given travel. Throws, keeping nothing, when the photo or the row is refused. A bio
     /// goes from a real account only, as Edit profile's does: till there is one, all of them wait on
     /// the phone with it, so it isn't lost.
-    private func saveAnswers(name: String?, bio: String?, photo: Data?, interests: [String]) async throws {
+    private func saveAnswers(name: String?, bio: String?, photo: Data?, interests: [String],
+                             first: String? = nil, last: String? = nil) async throws {
         guard bio == nil || canDescribe else { throw BioWaits() }
         turn += 1
         var url: String?
         let bio = bio.map(Self.clampBio)
         if let photo { url = try await profiles.uploadPhoto(photo) }
-        try await profiles.setNameAndPhoto(displayName: name, avatarUrl: url, bio: bio, interests: interests)
+        try await profiles.setNameAndPhoto(displayName: name, avatarUrl: url, bio: bio, interests: interests,
+                                           first: first, last: last)
         turn += 1   // and a read sent while it was out
         if let name { displayName = name }
         if let bio { self.bio = bio }
@@ -296,7 +298,8 @@ final class ProfileModel {
     private func sendAnswers(_ onboarding: OnboardingStore) async {
         guard onboarding.finished else { return }
         await onboarding.saveAnswers { name, bio, photo in
-            try await saveAnswers(name: name, bio: bio, photo: photo, interests: onboarding.picks)
+            try await saveAnswers(name: name, bio: bio, photo: photo, interests: onboarding.picks,
+                                  first: onboarding.first, last: onboarding.last)
         }
         guard auth.hasAccount else { return }
         let community = CommunityAPI(supabase)
