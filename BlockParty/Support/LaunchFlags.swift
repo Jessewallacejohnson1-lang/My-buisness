@@ -303,7 +303,7 @@ nonisolated enum LaunchFlags {
         /// fills it with sample changes. Pair with `-open-tab town`.
         case openNotifications = "-open-notifications"
         /// `-open-page town|city` pushes the Town's own page or its City's, as the Town bar's wordmark menu does
-        /// (follows 04). Under `-town-samples` both read samples: the first Event of each (Shop Small Crawl on the
+        /// (follows 04); `-open-page <uuid>` any other page by its id, an Organizer's drawn as a Place's (business-accounts 08). Under `-town-samples` both read samples: the first Event of each (Shop Small Crawl on the
         /// Town's, City Council Meeting on the City's, also the City Council board's meeting) carries a hearted card
         /// with 12 hearts, so its Event page shows the heart red from the row's card alone (inside-cards 27).
         case openPage = "-open-page"

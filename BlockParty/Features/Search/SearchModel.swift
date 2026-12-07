@@ -235,7 +235,10 @@ struct SearchLogo: Hashable {
 
     /// The photo-shoot backdrop in the logo's own hue, light at the centre top where
     /// the light hits and a little deeper at the edges.
-    var backdrop: [Color] {
+    var backdrop: [Color] { Self.backdrop(hue: hue, chroma: chroma) }
+
+    /// The same for any logo's hue: an Organizer's page with no cover (business-accounts 08).
+    static func backdrop(hue: Double, chroma: Bool) -> [Color] {
         let s: Double = chroma ? 30 : 9
         return [Hue.hsl(hue, s, 94), Hue.hsl(hue, s, 87), Hue.hsl(hue, max(5, s - 6), 76)]
     }

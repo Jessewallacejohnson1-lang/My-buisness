@@ -536,8 +536,9 @@ struct MainTabsView: View {
                #"{"name":"","id":"\#(id)","local":true}"#.utf8)) {
             opener.open(.team(team))
         }
-        // `-open-page town|city` pushes that Town page (follows 04).
-        if let kind = LaunchFlags.value(.openPage).flatMap({ TownPageKind(slug: $0) }) {
+        // `-open-page town|city|<page uuid>` pushes that page (follows 04; any other by its id, business-accounts 08).
+        if let kind = LaunchFlags.value(.openPage).flatMap({ value in
+            TownPageKind(slug: value) ?? UUID(uuidString: value).map { _ in .page(id: value, name: "") } }) {
             opener.open(.townPage(kind))
         }
         // `-open-event <id>` pushes that Event's page once the Town feed has it (e1 to e7

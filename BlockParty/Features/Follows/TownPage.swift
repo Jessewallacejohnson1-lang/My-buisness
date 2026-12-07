@@ -76,8 +76,23 @@ struct TownPageInfo: Decodable, Hashable {
     let events: [Event]
     /// A City's boards, A to Z; none for the Town's own page.
     let boards: [Board]
+    /// An Organizer's page, and a College's or a School's, drawn as a Place page (business-accounts 08): its own words,
+    /// website, Facebook and Instagram, and logo. All optional, so a read from before them still decodes.
+    var about: String? = nil
+    var links: [PlaceLink]? = nil
+    var logo: Logo? = nil
+    /// An Organizer's page nobody runs yet: it asks "Is this your page?". Never a College's or a School's.
+    var claimable: Bool? = nil
+    /// Its own website's domain, where the Claim's email code goes; nil with none of its own.
+    var emailDomain: String? = nil
 
     var target: FollowTarget { FollowTarget(type: .page, id: id) }
+
+    /// Its logo's file and hue in degrees; no hue for a black, white or grey one.
+    struct Logo: Decodable, Hashable {
+        let url: String
+        var hue: Double? = nil
+    }
 
     /// One coming Event, or one of a board's meetings (`board_meetings`).
     struct Event: Decodable, Hashable, Identifiable {
@@ -244,6 +259,9 @@ nonisolated enum TownPageMetric {
     static let tileGap: CGFloat = 12
     static let row: CGFloat = 64
     static let loadingRows = 3
+    /// A Place-drawn page's hairline 20 pt under what's above it and "Events" 18 pt under that (07's screen 8).
+    static let placeRuleTop: CGFloat = 20
+    static let placeEventsTop: CGFloat = 18
 }
 
 /// The two pages behind one switch.
@@ -259,25 +277,39 @@ struct TownPageView: View {
         _model = State(initialValue: TownPageModel(shown: shown))
     }
 
+    /// Any page but the Town's own two is drawn as a Place page (business-accounts 08, 07's screen 8): its cover with a
+    /// straight foot, its logo on it at the left and Follow beside it, then its name, links and About.
+    private var asPlace: Bool { !TownPageKind.switchable.contains(model.shown) }
+
     var body: some View {
+        let corner = asPlace ? 0 : Event.sheetCorner
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                TownPagePhoto(kind: model.shown, page: model.page)
+                if asPlace {
+                    PageCover(page: model.page)
+                } else {
+                    TownPagePhoto(kind: model.shown, page: model.page)
+                }
                 VStack(alignment: .leading, spacing: 0) {
-                    TownPageHeader(model: model)
-                        .padding(.top, TownPageMetric.headerTop)
-                    TownPageLists(model: model)
+                    if asPlace {
+                        PageHead(model: model)
+                    } else {
+                        TownPageHeader(model: model)
+                            .padding(.top, TownPageMetric.headerTop)
+                    }
+                    TownPageLists(model: model, asPlace: asPlace)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, TownPageMetric.side)
                 .padding(.bottom, 40)
-                .background(Hue.paper, in: UnevenRoundedRectangle(topLeadingRadius: Event.sheetCorner,
-                                                                 topTrailingRadius: Event.sheetCorner, style: .continuous))
+                .background(Hue.paper, in: UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner,
+                                                                 style: .continuous))
             }
         }
         .refreshable { await model.load(actions) }
-        .onScrollGeometryChange(for: Bool.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top > geo.containerSize.width / GroupPage.Metric.heroAspect - 80
+        .onScrollGeometryChange(for: Bool.self) { [asPlace] geo in
+            let aspect = asPlace ? BusinessPage.heroAspect : GroupPage.Metric.heroAspect
+            return geo.contentOffset.y + geo.contentInsets.top > geo.containerSize.width / aspect - 80
         } action: { _, past in
             pastPhoto = past
         }
@@ -370,6 +402,147 @@ private struct TownPagePhoto: View {
     }
 }
 
+/// An Organizer's, a College's or a School's cover, a Place page's: Luma's height with a straight foot, its credit at the
+/// right (the logo has the left). With no photo, the logo's own hue as Search's tile draws it; grey while it reads.
+private struct PageCover: View {
+    let page: TownPageInfo?
+
+    private typealias Event = EventPage.Metric
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(BusinessPage.heroAspect, contentMode: .fit)
+            .overlay(alignment: .top) {
+                GeometryReader { proxy in
+                    Group {
+                        if let url = page?.picture.flatMap(URL.init(string:)) {
+                            FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
+                        } else if let page {
+                            SearchBackdrop(colors: SearchLogo.backdrop(hue: page.logo?.hue ?? 0,
+                                                                       chroma: page.logo?.hue != nil))
+                        } else {
+                            Hue.fill
+                        }
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
+                    .transition(.opacity)
+                }
+            }
+            .pullStretch()
+            .overlay(alignment: .bottomTrailing) {
+                PhotoCredit(names: page?.pictureCredit.map { [$0] } ?? [])
+                    .padding(.trailing, Event.inset - PhotoCredit.edgeInset)
+                    .padding(.bottom, Event.counterBottom - PhotoCredit.edgeInset)
+            }
+            .animation(Motion.smooth, value: page)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A Place page's head (BusinessPage's): the logo on a white disc, its middle on the cover's foot at the left, else its
+/// first letter; Follow beside it; the name 16 pt under the disc and what it is with its count; the links as grey icons,
+/// the friends who follow, About, and "Is this your page?" while nobody runs an Organizer's. The name is known before the
+/// read; the rest waits for it.
+private struct PageHead: View {
+    let model: TownPageModel
+    @Environment(RealLifeActions.self) private var actions
+    @Environment(OwnerModel.self) private var owner
+    @Environment(\.feedViews) private var taps
+
+    var body: some View {
+        let page = model.page
+        let links = BusinessPage.rows(page?.links ?? [])
+        let overhang = links.isEmpty ? 0 : SearchMetric.bizTapOverhang
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: ProfileMetric.sideGap) {
+                disc(page)
+                Spacer(minLength: 0)
+                if let page {
+                    FollowButton(target: page.target, name: page.name, size: .side)
+                        .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2, coverFoot: 0)
+                                 - ProfileMetric.side / 2)
+                        .transition(.opacity)
+                }
+            }
+
+            Text(page?.name ?? model.shown.name)
+                .font(.displaySemi(26))
+                .tracking(ProfileMetric.nameTracking)
+                .foregroundStyle(Hue.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, ProfileMetric.nameUnder)
+
+            kindLine(page)
+                .padding(.top, SearchMetric.bizKindTop)
+
+            if let page {
+                if !links.isEmpty {
+                    LinkIcons(links: links) { taps?.insight(page.id, .page, $0.kind) }
+                }
+                FollowedBy(target: page.target, top: SearchMetric.bizFriendsTop - overhang)
+                if let about = page.about, !about.isEmpty {
+                    AboutSection(text: about)
+                        .padding(.top, SearchMetric.bizAboutTop - overhang)
+                }
+                // One line under About while nobody runs it (07's screens 3 and 8), as a Place page's.
+                if page.claimable == true, owner.mine == nil, actions.hasAccount {
+                    Button {
+                        owner.setup = .place(PlaceMatch(entryId: page.id, name: page.name, address: page.kind,
+                                                        logoUrl: page.logo?.url, emailDomain: page.emailDomain,
+                                                        page: true))
+                    } label: {
+                        Text("Is this your page?")
+                            .font(.sansSemibold(15))
+                            .foregroundStyle(Hue.ink)
+                            .underline(color: Hue.hairline)
+                            .frame(minHeight: PageMetric.tapMin)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.dim))
+                    .padding(.top, page.about == nil ? SearchMetric.bizAboutTop - overhang : 4)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Motion.smooth, value: page)
+        // The follower count on the kind line and the friends under it.
+        .task(id: page?.id) { if let page { await actions.refreshFollow(page.target) } }
+    }
+
+    /// 80 pt, a 4 pt ring of paper round it, its lower half under the cover's foot.
+    private func disc(_ page: TownPageInfo?) -> some View {
+        LogoDisc(logo: page?.logo.flatMap { URL(string: $0.url) }, initial: (page?.name ?? model.shown.name).initial,
+                 logoSide: BusinessPage.logoSide, letter: .sansSemibold(34), fits: true)
+            .frame(width: ProfileMetric.picture, height: ProfileMetric.picture)
+            .overlay { Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
+            .padding(ProfileMetric.ring)
+            .background(Hue.paper, in: Circle())
+            .padding(-ProfileMetric.ring)
+            .padding(.top, -ProfileMetric.picture / 2)
+            // The name says whose page it is.
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func kindLine(_ page: TownPageInfo?) -> some View {
+        if let page {
+            Text([page.kind, FollowWords.count(actions.follow(page.target).count)].compactMap { $0 }
+                .joined(separator: " · "))
+                .font(.sans(16))
+                .foregroundStyle(Hue.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.numericText())
+                .animation(Motion.smooth, value: actions.follow(page.target).count)
+        } else if !model.failed.contains(model.shown) {
+            SkeletonLine(widthFraction: 0.5, height: 16)
+                .shimmering()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// A pushed page's bar: Back at the leading edge, as Following's.
 private struct TownPageBar: View {
     let back: () -> Void
@@ -441,12 +614,27 @@ private struct TownPageHeader: View {
 /// Coming up, and the City's boards; their rows' shapes while the page reads.
 private struct TownPageLists: View {
     let model: TownPageModel
+    /// A Place page's "Events" under a hairline (07's screen 8), not "Coming up".
+    var asPlace = false
 
     var body: some View {
         if let page = model.page {
-            TownPageSection(title: "Coming up")
+            if asPlace {
+                Hue.hairline
+                    .frame(height: 1)
+                    .padding(.top, TownPageMetric.placeRuleTop)
+                TownPageSection(title: "Events", top: TownPageMetric.placeEventsTop)
+            } else {
+                TownPageSection(title: "Coming up")
+            }
             if page.events.isEmpty {
-                TownNothingYet()
+                if asPlace {
+                    Text("No Events coming up.")
+                        .font(.sans(16))
+                        .foregroundStyle(Hue.inkSecondary)
+                } else {
+                    TownNothingYet()
+                }
             } else {
                 ForEach(page.events) { TownEventRow(event: $0) }
             }
@@ -460,7 +648,7 @@ private struct TownPageLists: View {
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.top, TownPageMetric.sectionTop)
         } else {
-            TownPageSection(title: "Coming up")
+            TownPageSection(title: asPlace ? "Events" : "Coming up")
             TownRowsLoading()
         }
     }
@@ -468,13 +656,14 @@ private struct TownPageLists: View {
 
 private struct TownPageSection: View {
     let title: String
+    var top = TownPageMetric.sectionTop
 
     var body: some View {
         Text(title)
             .font(.displaySemi(17))
             .foregroundStyle(Hue.ink)
             .accessibilityAddTraits(.isHeader)
-            .padding(.top, TownPageMetric.sectionTop)
+            .padding(.top, top)
             .padding(.bottom, TownPageMetric.rowsTop - (TownPageMetric.row - TownPageMetric.tile) / 2)
     }
 }

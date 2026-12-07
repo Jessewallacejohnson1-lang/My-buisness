@@ -160,6 +160,25 @@ final class TownPageModelTests: XCTestCase {
 
     /// A Town page's and a board's Event rows say how each repeats, for the Event page they open when the Town
     /// feed hasn't their card (BP app inside-cards 23); a one-off, and a read from before it, say none.
+    /// An Organizer's page brings its logo, About, links and Claim (business-accounts 08); a read from before them,
+    /// and a logo with no hue, still decode.
+    func testAnOrganizersPageReadsItsProfile() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let json = #"{"id":"p","name":"Trivia Mafia","kind":"Trivia nights","picture":null,"picture_kind":null,"events":[],"boards":[],"about":"Pub trivia.","links":[{"kind":"website","url":"https://triviamafia.com/"},{"kind":"facebook","url":"https://www.facebook.com/triviamafia"}],"logo":{"url":"https://x/logo.webp","hue":null},"claimable":true,"email_domain":"triviamafia.com"}"#
+        let page = try decoder.decode(TownPageInfo.self, from: Data(json.utf8))
+        XCTAssertEqual(page.about, "Pub trivia.")
+        XCTAssertEqual(BusinessPage.rows(page.links ?? []).map(\.text), ["triviamafia.com", "Facebook"])
+        XCTAssertEqual(page.logo?.url, "https://x/logo.webp")
+        XCTAssertNil(page.logo?.hue)
+        XCTAssertEqual(page.claimable, true)
+        XCTAssertEqual(page.emailDomain, "triviamafia.com")
+        let before = #"{"id":"p","name":"Joetown","kind":"Town events","picture":null,"picture_kind":"town","events":[],"boards":[]}"#
+        let old = try decoder.decode(TownPageInfo.self, from: Data(before.utf8))
+        XCTAssertNil(old.logo)
+        XCTAssertNil(old.claimable)
+    }
+
     func testAPagesEventRowsSayHowTheyRepeat() throws {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
