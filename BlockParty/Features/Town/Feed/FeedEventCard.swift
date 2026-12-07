@@ -10,7 +10,7 @@
 //  opens its own page (follows 08); one with no page of its own opens the Event's.
 //
 //  The card has no container of its own: no fill, no border, no shadow. The only
-//  edge on screen is the PICTURE's: it is inset by `contentInset` like everything
+//  edge on screen is the PICTURE's: it is inset by `inset` like everything
 //  else on the card, carries a 20pt corner and takes the photo's own shape, so an
 //  event reads as a cut card sunk into the page rather than a photo running off both
 //  bezels. The title, when, the place and who's going stay over it (Jesse, 2026-10-19, BP app
@@ -33,7 +33,8 @@ struct FeedEventCard: View {
     /// Share in the card's hold menu.
     let onShare: (() -> Void)?
     let debugAutoplay: Bool
-
+    /// Its sides: the Town feed's 8 (`TownFeedMetric.cardInset`), the Block Party tab's 16.
+    let inset: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     /// Read so the card's one-line labels can take a second line at accessibility
@@ -68,10 +69,12 @@ struct FeedEventCard: View {
     /// A tap on its host goes up with the Town feed's views (feed-learns 02).
     @Environment(\.feedViews) private var taps
 
-    init(item: FeedCardItem, onShare: (() -> Void)? = nil, debugAutoplay: Bool = false) {
+    init(item: FeedCardItem, onShare: (() -> Void)? = nil, debugAutoplay: Bool = false,
+         inset: CGFloat = TownFeedMetric.contentInset) {
         self.item = item
         self.onShare = onShare
         self.debugAutoplay = debugAutoplay
+        self.inset = inset
     }
 
     var body: some View {
@@ -145,7 +148,7 @@ struct FeedEventCard: View {
             .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why, share: onShare,
                                    story: { SharePayload.event(item).story }, report: item.why == nil ? nil : $menuPresented, event: item))
             // The feed's side insets, outside the card and its buttons, so it lifts as the card alone.
-            .padding(.horizontal, TownFeedMetric.contentInset)
+            .padding(.horizontal, inset)
 
             // The line under a card with no photo, or called off: the faces and the count, its middle
             // 24 pt under the card as Instagram's is (event-card 07); "You're going!" once you are.
@@ -154,7 +157,7 @@ struct FeedEventCard: View {
                 RSVPArea(item: item, words: rsvp, onInvite: nil)
                     .frame(minHeight: MeetupPillStyle.minTarget)
                     .padding(.top, rsvp.pill == nil ? 2 : 12)
-                    .padding(.horizontal, TownFeedMetric.contentInset)
+                    .padding(.horizontal, inset)
                     .transition(.opacity)
             }
         }

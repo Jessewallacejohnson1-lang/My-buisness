@@ -77,9 +77,9 @@ extension TownFeedEntry.Item {
 }
 
 extension TownFeedItem {
-    /// The pictures this Town card draws in a column `width` points wide.
-    func pictures(width: CGFloat) -> FeedPictures {
-        let inset = width - 2 * TownFeedMetric.contentInset
+    /// The pictures this Town card draws in a column `width` points wide, `inset` in from each side.
+    func pictures(width: CGFloat, inset side: CGFloat = TownFeedMetric.contentInset) -> FeedPictures {
+        let inset = width - 2 * side
         switch self {
         case .event(let item), .again(.event(let item), _):
             return .of(item, width: inset)
@@ -147,7 +147,9 @@ enum FeedReadAhead {
     }
 
     static func read(_ items: [TownFeedItem], after index: Int, width: CGFloat, scale: CGFloat) {
-        read(count: items.count, after: index, width: width, scale: scale) { items[$0].pictures(width: width) }
+        read(count: items.count, after: index, width: width, scale: scale) {
+            items[$0].pictures(width: width, inset: TownFeedMetric.cardInset)
+        }
     }
 
     /// Any list's read ahead: `pictures` says what its row at an index draws, and only the rows in the window are
