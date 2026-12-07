@@ -857,7 +857,7 @@ struct NewPostSheet: View {
                 }
             }
             .background(Hue.paper)
-            .navigationTitle(NewPostCopy.title(editing: model.editing != nil, group: group != nil))
+            .navigationTitle(NewPostCopy.title(editing: model.editing != nil, group: group != nil || (asPlace != nil && model.event)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -979,7 +979,8 @@ struct NewPostSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .animation(nil, value: model.draft.tagged)
                 }
-                if let group { hostPill(group) } else { audience }
+                // A Place's Event is the Town's: no pill, as 07's screen 7.
+                if let group { hostPill(group) } else if asPlace == nil || !model.event { audience }
             }
         }
     }
@@ -1062,16 +1063,6 @@ struct NewPostSheet: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: NewPostMetric.chipGap) {
-                // As your Place (business-accounts 09, 07's screen 7): News or Event, in place of Tag friends and Place.
-                if asPlace != nil {
-                    chip(on: !model.event, label: NewPostCopy.news) {
-                        Image(systemName: "newspaper").font(.glyph(15))
-                    } action: {
-                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(false) }
-                        focus = .words
-                    }
-                    .accessibilityAddTraits(!model.event ? .isSelected : [])
-                }
                 // Editing (town-feed 44), Place alone: who it's with and what it is stay.
                 if !model.event && model.editing == nil && asPlace == nil {
                     let tagged = model.draft.tagged
@@ -1086,7 +1077,7 @@ struct NewPostSheet: View {
                     } action: { focus = nil; path.append(.tag) }
                     .transition(.opacity)
                 }
-                if asPlace == nil || model.event {
+                if asPlace == nil {
                     chip(on: model.draft.location != nil, label: model.draft.location ?? NewEventCopy.place) {
                         MapPinGlyph(size: NewPostMetric.chipIcon)
                     } action: { focus = nil; path.append(.place) }
@@ -1103,6 +1094,17 @@ struct NewPostSheet: View {
                         focus = model.event ? .name : .words
                     }
                     .accessibilityAddTraits(model.event ? .isSelected : [])
+                }
+                // As your Place (business-accounts 09, 07's screen 7): Event or News, in place of Tag friends and Place
+                // (an Event's Place row sits under its name).
+                if asPlace != nil {
+                    chip(on: !model.event, label: NewPostCopy.news) {
+                        Image(systemName: "newspaper").font(.glyph(15))
+                    } action: {
+                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(false) }
+                        focus = .words
+                    }
+                    .accessibilityAddTraits(!model.event ? .isSelected : [])
                 }
             }
             .padding(.horizontal, NewPostMetric.side)
