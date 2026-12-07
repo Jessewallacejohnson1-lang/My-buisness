@@ -165,6 +165,7 @@ struct OnboardingHeading: View {
                 BlockPartyWordmark(height: 180 / BlockPartyWordmark.aspect)
                     .foregroundStyle(Hue.ink)
                     .frame(height: Self.disc)
+                    .accessibilityHidden(true)   // like the circle it replaces: the title is the heading
             } else if let symbol {
                 Image(systemName: symbol)
                     .font(.glyph(24, weight: .regular))
