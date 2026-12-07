@@ -48,9 +48,10 @@ async function build() {
   await db.exec(`set timezone = 'UTC'`);
   // The API roles (service_role skips row security), their grants and the owner's default grants, and
   // stand-ins for the platform's auth, storage and Realtime (row security on, as live), cron, Vault and pgsql-http,
-  // and pg_trgm in schema extensions, as live.
+  // and pg_trgm in schema extensions, as live, and pg_net's http_post.
   // No other role may use schema auth, as live. A web call is kept in fake.calls and answered from the
-  // one row a story puts in fake.answer. A pg_cron job is kept by its name in fake.schedules.
+  // one row a story puts in fake.answer; a pg_net call is kept there too, and fails while a story has
+  // `set fake.net_down = 'on'`. A pg_cron job is kept by its name in fake.schedules.
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     create schema extensions; create extension pg_trgm schema extensions; create schema auth; create schema storage; create schema cron; create schema fake;
@@ -100,6 +101,14 @@ async function build() {
     begin
       insert into fake.calls values (r.uri, r.headers::text, r.content);
       return (select (a.status, 'application/json', null, a.content)::extensions.http_response from fake.answer a);
+    end $$;
+    create schema net;
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}',
+                                  timeout_milliseconds int default 5000) returns bigint language plpgsql as $$
+    begin
+      if current_setting('fake.net_down', true) = 'on' then raise exception 'pg_net: request not queued'; end if;
+      insert into fake.calls values (url, headers::text, body::text);
+      return 1;
     end $$;
     create schema realtime;
     grant usage on schema realtime to anon, authenticated, service_role;
