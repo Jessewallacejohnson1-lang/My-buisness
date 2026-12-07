@@ -446,7 +446,7 @@ struct SchoolTop: View {
 }
 
 /// The school's short name in the bar once the top has folded into it.
-private struct SchoolBarTitle: View {
+struct SchoolBarTitle: View {
     let fold: SchoolFoldBox
     let title: String
 
@@ -464,7 +464,7 @@ private struct SchoolBarTitle: View {
 }
 
 /// Behind the bar: nothing at rest, the deep shade over a blur once the top has folded.
-private struct SchoolBarGround: View {
+struct SchoolBarGround: View {
     let fold: SchoolFoldBox
     let color: Color
 

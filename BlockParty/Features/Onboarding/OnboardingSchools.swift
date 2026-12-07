@@ -149,6 +149,12 @@ private struct SchoolPickSheet: View {
             .padding(.bottom, 40)
             .background(alignment: .top) { TeamPage.fade(colors) }
         }
+        // The top folds into the bar as the list scrolls, as on the school's page: no row runs under Close.
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            SchoolFold.progress(geometry.contentOffset.y + geometry.contentInsets.top)
+        } action: { _, progress in
+            fold.progress = progress
+        }
         .scrollDismissesKeyboard(.interactively)
         .background(colors.deep.ignoresSafeArea())
         .overlay(alignment: .top) { bar(colors) }
@@ -162,33 +168,39 @@ private struct SchoolPickSheet: View {
         profile = read
     }
 
-    /// Close and the whole school's Follow, in the school's tinted glass, as its page's Back and Follow.
+    /// Close and the whole school's Follow, in the school's tinted glass, as its page's Back and Follow; the bar
+    /// fills in behind them, its name with it, as the top folds away.
     private func bar(_ colors: TeamPage.SchoolColors) -> some View {
         let following = follows.contains(school.target)
-        return HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.glyph(17, weight: .semibold))
-                    .foregroundStyle(Hue.nameOnDark)
-                    .frame(width: SchoolMetric.bar, height: SchoolMetric.bar)
-                    .glassEffect(.regular.tint(colors.glass).interactive(), in: Circle())
+        return ZStack {
+            SchoolBarTitle(fold: fold, title: school.name)
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.glyph(17, weight: .semibold))
+                        .foregroundStyle(Hue.nameOnDark)
+                        .frame(width: SchoolMetric.bar, height: SchoolMetric.bar)
+                        .glassEffect(.regular.tint(colors.glass).interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                Spacer()
+                Button {
+                    Haptics.light()
+                    toggle(school.target)
+                } label: {
+                    SchoolFollowLabel(following: following, tint: colors.glass)
+                }
+                .buttonStyle(.plain)
+                .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: following)
+                .accessibilityLabel("\(following ? "Following" : "Follow"), \(school.name)")
+                .accessibilityAddTraits(following ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
-            Spacer()
-            Button {
-                Haptics.light()
-                toggle(school.target)
-            } label: {
-                SchoolFollowLabel(following: following, tint: colors.glass)
-            }
-            .buttonStyle(.plain)
-            .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: following)
-            .accessibilityLabel("\(following ? "Following" : "Follow"), \(school.name)")
-            .accessibilityAddTraits(following ? .isSelected : [])
+            .padding(.horizontal, SchoolMetric.barSide)
         }
-        .padding(.horizontal, SchoolMetric.barSide)
+        .frame(height: SchoolMetric.bar)
         .padding(.top, 14)
+        .background { SchoolBarGround(fold: fold, color: colors.deep) }
     }
 
     @ViewBuilder private func list(_ colors: TeamPage.SchoolColors) -> some View {
