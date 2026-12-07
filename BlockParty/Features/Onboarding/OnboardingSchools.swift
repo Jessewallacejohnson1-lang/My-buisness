@@ -54,7 +54,8 @@ struct OnboardingSchoolsGrid: View {
             .padding(.top, FollowGridMetric.scrollTop)
         }
         .ignoresSafeArea(.container)
-        .sheet(item: $opened) { school in
+        // A read that failed (no signal) is tried again as a sheet closes, so the checks and one-tap follows come back.
+        .sheet(item: $opened, onDismiss: { if activities == nil { Task { await read() } } }) { school in
             SchoolPickSheet(school: school, colors: colors[school.key] ?? [], follows: follows, toggle: toggle)
         }
         .task { await read() }
@@ -85,7 +86,7 @@ struct OnboardingSchoolsGrid: View {
         if !shown.isEmpty {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
                 ForEach(shown) { school in
-                    FollowCircle(suggestion: school, on: on(school), side: side) { tap(school) }
+                    FollowCircle(suggestion: school, on: on(school), side: side, opens: opens(school)) { tap(school) }
                 }
             }
         } else if suggestions != nil {
@@ -103,8 +104,11 @@ struct OnboardingSchoolsGrid: View {
     /// A school opens its pop-up; one with no activities, or a page, follows at once. While the activities are
     /// still out a school opens, and its pop-up reads them.
     private func tap(_ school: FollowSuggestion) {
-        let none = activities.map { $0[school.key, default: []].isEmpty } ?? false
-        if school.target.type == .team, !none { opened = school } else { toggle(school.target) }
+        if opens(school) { opened = school } else { toggle(school.target) }
+    }
+
+    private func opens(_ school: FollowSuggestion) -> Bool {
+        school.target.type == .team && !(activities.map { $0[school.key, default: []].isEmpty } ?? false)
     }
 
     /// Followed, or one of its activities starred.
@@ -224,7 +228,7 @@ private struct SchoolPickSheet: View {
                 .schoolCard()
                 .padding(.top, SchoolMetric.gap)
         } else {
-            SchoolRowsSkeleton()
+            SchoolRowsSkeleton(icon: false)
                 .transition(.opacity)
         }
     }

@@ -564,6 +564,8 @@ struct FollowCircle: View {
     let suggestion: FollowSuggestion
     let on: Bool
     let side: CGFloat
+    /// The Schools step's school that opens its sheet: VoiceOver says so rather than Follow.
+    var opens = false
     let tap: () -> Void
 
     var body: some View {
@@ -592,7 +594,8 @@ struct FollowCircle: View {
         }
         .buttonStyle(CirclePress())
         // Read as before: what it does and whose it is, and Selected once followed.
-        .accessibilityLabel("\(on ? "Following" : "Follow"), \(suggestion.name)")
+        .accessibilityLabel(opens ? suggestion.name : "\(on ? "Following" : "Follow"), \(suggestion.name)")
+        .accessibilityHint(opens ? "Shows its activities" : "")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
