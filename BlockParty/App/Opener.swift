@@ -287,6 +287,14 @@ final class Opener {
         }
     }
 
+    /// Your own Place's page by its registry id, flying out of `box` as a host row's does (business-accounts 03: You's
+    /// business row, the setup's See your page); a Place Search hasn't read opens nothing.
+    func openPlace(entry: String, from box: CGRect) {
+        guard let item = search.items.first(where: { $0.entryId == entry && $0.opens }) else { last = .nothing; return }
+        open(.place(item, from: .init(logo: box, box: box, radius: box.width / 2, shadow: item.markShadow,
+                                      fades: item.logo == nil)))
+    }
+
     /// A Place's page as Search has it; nil for one Search can't open.
     private func placeItem(_ row: FollowRow) -> SearchItem? {
         search.items.first { $0.placeID == row.targetId && $0.opens }

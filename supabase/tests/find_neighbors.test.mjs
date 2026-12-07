@@ -132,3 +132,14 @@ test('town_profiles itself still shows only your own row', async () => {
   const rows = await as('select display_name from public.town_profiles', []);
   assert.deepEqual(rows.map((r) => r.display_name), ['Jesse Johnson']);
 });
+
+test('the first and last name nobody sees find a neighbour, who comes back by the name shown', async () => {
+  await seed();
+  await db.query(`update public.town_profiles set display_name = 'Sammy', first_name = 'Samuel', last_name = 'O’Keefe'
+                  where user_id = $1`, [id(2)]);
+  assert.deepEqual(await search("o'kee"), ['Sammy'], 'by the last name, curly apostrophe and all (launch-ready 25)');
+  assert.deepEqual(await search('samuel o'), ['Sammy'], 'by the whole name');
+  const row = (await found("o'kee"))[0];
+  assert.equal(Object.keys(row).some((k) => /first|last/.test(k)), false, 'the full name never comes back');
+  assert.deepEqual(await search('rivera'), [], 'the old name is gone');
+});

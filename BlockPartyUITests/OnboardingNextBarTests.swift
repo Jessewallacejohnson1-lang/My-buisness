@@ -2,8 +2,8 @@
 //  OnboardingNextBarTests.swift
 //  Block Party — onboarding's locked rule (ONBOARDING.md): the Next bar never moves, except
 //  to ride with the keyboard. Walks every question step and reads the bar's frame on each,
-//  then steps back once. The Name and Photo steps have no dashes. Name has Clubhouse's narrow pill riding the
-//  keyboard (onboarding 55); Photo the Reference's wide round one 58 pt up, where Skip goes on without a photo
+//  then steps back once. The Name steps and Photo have no dashes, and the Reference's wide round pill: riding the
+//  keyboard on the Name steps (launch-ready 25), 58 pt up on Photo, where Skip goes on without a photo
 //  (onboarding 57); from Birthday the pill is every step's in every step's spot. Birthday starts on a saved
 //  one, so Next is allowed (ticket 19); Interests takes 3 picks (20);
 //  Follow 3 takes 3 follows once its places are read (22); Find your friends' Next asks iPhone for
@@ -57,24 +57,30 @@ final class OnboardingNextBarTests: XCTestCase {
         // Create account before it would make a live account (onboarding 27).
         app.launchArguments = ["-ui-tests", "-onboarding",
                                "-onboarding.step", "profile", "-onboarding.finished", "NO",
-                               "-onboarding.name", "", "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24",
+                               "-onboarding.name", "", "-onboarding.firstName", "", "-onboarding.lastName", "",
+                               "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24",
                                "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>",
                                "-onboarding.schoolsOpened", "NO"]
         app.launch()
 
         let next = app.buttons["onboarding-next"]
         XCTAssertTrue(next.waitForExistence(timeout: 15), "no Next bar")
-        // Name (onboarding 55): no dashes; Clubhouse's narrow pill, grey until a name is in, riding the
-        // keyboard that comes up with the step.
-        XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5), "not on the name step")
+        // Name (launch-ready 25): no dashes; the wide round pill, faded until both names are in, riding the
+        // keyboard that comes up with the step on First name; Return moves to Last name.
+        let first = app.textFields["First name"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "not on the name step")
         XCTAssertFalse(bar(app, 1).exists, "dashes on the name step")
-        let name = app.textFields["Name"]
-        name.tap()
-        name.typeText("Avery")
+        first.tap()
+        first.typeText("Avery\n")
+        app.textFields["Last name"].typeText("Lund")
         let riding = resting(next)
-        XCTAssertEqual(riding.width, 199, accuracy: 0.5, "not Clubhouse's pill")
-        XCTAssertEqual(riding.height, 49, accuracy: 0.5)
-        XCTAssertEqual(riding.midX, app.frame.midX, accuracy: 0.5, "Clubhouse's pill isn't centred")
+        XCTAssertEqual(riding.width, app.frame.width - 32, accuracy: 0.5, "not the wide round pill")
+        XCTAssertEqual(riding.height, 48, accuracy: 0.5)
+        next.tap()
+        // What Mom calls you: starts on the first name, so Next may go on.
+        let shown = app.textFields["Your name"]
+        XCTAssertTrue(shown.waitForExistence(timeout: 3), "never reached What Mom calls you")
+        XCTAssertEqual(shown.value as? String, "Avery")
         next.tap()
         // Photo (onboarding 57): the Reference's round pill, 16 pt in from each side and 58 pt up, faded until a
         // photo is in; Skip goes on without one.
@@ -89,6 +95,10 @@ final class OnboardingNextBarTests: XCTestCase {
         // Birthday opens its wheel (ticket 19): the bar rides above it.
         let wheel = resting(next)
         next.tap()
+        // An adult's one question after Birthday (business-accounts 03): No thanks goes on as a neighbour.
+        let no = app.buttons["No thanks"]
+        XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's Birthday")
+        no.tap()
         XCTAssertTrue(bar(app, 2).waitForExistence(timeout: 3), "never reached step 2")
         let home = resting(next)
         XCTAssertEqual(home.height, 48, accuracy: 0.5)   // Luma's flat pill (onboarding 34)

@@ -23,6 +23,7 @@ enum SampleAnswers {
     static func answer(_ request: URLRequest, you: String? = nil, now: Date = Date()) throws -> Data? {
         guard let path = request.url?.path.replacing("/rest/v1/", with: "") else { return nil }
         let args = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+        if let claim = SampleClaim.answer(path, args) { return claim }
         let query = request.url?.query ?? ""
         let user = args["p_user"] as? String
         let built: Any? = switch path {

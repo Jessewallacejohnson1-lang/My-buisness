@@ -34,7 +34,7 @@ async function reset() {
     insert into fake.answer values (200, '{"id": "sent"}');
     insert into vault.decrypted_secrets values ('resend', 're_test');`);
   for (const [who, birthday, phone] of [[OWNER, '1980-04-02', '13205550101'], [RIVAL, '1985-06-01', null],
-                                        [KID, '2012-01-01', null], [ADMIN, '1990-01-01', null]]) {
+                                        [KID, `${new Date().getFullYear() - 12}-12-31`, null], [ADMIN, '1990-01-01', null]]) {
     await db.query(`insert into auth.users (id, email, phone, phone_confirmed_at)
                     values ($1::uuid, $1 || '@example.com', $2::text, case when $2::text is not null then now() end)`, [who, phone]);
     await db.query('insert into public.town_profiles (user_id, display_name, birthday) values ($1, $2, $3)',
@@ -234,9 +234,12 @@ test('one account can\'t read another\'s claim, write a claim row, or read a cod
   assert.equal((await asAdmin('select count(*)::int as n from public.place_claims'))[0].n, 2, 'Jesse reads every Claim');
 });
 
-test('an Owner is 18 or older, with a real account', async () => {
+test('an Owner is 13 or older, with a real account', async () => {
   await reset();
   await assert.rejects(claim(KID, 'own-cafe'), /claim_owner_age/);
+  // 14 may run a page (Jesse, 2026-12-06: "any age above 13 can run a page").
+  await db.query(`update public.town_profiles set birthday = current_date - interval '14 years' where user_id = $1`, [KID]);
+  await claim(KID, 'own-cafe');
   await assert.rejects(as(ANON, 'select public.claim_place($1)', ['own-cafe'], { anonymous: true }), /claim_needs_account/);
 });
 
@@ -265,6 +268,23 @@ const TYPED = [
   ['24 North Lofts', '24 North: Lofts on College Avenue'],
   ['snap fitness st joe', 'Snap Fitness'],
 ];
+
+test('a Place page learns where its Claim stands, its own email domain, and never who', async () => {
+  await reset();
+  const state = async (who, entry) => (await as(who, 'select * from public.place_claim_state($1)', [entry]))[0];
+  assert.deepEqual(await state(RIVAL, 'own-cafe'), { state: 'open', email_domain: 'owncafe.com' });
+  assert.equal((await state(RIVAL, 'hosted-salon')).email_domain, null, 'a shared domain offers no code');
+  await claim(OWNER, 'own-cafe');
+  assert.equal((await state(OWNER, 'own-cafe')).state, 'waiting');
+  assert.equal((await state(RIVAL, 'own-cafe')).state, 'open', 'a waiting Claim is nobody else\'s business');
+  await sendCode(OWNER, 'jo');
+  assert.equal(await checkCode(OWNER, await lastCode()), 'linked');
+  assert.equal((await state(OWNER, 'own-cafe')).state, 'linked');
+  assert.deepEqual(Object.keys(await state(RIVAL, 'own-cafe')).sort(), ['email_domain', 'state']);
+  assert.equal((await state(RIVAL, 'own-cafe')).state, 'taken');
+  await assert.rejects(as(null, 'select * from public.place_claim_state($1)', ['own-cafe']), /permission denied/);
+  assert.equal((await state(KID, 'chain-north')).state, 'young', 'under 13, nothing to claim');
+});
 
 test('the name check: the right Place is in the five for at least 19 of 20', async () => {
   await reset();

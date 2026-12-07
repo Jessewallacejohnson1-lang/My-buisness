@@ -90,12 +90,14 @@ struct ProfileAPI {
     }
 
     /// Onboarding's name, bio, photo and interests (BP app onboarding 18, 20, 35) on the caller's row,
-    /// making it if there is none yet. Only the answers given travel, so the onboarded stamp and
-    /// anything left blank are left alone.
+    /// making it if there is none yet, with the first and last name nobody sees but Search finds people by (BP app
+    /// launch-ready 25). Only the answers given travel, so the onboarded stamp and anything left blank are left alone.
     func setNameAndPhoto(displayName: String?, avatarUrl: String?, bio: String? = nil,
-                         interests: [String] = []) async throws {
+                         interests: [String] = [], first: String? = nil, last: String? = nil) async throws {
         var b: [String: Any] = ["user_id": try db.userID]
         if let displayName { b["display_name"] = displayName }
+        if let first { b["first_name"] = first }
+        if let last { b["last_name"] = last }
         if let avatarUrl { b["avatar_url"] = avatarUrl }
         if let bio { b["bio"] = bio }
         if !interests.isEmpty { b["interests"] = interests }

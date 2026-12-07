@@ -92,6 +92,13 @@ enum PlaceEvents {
         return days
     }
 
+    /// A row's time, shown and spoken: "Still on" for an Event that began on an earlier day and sits under Today, the
+    /// Event calendar's word for it (Jesse, 2026-12-06, data-audit 10), else when it starts.
+    static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String) {
+        calendar.startOfDay(for: event.starts) < calendar.startOfDay(for: now)
+            ? ("Still on", "Still on") : (event.startTime(now: now), event.startSpoken(now: now))
+    }
+
     /// More rows than `shown`: the list ends on "See all".
     static func seeAll(_ rows: [PlaceEventRow]) -> Bool { rows.count > shown }
 
@@ -352,7 +359,7 @@ struct PlaceEventsSection: View {
                             .fixedSize()
                     }
                 }
-                line("clock", event.startTime(now: now))
+                line("clock", PlaceEvents.time(event, now: now).text)
                 if let more {
                     // Holds the button's room; the button itself is laid over it, outside the row's.
                     moreText(more)
@@ -369,7 +376,7 @@ struct PlaceEventsSection: View {
                 // Seen on a Place page counts for its Insights (business-accounts 10).
                 .countsSeen(event.item.id, .event)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel([event.item.title, event.startSpoken(now: now), tag, more]
+                .accessibilityLabel([event.item.title, PlaceEvents.time(event, now: now).spoken, tag, more]
                     .compactMap { $0 }.joined(separator: ", "))
                 .accessibilityActions {
                     if more != nil { Button(isOpen ? "Hide more dates" : "Show more dates", action: toggle) }

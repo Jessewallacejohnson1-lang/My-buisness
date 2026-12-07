@@ -520,6 +520,13 @@ final class EventPageTests: XCTestCase {
         item.startTime = "7 PM"
         item.endAt = nov30.addingTimeInterval((48 + 21) * 3600)
         XCTAssertEqual(lines()?.second, "7 PM until Wednesday, December 2")
+        item.startTime = "10 AM"
+        item.endAt = Town.midnight("2026-12-03")
+        XCTAssertEqual(lines()?.second, "10 AM until Wednesday, December 2",
+                       "an end before 6 AM is the night before, as the calendar's chip (data-audit 09)")
+        item.startTime = "12 AM"
+        item.endAt = Town.midnight("2026-12-01")
+        XCTAssertEqual(lines()?.second, "Open 24 hours", "a lock-in from midnight to midnight is one day, never until itself")
 
         item.startTime = "after dark"
         item.endAt = nil

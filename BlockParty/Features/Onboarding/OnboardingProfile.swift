@@ -2,11 +2,12 @@
 //  OnboardingProfile.swift
 //  Block Party — onboarding's Profile as Clubhouse's two steps (BP app onboarding 55, Jesse 2026-11-22: "keep my
 //  words remove the people use real names on bp and and slice the where you type pill by 20 percent i agree").
-//  On white: "What Mom calls you" over one name box, at Clubhouse's sizes and spots (BP app
-//  `references/profile-clubhouse/SPEC.md`). Then "Add a profile pic" (onboarding 57, mock v2, Jesse 2026-12-04:
-//  "yes remove the top text just keep the bottem tip"): the blue face squircle on the Code step's grey fade, a
-//  plain Tip over the Next pill, at the spots measured in BP app `references/profile-pic-tip/SPEC.md`. The answers
-//  live in `OnboardingStore`; `OnboardingFlow` owns the backdrop, the back arrow, Skip and the Next pill.
+//  "What's your name?" over a First name and a Last name box side by side, then "What Mom calls you" over one box,
+//  at Clubhouse's sizes and spots (BP app `references/profile-clubhouse/SPEC.md`), white boxes on the Code step's grey
+//  fade (BP app launch-ready 25, `references/photo-step-fixes/mock.html`). Then "Add a profile pic" (onboarding 57):
+//  the light blue face squircle on the same fade, its line under the title as Instagram's (launch-ready 26), at the
+//  spots measured in BP app `references/profile-pic-tip/SPEC.md`. The answers live in `OnboardingStore`;
+//  `OnboardingFlow` owns the backdrop, the back arrow, Skip and the Next pill.
 //  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
 //
 
@@ -18,9 +19,16 @@ enum ClubhouseStep {
     static let questionTop: CGFloat = 134
     /// The name box: 20% narrower than the screen-wide box Clubhouse's two make (Jesse), Clubhouse's 40 pt tall.
     static let nameBoxTop: CGFloat = 214
+    /// The question's one line at 22 pt, as drawn (measured 26.3, so the box lands on Clubhouse's 214).
+    static let questionLine: CGFloat = 26
     static let nameBoxWidth: CGFloat = 290
     static let nameBoxHeight: CGFloat = 40
+    /// First name and Last name share the one box's width, 10 pt apart (launch-ready 25's mock: 140 each).
+    static let namesGap: CGFloat = 10
 }
+
+/// Which name box has the keyboard.
+enum NameBox: Hashable { case first, last, shown }
 
 /// "Add a profile pic"'s spots on the Reference's 874 pt screen (onboarding 57, `references/profile-pic-tip/SPEC.md`).
 enum ProfilePicStep {
@@ -33,12 +41,11 @@ enum ProfilePicStep {
     /// under it), 48 tall and round (Jesse: "same size next button just round").
     static let nextSide: CGFloat = 16
     static let nextLift: CGFloat = 58 - 34
-    /// The tip's last line ends 31 pt over Next.
-    static let tipOverNext: CGFloat = 31
-    /// What the step keeps clear over the safe area's bottom: Next in its spot, and the gap to the tip.
-    static let bottomClear: CGFloat = OnboardingNextBar.height + nextLift + tipOverNext
-    /// The face sits this much lower than midway between the title and the tip (182 pt over it, 136 under).
-    static let faceLower: CGFloat = 46
+    /// The line sits 8 pt under the title, as Instagram's (launch-ready 26's mock: its top 180 pt down).
+    static let tipUnderTitle: CGFloat = 8
+    /// What the step keeps clear over the safe area's bottom: Next in its spot, and 92 more, so the face's middle
+    /// lands where the mock's does, 448 pt down.
+    static let bottomClear: CGFloat = OnboardingNextBar.height + nextLift + 92
 }
 
 /// The question on Clubhouse's steps: Apple's font, 22 pt regular, centred.
@@ -59,58 +66,106 @@ struct OnboardingClubhouseQuestion: View {
     }
 }
 
-/// "What Mom calls you" and one name box, the keyboard up as the step arrives (not under VoiceOver, so the
-/// question is heard first). Return goes on once there is a name.
+/// "What's your name?" over First name and Last name side by side (launch-ready 25), the keyboard up on First name as
+/// the step arrives (not under VoiceOver, so the question is heard first). Return moves to Last name, then goes on
+/// once both are in.
 struct OnboardingNameStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
     /// The flow's, so a move to the next step drops the keyboard first.
-    var typing: FocusState<Bool>.Binding
+    var typing: FocusState<NameBox?>.Binding
     let submit: () -> Void
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
+        OnboardingNameQuestion(step: .profile, headingFocused: $headingFocused) {
+            HStack(spacing: ClubhouseStep.namesGap) {
+                OnboardingNameBox(text: $store.firstName, prompt: "First name", content: .givenName, box: .first,
+                                  width: Self.half, typing: typing) { typing.wrappedValue = .last }
+                OnboardingNameBox(text: $store.lastName, prompt: "Last name", content: .familyName, box: .last,
+                                  width: Self.half, typing: typing, submit: submit)
+            }
+        }
+        .onAppear { if !voiceOver { typing.wrappedValue = .first } }
+    }
+
+    private static let half = (ClubhouseStep.nameBoxWidth - ClubhouseStep.namesGap) / 2
+}
+
+/// "What Mom calls you" and one name box, the name shown (launch-ready 25), filled with the first name.
+struct OnboardingCalledStep: View {
+    @Bindable var store: OnboardingStore
+    @AccessibilityFocusState.Binding var headingFocused: Bool
+    var typing: FocusState<NameBox?>.Binding
+    let submit: () -> Void
+
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        OnboardingNameQuestion(step: .called, headingFocused: $headingFocused) {
+            OnboardingNameBox(text: $store.name, prompt: "Your name", content: .nickname, box: .shown,
+                              width: ClubhouseStep.nameBoxWidth, typing: typing, submit: submit)
+        }
+        .onAppear { if !voiceOver { typing.wrappedValue = .shown } }
+    }
+}
+
+/// A Name step's question with its boxes under it, in Clubhouse's spots.
+private struct OnboardingNameQuestion<Boxes: View>: View {
+    let step: OnboardingStep
+    @AccessibilityFocusState.Binding var headingFocused: Bool
+    @ViewBuilder let boxes: Boxes
+
+    var body: some View {
         VStack(spacing: 0) {
-            OnboardingClubhouseQuestion(words: OnboardingStep.profile.question, focused: $headingFocused)
-            nameBox
-                .padding(.top, ClubhouseStep.nameBoxTop - ClubhouseStep.questionTop - Self.questionLine)
+            OnboardingClubhouseQuestion(words: step.question, focused: $headingFocused)
+            boxes
+                .padding(.top, ClubhouseStep.nameBoxTop - ClubhouseStep.questionTop - ClubhouseStep.questionLine)
             Spacer(minLength: 0)
         }
         .padding(.top, ClubhouseStep.questionTop)
         .ignoresSafeArea(.container, edges: .top)
-        .onAppear { if !voiceOver { typing.wrappedValue = true } }
     }
+}
 
-    /// The question's one line at 22 pt, as drawn (measured 26.3, so the box lands on Clubhouse's 214).
-    private static let questionLine: CGFloat = 26
+/// One white name box, 40 pt tall, its words centred at 22 pt (launch-ready 25's mock).
+private struct OnboardingNameBox: View {
+    @Binding var text: String
+    let prompt: String
+    let content: UITextContentType
+    let box: NameBox
+    let width: CGFloat
+    var typing: FocusState<NameBox?>.Binding
+    let submit: () -> Void
 
-    private var nameBox: some View {
-        TextField("Name", text: $store.name, prompt: Text("Your name").foregroundStyle(Hue.bigArtHint))
-            .textContentType(.name)
+    var body: some View {
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Hue.bigArtHint))
+            .textContentType(content)
             .textInputAutocapitalization(.words)
             .autocorrectionDisabled()
             .submitLabel(.next)
             .onSubmit(submit)
-            .focused(typing)
-            .appleFont(24)
-            .foregroundStyle(Hue.ink)
-            .tint(Hue.ink)
+            .focused(typing, equals: box)
+            .appleFont(22)
+            .foregroundStyle(Hue.hingeInk)
+            .tint(Hue.hingeInk)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
+            // 4 pt in from each side, so a long first name fits a half box.
+            .padding(.horizontal, 4)
             .padding(.vertical, 4)
             // 40 pt, growing with large text so its words aren't cut.
-            .frame(width: ClubhouseStep.nameBoxWidth)
+            .frame(width: width)
             .frame(minHeight: ClubhouseStep.nameBoxHeight)
-            .background(Hue.onboardingCream, in: RoundedRectangle(cornerRadius: Radius.nameBox, style: .continuous))
+            .background(Hue.hingeWhite, in: RoundedRectangle(cornerRadius: Radius.nameBox, style: .continuous))
             // The whole box takes the tap.
             .contentShape(Rectangle())
-            .onTapGesture { typing.wrappedValue = true }
-            .accessibilityLabel("Name")
+            .onTapGesture { typing.wrappedValue = box }
+            .accessibilityLabel(prompt)
     }
 }
 
-/// "Add a profile pic" over the blue squircle, and a plain Tip over the Next pill (onboarding 57).
+/// "Add a profile pic" with its line under it, as Instagram's (launch-ready 26), over the light blue squircle.
 struct OnboardingPhotoStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
@@ -125,23 +180,17 @@ struct OnboardingPhotoStep: View {
                 .padding(.horizontal, FollowGridMetric.gutter)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($headingFocused)
-            // Lower than midway, as the Reference's; on a short phone the spacers give way first.
-            Color.clear.frame(height: ProfilePicStep.faceLower)
+            Text("Neighbors spot you faster at events with a profile picture")
+                .font(.apple(15))
+                .foregroundStyle(Hue.hingeSub)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 40)
+                .padding(.top, ProfilePicStep.tipUnderTitle)
+            // On a short phone the spacers give way first.
             Spacer(minLength: 16)
             OnboardingProfilePhoto(store: store)
             Spacer(minLength: 16)
-            VStack(spacing: 5) {
-                Text("Tip")
-                    .font(.apple(15, weight: .semibold))
-                    .foregroundStyle(Hue.hingeInk)
-                Text("Neighbors spot you faster at events with a profile picture")
-                    .font(.apple(15))
-                    .foregroundStyle(Hue.hingeSub)
-            }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 40)
-            .accessibilityElement(children: .combine)
         }
         .padding(.top, ProfilePicStep.titleTop)
         .padding(.bottom, ProfilePicStep.bottomClear)
@@ -150,12 +199,12 @@ struct OnboardingPhotoStep: View {
         // Laid out as if the Name step's keyboard were already gone, so the squircle arrives in its spot
         // and only the pill rides down with the keyboard (it crossed the squircle on the way).
         .ignoresSafeArea(.keyboard)
-        // Large text grows the title and the tip, never under Skip or Next (an iPhone SE at the largest sizes).
+        // Large text grows the title and the line, never under Skip or Next (an iPhone SE at the largest sizes).
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
-/// The face squircle at the Reference's 184 pt (onboarding 57, `references/profile-pic-tip/SPEC.md`): blue with the
+/// The face squircle at the Reference's 184 pt (onboarding 57, `references/profile-pic-tip/SPEC.md`): light blue with the
 /// app's blank figure while empty and a soft white glow, shimmering while a picked photo loads (an iCloud one can
 /// take a while), then the photo filling it; a black camera badge on its lower right. A tap opens Apple's photo
 /// picker, or asks library or camera when the phone has one, and the photo goes through Adjust's squircle before it lands.
