@@ -25,6 +25,10 @@ Each line of your batch file is a JSON object:
 - Never a part: anything with no clock time ("afternoon activities", "all week", "daily specials"); the Event's own
   start, end, opening hours or daily hours ("4 – 8 PM", "Gallery open 10 AM to 5 PM"); a deal of the day with no
   time; another Event the host lists that isn't inside this one; a time you would have to work out or guess.
+- A show (a concert, play, musical, recital, tour or film showing) that the host's words give more than one time
+  ("Christmas Concert on December 7 at 1:30pm 7:00pm"): each performance is a part, the one at the Event's own start
+  too ("Afternoon show", "Evening show"). Its `from` is the start of its first day, so an earlier show counts. One
+  time only is the Event itself: no part.
 - The day must be on the page too (a date, or a weekday the page ties to one date inside `from`..`to`). If you can't
   tell which day, it is no part.
 

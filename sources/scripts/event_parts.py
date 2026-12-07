@@ -21,7 +21,17 @@ date, or a weekday the Event's days hold once, or the Event has one day only. Ea
 written, then its old ones taken away; one only a helper named parts for is left as it was. A part with no end runs 1
 hour: get_event_parts applies it.
 
+A show (a concert, play, musical, recital, tour or film showing: SHOW) has its times checked again at noon (event-schedule
+04): `shows` reads the newest Facebook and Instagram posts of the hosts of every show today or tomorrow, so a show is
+read the day before and on its day, through one small Apify task each kind (`bp-shows-<kind>`), and lays out the same
+batch with those posts as its host's words. St. John's Prep's 1:30 PM Christmas concert was only in a Facebook post at
+10 AM on its day (2026-12-07). Each performance of a show is a part, its listed start too; `keep` moves the card's start
+to the first show both helpers found when they found the listed start as well, saves the post a kept part quotes as
+the host's words on its mention (so the next morning reads it again in place of the post), and puts a show whose times
+the helpers or its card disagree on on a "Times disagree" line. Nothing changes live but where both helpers agree.
+
   python3 sources/scripts/event_parts.py prepare
+  python3 sources/scripts/event_parts.py shows
   python3 sources/scripts/event_parts.py keep --dry-run
   python3 sources/scripts/event_parts.py --selftest
 """
@@ -149,6 +159,11 @@ def judge(event, a, b, existing=()):
 
 # --- Which Events, and their pages ------------------------------------------------------------------------------
 
+SHOW = re.compile(r"\b(concerts?|plays?|musicals?|recitals?|tours?|films?|movies?|showings?|theat(er|re)|ballet|opera)\b", re.I)
+SHOW_DAYS = 1               # shows starting today or tomorrow: the noon read is each one's day before and its day
+SHOW_POSTS = 5              # newest posts read a host page
+SHOW_CAP = 0.50             # USD a run of each kind's task, the least Apify takes; alfalfa bills $0.0018 a Facebook post,
+                            # topapi $0.0004 an Instagram one, nothing for a page with no new post: cents a day
 LOOKAHEAD = 7               # days ahead an Event starting soon is read
 MAX = 25                    # Events sent to the helpers a morning, the soonest first; the rest wait for tomorrow
 PAGE_CHARS = 6000           # a page's words a helper gets
@@ -167,10 +182,15 @@ def span(row):
             end.astimezone(LOCAL).replace(tzinfo=None) if end else datetime.combine(day + timedelta(1), time(0)))
 
 
+def is_show(event):
+    """A show, by what the Event is ("Concert"), else its title."""
+    return bool(SHOW.search(event.get("what") or event.get("title") or ""))
+
+
 def candidates(db, today):
     """Every approved Event running today or starting within LOOKAHEAD days, the soonest first. Games aside: two teams
     playing have no parts, and their schedule pages are all other games' times."""
-    rows = db.rest("GET", "club_events?select=id,title,event_date,start_time,end_at,all_day,location,place_entry_id,source_url"
+    rows = db.rest("GET", "club_events?select=id,title,what,event_date,start_time,end_at,all_day,location,place_entry_id,source_url"
                           f"&status=eq.approved&cancelled_at=is.null&sport=is.null"
                           f"&or=(end_at.gte.{today},and(end_at.is.null,event_date.gte.{today}))"
                           f"&event_date=lte.{today + timedelta(LOOKAHEAD)}&order=event_date,id") or []
@@ -224,10 +244,11 @@ def mentions_of(db, ids):
     return out
 
 
-def pages_of(db, events, read=polite, minutes=FETCH_MINUTES):
+def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=()):
     """(each Event's pages to read as [{url, text}], how many pages time left unfetched): its own, those that mentioned
     it, its host's watched ones. Each page is fetched once however many Events it serves, the soonest Events' first, for
-    `minutes` at most; a Facebook or Instagram page never is, its saved words stand in."""
+    `minutes` at most; a Facebook or Instagram page never is, its saved words stand in. `posts`: the shows' hosts' newest
+    posts (host_posts), each a page of its host's Events."""
     stop, late = monotonic() + minutes * 60, set()
     mentioned = mentions_of(db, [e["id"] for e in events])
     hosts = ",".join(sorted({e["place_entry_id"] for e in events if e.get("place_entry_id")})) or "none"
@@ -237,7 +258,8 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES):
         mine = [m for m in mentioned if m["event_id"] == e["id"]]
         urls = [e.get("source_url")] + [m["source_url"] for m in mine] \
             + [h["url"] for h in hosted if h["entry_id"] == e.get("place_entry_id")]
-        got = []
+        got = [{"url": p["url"], "text": passages(p["text"], e["title"])} for p in posts
+               if p.get("entry_id") == e.get("place_entry_id") and p["url"] not in urls]
         for u in dict.fromkeys(u for u in urls if u):
             if SOCIAL.search(u):
                 text = next((m["host_words"] for m in mine if m["source_url"] == u and m.get("host_words")), "")
@@ -258,8 +280,47 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES):
     return out, len(late)
 
 
-def prepare(folder, db, today, read=polite, cap=MAX, minutes=FETCH_MINUTES):
-    """Lays out the helpers' batch and found.json (the Events sent, by key, and the step's line for the report)."""
+def host_posts(events, now=None):
+    """(the newest posts of the shows' hosts' Facebook and Instagram pages as social.post_pages lays them out, what the
+    runs cost in USD). One run of `bp-shows-<kind>` (made the first time) on just those pages, back two days, capped at
+    SHOW_CAP; it starts each run without waiting (a call that waits can be retried into a second paid run:
+    what-not-to-try 2026-10-05), then waits for the runs, 5 minutes at most. A page set aside from the social list (hidden, skip, mirror) is
+    left out, as the social read leaves it."""
+    import social
+    now = now or datetime.now(timezone.utc)
+    hosts = {e["place_entry_id"] for e in events if e.get("place_entry_id")}
+    pages = [p for p in social.all_pages(registry.find_root()) if p["entry_id"] in hosts
+             and p["kind"] in ("facebook", "instagram") and not (p.get("hidden") or p.get("skip") or p.get("mirror"))]
+    by_url, tasks, runs = {social.canon(p["url"]): p for p in pages}, None, []
+    for kind in ("facebook", "instagram"):
+        urls = list(dict.fromkeys(p["url"] for p in pages if p["kind"] == kind))  # a page on both lists once
+        if not urls:
+            continue
+        tasks = tasks or social.by_name("/actor-tasks")
+        actor, name = social.ACTORS[("busy", kind)][0], f"bp-shows-{kind}"
+        task = tasks.get(name)
+        tid = (task["id"] if task and social.on_actor(task, actor)
+               else social.put_task(tasks, name, actor, {"options": {"timeoutSecs": 300}}))
+        body = dict(social.actor_input(kind, urls, (now - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S")),
+                    resultsLimit=SHOW_POSTS)
+        runs.append((kind, social.api("POST", f"/actor-tasks/{tid}/runs?waitForFinish=0&maxTotalChargeUsd={SHOW_CAP:.2f}",
+                                      body)["data"]))
+    out, cost, stop = [], 0.0, monotonic() + 300
+    for kind, r in runs:
+        while r["status"] not in social.DONE and monotonic() < stop:
+            r = social.api("GET", f"/actor-runs/{r['id']}?waitForFinish=30")["data"]
+        r = social.api("GET", f"/actor-runs/{r['id']}")["data"]  # read again: the cost settles after the run ends
+        cost += float(r.get("usageTotalUsd") or 0)
+        if r["status"] == "SUCCEEDED":
+            out += social.post_pages(kind, social.items(r["defaultDatasetId"]), by_url)[0]
+        else:
+            print(f"[parts] the {kind} read of the shows' hosts ended {r['status']}")
+    return out, cost
+
+
+def prepare(folder, db, today, read=polite, cap=MAX, minutes=FETCH_MINUTES, shows=None):
+    """Lays out the helpers' batch and found.json (the Events sent, by key, and the step's line for the report). With
+    `shows` (host_posts, or a fake), only the shows starting by tomorrow, with their hosts' newest posts."""
     for name in READINGS:  # an earlier prepare's answers: their keys were other Events'
         (folder.parent / name).unlink(missing_ok=True)
     if folder.exists():
@@ -268,23 +329,32 @@ def prepare(folder, db, today, read=polite, cap=MAX, minutes=FETCH_MINUTES):
     folder.mkdir(parents=True, exist_ok=True)
     try:
         db.rest("GET", "event_parts?select=id&limit=1")  # not applied yet: the morning goes on without this step
-        listed = candidates(db, today)
-        pages, late = pages_of(db, listed, read, minutes) if listed else ({}, 0)
+        listed, posts, cost = candidates(db, today), [], 0.0
+        if shows:
+            listed = [e for e in listed if is_show(e) and e["starts"].date() <= today + timedelta(SHOW_DAYS)]
+            posts, cost = shows(listed) if listed else ([], 0.0)
+        pages, late = pages_of(db, listed, read, minutes, posts) if listed else ({}, 0)
     except DbError as e:
         print(f"[parts] skipped: {' '.join(str(e).split())[:150]}")
         return []
     passed = [e for e in listed if more_times(e, pages.get(e["id"]))]
     events = passed[:cap]
-    said = (f"{len(listed)} Events running or within {LOOKAHEAD} days, {len(passed)} with a time besides their own start "
+    said = ((f"{len(listed)} shows today or tomorrow, {len(posts)} of their hosts' posts read for ${cost:.3f}, " if shows else
+             f"{len(listed)} Events running or within {LOOKAHEAD} days, ") + f"{len(passed)} with a time besides their own start "
             f"and end, {len(events)} sent to the helpers, {len(passed) - len(events)} left by the cap for tomorrow"
             + (f"; {late} pages not fetched in {minutes} minutes, tried tomorrow" if late else ""))
     found = {}
     lines = []
     for i, e in enumerate(events, 1):
         key = f"p{i}"
+        show = is_show(e)
         found[key] = {"id": e["id"], "title": e["title"], "starts": e["starts"].isoformat(), "ends": e["ends"].isoformat(),
-                      "location": e.get("location"), "place_entry_id": e.get("place_entry_id")}
-        lines.append(json.dumps({"event": key, "title": e["title"], "from": e["starts"].isoformat(),
+                      "location": e.get("location"), "place_entry_id": e.get("place_entry_id"), "show": show,
+                      "posts": {p["url"]: {"name": p["name"], "words": p.get("words") or ""} for p in posts
+                                if p.get("entry_id") == e.get("place_entry_id")}}
+        # A show's day counts from its start: a 1:30 PM show is a part of the concert listed at 7 PM.
+        frm = datetime.combine(e["starts"].date(), time(0)) if show else e["starts"]
+        lines.append(json.dumps({"event": key, "title": e["title"], "from": frm.isoformat(),
                                  "to": e["ends"].isoformat(), "place": e.get("location") or "",
                                  "pages": pages[e["id"]]}, ensure_ascii=False))
     (folder / "found.json.new").write_text(json.dumps({"today": str(today), "events": found, "line": f"- Parts: {said}"},
@@ -313,6 +383,27 @@ def take_down(part):
     q = lambda v: "'" + str(v).replace("'", "''") + "'"
     return (f"delete from public.event_parts where event_id = {q(part['event_id'])}::uuid"
             f" and starts_at = {q(part['starts_at'])}::timestamptz and title = {q(part['title'])};")
+
+
+def clock(t):
+    """A time as club_events.start_time writes it: "1:30 PM", "7 PM"."""
+    return t.strftime("%-I:%M %p").replace(":00 ", " ")
+
+
+def show_times(e, kept, why):
+    """(the card's new start or None, a "Times disagree" line or None) for a show: its card starts at the first show
+    both helpers found on its first day, only when they found its listed start too, so a card moves only earlier and only
+    where the host's words hold both times. A time one helper alone found, or host's words that never name the listed
+    start, is a "Times disagree" line, and the card stays."""
+    listed = e["listed"].time()
+    found = sorted({datetime.fromisoformat(p["starts_at"]).time() for p in kept
+                    if p["starts_at"][:10] == e["listed"].date().isoformat()})
+    alone = [w for w in why if w.startswith("only one helper")]
+    if alone or found and listed != time(0) and listed not in found:
+        return None, (f"- Times disagree: {e['title']}: the card says {clock(listed)}"
+                      + (f", the host's words {', '.join(clock(t) for t in found)}" if found else "")
+                      + "".join(f"; {w}" for w in alone) + "; the card stays until both helpers agree")
+    return (found[0] if found and listed != time(0) and found[0] < listed else None), None
 
 
 def keep(run_, dry_run=False):
@@ -347,23 +438,45 @@ def kept_lines(run_, dry_run):
                                      f"&id=neq.{e['id']}") or []
         a, b = readings[0].get(key, []), readings[1].get(key, [])
         if bool(a) != bool(b):  # one names parts, the other none: no agreement either way
-            left.append(f"- No change: {e['title']}: one helper named parts, the other none; its parts left as they were")
+            left.append(f"- {'Times disagree' if e.get('show') else 'No change'}: {e['title']}: one helper named parts, "
+                        f"the other none; its parts left as they were")
             continue
+        # A show's parts count from the start of its first day: its 1:30 PM show is a part of the one listed at 7 PM.
+        e["listed"] = e["starts"]
+        if e.get("show"):
+            e["starts"] = datetime.combine(e["starts"].date(), time(0))
         kept, why = judge(e, a, b, listed)
+        start, disagree = show_times(e, kept, why) if e.get("show") else (None, None)
+        posts = [(p["source_url"], e.get("posts", {}).get(p["source_url"])) for p in kept]
+        posts = dict((u, w) for u, w in posts if w)
         if not dry_run:
             # The new parts first, then the old ones away: a write that fails leaves the Event its old parts.
             stamp = datetime.now(timezone.utc).isoformat()
             if kept:
                 run_.db.rest("POST", "event_parts?on_conflict=event_id,starts_at,title",
                              [{**p, "found_at": stamp} for p in kept], prefer="resolution=merge-duplicates,return=minimal")
+            if posts:  # the post a kept part quotes, saved as the host's words: the next morning reads it in its place
+                run_.db.rest("POST", "event_mentions?on_conflict=event_id,source_name,source_url",
+                             [{"event_id": e["id"], "source_name": w["name"], "source_url": u, "trust": "official",
+                               "sure": True, "host_words": w["words"]} for u, w in posts.items()],
+                             prefer="resolution=merge-duplicates,return=minimal")
             run_.db.rest("DELETE", f"event_parts?event_id=eq.{urllib.parse.quote(e['id'])}"
                                    f"&found_at=lt.{urllib.parse.quote(stamp)}", prefer="return=minimal")
+            if start:
+                run_.db.rest("PATCH", f"club_events?id=eq.{urllib.parse.quote(e['id'])}", {"start_time": clock(start)},
+                             prefer="return=minimal")
         for p in kept:
             put.append(f"- Part: {e['title']}: {p['title']}, {p['starts_at'][:16].replace('T', ' ')}"
                        + (f" (the listed Event {p['same_as']})" if p["same_as"] else "")
                        + f", from {p['source_url']}: \"{p['source_line']}\". Wrong? Take it down with a migration: {take_down(p)}"
                        + (" (dry run: nothing written)" if dry_run else ""))
-        left += [f"- No part: {e['title']}: {w}" for w in why]
+        if start:
+            left.append(f"- Card start: {e['title']}: {clock(e['listed'].time())} to {clock(start)}, its first show"
+                       + (" (dry run: nothing written)" if dry_run else ""))
+        if posts:
+            left.append(f"- Host's words kept with {len(posts)} mention{'s' * (len(posts) > 1)} of {e['title']}"
+                       + (" (dry run: nothing written)" if dry_run else ""))
+        left += ([disagree] if disagree else []) + [f"- No part: {e['title']}: {w}" for w in why]
     lines = head + ([f"- Parts of Events: {len(put)}"] + put if put else []) + left
     done.save(lines)
     return lines
@@ -608,6 +721,71 @@ def selftest():
         ok(prepare(Path(tmp) / "parts", FakeDb(answers={"event_parts": broken}), today, read) == [],
            "a database without the table skips the step: nothing is read, no helper runs")
 
+    # event-schedule 04: St. John's Prep's Christmas concert was listed at 7 PM; its 1:30 PM show was only in a Facebook
+    # post at 10 AM on its day. The noon read of the shows' hosts finds it, and the card starts at the first show.
+    prep = {"id": "c1", "title": "Upper School Christmas Concert", "what": "Concert", "event_date": "2026-12-07",
+            "start_time": "7 PM", "end_at": None, "all_day": False, "location": "Great Hall",
+            "place_entry_id": "st-johns-prep", "source_url": "https://sjprep.net/concert"}
+    bingo = dict(prep, id="c2", title="Bingo Night", what="Bingo", place_entry_id="legion", source_url="https://legion.example/")
+    musical = dict(prep, id="c3", title="Spring Musical", what="Musical", event_date="2026-12-12")
+    post = {"url": "https://www.facebook.com/SaintJohnsPrepMN/posts/pfbid0", "entry_id": "st-johns-prep",
+            "name": "St. John's Prep", "words": "This afternoon & tonight: Join us for our annual upper school Christmas "
+            "Concert on December 7 at 1:30pm 7:00pm.",
+            "text": "St. John's Prep posted this on Facebook on Monday, December 7:\n\nThis afternoon & tonight: Join us for "
+                    "our annual upper school Christmas Concert on December 7 at 1:30pm 7:00pm."}
+    hosts_read = []
+    shows = lambda evs: hosts_read.append([e["id"] for e in evs]) or ([post], 0.0036)
+    on_day = {"event_parts": [], "club_events?select=id,title": [prep, bingo, musical], "event_mentions": [],
+              "sources": [], "club_events?select=id,event_date": []}
+    site = {"https://sjprep.net/concert": "Christmas Concert, December 7 at 7:00pm", "https://legion.example/": "Bingo 6 PM, 8 PM"}
+    ok(is_show(prep) and is_show(musical) and not is_show(bingo) and not is_show({"what": "Playgroup"})
+       and is_show({"title": "Fall Play"}), "a concert, a musical, a play are shows; bingo and a playgroup are not")
+    afternoon = {"event": "p1", "title": "Afternoon show", "day": "2026-12-07", "start": "1:30 PM", "end": "",
+                 "page": post["url"], "quote": "Christmas Concert on December 7 at 1:30pm 7:00pm."}
+    evening = dict(afternoon, title="Evening show", start="7 PM")
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "morning"
+        r = Run(folder, date(2026, 12, 7), FakeDb(answers=on_day))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            got = prepare(folder / "parts", r.db, date(2026, 12, 7), site.get, shows=shows)
+        batch = [json.loads(l) for l in (folder / "parts" / "batch.txt").read_text().splitlines()]
+        ok(hosts_read == [["c1"]] and [e["id"] for e in got] == ["c1"] and batch[0]["from"] == "2026-12-07T00:00:00"
+           and any(p["url"] == post["url"] and "1:30pm 7:00pm" in p["text"] for p in batch[0]["pages"]),
+           f"the shows of today and tomorrow only, their hosts' posts read, a show's day counted from its start: "
+           f"{hosts_read} {batch}")
+        ok("1 shows today or tomorrow, 1 of their hosts' posts read for $0.004" in out.getvalue(), f"its line: {out.getvalue()}")
+        (folder / "parts.jsonl").write_text(json.dumps(afternoon) + "\n" + json.dumps(evening) + "\n")
+        (folder / "parts-2.jsonl").write_text(json.dumps(dict(afternoon, title="Matinee")) + "\n" + json.dumps(evening) + "\n")
+        r.db.calls.clear()
+        dry = keep(r, dry_run=True)
+        ok(not r.db.writes() and any("Card start: Upper School Christmas Concert: 7 PM to 1:30 PM" in l and "dry run" in l
+                                    for l in dry), f"a dry run says the card's new start and writes nothing: {dry}")
+        r = Run(folder, date(2026, 12, 7), FakeDb(answers=on_day))
+        lines = keep(r)
+        w = r.db.writes()
+        ok([(m, p.split("?")[0]) for m, p, _ in w] == [("POST", "event_parts"), ("POST", "event_mentions"),
+                                                       ("DELETE", "event_parts"), ("PATCH", "club_events")]
+           and [p["starts_at"] for p in w[0][2]] == ["2026-12-07T13:30:00-06:00", "2026-12-07T19:00:00-06:00"]
+           and w[1][2] == [{"event_id": "c1", "source_name": "St. John's Prep", "source_url": post["url"], "trust": "official",
+                            "sure": True, "host_words": post["words"]}]
+           and w[3][1] == "club_events?id=eq.c1" and w[3][2] == {"start_time": "1:30 PM"},
+           f"the Prep's day-of post makes two parts, its words kept on a mention, and a 1:30 PM card start: {w}")
+        ok(lines[1] == "- Parts of Events: 2" and not any("Times disagree" in l for l in lines), f"the report: {lines}")
+
+        (folder / "parts-2.jsonl").write_text(json.dumps(evening) + "\n")
+        r = Run(folder, date(2026, 12, 7), FakeDb(answers=on_day))
+        r.part("parts/kept.json").path.unlink()
+        lines = keep(r)
+        ok(not r.db.writes("club_events") and any(l.startswith("- Times disagree: Upper School Christmas Concert: the card "
+                                                              "says 7 PM, the host's words 7 PM; only one helper found") for l in lines),
+           f"a show time one helper alone found: a Times disagree line, the card stays: {lines}")
+    e = {"title": "Concert", "listed": datetime(2026, 12, 7, 19)}
+    one = [{"starts_at": "2026-12-07T13:30:00-06:00"}]
+    ok(show_times(e, one, [])[0] is None and "the card says 7 PM, the host's words 1:30 PM" in show_times(e, one, [])[1],
+       "host's words that never name the listed start: the card stays, Times disagree")
+    ok(show_times(dict(e, listed=datetime(2026, 12, 7)), one, []) == (None, None), "an all-day show's card never moves")
+
     failed = [why for good_, why in checks if not good_]
     for why in failed:
         print(f"FAIL {why}")
@@ -617,7 +795,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("step", nargs="?", choices=["prepare", "keep"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "shows", "keep"])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -627,6 +805,8 @@ def main():
     r = Run(registry.find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
     if a.step == "prepare":
         prepare(r.folder / "parts", r.db, r.today)
+    elif a.step == "shows":
+        prepare(r.folder / "parts", r.db, r.today, shows=host_posts)
     elif a.step == "keep":
         print("\n".join(keep(r, a.dry_run)))
     else:
