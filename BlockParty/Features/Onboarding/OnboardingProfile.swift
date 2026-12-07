@@ -19,6 +19,8 @@ enum ClubhouseStep {
     static let questionTop: CGFloat = 134
     /// The name box: 20% narrower than the screen-wide box Clubhouse's two make (Jesse), Clubhouse's 40 pt tall.
     static let nameBoxTop: CGFloat = 214
+    /// The question's one line at 22 pt, as drawn (measured 26.3, so the box lands on Clubhouse's 214).
+    static let questionLine: CGFloat = 26
     static let nameBoxWidth: CGFloat = 290
     static let nameBoxHeight: CGFloat = 40
     /// First name and Last name share the one box's width, 10 pt apart (launch-ready 25's mock: 140 each).
@@ -119,15 +121,12 @@ private struct OnboardingNameQuestion<Boxes: View>: View {
         VStack(spacing: 0) {
             OnboardingClubhouseQuestion(words: step.question, focused: $headingFocused)
             boxes
-                .padding(.top, ClubhouseStep.nameBoxTop - ClubhouseStep.questionTop - Self.questionLine)
+                .padding(.top, ClubhouseStep.nameBoxTop - ClubhouseStep.questionTop - ClubhouseStep.questionLine)
             Spacer(minLength: 0)
         }
         .padding(.top, ClubhouseStep.questionTop)
         .ignoresSafeArea(.container, edges: .top)
     }
-
-    /// The question's one line at 22 pt, as drawn (measured 26.3, so the box lands on Clubhouse's 214).
-    private static let questionLine: CGFloat = 26
 }
 
 /// One white name box, 40 pt tall, its words centred at 22 pt (launch-ready 25's mock).
