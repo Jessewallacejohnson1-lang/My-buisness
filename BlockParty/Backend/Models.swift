@@ -509,7 +509,8 @@ nonisolated struct TownPost: Hashable, Identifiable, Sendable {
 
     /// The name line New post and its card share: "Jesse is with Sam Lee and 2 others at Sal's."
     static func line(name: String, with friends: [String], at place: String?) -> String {
-        let place = place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var place = place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if place == name { place = "" }  // a Place at itself (business-accounts 09): its name alone
         let with = switch friends.count {
         case 0: ""
         case 1: " is with \(friends[0])"

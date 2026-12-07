@@ -360,6 +360,11 @@ final class NewEventTests: XCTestCase {
     }
 
     /// business-accounts 09: posting as your Place, the count is the Place's, not yours.
+    func testAPlacesEventAtItselfShowsItsNameAlone() {
+        XCTAssertEqual(TownPost.line(name: "Holistic Flower Farm", with: [], at: "Holistic Flower Farm"), "Holistic Flower Farm")
+        XCTAssertEqual(TownPost.line(name: "Jesse", with: [], at: "Sal's"), "Jesse is at Sal's.")
+    }
+
     func testTheDayLimitAsAPlaceReadsThePlacesRows() {
         let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
         let place = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")

@@ -151,11 +151,16 @@ final class OwnerModel {
     var linked: Mine? { mine?.state == .linked ? mine : nil }
 
     /// Switched to your Place (BP app business-accounts 09, Facebook's Switch to Page): New post posts as it. Kept on
-    /// the phone until you switch back; it counts only while the Place is yours.
-    var asPlace = UserDefaults.standard.bool(forKey: OwnerModel.asPlaceKey) {
-        didSet { UserDefaults.standard.set(asPlace, forKey: Self.asPlaceKey) }
+    /// the phone, by the Place's id, until you switch back; it counts only while that Place is yours, so another account
+    /// signing in here never posts as it.
+    var asPlace: Bool {
+        get { linked.map { $0.target == switchedTo } ?? false }
+        set { switchedTo = newValue ? linked?.target : nil }
     }
-    static let asPlaceKey = "owner.asPlace"
+    private var switchedTo = UserDefaults.standard.string(forKey: OwnerModel.asPlaceKey) {
+        didSet { UserDefaults.standard.set(switchedTo, forKey: Self.asPlaceKey) }
+    }
+    static let asPlaceKey = "owner.switchedTo"
 
     /// Who New post posts as: your Place while switched to it (its name from Search's read, `places`), else nil (you).
     func postingAs(places: [SearchItem]) -> PostingAs? {
@@ -180,10 +185,7 @@ final class OwnerModel {
         do { mine = try await api.mine() } catch {}
     }
 
-    func accountChanged() {
-        mine = nil
-        asPlace = false
-    }
+    func accountChanged() { mine = nil }
 
     /// Cancel request on the waiting pill.
     func cancel() async throws {

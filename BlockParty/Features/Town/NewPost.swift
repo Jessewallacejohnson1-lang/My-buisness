@@ -407,7 +407,8 @@ final class NewPostModel {
             return draft.ready(photo: editing.photo != nil) && draft.changed(from: editing) && draft.edit(of: editing) != refused
         }
         guard loading == 0 else { return false }
-        return event ? eventModel.draft.ready : draft.ready(photo: !photos.isEmpty)
+        // An Event's Place is New post's own (shareEvent copies it over), so its name and that Place light Post.
+        return event ? !eventModel.draft.title.isEmpty && draft.location != nil : draft.ready(photo: !photos.isEmpty)
     }
 
     /// A photo goes with it: one picked, or the post's own when editing.
