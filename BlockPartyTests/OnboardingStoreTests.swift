@@ -882,6 +882,7 @@ final class OnboardingStoreTests: XCTestCase {
         let expected: [(OnboardingStep, String, Bool, Int, OnboardingNext.Action)] = [
             (.welcome, "Next", true, 0, .next),
             (.profile, "Next", false, 0, .next),
+            (.called, "Next", false, 0, .next),
             (.photo, "Next", false, 0, .next),
             (.birthday, "Next", false, 0, .next),
             (.interests, "Pick 3 more", false, 3, .burst),
@@ -901,7 +902,11 @@ final class OnboardingStoreTests: XCTestCase {
 
     func testEachStepsNextOnceItsAnswered() {
         let form = AccountForm()
-        let name = resumed(on: .profile)
+        let names = resumed(on: .profile)
+        names.firstName = "Avery"
+        names.lastName = "Lund"
+        XCTAssertTrue(names.nextBar(form: form, suggestions: nil).allowed)
+        let name = resumed(on: .called)
         name.name = "  "
         XCTAssertFalse(name.nextBar(form: form, suggestions: nil).allowed, "spaces aren't a name")
         name.name = "Avery"
