@@ -630,6 +630,7 @@ final class OnboardingStoreTests: XCTestCase {
     func testSchoolsLeaveFollowThreeForTheirOwnStep() {
         var place = poi("k", "Kennedy Community School", "school")
         place.followSpot = FollowSpot(spot: 1, photo: URL(string: "https://x.co/k.webp"))
+        place.searchLogo = SearchLogo.Row(url: URL(string: "https://x.co/place-logo.png")!, hue: 0, chroma: false)
         let page = { (slug: String, name: String) in
             TownPageRow(id: slug, slug: slug, name: name, kind: "College", sourceName: nil, picture: nil, pictureKind: nil)
         }
@@ -644,7 +645,8 @@ final class OnboardingStoreTests: XCTestCase {
         let step = FollowSuggestions.schoolsStep(all)
         XCTAssertEqual(step.map(\.name), ["Kennedy", "CSB SJU Campus Events", "Sartell"])
         XCTAssertEqual(step.map(\.photo), [nil, nil, nil], "a crest, not its place's photo")
-        XCTAssertEqual(step[0].picture?.absoluteString, "https://x.co/crest.png")
+        XCTAssertEqual(step[0].logo?.url.absoluteString, "https://x.co/crest.png",
+                       "its own crest, not its place's Search logo (CSB's and SJU's are the same)")
         XCTAssertEqual(step[0].twin, .init(type: .place, id: "k"), "its News still comes with it")
 
         // Follow 3 counts places alone: a school followed on the step after doesn't take one of its 3.
@@ -652,12 +654,25 @@ final class OnboardingStoreTests: XCTestCase {
         let places = ["a", "b", "c"].map(tile)
         follow.toggleFollow(step[2].target)
         XCTAssertEqual(follow.nextBar(form: form, suggestions: places + step).title, "Follow 3 more")
+        follow.toggleFollow(step[2].target)
+    }
 
-        // Schools says Skip till a school, Campus Events or one of a school's activities is followed.
+    /// Schools says Skip till a school, Campus Events or one of a school's activities is followed (onboarding 61).
+    func testSchoolsSaysSkipTillASchoolOrAnActivityIsFollowed() {
+        let all = FollowSuggestions.build(
+            places: [poi("z", "Zed's", "bar")],
+            schools: [LocalSchool(id: "sartell", uuid: "s1", name: "Sartell", schoolName: nil, logoUrl: nil)],
+            pages: [TownPageRow(id: "e", slug: "csbsju-campus-events", name: "CSB SJU Campus Events", kind: "College",
+                                sourceName: nil, picture: nil, pictureKind: nil)],
+            events: [])
+        let step = FollowSuggestions.schoolsStep(all), form = AccountForm()
         let schools = resumed(on: .schools)
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all), OnboardingNext(title: "Skip", allowed: true))
-        schools.toggleFollow(places[0].target)
+        schools.toggleFollow(all[0].target)
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Skip", "a place isn't a school")
+        schools.toggleFollow(step[0].target)
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Next", "Campus Events counts")
+        schools.toggleFollow(step[0].target)
         schools.toggleFollow(step[1].target)
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Next")
         schools.toggleFollow(step[1].target)
@@ -665,6 +680,14 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all), OnboardingNext(title: "Next", allowed: true))
         XCTAssertEqual(OnboardingStep.schools.question, "Follow any schools?")
         XCTAssertTrue(OnboardingStep.schools.night, "Follow 3's night")
+    }
+
+    /// The Schools step names every school Edit Profile's Schools row does, each once, the Town's own first.
+    func testTheSchoolsStepNamesEverySchoolOnce() {
+        let keys = Town.schoolsStep.map(\.key)
+        XCTAssertEqual(Set(keys).count, keys.count)
+        XCTAssertEqual(Set(keys), Set(Town.schoolTypes.flatMap { $0.schools.map(\.key) }))
+        XCTAssertEqual(Array(keys.prefix(3)), ["kennedy", "st-joseph-catholic", "st-johns-prep"])
     }
 
     func testSchoolsShowEachKindInTheTownsOrderUnderItsShortNames() {

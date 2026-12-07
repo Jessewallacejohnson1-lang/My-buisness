@@ -10,13 +10,16 @@
 import SwiftUI
 
 extension FollowSuggestions {
-    /// The Schools step's tiles in the Town's order under its names, each with its crest rather than a photo
-    /// (onboarding 61 mock v2).
+    /// The Schools step's tiles in the Town's order under its names, each with its crest rather than its place's photo
+    /// or Search logo (onboarding 61 mock v2): CSB's and SJU's places share one logo, their crests don't.
     static func schoolsStep(_ all: [FollowSuggestion]) -> [FollowSuggestion] {
         Town.schoolsStep.compactMap { school in
             guard var tile = all.first(where: { $0.key == school.key }) else { return nil }
             tile.name = school.name
             tile.photo = nil
+            if tile.target.type == .team, let crest = tile.picture {
+                tile.logo = SearchLogo(placeId: "team-\(tile.target.id)", row: .init(url: crest, hue: 0, chroma: false))
+            }
             return tile
         }
     }
