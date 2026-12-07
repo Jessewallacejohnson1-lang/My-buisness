@@ -435,7 +435,7 @@ final class OnboardingStore {
     /// word the first name, the rest the last.
     func loggedIn(onboarded: Bool, name google: String? = nil) {
         account = nil
-        if !onboarded, first == nil, last == nil, let words = google.flatMap(Self.trimmed) {
+        if !onboarded, first == nil, last == nil, let google, let words = Self.trimmed(google) {
             let parts = words.split(separator: " ", maxSplits: 1)
             firstName = String(parts[0])
             lastName = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : ""
