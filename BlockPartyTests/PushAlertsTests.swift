@@ -1,0 +1,96 @@
+//
+//  PushAlertsTests.swift
+//  BlockPartyTests — the Launch build's alerts (BP app notifications 03): a tap opens what its kind names, Settings'
+//  switches read and write the server's list, and the ask before Apple's comes once at each moment.
+//
+
+import XCTest
+@testable import BlockParty
+
+@MainActor
+final class PushAlertsTests: XCTestCase {
+    private lazy var auth = FakeTokenProvider(userId: "a")
+    private lazy var server = FakeServer()
+    private var supabase: Supabase { Supabase(auth: auth, send: server.send) }
+    private lazy var phone: UserDefaults = {
+        let name = "PushAlertsTests.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        return UserDefaults(suiteName: name)!
+    }()
+
+    func testACommentOpensTheBellAReviewTownAndAFriendRequestItsPerson() {
+        let person = "https://blockpartymn.com/n/11111111-2222-3333-4444-555555555555"
+        XCTAssertEqual(Push.Tap(["kind": "comment", "post": "p1"]), .bell)
+        XCTAssertEqual(Push.Tap(["kind": "post_review", "post": "p1"]), .town)
+        XCTAssertEqual(Push.Tap(["kind": "friend_request", "link": person]), .link(URL(string: person)!))
+        XCTAssertEqual(Push.Tap(["kind": "group_chat", "chat": "99999999-8888-7777-6666-55555555555a"]),
+                       .chat("99999999-8888-7777-6666-55555555555a"))
+        XCTAssertNil(Push.Tap(["kind": "a kind from a later build"]))
+    }
+
+    func testTheBellOrTownWaitsForTheTabsOnce() {
+        var code = WaitingCode()
+        code.openPage(.bell)
+        XCTAssertNil(code.takePage(ready: false))
+        XCTAssertEqual(code.takePage(ready: true), .bell)
+        XCTAssertNil(code.takePage(ready: true), "once")
+        code.openPage(.chat("c1"))
+        XCTAssertNil(code.takePage(ready: true), "a chat waits in its own place")
+    }
+
+    func testEveryKindHasOneSwitchInThePagesOrder() {
+        XCTAssertEqual(PushKind.groups.flatMap(\.kinds), PushKind.allCases)
+        XCTAssertEqual(PushKind.allCases.count, 8, "the Launch build's 8 (03's page)")
+        XCTAssertEqual(PushSwitches.kinds(["comment", "morning_of"]), [.comment], "a later build's kind is left out")
+    }
+
+    func testTheSwitchesShowTheServersListAndATapWritesIt() async throws {
+        server.answers["rpc/get_push_off"] = .init(body: #"["comment"]"#)
+        let switches = PushSwitches(supabase: supabase)
+        await switches.load()
+        XCTAssertEqual(switches.isOn(.comment), false)
+        XCTAssertEqual(switches.isOn(.message), true)
+
+        await switches.set(.goingChat, on: false)
+
+        XCTAssertEqual(server.requests.last?.url?.path, "/rest/v1/rpc/set_push_off")
+        let body = try XCTUnwrap(server.lastBody as? [String: Any])
+        XCTAssertEqual(body["p_kind"] as? String, "going_chat")
+        XCTAssertEqual(body["p_off"] as? Bool, true)
+        XCTAssertEqual(switches.isOn(.goingChat), false)
+    }
+
+    func testARefusedSwitchTurnsBackAndShakes() async {
+        server.answers["rpc/get_push_off"] = .init(body: "[]")
+        let switches = PushSwitches(supabase: supabase)
+        await switches.load()
+        server.answers["rpc/set_push_off"] = .init(status: 400, body: #"{"message":"no"}"#)
+
+        await switches.set(.comment, on: false)
+
+        XCTAssertEqual(switches.isOn(.comment), true, "back where the server is")
+        XCTAssertEqual(switches.failures[.comment], 1)
+    }
+
+    func testBeforeTheServerAnswersTheSwitchesWait() {
+        XCTAssertNil(PushSwitches(supabase: supabase).isOn(.message))
+    }
+
+    func testEachMomentAsksOnceAndOnlyBeforeApplesAnswer() {
+        let going = PushAsk.Moment.going(event: "Music in Millstream Park")
+        XCTAssertTrue(PushAsk.mayAsk(going, notAsked: true, phone: phone))
+        XCTAssertFalse(PushAsk.mayAsk(going, notAsked: false, phone: phone), "Apple's answer is in")
+        PushAsk.shared.shown(going, phone: phone)
+        XCTAssertFalse(PushAsk.mayAsk(.going(event: "Another"), notAsked: true, phone: phone), "once for Attend")
+        XCTAssertTrue(PushAsk.mayAsk(.friend(name: "Sarah Lindgren"), notAsked: true, phone: phone),
+                      "Add friend still may")
+    }
+
+    func testTheAskShowsTheAlertYoudGet() {
+        XCTAssertEqual(PushAsk.Moment.friend(name: "Sarah Lindgren").alert.body, "Sarah Lindgren accepted your friend request.")
+        XCTAssertEqual(PushAsk.Moment.friend(name: "Sarah Lindgren").line, "Find out right away when Sarah accepts.")
+        XCTAssertEqual(PushAsk.Moment.message(to: "Maya Lund").line, "Find out right away when Maya writes back.")
+        XCTAssertEqual(PushAsk.Moment.message(to: nil).line, "Find out right away when someone writes back.")
+        XCTAssertEqual(PushAsk.Moment.going(event: "Fall Fest").line, "Find out right away if it moves or is canceled.")
+    }
+}

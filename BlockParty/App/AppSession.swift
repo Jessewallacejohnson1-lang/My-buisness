@@ -197,15 +197,22 @@ final class AppSession {
         return Task { for read in reads { await read.value } }
     }
 
+    /// An alert came while the app was open, or the app came back (notifications 03): the dots it can change read
+    /// again, and the app icon's number takes the server's.
+    func pushArrived() {
+        Task { await friendsBook.refreshDot() }
+        Task { await notices.refresh() }
+        Task { await chats.refresh() }
+        Task { await Push.badge() }
+    }
+
     /// Back to the app: today's open, the friends dot and the bell, and on Daily today's picks.
     func cameForward(on tab: Tab) {
         LeftOff.clear()
         liveGames.away(false)
         recordOpen()
-        Task { await friendsBook.refreshDot() }
-        Task { await notices.refresh() }
+        pushArrived()
         chats.start()
-        Task { await chats.refresh() }
         // Back the next morning on Daily: today's picks, not yesterday's, and the followed places' News.
         if tab == .blockParty {
             Task { await eventOfTheDay.refresh() }

@@ -331,7 +331,8 @@ final class ChatThread {
     private func markRead() async {
         guard let chatID else { return }
         book?.markedRead(chatID)
-        try? await api.markRead(chatID)
+        // Read, the app icon's number takes the server's again (notifications 03).
+        if (try? await api.markRead(chatID)) != nil { await Push.badge() }
     }
 
     // MARK: Sending

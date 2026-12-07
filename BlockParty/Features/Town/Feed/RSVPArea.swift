@@ -358,6 +358,8 @@ struct AttendPill: View {
     private func attend() {
         checking = true
         toggleGoing()
+        // The first Attend: the ask before Apple's (notifications 03).
+        PushAsk.shared.reached(.going(event: item.title))
     }
 
     /// Attend's tap, or the X's: off the going list in one tap, back to Attend.

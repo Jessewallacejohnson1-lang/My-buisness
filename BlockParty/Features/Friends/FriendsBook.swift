@@ -277,7 +277,8 @@ final class FriendsBook {
         dot = false
         // Shown here, so the hello pill never says them after (hello-drop 06).
         HelloInbox.shared.tellAccepted(Set(page.accepted.map(\.id)))
-        try? await markSeen()
+        // Seen, the app icon's number takes the server's again (notifications 03).
+        if (try? await markSeen()) != nil { await Push.badge() }
     }
 
     /// The dot, read on launch, on coming back to the app and on each visit to Town.
@@ -330,6 +331,8 @@ final class FriendsBook {
                 let answer = try await write(action, person.id)
                 writing.remove(person.id)
                 if answer == .friends { HelloMoments.shared.reach(.firstFriend) }
+                // The first Add friend: the ask before Apple's (notifications 03).
+                if action == .add { PushAsk.shared.reached(.friend(name: person.firstName)) }
                 // Blocked: off the hello pill and the bell at once, as off every list (hello-drop 06).
                 if answer == .blocked { HelloInbox.shared.forget(person.id) }
                 withAnimation(.easeInOut(duration: RealLifeActions.flip)) { chosen[person.id] = answer }
