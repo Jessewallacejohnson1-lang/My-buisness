@@ -192,7 +192,8 @@ final class OnboardingStore {
     /// Contacts' Add friend picks (ticket 23), people's ids in the order made. Kept on the phone: the
     /// server refuses a request from an account with no name, and the name waits here until the flow
     /// is done, so they go up after it (`sendRequests`).
-    /// The pop-up after Birthday is up: "Do you run a business or organization?" (business-accounts 03).
+    /// The pop-up after Birthday is up: "Would you like to sign up for a business or organization
+    /// account?" (Jesse, 2026-12-06, business-accounts 03).
     private(set) var askingBusiness = false
     /// It was answered this time through, so Back then Next doesn't ask again.
     private var businessAnswered = false

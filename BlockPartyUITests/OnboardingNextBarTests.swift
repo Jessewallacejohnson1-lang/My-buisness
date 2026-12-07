@@ -89,8 +89,8 @@ final class OnboardingNextBarTests: XCTestCase {
         // Birthday opens its wheel (ticket 19): the bar rides above it.
         let wheel = resting(next)
         next.tap()
-        // An adult's one question after Birthday (business-accounts 03): No goes on as a neighbour.
-        let no = app.buttons["No"]
+        // An adult's one question after Birthday (business-accounts 03): No thanks goes on as a neighbour.
+        let no = app.buttons["No thanks"]
         XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's Birthday")
         no.tap()
         XCTAssertTrue(bar(app, 2).waitForExistence(timeout: 3), "never reached step 2")

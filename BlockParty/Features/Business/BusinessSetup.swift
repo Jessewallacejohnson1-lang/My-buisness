@@ -455,8 +455,9 @@ private struct MatchMark: View {
     }
 }
 
-/// After Birthday, an adult's one question (Jesse, 2026-12-06, business-accounts 03): Apple's sheet, a business or an
-/// organization? Yes opens the business setup once the account is in; No goes on as a neighbour. Instagram asks the
+/// After Birthday, an adult's one question (Jesse, 2026-12-06, business-accounts 03: "would you like to sign up for a
+/// business or organization account?"), in Apple's sheet. Yes opens the business setup once the account is in; No thanks
+/// goes on as a neighbour. Under 18 is never asked: an Owner is 18 or older. Instagram asks the
 /// same when you switch to a professional account.
 struct BusinessAsk: View {
     let answer: (Bool) -> Void
@@ -469,7 +470,7 @@ struct BusinessAsk: View {
                 .frame(width: 64, height: 64)
                 .background(Hue.onboardingField, in: Circle())
                 .accessibilityHidden(true)
-            Text("Do you run a business or organization?")
+            Text("Would you like to sign up for a business or organization account?")
                 .font(.display(24))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.center)
@@ -481,18 +482,18 @@ struct BusinessAsk: View {
                 .foregroundStyle(Hue.inkSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
-            OnboardingNextBar(title: "Yes, find it", account: true) { answer(true) }
+            OnboardingNextBar(title: "Yes", account: true) { answer(true) }
                 .padding(.top, 24)
-            OnboardingLink(title: "No") { answer(false) }
+            OnboardingLink(title: "No thanks") { answer(false) }
         }
         .padding(.horizontal, 24)
         .padding(.top, 32)
         .frame(maxHeight: .infinity, alignment: .top)
-        // Larger text can push "No" past the sheet: it pulls up to full height.
+        // Larger text can push "No thanks" past the sheet: it pulls up to full height.
         .presentationDetents([.height(Self.height), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Hue.paper)
     }
 
-    static let height: CGFloat = 340
+    static let height: CGFloat = 370
 }
