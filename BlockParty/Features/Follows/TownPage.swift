@@ -211,6 +211,16 @@ final class TownPageModel {
     }
 
     #if DEBUG
+    /// `-town-samples`' answer to `town_page_by_id` for `SampleClaim.festival`: Millstream Arts Festival's Organizer page,
+    /// its live photo and logo, nobody running it, nothing coming up.
+    static let sampleOrganizer: [String: Any] = [
+        "id": SampleClaim.festival, "name": "Millstream Arts Festival", "kind": "Arts festival",
+        "picture": "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/photo-f47a61e3ef.webp",
+        "picture_kind": "photo", "events": [] as [Any], "boards": [] as [Any],
+        "about": "Local artists, live music and food, once a year in St. Joseph.",
+        "links": [["kind": "website", "url": "https://millstreamartsfestival.org/"]],
+        "claimable": true, "email_domain": "millstreamartsfestival.org"]
+
     /// `-town-samples`' answer to `town_page` (`SampleAnswers`), and with the City Council's meetings to
     /// `board_meetings`: sample pages dated from today.
     static func sampleRow(_ kind: TownPageKind, now: Date) -> [String: Any] {
