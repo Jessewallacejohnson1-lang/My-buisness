@@ -616,6 +616,8 @@ final class PostOutbox {
         var picks: [PhotosPickerItem] = []
         let name: String
         let picture: URL?
+        /// Posted as your Place: its initial when it has no picture, not a person.
+        var asPlace = false
         var state = State.posting
     }
 
@@ -690,7 +692,7 @@ struct PostingPostCard: View {
         Button(action: reopen) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Avatar(sent.picture, size: 40)
+                    Avatar(sent.picture, size: 40, blank: sent.asPlace ? .initial(sent.name, font: 15) : .figure)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(sent.name).font(.sansSemibold(15)).foregroundStyle(Hue.ink)
                         HStack(spacing: 6) {
@@ -964,7 +966,10 @@ struct NewPostSheet: View {
                             Text(nameLine).foregroundStyle(Hue.ink).multilineTextAlignment(.leading)
                             SwitchArrow(size: 12)
                         }
+                        // 44 pt to the finger, the line's own height to the layout.
+                        .padding(.vertical, 12)
                         .contentShape(Rectangle())
+                        .padding(.vertical, -12)
                     }
                     .buttonStyle(.press(.squish))
                     .accessibilityHint("Switch who this posts as")
@@ -1446,7 +1451,7 @@ struct NewPostSheet: View {
                 }
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
-                                         name: name, picture: picture))
+                                         name: name, picture: picture, asPlace: asPlace != nil))
                 dismiss()
             }
         }

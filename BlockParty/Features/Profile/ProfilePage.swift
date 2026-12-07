@@ -301,7 +301,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.press(.squish))
-                    .accessibilityHint("Switch to your business")
+                    .accessibilityHint("Switch accounts")
                 } else {
                     nameText
                 }

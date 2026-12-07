@@ -122,6 +122,12 @@ struct FeedPostCard: View {
 
     private var header: some View {
         HStack(spacing: Metric.pictureGap) {
+            // A Place's post (BP app business-accounts 09): its logo and name open the Place's page, as a card's Host mark
+            // does, with the same squish under the finger.
+            Button {
+                guard let host = post.host, let opener, opener.opens(host) else { return }
+                opener.open(host, headerFrame.rect)
+            } label: {
             HStack(spacing: Metric.pictureGap) {
                 Avatar(post.posterPhoto, size: Metric.picture)
                 VStack(alignment: .leading, spacing: 0) {
@@ -134,15 +140,13 @@ struct FeedPostCard: View {
                         .lineLimit(1)
                 }
             }
-            .accessibilityElement(children: .combine)
-            // A Place's post (BP app business-accounts 09): its logo and name open the Place's page, as a card's Host mark does.
-            .trackFrame(headerFrame)
             .contentShape(Rectangle())
-            .onTapGesture {
-                guard let host = post.host, let opener, opener.opens(host) else { return }
-                opener.open(host, headerFrame.rect)
             }
-            .accessibilityAddTraits(post.host == nil ? [] : .isButton)
+            .buttonStyle(.press(.squish))
+            .allowsHitTesting(post.host != nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityRemoveTraits(post.host == nil ? .isButton : [])
+            .trackFrame(headerFrame)
             Spacer(minLength: 0)
             if sendable && mine {
                 // Your own post (town-feed 44; Jesse at Check-in 1: "i agree"): Apple's menu from the •••, Edit and then
