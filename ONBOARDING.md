@@ -16,9 +16,11 @@ the title, Google, "or", the boxes; no icon circle; like the other account scree
 no SDK. An Apple or Google email that already has an account signs into it (BP app onboarding 60): Create account
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
-a new account's Name box is filled with Google's name. Seven
-question steps follow, and Name and Photo are two steps, Clubhouse's "What Mom calls you"
-then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57; Bio left onboarding). A first launch shows it; an install that opened the tabs
+a new account's First name and Last name boxes are filled with Google's name. Eight
+question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name side
+by side, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
+name), then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
+left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
 and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at` with the
 birthday and interests before the Town feed's first read, and a stamp already on the server
@@ -27,7 +29,7 @@ skips the flow on a reinstall.
 `OnboardingChrome.swift` draws Luma's look (BP app onboarding 34, 2026-11-09): the pale grey
 canvas, a grey icon circle over each question and the flat Next pill. It also draws the Big art
 look's shared pieces (BP app onboarding 43, 2026-11-19; see *Direction*): the dashes on every step from
-Birthday on (Name and Photo copy Clubhouse's, which has none, onboarding 55),
+Birthday on (the Name steps and Photo copy Clubhouse's, which has none, onboarding 55),
 and the step colour, large drawing, centred question and white boxes Profile and Birthday wear.
 `refs/onboarding/REFERENCE-SPEC.md`'s Duolingo press and progress numbers (section 8) are history:
 nothing uses them now.
@@ -90,10 +92,9 @@ and its **enabled state**. Both live in one place, with what a tap does: the onb
 `nextBar`, worked out from `screen`, the one value for which screen is up (BP app codebase-health-3 15).
 The flow view draws what it says. Nothing else, apart from one look Jesse approved in mock v8
 (2026-11-09): Find your friends' pill is white with ink words (onboarding 37), in the same frame.
-The second exception (Jesse's yes, 2026-11-22, BP app onboarding 55): the Name step copies
-Clubhouse's, so its pill is Clubhouse's narrow "Next →", 199 pt wide and centred, 30.5 pt over the keyboard.
-The Photo step's (Jesse's yes, 2026-12-04, BP app onboarding 57) is his Reference's: 16 pt in from each side, 48 tall
-and round, 58 pt from the bottom, the Code step's black faded until a photo is in, on the Code step's grey fade.
+The second exception: the Name steps' and the Photo step's pill (Jesse's yes, 2026-12-04, BP app onboarding 57;
+the Name steps since launch-ready 25) is his Reference's: 16 pt in from each side, 48 tall and round, 58 pt from the
+bottom or 12 over the keyboard, the Code step's black faded until it may go on, on the Code step's grey fade.
 From Birthday on, the pill is every step's again. The
 third (Jesse's yes, 2026-11-22, BP app onboarding 44 and 45): Phone and Code copy Hinge's, so each has Hinge's
 small black pill, 120 x 48 and centred, 45 pt over the number pad on Phone and 1 pt on Code; an X back to the
@@ -113,7 +114,8 @@ not allowed:
 The same rule applies to the rest of the chrome: back button fixed at the top-left,
 progress bar fixed on the same baseline, both present on every data-collection step so
 they never appear and disappear underfoot. The Name and Photo steps are the exception (onboarding 55):
-Clubhouse's, so no dashes before Birthday, and no back on Name, whose account is already made.
+Clubhouse's, so no dashes before Birthday, and the back sits level with Photo's Skip. Back on the first Name step
+logs out to the Welcome, as Instagram's does (launch-ready 25): the account stays, and Log in brings it back there.
 
 **How to build it so it cannot drift.** The flow shell owns the chrome and the footer;
 the step views are *content only* and must never draw their own CTA. One structure,

@@ -15,10 +15,11 @@ import Contacts
 import SwiftUI
 
 /// The flow's steps in order. Phone and its texted code (SPEC steps 2 and 3) are not among them: they make the
-/// account, as Log in does, on a screen over the Welcome that a relaunch never reopens (onboarding 17). Profile is Clubhouse's two steps again, the name
-/// (`profile`, which keeps its saved name) then the photo (onboarding 55; one step from 35 to 55).
+/// account, as Log in does, on a screen over the Welcome that a relaunch never reopens (onboarding 17). Profile is three
+/// steps: the first and last name (`profile`, its saved name), what Mom calls you (`called`, the name shown), then the
+/// photo (onboarding 55; BP app launch-ready 25).
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, profile, photo, birthday, interests, follow, friends, contacts
+    case welcome, profile, called, photo, birthday, interests, follow, friends, contacts
 
     /// The dashes start at Birthday: the Name and Photo steps have none, as Clubhouse's (onboarding 55).
     static let firstDashed: OnboardingStep = .birthday
@@ -27,14 +28,15 @@ enum OnboardingStep: Int, CaseIterable {
     /// The dashes show on this step.
     var dashed: Bool { rawValue >= Self.firstDashed.rawValue }
 
-    /// Clubhouse's narrow "Next →" pill in Clubhouse's spots, on the Name step (onboarding 55). The Photo step's is
-    /// the Reference's wide round one on the Code step's fade (onboarding 57).
-    var clubhouse: Bool { self == .profile }
+    /// The Name steps and the Photo step: the Code step's grey fade, the Photo step's top row and its wide round Next
+    /// (onboarding 57; the Name steps since BP app launch-ready 25).
+    var profilePart: Bool { self == .profile || self == .called || self == .photo }
 
     var question: String {
         switch self {
         case .welcome:   "Love where\nyou live."
-        case .profile:   "What Mom calls you"
+        case .profile:   "What's your name?"
+        case .called:    "What Mom calls you"
         case .photo:     "Add a profile pic"
         case .birthday:  "When's your birthday?"
         case .interests: "What do you love doing?"
@@ -48,7 +50,7 @@ enum OnboardingStep: Int, CaseIterable {
     /// Welcome draws no circle, nor do the Name and Photo steps, Birthday (its art is the cake) or Follow 3.
     var symbol: String {
         switch self {
-        case .welcome, .profile, .photo: "person"
+        case .welcome, .profile, .called, .photo: "person"
         case .birthday:  "birthday.cake"
         case .interests: "heart"
         case .follow:    "mappin.and.ellipse"
@@ -61,7 +63,7 @@ enum OnboardingStep: Int, CaseIterable {
     /// step keeps Luma's grey.
     var tint: Color? {
         switch self {
-        case .profile, .photo, .friends: Hue.bigArtFriends
+        case .profile, .called, .photo, .friends: Hue.bigArtFriends
         case .birthday: Hue.bigArtBirthday
         default:        nil
         }
@@ -91,16 +93,17 @@ enum OnboardingScreen: Hashable {
         if case .step(let step) = self { step } else { nil }
     }
 
-    /// Interests' and Follow 3's deep backdrop, Follow 3's night, Clubhouse's pill and the dashes: the step's,
-    /// none on the account screens or Under 13.
+    /// Interests' and Follow 3's deep backdrop, Follow 3's night, the Name and Photo steps' look and the dashes:
+    /// the step's, none on the account screens or Under 13.
     var deep: Bool { step?.deep ?? false }
     var night: Bool { step?.night ?? false }
-    var clubhouse: Bool { step?.clubhouse ?? false }
+    var profilePart: Bool { step?.profilePart ?? false }
     var dashes: Bool { step?.dashed ?? false }
 
-    /// Hinge's grey fade: Log in, Create account and the like, or the Photo step (onboarding 57).
+    /// Hinge's grey fade: Log in, Create account and the like, or the Name and Photo steps (onboarding 57, BP app
+    /// launch-ready 25 and 26).
     var hingeFade: Bool {
-        if case .account = self { true } else { self == .step(.photo) }
+        if case .account = self { true } else { profilePart }
     }
 
     /// The colour at the top on a Big art step, and Under 13's grey; the account screens have none.
@@ -169,7 +172,10 @@ final class OnboardingStore {
     private(set) var account: OnboardingAccount?
 
     /// Profile's answers (tickets 18 and 35), kept on the phone until they reach `town_profiles`
-    /// (`saveAnswers`): the one Name box, which is the display name, and the bio.
+    /// (`saveAnswers`): the first and last name, which nobody sees but Search finds people by (BP app launch-ready
+    /// 25); what Mom calls you, the name shown; and the bio.
+    var firstName: String { didSet { keep(firstName, Self.firstKey) } }
+    var lastName: String { didSet { keep(lastName, Self.lastKey) } }
     var name: String { didSet { keep(name, Self.nameKey) } }
     var bio: String { didSet { keep(bio, Self.bioKey) } }
     /// The picked photo as it uploads (`ProfileModel.avatarJPEG`), nil until one is picked.
@@ -205,7 +211,6 @@ final class OnboardingStore {
     private static let finishedKey = "onboarding.finished"
     private static let nameKey = "onboarding.name"
     private static let bioKey = "onboarding.bio"
-    /// The first and last name boxes before Profile (onboarding 35): read once, to resume on them.
     private static let firstKey = "onboarding.firstName"
     private static let lastKey = "onboarding.lastName"
     private static let photoKey = "onboarding.photo"
@@ -228,9 +233,9 @@ final class OnboardingStore {
         let before = !defaults.bool(forKey: Self.finishedKey)
             && defaults.double(forKey: HelloDrop.lastSeenKey) > 0 && !LaunchFlags.has(.onboarding)
         finished = defaults.bool(forKey: Self.finishedKey) || before
-        name = defaults.string(forKey: Self.nameKey)
-            ?? [Self.firstKey, Self.lastKey].compactMap { defaults.string(forKey: $0)?.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }.joined(separator: " ")
+        firstName = defaults.string(forKey: Self.firstKey) ?? ""
+        lastName = defaults.string(forKey: Self.lastKey) ?? ""
+        name = defaults.string(forKey: Self.nameKey) ?? ""
         bio = defaults.string(forKey: Self.bioKey) ?? ""
         photo = defaults.data(forKey: Self.photoKey)
         answersPending = defaults.bool(forKey: Self.pendingKey)
@@ -291,10 +296,16 @@ final class OnboardingStore {
     /// 1 to `barTotal` from Birthday on; 0 before it, where no dashes show.
     var barIndex: Int { max(0, step.rawValue - OnboardingStep.firstDashed.rawValue + 1) }
 
-    /// The Name box as typed, trimmed; nil while it holds nothing but spaces.
+    /// The name shown, as typed on "What Mom calls you", trimmed; nil while it holds nothing but spaces.
     var displayName: String? { Self.trimmed(name) }
+    /// The first and last name as typed, trimmed.
+    var first: String? { Self.trimmed(firstName) }
+    var last: String? { Self.trimmed(lastName) }
 
-    /// The name step may go on: it needs a name. The photo is optional (Skip), and the bio is no longer
+    /// "What's your name?" may go on with both names (launch-ready 25).
+    var namesDone: Bool { first != nil && last != nil }
+
+    /// "What Mom calls you" may go on: it needs a name. The photo is optional (Skip), and the bio is no longer
     /// asked (onboarding 55): one typed before then still saves.
     var profileDone: Bool { displayName != nil }
 
@@ -329,7 +340,8 @@ final class OnboardingStore {
     private func stepNext(_ step: OnboardingStep, suggestions: [FollowSuggestion]?) -> OnboardingNext {
         switch step {
         case .welcome: return OnboardingNext(title: "Next", allowed: true)
-        case .profile: return OnboardingNext(title: "Next", allowed: profileDone)
+        case .profile: return OnboardingNext(title: "Next", allowed: namesDone)
+        case .called: return OnboardingNext(title: "Next", allowed: profileDone)
         case .photo: return OnboardingNext(title: "Next", allowed: photo != nil)
         case .birthday: return OnboardingNext(title: "Next", allowed: birthday != nil)
         case .interests:
@@ -360,12 +372,13 @@ final class OnboardingStore {
         return words.isEmpty ? nil : words
     }
 
-    /// Hands the name, bio and photo to `write` (the account's `town_profiles` row) when any
-    /// changed since it last succeeded. A failure, or no account yet, keeps them waiting on
-    /// the phone for the next try.
+    /// Hands the name, bio and photo to `write` (the account's `town_profiles` row, with `first` and `last`) when
+    /// any changed since it last succeeded. A failure, or no account yet, keeps them waiting on the phone for the
+    /// next try.
     func saveAnswers(_ write: (_ name: String?, _ bio: String?, _ photo: Data?) async throws -> Void) async {
         let bio = Self.trimmed(bio)
-        guard answersPending, !saving, displayName != nil || bio != nil || photo != nil else { return }
+        guard answersPending, !saving, displayName != nil || first != nil || last != nil || bio != nil || photo != nil
+        else { return }
         saving = true
         defer { saving = false }
         do { try await write(displayName, bio, photo) } catch { return }
@@ -380,11 +393,14 @@ final class OnboardingStore {
             return
         }
         guard let after = OnboardingStep(rawValue: step.rawValue + 1) else { return finish() }
+        // "What Mom calls you" starts on the first name (launch-ready 25).
+        if after == .called, displayName == nil, let first { name = first }
         move(to: after, forward: true)
     }
 
+    /// Back a step. On the first question it is the flow's sign-out instead (launch-ready 25): the account stays, and
+    /// Log in brings it back here.
     func back() {
-        // The account is made before the first question: Back there would make a second one.
         guard step != .profile, let before = OnboardingStep(rawValue: step.rawValue - 1) else { return }
         move(to: before, forward: false)
     }
@@ -415,10 +431,15 @@ final class OnboardingStore {
     }
 
     /// Logged in: an account that finished onboarding (on any phone) goes straight in, any other
-    /// picks up at the first question, its empty Name box filled with Google's `name` (onboarding 39).
+    /// picks up at the first question, its empty name boxes filled with Google's `name` (onboarding 39): its first
+    /// word the first name, the rest the last.
     func loggedIn(onboarded: Bool, name google: String? = nil) {
         account = nil
-        if !onboarded, displayName == nil, let google { name = google }
+        if !onboarded, first == nil, last == nil, let words = google.flatMap(Self.trimmed) {
+            let parts = words.split(separator: " ", maxSplits: 1)
+            firstName = String(parts[0])
+            lastName = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : ""
+        }
         if onboarded { markFinished() } else { next() }
     }
 
@@ -427,6 +448,8 @@ final class OnboardingStore {
     /// the beginning. Every answer is dropped, then every `onboarding.` key the device kept, and the
     /// tabs' last look, so the next account isn't taken for an install from before onboarding.
     func reset() {
+        firstName = ""
+        lastName = ""
         name = ""
         bio = ""
         photo = nil
@@ -518,7 +541,7 @@ struct OnboardingFlow: View {
     @AccessibilityFocusState private var questionFocused: Bool
     /// The Name step's box has the keyboard. Every move drops it first, so the keyboard slides down and the
     /// pill rides it, rather than the keyboard vanishing under the step change.
-    @FocusState private var naming: Bool
+    @FocusState private var naming: NameBox?
     @State private var keyboardUp = false
     @State private var screenHeight: CGFloat = 874
     @State private var screenWidth: CGFloat = 402
@@ -656,12 +679,10 @@ struct OnboardingFlow: View {
     private var questions: some View {
         ZStack(alignment: .top) {
             // The step's colour glides to the next one's (mock v2); Reduce Motion changes it at once.
-            OnboardingBackdrop(tint: screen.tint, deep: screen.deep, night: screen.night, flat: screen.clubhouse,
-                               account: screen.hingeFade)
+            OnboardingBackdrop(tint: screen.tint, deep: screen.deep, night: screen.night, account: screen.hingeFade)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.tint)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.deep)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.night)
-                .animation(reduceMotion ? nil : BigArt.glide, value: screen.clubhouse)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.hingeFade)
 
             if screen != .step(.welcome) {
@@ -673,25 +694,25 @@ struct OnboardingFlow: View {
             }
 
             HStack(spacing: 4) {
-                // None on the first question: the account is made, there's no going back to make another.
                 OnboardingBackChevron(color: screen.deep ? .white : Hue.ink, action: go { [store] in
-                    // The code signed the phone in for its new password: back out of it is a sign-out.
-                    if store.account == .newPassword { Task { await AuthStore.shared.signOut() } }
+                    // The code signed the phone in for its new password, and the first question's account is made
+                    // (Instagram's back, launch-ready 25): back out of either is a sign-out, the account kept for
+                    // Log in. The Welcome comes back as the sign-out lands (`RootView`).
+                    if store.account == .newPassword || store.screen == .step(.profile) { Task { await AuthStore.shared.signOut() } }
                     if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else { store.back() }
                 })
-                    .opacity(screen == .step(.profile) ? 0 : 1)
-                    // Nor while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(screen == .step(.profile) || form.busy || form.signingIn)
+                    // Not while Log in or Create account waits on the server: its answer moves on.
+                    .disabled(form.busy || form.signingIn)
                 OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: screen.deep)
                     .opacity(screen.dashes ? 1 : 0)
                     .accessibilityHidden(!screen.dashes)
             }
             // Mock v8's top row: 44 pt tall from 54 pt down, the chevron at 6, the line 20 from the right. On the
-            // Photo step it comes down level with Skip, the Reference's spot (onboarding 57).
+            // Name and Photo steps it comes down level with Skip, the Reference's spot (onboarding 57, launch-ready 25).
             .frame(height: 44)
             .padding(.leading, 6)
             .padding(.trailing, FollowGridMetric.gutter)
-            .padding(.top, screen == .step(.photo) ? ProfilePicStep.rowTop : 54)
+            .padding(.top, screen.profilePart ? ProfilePicStep.rowTop : 54)
             .ignoresSafeArea(.container)
 
             if store.step == .follow { foot(night: true).transition(.opacity) }
@@ -776,9 +797,12 @@ struct OnboardingFlow: View {
             case .tooYoung:
                 OnboardingTooYoung(focused: $questionFocused)
             case .step(.profile):
-                // Clubhouse's name step (onboarding 55): it draws its own question.
+                // The Name steps draw their own question (onboarding 55, launch-ready 25).
                 OnboardingNameStep(store: store, headingFocused: $questionFocused, typing: $naming,
-                                   submit: go { [store] in if store.profileDone { store.next() } })
+                                   submit: go { [store] in if store.namesDone { store.next() } })
+            case .step(.called):
+                OnboardingCalledStep(store: store, headingFocused: $questionFocused, typing: $naming,
+                                     submit: go { [store] in if store.profileDone { store.next() } })
             case .step(.photo):
                 OnboardingPhotoStep(store: store, headingFocused: $questionFocused)
             case .step(.follow):
@@ -898,40 +922,26 @@ struct OnboardingFlow: View {
     }
 
     /// The Next pill, 84 pt from the bottom with a fixed 44 pt slot under it, or 12 pt above an
-    /// open keyboard or the wheel (the slot hides then), 20 pt in from each side (mock v8). On the Name step it is
-    /// Clubhouse's: 199 pt wide and centred, "Next →", 30.5 pt above the keyboard (onboarding 55). On the Photo step
+    /// open keyboard or the wheel (the slot hides then), 20 pt in from each side (mock v8). On the Name and Photo steps
     /// it is the Reference's: 16 pt in from each side, 58 pt from the bottom, with no slot, the Code step's black
-    /// faded until a photo is in (onboarding 57).
+    /// faded until it may go on (onboarding 57, launch-ready 25).
     private var bottom: some View {
         let next = store.nextBar(form: form, suggestions: suggestions)
-        let clubhouse = screen.clubhouse
+        let profilePart = screen.profilePart
         let onWheel = screen == .step(.birthday)
         return VStack(spacing: 6) {
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
                               busy: form.busy, refused: form.refusals, deep: screen.deep, night: screen.night,
-                              account: screen.hingeFade, wordStays: screen == .step(.photo), arrow: clubhouse,
-                              action: act(next.action))
-                .frame(maxWidth: clubhouse ? OnboardingNextBar.narrow : .infinity)
-            if !keyboardUp && !onWheel && !clubhouse && screen != .step(.photo) { slot.frame(height: 44) }
+                              account: screen.hingeFade, wordStays: profilePart, action: act(next.action))
+            if !keyboardUp && !onWheel && !profilePart { slot.frame(height: 44) }
         }
-        .padding(.horizontal, screen == .step(.photo) ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
+        .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
         // Over the birthday wheel as over a keyboard.
         .padding(.bottom, onWheel ? Self.overWheel : 0)
         // The home indicator's 34 pt safe area is the mock's 34 under the slot; the keyboard's
         // safe area carries the bar up with it.
-        .padding(.bottom, keyboardUp ? (clubhouse ? Self.clubhouseOverKeyboard : 12) : restingLift)
+        .padding(.bottom, keyboardUp ? 12 : (profilePart ? ProfilePicStep.nextLift : 0))
     }
-
-    /// The Next pill's lift over the safe area's bottom with no keyboard up: Clubhouse's on Name, the Reference's on Photo.
-    private var restingLift: CGFloat {
-        if screen.clubhouse { return Self.clubhouseLift }
-        return screen == .step(.photo) ? ProfilePicStep.nextLift : 0
-    }
-
-    /// Clubhouse's pill spots (`references/profile-clubhouse/SPEC.md`): 55 pt over the screen's bottom (the
-    /// home indicator's 34 under it), or 30.6 over the keyboard.
-    private static let clubhouseLift: CGFloat = 55 - 34
-    private static let clubhouseOverKeyboard: CGFloat = 30.5
 
     /// Not now on Find your friends (which skips Contacts too), else empty.
     @ViewBuilder private var slot: some View {
@@ -1052,7 +1062,7 @@ struct OnboardingFlow: View {
     /// A move between steps, on the slide's timing.
     private func go(_ move: @escaping () -> Void) -> () -> Void {
         {
-            naming = false
+            naming = nil
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() }
         }
     }
