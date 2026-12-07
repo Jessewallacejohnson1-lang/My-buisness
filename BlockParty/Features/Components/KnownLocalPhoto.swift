@@ -20,12 +20,10 @@ enum KnownLocalPhoto {
         // scripts/review_park_photos.py + the photo-quality-pass note in CLAUDE.md.
         //   • Centennial & Memorial — City of St. Joseph facility photos (landscape,
         //     sunny), used with the owner's city-photo sign-off.
-        //   • Rivers Bend — a brand-new park absent from Google; its restored native
-        //     prairie, from WJON / Townsquare Media (a commercial news org) with the
-        //     owner's sign-off — get Townsquare's permission before shipping.
+        //   Rivers Bend's WJON / Townsquare Media photo left the app (BP app launch-ready 08,
+        //   no permission): the park shows its saved place photo.
         "Centennial Park": "centennial-park",
         "Memorial Park": "memorial-park",
-        "Rivers Bend Park": "rivers-bend-park",
         // Events — venue exteriors / official event imagery
         "Trivia Night at Bad Habit Brewing": "bad-habit-brewing",
         "Open Mic at The Local Blend": "the-local-blend",

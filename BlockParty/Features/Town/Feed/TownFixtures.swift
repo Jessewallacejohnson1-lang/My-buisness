@@ -540,7 +540,6 @@ enum TownFixtures {
         "downtown", "wobegon-trail", "sacred-heart-chapel", "saint-johns-abbey",
         "memorial-park", "farmers-market", "saint-bens", "the-local-blend",
         "millstream-arts-festival", "centennial-park", "bad-habit-brewing",
-        "rivers-bend-park",
     ]
 
     /// `-whole-flyer <url>#<width over height>`: the first card wears that flyer whole (BP app town-feed 57), as

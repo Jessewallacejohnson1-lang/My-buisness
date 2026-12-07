@@ -98,6 +98,8 @@ struct PhotoCredit: View {
 enum Legal {
     static let terms = URL(string: "https://blockpartymn.com/terms.html")!
     static let privacy = URL(string: "https://blockpartymn.com/privacy.html")!
+    /// Who took each outside photo the app ships, as its licence asks (launch-ready 08).
+    static let credits = URL(string: "https://blockpartymn.com/credits.html")!
     static let contact = URL(string: "mailto:\(PhotoReport.address)")!
 }
 

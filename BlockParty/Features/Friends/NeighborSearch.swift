@@ -153,7 +153,7 @@ extension Neighbor {
         ("Ana Samuels", "saint-bens", .stranger, 1), ("Marlene Ostendorf", "memorial-park", .friends, 3),
         ("Hal Pedersen", nil, .stranger, 2), ("Heidi Vue", "sju-arboretum-trail", .sent, 0),
         ("Junie Okonkwo", "millstream-arts-festival", .received, 0), ("Dale Brunner", "wobegon-trail", .friends, 0),
-        ("Hank Feldner", "rivers-bend-park", .blocked, 0), ("Tess Marrow", "rocktoberfest", .blocked, 0),
+        ("Hank Feldner", "downtown", .blocked, 0), ("Tess Marrow", "rocktoberfest", .blocked, 0),
     ].map { name, photo, relation, mutual in
         Neighbor(userId: "sample:\(name)", displayName: name,
                  avatarUrl: photo.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg")?.absoluteString },
@@ -164,7 +164,7 @@ extension Neighbor {
     /// INVENTED, for `-town-samples`: People you may know, strongest first, as the server orders
     /// them: shared friends, then a group, then someone who follows you (no photo).
     static let sampleSuggestions: [Neighbor] = [
-        ("Kim Thao", "farmers-market", 4, nil), ("Hal Pedersen", "rivers-bend-park", 2, nil),
+        ("Kim Thao", "farmers-market", 4, nil), ("Hal Pedersen", "memorial-park", 2, nil),
         ("Ana Samuels", "saint-bens", 1, nil), ("Joe Brandt", "downtown", 0, "Lions Club"),
         ("Liv Norberg", nil, 0, nil),
     ].map { name, photo, mutual, group in

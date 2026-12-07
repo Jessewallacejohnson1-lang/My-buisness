@@ -47,7 +47,7 @@ extension DailyEvent {
                    starts: at(7.5), ends: at(9), category: .outdoors,
                    description: "An easy walk with binoculars to share. Meet at the Abbey parking lot."),
             sample(id: "daily-s2", title: "Kids' fishing morning at Rivers Bend", host: "St. Joseph Parks & Rec",
-                   photo: "rivers-bend-park", place: "Rivers Bend Park",
+                   photo: "memorial-park", place: "Rivers Bend Park",
                    starts: at(10), ends: at(12), category: .families,
                    description: "Poles and bait for anyone who needs them. Kids under 16 fish free."),
             sample(id: "daily-s3", title: "Yoga in Centennial Park", host: "St. Joseph Parks & Rec",

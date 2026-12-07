@@ -326,6 +326,8 @@ struct ProfileView: View {
                 ProfileRowDivider()
                 ProfileRow(icon: "lock", title: "Privacy Policy", action: { InAppBrowser.open(Legal.privacy) })
                 ProfileRowDivider()
+                ProfileRow(icon: "photo", title: "Photo credits", action: { InAppBrowser.open(Legal.credits) })
+                ProfileRowDivider()
                 ProfileRow(icon: "questionmark.circle", title: "Contact us",
                            action: { UIApplication.shared.open(Legal.contact) })
             }

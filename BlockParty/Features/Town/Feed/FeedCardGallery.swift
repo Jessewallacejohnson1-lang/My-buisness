@@ -39,7 +39,7 @@ struct FeedCardGallery: View {
         let wobegonTrail = bundledPhoto("wobegon-trail")
         let farmersMarket = bundledPhoto("farmers-market")
         let localBlend = bundledPhoto("the-local-blend")
-        let riversBend = bundledPhoto("rivers-bend-park")
+        let riversBend = bundledPhoto("centennial-park")
 
         return [
             FeedCardItem(
