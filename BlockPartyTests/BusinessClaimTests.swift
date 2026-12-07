@@ -192,8 +192,13 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(body?["p_website"], "joetownrocks.com")
         XCTAssertEqual(called(server).last, "propose_place")
         flow.back()
+        flow.addName = "Joetown Winter Rock Festival"
         flow.add()
-        XCTAssertEqual(flow.addName, "Joetown Winter Rock", "back and again keeps what was typed")
+        XCTAssertEqual(flow.addName, "Joetown Winter Rock Festival", "back and again keeps what was typed")
+        flow.back()
+        flow.query = "Cold Spring Bakery"
+        flow.add()
+        XCTAssertEqual(flow.addName, "Cold Spring Bakery", "a new search fills the name again")
     }
 
     func testASecondAskIsRefusedInPlainWords() async {

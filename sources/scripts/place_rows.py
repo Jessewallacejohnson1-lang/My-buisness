@@ -389,10 +389,15 @@ def apply(db, adds, changes, facts=(), asks=()):
     if facts:
         db.rest("POST", "place_facts?on_conflict=entry_id", list(facts), prefer="resolution=merge-duplicates,return=minimal")
         lines.append(f"wrote the facts of {len(facts)} places, {sum(1 for f in facts if f['phone'])} with a phone")
+    sent = 0
     for proposal, entry in asks:  # an ask already decided stays as it is, so every run may send them all
-        db.rest("POST", "rpc/decide_proposal", {"p_id": proposal, "p_state": "linked", "p_kind": "place", "p_target": entry})
-    if asks:
-        lines.append(f"sent {len(asks)} owners' asks to their Places")
+        try:
+            db.rest("POST", "rpc/decide_proposal", {"p_id": proposal, "p_state": "linked", "p_kind": "place", "p_target": entry})
+            sent += 1
+        except Exception as e:  # a wrong id or a closed Place: say it, and send the others
+            lines.append(f"owner's ask {proposal} for {entry} not sent: {' '.join(str(e).split())[:200]}")
+    if sent:
+        lines.append(f"sent {sent} owners' asks to their Places")
     return lines
 
 
@@ -613,6 +618,15 @@ def selftest():
     said = apply(fake, [], {}, (), [("p1", "new-cafe")])
     assert fake.calls == [("POST", "rpc/decide_proposal", {"p_id": "p1", "p_state": "linked", "p_kind": "place",
                                                            "p_target": "new-cafe"})] and said == ["sent 1 owners' asks to their Places"]
+    class Refusing(FakeDb):
+        def rest(self, method, path, body=None, prefer=None):
+            if body.get("p_id") == "bad":
+                raise RuntimeError("proposal_none")
+            super().rest(method, path, body, prefer)
+    fake = Refusing()
+    said = apply(fake, [], {}, (), [("bad", "x"), ("p1", "new-cafe")])
+    assert len(fake.calls) == 1 and said == ["owner's ask bad for x not sent: proposal_none",
+                                             "sent 1 owners' asks to their Places"], said
     print("place_rows: selftest ok")
 
 

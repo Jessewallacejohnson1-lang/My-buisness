@@ -31,6 +31,8 @@ final class ClaimFlow {
     var addName = ""
     var addStreet = ""
     var addWebsite = ""
+    /// The search the name came from: a new search fills it again.
+    private var addFrom: String?
     private(set) var busy = false
     /// The server's no, in plain words, on the screen it happened on.
     private(set) var line: String?
@@ -85,7 +87,9 @@ final class ClaimFlow {
 
     /// "Not here? Add your business": Add, with Find's words as its name.
     func add() {
-        if addName.isEmpty { addName = query.trimmingCharacters(in: .whitespaces) }
+        let typed = query.trimmingCharacters(in: .whitespaces)
+        if addName.isEmpty || addFrom != typed { addName = typed }
+        addFrom = typed
         line = nil
         step = .add
     }

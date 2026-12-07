@@ -54,6 +54,9 @@ begin
   if exists (select 1 from public.place_proposals p where p.user_id = auth.uid() and p.state = 'open') then
     raise exception 'proposal_open';
   end if;
+  if exists (select 1 from public.place_claims c where c.user_id = auth.uid() and c.state = 'waiting') then
+    raise exception 'proposal_claim_waiting';  -- its Claim would be declined later; Cancel request first
+  end if;
   insert into public.place_proposals (user_id, town, kind, name, address, website)
   values (auth.uid(), left(btrim(p_town), 40), p_kind, v_name, left(v_address, 120), left(nullif(btrim(p_website), ''), 200))
   returning id into v_id;

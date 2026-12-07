@@ -333,7 +333,8 @@ test('once its page is live the owner\'s Claim waits by itself; deciding twice d
                    [{ kind: 'place', target: 'own-cafe', state: 'waiting', typed: 'Own Café' }]);
   assert.equal(await decide(id, 'linked', 'place', 'own-cafe'), 'linked');
   assert.equal((await db.query('select count(*)::int as n from public.place_claims')).rows[0].n, 1);
-  assert.equal(await propose(OWNER, 'Second Ask') != null, true, 'a decided ask frees the account to ask again');
+  await as(OWNER, 'select public.unlink_place()');
+  assert.ok(await propose(OWNER, 'Second Ask'), 'a decided ask, its Claim cancelled, frees the account to ask again');
 });
 
 test('an ask for a Place we already have under another name joins it: no second place row', async () => {
@@ -356,6 +357,7 @@ test('an ask never takes a run Place, a turned-down one, or another waiting Clai
   await claim(OWNER, 'chain-north');
   assert.equal(await decide(busy, 'linked', 'place', 'chain-south'), 'declined');
   assert.equal((await claimOf(OWNER)).target, 'chain-north', 'the waiting Claim stays');
+  await as(OWNER, 'select public.unlink_place()');
   const no = await propose(OWNER, 'Not Real Cafe');
   assert.equal(await decide(no, 'declined', null, null, 'no such business'), 'declined');
   assert.deepEqual([(await proposalOf(no)).state, (await proposalOf(no)).note], ['declined', 'no such business']);
@@ -371,4 +373,12 @@ test('an Organizer\'s ask links to its page once the page is made', async () => 
                                 returning id::text`, [TOWN])).rows[0].id;
   assert.equal(await decide(id, 'linked', 'page', page), 'linked');
   assert.deepEqual([(await claimOf(OWNER)).kind, (await claimOf(OWNER)).state], ['page', 'waiting']);
+});
+
+test('no ask while running a Place or with a Claim waiting: the Claim would be declined later', async () => {
+  await reset();
+  await claim(OWNER, 'own-cafe');
+  await assert.rejects(propose(OWNER, 'My Other Cafe'), /proposal_claim_waiting/);
+  await asAdmin('select public.decide_claim($1, $2)', [(await claimOf(OWNER)).id, 'linked']);
+  await assert.rejects(propose(OWNER, 'My Other Cafe'), /claim_one_place/);
 });
