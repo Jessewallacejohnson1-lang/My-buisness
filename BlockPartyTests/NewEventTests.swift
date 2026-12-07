@@ -355,7 +355,18 @@ final class NewEventTests: XCTestCase {
         let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
         let query = CommunityAPI.checkedQuery(uid: "u1", now: now)
         XCTAssertEqual(Supabase.encode(query),
-                       "select=id&submitted_by=eq.u1&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
+                       "select=id&submitted_by=eq.u1&as_place=is.null&as_page=is.null&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
         XCTAssertEqual(NewEventCopy.dayLimit, "You've posted 10 times today. Try again later.")
+    }
+
+    /// business-accounts 09: posting as your Place, the count is the Place's, not yours.
+    func testTheDayLimitAsAPlaceReadsThePlacesRows() {
+        let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
+        let place = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")
+        XCTAssertEqual(Supabase.encode(CommunityAPI.checkedQuery(uid: "u1", now: now, asPlace: place)),
+                       "select=id&as_place=eq.own-cafe&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
+        let page = PostingAs(kind: .page, id: "p1", name: "Joetown Rocks")
+        XCTAssertEqual(Supabase.encode(CommunityAPI.checkedQuery(uid: "u1", now: now, asPlace: page)),
+                       "select=id&as_page=eq.p1&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
     }
 }

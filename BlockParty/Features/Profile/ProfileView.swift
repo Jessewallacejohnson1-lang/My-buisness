@@ -34,6 +34,7 @@ struct ProfileView: View {
     @Environment(YouModel.self) private var you
     @Environment(GroupsModel.self) private var groups
     @Environment(OwnerModel.self) private var owner
+    @Environment(SearchModel.self) private var search
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revealed = false
@@ -47,6 +48,8 @@ struct ProfileView: View {
     @State private var showingCode = false
     /// Start a group's sheet, from the last row of your Groups (BP app start-a-group 02).
     @State private var startingGroup = false
+    /// Switch, from a tap on your name (business-accounts 09).
+    @State private var switching = false
 
     /// DEBUG-only: force the edit sheet open on launch so it can be screenshotted
     /// headlessly. No effect in release.
@@ -64,7 +67,7 @@ struct ProfileView: View {
 
     var body: some View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
-                    business: owner.mine.map { YourBusinessRow(mine: $0) }) {
+                    business: owner.mine.map { YourBusinessRow(mine: $0) }, canSwitch: owner.linked != nil) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // A business account's tab bar has Create where Friends was: Messages comes here until Switch
@@ -93,6 +96,7 @@ struct ProfileView: View {
         openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
         openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
+        switchName: { Haptics.selection(); switching = true }
         // Room for the tab bar under your Groups, as every tab leaves.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
@@ -107,6 +111,7 @@ struct ProfileView: View {
         .onChange(of: OpenCycle.shared.settings) { _, on in if on { opener.push(SettingsRoute()) } else { closeSettings() } }
         #endif
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
+        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: model, places: search.items) }
         .sheet(isPresented: $startingGroup) {
             StartGroupSheet(groups: groups.all ?? []) { opener.open(.group($0)) }
         }

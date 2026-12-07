@@ -498,6 +498,11 @@ nonisolated struct TownPost: Hashable, Identifiable, Sendable {
     /// From you or someone you follow (friends follow each other), as the feed's row says: the Block
     /// Party tab's Following shows it (daily-tab 23).
     var followed = false
+    /// Posted as a Place or an Organizer's page (BP app business-accounts 09): the page its name and picture open.
+    /// `poster` is then that page's name, never the person's.
+    var host: FollowRow? = nil
+    /// You run that Place: your Edit and Delete.
+    var runs = false
 
     /// "Jesse is with Sam Lee at Sal's.", Facebook's line, or the name alone.
     var line: String { Self.line(name: poster.name, with: tagged.map(\.name), at: place) }
@@ -886,6 +891,21 @@ nonisolated struct NewPostInput: Equatable {
     var tagged: [String] = []
     /// The `@` names still in its words, in the order picked (town-feed 60).
     var atNames: [AtName] = []
+    /// Posted as your Place (BP app business-accounts 09); nil: as yourself.
+    var asPlace: PostingAs? = nil
+}
+
+/// Who a post or an Event goes up as when not yourself (BP app business-accounts 09): the Place you run, by its registry
+/// id, or the Organizer's page you run, by its id. Only someone who runs it may (the database's rules ask).
+nonisolated struct PostingAs: Hashable, Sendable {
+    enum Kind: Hashable, Sendable { case place, page }
+    let kind: Kind
+    /// `places.entry_id`, or `town_pages.id`.
+    let id: String
+    let name: String
+
+    /// The row's column for it.
+    var column: String { kind == .place ? "as_place" : "as_page" }
 }
 
 struct NewTrailInput {
