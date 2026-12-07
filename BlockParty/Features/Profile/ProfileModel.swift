@@ -442,20 +442,18 @@ final class ProfileModel {
     /// so, and another try finishes the job. True when the account is gone.
     /// An account made with Apple first asks Apple's sheet once more (`askApple`), and its fresh code goes with the
     /// delete so the server can take BlockParty off the phone's Sign in with Apple list (BP app onboarding 59). The
-    /// sheet's X keeps the account and says nothing; any other no from the sheet is a failed delete.
+    /// sheet's X keeps the account and says nothing. Any other no from the sheet (no Apple Account on the phone)
+    /// still deletes, without telling Apple: deleting must always work (Jesse, 2026-12-06).
     func deleteAccount(askApple: (() async throws -> Data?)? = nil) async -> Bool {
         deleteFailed = false
         var body: [String: Any] = [:]
         if let askApple {
             do {
-                guard let code = try await askApple().flatMap({ String(data: $0, encoding: .utf8) }) else {
-                    return deleteDidFail()
-                }
-                body["apple_code"] = code
+                if let code = try await askApple().flatMap({ String(data: $0, encoding: .utf8) }) { body["apple_code"] = code }
             } catch let error as ASAuthorizationError where error.code == .canceled {
                 return false
             } catch {
-                return deleteDidFail()
+                Log.network("ProfileModel: Apple's sheet failed (\(error)), deleting without telling Apple")
             }
         }
         deletingAccount = true

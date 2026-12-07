@@ -245,23 +245,27 @@ final class YourProfileTests: XCTestCase {
         let kept = await profile.deleteAccount(askApple: { throw ASAuthorizationError(.canceled) })
         XCTAssertFalse(kept)
         XCTAssertFalse(profile.deleteFailed, "the X says nothing")
-        let failed = await profile.deleteAccount(askApple: { throw ASAuthorizationError(.failed) })
-        XCTAssertFalse(failed)
-        XCTAssertTrue(profile.deleteFailed)
-        let empty = await profile.deleteAccount(askApple: { nil })
-        XCTAssertFalse(empty)
-        XCTAssertEqual(profile.deleteFailures, 2)
-        XCTAssertTrue(server.requests.isEmpty, "nothing reaches the server without Apple's code")
+        XCTAssertTrue(server.requests.isEmpty, "the X keeps the account")
 
         let gone = await profile.deleteAccount(askApple: { Data("apple-code".utf8) })
-
         XCTAssertTrue(gone)
         XCTAssertEqual(signOuts, 1)
         XCTAssertFalse(profile.deleteFailed)
         let request = try XCTUnwrap(server.requests.first)
         XCTAssertEqual(request.url?.path, "/functions/v1/delete-account")
-        let sent = try XCTUnwrap(request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String])
-        XCTAssertEqual(sent, ["apple_code": "apple-code"])
+        XCTAssertEqual(body(request), ["apple_code": "apple-code"])
+
+        // No Apple Account on the phone: the sheet fails, and the delete still goes, without Apple's code.
+        let stillGone = await profile.deleteAccount(askApple: { throw ASAuthorizationError(.failed) })
+        XCTAssertTrue(stillGone)
+        XCTAssertFalse(profile.deleteFailed)
+        XCTAssertEqual(signOuts, 2)
+        XCTAssertEqual(server.requests.count, 2)
+        XCTAssertEqual(body(server.requests[1]), [:])
+    }
+
+    private func body(_ request: URLRequest) -> [String: String]? {
+        request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
     }
 
     /// The read keeps your name and Interests on the phone, so the next launch opens on them; signing
