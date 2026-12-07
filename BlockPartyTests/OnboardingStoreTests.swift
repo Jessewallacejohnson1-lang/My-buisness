@@ -98,6 +98,19 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(OnboardingAccount.newPassword.back, .logIn)
     }
 
+    func testANewAccountsCodeGoesBackWhereItCameFrom() {
+        let store = OnboardingStore(defaults: defaults)
+        store.open(.logIn)
+        store.open(.confirm)
+        store.accountBack(to: .logIn)
+        XCTAssertEqual(store.account, .logIn)
+        store.open(.create)
+        store.open(.confirm)
+        store.accountBack(to: .create)
+        XCTAssertEqual(store.account, .create)
+        XCTAssertFalse(store.forward)
+    }
+
     func testBackingOutOfANewPasswordLandsOnLogInAfterTheSignOut() {
         let store = OnboardingStore(defaults: defaults)
         store.open(.logIn)

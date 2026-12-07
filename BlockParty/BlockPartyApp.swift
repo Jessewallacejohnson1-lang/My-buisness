@@ -5,6 +5,7 @@
 //  Native SwiftUI build, ported from the Expo / React Native app.
 //
 
+import AuthenticationServices
 import SwiftUI
 import MapboxMaps
 
@@ -31,7 +32,14 @@ struct BlockPartyApp: App {
             LaunchHost {
                 RootView()
                     .environmentObject(auth)
-                    .task { await auth.restore() }
+                    .task { await auth.restore(); await auth.checkApple() }
+                    // Back from the phone's Settings, where Sign in with Apple may have been turned off (BP app onboarding 59).
+                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                        Task { await auth.checkApple() }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+                        Task { await auth.checkApple() }
+                    }
             }
         }
     }

@@ -2,7 +2,8 @@
 //  AuthStore.swift
 //  Block Party — session state + GoTrue auth flows. The app's single auth source.
 //
-//  Email + password, confirmation ON, persisted session, proactive token refresh.
+//  Email + password, an emailed code proves a new account's email (BP app onboarding 60), persisted session,
+//  proactive token refresh.
 //
 
 import AuthenticationServices
@@ -27,6 +28,8 @@ final class AuthStore: ObservableObject, TokenProviding {
     var phone: String? { session?.user.phone.flatMap { $0.isEmpty ? nil : $0 } }
     var isAdmin: Bool { session?.user.appMetadata?.admin == true }
     var userId: String? { session?.user.id }
+    /// Apple's user id for this account, when it signs in with Apple (BP app onboarding 59).
+    var appleID: String? { session?.user.appleID }
 
     private var refreshTask: Task<Void, Error>?
     /// Bumped whenever the signed-in identity intentionally changes (sign-out). An
@@ -57,9 +60,9 @@ final class AuthStore: ObservableObject, TokenProviding {
     func restore() async {
         if let saved = Keychain.load() {
             session = saved
-            // A session saved before the app kept `app_metadata` (2026-11-07) refreshes once, so the
-            // admin flag arrives at launch rather than when the token runs out.
-            if saved.isExpired || saved.user.appMetadata == nil {
+            // A session saved before the app kept `app_metadata` (2026-11-07) or `identities` (2026-12-06)
+            // refreshes once, so the admin flag and the Apple id arrive at launch rather than when the token runs out.
+            if saved.isExpired || saved.user.appMetadata == nil || saved.user.identities == nil {
                 // refresh() clears the session only on a definitive token rejection;
                 // a transient/offline failure leaves the stale session in place so a
                 // later call can retry — don't sign the user out just for being offline.
@@ -117,18 +120,44 @@ final class AuthStore: ObservableObject, TokenProviding {
         }
     }
 
-    /// Returns (error, needsConfirm). When confirmation is required there's no
-    /// session yet — the user must confirm via email first.
-    func signUp(email: String, password: String) async -> (error: String?, needsConfirm: Bool) {
+    /// Returns (error, needsCode). With the email check on (BP app onboarding 60) a new account has no session until
+    /// its emailed code is typed. An email that already has a proved account answers a user with no ways in and sends
+    /// nothing (GoTrue's signup.go), which says so as before.
+    func signUp(email: String, password: String) async -> (error: String?, needsCode: Bool) {
         do {
             let data = try await gotrue("signup", body: Self.madeHere(["email": email, "password": password]))
             if (try? JSONDecoder().decode(Session.self, from: data)) != nil {
                 try setSession(from: data)
                 return (nil, false)
             }
-            return (nil, true) // user returned but no session → confirm email
+            return Self.isTaken(data) ? (Words.taken, false) : (nil, true)
         } catch {
-            return (Self.line(for: error), false)
+            return Self.codeJustSent(error) ? (nil, true) : (Self.line(for: error), false)
+        }
+    }
+
+    /// GoTrue's one-minute wait for one address: the code it sent under a minute ago still works. The project's
+    /// hourly email cap has the same error_code and sent nothing, so only GoTrue's words tell them apart
+    /// ("you can only request this after N seconds").
+    nonisolated static func codeJustSent(_ error: Error) -> Bool {
+        guard let e = error as? SupabaseError, e.code == "over_email_send_rate_limit" else { return false }
+        return e.message.localizedCaseInsensitiveContains("seconds")
+    }
+
+    /// The sign-up's answer is a stand-in for an account already there: GoTrue's has no identities.
+    nonisolated static func isTaken(_ answer: Data) -> Bool {
+        let user = try? JSONSerialization.jsonObject(with: answer) as? [String: Any]
+        return (user?["identities"] as? [Any])?.isEmpty ?? false
+    }
+
+    /// Emails a new account's code again (onboarding 60). An email whose code is in already gets nothing.
+    /// `orRecent`: Log in counts a code sent under a minute ago as sent and opens its box; Send code again says wait.
+    func sendSignUpCode(email: String, orRecent: Bool = false) async -> String? {
+        do {
+            _ = try await gotrue("resend", body: ["type": "signup", "email": email])
+            return nil
+        } catch {
+            return orRecent && Self.codeJustSent(error) ? nil : Self.line(for: error)
         }
     }
 
@@ -145,11 +174,11 @@ final class AuthStore: ObservableObject, TokenProviding {
         }
     }
 
-    /// The emailed code signs this phone in to that account, ready for its new password.
-    func verifyResetCode(email: String, code: String) async -> String? {
+    /// The emailed code, a new account's or Forgot password's (GoTrue's `email` type takes both), signs this phone in
+    /// to that account: a new one is proved, a reset one is ready for its new password.
+    func verifyEmailCode(email: String, code: String) async -> String? {
         do {
-            let data = try await gotrue("verify",
-                                                   body: ["type": "recovery", "email": email, "token": code])
+            let data = try await gotrue("verify", body: ["type": "email", "email": email, "token": code])
             try setSession(from: data)
             return nil
         } catch {
@@ -312,7 +341,8 @@ final class AuthStore: ObservableObject, TokenProviding {
     }
 
     /// What the Log in and Create account screens say when the server says no, matched on
-    /// GoTrue's code or the status, never its English (BP app backlog 08, onboarding 27).
+    /// GoTrue's code or the status, never its English (BP app backlog 08, onboarding 27). Only `codeJustSent` reads
+    /// its words, for want of any other sign; if they change, the line falls back to tooMany.
     nonisolated static func line(for error: Error) -> String {
         if error is URLError { return Words.offline }
         let failure = error as? SupabaseError
@@ -323,6 +353,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         case "email_address_invalid", "validation_failed": return Words.badEmail
         case "over_request_rate_limit", "over_email_send_rate_limit", "over_sms_send_rate_limit": return Words.tooMany
         case "otp_expired": return Words.badCode
+        case "email_not_confirmed": return Words.noCodeYet
         case "same_password": return Words.samePassword
         default: break
         }
@@ -336,8 +367,6 @@ final class AuthStore: ObservableObject, TokenProviding {
     nonisolated enum Words {
         static let wrong = "Wrong email or password. Try again."
         static let taken = "There's already an account with this email. Log in instead."
-        /// Log in's, for an Apple or Google email that has a password account (BP app onboarding 25).
-        static let takenHere = "This email has a password. Log in with it below."
         /// The app asks for 8 before it sends, so the server's no is its leaked-password check (BP app data-audit 06).
         static let leaked = "This password showed up in a data leak. Pick another one."
         static let badEmail = "Check your email address."
@@ -345,6 +374,8 @@ final class AuthStore: ObservableObject, TokenProviding {
         static let offline = "Couldn't reach BlockParty. Check your connection and try again."
         static let other = "Something went wrong. Try again."
         static let badCode = "That code didn't work. Check it, or send a new one."
+        /// Log in, for an account whose emailed code was never typed: the screen sends one and asks for it (onboarding 60).
+        static let noCodeYet = "Enter the code we emailed you."
         static let samePassword = "That's your old password. Pick a new one."
         static let badPhone = "Check your phone number."
         static let notTexted = "We couldn't text that number. Check it and try again."
@@ -366,6 +397,17 @@ final class AuthStore: ObservableObject, TokenProviding {
         if let token {
             _ = try? await gotrue("logout", bearer: token)
         }
+    }
+
+    /// BlockParty turned off in the phone's Settings > Sign in with Apple: signed out, back to the Welcome (BP app
+    /// onboarding 59). Only `.revoked`: an email login to an account with Apple linked, on a phone signed in to another
+    /// Apple ID, reads `.notFound`, and offline reads as no answer.
+    func checkApple(_ state: (String) async -> ASAuthorizationAppleIDProvider.CredentialState? = { id in
+        try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: id)
+    }) async {
+        guard let id = appleID, await state(id) == .revoked, appleID == id else { return }
+        Log.network("AuthStore: Apple sign-in turned off in Settings, signing out")
+        await signOut()
     }
 
     /// A REST call came back 401 — the access token was rejected server-side even

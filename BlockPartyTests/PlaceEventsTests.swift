@@ -136,6 +136,8 @@ final class PlaceEventsTests: XCTestCase {
         let days = PlaceEvents.days(PlaceEvents.rows(events, now: now), now: now)
         XCTAssertEqual(days.map { $0.rows.map(\.event.id) }, [["market", "band"], ["brunch"]])
         XCTAssertEqual(days.map { PlaceEvents.title($0.day, now: now).day }, ["Today", "Tomorrow"])
+        XCTAssertEqual(PlaceEvents.time(market, now: now).text, "Still on", "the calendar's word, not its 10 AM start")
+        XCTAssertEqual(PlaceEvents.time(events[1], now: now).text, "7 PM", "today's own Event keeps its time")
     }
 
     /// A repeat's more dates are only on later days: the same title and time twice on one day are two rows, never

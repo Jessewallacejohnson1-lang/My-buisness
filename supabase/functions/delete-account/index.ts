@@ -1,10 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2"
+import { type Key, revoke, trade } from "./apple.ts"
 // Supabase Edge Function: a person deletes their own account from Settings (BP app docs/plans/launch-ready, ticket 01;
 // Apple 5.1.1(v)). The token says who; nothing in the request does.
 // Deploy: supabase functions deploy delete-account
 //
 // Rows, then files, then the account, so a failure leaves a person who can still sign in and try again, and the retry
 // finishes the job. `public.delete_my_account` stays for "Come back when you're 13", which has no posts or files yet.
+// An account made with Apple sends `apple_code`, a fresh code from Apple's sheet: Apple is told last, just before the
+// account goes, so a failed try leaves Apple's sign-in working for the next one (apple.ts; BP app onboarding 59).
 
 // Every bucket a person's own files sit in, each under a folder named by their id. SQL deletes on storage.objects are
 // refused, and only the service key can remove from `avatars` and `chat-photos`.
@@ -30,6 +33,24 @@ Deno.serve(async (req) => {
   }
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')['default'])
+
+  // Only a code Apple turns down asks the app to try again (it asks Apple's sheet afresh); with no key, Apple down, or
+  // another Apple ID on the phone than the account's own, the account still goes and Apple isn't told.
+  const body = await req.json().catch(() => ({}))
+  const appleKey: Key | null = Deno.env.get('APPLE_KEY_ID') && Deno.env.get('APPLE_P8')
+    ? { id: Deno.env.get('APPLE_KEY_ID')!, p8: Deno.env.get('APPLE_P8')! } : null
+  let appleToken = ''
+  if (typeof body?.apple_code === 'string' && body.apple_code) {
+    const traded = await trade(body.apple_code, appleKey)
+    if (traded && 'stale' in traded) return json({ ok: false, apple: 'stale' }, 409)
+    if (traded) {
+      const { data: found } = await admin.auth.admin.getUserById(caller)
+      const own = found?.user?.identities?.find((i) => i.provider === 'apple')
+      const ownSub = own?.identity_data?.sub ?? own?.id
+      if (ownSub === traded.sub) appleToken = traded.token
+      else console.error('delete-account: the phone\'s Apple ID is not this account\'s, Apple not told')
+    }
+  }
 
   const { data: keep, error: rows } = await admin.rpc('clear_account_rows', { p_user: caller })
   if (rows) {
@@ -62,6 +83,8 @@ Deno.serve(async (req) => {
     console.error('delete-account: files failed', String(err).slice(0, 120))
     return json({ ok: false }, 502)
   }
+
+  if (appleToken && appleKey) await revoke(appleToken, appleKey)
 
   // A 404 is a retry after a reply that got lost: the account already went, which is what they asked for.
   const { error: gone } = await admin.auth.admin.deleteUser(caller)
