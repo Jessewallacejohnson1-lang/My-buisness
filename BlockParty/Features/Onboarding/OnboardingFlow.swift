@@ -192,6 +192,11 @@ final class OnboardingStore {
     /// Contacts' Add friend picks (ticket 23), people's ids in the order made. Kept on the phone: the
     /// server refuses a request from an account with no name, and the name waits here until the flow
     /// is done, so they go up after it (`sendRequests`).
+    /// The pop-up after Birthday is up: "Would you like to sign up for a business or organization
+    /// account?" (Jesse, 2026-12-06, business-accounts 03).
+    private(set) var askingBusiness = false
+    /// It was answered this time through, so Back then Next doesn't ask again.
+    private var businessAnswered = false
     private(set) var requests: [String] {
         didSet { defaults.set(requests, forKey: Self.requestsKey) }
     }
@@ -216,6 +221,8 @@ final class OnboardingStore {
     private static let requestsKey = "onboarding.requests"
     static let interestsKey = "onboarding.interests"
     private static let schoolsPickedKey = "onboarding.schoolsOpened"
+    /// The business setup waits for the app to come up (`takeSetup`).
+    private static let setupKey = "onboarding.businessSetup"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -379,6 +386,14 @@ final class OnboardingStore {
             tooYoung = true
             return
         }
+        // Everyone is asked once whether they run a business or an organization (Jesse, 2026-12-06: "on signup a pop
+        // up question asks if you would like to setup a organizer or buisness account"; "propose the question to
+        // anyone"). An Owner is 13 or older, the app's own floor ("any age above 13 can run a page").
+        // Birthday's Next needs a birthday, so on screen everyone is asked.
+        if step == .birthday, !businessAnswered, birthday != nil {
+            askingBusiness = true
+            return
+        }
         guard let after = OnboardingStep(rawValue: step.rawValue + 1) else { return finish() }
         move(to: after, forward: true)
     }
@@ -401,9 +416,10 @@ final class OnboardingStore {
         forward = way != nil
     }
 
-    /// Back from Log in or Create account to the Welcome, or a step back through Forgot password.
-    func accountBack() {
-        account = account?.back
+    /// Back from Log in or Create account to the Welcome, or a step back through Forgot password; `way` where the
+    /// screen knows better (a new account's code, back where it came from).
+    func accountBack(to way: OnboardingAccount? = nil) {
+        account = way ?? account?.back
         forward = false
     }
 
@@ -425,6 +441,25 @@ final class OnboardingStore {
     /// account (signed out, or the server turned its token down), so the next account starts from
     /// the beginning. Every answer is dropped, then every `onboarding.` key the device kept, and the
     /// tabs' last look, so the next account isn't taken for an install from before onboarding.
+    /// The pop-up's answer. Yes: the account goes in and the business setup opens there, finding its Place or
+    /// Organizer page, so the questions that tailor a neighbour's feeds are skipped. No (or swiped away): on as a
+    /// neighbour, as before.
+    func answerBusiness(_ yes: Bool, now: Date = .now) {
+        guard askingBusiness else { return }
+        askingBusiness = false
+        businessAnswered = true
+        guard yes else { return next(now: now) }
+        defaults.set(true, forKey: Self.setupKey)
+        finish()
+    }
+
+    /// The business setup's turn, once: true when a sign-up just said yes (`OwnerModel.openSetupIfAsked`).
+    static func takeSetup(_ defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.bool(forKey: setupKey) else { return false }
+        defaults.removeObject(forKey: setupKey)
+        return true
+    }
+
     func reset() {
         name = ""
         bio = ""
@@ -609,6 +644,11 @@ struct OnboardingFlow: View {
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
+        // After Birthday, an adult's one question: a business or an organization? (business-accounts 03)
+        .sheet(isPresented: Binding(get: { store.askingBusiness },
+                                    set: { if !$0 { store.answerBusiness(false) } })) {
+            BusinessAsk(answer: { yes in withAnimation(Motion.outQuint(0.34)) { store.answerBusiness(yes) } })
+        }
         // Reached Follow 3 with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
             if step == .follow { readAgain() }
@@ -676,7 +716,7 @@ struct OnboardingFlow: View {
                 OnboardingBackChevron(color: screen.deep ? .white : Hue.ink, action: go { [store] in
                     // The code signed the phone in for its new password: back out of it is a sign-out.
                     if store.account == .newPassword { Task { await AuthStore.shared.signOut() } }
-                    if store.account != nil { store.accountBack() } else if store.tooYoung { store.notTooYoung() } else { store.back() }
+                    if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else { store.back() }
                 })
                     .opacity(screen == .step(.profile) ? 0 : 1)
                     // Nor while Log in or Create account waits on the server: its answer moves on.
@@ -852,6 +892,7 @@ struct OnboardingFlow: View {
     /// The icon circle and the question under it (Luma's, onboarding 34).
     private var heading: some View {
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? store.step.symbol,
+                          wordmark: store.account == .create,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
                           focused: $questionFocused)
             .contentTransition(.opacity)
@@ -879,7 +920,7 @@ struct OnboardingFlow: View {
             AccountFields(form: form, way: way, submit: submitAccount,
                           apple: { signIn(.apple) }, google: { signIn(.google) },
                           forgot: go { [store] in store.open(.forgot) },
-                          resend: { Task { await form.resend(auth: .shared) } })
+                          resend: { [store] in Task { await form.resend(store.account ?? .code, auth: .shared) } })
         } else {
             stepAnswer
         }
@@ -964,18 +1005,24 @@ struct OnboardingFlow: View {
     /// first question; a logged-in one (Log in, or the new password) reads Your profile first, and
     /// its onboarded stamp sends it straight in or to the first question. No answer from the read
     /// keeps the screen up with a line, to try again. The email's code sent goes on to the code, and
-    /// the code taken to the new password.
+    /// the code taken to the new password. An email that still wants its code (onboarding 60) goes to it first, and
+    /// the code then goes on as Create account or Log in would have.
     private func submitAccount() {
         guard let way = store.account else { return }
         Task {
             await form.submit(way, auth: .shared) {
-                switch way {
+                if way != .confirm, let after = form.codeFor, after == way {
+                    go { [store] in store.open(.confirm) }()
+                    return nil
+                }
+                switch way == .confirm ? form.codeFor ?? .create : way {
                 case .logIn, .newPassword:
                     guard let texted = form.textedPhone else { return await loggedIn() }
                     go { phone = .signIn(texted: texted) }()
                 case .create: go { [store] in store.created() }()
                 case .forgot: go { [store] in store.open(.code) }()
                 case .code: go { [store] in store.open(.newPassword) }()
+                case .confirm: break
                 }
                 return nil
             }
@@ -999,7 +1046,7 @@ struct OnboardingFlow: View {
     /// Your profile, the sign-in goes again, so the Welcome never holds a half-made one.
     private func signIn(_ way: SignInWay) {
         Task {
-            await form.signIn(way, logIn: store.account == .logIn) {
+            await form.signIn(way) {
                 #if DEBUG
                 // `-sign-in-refused taken|offline`: that no's shake and line, with no sheet and nothing sent.
                 if let why = LaunchFlags.value(.signInRefused) {
@@ -1068,8 +1115,8 @@ struct OnboardingWelcome: View {
     static let headlineTop: CGFloat = 150
     static let headlineSize: CGFloat = 32
     static let headlineLine: CGFloat = 37
-    /// Font Dubai's own line at 32 pt (its ascent and descent, 1.19 em), which `headlineLine` spaces from.
-    static let headlineNatural: CGFloat = 38.08
+    /// Inter Tight SemiBold's own line at 32 pt (ascent 31, descent 7.72, CoreText), which `headlineLine` spaces from.
+    static let headlineNatural: CGFloat = 38.72
 
     /// The patio dogs at Bad Habit Brewing or the Millstream street fair, one at random for each new
     /// person (Jesse, 2026-11-22, onboarding 54). Both © Rubinski Visual for joetown.org, used with
@@ -1104,24 +1151,22 @@ struct OnboardingWelcome: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// The white wordmark over the headline, 24 pt from the left.
+    /// The white wordmark over the headline, 24 pt from the left. Both show at once, with no rise
+    /// (Jesse, ui-review 01 point 8: "no animations for now for headline").
     private var header: some View {
         let mark = 180 / BlockPartyWordmark.aspect
-        let up = shown
         return VStack(alignment: .leading, spacing: 0) {
             BlockPartyWordmark(height: mark)
                 .foregroundStyle(.white)
-                .rise(up, delay: 0)
             headline
                 .padding(.top, Self.headlineTop - Self.markTop - mark)
-                .rise(up, delay: 0.06)
         }
         .padding(.horizontal, 24)
         .padding(.top, Self.markTop)
     }
 
-    /// "Love where" / "you live." in Font Dubai, the app's header face (Jesse, 2026-12-01, BP app
-    /// font-dubai 01; Inter Tight Bold from 2026-11-18, onboarding 38), -1% tracking. One `Text` a line, so the lines sit 37 pt apart: a negative
+    /// "Love where" / "you live." in Inter Tight SemiBold, slim like Nextdoor's (Jesse picked C, BP app
+    /// launch-ready 24; Font Dubai from 2026-12-01), -1% tracking. One `Text` a line, so the lines sit 37 pt apart: a negative
     /// `lineSpacing` does nothing, and the font's own line would stand.
     private var headline: some View {
         VStack(alignment: .leading, spacing: Self.headlineLine - Self.headlineNatural) {
@@ -1129,7 +1174,7 @@ struct OnboardingWelcome: View {
                 Text(line)
             }
         }
-        .font(.display(Self.headlineSize))
+        .font(.displaySemi(Self.headlineSize))
         .tracking(-Self.headlineSize / 100)
         .foregroundStyle(.white)
         .accessibilityElement(children: .combine)

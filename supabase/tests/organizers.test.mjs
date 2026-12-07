@@ -29,7 +29,7 @@ async function reset() {
     delete from vault.decrypted_secrets;
     insert into fake.answer values (200, '{"id": "sent"}');
     insert into vault.decrypted_secrets values ('resend', 're_test');`);
-  for (const [who, birthday] of [[OWNER, '1980-04-02'], [RIVAL, '1985-06-01'], [KID, '2012-01-01'], [ADMIN, '1990-01-01']]) {
+  for (const [who, birthday] of [[OWNER, '1980-04-02'], [RIVAL, '1985-06-01'], [KID, `${new Date().getFullYear() - 12}-12-31`], [ADMIN, '1990-01-01']]) {
     await db.query(`insert into auth.users (id, email) values ($1::uuid, $1 || '@example.com')`, [who]);
     await db.query('insert into public.town_profiles (user_id, display_name, birthday) values ($1, $2, $3)',
                    [who, `Person ${who.slice(-1)}`, birthday]);
@@ -108,7 +108,7 @@ test("a page with no website of its own waits for Jesse's Approve", async () => 
   assert.equal((await db.query('select proof from public.place_claims where id = $1', [claimId])).rows[0].proof, 'jesse');
 });
 
-test("only an Organizer's page is claimable, by a real account 18 or older", async () => {
+test("only an Organizer's page is claimable, by a real account 13 or older", async () => {
   await reset();
   await assert.rejects(claim(OWNER, CITY), /claim_no_page/, "the City's page is not an Organizer's");
   await assert.rejects(claim(OWNER, id(999)), /claim_no_page/);
@@ -216,4 +216,28 @@ test("a School page whose entry is a Place shows that Place's Search logo and ph
                    'its own published logo first');
   await db.exec(`delete from public.town_pages where slug = 'test-school'; delete from public.places where entry_id = 'test-school';
                  delete from public.place_photos where entry_id = 'test-school'`);
+});
+
+// business-accounts 03: the setup's Find lists Organizer pages beside Places (`match_pages`, *_match_pages.sql).
+test("the setup's Find lists an Organizer's page by name, with its kind and own email, till someone runs it", async () => {
+  await reset();
+  const find = (who, name) => as(who, 'select * from public.match_pages($1, $2)', [TOWN, name]);
+  let [arts] = await find(OWNER, 'millstream arts');
+  assert.equal(arts.logo_url, null, 'no logo, picture or photo yet: the app draws its letter');
+  await db.query(`insert into public.place_photos (entry_id, kind, status, url, source_url, position)
+                  values ('millstream-arts-festival', 'photo', 'live', 'https://x/fair.webp', 'https://x', 0)`);
+  [arts] = await find(OWNER, 'millstream arts');
+  assert.equal(arts.logo_url, 'https://x/fair.webp', 'its picture, Jesse\'s "pfp": a photo until a logo comes');
+  arts.logo_url = null;
+  assert.deepEqual({ ...arts, entry_id: arts.entry_id === ARTS },
+                   { entry_id: true, name: FESTIVAL, address: 'Arts festival', logo_url: null,
+                     email_domain: 'millstreamartsfestival.org', phone_match: false, page: true });
+  assert.equal((await find(OWNER, 'run beer repeat'))[0].email_domain, null, 'a Facebook page is no own email');
+  assert.ok((await find(OWNER, 'millstream park')).every((r) => r.page && r.name !== 'Millstream Park'),
+            "a Place is match_places' to find, not this");
+  assert.deepEqual(await find(OWNER, ''), []);
+  await claim(OWNER, ARTS);
+  await checkCode(OWNER, (await (sendCode(OWNER, 'hello').then(lastCode))).subject.slice(0, 6));
+  assert.deepEqual(await find(RIVAL, 'millstream arts'), [], 'once someone runs it, nobody else finds it');
+  await assert.rejects(as(null, 'select * from public.match_pages($1, $2)', [TOWN, 'millstream']), /permission denied/);
 });

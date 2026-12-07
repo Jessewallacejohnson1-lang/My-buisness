@@ -43,7 +43,9 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 ## The tab bar
 
 - **Five slots built from `Tab.allCases`** `[test]` (`TabBarTests`). No compose entry in the bar
-  or on the map. The map is not a tab: a `.fullScreenCover` from the Town bar.
+  or on the map, but one: a business account's bar draws Create in Friends' slot, the same five
+  slots, and its tap opens New post (`BlockPartyTabBar.create`, Jesse 2026-12-06, BP app
+  business-accounts 03). The map is not a tab: a `.fullScreenCover` from the Town bar.
 - **BP's own bar, not Apple's `TabView`** (why: `DECISIONS.md`, 2026-09-25). **Every size, inset,
   scale and timing is a `TabBarMetric` constant**: change a number there, not in a doc. It never
   hides; it shrinks while the Town feed reads down.

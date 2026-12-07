@@ -98,6 +98,19 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(OnboardingAccount.newPassword.back, .logIn)
     }
 
+    func testANewAccountsCodeGoesBackWhereItCameFrom() {
+        let store = OnboardingStore(defaults: defaults)
+        store.open(.logIn)
+        store.open(.confirm)
+        store.accountBack(to: .logIn)
+        XCTAssertEqual(store.account, .logIn)
+        store.open(.create)
+        store.open(.confirm)
+        store.accountBack(to: .create)
+        XCTAssertEqual(store.account, .create)
+        XCTAssertFalse(store.forward)
+    }
+
     func testBackingOutOfANewPasswordLandsOnLogInAfterTheSignOut() {
         let store = OnboardingStore(defaults: defaults)
         store.open(.logIn)
@@ -316,6 +329,8 @@ final class OnboardingStoreTests: XCTestCase {
         let store = onBirthday()
         store.birthday = day("2013-10-25")
         store.next(now: day("2026-10-25"))
+        XCTAssertTrue(store.askingBusiness, "13 may run a page (Jesse, 2026-12-06)")
+        store.answerBusiness(false, now: day("2026-10-25"))
         XCTAssertEqual(store.step, .interests)
         XCTAssertFalse(store.tooYoung)
     }

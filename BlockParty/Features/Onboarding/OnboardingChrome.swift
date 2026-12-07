@@ -151,6 +151,9 @@ struct OnboardingProgressBar: View {
 struct OnboardingHeading: View {
     /// nil on Log in, whose Google pill takes the circle's room (onboarding 39).
     let symbol: String?
+    /// Create account shows the black BlockParty. name in the circle's row, 180 pt wide, its left edge
+    /// on the question's (Jesse picked B, BP app launch-ready 24).
+    var wordmark = false
     let question: String
     @AccessibilityFocusState.Binding var focused: Bool
 
@@ -158,7 +161,12 @@ struct OnboardingHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if let symbol {
+            if wordmark {
+                BlockPartyWordmark(height: 180 / BlockPartyWordmark.aspect)
+                    .foregroundStyle(Hue.ink)
+                    .frame(height: Self.disc)
+                    .accessibilityHidden(true)   // like the circle it replaces: the title is the heading
+            } else if let symbol {
                 Image(systemName: symbol)
                     .font(.glyph(24, weight: .regular))
                     .foregroundStyle(Hue.onboardingIcon)

@@ -1,0 +1,93 @@
+//
+//  YourBusinessRow.swift
+//  Block Party — your Place on your own profile (Jesse, 2026-12-06, business-accounts 03: "the ower would see it on
+//  there personal profile"; mock D and E): a white row under your counts, as Instagram's professional strip sits under
+//  the bio. Its logo, its name, then "Waiting for approval" while Jesse checks, or Post once it's yours. A tap on the
+//  row opens the Place's page.
+//
+
+import SwiftUI
+
+struct YourBusinessRow: View {
+    let mine: OwnerModel.Mine
+    @Environment(SearchModel.self) private var search
+    @Environment(OwnerModel.self) private var owner
+    @Environment(Opener.self) private var opener
+    @State private var logoFrame = FrameBox()
+
+    private var item: SearchItem? { mine.kind == "page" ? nil : search.items.first { $0.entryId == mine.target } }
+    private var name: String { item?.name ?? mine.name ?? "Your business" }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                Haptics.selection()
+                if mine.kind == "page" {
+                    opener.open(.townPage(.page(id: mine.target, name: mine.name ?? "")))
+                } else {
+                    opener.openPlace(entry: mine.target, from: logoFrame.rect)
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Group {
+                        if let item { PlaceMark(item: item, side: Self.logo) }
+                        else { Avatar(avatarUrl: mine.picture, size: Self.logo, blank: .initial(name, font: Self.logo * 0.4)) }
+                    }
+                    .frame(width: Self.logo, height: Self.logo)
+                    .trackFrame(logoFrame)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(name)
+                            .font(.sansSemibold(16))
+                            .foregroundStyle(Hue.ink)
+                        // While Jesse checks, the clock and the words under the name: a pill beside it cut the name.
+                        if mine.state == .linked {
+                            Text("Your business")
+                                .font(.sans(14))
+                                .foregroundStyle(Hue.inkSecondary)
+                        } else {
+                            HStack(spacing: 4) { Image(systemName: "clock"); Text("Waiting for approval") }
+                                .font(.sans(14))
+                                .foregroundStyle(Hue.inkSecondary)
+                        }
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens its page")
+
+            if mine.state == .linked {
+                Button { owner.composing = true } label: {
+                    pill { Image(systemName: "plus"); Text("Post") }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel("Post")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .padding(.top, 18)
+    }
+
+    /// The row's pill, a size under the page's (mock D and E), so the name keeps its line.
+    private func pill(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 5) { content() }
+            .font(.sansSemibold(14))
+            .foregroundStyle(Hue.surface)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 32)
+            .background(Hue.ink, in: Capsule())
+    }
+
+    /// The logo's disc, Instagram's strip height less its padding.
+    static let logo: CGFloat = 48
+}
+

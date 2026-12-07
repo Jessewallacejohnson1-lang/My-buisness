@@ -13,7 +13,9 @@ OnboardingFlow.swift` holds the steps, the saved place (`OnboardingStore`) and t
 come first, under "Continue with phone", on a screen over the Welcome that a relaunch never reopens. Continue
 with Google (BP app onboarding 39, 2026-11-25) is the Welcome's first pill and Log in's first row (ClassPass's order:
 the title, Google, "or", the boxes; no icon circle; like the other account screens, on Phone's grey fade): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
-no SDK. A Google email that already has an account is refused, never joined (the live trigger `google_never_joins`);
+no SDK. An Apple or Google email that already has an account signs into it (BP app onboarding 60): Create account
+proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
+takes an unproved one's password away;
 a new account's Name box is filled with Google's name. Seven
 question steps follow, and Name and Photo are two steps, Clubhouse's "What Mom calls you"
 then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57; Bio left onboarding). A first launch shows it; an install that opened the tabs

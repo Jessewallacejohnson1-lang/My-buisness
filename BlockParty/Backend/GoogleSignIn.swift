@@ -114,11 +114,10 @@ extension AuthStore {
         case refused(String)
     }
 
-    /// `line(for:)`, with Apple's and Google's own: an email that has an account here never joins it (the live trigger
-    /// `google_never_joins`, for every provider but email and phone), and no token is about a typed email or password.
+    /// `line(for:)`, with Apple's and Google's own: no token is about a typed email or password. An email that has a
+    /// proved account here joins it, GoTrue's own rule (BP app onboarding 60).
     nonisolated static func signInLine(for error: Error) -> String {
         guard let failure = error as? SupabaseError else { return line(for: error) }
-        if failure.status == 409 { return Words.taken }
         switch failure.code {
         case "validation_failed", "email_address_invalid", "invalid_credentials": return Words.other
         default: return line(for: failure)
