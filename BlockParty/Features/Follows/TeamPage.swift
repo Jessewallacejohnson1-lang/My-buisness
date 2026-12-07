@@ -392,12 +392,15 @@ struct SchoolSearchField: View {
 
 /// A school's rows in the list's own shape while it loads, as Apple Sports' list draws them.
 struct SchoolRowsSkeleton: View {
+    /// The school page's rows have an icon; the Schools step's sheet's have none.
+    var icon = true
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(0..<6, id: \.self) { _ in
-                HStack(spacing: 12) {
+                HStack(spacing: icon ? 12 : 16) {
                     SkeletonCircle(diameter: SchoolMetric.star)
-                    SkeletonCircle(diameter: SchoolMetric.icon)
+                    if icon { SkeletonCircle(diameter: SchoolMetric.icon) }
                     SkeletonLine(widthFraction: 0.6, height: 16)
                 }
                 .frame(height: SchoolMetric.rowHeight)
