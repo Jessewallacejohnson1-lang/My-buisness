@@ -151,7 +151,8 @@ private struct OnboardingNameBox: View {
             .foregroundStyle(Hue.hingeInk)
             .tint(Hue.hingeInk)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 8)
+            // 4 pt in from each side, so a long first name fits a half box.
+            .padding(.horizontal, 4)
             .padding(.vertical, 4)
             // 40 pt, growing with large text so its words aren't cut.
             .frame(width: width)

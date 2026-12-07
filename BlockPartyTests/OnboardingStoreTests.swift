@@ -249,6 +249,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(store.namesDone, "spaces aren't a name")
         store.lastName = "Lund"
         XCTAssertTrue(store.nextBar(form: AccountForm(), suggestions: nil).allowed)
+        store.lastName = String(repeating: "L", count: 90)
+        XCTAssertEqual(store.last?.count, 80, "the server keeps 80: a longer name would refuse the whole save")
     }
 
     func testProfileNeedsANameAndTheBioIsOptional() {

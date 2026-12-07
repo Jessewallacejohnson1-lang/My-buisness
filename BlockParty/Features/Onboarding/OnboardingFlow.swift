@@ -298,9 +298,10 @@ final class OnboardingStore {
 
     /// The name shown, as typed on "What Mom calls you", trimmed; nil while it holds nothing but spaces.
     var displayName: String? { Self.trimmed(name) }
-    /// The first and last name as typed, trimmed.
-    var first: String? { Self.trimmed(firstName) }
-    var last: String? { Self.trimmed(lastName) }
+    /// The first and last name as typed, trimmed, and at most the 80 characters the server keeps (a longer one would
+    /// refuse the whole save, photo and all).
+    var first: String? { Self.trimmed(firstName).map { String($0.prefix(80)) } }
+    var last: String? { Self.trimmed(lastName).map { String($0.prefix(80)) } }
 
     /// "What's your name?" may go on with both names (launch-ready 25).
     var namesDone: Bool { first != nil && last != nil }
@@ -703,6 +704,8 @@ struct OnboardingFlow: View {
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn)
+                    // On the first Name step it signs out, so VoiceOver says so.
+                    .accessibilityLabel(screen == .step(.profile) ? "Log out" : "Back")
                 OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: screen.deep)
                     .opacity(screen.dashes ? 1 : 0)
                     .accessibilityHidden(!screen.dashes)
