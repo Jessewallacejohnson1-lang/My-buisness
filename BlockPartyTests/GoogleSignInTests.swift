@@ -178,15 +178,6 @@ final class GoogleSignInTests: XCTestCase {
         XCTAssertEqual(busy, .refused(AuthStore.Words.offline))
     }
 
-    /// The live trigger's refusal (`google_never_joins`), as GoTrue answers it to an app with no API version.
-    func testAnEmailThatHasAnAccountIsRefusedWithTheLineThatSaysLogIn() async {
-        let server = server(), auth = AuthStore(send: server.send)
-        server.answers["token"] = .init(status: 409, body: #"{"code":409,"error_code":"PT409","msg":"other account"}"#)
-        let answer = await signIn(server, auth)
-        XCTAssertEqual(answer, .refused("There's already an account with this email. Log in instead."))
-        XCTAssertNil(auth.userId)
-    }
-
     func testABadTokenNeverBlamesTheEmailAddress() async {
         for code in ["validation_failed", "email_address_invalid", "invalid_credentials"] {
             let server = server()

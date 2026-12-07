@@ -401,9 +401,10 @@ final class OnboardingStore {
         forward = way != nil
     }
 
-    /// Back from Log in or Create account to the Welcome, or a step back through Forgot password.
-    func accountBack() {
-        account = account?.back
+    /// Back from Log in or Create account to the Welcome, or a step back through Forgot password; `way` where the
+    /// screen knows better (a new account's code, back where it came from).
+    func accountBack(to way: OnboardingAccount? = nil) {
+        account = way ?? account?.back
         forward = false
     }
 
@@ -676,7 +677,7 @@ struct OnboardingFlow: View {
                 OnboardingBackChevron(color: screen.deep ? .white : Hue.ink, action: go { [store] in
                     // The code signed the phone in for its new password: back out of it is a sign-out.
                     if store.account == .newPassword { Task { await AuthStore.shared.signOut() } }
-                    if store.account != nil { store.accountBack() } else if store.tooYoung { store.notTooYoung() } else { store.back() }
+                    if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else { store.back() }
                 })
                     .opacity(screen == .step(.profile) ? 0 : 1)
                     // Nor while Log in or Create account waits on the server: its answer moves on.
@@ -879,7 +880,7 @@ struct OnboardingFlow: View {
             AccountFields(form: form, way: way, submit: submitAccount,
                           apple: { signIn(.apple) }, google: { signIn(.google) },
                           forgot: go { [store] in store.open(.forgot) },
-                          resend: { Task { await form.resend(auth: .shared) } })
+                          resend: { [store] in Task { await form.resend(store.account ?? .code, auth: .shared) } })
         } else {
             stepAnswer
         }
@@ -964,18 +965,24 @@ struct OnboardingFlow: View {
     /// first question; a logged-in one (Log in, or the new password) reads Your profile first, and
     /// its onboarded stamp sends it straight in or to the first question. No answer from the read
     /// keeps the screen up with a line, to try again. The email's code sent goes on to the code, and
-    /// the code taken to the new password.
+    /// the code taken to the new password. An email that still wants its code (onboarding 60) goes to it first, and
+    /// the code then goes on as Create account or Log in would have.
     private func submitAccount() {
         guard let way = store.account else { return }
         Task {
             await form.submit(way, auth: .shared) {
-                switch way {
+                if way != .confirm, let after = form.codeFor, after == way {
+                    go { [store] in store.open(.confirm) }()
+                    return nil
+                }
+                switch way == .confirm ? form.codeFor ?? .create : way {
                 case .logIn, .newPassword:
                     guard let texted = form.textedPhone else { return await loggedIn() }
                     go { phone = .signIn(texted: texted) }()
                 case .create: go { [store] in store.created() }()
                 case .forgot: go { [store] in store.open(.code) }()
                 case .code: go { [store] in store.open(.newPassword) }()
+                case .confirm: break
                 }
                 return nil
             }
@@ -999,7 +1006,7 @@ struct OnboardingFlow: View {
     /// Your profile, the sign-in goes again, so the Welcome never holds a half-made one.
     private func signIn(_ way: SignInWay) {
         Task {
-            await form.signIn(way, logIn: store.account == .logIn) {
+            await form.signIn(way) {
                 #if DEBUG
                 // `-sign-in-refused taken|offline`: that no's shake and line, with no sheet and nothing sent.
                 if let why = LaunchFlags.value(.signInRefused) {

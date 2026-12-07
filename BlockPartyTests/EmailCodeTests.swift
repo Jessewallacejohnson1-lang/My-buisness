@@ -1,0 +1,163 @@
+//
+//  EmailCodeTests.swift
+//  BlockPartyTests — a new account's emailed code (BP app onboarding 60): Create account and Log in ask for it before
+//  going on, the code takes the password just typed, and an email that already has an account says so. Fake server only.
+//
+
+import XCTest
+@testable import BlockParty
+
+@MainActor
+final class EmailCodeTests: XCTestCase {
+    private let session = #"{"access_token":"a","refresh_token":"r","expires_at":2000000000,"user":{"id":"u1","app_metadata":{}}}"#
+    /// GoTrue's answer to a sign-up while the email check is on: the new user, no session.
+    private let newUser = #"{"id":"u1","email":"avery@example.com","identities":[{"id":"i1","provider":"email"}]}"#
+
+    private func form() -> AccountForm {
+        let form = AccountForm()
+        form.email = "avery@example.com"
+        form.password = "joetown!"
+        return form
+    }
+
+    private func body(_ request: URLRequest?) -> [String: String]? {
+        request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
+    }
+
+    private func paths(_ server: FakeServer) -> [String] {
+        server.requests.map { "\($0.httpMethod ?? "") \($0.url!.lastPathComponent)" }
+    }
+
+    func testCreateAccountAsksForTheCodeThenTheCodeSavesThePasswordAndGoesOn() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(body: newUser)
+        var wentOn = 0
+        await form.submit(.create, auth: auth) { wentOn += 1; return nil }
+        XCTAssertEqual(form.codeFor, .create)
+        XCTAssertNil(form.message)
+        XCTAssertNil(auth.userId, "no session before the code")
+        XCTAssertFalse(form.canSubmit(.confirm))
+
+        server.answers["verify"] = .init(body: session)
+        server.answers["user"] = .init(body: "{}")
+        form.code = "482916"
+        await form.submit(.confirm, auth: auth) { wentOn += 1; return nil }
+        XCTAssertEqual(auth.userId, "u1")
+        XCTAssertEqual(body(server.requests.first { $0.url!.lastPathComponent == "verify" }),
+                       ["type": "email", "email": "avery@example.com", "token": "482916"])
+        XCTAssertEqual(paths(server), ["POST signup", "POST verify", "PUT user"])
+        XCTAssertEqual(body(server.requests.last), ["password": "joetown!"], "a first, unproved sign-up's password goes")
+        XCTAssertEqual(wentOn, 2)
+    }
+
+    func testTheirOwnPasswordAlreadyOnTheAccountIsFine() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(body: newUser)
+        await form.submit(.create, auth: auth) { nil }
+        server.answers["verify"] = .init(body: session)
+        server.answers["user"] = .init(status: 422, body: #"{"code":422,"error_code":"same_password"}"#)
+        form.code = "482916"
+        var wentOn = false
+        await form.submit(.confirm, auth: auth) { wentOn = true; return nil }
+        XCTAssertNil(form.message)
+        XCTAssertTrue(wentOn)
+    }
+
+    func testANoWhileSavingThePasswordTriesOnlyThatAgain() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(body: newUser)
+        await form.submit(.create, auth: auth) { nil }
+        server.answers["verify"] = .init(body: session)
+        server.answers["user"] = .init(status: 503)
+        form.code = "482916"
+        await form.submit(.confirm, auth: auth) { XCTFail("went on"); return nil }
+        XCTAssertEqual(form.message, AuthStore.Words.offline)
+        server.answers["user"] = .init(body: "{}")
+        await form.submit(.confirm, auth: auth) { nil }
+        XCTAssertEqual(paths(server), ["POST signup", "POST verify", "PUT user", "PUT user"], "the code isn't sent twice")
+    }
+
+    func testAnEmailThatAlreadyHasAnAccountSaysLogInInstead() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(body: #"{"id":"made-up","email":"avery@example.com","identities":[]}"#)
+        await form.submit(.create, auth: auth) { XCTFail("went on"); return nil }
+        XCTAssertEqual(form.message, AuthStore.Words.taken)
+        XCTAssertNil(form.codeFor)
+    }
+
+    func testLogInWithACodeNeverTypedSendsOneAndAsksForIt() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["token"] = .init(status: 400, body: #"{"code":400,"error_code":"email_not_confirmed"}"#)
+        server.answers["resend"] = .init(body: "{}")
+        await form.submit(.logIn, auth: auth) { nil }
+        XCTAssertEqual(form.codeFor, .logIn)
+        XCTAssertNil(form.message)
+        XCTAssertEqual(body(server.requests.last), ["type": "signup", "email": "avery@example.com"])
+
+        server.answers["verify"] = .init(body: session)
+        form.code = "482916"
+        await form.submit(.confirm, auth: auth) { nil }
+        XCTAssertEqual(auth.userId, "u1")
+        XCTAssertFalse(paths(server).contains("PUT user"), "Log in's password is already the account's")
+    }
+
+    func testACodeSentInTheLastMinuteStillGetsTheBox() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["token"] = .init(status: 400, body: #"{"code":400,"error_code":"email_not_confirmed"}"#)
+        server.answers["resend"] = .init(status: 429, body: Self.minuteWait)
+        await form.submit(.logIn, auth: auth) { nil }
+        XCTAssertEqual(form.codeFor, .logIn)
+        XCTAssertNil(form.message)
+
+        // The project's hourly cap sent nothing: no empty box, the wait line.
+        server.answers["resend"] = .init(status: 429, body: Self.hourCap)
+        await form.submit(.logIn, auth: auth) { nil }
+        XCTAssertNil(form.codeFor)
+        XCTAssertEqual(form.message, AuthStore.Words.tooMany)
+
+        server.answers["resend"] = .init(status: 503)
+        await form.submit(.logIn, auth: auth) { nil }
+        XCTAssertNil(form.codeFor)
+        XCTAssertEqual(form.message, AuthStore.Words.offline)
+    }
+
+    static let minuteWait = #"{"code":429,"error_code":"over_email_send_rate_limit","msg":"For security purposes, you can only request this after 41 seconds."}"#
+    static let hourCap = #"{"code":429,"error_code":"over_email_send_rate_limit","msg":"Email rate limit exceeded"}"#
+
+    func testCreateAccountAgainInsideTheMinuteGetsTheBoxNotTheWaitLine() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(status: 429, body: Self.minuteWait)
+        await form.submit(.create, auth: auth) { nil }
+        XCTAssertEqual(form.codeFor, .create)
+        XCTAssertNil(form.message)
+
+        server.answers["signup"] = .init(status: 429, body: Self.hourCap)
+        await form.submit(.create, auth: auth) { nil }
+        XCTAssertNil(form.codeFor)
+        XCTAssertEqual(form.message, AuthStore.Words.tooMany)
+    }
+
+    func testSendCodeAgainInsideTheMinuteSaysWaitNotSent() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["resend"] = .init(status: 429, body: Self.minuteWait)
+        await form.resend(.confirm, auth: auth)
+        XCTAssertFalse(form.resent)
+        XCTAssertEqual(form.message, AuthStore.Words.tooMany)
+    }
+
+    func testSendCodeAgainSendsTheNewAccountsCode() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["resend"] = .init(body: "{}")
+        await form.resend(.confirm, auth: auth)
+        XCTAssertEqual(server.requests.last?.url?.lastPathComponent, "resend")
+        XCTAssertTrue(form.resent)
+        let reset = AccountForm()
+        reset.email = "avery@example.com"
+        await reset.resend(.code, auth: auth)
+        XCTAssertEqual(server.requests.last?.url?.lastPathComponent, "recover", "Forgot password's own")
+    }
+
+    func testTheResendCarriesTheRobotCheck() {
+        XCTAssertTrue(Captcha.guards("resend"))
+    }
+}

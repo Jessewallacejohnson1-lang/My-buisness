@@ -70,14 +70,6 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertEqual(server.requests.count, 0)
     }
 
-    /// The live trigger's refusal (`google_never_joins` covers every provider but email and phone).
-    func testAnEmailThatHasAnAccountIsRefusedWithTheLineThatSaysLogIn() async {
-        let server = server(), auth = AuthStore(send: server.send)
-        server.answers["token"] = .init(status: 409, body: #"{"code":409,"error_code":"PT409","msg":"other account"}"#)
-        let answer = await auth.signInWithApple(ask) { _ in (Data("t".utf8), nil) }
-        XCTAssertEqual(answer, .refused(AuthStore.Words.taken))
-        XCTAssertNil(auth.userId)
-    }
 
     // MARK: Turned off in Settings, and the Apple id (onboarding 59)
 
@@ -137,16 +129,6 @@ final class AppleSignInTests: XCTestCase {
         var googled: String??
         await form.signIn(.google, { .signedIn(name: nil) }) { googled = $0; return nil }
         XCTAssertEqual(googled, .some(nil), "Apple's name is Apple's alone")
-    }
-
-    func testLogInPointsATakenEmailAtItsOwnBoxes() async {
-        let form = AccountForm()
-        await form.signIn(.apple, logIn: true, { .refused(AuthStore.Words.taken) }) { _ in nil }
-        XCTAssertEqual(form.signInLine, AuthStore.Words.takenHere)
-        await form.signIn(.google, logIn: true, { .refused(AuthStore.Words.offline) }) { _ in nil }
-        XCTAssertEqual(form.signInLine, AuthStore.Words.offline, "only the taken line changes")
-        await form.signIn(.apple, { .refused(AuthStore.Words.taken) }) { _ in nil }
-        XCTAssertEqual(form.signInLine, AuthStore.Words.taken, "the Welcome keeps Log in instead")
     }
 
     func testOnlyThePressedPillSpinsAndNothingElseIsSent() async {
