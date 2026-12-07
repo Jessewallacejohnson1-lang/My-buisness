@@ -158,8 +158,6 @@ final class TownPageModelTests: XCTestCase {
         XCTAssertNil(try decoder.decode(TownPageInfo.self, from: Data(before.utf8)).pictureCredit)
     }
 
-    /// A Town page's and a board's Event rows say how each repeats, for the Event page they open when the Town
-    /// feed hasn't their card (BP app inside-cards 23); a one-off, and a read from before it, say none.
     /// An Organizer's page brings its logo, About, links and Claim (business-accounts 08); a read from before them,
     /// and a logo with no hue, still decode.
     func testAnOrganizersPageReadsItsProfile() throws {
@@ -179,6 +177,8 @@ final class TownPageModelTests: XCTestCase {
         XCTAssertNil(old.claimable)
     }
 
+    /// A Town page's and a board's Event rows say how each repeats, for the Event page they open when the Town
+    /// feed hasn't their card (BP app inside-cards 23); a one-off, and a read from before it, say none.
     func testAPagesEventRowsSayHowTheyRepeat() throws {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

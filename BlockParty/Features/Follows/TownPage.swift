@@ -482,6 +482,8 @@ private struct PageHead: View {
                 .foregroundStyle(Hue.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                // Read first: the disc is hidden, and Follow sits above it.
+                .accessibilitySortPriority(1)
                 .padding(.top, ProfileMetric.nameUnder)
 
             kindLine(page)
@@ -524,7 +526,7 @@ private struct PageHead: View {
     /// 80 pt, a 4 pt ring of paper round it, its lower half under the cover's foot.
     private func disc(_ page: TownPageInfo?) -> some View {
         LogoDisc(logo: page?.logo.flatMap { URL(string: $0.url) }, initial: (page?.name ?? model.shown.name).initial,
-                 logoSide: BusinessPage.logoSide, letter: .sansSemibold(34), fits: true)
+                 logoSide: BusinessPage.logoSide, letter: .display(34), fits: true)
             .frame(width: ProfileMetric.picture, height: ProfileMetric.picture)
             .overlay { Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
             .padding(ProfileMetric.ring)
@@ -631,9 +633,9 @@ private struct TownPageLists: View {
         if let page = model.page {
             if asPlace {
                 Hue.hairline
-                    .frame(height: 1)
+                    .frame(height: PlaceEventsMetric.hairline)
                     .padding(.top, TownPageMetric.placeRuleTop)
-                TownPageSection(title: "Events", top: TownPageMetric.placeEventsTop)
+                TownPageSection(title: "Events", top: TownPageMetric.placeEventsTop, font: .display(20))
             } else {
                 TownPageSection(title: "Coming up")
             }
@@ -667,10 +669,12 @@ private struct TownPageLists: View {
 private struct TownPageSection: View {
     let title: String
     var top = TownPageMetric.sectionTop
+    /// A Place-drawn page's "Events" is its "About"'s size (07's screen 8).
+    var font = Font.displaySemi(17)
 
     var body: some View {
         Text(title)
-            .font(.displaySemi(17))
+            .font(font)
             .foregroundStyle(Hue.ink)
             .accessibilityAddTraits(.isHeader)
             .padding(.top, top)
@@ -876,3 +880,36 @@ struct TownBoardPage: View {
         }
     }
 }
+/// Website, Facebook, Instagram as small grey icons, as a Place page draws them (`BusinessPage`'s `linkIcons`): each its
+/// link in its own 44 pt box round its 21 pt glyph, named for VoiceOver ("tvfmn.org", "Facebook"). `tapped` counts the
+/// tap for its Insights. A copy, not shared: moving the Place page's into it shifted that page by a third of a point.
+struct LinkIcons: View {
+    let links: [BusinessPage.LinkRow]
+    let tapped: (BusinessPage.LinkRow) -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(links, id: \.self) { link in
+                Button {
+                    tapped(link)
+                    openURL(link.url)
+                } label: {
+                    // The mock's Facebook mark is the filled one.
+                    Image(systemName: link.glyph == "f.circle" ? "f.circle.fill" : link.glyph)
+                        .font(.glyph(SearchMetric.bizIconGlyph))
+                        .foregroundStyle(Hue.weekday)
+                        .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel(link.text)
+                .accessibilityHint("Opens the link")
+            }
+        }
+        // The first glyph on the page's inset, its box past it.
+        .padding(.leading, -SearchMetric.bizTapOverhang)
+    }
+}
+

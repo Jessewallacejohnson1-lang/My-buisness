@@ -537,7 +537,7 @@ private struct BusinessPageContent: View {
             }
 
             if !links.isEmpty {
-                LinkIcons(links: links) { if let place = item.placeID { taps?.insight(place, .place, $0.kind) } }
+                linkIcons(links)
             }
 
             // The last tap box reaches past its line: what follows keeps its gap from the line itself.
@@ -662,6 +662,32 @@ private struct BusinessPageContent: View {
         .accessibilityHint("Opens in Maps")
     }
 
+    /// Website, Facebook, Instagram as small grey icons (the mock's `.ics`), each its link in its own 44 pt
+    /// box round its 21 pt glyph, the boxes side by side, and named for VoiceOver ("badhabitbeer.com", "Facebook").
+    private func linkIcons(_ links: [BusinessPage.LinkRow]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(links, id: \.self) { link in
+                Button {
+                    if let place = item.placeID { taps?.insight(place, .place, link.kind) }
+                    openURL(link.url)
+                } label: {
+                    // The mock's Facebook mark is the filled one.
+                    Image(systemName: link.glyph == "f.circle" ? "f.circle.fill" : link.glyph)
+                        .font(.glyph(SearchMetric.bizIconGlyph))
+                        .foregroundStyle(Hue.weekday)
+                        .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel(link.text)
+                .accessibilityHint("Opens the link")
+            }
+        }
+        // The first glyph on the page's inset, its box past it.
+        .padding(.leading, -SearchMetric.bizTapOverhang)
+    }
+
     /// Apple Maps on the place, counted for its Insights as directions (business-accounts 10).
     private func openDirections(_ map: URL) {
         if let place = item.placeID { taps?.insight(place, .place, .directions) }
@@ -713,39 +739,6 @@ private struct BusinessPageContent: View {
                 .accessibilityHint("Opens in Maps")
             }
         }
-    }
-}
-
-/// Website, Facebook, Instagram as small grey icons (the mock's `.ics`), each its link in its own 44 pt box round its
-/// 21 pt glyph, the boxes side by side, and named for VoiceOver ("badhabitbeer.com", "Facebook"). A Place page's, and
-/// an Organizer's (business-accounts 08); `tapped` counts the tap for its Insights.
-struct LinkIcons: View {
-    let links: [BusinessPage.LinkRow]
-    let tapped: (BusinessPage.LinkRow) -> Void
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(links, id: \.self) { link in
-                Button {
-                    tapped(link)
-                    openURL(link.url)
-                } label: {
-                    // The mock's Facebook mark is the filled one.
-                    Image(systemName: link.glyph == "f.circle" ? "f.circle.fill" : link.glyph)
-                        .font(.glyph(SearchMetric.bizIconGlyph))
-                        .foregroundStyle(Hue.weekday)
-                        .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
-                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel(link.text)
-                .accessibilityHint("Opens the link")
-            }
-        }
-        // The first glyph on the page's inset, its box past it.
-        .padding(.leading, -SearchMetric.bizTapOverhang)
     }
 }
 
