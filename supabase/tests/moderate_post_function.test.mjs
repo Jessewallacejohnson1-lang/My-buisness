@@ -419,3 +419,19 @@ test('a body with no kind it knows is a 400 and reaches neither the database nor
     assert.deepEqual(await send(body), { status: 400, answer: { ok: false, reason: 'Bad request.' }, calls: [], asked: [] });
   }
 });
+
+test('submit as a Place (business-accounts 09): the model is told who it speaks for, so its own news is not an ad', async () => {
+  const r = await send({ submit: 'e1' }, {
+    rpc: { claim_submit: { data: true, error: null } },
+    rows: { club_events: { ...POST, title: 'Winter bouquets are in!', more_photos: null, as_place: 'own-cafe' },
+            places: { name: 'Own Cafe' } },
+    answers: [yes],
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.calls[2], { read: 'places', where: { entry_id: 'own-cafe' } });
+  assert.match(r.asked[0].says[0], /^Posted by: Own Cafe, a local business or organizer, as itself\nKind: post\n/);
+  // A neighbour's own post says nothing of the kind.
+  const mine = await send({ submit: 'e1' }, { rpc: { claim_submit: { data: true, error: null } }, rows: { club_events: POST },
+                                             answers: [yes] });
+  assert.doesNotMatch(mine.asked[0].says[0], /Posted by/);
+});
