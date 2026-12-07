@@ -151,12 +151,13 @@ final class AuthStore: ObservableObject, TokenProviding {
     }
 
     /// Emails a new account's code again (onboarding 60). An email whose code is in already gets nothing.
-    func sendSignUpCode(email: String) async -> String? {
+    /// `orRecent`: Log in counts a code sent under a minute ago as sent and opens its box; Send code again says wait.
+    func sendSignUpCode(email: String, orRecent: Bool = false) async -> String? {
         do {
             _ = try await gotrue("resend", body: ["type": "signup", "email": email])
             return nil
         } catch {
-            return Self.codeJustSent(error) ? nil : Self.line(for: error)
+            return orRecent && Self.codeJustSent(error) ? nil : Self.line(for: error)
         }
     }
 
@@ -340,7 +341,8 @@ final class AuthStore: ObservableObject, TokenProviding {
     }
 
     /// What the Log in and Create account screens say when the server says no, matched on
-    /// GoTrue's code or the status, never its English (BP app backlog 08, onboarding 27).
+    /// GoTrue's code or the status, never its English (BP app backlog 08, onboarding 27). Only `codeJustSent` reads
+    /// its words, for want of any other sign; if they change, the line falls back to tooMany.
     nonisolated static func line(for error: Error) -> String {
         if error is URLError { return Words.offline }
         let failure = error as? SupabaseError

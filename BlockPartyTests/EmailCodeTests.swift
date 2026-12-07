@@ -137,6 +137,14 @@ final class EmailCodeTests: XCTestCase {
         XCTAssertEqual(form.message, AuthStore.Words.tooMany)
     }
 
+    func testSendCodeAgainInsideTheMinuteSaysWaitNotSent() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["resend"] = .init(status: 429, body: Self.minuteWait)
+        await form.resend(.confirm, auth: auth)
+        XCTAssertFalse(form.resent)
+        XCTAssertEqual(form.message, AuthStore.Words.tooMany)
+    }
+
     func testSendCodeAgainSendsTheNewAccountsCode() async {
         let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
         server.answers["resend"] = .init(body: "{}")
