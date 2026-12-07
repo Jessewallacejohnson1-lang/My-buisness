@@ -880,6 +880,7 @@ struct OnboardingFlow: View {
     /// The icon circle and the question under it (Luma's, onboarding 34).
     private var heading: some View {
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? store.step.symbol,
+                          wordmark: store.account == .create,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
                           focused: $questionFocused)
             .contentTransition(.opacity)
@@ -1088,8 +1089,8 @@ struct OnboardingWelcome: View {
     static let headlineTop: CGFloat = 150
     static let headlineSize: CGFloat = 32
     static let headlineLine: CGFloat = 37
-    /// Font Dubai's own line at 32 pt (its ascent and descent, 1.19 em), which `headlineLine` spaces from.
-    static let headlineNatural: CGFloat = 38.08
+    /// Inter Tight SemiBold's own line at 32 pt (ascent 31, descent 7.72, CoreText), which `headlineLine` spaces from.
+    static let headlineNatural: CGFloat = 38.72
 
     /// The patio dogs at Bad Habit Brewing or the Millstream street fair, one at random for each new
     /// person (Jesse, 2026-11-22, onboarding 54). Both © Rubinski Visual for joetown.org, used with
@@ -1124,24 +1125,22 @@ struct OnboardingWelcome: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// The white wordmark over the headline, 24 pt from the left.
+    /// The white wordmark over the headline, 24 pt from the left. Both show at once, with no rise
+    /// (Jesse, ui-review 01 point 8: "no animations for now for headline").
     private var header: some View {
         let mark = 180 / BlockPartyWordmark.aspect
-        let up = shown
         return VStack(alignment: .leading, spacing: 0) {
             BlockPartyWordmark(height: mark)
                 .foregroundStyle(.white)
-                .rise(up, delay: 0)
             headline
                 .padding(.top, Self.headlineTop - Self.markTop - mark)
-                .rise(up, delay: 0.06)
         }
         .padding(.horizontal, 24)
         .padding(.top, Self.markTop)
     }
 
-    /// "Love where" / "you live." in Font Dubai, the app's header face (Jesse, 2026-12-01, BP app
-    /// font-dubai 01; Inter Tight Bold from 2026-11-18, onboarding 38), -1% tracking. One `Text` a line, so the lines sit 37 pt apart: a negative
+    /// "Love where" / "you live." in Inter Tight SemiBold, slim like Nextdoor's (Jesse picked C, BP app
+    /// launch-ready 24; Font Dubai from 2026-12-01), -1% tracking. One `Text` a line, so the lines sit 37 pt apart: a negative
     /// `lineSpacing` does nothing, and the font's own line would stand.
     private var headline: some View {
         VStack(alignment: .leading, spacing: Self.headlineLine - Self.headlineNatural) {
@@ -1149,7 +1148,7 @@ struct OnboardingWelcome: View {
                 Text(line)
             }
         }
-        .font(.display(Self.headlineSize))
+        .font(.displaySemi(Self.headlineSize))
         .tracking(-Self.headlineSize / 100)
         .foregroundStyle(.white)
         .accessibilityElement(children: .combine)
