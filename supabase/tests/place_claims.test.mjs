@@ -397,3 +397,15 @@ test('an ask never takes a run Place, and none while running a page or with a Cl
   await claim(OWNER, 'chain-north');
   await assert.rejects(propose(OWNER, 'My Other Cafe'), /proposal_claim_waiting/);
 });
+
+test('a handle becomes its Instagram or Facebook page, and five asks a day is the cap', async () => {
+  await reset();
+  const id = (await as(OWNER, 'select public.propose_place($1, $2, $3, $4, $5, $6, $7) as id',
+                       [TOWN, 'page', 'Handle Fest', null, null, '@handlefest', 'facebook.com/handlefest']))[0].id;
+  const page = await publish(id, null, null);
+  const links = (await db.query('select links from public.town_pages where id::text = $1', [page])).rows[0].links;
+  assert.deepEqual(links.map((l) => l.url), ['https://instagram.com/handlefest', 'https://facebook.com/handlefest']);
+  await as('service', 'select public.decide_proposal($1, $2)', [await propose(RIVAL, 'Try One'), 'declined']);
+  for (const n of ['Two', 'Three', 'Four', 'Five']) await decide(await propose(RIVAL, `Try ${n}`), 'declined');
+  await assert.rejects(propose(RIVAL, 'Try Six'), /proposal_limit/, 'each Send costs two AI readings');
+});

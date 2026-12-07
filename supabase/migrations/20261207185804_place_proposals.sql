@@ -82,6 +82,11 @@ begin
   if exists (select 1 from public.place_proposals p where p.user_id = auth.uid() and p.state = 'open') then
     raise exception 'proposal_open';
   end if;
+  -- Each Send costs two AI readings: five a day, as a post's cap.
+  if (select count(*) from public.place_proposals p
+      where p.user_id = auth.uid() and p.created_at > now() - interval '1 day') >= 5 then
+    raise exception 'proposal_limit';
+  end if;
   if exists (select 1 from public.place_claims c where c.user_id = auth.uid() and c.state = 'waiting') then
     raise exception 'proposal_claim_waiting';
   end if;
@@ -109,7 +114,8 @@ as $$
   returning *
 $$;
 
--- A web address as a link, https:// in front when it has none; null for nothing.
+-- A web address as a link, https:// in front when it has none; an Instagram or Facebook handle ("@joetownrocks", no
+-- dot) as its page there; null for nothing.
 create or replace function private.as_link(p_kind text, p_url text)
 returns jsonb
 language sql
@@ -117,8 +123,11 @@ immutable
 set search_path = ''
 as $$
   select case when nullif(btrim(p_url), '') is null then null
-    else jsonb_build_object('kind', p_kind, 'url',
-           case when btrim(p_url) ~* '^https?://' then btrim(p_url) else 'https://' || btrim(p_url) end) end
+    else jsonb_build_object('kind', p_kind, 'url', case
+      when btrim(p_url) ~* '^https?://' then btrim(p_url)
+      when p_kind in ('instagram', 'facebook') and btrim(p_url) !~ '\.' then
+        'https://' || p_kind || '.com/' || ltrim(btrim(p_url), '@')
+      else 'https://' || btrim(p_url) end) end
 $$;
 
 -- Two yeses: the page goes live and its owner runs it. A Place needs its map pin (p_lat, p_lon); an Organizer's page

@@ -4,7 +4,7 @@
 // The token check and the real clients stay in index.ts. Node 24 imports the TypeScript as it is. Run: `npm test` here.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle } from '../functions/moderate-post/handle.ts';
+import { handle, inTown } from '../functions/moderate-post/handle.ts';
 
 const ME = 'user-1';
 const PHOTO = (file) => `https://db.example/storage/v1/object/public/event-images/${file}`;
@@ -470,4 +470,10 @@ test('an owner\'s page, two noes: declined with the first reason; a split or no 
   assert.deepEqual(page.calls.at(-1), { rpc: 'publish_ask', args: { p_id: 'a1', p_lat: null, p_lon: null } }, 'a page needs no pin');
   const again = await send({ ask: 'a1' }, { rpc: { claim_ask: { data: [], error: null } } });
   assert.equal(again.status, 429, 'one pass only');
+});
+
+test('a pin in another town is no pin: the ask waits', () => {
+  assert.equal(inTown([45.565164, -94.318208], 'st-joseph-mn'), true, '25 College Ave N');
+  assert.equal(inTown([45.5579, -94.1632], 'st-joseph-mn'), false, 'St. Cloud, 12 km east');
+  assert.equal(inTown([45.5647, -94.3183], 'elsewhere-mn'), false, 'a town with no middle known');
 });

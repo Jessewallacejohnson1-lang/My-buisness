@@ -126,14 +126,18 @@ final class ClaimFlow {
                 step = .asked
             }
         } catch {
+            // Only the page with this very name: a near match could be someone else's business.
             if (error as? SupabaseError)?.message.contains("proposal_exists") == true,
-               let found = try? await api.match(name).first {
+               let found = try? await api.match(name).first(where: { Self.key($0.name) == Self.key(name) }) {
                 pick(found)
             } else {
                 line = ClaimAPI.words(error)
             }
         }
     }
+
+    /// A name as the server compares names: letters and digits, lowercased.
+    static func key(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
 
     /// Send code: the Claim, then its code to the Place's own email. A Place whose code can't go waits for Jesse.
     func send() async {
@@ -410,7 +414,7 @@ struct BusinessSetup: View {
         ScrollView { VStack(alignment: .leading, spacing: 0) {
             topButton("chevron.left", label: "Back") { flow.back() }
             title("Add your business")
-            sub("We'll check it, then add its page.")
+            sub("Your page goes live after a quick check.")
             Picker("Kind", selection: $flow.addPage) {
                 Text("Business").tag(false)
                 Text("Organizer").tag(true)

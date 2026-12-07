@@ -96,12 +96,21 @@ const askFacts = (a: any) => [
 // finds none or can't be reached.
 export type Pin = (street: string, town: string) => Promise<[number, number] | null>
 const TOWN_LINE: Record<string, string> = { 'st-joseph-mn': 'St. Joseph, MN 56374' }
+// The Town's middle; a pin farther than 10 km is another town's ("100 Main St, St Cloud"), so no pin.
+const TOWN_MIDDLE: Record<string, [number, number]> = { 'st-joseph-mn': [45.5647, -94.3183] }
+export const inTown = (spot: [number, number], town: string) => {
+  const mid = TOWN_MIDDLE[town]
+  if (!mid) return false
+  const km = 111 * Math.hypot(spot[0] - mid[0], (spot[1] - mid[1]) * Math.cos(mid[0] * Math.PI / 180))
+  return km <= 10
+}
 export const censusPin: Pin = async (street, town) => {
   try {
     const where = encodeURIComponent(`${street}, ${TOWN_LINE[town] ?? town}`)
     const res = await fetch(`https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=${where}&benchmark=Public_AR_Current&format=json`)
     const hit = res.ok ? (await res.json())?.result?.addressMatches?.[0]?.coordinates : null
-    return hit ? [Number(hit.y), Number(hit.x)] : null
+    const spot: [number, number] | null = hit ? [Number(hit.y), Number(hit.x)] : null
+    return spot && inTown(spot, town) ? spot : null
   } catch { return null }
 }
 

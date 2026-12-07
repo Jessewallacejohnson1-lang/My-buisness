@@ -247,6 +247,19 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(flow.picked?.entryId, "bad-habit-brewing")
     }
 
+    func testANearMatchIsNotTakenForTheNameWeHave() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(status: 400, body: #"{"message":"proposal_exists"}"#)
+        server.answers["rpc/match_places"] = .init(body: #"[{"entry_id":"bad-habit-brewing","name":"Bad Habit Brewing Company","address":"25 College Ave N"}]"#)
+        let flow = flow(server, start: .find)
+        flow.add()
+        flow.addName = "Bad Habit"
+        flow.addStreet = "25 College Ave N"
+        await flow.propose()
+        XCTAssertEqual(flow.step, .add)
+        XCTAssertEqual(flow.line, "It's already in Block Party.")
+    }
+
     func testASecondAskIsRefusedInPlainWords() async {
         let server = FakeServer()
         server.answers["rpc/propose_place"] = .init(status: 400, body: #"{"message":"proposal_open"}"#)
