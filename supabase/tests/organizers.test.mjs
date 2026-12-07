@@ -29,7 +29,7 @@ async function reset() {
     delete from vault.decrypted_secrets;
     insert into fake.answer values (200, '{"id": "sent"}');
     insert into vault.decrypted_secrets values ('resend', 're_test');`);
-  for (const [who, birthday] of [[OWNER, '1980-04-02'], [RIVAL, '1985-06-01'], [KID, '2012-01-01'], [ADMIN, '1990-01-01']]) {
+  for (const [who, birthday] of [[OWNER, '1980-04-02'], [RIVAL, '1985-06-01'], [KID, `${new Date().getFullYear() - 12}-12-31`], [ADMIN, '1990-01-01']]) {
     await db.query(`insert into auth.users (id, email) values ($1::uuid, $1 || '@example.com')`, [who]);
     await db.query('insert into public.town_profiles (user_id, display_name, birthday) values ($1, $2, $3)',
                    [who, `Person ${who.slice(-1)}`, birthday]);
@@ -108,7 +108,7 @@ test("a page with no website of its own waits for Jesse's Approve", async () => 
   assert.equal((await db.query('select proof from public.place_claims where id = $1', [claimId])).rows[0].proof, 'jesse');
 });
 
-test("only an Organizer's page is claimable, by a real account 18 or older", async () => {
+test("only an Organizer's page is claimable, by a real account 13 or older", async () => {
   await reset();
   await assert.rejects(claim(OWNER, CITY), /claim_no_page/, "the City's page is not an Organizer's");
   await assert.rejects(claim(OWNER, id(999)), /claim_no_page/);

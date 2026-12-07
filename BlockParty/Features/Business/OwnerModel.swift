@@ -18,7 +18,7 @@ enum ClaimState: String, Decodable {
     case taken
     /// Nobody does: its page asks "Is this your business?".
     case open
-    /// Nobody does, but you're under 18 (an Owner is 18 or older): its page asks nothing.
+    /// Nobody does, but you're under 13 or gave no birthday (an Owner is 13 or older): its page asks nothing.
     case young
 }
 
@@ -104,7 +104,7 @@ struct ClaimAPI {
     static func words(_ error: Error) -> String {
         let text = (error as? SupabaseError)?.message ?? ""
         switch true {
-        case text.contains("claim_owner_age"): return "You need to be 18 or older to run a business page."
+        case text.contains("claim_owner_age"): return "You need to be 13 or older to run a page."
         case text.contains("claim_taken"): return "This business already has an owner."
         case text.contains("claim_turned_down"): return "We couldn't confirm this one. Write to blockparty.mn.app@gmail.com"
         case text.contains("claim_one_place"): return "You already run a business page."

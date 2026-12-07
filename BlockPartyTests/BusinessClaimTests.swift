@@ -159,9 +159,14 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(store.step, .interests)
     }
 
-    func testUnder18IsNeverAsked() {
-        let store = onBirthday("2010-05-01")
+    func testATeenIsAskedToo() {
+        // An Owner is 13 or older (Jesse, 2026-12-06: "any age above 13 can run a page").
+        XCTAssertTrue(onBirthday("2012-05-01").askingBusiness)
+    }
+
+    func testUnder13StopsBeforeTheQuestion() {
+        let store = onBirthday("2015-05-01")
         XCTAssertFalse(store.askingBusiness)
-        XCTAssertEqual(store.step, .interests, "a neighbour's steps as they were")
+        XCTAssertTrue(store.tooYoung)
     }
 }

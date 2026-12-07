@@ -455,9 +455,9 @@ private struct MatchMark: View {
     }
 }
 
-/// After Birthday, an adult's one question (Jesse, 2026-12-06, business-accounts 03: "would you like to sign up for a
+/// After Birthday, everyone's one question (Jesse, 2026-12-06, business-accounts 03: "would you like to sign up for a
 /// business or organization account?"), in Apple's sheet. Yes opens the business setup once the account is in; No thanks
-/// goes on as a neighbour. Under 18 is never asked: an Owner is 18 or older. Instagram asks the
+/// goes on as a neighbour. An Owner is 13 or older, the app's own floor. Instagram asks the
 /// same when you switch to a professional account.
 struct BusinessAsk: View {
     let answer: (Bool) -> Void
