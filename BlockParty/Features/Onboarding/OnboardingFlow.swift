@@ -697,9 +697,9 @@ struct OnboardingFlow: View {
                 OnboardingBackChevron(color: screen.deep ? .white : Hue.ink, action: go { [store] in
                     // The code signed the phone in for its new password, and the first question's account is made
                     // (Instagram's back, launch-ready 25): back out of either is a sign-out, the account kept for
-                    // Log in. The Welcome comes back as the sign-out lands (`RootView`).
+                    // Log in. The Welcome comes at once, before the sign-out lands (`RootView` resets again then).
                     if store.account == .newPassword || store.screen == .step(.profile) { Task { await AuthStore.shared.signOut() } }
-                    if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else { store.back() }
+                    if store.screen == .step(.profile) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn)
