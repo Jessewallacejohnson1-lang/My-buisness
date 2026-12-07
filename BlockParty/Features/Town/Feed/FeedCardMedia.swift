@@ -331,8 +331,9 @@ final class FeedCardImageLoader {
 
     private func load(_ request: FeedCardImageRequest) async -> CGImage? {
         guard let thumbnail = await Self.decode(request) else { return nil }
-        // Before it shows, so it never jumps. A small square one (a face in its circle) has nothing to cut.
-        if focuses[request.url] == nil, request.side > Self.smallPixels || thumbnail.width != thumbnail.height,
+        // Before it shows, so it never jumps. A small square one (a face in its circle) has nothing to cut. Not in
+        // a UI test: Vision on the simulator's CPU held XCUITest's every look for up to 25 s (`LaunchFlags.uiTests`).
+        if !LaunchFlags.has(.uiTests), focuses[request.url] == nil, request.side > Self.smallPixels || thumbnail.width != thumbnail.height,
            let spot = await Self.focus(of: thumbnail) {
             focuses[request.url] = spot
         }

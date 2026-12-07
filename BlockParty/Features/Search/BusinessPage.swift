@@ -190,6 +190,7 @@ final class BusinessOpener {
 /// The open business, over the whole screen. Draws nothing while nothing is open.
 struct BusinessPage: View {
     @Environment(BusinessOpener.self) private var opener
+    @Environment(\.feedViews) private var taps
 
     var body: some View {
         if let item = opener.item, let source = opener.source {
@@ -197,11 +198,15 @@ struct BusinessPage: View {
                 .timesOpen("place")
                 // A new business starts on its first photo, at the top.
                 .id(item.id)
+                // Each open counts for its Insights (business-accounts 10), whichever tab or card it came from.
+                .onAppear { if let place = item.placeID { taps?.insight(place, .place, .open) } }
         }
     }
 
     /// A row under the page's About: the glyph, its words, what it opens.
     struct LinkRow: Hashable {
+        /// What its tap counts as for Insights: website, facebook or instagram.
+        let kind: FeedAction.Kind
         let glyph: String
         let text: String
         let url: URL
@@ -217,9 +222,10 @@ struct BusinessPage: View {
                   let host = url.host(), !host.isEmpty
             else { return nil }
             switch kind {
-            case "website": return LinkRow(glyph: "globe", text: host.hasPrefix("www.") ? String(host.dropFirst(4)) : host, url: url)
-            case "facebook": return LinkRow(glyph: "f.circle", text: "Facebook", url: url)
-            default: return LinkRow(glyph: "camera", text: "Instagram", url: url)
+            case "website": return LinkRow(kind: .website, glyph: "globe",
+                                           text: host.hasPrefix("www.") ? String(host.dropFirst(4)) : host, url: url)
+            case "facebook": return LinkRow(kind: .facebook, glyph: "f.circle", text: "Facebook", url: url)
+            default: return LinkRow(kind: .instagram, glyph: "camera", text: "Instagram", url: url)
             }
         }
     }
@@ -391,6 +397,7 @@ private struct BusinessPageContent: View {
 
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.openURL) private var openURL
+    @Environment(\.feedViews) private var taps
 
     /// What its Follow follows: the place itself.
     private var follow: FollowTarget? { item.placeID.map { FollowTarget(type: .place, id: $0) } }
@@ -600,7 +607,7 @@ private struct BusinessPageContent: View {
     /// The street, its pin in the glyph column, opening Apple Maps as the map button does.
     private func streetLine(_ street: String) -> some View {
         Button {
-            if let map = Directions.url(forPlace: street) { openURL(map) }
+            if let map = Directions.url(forPlace: street) { openDirections(map) }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: EventPage.Metric.pinGap) {
                 BusinessPage.onFirstLine {
@@ -626,7 +633,10 @@ private struct BusinessPageContent: View {
     private func linkIcons(_ links: [BusinessPage.LinkRow]) -> some View {
         HStack(spacing: 0) {
             ForEach(links, id: \.self) { link in
-                Button { openURL(link.url) } label: {
+                Button {
+                    if let place = item.placeID { taps?.insight(place, .place, link.kind) }
+                    openURL(link.url)
+                } label: {
                     // The mock's Facebook mark is the filled one.
                     Image(systemName: link.glyph == "f.circle" ? "f.circle.fill" : link.glyph)
                         .font(.glyph(SearchMetric.bizIconGlyph))
@@ -644,6 +654,12 @@ private struct BusinessPageContent: View {
         .padding(.leading, -SearchMetric.bizTapOverhang)
     }
 
+    /// Apple Maps on the place, counted for its Insights as directions (business-accounts 10).
+    private func openDirections(_ map: URL) {
+        if let place = item.placeID { taps?.insight(place, .place, .directions) }
+        openURL(map)
+    }
+
     /// The room the logo's disc takes under its middle.
     private var logoRoom: some View {
         Color.clear.frame(width: ProfileMetric.picture, height: ProfileMetric.picture / 2)
@@ -658,7 +674,7 @@ private struct BusinessPageContent: View {
                 FollowButton(target: follow, name: item.name, size: .side)
             }
             if let map = Directions.url(forPlace: item.street ?? item.name) {
-                Button { openURL(map) } label: {
+                Button { openDirections(map) } label: {
                     SideCircle { Image(systemName: "map") }
                 }
                 .buttonStyle(.press(.squish))

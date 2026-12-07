@@ -610,17 +610,25 @@ struct CommunityAPI {
         if !split.seen.isEmpty { _ = try await db.rpc("see_news", ["p_items": split.seen]) }
         // Last, so a refused News tap can't cost the views before it.
         if !split.news.isEmpty { try await db.rest("news_actions", method: "POST", body: split.news, prefer: "return=minimal") }
+        if !split.insights.isEmpty {
+            try await db.rest("insight_actions", method: "POST", body: split.insights, prefer: "return=minimal")
+        }
     }
 
-    /// A batch split by where each goes: News seen (`see_news`), News opens and taps (`news_actions`), and the rest
-    /// (`feed_actions`: Events and posts). Ids that aren't real (samples) are skipped.
-    static func feedRows(_ batch: [FeedAction])
-        -> (seen: [String], news: [[String: String]], cards: [[String: String]]) {
+    /// A batch split by where each goes: News seen (`see_news`), News opens and taps (`news_actions`), what Insights
+    /// counts (`insight_actions`, business-accounts 10), and the rest (`feed_actions`: Events and posts). Ids that
+    /// aren't real (samples) are skipped.
+    static func feedRows(_ batch: [FeedAction]) -> (seen: [String], news: [[String: String]], cards: [[String: String]],
+                                                    insights: [[String: String]]) {
         let real = batch.filter { UUID(uuidString: $0.itemID) != nil }
+        let feed = real.filter { $0.insight == nil }
         let row = { (action: FeedAction) in ["item_id": action.itemID, "action": action.kind.rawValue] }
-        return (real.filter { $0.kind == .news }.map(\.itemID),
-                real.filter { $0.kind != .news && $0.onNews }.map(row),
-                real.filter { $0.kind != .news && !$0.onNews }.map(row))
+        return (feed.filter { $0.kind == .news }.map(\.itemID),
+                feed.filter { $0.kind != .news && $0.onNews }.map(row),
+                feed.filter { $0.kind != .news && !$0.onNews }.map(row),
+                real.compactMap { action in
+                    action.insight.map { ["target_type": $0.rawValue, "target_id": action.itemID, "action": action.kind.rawValue] }
+                })
     }
 
     /// A simulator's views, opens and shares stay off the server: each simulator is its own quiet
@@ -1167,6 +1175,16 @@ struct CommunityAPI {
             ("select", "id"), ("place_entry_id", "eq.\(entry)"), ("event_date", "gte.\(day)"),
         ], anon: true))
         return Set(rows.map(\.id))
+    }
+
+    /// The reader's order for the Event calendar's next 14 Town days (BP app feed-learns 24): each public Event's care
+    /// points from the Town feed's recipe and whether it fits them, by id (`get_calendar_order`). Signed out, the
+    /// public key's: importance and in town only.
+    func getCalendarOrder() async throws -> CalendarOrder {
+        struct Row: Decodable { let id: String; let points: Double; let fits: Bool }
+        let rows: [Row] = try Supabase.decode(await db.rpc("get_calendar_order", anon: true))
+        return CalendarOrder(ranks: Dictionary(rows.map { ($0.id, CalendarOrder.Rank(points: $0.points, fits: $0.fits)) },
+                                               uniquingKeysWith: { first, _ in first }))
     }
 
     /// Search's Event calendar (BP app five-tabs 10): a year of the Town's public Events from the 1st of this month,

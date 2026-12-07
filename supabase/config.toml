@@ -9,3 +9,7 @@ verify_jwt = false
 # The weather tracker's call from pg_cron every 15 minutes carries no login either (functions/weather/index.ts).
 [functions.weather]
 verify_jwt = false
+
+# Only the server sends, with the project's secret key, which isn't a login: functions/send-push/index.ts checks it.
+[functions.send-push]
+verify_jwt = false

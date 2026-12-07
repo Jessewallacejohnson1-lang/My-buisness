@@ -665,25 +665,25 @@ final class RealLifeActionsTests: XCTestCase {
         XCTAssertFalse(annaAgain.going(item).isGoing, "dropped for good once another account came")
     }
 
-    /// Daily's sample Suggestions are hearted for this run only: never kept for the next.
+    /// Daily's sample Suggestions are hearted for this run only: the sample client keeps no tap for the next
+    /// (`-daily-samples` runs on it, codebase-health-3 26).
     func testASampleHeartIsNotKept() async throws {
-        let server = Server()
-        server.offline = true
-        let store = phoneStore()
-        let before = launched(server, store, as: "anna")
+        let samples = Supabase(auth: FakeTokenProvider(), send: FakeServer().send, mode: .samples(refuse: false))
+        let before = RealLifeActions(supabase: samples)
         before.toggleHeart(card(id: "daily-s1"))
-        try await Task.sleep(for: Self.retry * 2)
-        before.accountChanged(signedIn: false)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(before.heart(card(id: "daily-s1")).isHearted)
 
-        let after = launched(server, store, as: "anna")
+        let after = RealLifeActions(supabase: samples)
         XCTAssertFalse(after.heart(card(id: "daily-s1")).isHearted)
     }
 
-    /// Daily's sample Events ("daily-e1") never reach Supabase: Going on one stays, with no
-    /// write, no turn back and no shake, as a sample heart (daily-tab 28).
+    /// Daily's sample Events ("daily-e1") never reach Supabase: `-daily-samples` runs on the sample client, so Going
+    /// on one stays, with no write, no turn back and no shake, as a sample heart (daily-tab 28, codebase-health-3 26).
     func testGoingOnADailySampleIsNeverSent() async throws {
         let server = FakeServer()
-        let actions = RealLifeActions(supabase: Supabase(auth: FakeTokenProvider(), send: server.send))
+        let actions = RealLifeActions(supabase: Supabase(auth: FakeTokenProvider(), send: server.send,
+                                                         mode: .samples(refuse: false)))
         let sample = card(id: "daily-e1")
         actions.toggleGoing(sample)
         actions.toggleHeart(sample)

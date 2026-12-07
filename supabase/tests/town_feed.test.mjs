@@ -1047,17 +1047,17 @@ test('views: a person inserts only their own, and nobody reads them back', async
   assert.deepEqual(rows, [{ user_id: ME, action: 'open' }, { user_id: ME, action: 'view' }]);
 });
 
-test('the nightly clean-up deletes only views older than 60 days', async () => {
+test('the nightly clean-up deletes only views older than 90 days (Insights reach back 90, business-accounts 10)', async () => {
   await reset();
   const event = await add('Trivia', '2026-10-09', { start_time: '7 PM' });
   await db.exec('reset role');
   await db.query(`insert into auth.users (id) values ($1) on conflict do nothing`, [ME]);
   await db.query(`insert into public.feed_actions (id, user_id, item_id, action, at) values
-                    (gen_random_uuid(), $1, $2, 'view', now() - interval '61 days'),
-                    (gen_random_uuid(), $1, $2, 'view', now() - interval '59 days'),
-                    (gen_random_uuid(), $1, $2, 'open', now() - interval '61 days')`, [ME, event]);
+                    (gen_random_uuid(), $1, $2, 'view', now() - interval '91 days'),
+                    (gen_random_uuid(), $1, $2, 'view', now() - interval '89 days'),
+                    (gen_random_uuid(), $1, $2, 'open', now() - interval '91 days')`, [ME, event]);
   await db.exec(`select private.feed_clean_up()`);
-  const { rows } = await db.query(`select action, (now() - at) < interval '60 days' as recent
+  const { rows } = await db.query(`select action, (now() - at) < interval '90 days' as recent
                                    from public.feed_actions order by action`);
   assert.deepEqual(rows, [{ action: 'open', recent: false }, { action: 'view', recent: true }]);
 });

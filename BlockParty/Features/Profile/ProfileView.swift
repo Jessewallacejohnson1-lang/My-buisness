@@ -276,8 +276,9 @@ struct ProfileView: View {
                                action: { Haptics.selection(); showModeration = true })
                     ProfileRowDivider()
                 }
+                // Apple's ask the first time, then the iPhone's Settings (notifications 02, until 03's page).
                 ProfileRow(icon: "bell", title: "Notifications",
-                           action: { openSystemSettings() })
+                           action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
                 ProfileRowDivider()
                 // `blocked-row` (BP app docs/plans/friends, ticket 04): only a real account can
                 // have blocked anyone.
@@ -314,6 +315,14 @@ struct ProfileView: View {
                     ProfileRowDivider()
                     ProfileRow(icon: "envelope", title: "Account", subtitle: email, accessory: .none)
                 }
+                // launch-ready 02: the website's two pages in the in-app browser, and an email to Jesse, last (the mock).
+                ProfileRowDivider()
+                ProfileRow(icon: "doc.text", title: "Terms", action: { InAppBrowser.open(Legal.terms) })
+                ProfileRowDivider()
+                ProfileRow(icon: "lock", title: "Privacy Policy", action: { InAppBrowser.open(Legal.privacy) })
+                ProfileRowDivider()
+                ProfileRow(icon: "questionmark.circle", title: "Contact us",
+                           action: { UIApplication.shared.open(Legal.contact) })
             }
             if calendarSync.refused {
                 // Words picked from popular apps' calendar sync screens (Jesse, 2026-10-12:

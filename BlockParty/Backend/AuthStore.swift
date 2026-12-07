@@ -75,15 +75,8 @@ final class AuthStore: ObservableObject, TokenProviding {
         if session == nil, let email = env["BP_PROOF_EMAIL"], let password = env["BP_PROOF_PASSWORD"] {
             _ = await signIn(email: email, password: password)
         }
-        // Screenshot runs pass the gate with no account (`-skip-onboarding`, `RootView`) or open one
-        // onboarding step (`-onboarding`): a quiet anonymous one reads the Town feed and Follow 3's
-        // places for them, as every launch did before onboarding 27. The Welcome still shows: it
-        // isn't a real account, and it carries the test mark. Not for tests or sample data, which make no live account.
-        if session == nil, LaunchFlags.has(.skipOnboarding) || LaunchFlags.has(.onboarding), !Self.isTestRun,
-           LaunchFlags.mode == .live,
-           let data = try? await gotrue("signup", body: ["data": Self.testMark]) {
-            try? setSession(from: data)
-        }
+        // Screenshot runs (`-skip-onboarding`, `-onboarding`) read signed out: anonymous sign-ups
+        // are off at Supabase (BP app launch-ready 05), so they make no account.
         #endif
         booting = false
     }

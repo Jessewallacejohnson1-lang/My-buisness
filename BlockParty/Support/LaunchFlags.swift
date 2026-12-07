@@ -42,7 +42,8 @@ nonisolated enum LaunchFlags {
         /// friends' faces under the week. Without it the tab shows only what is real, as the App Store build does:
         /// today's real Event of the day (`get_event_of_the_day`, from the morning job's standouts), or the placeholder
         /// when there is nothing today (daily-tab 14). `-daily-hour`, `-whole-flyer` and `-town-photo` work on these
-        /// samples.
+        /// samples. It shows samples as `-town-samples` does, so every other screen shows its own and nothing leaves the
+        /// phone (codebase-health-3 26).
         case dailySamples = "-daily-samples"
         /// `-feed-bar-back` holds the Town bar out over a `-feed-scrolled` feed, so the floating bar's edge can be shot
         /// still.
@@ -236,8 +237,7 @@ nonisolated enum LaunchFlags {
         /// `-open-notifications` and `-open-tab town` to screenshot the bell's screen, whose only real way in is a tap.
         case noticeSamples = "-notice-samples"
         /// `-onboarding` shows onboarding as a first launch would, even on an install that opened the tabs before, and
-        /// under `-ui-tests` too. It lets the run past the account gate with no account (outside samples and tests it
-        /// makes a quiet test-marked anonymous one, so the Town feed and Follow 3's places read). Its saved step and
+        /// under `-ui-tests` too. It lets the run past the account gate with no account (it reads signed out). Its saved step and
         /// finished flag live in `UserDefaults` (`onboarding.step`, `onboarding.finished`), so `-onboarding.step 0
         /// -onboarding.finished NO` starts it on the Welcome on a test runner that keeps the app's data.
         case onboarding = "-onboarding"
@@ -299,13 +299,12 @@ nonisolated enum LaunchFlags {
         case openPage = "-open-page"
         /// `-open-profile` opens the You tab, your Profile (BP app five-tabs 03), as `-open-tab you` does. Add
         /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
-        /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` (and `-town-offline`) no
-        /// `get_profile` is read: its Calendar and Agenda show the sample plans, your counts show 24 friends and 9
-        /// following, the share circle, Edit profile and the round map beside the picture (no "+ Add bio": the sample
-        /// run has no account), and a sample neighbour's page shows a bio ("Dad of two. Coach at the rink in winter."),
-        /// 12 friends, its sample mutual count, 6 following and the first two groups the run loaded, and a sample
-        /// friend (Marlene Ostendorf) the choir concert and the market under Going (`ProfileExtras.sample`,
-        /// `.sampleNeighbor`). A Profile has no cover.
+        /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
+        /// sample plans, your counts show 24 friends and 9 following, the share circle, Edit profile and the round map
+        /// beside the picture (no "+ Add bio": the sample run has no account), and a sample neighbour's page shows a bio
+        /// ("Dad of two. Coach at the rink in winter."), 12 friends, its sample mutual count, 6 following and the
+        /// Town's first two groups, and a sample friend (Marlene Ostendorf) the choir concert and the market under
+        /// Going; under `-town-offline` the plans without the counts. A Profile has no cover.
         case openProfile = "-open-profile"
         /// `-open-tab town|blockparty|friends|search|you` opens the app on that tab (`daily` also opens the Block Party
         /// tab; any other value, or no flag, opens Town; `-open-profile` wins and opens You). `town` is the Town feed
@@ -343,8 +342,7 @@ nonisolated enum LaunchFlags {
         /// `-profile-bottom` (with `-open-tab you` or `-open-profile`) opens You's Settings, as `-profile-settings`
         /// does, and scrolls it to the Log out row 0.7 s after it shows, so the bottom of Settings can be
         /// screenshotted. Log out and Delete account show only for a real signed-in account (a proof login), not for
-        /// the quiet anonymous one a screenshot run makes or for a samples run, so without one there is nothing to
-        /// scroll to.
+        /// a run with no account or a samples run, so without one there is nothing to scroll to.
         case profileBottom = "-profile-bottom"
         /// `-profile-edit` (with `-open-tab you` or `-open-profile`) opens the Edit profile sheet over your Profile at
         /// launch. `-profile-adjust` and `-profile-edit-interests` need it.
@@ -414,8 +412,7 @@ nonisolated enum LaunchFlags {
         case showSkeletons = "-show-skeletons"
         /// `-skip-onboarding` skips onboarding, which a first launch shows (BP app onboarding 24), and lets the run
         /// past the Welcome with no account; `-ui-tests` without `-onboarding` skips it too. eyes.py adds it to every
-        /// launch whose flags don't hold `-onboarding`. On a live run (no `-town-samples`, `-town-offline` or test run)
-        /// with no kept account, it makes a quiet anonymous account with the test mark, which reads the Town feed.
+        /// launch whose flags don't hold `-onboarding`. With no kept account the run reads signed out.
         case skipOnboarding = "-skip-onboarding"
         /// `-tab-cycle` steps forward through the tab bar, from the second tab, 1.4 s after the app's tabs appear (or
         /// after `-tab-cycle-wait`) and every 1.4 s after, wrapping, so the tab motion can be recorded with no tap
@@ -547,8 +544,8 @@ nonisolated enum LaunchFlags {
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
         /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
-        /// tapped and keeps trying, with no shake (town-feed 24); Friends' searches and friends reads fail, and so does
-        /// You's Liked. Like `-town-samples`, it makes no account, reads no `get_profile`, offers Join and the heart
+        /// tapped and keeps trying, with no shake (town-feed 24); Friends' searches and friends reads fail, and so do
+        /// You's Liked and every Profile's counts. Like `-town-samples`, it makes no account, offers Join and the heart
         /// with no account, and Your code shows the sample owner. It beats `-town-samples` on every screen when both
         /// are passed. Add `-town-offline-for` or `-town-server-fault` to change how it fails.
         case townOffline = "-town-offline"
@@ -572,14 +569,13 @@ nonisolated enum LaunchFlags {
         /// place, so the credit chip and Report photo show on fixed data. Join and the heart succeed and write nowhere,
         /// and both are offered with no account. In Search, typed words find the sample neighbours, a star follows
         /// nowhere, a Group's Join writes nowhere and the calendar filter shows You's invented Events. Onboarding's
-        /// Contacts check finds the sample neighbours you could add as the phone's first contacts, with no read
-        /// (onboarding 37). You's Calendar and Agenda show the sample plans, and Liked lists them hearted with The
-        /// Wandering Cow's sample News. No `get_profile` is read: your Profile shows 24 friends, 9 following and 3
+        /// Contacts check finds the sample neighbours you could add as the phone's first contacts (onboarding 37). You's Calendar and Agenda show the sample plans, and Liked lists them hearted with The
+        /// Wandering Cow's sample News. Your Profile shows 24 friends, 9 following and 3
         /// followers, the share circle, Edit profile and the round map beside the picture, with no "+ Add bio" (only a
         /// real account has a bio), and Your code shows the sample owner (Jordan Ahn); a sample neighbour's page shows
         /// a bio ("Dad of two. Coach at the rink in winter."), 12 friends, its sample mutual count, 6 following, 4
-        /// followers, the first two groups the run loaded under Groups, and for a sample friend (Marlene Ostendorf) the
-        /// choir concert and the market under Going (`ProfileExtras.sample`, `.sampleNeighbor`). The Friends tab shows
+        /// followers, the Town's first two groups under Groups, and for a sample friend (Marlene Ostendorf) the choir
+        /// concert and the market under Going. The Friends tab shows
         /// sample neighbours on town photos (two asking you, three friends, one you asked) and a BP-yellow dot on the
         /// tab, and New post's @ row lists the sample friends. Pair it with `-feed-scrolled`, since the real feed may
         /// be too short to scroll that far.
@@ -617,7 +613,9 @@ nonisolated enum LaunchFlags {
         /// `-ui-tests` marks a UI test run: the app lets it in with no account and makes none, and sends no tap kept
         /// from before and no Town feed views (`AuthStore.isTestRun`); it skips onboarding unless `-onboarding` is
         /// passed, and skips the launch so no test waits it out unless `-launch-play` is passed; and the Town bar runs
-        /// without its blur, whose paused animation would hold every XCUITest step to its 60 s idle timeout.
+        /// without its blur, whose paused animation would hold every XCUITest step to its 60 s idle timeout; and photos
+        /// skip Vision's look for faces (`FeedCardImageLoader.load`), centred instead: on the simulator's CPU, a page of
+        /// them held XCUITest's every look for up to 25 s (BP app calendar-month-turn-flake, 2026-12-06).
         case uiTests = "-ui-tests"
         /// `-welcome-photo dogs|millstream` shows that Welcome photo, where each new person otherwise gets one at
         /// random, for a screenshot; the Welcome keeps it for the whole launch (onboarding 54).
@@ -663,7 +661,7 @@ nonisolated enum LaunchFlags {
             return .offline(back: seconds.map { now.addingTimeInterval($0) } ?? .distantFuture,
                             fault: arguments.contains(Flag.townServerFault.rawValue), kept: seconds == nil)
         }
-        if arguments.contains(Flag.townSamples.rawValue) {
+        if arguments.contains(Flag.townSamples.rawValue) || arguments.contains(Flag.dailySamples.rawValue) {
             return .samples(refuse: arguments.contains(Flag.townRefuse.rawValue))
         }
         #endif
