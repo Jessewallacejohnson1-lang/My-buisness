@@ -52,6 +52,7 @@ const RULES = {
   post: /^You moderate posts/, note: /^You read short notes/, comment: /^You read comments/,
   group: /^You check new groups/, 'group second': /^You are a second.*wants to start a group/s,
   place: /^You check where a group/, 'place second': /^You are a second.*wrote where it meets/s,
+  ask: /^You check new pages/, 'ask second': /^You are a second.*added a page/s,
 };
 const SETTINGS = { model: 'claude-haiku-5-5', max_tokens: 1024, output_config: { effort: 'low' } };
 
@@ -73,10 +74,10 @@ function fakeModel(answers) {
 }
 
 // One request: what handle() answered, every database call, and what the model was asked.
-async function send(body, { rpc = {}, rows = {}, failWrite = {}, answers = [] } = {}) {
+async function send(body, { rpc = {}, rows = {}, failWrite = {}, answers = [], pin = async () => null } = {}) {
   const db = fakeDb({ rpc, rows, failWrite });
   const model = fakeModel(answers);
-  const { status, body: answer } = await handle(body, ME, db, model.ask);
+  const { status, body: answer } = await handle(body, ME, db, model.ask, pin);
   assert.equal(model.asked.length, answers.length, 'the model was asked once per answer given');
   for (const s of model.settings) assert.deepEqual(s, { ...SETTINGS, turns: ['user'] }, 'the model and its settings');
   return { status, answer, calls: db.calls, asked: model.asked };
@@ -434,4 +435,39 @@ test('submit as a Place (business-accounts 09): the model is told who it speaks 
   const mine = await send({ submit: 'e1' }, { rpc: { claim_submit: { data: true, error: null } }, rows: { club_events: POST },
                                              answers: [yes] });
   assert.doesNotMatch(mine.asked[0].says[0], /Posted by/);
+});
+
+// An owner's page (BP app business-accounts 05): two yeses publish it; two noes decline it with the reason; anything
+// less, or a street with no pin, leaves it open for an agent.
+const ASK = { id: 'a1', kind: 'place', name: 'Brand New Bakery', address: '12 Minnesota St E', town: 'st-joseph-mn',
+              website: 'brandnewbakery.com', instagram: null, facebook: null };
+const ASK_SAYS = ['Kind: a local business\nName: Brand New Bakery\nStreet address: 12 Minnesota St E\nWebsite: brandnewbakery.com'];
+
+test('an owner\'s page, two yeses: its pin from its street, then it goes live and they run it', async () => {
+  const pinned = [];
+  const r = await send({ ask: 'a1' }, {
+    rpc: { claim_ask: { data: [ASK], error: null }, publish_ask: { data: 'brand-new-bakery-a1b2', error: null } },
+    answers: [yes, yes], pin: async (street, town) => (pinned.push([street, town]), [45.565, -94.318]),
+  });
+  assert.deepEqual([r.status, r.answer], [200, { ok: true, reason: '', target: 'brand-new-bakery-a1b2' }]);
+  assert.deepEqual(r.calls, [{ rpc: 'claim_ask', args: { p_id: 'a1', p_user: ME } },
+                             { rpc: 'publish_ask', args: { p_id: 'a1', p_lat: 45.565, p_lon: -94.318 } }]);
+  assert.deepEqual(pinned, [['12 Minnesota St E', 'st-joseph-mn']]);
+  assert.deepEqual(r.asked, [{ rule: 'ask', says: ASK_SAYS }, { rule: 'ask second', says: ASK_SAYS }]);
+});
+
+test('an owner\'s page, two noes: declined with the first reason; a split or no pin waits for an agent', async () => {
+  const no2 = await send({ ask: 'a1' }, { rpc: { claim_ask: { data: [ASK], error: null } },
+                                          answers: [no('Please use the business name.'), no('Not a business.')] });
+  assert.deepEqual([no2.status, no2.answer], [200, { ok: false, reason: 'Please use the business name.' }]);
+  assert.deepEqual(no2.calls.at(-1), { rpc: 'decide_proposal', args: { p_id: 'a1', p_state: 'declined', p_note: 'Please use the business name.' } });
+  const split = await send({ ask: 'a1' }, { rpc: { claim_ask: { data: [ASK], error: null } }, answers: [yes, no('Hmm.')] });
+  assert.deepEqual([split.status, split.calls.length], [202, 1]);
+  const nopin = await send({ ask: 'a1' }, { rpc: { claim_ask: { data: [ASK], error: null } }, answers: [yes, yes] });
+  assert.deepEqual([nopin.status, nopin.calls.length], [202, 1], 'no pin, nothing published');
+  const page = await send({ ask: 'a1' }, { rpc: { claim_ask: { data: [{ ...ASK, kind: 'page', address: null }], error: null },
+                                                   publish_ask: { data: 'p1', error: null } }, answers: [yes, yes] });
+  assert.deepEqual(page.calls.at(-1), { rpc: 'publish_ask', args: { p_id: 'a1', p_lat: null, p_lon: null } }, 'a page needs no pin');
+  const again = await send({ ask: 'a1' }, { rpc: { claim_ask: { data: [], error: null } } });
+  assert.equal(again.status, 429, 'one pass only');
 });
