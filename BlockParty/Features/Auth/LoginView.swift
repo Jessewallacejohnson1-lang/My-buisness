@@ -185,7 +185,7 @@ final class AccountForm {
         let refused = await auth.signIn(email: mail, password: password)
         guard refused == AuthStore.Words.noCodeYet else { return refused }
         let sent = await auth.sendSignUpCode(email: mail)
-        guard sent == nil || sent == AuthStore.Words.tooMany else { return sent }
+        guard sent == nil else { return sent }
         askForCode(after: .logIn)
         return nil
     }

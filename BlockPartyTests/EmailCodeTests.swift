@@ -104,15 +104,37 @@ final class EmailCodeTests: XCTestCase {
     func testACodeSentInTheLastMinuteStillGetsTheBox() async {
         let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
         server.answers["token"] = .init(status: 400, body: #"{"code":400,"error_code":"email_not_confirmed"}"#)
-        server.answers["resend"] = .init(status: 429, body: #"{"code":429,"error_code":"over_email_send_rate_limit"}"#)
+        server.answers["resend"] = .init(status: 429, body: Self.minuteWait)
         await form.submit(.logIn, auth: auth) { nil }
         XCTAssertEqual(form.codeFor, .logIn)
         XCTAssertNil(form.message)
+
+        // The project's hourly cap sent nothing: no empty box, the wait line.
+        server.answers["resend"] = .init(status: 429, body: Self.hourCap)
+        await form.submit(.logIn, auth: auth) { nil }
+        XCTAssertNil(form.codeFor)
+        XCTAssertEqual(form.message, AuthStore.Words.tooMany)
 
         server.answers["resend"] = .init(status: 503)
         await form.submit(.logIn, auth: auth) { nil }
         XCTAssertNil(form.codeFor)
         XCTAssertEqual(form.message, AuthStore.Words.offline)
+    }
+
+    static let minuteWait = #"{"code":429,"error_code":"over_email_send_rate_limit","msg":"For security purposes, you can only request this after 41 seconds."}"#
+    static let hourCap = #"{"code":429,"error_code":"over_email_send_rate_limit","msg":"Email rate limit exceeded"}"#
+
+    func testCreateAccountAgainInsideTheMinuteGetsTheBoxNotTheWaitLine() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(status: 429, body: Self.minuteWait)
+        await form.submit(.create, auth: auth) { nil }
+        XCTAssertEqual(form.codeFor, .create)
+        XCTAssertNil(form.message)
+
+        server.answers["signup"] = .init(status: 429, body: Self.hourCap)
+        await form.submit(.create, auth: auth) { nil }
+        XCTAssertNil(form.codeFor)
+        XCTAssertEqual(form.message, AuthStore.Words.tooMany)
     }
 
     func testSendCodeAgainSendsTheNewAccountsCode() async {

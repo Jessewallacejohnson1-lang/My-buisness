@@ -132,8 +132,16 @@ final class AuthStore: ObservableObject, TokenProviding {
             }
             return Self.isTaken(data) ? (Words.taken, false) : (nil, true)
         } catch {
-            return (Self.line(for: error), false)
+            return Self.codeJustSent(error) ? (nil, true) : (Self.line(for: error), false)
         }
+    }
+
+    /// GoTrue's one-minute wait for one address: the code it sent under a minute ago still works. The project's
+    /// hourly email cap has the same error_code and sent nothing, so only GoTrue's words tell them apart
+    /// ("you can only request this after N seconds").
+    nonisolated static func codeJustSent(_ error: Error) -> Bool {
+        guard let e = error as? SupabaseError, e.code == "over_email_send_rate_limit" else { return false }
+        return e.message.localizedCaseInsensitiveContains("seconds")
     }
 
     /// The sign-up's answer is a stand-in for an account already there: GoTrue's has no identities.
@@ -148,7 +156,7 @@ final class AuthStore: ObservableObject, TokenProviding {
             _ = try await gotrue("resend", body: ["type": "signup", "email": email])
             return nil
         } catch {
-            return Self.line(for: error)
+            return Self.codeJustSent(error) ? nil : Self.line(for: error)
         }
     }
 
