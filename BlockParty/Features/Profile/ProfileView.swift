@@ -69,7 +69,7 @@ struct ProfileView: View {
                 Spacer(minLength: 0)
                 // A business account's tab bar has Create where Friends was: Messages comes here until Switch
                 // (Jesse, 2026-12-06, business-accounts 03 and 09).
-                if owner.business { MessagesPlane() }
+                if owner.business { MessagesPlane(circled: true) }
                 // Your code: only a real account can be found, so the quiet one's would lead nowhere.
                 if friendsBook.hasAccount() {
                     ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share your profile", flat: true) {

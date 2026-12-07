@@ -52,6 +52,8 @@ nonisolated enum ChatMetric {
     static let loadingName: CGFloat = 140
     static let loadingLine: CGFloat = 12
     static let planeGlyph: CGFloat = 25
+    /// The plane inside You's 42 pt circle: the size of the gear beside it.
+    static let circledPlaneGlyph: CGFloat = 19
     /// The plane's red dot, on its top right.
     static let planeDot: CGFloat = 9
     static let planeDotInset: CGFloat = 8
@@ -255,12 +257,20 @@ enum ChatRoute: Hashable {
 /// The paper plane at the top right of Friends: it shows once you've a friend or a chat, and its red dot
 /// only for an unread message (mock round 2). Requests light nothing.
 struct MessagesPlane: View {
+    /// On You (a business account): in the same white circle as Share and Settings beside it.
+    var circled = false
     @Environment(ChatBook.self) private var chats
 
     var body: some View {
         NavigationLink(value: ChatRoute.messages) {
-            FeedActionGlyphView(glyph: .send, size: ChatMetric.planeGlyph)
-                .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
+            Group {
+                if circled {
+                    ProfileGlassCircle(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.circledPlaneGlyph), flat: true)
+                } else {
+                    FeedActionGlyphView(glyph: .send, size: ChatMetric.planeGlyph)
+                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
+                }
+            }
                 .overlay(alignment: .topTrailing) {
                     if chats.unread {
                         Circle().fill(Hue.unread)
