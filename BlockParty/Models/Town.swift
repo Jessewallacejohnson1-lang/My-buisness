@@ -64,11 +64,12 @@ nonisolated enum Town {
                    isCollege: true),
     ]
 
-    /// Onboarding's Schools step (BP app onboarding 61), by team id or page slug as short as a tile shows them: the
-    /// Town's own first, then CSB and SJU, then the nearest (the approved mock v2). One with no live row stays out.
+    /// Onboarding's Schools step (BP app onboarding 61), by team id as short as a tile shows them: the Town's own
+    /// first, then CSB and SJU, then the nearest (the approved mock v2). Schools alone: Campus Events stays in
+    /// Follow 3 (Jesse, 2026-12-07). One with no live row stays out.
     static let schoolsStep: [(key: String, name: String)] = [
         ("kennedy", "Kennedy"), ("st-joseph-catholic", "St. Joseph Catholic"), ("st-johns-prep", "St. John's Prep"),
-        ("saint-benedict", "Saint Benedict"), ("saint-johns", "Saint John's"), ("csbsju-campus-events", "CSB SJU Campus Events"),
+        ("saint-benedict", "Saint Benedict"), ("saint-johns", "Saint John's"),
         ("apollo", "Apollo"), ("tech", "Tech"), ("cathedral", "Cathedral"), ("sartell", "Sartell"), ("rocori", "ROCORI"),
         ("sauk-rapids-rice", "Sauk Rapids-Rice"),
     ]

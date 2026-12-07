@@ -1,7 +1,7 @@
 //
 //  OnboardingSchools.swift
 //  Block Party — "Follow any schools?", onboarding's step after Follow 3 (BP app onboarding 61): the Town's schools in
-//  one grid of Follow 3's circles on its night, the Town's own first (`Town.schoolsStep`). A tap on a school with
+//  one grid of Follow 3's circles, each on dark glass, on its night, the Town's own first (`Town.schoolsStep`). A tap on a school with
 //  activities raises its pop-up, the school page's top and its activities in Apple's sheet: Follow for the whole
 //  school and a star on each activity. One with none (St. John's Prep, a page) follows on the tap. Skip goes on with
 //  nothing followed. What's followed here waits on the phone with Follow 3's (`OnboardingStore.follows`).
@@ -86,7 +86,7 @@ struct OnboardingSchoolsGrid: View {
         if !shown.isEmpty {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
                 ForEach(shown) { school in
-                    FollowCircle(suggestion: school, on: on(school), side: side, opens: opens(school)) { tap(school) }
+                    FollowCircle(suggestion: school, on: on(school), side: side, opens: opens(school), dark: true) { tap(school) }
                 }
             }
         } else if suggestions != nil {

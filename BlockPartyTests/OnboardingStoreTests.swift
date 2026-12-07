@@ -625,8 +625,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.follows.count, 3, "its place, already followed, isn't followed twice")
     }
 
-    /// Schools leave Follow 3 for the step after it (onboarding 61): every school and Campus Events there, in the
-    /// Town's order under its names, each with its crest; CSB SJU's other pages stay in Follow 3.
+    /// Schools leave Follow 3 for the step after it (onboarding 61): every school there, in the Town's order under
+    /// its names, each with its crest; CSB SJU's pages, Campus Events too, stay in Follow 3 (Jesse, 2026-12-07).
     func testSchoolsLeaveFollowThreeForTheirOwnStep() {
         var place = poi("k", "Kennedy Community School", "school")
         place.followSpot = FollowSpot(spot: 1, photo: URL(string: "https://x.co/k.webp"))
@@ -641,10 +641,12 @@ final class OnboardingStoreTests: XCTestCase {
                                   logoUrl: "https://x.co/crest.png")],
             pages: [page("csbsju-campus-events", "CSB SJU Campus Events"), page("csb-arts", "Benedicta Arts Center")],
             events: [UpcomingTags(interests: [], teams: ["kennedy"])])
-        XCTAssertEqual(FollowSuggestions.ordered(all, picked: ["bars"]).map(\.name), ["Zed's", "Benedicta Arts Center"])
+        let follow3 = FollowSuggestions.ordered(all, picked: ["bars"]).map(\.name)
+        XCTAssertEqual(follow3.first, "Zed's")
+        XCTAssertEqual(Set(follow3), ["Zed's", "CSB SJU Campus Events", "Benedicta Arts Center"])
         let step = FollowSuggestions.schoolsStep(all)
-        XCTAssertEqual(step.map(\.name), ["Kennedy", "CSB SJU Campus Events", "Sartell"])
-        XCTAssertEqual(step.map(\.photo), [nil, nil, nil], "a crest, not its place's photo")
+        XCTAssertEqual(step.map(\.name), ["Kennedy", "Sartell"])
+        XCTAssertEqual(step.map(\.photo), [nil, nil], "a crest, not its place's photo")
         XCTAssertEqual(step[0].logo?.url.absoluteString, "https://x.co/crest.png",
                        "its own crest, not its place's Search logo (CSB's and SJU's are the same)")
         XCTAssertEqual(step[0].twin, .init(type: .place, id: "k"), "its News still comes with it")
@@ -652,12 +654,12 @@ final class OnboardingStoreTests: XCTestCase {
         // Follow 3 counts places alone: a school followed on the step after doesn't take one of its 3.
         let follow = resumed(on: .follow), form = AccountForm()
         let places = ["a", "b", "c"].map(tile)
-        follow.toggleFollow(step[2].target)
+        follow.toggleFollow(step[1].target)
         XCTAssertEqual(follow.nextBar(form: form, suggestions: places + step).title, "Follow 3 more")
-        follow.toggleFollow(step[2].target)
+        follow.toggleFollow(step[1].target)
     }
 
-    /// Schools says Skip till a school, Campus Events or one of a school's activities is followed (onboarding 61).
+    /// Schools says Skip till a school or one of a school's activities is followed (onboarding 61).
     func testSchoolsSaysSkipTillASchoolOrAnActivityIsFollowed() {
         let all = FollowSuggestions.build(
             places: [poi("z", "Zed's", "bar")],
@@ -670,23 +672,26 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all), OnboardingNext(title: "Skip", allowed: true))
         schools.toggleFollow(all[0].target)
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Skip", "a place isn't a school")
+        let events = all.first { $0.key == "csbsju-campus-events" }!
+        schools.toggleFollow(events.target)
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Skip", "Campus Events is Follow 3's")
+        schools.toggleFollow(events.target)
+        XCTAssertEqual(step.map(\.name), ["Sartell"])
         schools.toggleFollow(step[0].target)
-        XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Next", "Campus Events counts")
-        schools.toggleFollow(step[0].target)
-        schools.toggleFollow(step[1].target)
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Next")
-        schools.toggleFollow(step[1].target)
+        schools.toggleFollow(step[0].target)
         schools.toggleFollow(FollowTarget(type: .activity, id: "girls-soccer"))
         XCTAssertEqual(schools.nextBar(form: form, suggestions: all), OnboardingNext(title: "Next", allowed: true))
         XCTAssertEqual(OnboardingStep.schools.question, "Follow any schools?")
         XCTAssertTrue(OnboardingStep.schools.night, "Follow 3's night")
     }
 
-    /// The Schools step names every school Edit Profile's Schools row does, each once, the Town's own first.
+    /// The Schools step names every school Edit Profile's Schools row does, each once, the Town's own first; Campus
+    /// Events, a page of CSB and SJU's events, stays in Follow 3.
     func testTheSchoolsStepNamesEverySchoolOnce() {
         let keys = Town.schoolsStep.map(\.key)
         XCTAssertEqual(Set(keys).count, keys.count)
-        XCTAssertEqual(Set(keys), Set(Town.schoolTypes.flatMap { $0.schools.map(\.key) }))
+        XCTAssertEqual(Set(keys), Set(Town.schoolTypes.flatMap { $0.schools.map(\.key) }).subtracting(["csbsju-campus-events"]))
         XCTAssertEqual(Array(keys.prefix(3)), ["kennedy", "st-joseph-catholic", "st-johns-prep"])
     }
 

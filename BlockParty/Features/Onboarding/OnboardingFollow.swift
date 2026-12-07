@@ -41,7 +41,7 @@ struct FollowSuggestion: Identifiable, Equatable {
 
     var id: FollowTarget { target }
     var isSchool: Bool { categories.contains("school") }
-    /// On the Schools step rather than Follow 3: a school, or a page the step names (Campus Events, onboarding 61).
+    /// On the Schools step rather than Follow 3 (onboarding 61): a school, or a team the step names.
     var schoolLike: Bool { isSchool || Town.schoolsStep.contains { $0.key == key } }
     /// A bar, brewery or distillery by its kind, not a bar and grill.
     var isBar: Bool { categories.contains("bars") && !categories.contains("dining") }
@@ -566,6 +566,8 @@ struct FollowCircle: View {
     let side: CGFloat
     /// The Schools step's school that opens its sheet: VoiceOver says so rather than Follow.
     var opens = false
+    /// Every logo on dark glass, as the Schools step has them (Jesse, 2026-12-07: "behind the glass like Sartell is").
+    var dark = false
     let tap: () -> Void
 
     var body: some View {
@@ -574,7 +576,7 @@ struct FollowCircle: View {
             tap()
         } label: {
             VStack(spacing: FollowCircleMetric.nameGap) {
-                FollowCircleArt(suggestion: suggestion, on: on, side: side)
+                FollowCircleArt(suggestion: suggestion, on: on, side: side, dark: dark)
                 Text(suggestion.name)
                     .font(.apple(13, weight: .semibold))
                     .lineSpacing(FollowCircleMetric.nameLead)
@@ -604,6 +606,7 @@ private struct FollowCircleArt: View {
     let suggestion: FollowSuggestion
     let on: Bool
     let side: CGFloat
+    var dark = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.circlePressed) private var pressed
@@ -621,7 +624,7 @@ private struct FollowCircleArt: View {
     }
     private var glass: Glass {
         guard photo == nil else { return .identity }
-        return .regular.tint(faint ? Hue.followGlassDark : Hue.followGlass)
+        return .regular.tint(dark || faint ? Hue.followGlassDark : Hue.followGlass)
     }
 
     var body: some View {
