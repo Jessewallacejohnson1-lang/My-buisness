@@ -356,7 +356,7 @@ private struct AddPlace: View {
                             .textContentType(.fullStreetAddress)
                             .focused($typing)
                             .submitLabel(.done)
-                            .onSubmit { find(flow.addStreet, near: "St. Joseph, MN") }
+                            .onSubmit { find(flow.addStreet, near: Town.display) }
                             .accessibilityLabel("Street address")
                     }
                     .font(.apple(16))
@@ -399,7 +399,7 @@ private struct AddPlace: View {
         }
         .onChange(of: flow.addStreet) { _, typed in hints.type(typed) }
         // Back on this question with a street: its pin again.
-        .task { find(flow.addStreet, near: "St. Joseph, MN") }
+        .task { find(flow.addStreet, near: Town.display) }
     }
 
     /// A suggestion: its street fills the field, and the map goes there.
