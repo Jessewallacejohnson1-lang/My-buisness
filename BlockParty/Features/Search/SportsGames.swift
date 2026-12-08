@@ -20,6 +20,9 @@ nonisolated extension SearchMetric {
     static let gameChipPad: CGFloat = 8
     static let gameChipGap: CGFloat = 8
     static let gamesRowTop: CGFloat = 10
+    /// The open row's height: its gap, a chip and its 2 pt for the squish, and what keeps the discs 24 pt under it, as
+    /// under the pills.
+    static let gamesRow: CGFloat = gamesRowTop + gameChip.height + 4 + (chipsHeight - chipHeight) / 2 + headBottom
     /// The pill under Search's pills (picked: the mock's gap).
     static let gamesPillTop: CGFloat = 8
     /// The white pill in the chip's middle: the game card's, at the chip's size.
@@ -43,13 +46,12 @@ struct SportsGames: View {
             if !games.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     pill.padding(.top, SearchMetric.gamesPillTop)
-                    if open {
-                        row(games, at: context.date)
-                            // The discs keep their 24 pt under what's above them, as under the pills.
-                            .padding(.bottom, (SearchMetric.chipsHeight - SearchMetric.chipHeight) / 2
-                                     + SearchMetric.headBottom)
-                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -6)))
-                    }
+                    // The row folds into the pill and out of it, the discs riding its height, never under it.
+                    row(games, at: context.date)
+                        .frame(height: open ? SearchMetric.gamesRow : 0, alignment: .top)
+                        .clipped()
+                        .opacity(open ? 1 : 0)
+                        .accessibilityHidden(!open)
                 }
                 .transition(.opacity)
             }
