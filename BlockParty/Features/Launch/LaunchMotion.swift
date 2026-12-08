@@ -3,7 +3,7 @@
 //  Block Party — the launch as numbers at a moment (Jesse, 2026-12-01: "match the robin hood
 //  opening no animation just our BlockParty. Logo across the screen match robin hoods sizing";
 //  BP app references/robinhood-opening). Every open starts as one still: the BlockParty. wordmark
-//  on the yellow glass, 275 pt wide with its middle where Robinhood's feather's is, over Jesse's
+//  on the plain yellow, 275 pt wide with its middle where Robinhood's feather's is, over Jesse's
 //  signature. The iPhone's launch picture is the same still, so the hand-off can't be seen.
 //
 //  It holds, then closes as Cash App's opening does (Jesse, 2026-12-02: "make it less bouncy copy
@@ -29,7 +29,7 @@ nonisolated struct LaunchMotion {
     /// measured on Jesse's screenshot (260 of 874 pt on an iPhone 16 Pro). The launch screen holds
     /// it as its 0.595 multiplier on the screen's middle: change one, change both.
     static let nameDown: CGFloat = 0.2975
-    /// The word's ink in `LaunchName`'s 305 x 90 pt picture, in its middle: 275 pt wide (Jesse,
+    /// The word's ink in `LaunchWord`'s 305 x 90 pt picture, in its middle: 275 pt wide (Jesse,
     /// "try 275") and the wordmark's aspect tall (BP app references/robinhood-opening/make_still.py).
     static let nameInk = CGSize(width: 275, height: 275 / 4.8657)
     /// The still holds this long once the app draws: The Fork's measured word hold (Jesse,
@@ -109,7 +109,7 @@ nonisolated struct LaunchMotion {
         var squeeze: CGFloat = 0
         /// Bp! has taken over from the word.
         var bp = false
-        /// The yellow's glass edge and Jesse's signature, 1 to 0: they go as the yellow draws in,
+        /// Jesse's signature, 1 to 0: it goes as the yellow draws in,
         /// so the circle is plain yellow, as Cash App's is plain green.
         var dressing = 1.0
         /// How far the word has shot out at you, 1 to 6.

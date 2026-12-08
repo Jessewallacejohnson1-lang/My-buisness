@@ -178,20 +178,14 @@ final class LaunchClock {
     }
 }
 
-/// One frame of the launch: the yellow, the app icon's glass edge at 2.5x (Jesse, 2026-11-02) and
+/// One frame of the launch: the plain yellow, no glass and no shade (Jesse, 2026-12-08), and
 /// Jesse's signature, drawing in to a circle or fading; over it the wordmark, then Bp!.
 private struct LaunchDrawing: View {
     let frame: LaunchMotion.Frame
     @Environment(\.colorScheme) private var colorScheme
 
-    /// The glass picture's corners, which keep their shape on any screen; its middle stretches.
-    /// The same 90 pt as the 270 px cap insets in LaunchGlass.imageset (drawn at 62 pt corners by
-    /// BP app references/launch-ball/make_still.py): change one, change both.
-    private static let glassCaps = EdgeInsets(top: 90, leading: 90, bottom: 90, trailing: 90)
     /// The signature's bottom above the screen's, as on the launch screen.
     private static let footerLift: CGFloat = 64
-    /// Bp!'s shade, the still word's (drop-shadow 0 3.4 4.5 at 21%) at its size.
-    private static let shade = 0.21
     /// The tab bar's own ink for its Bp! (`BlockPartyTabBar.ink`), so in dark mode it doesn't turn
     /// light only once the launch ends.
     private var tabInk: Color { colorScheme == .dark ? Hue.ink.onDarkCanvas : Hue.ink.onLightCanvas }
@@ -206,13 +200,9 @@ private struct LaunchDrawing: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ZStack {
-                // Plain yellow under the glass picture, filling its rounded corners (the screen's
-                // own corners clip it).
                 Rectangle()   // a shape, not `Color`: a Color here reached 120 pt above the screen (measured, 2026-11-08)
                     .fill(Hue.brandDisc)
                 Group {
-                    Image("LaunchGlass")
-                        .resizable(capInsets: Self.glassCaps, resizingMode: .stretch)
                     // "Made by Jesse" alone since 2026-11-14 (Jesse: "keep made by jesse", 2026-12-01).
                     Image("LaunchFooter")
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -231,22 +221,20 @@ private struct LaunchDrawing: View {
                 }
             }
             .opacity(frame.yellowOpacity)
-            // The wordmark with its shade, as one picture, its ink in its middle: the launch
+            // The wordmark, as one picture, its ink in its middle: the launch
             // screen's own, in its place until it moves, shrinking and clicking together.
-            Image("LaunchName")
+            Image("LaunchWord")
                 .scaleEffect(x: frame.width / LaunchMotion.nameInk.width, y: frame.height / LaunchMotion.nameInk.height)
                 .scaleEffect(frame.zoom)
                 .position(frame.centre)
                 .opacity(frame.bp ? 0 : frame.markOpacity)
             // Bp!, drawn at its size on screen, never drawn large and shrunk: shrunk into the tab
             // bar, its edges went jagged (recorded 2026-11-07, BP app references/launch-glitch).
-            let k = frame.height / LaunchMotion.nameInk.height
             ZStack {
                 bp.foregroundStyle(Hue.onBrandDisc)
                 bp.foregroundStyle(tabInk).opacity(Self.inkShift(frame.disc))
             }
             .frame(width: frame.height * LaunchMotion.markAspect, height: frame.height)
-            .shadow(color: Hue.onBrandDisc.opacity(Self.shade * frame.yellow), radius: 4.5 * k, y: 3.4 * k)
             .position(frame.centre)
             .opacity(frame.bp ? frame.markOpacity : 0)
         }

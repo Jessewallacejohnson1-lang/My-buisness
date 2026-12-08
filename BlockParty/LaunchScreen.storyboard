@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-     The launch's still (Jesse, 2026-12-01; BP app references/robinhood-opening): BP yellow with the
-     app icon's glass edge (`LaunchGlass`, 2.5x the icon's own rim, at an iPhone 16 Pro's 62 pt display
-     corners, its middle stretching on other screens), and the BlockParty. wordmark, 275 pt wide, in
-     its ink with the word's soft shade (`LaunchName`, a 305 x 90 pt picture drawn by
+     The launch's still (Jesse, 2026-12-01; BP app references/robinhood-opening): plain BP yellow, no
+     glass and no shade (Jesse, 2026-12-08: "remove any glass or shadow from opening splash screen"),
+     and the BlockParty. wordmark, 275 pt wide, in its ink (`LaunchWord`, a 305 x 90 pt picture drawn by
      references/robinhood-opening/make_still.py; a new name, so a phone that updates doesn't keep the
      old still's picture). Its middle sits where Robinhood's feather's does: 29.75% down the screen,
      260 pt on an iPhone 16 Pro, the 0.595 multiplier on the screen's middle (`LaunchMotion.nameDown`:
      change one, change both). It is every launch's only picture (`LaunchHost` draws the same one
      until the yellow fades), so the hand-off can't be seen. At the bottom, Jesse's signature, "Made
      by Jesse" (`LaunchFooter`, 64 pt above the screen's bottom, Bending Spoons' sizes; drawn by
-     references/splash-wordmark/make_still.py). The glass is drawn by references/launch-ball/make_still.py.
+     references/splash-wordmark/make_still.py).
      iPhone caches this screen: reinstall to see a change.
      (2026-09-18 to 2026-11-01 it was bare paper, Jesse's no-splash call, now reversed.)
 -->
@@ -30,9 +29,6 @@
                         <rect key="frame" x="0.0" y="0.0" width="402" height="874"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchGlass" translatesAutoresizingMaskIntoConstraints="NO" id="launch-glass">
-                                <rect key="frame" x="0.0" y="0.0" width="402" height="874"/>
-                            </imageView>
                             <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchFooter" translatesAutoresizingMaskIntoConstraints="NO" id="launch-footer">
                                 <rect key="frame" x="81" y="750" width="240" height="60"/>
                                 <constraints>
@@ -40,7 +36,7 @@
                                     <constraint firstAttribute="height" constant="60" id="launch-footer-h"/>
                                 </constraints>
                             </imageView>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchName" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchWord" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
                                 <rect key="frame" x="48.5" y="215" width="305" height="90"/>
                                 <constraints>
                                     <constraint firstAttribute="width" constant="305" id="launch-still-w"/>
@@ -51,10 +47,6 @@
                         <viewLayoutGuide key="safeArea" id="launch-safe-area"/>
                         <color key="backgroundColor" red="0.9882352941176471" green="0.90980392156862744" blue="0.015686274509803921" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
-                            <constraint firstItem="launch-glass" firstAttribute="top" secondItem="launch-root-view" secondAttribute="top" id="launch-glass-t"/>
-                            <constraint firstItem="launch-glass" firstAttribute="bottom" secondItem="launch-root-view" secondAttribute="bottom" id="launch-glass-b"/>
-                            <constraint firstItem="launch-glass" firstAttribute="leading" secondItem="launch-root-view" secondAttribute="leading" id="launch-glass-l"/>
-                            <constraint firstItem="launch-glass" firstAttribute="trailing" secondItem="launch-root-view" secondAttribute="trailing" id="launch-glass-r"/>
                             <constraint firstItem="launch-footer" firstAttribute="centerX" secondItem="launch-root-view" secondAttribute="centerX" id="launch-footer-x"/>
                             <constraint firstItem="launch-root-view" firstAttribute="bottom" secondItem="launch-footer" secondAttribute="bottom" constant="64" id="launch-footer-b"/>
                             <constraint firstItem="launch-still" firstAttribute="centerX" secondItem="launch-root-view" secondAttribute="centerX" id="launch-still-x"/>
@@ -68,8 +60,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchGlass" width="402" height="874"/>
-        <image name="LaunchName" width="305" height="90"/>
+        <image name="LaunchWord" width="305" height="90"/>
         <image name="LaunchFooter" width="240" height="60"/>
     </resources>
 </document>
