@@ -1,0 +1,138 @@
+//
+//  ClaimsReviewTests.swift
+//  BlockPartyTests — Claims in Jesse's Review (BP app business-accounts 04): a Claim's words in the queue and on
+//  Linked, how Review's read decodes, the owner's read of what Jesse decided, and what the pill and the bell say of it.
+//
+
+import XCTest
+@testable import BlockParty
+
+@MainActor
+final class ClaimsReviewTests: XCTestCase {
+    private func claim(rung: String? = nil, email: String? = nil, typed: String? = nil, phone: String? = nil,
+                       proof: String? = nil, decided: String? = nil, who: String? = "Sam Rivera") -> ReviewClaim {
+        ReviewClaim(id: "c1", state: proof == nil ? "waiting" : "linked", target: "cedar-street-salon-spa",
+                    place: "Cedar Street Salon & Spa", phone: phone, who: who, typed: typed, rung: rung, codeEmail: email,
+                    proof: proof, decidedAt: decided)
+    }
+
+    func testTheProofLineSaysWhatFailedThenWhatTheyTyped() {
+        XCTAssertEqual(claim(rung: "skipped", typed: "cedar street").proofLine,
+                       "Skipped the email code · typed \u{201C}cedar street\u{201D}")
+        XCTAssertEqual(claim(rung: "ran_out", email: "dana@badhabitbeer.com").proofLine, "Code to dana@badhabitbeer.com ran out")
+        XCTAssertEqual(claim(rung: "tries", email: "a@b.com").proofLine, "Code to a@b.com: 5 wrong tries")
+        XCTAssertEqual(claim(rung: "live", email: "a@b.com").proofLine, "Code sent to a@b.com")
+        XCTAssertEqual(claim(rung: "no_site", typed: "  ").proofLine, "No email of its own")
+        XCTAssertEqual(claim().proofLine, "")
+    }
+
+    func testTheListedNumberReadsAndCalls() {
+        XCTAssertEqual(claim(phone: "3203630200").phoneWords, "(320) 363-0200")
+        XCTAssertEqual(claim(phone: "3203630200").call, URL(string: "tel:3203630200"))
+        XCTAssertNil(claim(phone: nil).phoneWords)
+        XCTAssertNil(claim(phone: "36302").call, "a number short of ten digits calls nothing")
+    }
+
+    func testTheFilingSearchIsForThePlacesName() {
+        XCTAssertEqual(claim().filing?.absoluteString,
+                       "https://mblsportal.sos.mn.gov/Business/BusinessSearch?BusinessName=Cedar%20Street%20Salon%20%26%20Spa&Status=Active&Type=Contains")
+        XCTAssertEqual(claim().title, "Sam Rivera wants to run it")
+        XCTAssertEqual(claim(who: nil).title, "Someone wants to run it")
+    }
+
+    func testLinkedSaysWhoHowAndWhen() {
+        let now = DateHelpers.timestamp("2026-12-07T18:00:00Z")!
+        XCTAssertEqual(claim(proof: "email", decided: "2026-12-03T18:00:00Z").linkedLine(now: now),
+                       "Sam Rivera · email code · Dec 3")
+        XCTAssertEqual(claim(proof: "jesse", decided: "2025-12-03T18:00:00Z").linkedLine(now: now),
+                       "Sam Rivera · you approved · Dec 3, 2025")
+        XCTAssertEqual(claim().removeTitle, "Remove Sam Rivera from Cedar Street Salon & Spa?")
+        XCTAssertEqual(claim().removeMessage, "Cedar Street Salon & Spa can be claimed again, but not by Sam.")
+    }
+
+    func testReviewDecodesTheServersRows() async throws {
+        let server = FakeServer()
+        server.answers["rpc/review_claims"] = .init(body: """
+            [{"id":"c1","state":"waiting","kind":"place","target":"own-cafe","place":"Own Cafe","logo":null,
+              "phone":"3203630200","who":"Sam Rivera","typed":"own cafe","rung":"skipped","code_email":null,"proof":null,
+              "created_at":"2026-12-07T16:00:00+00:00","decided_at":null},
+             {"id":"c2","state":"linked","kind":"page","target":"p1","place":"Millstream Arts Festival","logo":null,
+              "phone":null,"who":"Jordan Ruiz","typed":null,"rung":null,"code_email":null,"proof":"email",
+              "created_at":"2026-12-01T16:00:00+00:00","decided_at":"2026-12-03T16:00:00+00:00"}]
+            """)
+        let api = ClaimAPI(db: Supabase(auth: FakeTokenProvider(userId: "admin"), send: server.send))
+        let rows = try await api.review()
+        XCTAssertEqual(rows.map(\.state), ["waiting", "linked"])
+        XCTAssertEqual(rows[0].phoneWords, "(320) 363-0200")
+        XCTAssertEqual(rows[1].kind, "page")
+        try await api.decide("c1", "turned_down")
+        XCTAssertEqual(server.lastBody as? [String: String], ["p_claim": "c1", "p_state": "turned_down"])
+    }
+
+    func testTheOwnerReadsWhatJesseDecidedWithEachPlacesNameAndLogo() async throws {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(body: """
+            [{"id":"c1","kind":"place","target":"cedar-street-salon-spa","state":"linked","decided_at":"2026-12-07T17:58:00+00:00"}]
+            """)
+        server.answers["places"] = .init(body: """
+            [{"entry_id":"cedar-street-salon-spa","name":"Cedar Street Salon & Spa","logo_url":"https://example.com/l.png"}]
+            """)
+        let api = ClaimAPI(db: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let read = try await api.decided(now: DateHelpers.timestamp("2026-12-07T18:00:00Z")!)
+        XCTAssertEqual(read.map(\.place), ["Cedar Street Salon & Spa"])
+        XCTAssertEqual(read.first?.entry, "cedar-street-salon-spa")
+        XCTAssertEqual(read.first?.linked, true)
+        let asked = server.requests.first?.url?.query?.removingPercentEncoding ?? ""
+        XCTAssertTrue(asked.contains("state=in.(linked,turned_down)"), asked)
+        XCTAssertTrue(asked.contains("or=(proof.is.null,proof.eq.jesse)"), "an email code's link is never news: \(asked)")
+    }
+
+    func testThePillAndTheBellSayItOnce() {
+        let at = Date()
+        let yours = HelloItem.Claim(id: "c1", entry: "cedar-street-salon-spa", place: "Cedar Street Salon & Spa",
+                                    logo: nil, linked: true, at: at)
+        let linked = HelloItem(what: .claim(yours), at: at)
+        XCTAssertEqual(linked.message(town: [])?.text, "Cedar Street Salon & Spa is yours")
+        XCTAssertEqual(linked.message(town: [])?.target, .place("cedar-street-salon-spa"))
+        XCTAssertEqual(linked.row().words, "is yours. You can post as it now.")
+        XCTAssertNil(linked.lead)
+        XCTAssertEqual(linked.rank, 0, "it comes before finals and what you follow added")
+
+        let no = HelloItem.Claim(id: "c1", entry: "bad-habit-brewing", place: "Bad Habit Brewing Company", logo: nil,
+                                 linked: false, at: at)
+        let down = HelloItem(what: .claim(no), at: at)
+        XCTAssertEqual(down.message(town: [])?.text, "We couldn't confirm you run Bad Habit Brewing Company")
+        guard case .mail(let mail)? = down.message(town: [])?.target else { return XCTFail("a turn-down opens an email") }
+        XCTAssertEqual(mail.scheme, "mailto")
+        XCTAssertEqual(down.lead, "We couldn't confirm you run")
+        XCTAssertEqual(down.row().words, ". Write to blockparty.mn.app@gmail.com")
+        XCTAssertNotEqual(linked.id, down.id)
+
+        let inbox = HelloInbox(keep: UserDefaults(suiteName: "ClaimsReviewTests") ?? .standard)
+        defer { UserDefaults().removePersistentDomain(forName: "ClaimsReviewTests") }
+        inbox.add(.claim(yours), at: at)
+        inbox.add(.claim(yours), at: at)
+        XCTAssertEqual(inbox.items.filter { $0.id == linked.id }.count, 1, "read again, it's still one")
+        inbox.forgetAccount()
+        XCTAssertFalse(inbox.items.contains { $0.id == linked.id }, "another account never hears it")
+    }
+
+    func testAnApprovedClaimLeavesTheQueue() async {
+        let model = ModerationModel(preview: true)
+        await model.load(CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "admin"), send: FakeServer().send)))
+        XCTAssertEqual(model.claims.count, 2)
+        XCTAssertEqual(model.linked.count, 4)
+        let first = model.claims[0]
+        await model.decideClaim(CommunityAPI(.app), first, approve: true)
+        XCTAssertFalse(model.claims.contains(first))
+        let owner = model.linked[0]
+        await model.removeClaim(CommunityAPI(.app), owner)
+        XCTAssertEqual(model.linked.count, 3)
+    }
+
+    func testReportTheOwnerMailsJesseNamingThePlace() {
+        let url = PhotoReport.wrongOwner(place: "Flour & Flower")
+        XCTAssertEqual(url.scheme, "mailto")
+        XCTAssertTrue(url.absoluteString.contains("Wrong%20owner%20on%20Flour%20%26%20Flower"), url.absoluteString)
+    }
+}

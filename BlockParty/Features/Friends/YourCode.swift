@@ -186,7 +186,7 @@ nonisolated struct WaitingCode {
     mutating func openChat(_ id: String) { chat = id }
 
     /// The bell or Town, from an alert; any other tap has its own place above.
-    mutating func openPage(_ tap: Push.Tap) { if tap == .bell || tap == .town { page = tap } }
+    mutating func openPage(_ tap: Push.Tap) { if tap == .bell || tap == .town || tap == .you { page = tap } }
 
     /// The page to open now, once. Nothing until `ready`, and it stays till then.
     mutating func takePage(ready: Bool) -> Push.Tap? {

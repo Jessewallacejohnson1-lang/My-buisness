@@ -126,6 +126,12 @@ struct PhotoReport: Hashable {
         mail(subject: "Wrong detail on \(place)", body: "What's wrong on \(place)'s page:\n")
     }
 
+    /// A claimed place's ••• "Report the owner" (BP app business-accounts 04): the same email, for whoever says the
+    /// page's owner isn't who runs it.
+    static func wrongOwner(place: String) -> URL {
+        mail(subject: "Wrong owner on \(place)", body: "The person running \(place)'s page isn't its owner:\n")
+    }
+
     static func mail(subject: String, body: String) -> URL {
         // "&" "=" "+" stay legal in a query, so a place called "Flour & Flower" would split
         // its subject: encode them too.

@@ -19,8 +19,10 @@ nonisolated enum LaunchFlags {
         /// page's "Is this your business?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
         /// Habit Brewing with an email at badhabitbeer.com, a salon has none; the code 123456 links, any other is wrong.
         case businessSetup = "-business-setup"
-        /// `-claim waiting|linked` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits for Jesse's
-        /// check, or is linked, so its page, You and the tab bar show it (business-accounts 03).
+        /// `-claim waiting|linked|turned_down` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits
+        /// for Jesse's check, or is linked, so its page, You and the tab bar show it (business-accounts 03); linked or
+        /// turned down, Jesse decided it two minutes ago, so the hello pill and the bell say so; `taken`: someone else runs
+        /// it, so its page's ••• can report the owner (business-accounts 04).
         case claim = "-claim"
         /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
         case businessFind = "-business-find"

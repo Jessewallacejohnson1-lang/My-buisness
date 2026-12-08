@@ -219,6 +219,9 @@ final class Opener {
                 open(.tab(.town))
             }
         case .news(let post): open(.news(post))
+        // Your Claim linked: your Place's page, flying out where See your page's does.
+        case .place(let entry): openPlace(entry: entry, from: MainTabsView.seePageBox)
+        case .mail(let url): openOutside(url)
         }
     }
 

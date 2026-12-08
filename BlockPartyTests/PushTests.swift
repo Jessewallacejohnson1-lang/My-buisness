@@ -73,6 +73,8 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(Push.Tap(["chat": chat, "link": event]), .chat(chat.lowercased()))
         XCTAssertEqual(Push.Tap(["link": event]), .link(URL(string: event)!))
         XCTAssertNil(Push.Tap(["aps": ["alert": "hi"]]))
+        // A Claim's alert (business-accounts 04): You, where Review and your Place are.
+        XCTAssertEqual(Push.Tap(["kind": "claim"]), .you)
         XCTAssertNil(Push.Tap(["chat": "not a chat"]))
     }
 
