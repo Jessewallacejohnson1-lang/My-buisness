@@ -71,6 +71,19 @@ test('the next game is the soonest without a final, its card with it; a JV game 
   assert.equal(p.next.other.name, 'UW-Whitewater');
 });
 
+test("a co-op team's next game is its co-op's game: Cathedral Girls Hockey plays as St. Cloud (team-pages 05)", async () => {
+  await db.exec(`insert into public.teams (id, name, short_name, local) values
+    ('cathedral', 'Cathedral', 'Cathedral', true), ('st-cloud', 'St. Cloud', 'St. Cloud', true),
+    ('alexandria', 'Alexandria', 'Alexandria', false) on conflict (id) do nothing`);
+  const HOCKEY = await activity('cathedral', 'Girls Hockey');
+  await db.query(`update public.team_activities set coop = 'st-cloud' where id = $1`, [HOCKEY]);
+  await game(['alexandria', 'st-cloud'], townDay(1), null, 'Girls Hockey');
+  const p = await page(HOCKEY);
+  assert.equal(p.next.date, townDay(1));
+  assert.equal(p.next.home, false);
+  assert.equal(p.next.other.name, 'Alexandria');
+});
+
 test("the players shown, never a hidden one, and the tabs they're read by", async () => {
   const p = await page(FOOTBALL);
   assert.deepEqual(p.players.map((x) => x.name), ['Trey Feeney']);
