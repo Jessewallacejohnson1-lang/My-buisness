@@ -358,10 +358,12 @@ def bound_team(page, tabs):
             if not last:
                 first, _, last = (a.get("FullName") or "").partition(" ")
             name = names.get(row["AthleteId"])
-            if not name:  # two players a name: the second keeps two letters of the first name
+            if not name:
                 name = short_name(first, last)
                 if name in players:
-                    name = f"{(first or '')[:2]}. {last}"
+                    # ponytail: two players one short name (sisters): the second is left out until Jesse picks a way
+                    # to tell them apart that keeps the first-initial rule.
+                    continue
                 names[row["AthleteId"]] = name
             cells = {abbr.get(m["MetricId"]): str(m.get("ValueDisplay", "")) for m in row.get("MetricItems") or []}
             line = {}
@@ -549,7 +551,7 @@ def selftest():
                                "us": 21, "them": 14}]))
     check("Bound's lines: C/ATT split, renamed, by our short name", b[2]["A. Zimmer"],
           {"uni": "9", "pos": "QB/DB", "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
-    check("two players one short name", sorted(b[2]), ["A. Zimmer", "Al. Zimmer"])
+    check("two players one short name: the second waits", sorted(b[2]), ["A. Zimmer"])
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
