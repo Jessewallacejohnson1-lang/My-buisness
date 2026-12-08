@@ -13,7 +13,10 @@ import SwiftUI
 @MainActor
 @Observable
 final class ClaimFlow {
-    enum Step: Equatable { case find, match, confirm, code, linked, waiting, add, asked }
+    enum Step: Hashable { case find, match, confirm, code, linked, waiting, add(AddStep), checking, asked }
+    /// Add your business, one question a screen (business-accounts 05 round 6, Airbnb's Create a listing with
+    /// Instagram's and Nextdoor's questions). An Organizer skips the category and the street.
+    enum AddStep: Hashable { case intro, kind, name, category, place, links }
 
     private(set) var step: Step
     /// It started at Find, so Confirm's back goes there.
@@ -33,6 +36,12 @@ final class ClaimFlow {
     var addWebsite = ""
     var addInstagram = ""
     var addFacebook = ""
+    /// Its category as Search names kinds (`SearchModel.categories`' key), from a tile or the search.
+    var addCategory: String?
+    /// Off for a home business: its page shows no street and no pin (Nextdoor's "Display this address").
+    var addShowStreet = true
+    /// The ending came from Add: it has no logo yet, so it shows the art space.
+    private(set) var added = false
     /// The search the name came from: a new search fills it again.
     private var addFrom: String?
     private(set) var busy = false
@@ -87,13 +96,44 @@ final class ClaimFlow {
         step = .find
     }
 
-    /// "Not here? Add your business": Add, with Find's words as its name.
+    /// "Not here? Add your business": Add's intro, with Find's words as its name.
     func add() {
         let typed = query.trimmingCharacters(in: .whitespaces)
         if addName.isEmpty || addFrom != typed { addName = typed }
         addFrom = typed
         line = nil
-        step = .add
+        step = .add(.intro)
+    }
+
+    /// The questions after the intro, for the progress bar: an Organizer's page has no category or street.
+    var addSteps: [AddStep] { addPage ? [.kind, .name, .links] : [.kind, .name, .category, .place, .links] }
+
+    /// Next may go on from this question.
+    func addReady(_ question: AddStep) -> Bool {
+        switch question {
+        case .name: addName.trimmingCharacters(in: .whitespaces).count >= 2
+        case .category: addCategory != nil
+        case .place: !addStreet.trimmingCharacters(in: .whitespaces).isEmpty
+        case .intro, .kind, .links: true
+        }
+    }
+
+    /// Next: the next question; on the links, Send.
+    func addNext() async {
+        guard case .add(let at) = step, addReady(at) else { return }
+        if at == .links { await propose(); return }
+        let order = [AddStep.intro] + addSteps
+        guard let i = order.firstIndex(of: at), i + 1 < order.count else { return }
+        line = nil
+        step = .add(order[i + 1])
+    }
+
+    /// Back: the question before; from the intro, Find.
+    func addBack() {
+        let order = [AddStep.intro] + addSteps
+        guard case .add(let at) = step, let i = order.firstIndex(of: at), i > 0 else { back(); return }
+        line = nil
+        step = .add(order[i - 1])
     }
 
     /// Send on Add: a name, and a street for a Place (an Organizer's page has none).
@@ -110,6 +150,8 @@ final class ClaimFlow {
         busy = true
         defer { busy = false }
         let name = addName.trimmingCharacters(in: .whitespaces)
+        line = nil
+        step = .checking
         do {
             let id = try await api.propose(page: addPage, name: name, address: addStreet, website: addWebsite,
                                            instagram: addInstagram, facebook: addFacebook)
@@ -117,10 +159,11 @@ final class ClaimFlow {
             case .live(let target):
                 picked = PlaceMatch(entryId: target, name: name, address: addPage ? nil : addStreet, logoUrl: nil,
                                     emailDomain: nil, page: addPage ? true : nil)
-                line = nil
+                added = true
                 step = .linked
             case .declined(let why):
                 line = why
+                step = .add(.links)
             case .waiting:
                 line = nil
                 step = .asked
@@ -132,9 +175,23 @@ final class ClaimFlow {
                 pick(found)
             } else {
                 line = ClaimAPI.words(error)
+                step = .add(.links)
             }
         }
     }
+
+    #if DEBUG
+    /// `-business-add <question>`: Add at that question, filled as the samples would be, since AXe can't type.
+    func sample(_ at: String) {
+        let order: [String: AddStep] = ["intro": .intro, "kind": .kind, "name": .name, "category": .category,
+                                        "place": .place, "links": .links]
+        guard let question = order[at] else { return }
+        add()
+        if addName.isEmpty { addName = "Joetown Winter Rock Festival" }
+        if question == .links || question == .place { addCategory = "bar"; addStreet = "25 College Ave N" }
+        step = .add(question)
+    }
+    #endif
 
     /// A name as the server compares names: letters and digits, lowercased.
     static func key(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
@@ -216,6 +273,7 @@ struct BusinessSetup: View {
         #if DEBUG
         // AXe can't type on the simulator: `-business-find <name>` fills Find's box (business-accounts 03).
         if let typed = LaunchFlags.value(.businessFind) { flow.query = typed }
+        if let at = LaunchFlags.value(.businessAdd) { flow.sample(at) }
         #endif
         _flow = State(initialValue: flow)
         self.done = done
@@ -223,7 +281,8 @@ struct BusinessSetup: View {
 
     var body: some View {
         ZStack {
-            Hue.paper.ignoresSafeArea()
+            // All white, not the app's paper (Jesse, 2026-12-07, business-accounts 05 round 6).
+            Hue.surface.ignoresSafeArea()
             Group {
                 switch flow.step {
                 case .find: find
@@ -232,10 +291,13 @@ struct BusinessSetup: View {
                 case .code: codeStep
                 case .linked: ending(linked: true)
                 case .waiting: ending(linked: false)
-                case .add: addStep
+                case .add(let question): AddQuestion(flow: flow, question: question)
+                case .checking: checking
                 case .asked: asked
                 }
             }
+            // Each question is its own screen, so one Add question to the next slides too.
+            .id(flow.step)
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                               removal: .opacity))
         }
@@ -407,45 +469,27 @@ struct BusinessSetup: View {
         .padding(.horizontal, 20)
     }
 
-    // MARK: - Add your business (business-accounts 05; Reference: Yelp's Add Business, references/business-not-listed)
+    // MARK: - Checking it (business-accounts 05 round 6; Airbnb's "Switching to hosting")
 
-    private var addStep: some View {
-        // Five fields: it scrolls above the keyboard.
-        ScrollView { VStack(alignment: .leading, spacing: 0) {
-            topButton("chevron.left", label: "Back") { flow.back() }
-            title("Add your business")
-            sub("Your page goes live after a quick check.")
-            Picker("Kind", selection: $flow.addPage) {
-                Text("Business").tag(false)
-                Text("Organizer").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .padding(.top, 20)
-            addField("Name", text: $flow.addName, content: .organizationName)
-            addField(flow.addPage ? "Street address (optional)" : "Street address", text: $flow.addStreet,
-                     content: .fullStreetAddress)
-            addField("Website (optional)", text: $flow.addWebsite, content: .URL, keyboard: .URL)
-            addField("Instagram (optional)", text: $flow.addInstagram, content: .URL, keyboard: .URL)
-            addField("Facebook (optional)", text: $flow.addFacebook, content: .URL, keyboard: .URL)
-            problem
-            pill("Send", allowed: flow.addAllowed) { await flow.propose() }
-                .padding(.top, 16)
+    private var checking: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            ArtSpace(width: 240, height: 240)
+            Text("Checking it")
+                .font(.display(28))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 26)
+                .accessibilityAddTraits(.isHeader)
+            Text("This takes a few seconds.")
+                .font(.sans(16))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 8)
+            ProgressView()
+                .controlSize(.large)
+                .padding(.top, 28)
+            Spacer()
         }
-        .padding(.horizontal, 20) }
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    private func addField(_ prompt: String, text: Binding<String>, content: UITextContentType,
-                          keyboard: UIKeyboardType = .default) -> some View {
-        TextField("", text: text, prompt: Text(prompt).foregroundStyle(Hue.inkSecondary))
-            .textContentType(content)
-            .keyboardType(keyboard)
-            .textInputAutocapitalization(keyboard == .URL ? .never : .words)
-            .autocorrectionDisabled(keyboard == .URL)
-            .font(.apple(16))
-            .onboardingField()
-            .accessibilityLabel(prompt)
-            .padding(.top, 12)
+        .padding(.horizontal, 24)
     }
 
     /// Sent: today's "We'll check it", a storefront in place of the logo it doesn't have yet.
@@ -483,9 +527,14 @@ struct BusinessSetup: View {
     private func ending(linked: Bool) -> some View {
         VStack(spacing: 0) {
             Spacer()
-            ZStack(alignment: .bottomTrailing) {
-                logo(side: 104)
-                badge(linked: linked)
+            if linked && flow.added {
+                // A page just made has no logo yet: the owner's art (round 6).
+                ArtSpace(width: 240, height: 240)
+            } else {
+                ZStack(alignment: .bottomTrailing) {
+                    logo(side: 104)
+                    badge(linked: linked)
+                }
             }
             Text(linked ? "You're all set" : "We'll check it")
                 .font(.display(28))
@@ -512,7 +561,7 @@ struct BusinessSetup: View {
             .foregroundStyle(linked ? Hue.surface : Hue.ink)
             .frame(width: 32, height: 32)
             .background(linked ? Hue.open : Hue.onboardingField, in: Circle())
-            .overlay { Circle().strokeBorder(Hue.paper, lineWidth: 3) }
+            .overlay { Circle().strokeBorder(Hue.surface, lineWidth: 3) }
             .offset(x: 2, y: -2)
             .accessibilityHidden(true)
     }

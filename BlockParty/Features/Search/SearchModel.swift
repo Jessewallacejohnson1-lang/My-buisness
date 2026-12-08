@@ -932,6 +932,15 @@ final class SearchModel {
         return first.uppercased() + type.dropFirst().replacingOccurrences(of: "_", with: " ")
     }
 
+    /// Every kind by its words, once each, for Add your business's category search (business-accounts 05): the first
+    /// key in order where two keys share words ("Florist" is `florist`).
+    static let categories: [(key: String, word: String)] = {
+        var seen = Set<String>()
+        return kindWords.sorted { $0.key < $1.key }.compactMap { key, word in
+            word.isEmpty || !seen.insert(word).inserted ? nil : (key, word)
+        }.sorted { $0.word < $1.word }
+    }()
+
     private static let kindWords: [String: String] = [
         // Food and drink
         "restaurant": "Restaurant", "cajun_restaurant": "Cajun", "italian_restaurant": "Italian",

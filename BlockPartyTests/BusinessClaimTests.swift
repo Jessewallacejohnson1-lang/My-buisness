@@ -180,7 +180,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.query = "Joetown Winter Rock "
         await flow.search()
         flow.add()
-        XCTAssertEqual(flow.step, .add)
+        XCTAssertEqual(flow.step, .add(.intro))
         XCTAssertEqual(flow.addName, "Joetown Winter Rock", "Find's words become its name")
         XCTAssertFalse(flow.addAllowed, "a business gives its street")
         flow.addPage = true
@@ -230,7 +230,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.addName = "lol test"
         flow.addStreet = "1 Main St"
         await flow.propose()
-        XCTAssertEqual(flow.step, .add, "fix it and send again")
+        XCTAssertEqual(flow.step, .add(.links), "fix it and send again")
         XCTAssertEqual(flow.line, "Use the business's own name.")
     }
 
@@ -256,7 +256,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.addName = "Bad Habit"
         flow.addStreet = "25 College Ave N"
         await flow.propose()
-        XCTAssertEqual(flow.step, .add)
+        XCTAssertEqual(flow.step, .add(.links))
         XCTAssertEqual(flow.line, "It's already in Block Party.")
     }
 
@@ -268,7 +268,63 @@ final class BusinessClaimTests: XCTestCase {
         flow.addName = "Own Cafe"
         flow.addStreet = "1 Main St"
         await flow.propose()
-        XCTAssertEqual(flow.step, .add)
+        XCTAssertEqual(flow.step, .add(.links))
         XCTAssertEqual(flow.line, "You already asked us to add one.")
+    }
+
+    func testABusinessAnswersEveryQuestionAndNextWaitsForEach() async {
+        let server = FakeServer()
+        server.answers["rpc/propose_place"] = .init(body: #""5e0c""#)
+        server.answers["moderate-post"] = .init(status: 202, body: #"{"ok":false,"reason":"Waiting."}"#)
+        let flow = flow(server, start: .find)
+        flow.add()
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.kind))
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.name))
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.name), "no name yet: Next waits")
+        flow.addName = "Own Cafe"
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.category))
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.category), "no category yet")
+        flow.addCategory = "coffee_shop"
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.place))
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.place), "no street yet")
+        flow.addStreet = "1 Main St"
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.links))
+        XCTAssertEqual(flow.addSteps.count, 5)
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .asked, "Send on the links")
+    }
+
+    func testAnOrganizerSkipsTheCategoryAndTheStreetAndBackGoesToFind() async {
+        let flow = flow(FakeServer(), start: .find)
+        flow.query = "Joetown Winter Rock Festival"
+        flow.add()
+        await flow.addNext()
+        flow.addPage = true
+        await flow.addNext()
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.links), "no category, no street")
+        XCTAssertEqual(flow.addSteps, [.kind, .name, .links])
+        flow.addBack()
+        XCTAssertEqual(flow.step, .add(.name))
+        flow.addBack()
+        flow.addBack()
+        XCTAssertEqual(flow.step, .add(.intro))
+        flow.addBack()
+        XCTAssertEqual(flow.step, .find)
+    }
+
+    func testCategoriesAreEachKindOnceByItsWords() {
+        let words = SearchModel.categories.map(\.word)
+        XCTAssertEqual(words.count, Set(words).count)
+        XCTAssertTrue(SearchModel.categories.contains { $0 == ("florist", "Florist") })
+        XCTAssertFalse(words.contains(""), "catch-alls name nothing")
     }
 }

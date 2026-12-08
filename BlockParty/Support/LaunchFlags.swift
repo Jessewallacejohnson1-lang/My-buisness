@@ -24,6 +24,10 @@ nonisolated enum LaunchFlags {
         case claim = "-claim"
         /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
         case businessFind = "-business-find"
+        /// `-business-add intro|kind|name|category|place|links` (with `-business-setup`) opens Add your business at
+        /// that question, its name from `-business-find` or the Joetown Winter Rock Festival, and from the map on a
+        /// category and a street filled in (business-accounts 05).
+        case businessAdd = "-business-add"
         /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
         /// send that bundled photo, since AXe can't reach Apple's picker.
