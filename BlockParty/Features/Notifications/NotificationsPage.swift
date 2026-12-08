@@ -429,6 +429,8 @@ private struct EmptyNotifications: View {
 /// and onboarding's ask (BP app notifications 05). Drawn at 124 pt, so it is sharp up to that size.
 struct RingingBell: View {
     let height: CGFloat
+    /// How long after it shows it rings: onboarding's ask waits for its pop-in to land.
+    var ringAfter: Duration = .zero
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var rings = 0
@@ -462,6 +464,9 @@ struct RingingBell: View {
                 }
                 .onEnded { _ in held = false })
             .accessibilityHidden(true)
-            .onAppear { if !reduceMotion { rings += 1 } }
+            .task {
+                try? await Task.sleep(for: ringAfter)
+                if !reduceMotion { rings += 1 }
+            }
     }
 }

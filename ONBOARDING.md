@@ -161,7 +161,8 @@ per step, or a frame-montage of the flow. A build is not done until that passes.
   go back to shows no back button at all rather than a dead one. The alerts ask has none either: Apple's design guide
   gives the page before its question one way on, the question itself.
 - **Progress is always visible** from Birthday on, and always honest — the bar's total is the real number
-  of steps, never padded to make the flow look shorter.
+  of steps, never padded to make the flow look shorter. One exception: a phone that has already answered Apple's
+  alerts question skips the ask, the bar's last dash, and goes to Done one dash short.
 - **Never block on the network.** Advance optimistically and reconcile in the
   background; a failed write surfaces later in context, it does not trap someone on
   step 3.

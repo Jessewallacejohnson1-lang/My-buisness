@@ -11,9 +11,10 @@ import SwiftUI
 /// Instagram's "Turn on notifications" page, measured from the screen's top (BP app references/onboarding-ask,
 /// `instagram-ask.jpg`; Jesse: "match the spacing with Instagram's").
 private enum AlertsAskMetric {
-    /// The title's baseline, and the line's first baseline under it.
+    /// The title's baseline. The line's first baseline sits 30 pt under it (198), its rows 17 pt apart.
     static let titleBaseline: CGFloat = 168
-    static let lineBaseline: CGFloat = 198
+    static let lineGap: CGFloat = 10
+    static let lineRows: CGFloat = 17
     /// The words' sides: Instagram's line runs 36 pt in from each.
     static let side: CGFloat = 36
     /// The art's middle (Instagram's runs 340 to 511 pt), and the bell's height: the art's 127 pt width.
@@ -36,25 +37,27 @@ struct OnboardingAlertsAsk: View {
             Color.clear.frame(height: 0)
             // The bell is decoration: at the accessibility text sizes it steps aside for the words.
             if !textSize.isAccessibilitySize {
-                RingingBell(height: AlertsAskMetric.bell)
+                // It rings once the pop-in has landed, at 0.65 s, as the mock does.
+                RingingBell(height: AlertsAskMetric.bell, ringAfter: .seconds(0.65))
                     .scaleEffect(shown || reduceMotion ? 1 : 0.6)
                     .opacity(shown ? 1 : 0)
                     .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.62).delay(0.1),
                                value: shown)
                     .padding(.top, AlertsAskMetric.artMiddle - AlertsAskMetric.bell / 2)
             }
-            Group {
-                Text("Turn on notifications")
+            // One stack, so a title that wraps at a large text size pushes the line down.
+            VStack(spacing: AlertsAskMetric.lineGap) {
+                Text(OnboardingStep.alerts.question)
                     .appleFont(26, weight: .bold)
                     .foregroundStyle(Hue.ink)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($focused)
-                    .baseline(at: AlertsAskMetric.titleBaseline)
                 Text("Find out right away when an Event you're going to moves or is canceled.")
                     .font(.apple(15))
+                    .lineHeight(.multiple(factor: AlertsAskMetric.lineRows / 15))
                     .foregroundStyle(Hue.bigArtWords)
-                    .baseline(at: AlertsAskMetric.lineBaseline)
             }
+            .baseline(at: AlertsAskMetric.titleBaseline)
             .offset(y: shown || reduceMotion ? 0 : 14)
             .opacity(shown ? 1 : 0)
             .animation(reduceMotion ? .easeOut(duration: 0.2) : Motion.outQuint(0.46).delay(0.06), value: shown)
@@ -68,7 +71,7 @@ struct OnboardingAlertsAsk: View {
 }
 
 private extension View {
-    /// This text's first baseline `y` pt down the screen.
+    /// This view's first baseline `y` pt down the screen.
     func baseline(at y: CGFloat) -> some View {
         fixedSize(horizontal: false, vertical: true)
             .alignmentGuide(.top) { $0[.firstTextBaseline] - y }
