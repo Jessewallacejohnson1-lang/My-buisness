@@ -88,6 +88,9 @@ test("every Event gets the points the Town feed's Score line adds up to (the tri
   const concert = await add('Winter concert', '2026-12-07', { interests: ['art_theater'], importance: 4 });
   await db.query(`insert into private.friendships (a, b, requested_by) values ($1, $2, $1)`, [YOU, PAL].sort());
   await db.query(`insert into public.event_rsvps (event_id, user_id) values ($1, $2)`, [concert, PAL]);
+  // friends_going counts only Events not over by the real clock, so the concert ends after it,
+  // not on NOW's fixed date (it went red on 2026-12-08, the day after the concert).
+  await db.query(`update public.club_events set end_at = now() + interval '1 day' where id = $1`, [concert]);
   await place('cal24-cafe');
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
                   select $1, 'place', id from public.places where entry_id = 'cal24-cafe'`, [YOU]);
