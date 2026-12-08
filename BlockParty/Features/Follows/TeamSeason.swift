@@ -368,6 +368,16 @@ struct TeamSeasonPage: View {
 
     @ViewBuilder
     private func content(_ season: TeamSeason) -> some View {
+        // A team with nothing read yet (most high schools until their morning read): one plain line, not a blank page.
+        if season.season == nil, season.next == nil, season.results.isEmpty, season.players.isEmpty {
+            Text("No games yet")
+                .font(.sans(15))
+                .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+                .schoolCard()
+                .padding(.top, SchoolMetric.gap)
+        }
         if let record = season.season {
             HStack(spacing: 0) {
                 ForEach(Array(TeamSeasonWords.blocks(record, games: season.results.count).enumerated()), id: \.offset) { i, block in
