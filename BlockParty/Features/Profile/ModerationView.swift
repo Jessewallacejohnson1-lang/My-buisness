@@ -154,6 +154,9 @@ final class ModerationModel: ObservableObject {
     @Published var messages: [ReportedMessage] = []
     /// Reported comments on posts, as their reports kept them (BP app backlog 38).
     @Published var comments: [ReportedComment] = []
+    /// Claims waiting for Jesse's Approve, oldest first, and every linked owner, newest first (business-accounts 04).
+    @Published var claims: [ReviewClaim] = []
+    @Published var linked: [ReviewClaim] = []
     @Published var loading = true
     @Published var failed = false
     /// Bumped when a decision fails and its row comes back, so that row shakes.
@@ -165,15 +168,23 @@ final class ModerationModel: ObservableObject {
 
     func load(_ api: CommunityAPI) async {
         #if DEBUG
-        if preview { posts = Self.fixtures; reports = Self.reportFixtures; messages = Self.messageFixtures; loading = false; return }
+        if preview {
+            posts = Self.fixtures; reports = Self.reportFixtures; messages = Self.messageFixtures
+            let claims = Self.claimFixtures(now: Date())
+            self.claims = claims.filter { $0.state == "waiting" }; linked = claims.filter { $0.state == "linked" }
+            loading = false; return
+        }
         #endif
-        if posts.isEmpty && clubs.isEmpty && reports.isEmpty && messages.isEmpty && comments.isEmpty { loading = true }
+        if posts.isEmpty && clubs.isEmpty && reports.isEmpty && messages.isEmpty && comments.isEmpty && claims.isEmpty {
+            loading = true
+        }
         do {
             async let p = api.getPendingPosts()
             async let c = api.getPendingClubs()
             async let r = api.reportedEvents()
             async let m = ChatAPI(api.db).reportedMessages()
             async let rc = api.reportedComments()
+            async let cl = ClaimAPI(db: api.db).review()
             // A row mid-decision stays gone even if this fetch raced its write.
             posts = try await p.filter { !acting.contains($0.id) }
             clubs = try await c.filter { !acting.contains($0.id) }
@@ -181,6 +192,10 @@ final class ModerationModel: ObservableObject {
             reports = ((try? await r) ?? []).filter { !acting.contains($0.id) }
             messages = ((try? await m) ?? []).filter { !acting.contains($0.id) }
             comments = ((try? await rc) ?? []).filter { !acting.contains($0.id) }
+            if let read = try? await cl {
+                claims = read.filter { $0.state == "waiting" && !acting.contains($0.id) }
+                linked = read.filter { $0.state == "linked" && !acting.contains($0.id) }
+            }
             failed = false
         } catch {
             if posts.isEmpty && clubs.isEmpty && reports.isEmpty { failed = true }
@@ -218,6 +233,20 @@ final class ModerationModel: ObservableObject {
     /// brings it back.
     func decideComment(_ api: CommunityAPI, _ report: ReportedComment, hide: Bool) async {
         await decide(report, in: \.comments, "decideComment") { try await api.resolveCommentReport(report.id, hide: hide) }
+    }
+
+    /// Approve links it; × turns it down, and that account can't claim the Place again. Then the queue reads again:
+    /// a link turns down anyone else waiting on that Place, and moves this one to Linked.
+    func decideClaim(_ api: CommunityAPI, _ claim: ReviewClaim, approve: Bool) async {
+        await decide(claim, in: \.claims, "decideClaim") {
+            try await ClaimAPI(db: api.db).decide(claim.id, approve ? "linked" : "turned_down")
+        }
+        if !preview { await load(api) }
+    }
+
+    /// Linked's Remove: the Place can be claimed again, but not by that account.
+    func removeClaim(_ api: CommunityAPI, _ claim: ReviewClaim) async {
+        await decide(claim, in: \.linked, "removeClaim") { try await ClaimAPI(db: api.db).decide(claim.id, "removed") }
     }
 
     /// Every decision, whatever its list: a double tap does nothing while the write is out, the row leaves at once,
@@ -307,6 +336,33 @@ final class ModerationModel: ObservableObject {
                       wasTitle: "BUY CHEAP FOLLOWERS NOW!!! DM me for crypto deals", wasPlace: "Centennial Park"),
     ]
 
+    /// Two waiting Claims and four owners (`-review-queue-preview`), the mock's, on the Places' live logos. Every
+    /// person is made up; Cedar Street's number is its real listed one.
+    static func claimFixtures(now: Date) -> [ReviewClaim] {
+        let logos = "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/"
+        let ago = { (hours: Double) in ISO8601DateFormatter().string(from: now.addingTimeInterval(-hours * 3600)) }
+        return [
+            ReviewClaim(id: "claim-cedar", state: "waiting", target: "cedar-street-salon-spa", place: "Cedar Street Salon & Spa",
+                        logo: logos + "stjoe-cedar-street-salon-spa/pin-e5f6f6e4.png", phone: "3203630200", who: "Sam Rivera",
+                        typed: "cedar street", rung: "skipped", createdAt: ago(2)),
+            ReviewClaim(id: "claim-badhabit", state: "waiting", target: "bad-habit-brewing", place: "Bad Habit Brewing Company",
+                        logo: logos + "ChIJIQh2uc9ZtFIRmCpM-CN5dTw/pin-129ddbe9.png", who: "Dana Lee", rung: "ran_out",
+                        codeEmail: "dana@badhabitbeer.com", createdAt: ago(26)),
+            ReviewClaim(id: "claim-blush", state: "linked", target: "blush-salon", place: "Blush Salon",
+                        logo: logos + "ChIJETP5ry5ZtFIR-go-9evnRwc/pin-00289fb6.png", who: "Alex Moore", proof: "email",
+                        decidedAt: ago(30)),
+            ReviewClaim(id: "claim-twobits", state: "linked", target: "two-bits-mens-grooming-salon",
+                        place: "Two Bits Men's Grooming Salon",
+                        logo: logos + "stjoe-two-bits-men-s-grooming-salon/pin-314e6e98.png", who: "Chris Lang", proof: "jesse",
+                        decidedAt: ago(80)),
+            ReviewClaim(id: "claim-sals", state: "linked", target: "bar-grill-sals", place: "Sal's Bar & Grill",
+                        logo: logos + "ChIJsUeENdBZtFIRk-BROmx3-Fs/pin-2eeb8ecb.png", who: "Pat Olson", proof: "jesse",
+                        decidedAt: ago(100)),
+            ReviewClaim(id: "claim-festival", state: "linked", kind: "page", target: "fa8f18fb-5908-4703-b371-aa2698687774",
+                        place: "Millstream Arts Festival", who: "Jordan Ruiz", proof: "email", decidedAt: ago(120)),
+        ]
+    }
+
     static let messageFixtures = [
         ReportedMessage(id: "fixture-message", senderName: "Sam Rivera", kind: "text", body: "Sample reported message",
                         photoPath: nil, eventTitle: nil, reason: "bullying"),
@@ -353,6 +409,9 @@ struct ModerationView: View {
     @State private var link: SafariLink?
     /// The Event page a tap opened, pushed inside the queue's own stack.
     @State private var opened: FeedCardItem?
+    /// The CLAIMS line's tap: Linked, pushed inside the queue's own stack.
+    @State private var showLinked = false
+    @Environment(\.openURL) private var openURL
 
     init(preview: Bool = false) {
         _model = StateObject(wrappedValue: ModerationModel(preview: preview))
@@ -360,13 +419,37 @@ struct ModerationView: View {
 
     private var api: CommunityAPI { CommunityAPI(.app) }
     private var pendingCount: Int { model.posts.count + model.clubs.count + model.reports.count + model.messages.count
-        + model.comments.count }
+        + model.comments.count + model.claims.count }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 // Lazy: each item loads its picture only as it nears the screen.
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    // While anything is linked the CLAIMS line stays, so Linked is never out of reach.
+                    if !model.claims.isEmpty || !model.linked.isEmpty {
+                        ClaimsLabel(waiting: model.claims.count, linked: model.linked.count) { showLinked = true }
+                        ForEach(Array(model.claims.enumerated()), id: \.element.id) { i, claim in
+                            ReviewQueueRow(
+                                who: .init(face: .host(claim.placeName, claim.logoURL), name: claim.placeName,
+                                           age: ReviewRow.age(createdAt: claim.createdAt, found: false, now: Date())),
+                                title: claim.title, titleLines: 1,
+                                when: claim.proofLine, words: claim.filing == nil ? nil : "Minnesota filing \u{203A}",
+                                tag: claim.phoneWords.map { .init(symbol: "phone", text: $0) }
+                                    ?? .init(symbol: "phone.down", text: "No number listed"),
+                                onTag: claim.call.map { url in { openURL(url) } },
+                                tagLabel: claim.phoneWords.map { "Call \($0)" },
+                                line: i > 0,
+                                shakes: model.rollbacks[claim.id, default: 0],
+                                onOpen: claim.filing.map { url in { link = SafariLink(url: url) } },
+                                openHint: "Opens the Minnesota filing search",
+                                onApprove: { Task { await model.decideClaim(api, claim, approve: true) } },
+                                asksWhy: false,
+                                declineLabel: "Turn down",
+                                onDecline: { _ in Task { await model.decideClaim(api, claim, approve: false) } })
+                            .transition(Self.rowTransition)
+                        }
+                    }
                     if model.loading && pendingCount == 0 {
                         ModerationQueueSkeleton()
                     } else if model.failed {
@@ -492,6 +575,7 @@ struct ModerationView: View {
                 }
             }
             .navigationDestination(item: $opened) { EventPage(item: $0, reviewing: true) }
+            .navigationDestination(isPresented: $showLinked) { LinkedClaimsPage(model: model, api: api) }
             .sheet(item: $link) { SafariView(url: $0.url).ignoresSafeArea() }
             .task { await model.load(api) }
             .refreshable { await model.load(api) }
@@ -610,10 +694,14 @@ struct ReviewQueueRow: View {
     /// Reporters' notes (backlog 26), each on its own line above the tag (Jesse's pick at Check-in 1).
     var notes: [String] = []
     var tag: Tag? = nil
+    /// A tag that acts (a Claim's listed number calls it), with what VoiceOver says for it.
+    var onTag: (() -> Void)? = nil
+    var tagLabel: String? = nil
     /// The hairline above every item but a section's first.
     var line = false
     let shakes: Int
     let onOpen: (() -> Void)?
+    var openHint = "Opens it"
     /// "Keep" on a reported Event (town-feed 22).
     var approveLabel = "Approve"
     let onApprove: () -> Void
@@ -632,7 +720,7 @@ struct ReviewQueueRow: View {
                 Button(action: onOpen) { summary }
                     .buttonStyle(.press(.row))
                     .accessibilityElement(children: .combine)
-                    .accessibilityHint("Opens it")
+                    .accessibilityHint(openHint)
             } else {
                 summary.accessibilityElement(children: .combine)
             }
@@ -677,16 +765,14 @@ struct ReviewQueueRow: View {
 
             HStack(spacing: ReviewMetric.faceGap) {
                 if let tag {
-                    // The symbol beside the first line, so a reason on two lines keeps it at the top.
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: tag.symbol).font(.sans(12))
-                        Text(tag.text).font(.sans(14))
+                    if let onTag {
+                        // Taller to the finger than it looks, as Approve is.
+                        Button { Haptics.light(); onTag() } label: { tagView(tag).frame(minHeight: ReviewMetric.tap).contentShape(Rectangle()) }
+                            .buttonStyle(.press(.squish))
+                            .accessibilityLabel(tagLabel ?? tag.text)
+                    } else {
+                        tagView(tag)
                     }
-                    .foregroundStyle(Hue.ink)
-                    .accessibilityElement(children: .combine)
-                    .padding(.horizontal, ReviewMetric.tagPadH).padding(.vertical, ReviewMetric.tagPadV)
-                    .background(Hue.fill, in: RoundedRectangle(cornerRadius: ReviewMetric.tagCorner, style: .continuous))
-                    .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
 
@@ -720,6 +806,19 @@ struct ReviewQueueRow: View {
         }
         // Join's shake on the event page.
         .turnBackShake(failures: shakes, shakes: !reduceMotion)
+    }
+
+    private func tagView(_ tag: Tag) -> some View {
+        // The symbol beside the first line, so a reason on two lines keeps it at the top.
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: tag.symbol).font(.sans(12))
+            Text(tag.text).font(.sans(14))
+        }
+        .foregroundStyle(Hue.ink)
+        .accessibilityElement(children: .combine)
+        .padding(.horizontal, ReviewMetric.tagPadH).padding(.vertical, ReviewMetric.tagPadV)
+        .background(Hue.fill, in: RoundedRectangle(cornerRadius: ReviewMetric.tagCorner, style: .continuous))
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var summary: some View {

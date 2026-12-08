@@ -262,6 +262,9 @@ private struct HelloItemRow: View {
     /// What an added row opens (added-pill 04): the shell's host opener, as the Following list's rows.
     @Environment(\.hostOpener) private var opener
     @Environment(TownFeed.self) private var townFeed
+    /// A linked Claim's row opens your Place's page; read only on its tap.
+    @Environment(Opener.self) private var shell
+    @Environment(\.openURL) private var openURL
     /// The round picture's frame, where a Place's page flies out of.
     @State private var face = FrameBox()
 
@@ -270,7 +273,7 @@ private struct HelloItemRow: View {
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
                 .trackFrame(face)
-            Text("\(Text(row.name).font(.sansSemibold(15))) \(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
+            Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.leading)
@@ -326,6 +329,17 @@ private struct HelloItemRow: View {
         case .added(let added):
             if let open = opener?.bellRow(added, feed: townFeed.cards, follows: HelloInbox.shared.follows) {
                 Button { open(face.rect) } label: { padded(words).contentShape(Rectangle()) }
+                    .buttonStyle(.press(.row))
+            } else {
+                padded(words).accessibilityElement(children: .combine)
+            }
+        // Your Claim (business-accounts 04): linked opens your Place's page; turned down, an email to Jesse.
+        case .claim(let claim):
+            if claim.linked, let entry = claim.entry {
+                Button { shell.openPlace(entry: entry, from: face.rect) } label: { padded(words).contentShape(Rectangle()) }
+                    .buttonStyle(.press(.row))
+            } else if !claim.linked {
+                Button { openURL(claim.mail) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)

@@ -42,6 +42,9 @@ final class HelloPill {
         var load: @MainActor (_ pictures: FeedPictures) -> Void
         /// Whether they're all in memory (a logo that failed counts): a line waits for it, 0.5 s at most.
         var loaded: @MainActor (_ pictures: FeedPictures) -> Bool
+        /// Your Claims Jesse decided in the last 7 days (business-accounts 04); nil when the read failed or you have
+        /// no account.
+        var claims: @MainActor () async -> [HelloItem.Claim]? = { nil }
     }
 
     /// What the day's line is worked out from: your Going, your groups, and the Town feed's cards
@@ -148,7 +151,8 @@ final class HelloPill {
             async let accepted: Void = readAccepted()
             async let joined: Void = readJoined()
             async let follows: Void = readFollows()
-            _ = await (attended, finals, accepted, joined, follows)
+            async let claims: Void = readClaims()
+            _ = await (attended, finals, accepted, joined, follows, claims)
             readsIn = true
         }
         return Morning(hello: greeting.text, first: seen == nil, reads: reading)
@@ -250,6 +254,7 @@ final class HelloPill {
         await readAttended()
         await readFinals()
         await readAccepted()
+        await readClaims()
     }
 
     /// The app left the screen: when, for the next hello. An item on the pill is gone before it
@@ -298,6 +303,14 @@ final class HelloPill {
         let account = inbox.accountChanges
         guard let read = await reads.follows(), inbox.accountChanges == account else { return }
         inbox.know(follows: read)
+        askPictures()
+    }
+
+    /// Your Claims Jesse decided, into the pill's memory at when he did: each once (business-accounts 04).
+    private func readClaims() async {
+        guard let read = await reads.claims() else { return }
+        let now = clock()
+        for claim in read { inbox.add(.claim(claim), at: claim.at, now: now) }
         askPictures()
     }
 
@@ -394,6 +407,7 @@ extension HelloPill.Reads {
                     && (pictures.photos.map(\.url) + pictures.faces).allSatisfy {
                         FeedCardImageLoader.shared.largest(for: $0) != nil
                     }
-            })
+            },
+            claims: { try? await ClaimAPI(db: supabase).decided() })
     }
 }

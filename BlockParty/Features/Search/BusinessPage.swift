@@ -299,6 +299,8 @@ private final class PageState {
     var scrollY: CGFloat = 0
     var hasPhotos: Bool
     var photo: URL?
+    /// Someone else runs it (business-accounts 04): its ••• can report the owner.
+    var taken = false
 
     init(hasPhotos: Bool, photo: URL?) {
         self.hasPhotos = hasPhotos
@@ -590,6 +592,7 @@ private struct BusinessPageContent: View {
         .task(id: [item.entryId, owner.mine?.target, owner.mine?.state.rawValue]) {
             guard let entry = item.entryId, let read = try? await owner.api.state(entry) else { return }
             withAnimation(Motion.smooth) { claim = read }
+            page.taken = read.state == .taken
         }
     }
 
@@ -1057,6 +1060,12 @@ private struct TopButtons: View {
             Menu {
                 Button("Report a wrong detail", systemImage: "exclamationmark.bubble") {
                     openURL(PhotoReport.wrongDetail(place: item.name))
+                }
+                // Only while someone runs it (business-accounts 04): an email to Jesse, as the line above.
+                if page.taken {
+                    Button("Report the owner", systemImage: "person.crop.circle.badge.exclamationmark") {
+                        openURL(PhotoReport.wrongOwner(place: item.name))
+                    }
                 }
             } label: {
                 ProfileGlassCircle(glyph: Image(systemName: "ellipsis"), flat: flat)
