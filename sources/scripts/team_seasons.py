@@ -15,11 +15,15 @@ team_season() adds the finals the live-scores function writes after the last gam
 A sport is read the morning after a day it played (its games in club_events), and any morning it has no season yet,
 so a quiet sport costs nothing. A player hidden at a school's or a parent's ask stays hidden (hidden is never sent).
 
+Six high schools' teams come from Bound, the league's site, one page a team (BOUND, team-pages 03): the record and
+games the morning after a varsity game of that sport, never live, and each kid as first initial and last name.
+
   python3 sources/scripts/team_seasons.py --selftest
   python3 sources/scripts/team_seasons.py --dry-run [--all]     read now and print, writing nothing
 """
-import argparse, html, re, sys
-from datetime import date, timedelta
+import argparse, html, json, re, sys
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import quote
 
@@ -80,6 +84,59 @@ TEAMS = [
     ("saint-benedict", "Soccer", "womens-soccer", "soccer"),
     ("saint-benedict", "Softball", "softball", "softball"),
 ]
+# High schools (team-pages 03): their coaches post each season on Bound, the league's site, and the schools said yes
+# (Jesse, 2026-12-08). One page a team holds the record, every game and every player's line in its page data:
+# /mn/schools/<school>/<sport>/v/stats/<school year>. Bound's robots.txt allows it with a 10 s Crawl-delay
+# (run.polite_turn keeps it); it refuses our plain user agent, so the morning's crawler name goes instead.
+# Seasons before this school year need a sign-in, so a spring sport waits for its spring.
+BOUND = "https://www.gobound.com/mn/schools"
+BOUND_UA = "Mozilla/5.0 (compatible; BlockPartyBot/1.0; +https://blockpartystjoe.com)"
+HS_SCHOOLS = {"apollo": "stcloudapollo", "tech": "stcloudtech", "cathedral": "stcloudcathedral",
+              "sartell": "sartellhs", "sauk-rapids-rice": "saukrapidsrice", "rocori": "rocori"}
+# Each sport: Bound's slug, our sport, how club_events names its varsity games, and the names the schools'
+# team_activities use for it.
+HS_SPORTS = [
+    ("fb", "football", ["Football"], ["Football"]),
+    ("boysbasketball", "basketball", ["Boys Basketball"], ["Boys Basketball", "Basketball - Boys"]),
+    ("girlsbasketball", "basketball", ["Girls Basketball"], ["Girls Basketball", "Basketball - Girls"]),
+    ("bhk", "hockey", ["Boys Hockey"], ["Boys Hockey", "Hockey - Boys"]),
+    ("girlshockey", "hockey", ["Girls Hockey"], ["Girls Hockey", "Hockey - Girls"]),
+    ("boyssoccer", "soccer", ["Boys Soccer", "Soccer"], ["Boys Soccer", "Soccer - Boys", "Soccer (boys)"]),
+    ("girlssoccer", "soccer", ["Girls Soccer"], ["Girls Soccer", "Soccer - Girls", "Soccer (girls)"]),
+    ("baseball", "baseball", ["Baseball"], ["Baseball"]),
+    ("softball", "softball", ["Softball"], ["Softball", "Softball (Fastpitch)"]),
+]
+# As TABS, with Bound's group title for the caption; a column (Bound's, ours, i) keeps the i-th of "96/165".
+BOUND_TABS = {
+    "football": [
+        ("Passing", "Passing", [("C/ATT", "CMP", 0), ("C/ATT", "ATT", 1), "YDS", ("TDS", "TD"), "INT"], "YDS",
+         [("YDS", "Passing", "yds", "TD")]),
+        ("Rushing", "Rushing", [("CAR", "ATT"), "YDS", ("YPC", "AVG"), ("TDS", "TD")], "YDS",
+         [("YDS", "Rushing", "yds", "TD")]),
+        ("Receiving", "Receiving", ["REC", "YDS", ("YPC", "AVG"), ("TDS", "TD")], "YDS",
+         [("YDS", "Receiving", "yds", "TD")]),
+        ("Defense", "Defense", ["TOT", "SOLO", "TFL", ("SACKS", "SACK")], "TOT", [("TOT", "Tackles", "tackles", None)]),
+    ],
+    "basketball": [
+        ("Players", "Player Stats", ["GP", "PTS", ("RBD", "REB"), "AST", "STL", ("FGPCT", "FG%"), ("3PPCT", "3PT%")],
+         "PTS", [("PTS", "Points", "pts", None), ("REB", "Rebounds", "reb", None), ("AST", "Assists", "ast", None)]),
+    ],
+    "hockey": [
+        ("Skaters", "Box Score", ["GP", "G", ("AST", "A"), "PTS", "+/-", "PIM"], "PTS", [("PTS", "Points", "pts", "G")]),
+        ("Goalies", "Goalkeeping", ["MIN", "SV", "GA", ("PCT", "SV%")], "SV", [("SV", "Saves", "saves", None)]),
+    ],
+    "soccer": [
+        ("Field", "Box Score", ["GP", "G", ("AST", "A"), "PTS", ("SHT", "SH"), "SOG"], "PTS",
+         [("G", "Goals", "goals", "A")]),
+        ("Keepers", "Goalkeeping", ["MIN", "SV", "GA", ("PCT", "SV%")], "SV", [("SV", "Saves", "saves", None)]),
+    ],
+    "baseball": [
+        ("Batting", "Hitting", ["AVG", "AB", "H", "HR", "RBI", "R"], "H", [("H", "Hits", "hits", "HR")]),
+        ("Pitching", "Pitching", ["ERA", ("REC", "W", 0), "IP", "SO", "BB", "SV"], "SO",
+         [("SO", "Strikeouts", "K", None)]),
+    ],
+}
+BOUND_TABS["softball"] = BOUND_TABS["baseball"]
 # A "made-and-more" cell keeps one count: tackles for loss before their yards, minutes after the penalties.
 FIRST = {"TFL-YDS", "SCK-YDS", "GP-GS", "W-L", "SB"}
 LAST = {"PN-PIM"}
@@ -191,15 +248,17 @@ def team_id(opponent, teams):
     return None
 
 
-def due(db, today, team, activity_id):
-    """Read when it has no season yet, or played yesterday or the day before (a late final)."""
+def due(db, today, team, activity_id, sports=None):
+    """Read when it has no season yet, or played yesterday or the day before (a late final). `sports`: a high
+    school's games of this sport only, as club_events names them ("Boys Basketball"), not its JV's or other sports'."""
     have = db.rest("GET", f"team_seasons?select=season&activity_id=eq.{activity_id}&limit=1")
     if not have:
         return True
     ids = quote("{" + team + "}", safe="")
     since = (today - timedelta(days=2)).isoformat()
+    only = "&sport=in.(" + ",".join(quote(f'"{s}"', safe="") for s in sports) + ")" if sports else ""
     played = db.rest("GET", f"club_events?select=id,sport,title&team_ids=cs.{ids}&event_date=gte.{since}"
-                            f"&event_date=lt.{today.isoformat()}&status=eq.approved")
+                            f"&event_date=lt.{today.isoformat()}&status=eq.approved{only}")
     return bool(played)
 
 
@@ -223,6 +282,122 @@ def read_team(team, activity, slug, sport, today, teams, fetch=run.fetch):
     return season_row, rows
 
 
+def school_year(sport, season_name):
+    """Bound's school year for one of our seasons: football "2026" and hockey "2026-27" are "2026-27", baseball
+    "2027" is "2026-27"."""
+    if len(season_name) > 4:
+        return season_name
+    y = int(season_name) - (1 if sport in SPRING else 0)
+    return f"{y}-{str(y + 1)[2:]}"
+
+
+def page_data(page):
+    """A Bound page's data: Nuxt's __NUXT_DATA__, a list where each value points at others by index."""
+    m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
+    if not m:
+        raise ValueError("no page data")
+    d, memo = json.loads(m[1]), {}
+    wraps = {"Reactive", "ShallowReactive", "Ref", "ShallowRef", "EmptyRef", "Set", "Map", "Date", "NuxtError"}
+
+    def at(i):
+        if i in memo:
+            return memo[i]
+        v = d[i]
+        if isinstance(v, list) and v and isinstance(v[0], str) and v[0] in wraps:
+            memo[i] = at(v[1]) if len(v) > 1 and type(v[1]) is int else None
+        elif isinstance(v, list):
+            memo[i] = out = []
+            out.extend(at(x) if type(x) is int else x for x in v)
+        elif isinstance(v, dict):
+            memo[i] = out = {}
+            out.update({k: at(x) if type(x) is int else x for k, x in v.items()})
+        else:
+            memo[i] = v
+        return memo[i]
+    return at(0)["data"]
+
+
+def short_name(first, last):
+    """High school players as first initial and last name (Jesse's yes, team-pages 01 question 2)."""
+    first, last = (first or "").strip(), (last or "").strip()
+    return f"{first[:1]}. {last}" if first and last else last or first
+
+
+def bound_team(page, tabs):
+    """A Bound stats page as (record, games, players) for its team, players by our name: {"uni", "pos", "stats"}."""
+    data = page_data(page)
+    team = next(v for k, v in data.items() if k.startswith("GET /api/teams/slug/"))
+    us = team["IDTeam"]
+    games = []
+    for c in (team.get("CompDictionary") or {}).values():
+        sides = list((c.get("TeamDictionary") or {}).values())
+        mine = [s for s in sides if s["IDTeam"] == us]
+        if not (c.get("FinalFlag") and c.get("HeadToHeadFlag") and c.get("Status") == "active") or \
+                c.get("ExhibitionFlag") or len(sides) != 2 or not mine:
+            continue
+        them = next(s for s in sides if s is not mine[0])
+        when = datetime.fromisoformat(c["StartDateTime"].replace("Z", "+00:00")).astimezone(ZoneInfo(c.get(
+            "Timezone") or "America/Chicago"))
+        games.append({"date": when.date().isoformat(), "opponent": them["Name"], "round": None,
+                      "home": bool(mine[0].get("HomeFlag")), "us": mine[0]["Score"], "them": them["Score"]})
+    people = team.get("AthleteDictionary") or {}
+    groups = {g["Title"]: g for k, v in data.items() if k.startswith("POST /api/teams/") and "/stats" in k
+              for g in v}
+    players, names = {}, {}
+    for tab, title, cols, _, _ in tabs:
+        g = groups.get(title)
+        if not g:
+            continue
+        abbr = {h["MetricId"]: h["Abbr"] for h in g["HeaderItems"]}
+        for row in g["Rows"]:
+            a = row.get("AthleteData") or {}
+            p = people.get(row.get("AthleteId")) or {}
+            if row.get("CompetitorType") != "athlete":
+                continue
+            first, last = p.get("FirstName"), p.get("LastName")
+            if not last:
+                first, _, last = (a.get("FullName") or "").partition(" ")
+            name = names.get(row["AthleteId"])
+            if not name:  # two players a name: the second keeps two letters of the first name
+                name = short_name(first, last)
+                if name in players:
+                    name = f"{(first or '')[:2]}. {last}"
+                names[row["AthleteId"]] = name
+            cells = {abbr.get(m["MetricId"]): str(m.get("ValueDisplay", "")) for m in row.get("MetricItems") or []}
+            line = {}
+            for c in cols:
+                theirs, ours, part = (c, c, None) if isinstance(c, str) else (*c, None)[:3]
+                v = cells.get(theirs)
+                if v is not None:
+                    line[ours] = re.split(r"[/-]", v)[part] if part is not None and re.search(r"[/-]", v[1:]) else v
+            uni = a.get("JerseyNumberHome") or p.get("JerseyNumberHome")
+            pl = players.setdefault(name, {"uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
+                                           "pos": a.get("PositionDisplay") or None, "stats": {}})
+            pl["stats"][tab] = line
+    return (team.get("Wins", 0), team.get("Losses", 0), team.get("Ties", 0)), sorted(games, key=lambda g: g["date"]), \
+        players
+
+
+def read_bound(team, activity, school, slug, sport, today, teams, fetch=run.fetch):
+    """One high school team's season and players as rows for the two tables; (None, []) out of its season."""
+    name = season(sport, today)
+    year = school_year(sport, name)
+    if year != school_year("football", season("football", today)):
+        return None, []  # last spring's season needs a sign-in; this sport's next one hasn't started
+    url = f"{BOUND}/{school}/{slug}/v/stats/{year}"
+    (w, l, t), games, players = bound_team(fetch(url, headers={"User-Agent": BOUND_UA})[1], BOUND_TABS[sport])
+    if not games and not players and not (w or l or t):
+        return None, []
+    games = [{**g, "team_id": team_id(g["opponent"], teams)} for g in games]
+    season_row = {"team_id": team, "activity_id": activity, "season": name, "wins": w, "losses": l, "ties": t,
+                  "conf_name": None, "conf_wins": None, "conf_losses": None, "conf_ties": None, "games": games,
+                  "tabs": tab_rows(BOUND_TABS[sport]), "live": False, "source_url": url,
+                  "read_at": today.isoformat() + "T12:00:00Z"}
+    rows = [{"team_id": team, "activity_id": activity, "season": name, "uni": p["uni"], "pos": p["pos"], "name": n,
+             "stats": p["stats"], "source_url": url} for n, p in players.items()]
+    return season_row, rows
+
+
 def keep(run_, dry_run=False):
     """The morning's step: each due team read and written, one line each; anything that breaks is one line."""
     try:
@@ -239,20 +414,30 @@ def keep(run_, dry_run=False):
 def kept_lines(db, today, dry_run, every=False):
     teams = db.rest("GET", "teams?select=id,name,short_name,aliases")
     acts = {(a["team_id"], a["name"]): a["id"] for a in db.rest(
-        "GET", "team_activities?select=id,team_id,name&team_id=in.(saint-johns,saint-benedict)")}
+        "GET", "team_activities?select=id,team_id,name&team_id=in.(" + ",".join(["saint-johns", "saint-benedict",
+                                                                                *HS_SCHOOLS]) + ")")}
+    jobs = [(team, act_name, None, lambda a, t=team, s=slug, sp=sport: read_team(t, a, s, sp, today, teams))
+            for team, act_name, slug, sport in TEAMS]
+    for team, school in HS_SCHOOLS.items():
+        for slug, sport, played, names in HS_SPORTS:
+            act_name = next((n for n in names if (team, n) in acts), None)
+            if act_name:
+                jobs.append((team, act_name, played, lambda a, t=team, sc=school, s=slug, sp=sport:
+                             read_bound(t, a, sc, s, sp, today, teams)))
     lines = []
-    for team, act_name, slug, sport in TEAMS:
+    for team, act_name, played, read in jobs:
         activity = acts.get((team, act_name))
         what = f"{team} {act_name}"
-        if not activity or not (every or due(db, today, team, activity)):
+        if not activity or not (every or due(db, today, team, activity, played)):
             continue
         try:
-            season_row, rows = read_team(team, activity, slug, sport, today, teams)
+            season_row, rows = read(activity)
         except Exception as e:
             lines.append(f"- Team season for {what} not read: {' '.join(str(e).split())[:160]}")
             continue
         if not season_row:
-            lines.append(f"- Team season for {what}: nothing on its pages yet")
+            if played is None:  # a high school sport out of season or not on Bound says nothing
+                lines.append(f"- Team season for {what}: nothing on its pages yet")
             continue
         if not dry_run:
             db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", season_row,
@@ -295,6 +480,38 @@ STATS = """<caption class="hide">Individual Passing Statistics</caption><tbody><
  <td data-label="SCK-YDS">0.5-5</td><td data-label="INT">2</td></tr></tbody></table>"""
 
 
+def bound_page():
+    """A small Bound stats page, its data packed the way Nuxt packs it (each value an index into one list)."""
+    def side(team, name, score, home):
+        return {"IDTeam": team, "Name": name, "Score": score, "HomeFlag": home}
+    game = {"FinalFlag": True, "HeadToHeadFlag": True, "Status": "active", "ExhibitionFlag": False,
+            "StartDateTime": "2026-09-05T00:00:00.000Z", "Timezone": "America/Chicago",
+            "TeamDictionary": {"a": side("us", "Sauk Rapids-Rice", 21, False), "b": side("m", "Monticello", 14, True)}}
+    data = {"GET /api/teams/slug/mn/fb/2026-27/saukrapidsrice/v": {
+        "IDTeam": "us", "Wins": 1, "Losses": 0, "Ties": 0,
+        "CompDictionary": {"g1": game, "g2": {**game, "ExhibitionFlag": True}, "g3": {**game, "FinalFlag": False}},
+        "AthleteDictionary": {"z": {"FirstName": "Aiden", "LastName": "Zimmer"},
+                              "z2": {"FirstName": "Alex", "LastName": "Zimmer"}}},
+        "POST /api/teams/us/stats {}": [{"Title": "Passing", "HeaderItems": [
+            {"MetricId": "m1", "Abbr": "C/ATT"}, {"MetricId": "m2", "Abbr": "YDS"}, {"MetricId": "m3", "Abbr": "TDS"}],
+            "Rows": [{"CompetitorType": "athlete", "AthleteId": "z",
+                      "AthleteData": {"FullName": "Aiden Zimmer", "JerseyNumberHome": "9", "PositionDisplay": "QB/DB"},
+                      "MetricItems": [{"MetricId": "m1", "ValueDisplay": "96/165"},
+                                      {"MetricId": "m2", "ValueDisplay": "1402"}, {"MetricId": "m3", "ValueDisplay": "7"}]},
+                     {"CompetitorType": "athlete", "AthleteId": "z2", "AthleteData": {"JerseyNumberHome": "12"},
+                      "MetricItems": []}]}]}
+    flat = []
+
+    def put(v):
+        flat.append(None)
+        i = len(flat) - 1
+        flat[i] = ({k: put(x) for k, x in v.items()} if isinstance(v, dict) else [put(x) for x in v]
+                   if isinstance(v, list) else v)
+        return i
+    put({"data": data})
+    return f'<script type="application/json" id="__NUXT_DATA__">{json.dumps(flat)}</script>'
+
+
 def selftest():
     ok = True
 
@@ -323,6 +540,16 @@ def selftest():
     check("no team for a stranger", team_id("Hanover College", teams), None)
     check("tabs for the page", tab_rows(TABS["football"])[3]["leaders"][0], {"col": "TOT", "label": "Tackles",
                                                                             "unit": "tackles", "also": None})
+    check("Bound's school year", [school_year("football", "2026"), school_year("hockey", "2026-27"),
+                                  school_year("baseball", "2027")], ["2026-27", "2026-27", "2026-27"])
+    check("a kid's name", short_name("Payten", "Remer"), "P. Remer")
+    b = bound_team(bound_page(), BOUND_TABS["football"])
+    check("Bound's record and games: the scrimmage and the game not played left out, the date in Minnesota",
+          b[:2], ((1, 0, 0), [{"date": "2026-09-04", "opponent": "Monticello", "round": None, "home": False,
+                               "us": 21, "them": 14}]))
+    check("Bound's lines: C/ATT split, renamed, by our short name", b[2]["A. Zimmer"],
+          {"uni": "9", "pos": "QB/DB", "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
+    check("two players one short name", sorted(b[2]), ["A. Zimmer", "Al. Zimmer"])
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
