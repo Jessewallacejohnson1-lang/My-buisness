@@ -412,36 +412,9 @@ private struct LoadingNotices: View {
 /// (BP app references/notifications-empty: Hypelist's empty Notifications, mock Jesse said yes to
 /// on 2026-11-19, https://claude.ai/artifact/A5me3JvFYXGWZjs8YPQVFB). The bell is placeholder art.
 private struct EmptyNotifications: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var rings = 0
-    @State private var held = false
-
     var body: some View {
         VStack(spacing: NoticeMetric.bellToWords) {
-            Image("EmptyBell")
-                .keyframeAnimator(initialValue: 0.0, trigger: rings) { bell, degrees in
-                    bell.rotationEffect(.degrees(degrees), anchor: .top)
-                } keyframes: { _ in
-                    // The mock's swing: 14°, −11°, 7°, −4°, 2°, rest, in 0.9 s.
-                    KeyframeTrack {
-                        CubicKeyframe(14, duration: 0.11)
-                        CubicKeyframe(-11, duration: 0.14)
-                        CubicKeyframe(7, duration: 0.14)
-                        CubicKeyframe(-4, duration: 0.15)
-                        CubicKeyframe(2, duration: 0.15)
-                        CubicKeyframe(0, duration: 0.21)
-                    }
-                }
-                .contentShape(Rectangle())
-                // Rings on touch-down, once per touch.
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        guard !held else { return }
-                        held = true
-                        if !reduceMotion { rings += 1 }
-                    }
-                    .onEnded { _ in held = false })
-                .accessibilityHidden(true)
+            RingingBell(height: 84)
             Text("No notifications, yet!")
                 .appleFont(14)
                 .foregroundStyle(Hue.ink)
@@ -449,6 +422,46 @@ private struct EmptyNotifications: View {
                 .allowsHitTesting(false)
         }
         .padding(.top, NoticeMetric.emptyDrop * 2)
-        .onAppear { if !reduceMotion { rings += 1 } }
+    }
+}
+
+/// The yellow bell, `height` pt tall, that rings once as it shows and again at a touch: the bell page's empty state,
+/// and onboarding's ask (BP app notifications 05). Drawn at 124 pt, so it is sharp up to that size.
+struct RingingBell: View {
+    let height: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var rings = 0
+    @State private var held = false
+
+    var body: some View {
+        Image("EmptyBell")
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .keyframeAnimator(initialValue: 0.0, trigger: rings) { bell, degrees in
+                bell.rotationEffect(.degrees(degrees), anchor: .top)
+            } keyframes: { _ in
+                // The mock's swing: 14°, −11°, 7°, −4°, 2°, rest, in 0.9 s.
+                KeyframeTrack {
+                    CubicKeyframe(14, duration: 0.11)
+                    CubicKeyframe(-11, duration: 0.14)
+                    CubicKeyframe(7, duration: 0.14)
+                    CubicKeyframe(-4, duration: 0.15)
+                    CubicKeyframe(2, duration: 0.15)
+                    CubicKeyframe(0, duration: 0.21)
+                }
+            }
+            .contentShape(Rectangle())
+            // Rings on touch-down, once per touch.
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !held else { return }
+                    held = true
+                    if !reduceMotion { rings += 1 }
+                }
+                .onEnded { _ in held = false })
+            .accessibilityHidden(true)
+            .onAppear { if !reduceMotion { rings += 1 } }
     }
 }

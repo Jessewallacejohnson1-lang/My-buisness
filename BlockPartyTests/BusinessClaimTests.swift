@@ -149,7 +149,9 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertTrue(yes.allowed)
         store.answerBusiness(true)
         XCTAssertFalse(store.askingBusiness)
-        XCTAssertTrue(store.finished, "no interests, places or friends: a business finds its page instead")
+        XCTAssertEqual(store.step, .alerts, "no interests, places or friends: the alerts ask, then its page (notifications 05)")
+        store.answeredAlerts()
+        XCTAssertTrue(store.finished, "a business finds its page instead")
         XCTAssertTrue(OnboardingStore.takeSetup(defaults))
         XCTAssertFalse(OnboardingStore.takeSetup(defaults), "once")
     }

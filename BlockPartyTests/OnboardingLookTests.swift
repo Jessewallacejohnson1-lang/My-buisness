@@ -31,6 +31,12 @@ final class OnboardingLookTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(cake.size.height * cake.scale, BigArt.art * 3)
     }
 
+    /// The alerts ask's yellow bell (notifications 05) is the bell page's, drawn sharp for its 124 pt on a 3x screen.
+    func testTheAsksBellIsSharpAt124() throws {
+        let bell = try XCTUnwrap(UIImage(named: "EmptyBell"))
+        XCTAssertGreaterThanOrEqual(bell.size.height * bell.scale, 124 * 3)
+    }
+
     /// Under 13's art is one emoji, drawn by Apple's emoji font.
     func testUnder13ArtIsOneEmoji() {
         XCTAssertEqual(OnboardingTooYoung.art.count, 1)

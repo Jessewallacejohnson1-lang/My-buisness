@@ -20,6 +20,8 @@ import SwiftUI
 /// photo (onboarding 55; BP app launch-ready 25).
 enum OnboardingStep: Int, CaseIterable {
     case welcome, profile, called, photo, birthday, interests, follow, schools, friends, contacts
+    /// The ask before Apple's alerts question, the last step on every way to Done (BP app notifications 05).
+    case alerts
 
     /// The dashes start at Birthday: the Name and Photo steps have none, as Clubhouse's (onboarding 55).
     static let firstDashed: OnboardingStep = .birthday
@@ -44,6 +46,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .schools:   "Follow any schools?"
         case .friends:   "Find your friends"
         case .contacts:  "Friends on BlockParty"
+        case .alerts:    "Turn on notifications"
         }
     }
 
@@ -58,6 +61,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .schools:   "graduationcap"
         case .friends:   "person.2"
         case .contacts:  "person.2"
+        case .alerts:    "bell"
         }
     }
 
@@ -65,7 +69,7 @@ enum OnboardingStep: Int, CaseIterable {
     /// step keeps Luma's grey.
     var tint: Color? {
         switch self {
-        case .profile, .called, .photo, .friends: Hue.bigArtFriends
+        case .profile, .called, .photo, .friends, .alerts: Hue.bigArtFriends
         case .birthday: Hue.bigArtBirthday
         default:        nil
         }
@@ -133,6 +137,8 @@ struct OnboardingNext: Equatable {
         case business
         /// Find your friends: Apple's contacts prompt.
         case askContacts
+        /// The ask's Next: Apple's alerts question, then Done (BP app notifications 05).
+        case askAlerts
         /// Interests' circles burst, then the step moves on; at once under Reduce Motion.
         case burst
         case next
@@ -207,6 +213,9 @@ final class OnboardingStore {
     private(set) var askingBusiness = false
     /// It was answered this time through, so Back then Next doesn't ask again.
     private var businessAnswered = false
+    /// This phone has answered Apple's alerts question, here or before (a second account on the phone): Done comes
+    /// with no ask. The flow reads it as it opens (BP app notifications 05).
+    var alertsAnswered = false
     private(set) var requests: [String] {
         didSet { defaults.set(requests, forKey: Self.requestsKey) }
     }
@@ -371,6 +380,7 @@ final class OnboardingStore {
             return OnboardingNext(title: any ? "Next" : "Skip", allowed: true)
         case .friends: return OnboardingNext(title: "Next", allowed: true, action: .askContacts)
         case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
+        case .alerts: return OnboardingNext(title: "Next", allowed: true, action: .askAlerts)
         }
     }
 
@@ -419,16 +429,16 @@ final class OnboardingStore {
             askingBusiness = true
             return
         }
-        guard let after = OnboardingStep(rawValue: step.rawValue + 1) else { return finish() }
+        guard let after = OnboardingStep(rawValue: step.rawValue + 1), after != .alerts else { return toDone() }
         // "What Mom calls you" starts on the first name (launch-ready 25).
         if after == .called, displayName == nil, let first { name = first }
         move(to: after, forward: true)
     }
 
     /// Back a step. On the first question it is the flow's sign-out instead (launch-ready 25): the account stays, and
-    /// Log in brings it back here.
+    /// Log in brings it back here. None on the ask: Apple's question is its only way on (notifications 05).
     func back() {
-        guard step != .profile, let before = OnboardingStep(rawValue: step.rawValue - 1) else { return }
+        guard step != .profile, step != .alerts, let before = OnboardingStep(rawValue: step.rawValue - 1) else { return }
         move(to: before, forward: false)
     }
 
@@ -489,7 +499,7 @@ final class OnboardingStore {
         businessAnswered = true
         guard yes else { return next(now: now) }
         defaults.set(true, forKey: Self.setupKey)
-        finish()
+        toDone()
     }
 
     /// The business setup's turn, once: true when a sign-up just said yes (`OwnerModel.openSetupIfAsked`).
@@ -532,7 +542,7 @@ final class OnboardingStore {
     /// before going back.
     func skipFriends() {
         requests = []
-        finish()
+        toDone()
     }
 
     /// Apple's contacts prompt answered on Find your friends: allowed goes on to Contacts, refused ends
@@ -541,6 +551,20 @@ final class OnboardingStore {
     func answeredContacts(allowed: Bool) {
         guard step == .friends else { return }
         allowed ? next() : skipFriends()
+    }
+
+    /// Every way to Done (Contacts' Next, Not now, contacts refused, a business's yes) passes the ask first, once,
+    /// while this phone hasn't answered Apple (BP app notifications 05: most neighbours skip Contacts).
+    private func toDone() {
+        alertsAnswered ? finish() : move(to: .alerts, forward: true)
+    }
+
+    /// Apple's alerts question answered on the ask, either way: Done. Only once, and only from the ask: a second
+    /// tap's answer lands too.
+    func answeredAlerts() {
+        guard step == .alerts, !finishedHere else { return }
+        alertsAnswered = true
+        finish()
     }
 
     func finish() {
@@ -686,6 +710,7 @@ struct OnboardingFlow: View {
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
+        .task { await readAlertsAnswered() }
         // Reached Follow 3 or Schools with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
             if step == .follow || step == .schools { readAgain() }
@@ -755,7 +780,10 @@ struct OnboardingFlow: View {
                     if store.screen == .step(.profile) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(form.busy || form.signingIn)
+                    .disabled(form.busy || form.signingIn || screen == .step(.alerts))
+                    // None on the ask, as Instagram's: Apple's question is its only way on (notifications 05).
+                    .opacity(screen == .step(.alerts) ? 0 : 1)
+                    .accessibilityHidden(screen == .step(.alerts))
                     // On the first Name step it signs out, so VoiceOver says so.
                     .accessibilityLabel(screen == .step(.profile) ? "Log out" : "Back")
                 OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: screen.deep)
@@ -881,6 +909,9 @@ struct OnboardingFlow: View {
             case .step(.friends):
                 // Jesse's market drawing over the ask (onboarding 51), no icon circle.
                 OnboardingFriendsAsk(focused: $questionFocused)
+            case .step(.alerts):
+                // The yellow bell and the ask, where Instagram's sign-up puts them (notifications 05).
+                OnboardingAlertsAsk(focused: $questionFocused)
             case .step(.contacts):
                 // Contacts' question scrolls away with its search and rows, as Interests' does (onboarding 37).
                 OnboardingContactsList(model: contacts, requests: store.requests,
@@ -1029,6 +1060,7 @@ struct OnboardingFlow: View {
             }
         case .business: return go { [store] in store.answerBusiness(true) }
         case .askContacts: return askContacts
+        case .askAlerts: return askAlerts
         // Interests' circles burst first, and move on when it's done; Reduce Motion goes at once.
         case .burst where !reduceMotion: return { bursting = true }
         case .burst, .next: return go { [store] in store.next() }
@@ -1121,6 +1153,24 @@ struct OnboardingFlow: View {
             let allowed = status == .authorized || status == .limited
             go { [store] in store.answeredContacts(allowed: allowed) }()
         }
+    }
+
+    /// The ask's Next: Apple's alerts question, which answers at once when it was settled before; either answer goes
+    /// on to Done (notifications 05).
+    private func askAlerts() {
+        Task {
+            await Push.ask()
+            go { [store] in store.answeredAlerts() }()
+        }
+    }
+
+    /// Whether this phone has answered Apple's alerts question, read as the flow opens: answered, no ask before Done.
+    private func readAlertsAnswered() async {
+        #if DEBUG
+        // UI tests can't reset Apple's answer, so they never meet the ask.
+        if LaunchFlags.has(.uiTests) { store.alertsAnswered = true; return }
+        #endif
+        if !(await Push.notAsked()) { store.alertsAnswered = true }
     }
 
     /// A move between steps, on the slide's timing.

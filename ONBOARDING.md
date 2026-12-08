@@ -64,7 +64,11 @@ Interests' white one. Schools left Follow 3 and Interests for a step of their ow
 2026-12-07; `OnboardingSchools.swift`): "Follow any schools?", the 11 schools of `Town.schoolsStep` in Follow 3's
 circles, each crest on dark glass; a tap on a school with activities opens its sheet (Apple's sheet, the school page's
 top, Follow, Search and a star on each activity, its top folding into the bar as the list scrolls), one with none
-follows on the tap; its pill says Skip till a school or an activity is followed. Duolingo's
+follows on the tap; its pill says Skip till a school or an activity is followed. The alerts ask (BP app notifications 05,
+2026-12-07; `OnboardingAlerts.swift`) is the last step on every way to Done (after Contacts, Not now on Find your
+friends, contacts refused, a business's yes): Instagram's sign-up "Turn on notifications" page, its spacing measured,
+with the bell page's yellow bell ringing in the middle and one Next that brings Apple's question; no back, no Not now. A
+phone that has answered Apple's question goes straight to Done. Duolingo's
 chunky bar, glint and raised button and chips are gone. Everything below this
 section still holds, except where the spec says otherwise: between steps only the question slides
 (Reduce Motion: a cross-fade), not a cross-fade of the whole step.
@@ -154,14 +158,16 @@ per step, or a frame-montage of the flow. A build is not done until that passes.
 - **One tap per step wherever possible.** Typing is the most expensive input; reserve
   it for the phone number and its code, and the name (Bio left onboarding in BP app onboarding 55).
 - **No dead ends.** Back always goes somewhere real, and a first step with nowhere to
-  go back to shows no back button at all rather than a dead one.
+  go back to shows no back button at all rather than a dead one. The alerts ask has none either: Apple's design guide
+  gives the page before its question one way on, the question itself.
 - **Progress is always visible** from Birthday on, and always honest — the bar's total is the real number
   of steps, never padded to make the flow look shorter.
 - **Never block on the network.** Advance optimistically and reconcile in the
   background; a failed write surfaces later in context, it does not trap someone on
   step 3.
 - **Permissions are asked in context, with the reason, at the moment they pay off** —
-  never a stack of system prompts up front.
+  never a stack of system prompts up front. The alerts ask is the one onboarding asks without its moment (Jesse,
+  2026-12-07, BP app notifications 05): one page, then Apple's question, as the last step before Done.
 - **No value wall.** The app shows something worth seeing before it asks for anything.
 - **Resume where they left off.** Quitting mid-flow and relaunching returns to the same
   step with the same answers, never back to screen one.

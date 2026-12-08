@@ -1,9 +1,10 @@
 //
 //  PushAsk.swift
 //  Block Party — the ask before Apple's (BP app docs/plans/notifications, tickets 01 and 03): a sheet at the first
-//  moment an alert would help, never on the first open (Jesse's Q11): the first Attend, the first message sent, the
-//  first Add friend. It shows the alert you'd get, then "Turn on" brings Apple's own ask, which Apple shows only once.
-//  Each moment asks at most once, and only while Apple's answer is still to come.
+//  moment an alert would help (Jesse's Q11): the first Attend, the first message sent, the first Add friend. Onboarding
+//  asks too, as its last step (notifications 05), so this sheet is for accounts that skipped it (Log in on a new
+//  phone, the review team's demo account). It shows the alert you'd get, then "Continue" brings Apple's own ask, which
+//  Apple shows only once. Each moment asks at most once, and only while Apple's answer is still to come.
 //
 //  Mock Jesse said yes to on 2026-12-05 (01's "1. The ask"): https://claude.ai/artifact/3bzHgcmmxnBmq9fwMEP6FS; plain
 //  alerts with the app icon at Launch (03's Q1, 2026-12-07).
@@ -101,7 +102,9 @@ final class PushAsk {
     }
 }
 
-/// 01's sheet: the alert you'd get, "Turn on notifications", its line, Turn on and Not now.
+/// 01's sheet: the alert you'd get, "Turn on notifications", its line and one Continue. Apple's design guide for a
+/// screen before its question: one button, "Continue" or "Next", and no way out but the question, so no Not now and
+/// no swipe down (Jesse's yes, notifications 05, an exception to Taste's sheets that drag to dismiss).
 struct PushAskSheet: View {
     let moment: PushAsk.Moment
     @Environment(\.dismiss) private var dismiss
@@ -109,7 +112,7 @@ struct PushAskSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             alert
-                .padding(.top, 21)                      // under Apple's grabber: 01's 10 + 5 + 16, less the grabber's own
+                .padding(.top, 21)                      // the sheet's top to the alert, as it sat under the grabber
             Text("Turn on notifications")
                 .font(.sansBold(22))
                 .foregroundStyle(Hue.ink)
@@ -124,7 +127,7 @@ struct PushAskSheet: View {
                 dismiss()
                 Task { await Push.ask() }
             } label: {
-                Text("Turn on")
+                Text("Continue")
                     .font(.displaySemi(17))
                     .foregroundStyle(Hue.paper)
                     .frame(maxWidth: .infinity, minHeight: 50)
@@ -132,27 +135,19 @@ struct PushAskSheet: View {
             }
             .buttonStyle(.press(.squish))
             .padding(.top, 18)
-            Button { dismiss() } label: {
-                Text("Not now")
-                    .font(.displaySemi(16))
-                    .foregroundStyle(Hue.ink)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.dim))
-            .padding(.top, 4)
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 10)
         .presentationDetents([.height(Self.height)])
-        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled()
         // White, as 01's mock draws it (the system sheet's glass took the page's colour behind it).
         .presentationBackground(Hue.surface)
         .onAppear { PushAsk.shared.shown(moment) }
     }
 
-    /// 01's sheet: the alert 62, the title 22 + 16, its line 2 lines of 15 + 6, Turn on 50 + 18, Not now 44 + 4.
-    static let height: CGFloat = 330
+    /// 01's sheet: the alert 62, the title 22 + 16, its line 2 lines of 15 + 6, Continue 50 + 18 (Not now's 44 + 4
+    /// left with it, notifications 05).
+    static let height: CGFloat = 282
 
     /// The alert as Apple draws it on the lock screen: the app icon, its top line with "now", its words.
     private var alert: some View {

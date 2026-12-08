@@ -22,11 +22,11 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.barIndex, 0)
         var indexes: [Int] = []
         for _ in 1..<OnboardingStep.allCases.count { store.next(); indexes.append(store.barIndex) }
-        XCTAssertEqual(indexes, [0, 0, 0, 1, 2, 3, 4, 5, 6], "the Name steps and Photo have no dashes (onboarding 55)")
-        XCTAssertEqual(OnboardingStep.barTotal, 6, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55); Schools after Follow 3 (61)")
-        XCTAssertEqual(store.step, .contacts)
+        XCTAssertEqual(indexes, [0, 0, 0, 1, 2, 3, 4, 5, 6, 7], "the Name steps and Photo have no dashes (onboarding 55)")
+        XCTAssertEqual(OnboardingStep.barTotal, 7, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55); Schools after Follow 3 (61); the alerts ask last (notifications 05)")
+        XCTAssertEqual(store.step, .alerts)
         XCTAssertFalse(store.finished)
-        store.next()
+        store.answeredAlerts()
         XCTAssertTrue(store.finished)
     }
 
@@ -55,6 +55,7 @@ final class OnboardingStoreTests: XCTestCase {
         let store = OnboardingStore(defaults: defaults)
         while store.step != .friends { store.next() }
         store.skipFriends()
+        store.answeredAlerts()
         XCTAssertTrue(store.finishedHere, "finished through the flow: the Done island's")
         let again = OnboardingStore(defaults: defaults)
         XCTAssertTrue(again.finished)
@@ -867,7 +868,9 @@ final class OnboardingStoreTests: XCTestCase {
         store.toggleRequest("maya")
         store.toggleRequest("sam")
         store.next()
-        XCTAssertTrue(store.finished, "the button moves on: Contacts is the last step")
+        XCTAssertEqual(store.step, .alerts, "the button moves on to the ask")
+        store.answeredAlerts()
+        XCTAssertTrue(store.finished)
         await store.saveAnswers { _, _, _ in }
         var sent: [String] = []
         await store.sendRequests { sent.append($0) }
@@ -877,6 +880,7 @@ final class OnboardingStoreTests: XCTestCase {
     func testNoneTickedMovesOnWithNoneSent() async {
         let store = onContacts()
         store.next()
+        store.answeredAlerts()
         XCTAssertTrue(store.finished)
         await store.saveAnswers { _, _, _ in }
         var sent: [String] = []
@@ -892,6 +896,7 @@ final class OnboardingStoreTests: XCTestCase {
         store.back()
         XCTAssertEqual(store.step, .friends)
         store.skipFriends()
+        store.answeredAlerts()
         XCTAssertTrue(store.finished)
         await store.saveAnswers { _, _, _ in }
         var sent: [String] = []
@@ -907,6 +912,8 @@ final class OnboardingStoreTests: XCTestCase {
         refused.toggleRequest("maya")
         refused.back()
         refused.answeredContacts(allowed: false)
+        XCTAssertEqual(refused.step, .alerts, "refused goes on to the ask, as Not now")
+        refused.answeredAlerts()
         XCTAssertTrue(refused.finished)
         XCTAssertTrue(refused.finishedHere, "the Done island's")
         XCTAssertEqual(refused.requests, [])
@@ -919,6 +926,45 @@ final class OnboardingStoreTests: XCTestCase {
         allowed.answeredContacts(allowed: false)
         XCTAssertEqual(allowed.step, .contacts, "a second tap's answer doesn't end the flow")
         XCTAssertFalse(allowed.finished)
+    }
+
+    // MARK: The alerts ask (BP app notifications 05)
+
+    /// Every way to Done passes the ask while this phone hasn't answered Apple: Not now on Find your friends included,
+    /// which skips Contacts (most neighbours). Its one Next is the only way on: no back, and a second answer moves
+    /// nothing.
+    func testEveryWayToDonePassesTheAskOnce() {
+        let notNow = OnboardingStore(defaults: defaults)
+        while notNow.step != .friends { notNow.next() }
+        notNow.skipFriends()
+        XCTAssertEqual(notNow.step, .alerts)
+        XCTAssertEqual(notNow.barIndex, OnboardingStep.barTotal, "its dash is the last")
+        XCTAssertFalse(notNow.finished)
+        notNow.back()
+        XCTAssertEqual(notNow.step, .alerts, "no back on the ask")
+        notNow.answeredAlerts()
+        XCTAssertTrue(notNow.finished)
+        XCTAssertTrue(notNow.finishedHere)
+
+        defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+        let early = onContacts()
+        early.answeredAlerts()
+        XCTAssertFalse(early.finished, "an answer off the ask moves nothing")
+    }
+
+    /// A phone that has answered Apple's question before (a second account on it) goes straight to Done.
+    func testAPhoneThatAnsweredBeforeSkipsTheAsk() {
+        let contacts = onContacts()
+        contacts.alertsAnswered = true
+        contacts.next()
+        XCTAssertTrue(contacts.finished)
+
+        defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+        let notNow = OnboardingStore(defaults: defaults)
+        notNow.alertsAnswered = true
+        while notNow.step != .friends { notNow.next() }
+        notNow.skipFriends()
+        XCTAssertTrue(notNow.finished)
     }
 
     func testTooYoungForgetsTheRequests() {
@@ -953,6 +999,7 @@ final class OnboardingStoreTests: XCTestCase {
             (.schools, "Skip", true, 0, .next),
             (.friends, "Next", true, 0, .askContacts),
             (.contacts, "Next", true, 0, .next),
+            (.alerts, "Next", true, 0, .askAlerts),
         ]
         XCTAssertEqual(expected.map(\.0), OnboardingStep.allCases, "a step with no row here")
         for (step, title, allowed, count, action) in expected {
