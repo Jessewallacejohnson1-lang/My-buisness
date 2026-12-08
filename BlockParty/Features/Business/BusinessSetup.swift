@@ -485,9 +485,13 @@ struct BusinessSetup: View {
                 .font(.sans(16))
                 .foregroundStyle(Hue.ink)
                 .padding(.top, 8)
-            ProgressView()
-                .controlSize(.large)
+            // Three dots that keep moving, not a spinner (the app's rule: LoadingGuardTests).
+            Image(systemName: "ellipsis")
+                .font(.glyph(28, weight: .bold))
+                .foregroundStyle(Hue.ink)
+                .symbolEffect(.variableColor.iterative, options: .repeat(.continuous))
                 .padding(.top, 28)
+                .accessibilityLabel("Checking")
             Spacer()
         }
         .padding(.horizontal, 24)
