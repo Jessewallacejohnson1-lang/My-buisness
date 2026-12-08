@@ -45,6 +45,9 @@ struct SportsGames: View {
                     pill.padding(.top, SearchMetric.gamesPillTop)
                     if open {
                         row(games, at: context.date)
+                            // The discs keep their 24 pt under what's above them, as under the pills.
+                            .padding(.bottom, (SearchMetric.chipsHeight - SearchMetric.chipHeight) / 2
+                                     + SearchMetric.headBottom)
                             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -6)))
                     }
                 }
