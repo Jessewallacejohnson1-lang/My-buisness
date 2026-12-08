@@ -106,10 +106,10 @@ struct SportsGames: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, SearchMetric.side)
             .padding(.vertical, 2)
         }
-        // A swipe stops on a chip's edge, as the mock's row does.
+        // A swipe stops with a chip's edge at the page's margin, as the mock's row does.
+        .contentMargins(.horizontal, SearchMetric.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
         .fixedSize(horizontal: false, vertical: true)
