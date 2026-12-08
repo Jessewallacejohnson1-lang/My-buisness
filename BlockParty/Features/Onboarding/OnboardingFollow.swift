@@ -1,7 +1,7 @@
 //
 //  OnboardingFollow.swift
 //  Block Party — "Follow 3 or more places you like.", onboarding's step 8 (BP app onboarding 22, 26, 50): Spotify's
-//  "Choose 3 or more artists" grid of the Town's Places, schools and pages in rows of 3, on a night sky (measures in
+//  "Choose 3 or more artists" grid of the Town's Places and pages in rows of 3, on a night sky (measures in
 //  BP app `references/follow-spotify/SPEC.md`). The ones with a spot in line (`follow_spot`) lead, further up when they
 //  fit the interests just picked; then the rest that fit, busiest first. Following one pulls places like it up to right after it. The picks wait on the phone (`OnboardingStore.follows`) and go up once a signed-up account can
 //  take them (`RealLifeActions.followOn`), as following needs one (follows spec).
@@ -41,6 +41,8 @@ struct FollowSuggestion: Identifiable, Equatable {
 
     var id: FollowTarget { target }
     var isSchool: Bool { categories.contains("school") }
+    /// On the Schools step rather than Follow 3 (onboarding 61): a school, or a team the step names.
+    var schoolLike: Bool { isSchool || Town.schoolsStep.contains { $0.key == key } }
     /// A bar, brewery or distillery by its kind, not a bar and grill.
     var isBar: Bool { categories.contains("bars") && !categories.contains("dining") }
     /// Somebody under 18 never sees it in Follow 3: a bar by its kind, or a Place for 18 and over.
@@ -176,16 +178,15 @@ enum FollowSuggestions {
     /// The grid before a search, every place in it: the line first (`follow_spot`; the places that give the Town the
     /// most, BP app community-value 04), one that fits a pick at its `fit`, the rest at their `spot`; then what fits
     /// the picks, then the rest, each of those two busiest first (Jesse, 2026-11-02: "show popular ones first"), A to
-    /// Z between equals. Schools lead only for somebody who opened Schools on the step before (onboarding 28).
+    /// Z between equals. Schools are left out: they have a step of their own next (onboarding 61).
     /// Somebody under 18 gets no bar and no 18+ Place at all, so search and a follow's pull, which work over this
     /// order, never show one either (BP app owner-judge 07).
-    static func ordered(_ all: [FollowSuggestion], picked: [String], schoolsFirst: Bool = false,
-                        under18: Bool = false) -> [FollowSuggestion] {
-        let all = under18 ? all.filter { !$0.forAdults } : all
+    static func ordered(_ all: [FollowSuggestion], picked: [String], under18: Bool = false) -> [FollowSuggestion] {
+        let all = all.filter { !$0.schoolLike && !(under18 && $0.forAdults) }
         let picks = Set(picked)
         let fits = { (s: FollowSuggestion) in !s.interests.isDisjoint(with: picks) }
         let spot = { (s: FollowSuggestion) in (fits(s) ? s.line?.fit : nil) ?? s.line?.spot }
-        let rank = { (s: FollowSuggestion) in schoolsFirst && s.isSchool ? 0 : spot(s) != nil ? 1 : fits(s) ? 2 : 3 }
+        let rank = { (s: FollowSuggestion) in spot(s) != nil ? 1 : fits(s) ? 2 : 3 }
         let sorted = all.sorted { a, b in
             let ra = rank(a), rb = rank(b)
             if ra != rb { return ra < rb }
@@ -193,8 +194,8 @@ enum FollowSuggestions {
             if a.events != b.events { return a.events > b.events }
             return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
         }
-        let line = sorted.drop { rank($0) == 0 }.prefix { rank($0) == 1 }
-        return Array(sorted[..<line.startIndex]) + mixing(Array(line)) + Array(sorted[line.endIndex...])
+        let line = sorted.prefix { rank($0) == 1 }
+        return mixing(Array(line)) + sorted.dropFirst(line.count)
     }
 
     /// The line with its mix: the first 12 hold one at least of each group there is, five food at most and none that is
@@ -300,8 +301,6 @@ struct OnboardingFollowGrid: View {
     /// nil while reading; empty when the read failed.
     let suggestions: [FollowSuggestion]?
     let interests: [String]
-    /// Opened Schools on the step before, so schools lead.
-    let schoolsFirst: Bool
     let under18: Bool
     let follows: [FollowTarget]
     @AccessibilityFocusState.Binding var focused: Bool
@@ -327,9 +326,7 @@ struct OnboardingFollowGrid: View {
     private static let space = "follow-grid"
 
     private func reorder() {
-        order = suggestions.map {
-            FollowSuggestions.ordered($0, picked: interests, schoolsFirst: schoolsFirst, under18: under18)
-        }
+        order = suggestions.map { FollowSuggestions.ordered($0, picked: interests, under18: under18) }
         showing = [:]
     }
 
@@ -501,8 +498,8 @@ private struct Arrive: ViewModifier {
 }
 
 /// Follow 3's sizes, Spotify's, at the share of the width they have on its 393 pt phone (`references/follow-spotify/`):
-/// 112 pt circles 17 apart on a 402 pt phone, 168 from row to row.
-private enum FollowCircleMetric {
+/// 112 pt circles 17 apart on a 402 pt phone, 168 from row to row. The Schools step's too (onboarding 61).
+enum FollowCircleMetric {
     static let margin: CGFloat = 16
     static let gap: CGFloat = 17
     /// The question's block, down to the search box.
@@ -562,11 +559,15 @@ private struct FollowSearchField: View {
 
 /// One place: a large circle with its photo, or its logo on milky glass (dark glass for a pale logo), and its name
 /// under it in white. The press squashes the circle alone; following adds Interests' white ring and green check, at Spotify's 33 pt in the
-/// circle's top right corner.
-private struct FollowCircle: View {
+/// circle's top right corner. The Schools step's schools too.
+struct FollowCircle: View {
     let suggestion: FollowSuggestion
     let on: Bool
     let side: CGFloat
+    /// The Schools step's school that opens its sheet: VoiceOver says so rather than Follow.
+    var opens = false
+    /// Every logo on dark glass, as the Schools step has them (Jesse, 2026-12-07: "behind the glass like Sartell is").
+    var dark = false
     let tap: () -> Void
 
     var body: some View {
@@ -575,7 +576,7 @@ private struct FollowCircle: View {
             tap()
         } label: {
             VStack(spacing: FollowCircleMetric.nameGap) {
-                FollowCircleArt(suggestion: suggestion, on: on, side: side)
+                FollowCircleArt(suggestion: suggestion, on: on, side: side, dark: dark)
                 Text(suggestion.name)
                     .font(.apple(13, weight: .semibold))
                     .lineSpacing(FollowCircleMetric.nameLead)
@@ -595,7 +596,8 @@ private struct FollowCircle: View {
         }
         .buttonStyle(CirclePress())
         // Read as before: what it does and whose it is, and Selected once followed.
-        .accessibilityLabel("\(on ? "Following" : "Follow"), \(suggestion.name)")
+        .accessibilityLabel(opens ? suggestion.name : "\(on ? "Following" : "Follow"), \(suggestion.name)")
+        .accessibilityHint(opens ? "Shows its activities" : "")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -604,6 +606,7 @@ private struct FollowCircleArt: View {
     let suggestion: FollowSuggestion
     let on: Bool
     let side: CGFloat
+    var dark = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.circlePressed) private var pressed
@@ -621,7 +624,7 @@ private struct FollowCircleArt: View {
     }
     private var glass: Glass {
         guard photo == nil else { return .identity }
-        return .regular.tint(faint ? Hue.followGlassDark : Hue.followGlass)
+        return .regular.tint(dark || faint ? Hue.followGlassDark : Hue.followGlass)
     }
 
     var body: some View {
@@ -679,7 +682,7 @@ private struct TrimmedLogo: View {
 }
 
 /// A place while they are read: a shimmering circle and a name.
-private struct FollowCircleSkeleton: View {
+struct FollowCircleSkeleton: View {
     let side: CGFloat
 
     var body: some View {

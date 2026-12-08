@@ -20,7 +20,7 @@ struct CaughtUpLine: View {
                 .fixedSize()
             hairline
         }
-        .padding(.horizontal, TownFeedMetric.contentInset)
+        .padding(.horizontal, TownFeedMetric.cardInset)
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -82,7 +82,7 @@ struct PlaceCard: View {
                         .trackFrame(frame)
                         .padding(.leading, NoPhotoCard.Metric.horizontal)
                 }
-                .padding(.horizontal, TownFeedMetric.contentInset)
+                .padding(.horizontal, TownFeedMetric.cardInset)
         }
     }
 
@@ -149,7 +149,7 @@ struct PlaceCard: View {
             .allowsHitTesting(false)
             .padding(16)
         }
-        .padding(.horizontal, TownFeedMetric.contentInset)
+        .padding(.horizontal, TownFeedMetric.cardInset)
     }
 
     /// Its business page, through the shell's opener, as a host's logo opens it.

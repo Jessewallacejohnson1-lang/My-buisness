@@ -16,7 +16,7 @@ the title, Google, "or", the boxes; no icon circle; like the other account scree
 no SDK. An Apple or Google email that already has an account signs into it (BP app onboarding 60): Create account
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
-a new account's First name and Last name boxes are filled with Google's name. Eight
+a new account's First name and Last name boxes are filled with Google's name. Nine
 question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name side
 by side, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
 name), then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
@@ -60,7 +60,11 @@ rows with check circles, its chips grey until picked; Follow 3 is Spotify's arti
 night sky (onboarding 50, 2026-11-23; BP app `references/follow-spotify/SPEC.md`): a white 31 pt bold question at the left
 and a white search box, 112 pt circles (a photo, or a logo on white) with Interests' ring and green check once
 followed, the places that give the Town the most first (`follow_spot`, BP app community-value 04), no icon circle, no plus, no Follow pills; its Next pill is
-Interests' white one. Duolingo's
+Interests' white one. Schools left Follow 3 and Interests for a step of their own after Follow 3 (BP app onboarding 61,
+2026-12-07; `OnboardingSchools.swift`): "Follow any schools?", the 11 schools of `Town.schoolsStep` in Follow 3's
+circles, each crest on dark glass; a tap on a school with activities opens its sheet (Apple's sheet, the school page's
+top, Follow, Search and a star on each activity, its top folding into the bar as the list scrolls), one with none
+follows on the tap; its pill says Skip till a school or an activity is followed. Duolingo's
 chunky bar, glint and raised button and chips are gone. Everything below this
 section still holds, except where the spec says otherwise: between steps only the question slides
 (Reduce Motion: a cross-fade), not a cross-fade of the whole step.

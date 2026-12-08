@@ -22,8 +22,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.barIndex, 0)
         var indexes: [Int] = []
         for _ in 1..<OnboardingStep.allCases.count { store.next(); indexes.append(store.barIndex) }
-        XCTAssertEqual(indexes, [0, 0, 0, 1, 2, 3, 4, 5], "the Name steps and Photo have no dashes (onboarding 55)")
-        XCTAssertEqual(OnboardingStep.barTotal, 5, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55)")
+        XCTAssertEqual(indexes, [0, 0, 0, 1, 2, 3, 4, 5, 6], "the Name steps and Photo have no dashes (onboarding 55)")
+        XCTAssertEqual(OnboardingStep.barTotal, 6, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55); Schools after Follow 3 (61)")
         XCTAssertEqual(store.step, .contacts)
         XCTAssertFalse(store.finished)
         store.next()
@@ -456,18 +456,17 @@ final class OnboardingStoreTests: XCTestCase {
         // A school's concert doesn't make it a Live music place, so what fits comes first though
         // the school is busier (onboarding 28).
         XCTAssertEqual(names(["live_music", "coffee"]).first, "The Local Blend")
-        XCTAssertEqual(FollowSuggestions.ordered(town, picked: ["coffee"], schoolsFirst: true).first?.name, "Kennedy",
-                       "schools lead for somebody who opened Schools")
+        XCTAssertFalse(names(["coffee"]).contains("Kennedy"), "schools have a step of their own (onboarding 61)")
         XCTAssertEqual(names(["town_meetings"]).first, "City")
         // Popular first (onboarding 26): whatever fits, busiest first, then A to Z.
         XCTAssertEqual(Array(names(["coffee", "families_kids", "bars"]).prefix(4)),
                        ["The Middy", "Bad Habit", "Little Saints", "The Local Blend"])
-        XCTAssertEqual(names(["coffee"])[1], "Kennedy", "then the rest, busiest first")
+        XCTAssertEqual(names(["coffee"])[1], "The Middy", "then the rest, busiest first")
         XCTAssertNotEqual(names(["coffee"]), names(["bars"]))
     }
 
-    /// The places with a spot (`places.follow_spot`, onboarding 50) lead in that order whatever is picked; schools
-    /// still lead for somebody who picked Schools; then what fits the picks, as before.
+    /// The places with a spot (`places.follow_spot`, onboarding 50) lead in that order whatever is picked; then what
+    /// fits the picks, as before. A school isn't among them (onboarding 61).
     func testPlacesWithASpotLeadFollowThree() {
         var last = poi("p9", "Sal's", "bar_and_grill")
         last.followSpot = FollowSpot(spot: 2, photo: nil)
@@ -479,8 +478,7 @@ final class OnboardingStoreTests: XCTestCase {
             schools: [LocalSchool(id: "apollo", uuid: "a1", name: "Apollo", schoolName: nil, logoUrl: nil)], pages: [],
             events: [UpcomingTags(interests: ["bars"], place: "middy")])
         XCTAssertEqual(FollowSuggestions.ordered(all, picked: ["bars"]).map(\.name),
-                       ["Flour & Flower", "Sal's", "The Middy", "Apollo"])
-        XCTAssertEqual(FollowSuggestions.ordered(all, picked: ["bars"], schoolsFirst: true).first?.name, "Apollo")
+                       ["Flour & Flower", "Sal's", "The Middy"])
         XCTAssertEqual(all.first { $0.name == "Flour & Flower" }?.photo, live[1].url, "the one picked, not the cover")
         XCTAssertEqual(FollowSuggestions.photo(of: first, live: [live[0]]), live[0].url,
                        "taken down, it shows here no more: a place with no logo shows another")
@@ -527,10 +525,10 @@ final class OnboardingStoreTests: XCTestCase {
         // A group with only a late place can't be had, and a line of fewer than 12 shows all it has.
         XCTAssertEqual(order([line("Late", spot: 1, fit: 1, group: "learn", late: true), line("A", spot: 2, fit: 2, group: "food")]),
                        ["A", "Late"])
-        // Schools lead, then the mix.
+        // A school is never among them: it has a step of its own (onboarding 61).
         let school = LocalSchool(id: "kennedy", uuid: "k1", name: "Kennedy", schoolName: nil, logoUrl: nil)
         let all = FollowSuggestions.build(places: places, schools: [school], pages: [], events: [])
-        XCTAssertEqual(FollowSuggestions.ordered(all, picked: [], schoolsFirst: true).map(\.name), ["Kennedy"] + names)
+        XCTAssertEqual(FollowSuggestions.ordered(all, picked: []).map(\.name), names)
     }
 
     func testUnder18SeesNoBarAnywhere() throws {
@@ -626,16 +624,74 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.follows.count, 3, "its place, already followed, isn't followed twice")
     }
 
-    func testSchoolsLeadFollowThreeOnlyForWhoOpenedSchools() {
+    /// Schools leave Follow 3 for the step after it (onboarding 61): every school there, in the Town's order under
+    /// its names, each with its crest; CSB SJU's pages, Campus Events too, stay in Follow 3 (Jesse, 2026-12-07).
+    func testSchoolsLeaveFollowThreeForTheirOwnStep() {
+        var place = poi("k", "Kennedy Community School", "school")
+        place.followSpot = FollowSpot(spot: 1, photo: URL(string: "https://x.co/k.webp"))
+        place.searchLogo = SearchLogo.Row(url: URL(string: "https://x.co/place-logo.png")!, hue: 0, chroma: false)
+        let page = { (slug: String, name: String) in
+            TownPageRow(id: slug, slug: slug, name: name, kind: "College", sourceName: nil, picture: nil, pictureKind: nil)
+        }
         let all = FollowSuggestions.build(
-            places: [poi("z", "Zed's", "bar", entry: "zed")],
-            schools: [LocalSchool(id: "kennedy", uuid: "k1", name: "Kennedy", schoolName: nil, logoUrl: nil)],
-            pages: [],
-            events: [UpcomingTags(interests: [], place: "zed"), UpcomingTags(interests: [], place: "zed"),
-                     UpcomingTags(interests: [], teams: ["kennedy"])])
-        XCTAssertEqual(FollowSuggestions.ordered(all, picked: ["bars"]).map(\.name), ["Zed's", "Kennedy"])
-        XCTAssertEqual(FollowSuggestions.ordered(all, picked: ["bars"], schoolsFirst: true).map(\.name),
-                       ["Kennedy", "Zed's"], "ahead of what fits, though it's quieter")
+            places: [poi("z", "Zed's", "bar", entry: "zed"), place],
+            schools: [LocalSchool(id: "sartell", uuid: "s1", name: "Sartell", schoolName: "Sartell High School", logoUrl: nil),
+                      LocalSchool(id: "kennedy", uuid: "k1", name: "Kennedy", schoolName: "Kennedy Community School",
+                                  logoUrl: "https://x.co/crest.png")],
+            pages: [page("csbsju-campus-events", "CSB SJU Campus Events"), page("csb-arts", "Benedicta Arts Center")],
+            events: [UpcomingTags(interests: [], teams: ["kennedy"])])
+        let follow3 = FollowSuggestions.ordered(all, picked: ["bars"]).map(\.name)
+        XCTAssertEqual(follow3.first, "Zed's")
+        XCTAssertEqual(Set(follow3), ["Zed's", "CSB SJU Campus Events", "Benedicta Arts Center"])
+        let step = FollowSuggestions.schoolsStep(all)
+        XCTAssertEqual(step.map(\.name), ["Kennedy", "Sartell"])
+        XCTAssertEqual(step.map(\.photo), [nil, nil], "a crest, not its place's photo")
+        XCTAssertEqual(step[0].logo?.url.absoluteString, "https://x.co/crest.png",
+                       "its own crest, not its place's Search logo (CSB's and SJU's are the same)")
+        XCTAssertEqual(step[0].twin, .init(type: .place, id: "k"), "its News still comes with it")
+
+        // Follow 3 counts places alone: a school followed on the step after doesn't take one of its 3.
+        let follow = resumed(on: .follow), form = AccountForm()
+        let places = ["a", "b", "c"].map(tile)
+        follow.toggleFollow(step[1].target)
+        XCTAssertEqual(follow.nextBar(form: form, suggestions: places + step).title, "Follow 3 more")
+        follow.toggleFollow(step[1].target)
+    }
+
+    /// Schools says Skip till a school or one of a school's activities is followed (onboarding 61).
+    func testSchoolsSaysSkipTillASchoolOrAnActivityIsFollowed() {
+        let all = FollowSuggestions.build(
+            places: [poi("z", "Zed's", "bar")],
+            schools: [LocalSchool(id: "sartell", uuid: "s1", name: "Sartell", schoolName: nil, logoUrl: nil)],
+            pages: [TownPageRow(id: "e", slug: "csbsju-campus-events", name: "CSB SJU Campus Events", kind: "College",
+                                sourceName: nil, picture: nil, pictureKind: nil)],
+            events: [])
+        let step = FollowSuggestions.schoolsStep(all), form = AccountForm()
+        let schools = resumed(on: .schools)
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all), OnboardingNext(title: "Skip", allowed: true))
+        schools.toggleFollow(all[0].target)
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Skip", "a place isn't a school")
+        let events = all.first { $0.key == "csbsju-campus-events" }!
+        schools.toggleFollow(events.target)
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Skip", "Campus Events is Follow 3's")
+        schools.toggleFollow(events.target)
+        XCTAssertEqual(step.map(\.name), ["Sartell"])
+        schools.toggleFollow(step[0].target)
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all).title, "Next")
+        schools.toggleFollow(step[0].target)
+        schools.toggleFollow(FollowTarget(type: .activity, id: "girls-soccer"))
+        XCTAssertEqual(schools.nextBar(form: form, suggestions: all), OnboardingNext(title: "Next", allowed: true))
+        XCTAssertEqual(OnboardingStep.schools.question, "Follow any schools?")
+        XCTAssertTrue(OnboardingStep.schools.night, "Follow 3's night")
+    }
+
+    /// The Schools step names every school Edit Profile's Schools row does, each once, the Town's own first; Campus
+    /// Events, a page of CSB and SJU's events, stays in Follow 3.
+    func testTheSchoolsStepNamesEverySchoolOnce() {
+        let keys = Town.schoolsStep.map(\.key)
+        XCTAssertEqual(Set(keys).count, keys.count)
+        XCTAssertEqual(Set(keys), Set(Town.schoolTypes.flatMap { $0.schools.map(\.key) }).subtracting(["csbsju-campus-events"]))
+        XCTAssertEqual(Array(keys.prefix(3)), ["kennedy", "st-joseph-catholic", "st-johns-prep"])
     }
 
     func testSchoolsShowEachKindInTheTownsOrderUnderItsShortNames() {
@@ -668,17 +724,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(FollowSuggestions.collegeTargets(in: all).count, 2)
     }
 
-    func testPickingSchoolsIsKeptAndGoesWithTheFlow() {
-        let store = OnboardingStore(defaults: defaults)
-        XCTAssertFalse(store.schoolsPicked)
-        store.schoolsPicked = true
-        XCTAssertTrue(OnboardingStore(defaults: defaults).schoolsPicked, "a relaunch resumes on it")
-        store.reset()
-        XCTAssertFalse(OnboardingStore(defaults: defaults).schoolsPicked)
-    }
-
     func testFollowThreeShowsEveryPlaceAndSearchesEverything() {
-        XCTAssertEqual(FollowSuggestions.ordered(town, picked: ["coffee"]).count, 7, "every place, school and page")
+        XCTAssertEqual(FollowSuggestions.ordered(town, picked: ["coffee"]).count, 6, "every place and page; the school has a step of its own")
         XCTAssertEqual(FollowSuggestions.search(town, "brew").map(\.name), ["Bad Habit"])
         XCTAssertEqual(FollowSuggestions.search(town, "school").map(\.name), ["Kennedy"], "kinds are searched too")
         XCTAssertTrue(FollowSuggestions.search(town, "zzz").isEmpty)
@@ -888,6 +935,7 @@ final class OnboardingStoreTests: XCTestCase {
             (.birthday, "Next", false, 0, .next),
             (.interests, "Pick 3 more", false, 3, .burst),
             (.follow, "Next", true, 0, .next),
+            (.schools, "Skip", true, 0, .next),
             (.friends, "Next", true, 0, .askContacts),
             (.contacts, "Next", true, 0, .next),
         ]
@@ -925,17 +973,17 @@ final class OnboardingStoreTests: XCTestCase {
                        OnboardingNext(title: "Add 2 friends", allowed: true, count: 2))
     }
 
-    /// Pick 3 counts the circles, Schools one of them, down to Next.
+    /// Pick 3 counts the circles down to Next.
     func testInterestsCountsItsCirclesDownToNext() {
         let store = resumed(on: .interests)
-        let circles = Interests.circles.filter { !$0.ids.isEmpty }
+        let circles = Interests.circles
         let form = AccountForm()
         store.interests = circles[0].ids
         XCTAssertEqual(store.nextBar(form: form, suggestions: nil).title, "Pick 2 more")
-        store.schoolsPicked = true
+        store.interests += circles[1].ids
         let one = store.nextBar(form: form, suggestions: nil)
         XCTAssertEqual([one.title, "\(one.count)", "\(one.allowed)"], ["Pick 1 more", "1", "false"])
-        store.interests += circles[1].ids
+        store.interests += circles[2].ids
         XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
                        OnboardingNext(title: "Next", allowed: true, count: 0, action: .burst))
     }
