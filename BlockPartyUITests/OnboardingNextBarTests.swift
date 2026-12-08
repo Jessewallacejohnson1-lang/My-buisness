@@ -6,11 +6,11 @@
 //  keyboard on the Name steps (launch-ready 25), 58 pt up on Photo, where Skip goes on without a photo
 //  (onboarding 57); from Birthday the pill is every step's in every step's spot. Birthday starts on a saved
 //  one, so Next is allowed (ticket 19); Interests takes 3 picks (20);
-//  Follow 3 takes 3 follows once its places are read (22); Find your friends' Next asks iPhone for
-//  contacts, which the test allows, from a fresh answer each run (23).
+//  Follow 3 takes 3 follows once its places are read (22); Schools says Skip (61); Find your friends' Next asks
+//  iPhone for contacts, which the test allows, from a fresh answer each run (23).
 //
 //  `-onboarding` shows the flow as a first launch would; the `-onboarding.*` pairs set its
-//  saved place and name, and `-bp.interests` and `-onboarding.schoolsOpened` its picks, through the
+//  saved place and name, and `-bp.interests` its picks, through the
 //  launch arguments' defaults domain, so every run starts on the Welcome with no name and no picks
 //  even though the test runner keeps the app's data between runs.
 //
@@ -23,7 +23,7 @@ final class OnboardingNextBarTests: XCTestCase {
 
     /// The progress bar, by what VoiceOver reads on it.
     private func bar(_ app: XCUIApplication, _ step: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 5")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 6")).firstMatch
     }
 
     /// The bar's frame once it has held still for 0.3 s (the keyboard leaving carries it down).
@@ -51,16 +51,13 @@ final class OnboardingNextBarTests: XCTestCase {
         // A refusal kept from an earlier run would end the flow on Find your friends.
         app.resetAuthorizationStatus(for: .contacts)
         // Follow 3's picks and Interests' stay saved between runs too: `<5b5d>` is "[]", so it starts on
-        // none, and `()` empties the interests a run before left under their own key. The Schools circle
-        // keeps its pick under a key of its own, and this test picks it first: without `NO` every later run
-        // opened Interests on "Pick 2 more" (BP app deep-modules 26). Starts on Profile:
+        // none, and `()` empties the interests a run before left under their own key. Starts on Profile:
         // Create account before it would make a live account (onboarding 27).
         app.launchArguments = ["-ui-tests", "-onboarding",
                                "-onboarding.step", "profile", "-onboarding.finished", "NO",
                                "-onboarding.name", "", "-onboarding.firstName", "", "-onboarding.lastName", "",
                                "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24",
-                               "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>",
-                               "-onboarding.schoolsOpened", "NO"]
+                               "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>"]
         app.launch()
 
         let next = app.buttons["onboarding-next"]
@@ -106,8 +103,8 @@ final class OnboardingNextBarTests: XCTestCase {
         XCTAssertLessThan(wheel.maxY, home.maxY, "Next bar dropped on the Birthday")
         XCTAssertEqual(wheel.width, home.width, accuracy: 0.5, "Birthday's pill isn't every step's")
 
-        // Interests (step 2) to Contacts (step 5): three moves, the frame read after each.
-        for step in 3...5 {
+        // Interests (step 2) to Contacts (step 6): four moves, the frame read after each.
+        for step in 3...6 {
             switch step {
             case 3:
                 // Interests asks for 3 before it lets you on (ticket 20).
@@ -140,8 +137,12 @@ final class OnboardingNextBarTests: XCTestCase {
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Next", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
             case 5:
+                // Schools goes on with nothing followed (onboarding 61).
+                XCTAssertTrue(next.wait(for: \.label, toEqual: "Skip", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
-                ContactsPrompt.allow { bar(app, 5).exists }
+            case 6:
+                next.tap()
+                ContactsPrompt.allow { bar(app, 6).exists }
             default:
                 next.tap()
             }
@@ -150,7 +151,7 @@ final class OnboardingNextBarTests: XCTestCase {
         }
 
         app.buttons["Back"].tap()
-        XCTAssertTrue(bar(app, 4).waitForExistence(timeout: 3))
+        XCTAssertTrue(bar(app, 5).waitForExistence(timeout: 3))
         XCTAssertEqual(next.frame, home, "Next bar moved going back")
     }
 }

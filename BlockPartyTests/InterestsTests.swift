@@ -1,7 +1,7 @@
 //
 //  InterestsTests.swift
-//  The 25 interests (BP app onboarding 20 and 21), the old-to-new map, and the 12 rows and circles that pick
-//  them (onboarding 48).
+//  The 25 interests (BP app onboarding 20 and 21), the old-to-new map, and the 12 rows and 11 circles that pick
+//  them (onboarding 48, 61).
 //
 
 import UIKit
@@ -42,9 +42,10 @@ final class InterestsTests: XCTestCase {
     }
 
     func testEachCirclePicksItsWholeRow() {
-        XCTAssertEqual(Interests.circles.map(\.label), Interests.rows.map(\.label))
+        // Every row but Schools, which has a step of its own after Follow 3 (onboarding 61).
+        XCTAssertEqual(Interests.circles.map(\.label), Array(Interests.rows.map(\.label).dropFirst()))
+        XCTAssertEqual(Interests.circles.count, 11)
         let circle = { (label: String) in Interests.circles.first { $0.label == label }! }
-        XCTAssertEqual(circle("Schools").ids, [])
         XCTAssertEqual(circle("Sports").ids, ["watch_sports"])
         XCTAssertEqual(circle("Campus life").ids, ["campus", "college"])
         XCTAssertEqual(circle("Arts & music").ids, ["live_music", "art_theater", "crafts", "books", "talks"])
@@ -63,7 +64,7 @@ final class InterestsTests: XCTestCase {
     }
 
     func testEveryCircleHasItsPhoto() {
-        XCTAssertEqual(Interests.photo(Interests.circles[3]), "interest-families-kids.jpg")
+        XCTAssertEqual(Interests.photo(Interests.circles[2]), "interest-families-kids.jpg")
         for circle in Interests.circles {
             XCTAssertNotNil(UIImage(named: Interests.photo(circle)), circle.label)
         }

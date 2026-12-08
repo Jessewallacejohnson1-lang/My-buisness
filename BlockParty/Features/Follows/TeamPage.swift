@@ -77,7 +77,7 @@ struct TeamPage: View {
                     SchoolEventsCard(events: model.events)
                     // A town team plays one sport (school-search 12): its page is its events, with Follow up top.
                     if profile.map({ $0.activities.count > 1 }) ?? !team.oneSport {
-                        search
+                        SchoolSearchField(query: $query)
                             .padding(.top, SchoolMetric.gap)
                     }
                     if let profile {
@@ -86,7 +86,7 @@ struct TeamPage: View {
                                 .transition(.opacity)
                         }
                     } else if !team.oneSport {
-                        skeleton
+                        SchoolRowsSkeleton()
                             .transition(.opacity)
                     }
                 }
@@ -97,7 +97,7 @@ struct TeamPage: View {
             .padding(.horizontal, SchoolMetric.side)
             .padding(.top, SchoolMetric.bar)
             .padding(.bottom, 40)
-            .background(alignment: .top) { fade(colors) }
+            .background(alignment: .top) { Self.fade(colors) }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             SchoolFold.progress(geometry.contentOffset.y + geometry.contentInsets.top)
@@ -121,32 +121,12 @@ struct TeamPage: View {
         .onAppear { AppearanceStore.shared.releaseClock() }
     }
 
-    /// Rows in the list's own shape while it loads, as Apple Sports' list draws them.
-    private var skeleton: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(0..<6, id: \.self) { _ in
-                HStack(spacing: 12) {
-                    SkeletonCircle(diameter: SchoolMetric.star)
-                    SkeletonCircle(diameter: SchoolMetric.icon)
-                    SkeletonLine(widthFraction: 0.6, height: 16)
-                }
-                .frame(height: SchoolMetric.rowHeight)
-            }
-        }
-        .padding(.horizontal, SchoolMetric.rowPad)
-        .opacity(0.25)
-        .shimmering()
-        .accessibilityHidden(true)
-        .schoolCard()
-        .padding(.top, SchoolMetric.gap)
-    }
-
     private var title: String { profile?.name ?? team.name }
 
     /// The school's colour lit at the top of the screen, its own colour 160 pt down and its deep shade
     /// 560 pt down (the mock's 0, 220 and 620 from the screen's top), the light colour carrying on up
-    /// under a pull.
-    private func fade(_ colors: SchoolColors) -> some View {
+    /// under a pull. The Schools step's pop-up too (onboarding 61).
+    static func fade(_ colors: SchoolColors) -> some View {
         LinearGradient(stops: [.init(color: colors.lit, location: 340 / 960),
                                .init(color: colors.top, location: 560 / 960),
                                .init(color: colors.deep, location: 1)],
@@ -179,34 +159,6 @@ struct TeamPage: View {
         }
         .frame(height: SchoolMetric.bar)
         .background { SchoolBarGround(fold: fold, color: colors.deep).ignoresSafeArea(edges: .top) }
-    }
-
-    /// Apple's search field drawn in the body, since this page has no bar to put `.searchable` in: the
-    /// mock's glass capsule.
-    private var search: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.glyph(15, weight: .medium))
-                .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-            TextField("", text: $query, prompt: Text("Search activities").foregroundStyle(Hue.nameOnDark.opacity(0.55)))
-                .font(.sans(17))
-                .foregroundStyle(Hue.nameOnDark)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
-                        .contentShape(Rectangle())
-                }
-                .padding(.trailing, -10)
-                .accessibilityLabel("Clear")
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: SchoolMetric.bar)
-        .glassEffect(.regular, in: Capsule())
     }
 
     @ViewBuilder
@@ -312,16 +264,20 @@ struct TeamPage: View {
         let glass: Color
     }
 
-    /// The school's first colour fading to a deep shade of it, and its second for a starred star; a school
-    /// with no colours yet is ink.
     private var schoolColors: SchoolColors {
-        let hexes = Self.darkFirst(profile?.colors?.compactMap(Game.Team.rgb(hex:)) ?? team.colors)
+        Self.colors(profile?.colors?.compactMap(Game.Team.rgb(hex:)) ?? team.colors)
+    }
+
+    /// The school's first colour fading to a deep shade of it, and its second for a starred star; a school
+    /// with no colours yet is ink. The Schools step's pop-up too (onboarding 61).
+    static func colors(_ raw: [UInt32]) -> SchoolColors {
+        let hexes = darkFirst(raw)
         let top = hexes.first.map { Color(hex: $0) } ?? Hue.poster
         let star = hexes.dropFirst().first.map { Color(hex: $0) } ?? Hue.nameOnDark
         // The mock's top (#2A3C7A) and glass tint (#465FB4) are Kennedy's #1B2859 brightened about 1.45 and
         // 2 times; the tint at 60% shows through Liquid Glass about as the mock's 45% did through its blur.
-        let lit = hexes.first.map { Color(hex: Self.brighter($0, by: 1.45)) } ?? top
-        let glass = hexes.first.map { Color(hex: Self.brighter($0, by: 2)) } ?? Hue.nameOnDark
+        let lit = hexes.first.map { Color(hex: brighter($0, by: 1.45)) } ?? top
+        let glass = hexes.first.map { Color(hex: brighter($0, by: 2)) } ?? Hue.nameOnDark
         return SchoolColors(lit: lit, top: top, deep: top.mix(with: Hue.nameShadow, by: 0.62), star: star,
                             glass: glass.opacity(0.6))
     }
@@ -402,9 +358,67 @@ struct TeamPage: View {
     }()
 }
 
+/// Apple's search field drawn in the body, since a school's page has no bar to put `.searchable` in: the
+/// mock's glass capsule. The Schools step's pop-up too (onboarding 61).
+struct SchoolSearchField: View {
+    @Binding var query: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.glyph(15, weight: .medium))
+                .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            TextField("", text: $query, prompt: Text("Search activities").foregroundStyle(Hue.nameOnDark.opacity(0.55)))
+                .font(.sans(17))
+                .foregroundStyle(Hue.nameOnDark)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Hue.nameOnDark.opacity(0.55))
+                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
+                        .contentShape(Rectangle())
+                }
+                .padding(.trailing, -10)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: SchoolMetric.bar)
+        .glassEffect(.regular, in: Capsule())
+    }
+}
+
+/// A school's rows in the list's own shape while it loads, as Apple Sports' list draws them.
+struct SchoolRowsSkeleton: View {
+    /// The school page's rows have an icon; the Schools step's sheet's have none.
+    var icon = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<6, id: \.self) { _ in
+                HStack(spacing: icon ? 12 : 16) {
+                    SkeletonCircle(diameter: SchoolMetric.star)
+                    if icon { SkeletonCircle(diameter: SchoolMetric.icon) }
+                    SkeletonLine(widthFraction: 0.6, height: 16)
+                }
+                .frame(height: SchoolMetric.rowHeight)
+            }
+        }
+        .padding(.horizontal, SchoolMetric.rowPad)
+        .opacity(0.25)
+        .shimmering()
+        .accessibilityHidden(true)
+        .schoolCard()
+        .padding(.top, SchoolMetric.gap)
+    }
+}
+
 /// The school's small logo over its name, folding toward its foot and fading as the page scrolls under the
-/// bar (Apple Sports' league page). Its own view, so only it and the bar's title redraw as the scroll moves.
-private struct SchoolTop: View {
+/// bar (Apple Sports' league page). Its own view, so only it and the bar's title redraw as the scroll moves. The
+/// Schools step's pop-up holds it still.
+struct SchoolTop: View {
     let fold: SchoolFoldBox
     let logo: URL?
     let initial: String
@@ -432,7 +446,7 @@ private struct SchoolTop: View {
 }
 
 /// The school's short name in the bar once the top has folded into it.
-private struct SchoolBarTitle: View {
+struct SchoolBarTitle: View {
     let fold: SchoolFoldBox
     let title: String
 
@@ -450,7 +464,7 @@ private struct SchoolBarTitle: View {
 }
 
 /// Behind the bar: nothing at rest, the deep shade over a blur once the top has folded.
-private struct SchoolBarGround: View {
+struct SchoolBarGround: View {
     let fold: SchoolFoldBox
     let color: Color
 
@@ -481,13 +495,7 @@ private struct SchoolFollow: View {
             tappedAt = failures
             actions.toggleFollow(target)
         } label: {
-            Text(following ? "Following" : "Follow")
-                .font(.displaySemi(16))
-                .foregroundStyle(following ? Hue.onBrandDisc : Hue.nameOnDark)
-                .padding(.horizontal, FollowMetric.glassPad)
-                .frame(height: SchoolMetric.bar)
-                .glassEffect((following ? Glass.regular.tint(Hue.nameOnDark) : .regular.tint(tint)).interactive(),
-                             in: Capsule())
+            SchoolFollowLabel(following: following, tint: tint)
         }
         .buttonStyle(.plain)
         .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
@@ -496,6 +504,38 @@ private struct SchoolFollow: View {
         .accessibilityAddTraits(following ? .isSelected : [])
         .onAppear { actions.followOpened(target) }
         .onDisappear { actions.followClosed(target) }
+    }
+}
+
+/// Follow on a school's bar: the word in the school's tinted glass, white once you follow. The Schools step's pop-up
+/// too (onboarding 61).
+struct SchoolFollowLabel: View {
+    let following: Bool
+    let tint: Color
+
+    var body: some View {
+        Text(following ? "Following" : "Follow")
+            .font(.displaySemi(16))
+            .foregroundStyle(following ? Hue.onBrandDisc : Hue.nameOnDark)
+            .padding(.horizontal, FollowMetric.glassPad)
+            .frame(height: SchoolMetric.bar)
+            .glassEffect((following ? Glass.regular.tint(Hue.nameOnDark) : .regular.tint(tint)).interactive(),
+                         in: Capsule())
+    }
+}
+
+/// Apple Sports' star in its circle, filled in the school's colour once followed: a school page's row and the Schools
+/// step's pop-up (onboarding 61).
+struct ActivityStarDisc: View {
+    let following: Bool
+    let fill: Color
+
+    var body: some View {
+        Image(systemName: following ? "star.fill" : "star")
+            .font(.glyph(13, weight: .semibold))
+            .foregroundStyle(following ? Hue.onBrandDisc : Hue.nameOnDark)
+            .frame(width: SchoolMetric.star, height: SchoolMetric.star)
+            .background(Circle().fill(following ? fill : Hue.nameOnDark.opacity(0.16)))
     }
 }
 
@@ -554,11 +594,7 @@ struct ActivityStar: View {
         let symbol = following ? "star.fill" : "star"
         switch look {
         case .disc(let fill):
-            Image(systemName: symbol)
-                .font(.glyph(13, weight: .semibold))
-                .foregroundStyle(following ? Hue.onBrandDisc : Hue.nameOnDark)
-                .frame(width: SchoolMetric.star, height: SchoolMetric.star)
-                .background(Circle().fill(following ? fill : Hue.nameOnDark.opacity(0.16)))
+            ActivityStarDisc(following: following, fill: fill)
         case .bare(let fill):
             Image(systemName: symbol)
                 .font(.glyph(SearchMetric.starGlyph, weight: .regular))

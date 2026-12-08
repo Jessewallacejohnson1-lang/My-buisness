@@ -201,7 +201,7 @@ struct TownView: View {
                             Task { await townFeed.reload() }
                         }
                         .padding(.top, 72)
-                        .padding(.horizontal, TownFeedMetric.contentInset)
+                        .padding(.horizontal, TownFeedMetric.cardInset)
                         .transition(.opacity)
                     } else {
                         TownFeedSkeleton()

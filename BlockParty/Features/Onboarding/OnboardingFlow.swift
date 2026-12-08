@@ -19,7 +19,7 @@ import SwiftUI
 /// steps: the first and last name (`profile`, its saved name), what Mom calls you (`called`, the name shown), then the
 /// photo (onboarding 55; BP app launch-ready 25).
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, profile, called, photo, birthday, interests, follow, friends, contacts
+    case welcome, profile, called, photo, birthday, interests, follow, schools, friends, contacts
 
     /// The dashes start at Birthday: the Name and Photo steps have none, as Clubhouse's (onboarding 55).
     static let firstDashed: OnboardingStep = .birthday
@@ -41,6 +41,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .birthday:  "When's your birthday?"
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."
+        case .schools:   "Follow any schools?"
         case .friends:   "Find your friends"
         case .contacts:  "Friends on BlockParty"
         }
@@ -54,6 +55,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .birthday:  "birthday.cake"
         case .interests: "heart"
         case .follow:    "mappin.and.ellipse"
+        case .schools:   "graduationcap"
         case .friends:   "person.2"
         case .contacts:  "person.2"
         }
@@ -69,10 +71,10 @@ enum OnboardingStep: Int, CaseIterable {
         }
     }
 
-    /// Interests sits on the deep Dusk backdrop with white words and chrome (onboarding 48), Follow 3 on its night
-    /// (onboarding 50); the others stay light.
+    /// Interests sits on the deep Dusk backdrop with white words and chrome (onboarding 48), Follow 3 and Schools on
+    /// its night (onboarding 50, 61); the others stay light.
     var deep: Bool { self == .interests || night }
-    var night: Bool { self == .follow }
+    var night: Bool { self == .follow || self == .schools }
 
     /// The link in the slot under the Next bar, where the step has one.
     var slot: String? {
@@ -81,12 +83,15 @@ enum OnboardingStep: Int, CaseIterable {
 }
 
 /// Which onboarding screen is up, as one value (BP app codebase-health-3 15): a step, Log in or Create account
-/// (and Forgot password's steps) over the Welcome, or "Come back when you're 13" over Birthday. Phone and its
-/// code are the flow view's own cover over the Welcome or Log in, not one of these.
+/// (and Forgot password's steps) over the Welcome, or "Come back when you're 13" or the business page over Birthday.
+/// Phone and its code are the flow view's own cover over the Welcome or Log in, not one of these.
 enum OnboardingScreen: Hashable {
     case step(OnboardingStep)
     case account(OnboardingAccount)
     case tooYoung
+    /// "Would you like to sign up for a business or organization account?", a page of its own after Birthday for 18
+    /// and up, built like Instagram's Switch to professional (BP app launch-ready 27). Birthday's dash stays filled.
+    case business
 
     /// The step, with nothing over it.
     var step: OnboardingStep? {
@@ -98,12 +103,12 @@ enum OnboardingScreen: Hashable {
     var deep: Bool { step?.deep ?? false }
     var night: Bool { step?.night ?? false }
     var profilePart: Bool { step?.profilePart ?? false }
-    var dashes: Bool { step?.dashed ?? false }
+    var dashes: Bool { self == .business || step?.dashed == true }
 
     /// Hinge's grey fade: Log in, Create account and the like, or the Name and Photo steps (onboarding 57, BP app
     /// launch-ready 25 and 26).
     var hingeFade: Bool {
-        if case .account = self { true } else { profilePart }
+        if case .account = self { true } else { profilePart || self == .business }
     }
 
     /// The colour at the top on a Big art step, and Under 13's grey; the account screens have none.
@@ -111,7 +116,7 @@ enum OnboardingScreen: Hashable {
         switch self {
         case .step(let step): step.tint
         case .tooYoung: Hue.bigArtTooYoung
-        case .account: nil
+        case .account, .business: nil
         }
     }
 }
@@ -124,6 +129,8 @@ struct OnboardingNext: Equatable {
         case submit
         /// Under 13's Close: everything goes, the account too.
         case close
+        /// The business page's Yes: the business setup.
+        case business
         /// Find your friends: Apple's contacts prompt.
         case askContacts
         /// Interests' circles burst, then the step moves on; at once under Reduce Motion.
@@ -187,9 +194,6 @@ final class OnboardingStore {
     /// The picks that reach Your profile and the account: under 18, the Fun & games circle saves no bars, as the
     /// feed shows them none (BP app backlog 20). Read at the hand-off, so a birthday put right later loses nothing.
     var picks: [String] { under18 ? interests.filter { $0 != "bars" } : interests }
-    /// Picked the Schools circle on Interests, so schools lead Follow 3 (onboarding 48; opened the Schools row
-    /// before it, onboarding 28, under the same key).
-    var schoolsPicked: Bool { didSet { defaults.set(schoolsPicked, forKey: Self.schoolsPickedKey) } }
     /// Follow 3's picks (ticket 22), in the order made. Kept on the phone: following needs a signed-up
     /// account, so the shell sends them once there is one (`takeFollows`).
     private(set) var follows: [FollowTarget] {
@@ -198,8 +202,8 @@ final class OnboardingStore {
     /// Contacts' Add friend picks (ticket 23), people's ids in the order made. Kept on the phone: the
     /// server refuses a request from an account with no name, and the name waits here until the flow
     /// is done, so they go up after it (`sendRequests`).
-    /// The pop-up after Birthday is up: "Would you like to sign up for a business or organization
-    /// account?" (Jesse, 2026-12-06, business-accounts 03).
+    /// The business page after Birthday is up: "Would you like to sign up for a business or organization
+    /// account?" (Jesse, 2026-12-06, business-accounts 03; a page since BP app launch-ready 27).
     private(set) var askingBusiness = false
     /// It was answered this time through, so Back then Next doesn't ask again.
     private var businessAnswered = false
@@ -225,7 +229,6 @@ final class OnboardingStore {
     private static let followsKey = "onboarding.follows"
     private static let requestsKey = "onboarding.requests"
     static let interestsKey = "onboarding.interests"
-    private static let schoolsPickedKey = "onboarding.schoolsOpened"
     /// The business setup waits for the app to come up (`takeSetup`).
     private static let setupKey = "onboarding.businessSetup"
 
@@ -250,7 +253,6 @@ final class OnboardingStore {
         gender = defaults.string(forKey: Self.genderKey)
         // A flow begun before the picks had a key of their own kept them in the phone's copy.
         interests = defaults.stringArray(forKey: Self.interestsKey) ?? Interests.get(defaults)
-        schoolsPicked = defaults.bool(forKey: Self.schoolsPickedKey)
         follows = Self.savedFollows(defaults)
         requests = defaults.stringArray(forKey: Self.requestsKey) ?? []
         arrivedBefore = before
@@ -317,9 +319,11 @@ final class OnboardingStore {
     /// asked (onboarding 55): one typed before then still saves.
     var profileDone: Bool { displayName != nil }
 
-    /// The screen that is up: Log in or Create account over the Welcome, Under 13 over Birthday, else the step.
+    /// The screen that is up: Log in or Create account over the Welcome, Under 13 or the business page over Birthday,
+    /// else the step.
     var screen: OnboardingScreen {
         if let account { return .account(account) }
+        if askingBusiness { return .business }
         return tooYoung ? .tooYoung : .step(step)
     }
 
@@ -334,6 +338,8 @@ final class OnboardingStore {
                            allowed: form.canSubmit(way), action: .submit)
         case .tooYoung:
             OnboardingNext(title: "Close", allowed: true, action: .close)
+        case .business:
+            OnboardingNext(title: "Yes", allowed: true, action: .business)
         case .step(let step):
             stepNext(step, suggestions: suggestions)
         }
@@ -344,7 +350,8 @@ final class OnboardingStore {
     }
 
     /// A step's Next. The name step waits for a name; the photo step's Next for a photo, Skip going on without
-    /// one (onboarding 55); Birthday for the wheel to turn; Interests for 3 circles, Follow 3 for 3 follows.
+    /// one (onboarding 55); Birthday for the wheel to turn; Interests for 3 circles, Follow 3 for 3 follows. Schools
+    /// says Skip till a school or one of its activities is followed (onboarding 61).
     private func stepNext(_ step: OnboardingStep, suggestions: [FollowSuggestion]?) -> OnboardingNext {
         switch step {
         case .welcome: return OnboardingNext(title: "Next", allowed: true)
@@ -358,21 +365,24 @@ final class OnboardingStore {
         case .follow:
             let follows = followsNeeded(suggestions)
             return OnboardingNext(title: follows > 0 ? "Follow \(follows) more" : "Next", allowed: follows == 0, count: follows)
+        case .schools:
+            let schools = Set((suggestions ?? []).filter(\.schoolLike).map(\.target))
+            let any = follows.contains { $0.type == .activity || schools.contains($0) }
+            return OnboardingNext(title: any ? "Next" : "Skip", allowed: true)
         case .friends: return OnboardingNext(title: "Next", allowed: true, action: .askContacts)
         case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
         }
     }
 
-    /// Circles still to pick on Interests: the Schools circle and each other one count 1 (onboarding 48).
-    private var picksLeft: Int {
-        max(0, 3 - Interests.circlesPicked(interests) - (schoolsPicked ? 1 : 0))
-    }
+    /// Circles still to pick on Interests (onboarding 48).
+    private var picksLeft: Int { max(0, 3 - Interests.circlesPicked(interests)) }
 
     /// Follows still to make on Follow 3; none while the read is out, when it failed or when it found
     /// fewer than 3, so a neighbour on a weak signal is never stuck there (SPEC: never block on the network).
     private func followsNeeded(_ suggestions: [FollowSuggestion]?) -> Int {
-        guard let suggestions, suggestions.count >= 3 else { return 0 }
-        return max(0, 3 - FollowSuggestions.followed(suggestions, follows))
+        // A school followed on the step after doesn't count here (onboarding 61).
+        guard let places = suggestions?.filter({ !$0.schoolLike }), places.count >= 3 else { return 0 }
+        return max(0, 3 - FollowSuggestions.followed(places, follows))
     }
 
     private static func trimmed(_ text: String) -> String? {
@@ -400,11 +410,12 @@ final class OnboardingStore {
             tooYoung = true
             return
         }
-        // Everyone is asked once whether they run a business or an organization (Jesse, 2026-12-06: "on signup a pop
-        // up question asks if you would like to setup a organizer or buisness account"; "propose the question to
-        // anyone"). An Owner is 13 or older, the app's own floor ("any age above 13 can run a page").
-        // Birthday's Next needs a birthday, so on screen everyone is asked.
-        if step == .birthday, !businessAnswered, birthday != nil {
+        // 18 and up are asked once whether they run a business or an organization, on a page of its own (Jesse,
+        // 2026-12-06: "on signup a pop up question asks if you would like to setup a organizer or buisness account";
+        // 2026-12-07: "18 and up get asked if your under you can create in the app"). An Owner is still 13 or
+        // older: 13 to 17 claim a page from the app (BP app launch-ready 27).
+        if step == .birthday, !businessAnswered, let birthday, OnboardingAge.years(from: birthday, to: now) >= 18 {
+            forward = true
             askingBusiness = true
             return
         }
@@ -425,6 +436,12 @@ final class OnboardingStore {
     func notTooYoung() {
         forward = false
         tooYoung = false
+    }
+
+    /// Back from the business page to the wheel, unanswered: Next asks again.
+    func notBusiness() {
+        forward = false
+        askingBusiness = false
     }
 
     /// The Welcome's Log in or Create account, or back to the Welcome (nil).
@@ -463,8 +480,8 @@ final class OnboardingStore {
     /// account (signed out, or the server turned its token down), so the next account starts from
     /// the beginning. Every answer is dropped, then every `onboarding.` key the device kept, and the
     /// tabs' last look, so the next account isn't taken for an install from before onboarding.
-    /// The pop-up's answer. Yes: the account goes in and the business setup opens there, finding its Place or
-    /// Organizer page, so the questions that tailor a neighbour's feeds are skipped. No (or swiped away): on as a
+    /// The business page's answer. Yes: the account goes in and the business setup opens there, finding its Place or
+    /// Organizer page, so the questions that tailor a neighbour's feeds are skipped. No thanks: on as a
     /// neighbour, as before.
     func answerBusiness(_ yes: Bool, now: Date = .now) {
         guard askingBusiness else { return }
@@ -493,13 +510,14 @@ final class OnboardingStore {
         follows = []
         requests = []
         interests = []
-        schoolsPicked = false
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("onboarding.") {
             defaults.removeObject(forKey: key)
         }
         defaults.removeObject(forKey: HelloDrop.lastSeenKey)
         answersPending = false
         tooYoung = false
+        askingBusiness = false
+        businessAnswered = false
         // Log in stays up: someone on it is there to log in, as after backing out of a new password.
         if account != .logIn { account = nil }
         welcoming = false
@@ -668,14 +686,9 @@ struct OnboardingFlow: View {
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
-        // After Birthday, an adult's one question: a business or an organization? (business-accounts 03)
-        .sheet(isPresented: Binding(get: { store.askingBusiness },
-                                    set: { if !$0 { store.answerBusiness(false) } })) {
-            BusinessAsk(answer: { yes in withAnimation(Motion.outQuint(0.34)) { store.answerBusiness(yes) } })
-        }
-        // Reached Follow 3 with nothing read (no signal back then): read again.
+        // Reached Follow 3 or Schools with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
-            if step == .follow { readAgain() }
+            if step == .follow || step == .schools { readAgain() }
             bursting = false
         }
         // A pick lifts places into the first rows.
@@ -706,7 +719,7 @@ struct OnboardingFlow: View {
         Task { await readSuggestions() }
     }
 
-    /// A follow on Follow 3. One under the college picks its interests (Campus life).
+    /// A follow on Follow 3 or Schools. One under the college picks its interests (Campus life).
     private func toggleFollow(_ target: FollowTarget) {
         store.toggleFollow(target, with: suggestions?.first { $0.target == target }?.twin)
         let college = FollowSuggestions.collegeTargets(in: suggestions ?? [])
@@ -739,7 +752,7 @@ struct OnboardingFlow: View {
                     // (Instagram's back, launch-ready 25): back out of either is a sign-out, the account kept for
                     // Log in. The Welcome comes at once, before the sign-out lands (`RootView` resets again then).
                     if store.account == .newPassword || store.screen == .step(.profile) { Task { await AuthStore.shared.signOut() } }
-                    if store.screen == .step(.profile) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else { store.back() }
+                    if store.screen == .step(.profile) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn)
@@ -757,7 +770,7 @@ struct OnboardingFlow: View {
             .padding(.top, screen.profilePart ? ProfilePicStep.rowTop : 54)
             .ignoresSafeArea(.container)
 
-            if store.step == .follow { foot(night: true).transition(.opacity) }
+            if store.step == .follow || store.step == .schools { foot(night: true).transition(.opacity) }
             if store.step == .contacts { foot(night: false).transition(.opacity) }
 
             // The Photo step's Skip pill, top right (onboarding 57): on without a photo.
@@ -838,6 +851,8 @@ struct OnboardingFlow: View {
             switch screen {
             case .tooYoung:
                 OnboardingTooYoung(focused: $questionFocused)
+            case .business:
+                BusinessAsk(focused: $questionFocused)
             case .step(.profile):
                 // The Name steps draw their own question (onboarding 55, launch-ready 25).
                 OnboardingNameStep(store: store, headingFocused: $questionFocused, typing: $naming,
@@ -850,12 +865,15 @@ struct OnboardingFlow: View {
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
-                                     schoolsFirst: store.schoolsPicked, under18: store.under18, follows: store.follows,
+                                     under18: store.under18, follows: store.follows,
                                      focused: $questionFocused, toggle: { toggleFollow($0) })
+            case .step(.schools):
+                // The Town's schools in Follow 3's circles; one opens its activities to star (onboarding 61).
+                OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
+                                      focused: $questionFocused, toggle: { toggleFollow($0) })
             case .step(.interests):
-                // 12 photo circles on the deep backdrop (onboarding 48).
+                // 11 photo circles on the deep backdrop (onboarding 48, 61).
                 InterestCircles(picked: Binding(get: { store.interests }, set: { store.interests = $0 }),
-                                schools: Binding(get: { store.schoolsPicked }, set: { store.schoolsPicked = $0 }),
                                 bursting: bursting,
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
@@ -986,9 +1004,11 @@ struct OnboardingFlow: View {
         .padding(.bottom, keyboardUp ? 12 : (profilePart ? ProfilePicStep.nextLift : 0))
     }
 
-    /// Not now on Find your friends (which skips Contacts too), else empty.
+    /// No thanks on the business page, Not now on Find your friends (which skips Contacts too), else empty.
     @ViewBuilder private var slot: some View {
-        if let title = screen.step?.slot {
+        if screen == .business {
+            OnboardingLink(title: "No thanks", action: go { [store] in store.answerBusiness(false) })
+        } else if let title = screen.step?.slot {
             OnboardingLink(title: title, action: go { [store] in
                 store.skipFriends()
             })
@@ -1007,6 +1027,7 @@ struct OnboardingFlow: View {
                 // The account made before this step goes too: nothing stays.
                 if AuthStore.shared.hasAccount { Task { await AuthStore.shared.deleteAccount() } }
             }
+        case .business: return go { [store] in store.answerBusiness(true) }
         case .askContacts: return askContacts
         // Interests' circles burst first, and move on when it's done; Reduce Motion goes at once.
         case .burst where !reduceMotion: return { bursting = true }

@@ -175,6 +175,7 @@ struct RootView: View {
         switch tap {
         case .link(let url): code.opened(url, signedOut: false)
         case .chat(let id): code.openChat(id)
+        case .bell, .town: code.openPage(tap)
         }
     }
 
@@ -378,9 +379,12 @@ struct MainTabsView: View {
         .onChange(of: code.group, initial: true) { openWaitingCode() }
         .onChange(of: code.event, initial: true) { openWaitingCode() }
         .onChange(of: code.chat, initial: true) { openWaitingCode() }
+        .onChange(of: code.page, initial: true) { openWaitingCode() }
         .onChange(of: codeReady) { openWaitingCode() }
         // A Group's link the Town can't see yet (start-a-group 07).
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
+        // The ask before Apple's, at the first Attend, message or Add friend (notifications 03).
+        .sheet(item: Bindable(PushAsk.shared).showing) { PushAskSheet(moment: $0) }
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
@@ -519,6 +523,8 @@ struct MainTabsView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             session.keepSpot(on: tab)
         }
+        // An alert while the app is open goes to the iPhone's list; the dots read again (notifications 03).
+        .onReceive(NotificationCenter.default.publisher(for: Push.arrived)) { _ in session.pushArrived() }
         .onAppear { openLaunchPages() }
         .environment(\.openURL, opensLinks)
     }
@@ -598,6 +604,12 @@ struct MainTabsView: View {
 
     private func openWaitingCode() {
         opener.openWaiting(&code, ready: codeReady)
+        // A comment's alert opens the bell, a post review's the Town feed (notifications 03).
+        switch code.takePage(ready: codeReady) {
+        case .bell?: opener.open(.notifications)
+        case .town?: opener.open(.tab(.town))
+        default: break
+        }
         // An alert's chat (notifications 02): read the chats first, since a new one may not be on the list yet; one
         // that still isn't (left, or blocked since) opens Messages.
         guard let id = code.takeChat(ready: codeReady) else { return }

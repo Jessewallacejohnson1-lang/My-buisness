@@ -64,6 +64,20 @@ nonisolated enum Town {
                    isCollege: true),
     ]
 
+    /// Onboarding's Schools step (BP app onboarding 61), by team id as short as a tile shows them: the Town's own
+    /// first, then CSB and SJU, then the nearest (the approved mock v2). Schools alone: Campus Events stays in
+    /// Follow 3 (Jesse, 2026-12-07). One with no live row stays out.
+    static let schoolsStep: [(key: String, name: String)] = [
+        ("kennedy", "Kennedy"), ("st-joseph-catholic", "St. Joseph Catholic"), ("st-johns-prep", "St. John's Prep"),
+        ("saint-benedict", "Saint Benedict"), ("saint-johns", "Saint John's"),
+        ("apollo", "Apollo"), ("tech", "Tech"), ("cathedral", "Cathedral"), ("sartell", "Sartell"), ("rocori", "ROCORI"),
+        ("sauk-rapids-rice", "Sauk Rapids-Rice"),
+    ]
+    /// A school's own white-letter logo for the Schools step's dark glass, where its usual logo's dark words vanish
+    /// (BP app onboarding 62): St. Joseph Catholic's, cut from its Facebook picture, a bundled WebP. Search and Edit
+    /// Profile keep the colour one, on their light grounds.
+    static let schoolsStepLogos = ["st-joseph-catholic": "st-joseph-catholic-white"]
+
     /// Search's Schools row by team id: the Town's own school first, then the mock Jesse picked (2026-11-11, BP app
     /// school-search 01). A local team not named here stays off it: the Apollo-Cathedral co-op is a team, not a school.
     static let searchSchools = ["kennedy", "apollo", "cathedral", "rocori", "sartell", "sauk-rapids-rice", "tech",

@@ -667,45 +667,43 @@ private struct MatchMark: View {
     }
 }
 
-/// After Birthday, everyone's one question (Jesse, 2026-12-06, business-accounts 03: "would you like to sign up for a
-/// business or organization account?"), in Apple's sheet. Yes opens the business setup once the account is in; No thanks
-/// goes on as a neighbour. An Owner is 13 or older, the app's own floor. Instagram asks the
-/// same when you switch to a professional account.
+/// After Birthday, 18 and up get a page of their own (Jesse, 2026-12-07, BP app launch-ready 27, built like Instagram's
+/// Switch to professional): "Would you like to sign up for a business or organization account?" (his words,
+/// business-accounts 03). Yes is the Next pill (the business setup, once the account is in) and No thanks the link under
+/// it (on as a neighbour), both `OnboardingFlow`'s. Larger text scrolls it clear of them.
 struct BusinessAsk: View {
-    let answer: (Bool) -> Void
+    @AccessibilityFocusState.Binding var focused: Bool
+
+    /// Jesse's drawing, as Birthday's cake (launch-ready 27, picture C): an image of this name in the asset catalog
+    /// takes the art's spot. Until it's there, Apple's storefront stands in.
+    static let drawing = "BusinessDrawing"
+    static let artTop: CGFloat = 174
 
     var body: some View {
-        VStack(spacing: 0) {
-            Image(systemName: "storefront")
-                .font(.glyph(26, weight: .medium))
-                .foregroundStyle(Hue.ink)
-                .frame(width: 64, height: 64)
-                .background(Hue.onboardingField, in: Circle())
-                .accessibilityHidden(true)
-            Text("Would you like to sign up for a business or organization account?")
-                .font(.display(24))
-                .foregroundStyle(Hue.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 18)
-                .accessibilityAddTraits(.isHeader)
-            Text("Find its page and post as it.")
-                .font(.sans(16))
-                .foregroundStyle(Hue.inkSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 8)
-            OnboardingNextBar(title: "Yes", account: true) { answer(true) }
-                .padding(.top, 24)
-            OnboardingLink(title: "No thanks") { answer(false) }
+        ScrollView {
+            OnboardingBigArt(question: "Would you like to sign up for a business or organization account?",
+                             line: "Find its page and post as it.", focused: $focused) { art }
+                .padding(.horizontal, FollowGridMetric.gutter)
+                // The drawing's row 174 pt down, the mock's spot (launch-ready 27).
+                .padding(.top, Self.artTop - 98)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 32)
-        .frame(maxHeight: .infinity, alignment: .top)
-        // Larger text can push "No thanks" past the sheet: it pulls up to full height.
-        .presentationDetents([.height(Self.height), .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Hue.paper)
+        // It scrolls only when larger text makes it taller.
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+        // Between the top row (54 + 44 down) and Yes with No thanks under it.
+        .padding(.top, 98)
+        .padding(.bottom, OnboardingNextBar.height + 6 + 44)
+        .ignoresSafeArea(.container, edges: .top)
     }
 
-    static let height: CGFloat = 370
+    @ViewBuilder private var art: some View {
+        if UIImage(named: Self.drawing) != nil {
+            Image(decorative: Self.drawing).resizable().scaledToFit().frame(height: BigArt.art)
+        } else {
+            Image(systemName: "storefront")
+                .font(.glyph(80, weight: .light))   // artwork in the drawing's spot, not text
+                .foregroundStyle(Hue.ink)
+                .accessibilityHidden(true)
+        }
+    }
 }
