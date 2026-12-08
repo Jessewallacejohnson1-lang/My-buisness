@@ -8,9 +8,13 @@
 import Foundation
 
 enum SampleClaim {
-    /// The sample account's Claim: `-claim waiting|linked` on Bad Habit Brewing, then whatever the setup does.
+    /// The sample account's Claim: `-claim waiting|linked|turned_down` on Bad Habit Brewing, then whatever the setup
+    /// does. Linked or turned down, Jesse decided it two minutes before the launch (business-accounts 04).
     static var mine: (target: String, state: String, kind: String)? =
         LaunchFlags.value(.claim).map { ("bad-habit-brewing", $0, "place") }
+    private static let decidedAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-120))
+    private static let badHabitLogo =
+        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/ChIJIQh2uc9ZtFIRmCpM-CN5dTw/pin-129ddbe9.png"
 
     /// The Places the samples know with an email of their own.
     static let domains = ["bad-habit-brewing": "badhabitbeer.com", festival: "millstreamartsfestival.org"]
@@ -19,7 +23,7 @@ enum SampleClaim {
     static let code = "123456"
 
     /// The answer for a Claim call, or nil for any other request.
-    static func answer(_ path: String, _ args: [String: Any]) -> Data? {
+    static func answer(_ path: String, _ args: [String: Any], query: String = "") -> Data? {
         let entry = args["p_entry"] as? String ?? ""
         let value: Any
         switch path {
@@ -34,7 +38,18 @@ enum SampleClaim {
             mine = (target, "linked", mine?.kind ?? "place"); value = "linked"
         case "rpc/unlink_place": mine = nil; value = NSNull()
         case "rpc/place_claim_state": value = [["state": state(entry), "email_domain": null(domains[entry])]]
-        case "place_claims": value = mine.map { [["target": $0.target, "state": $0.state, "kind": $0.kind]] } ?? []
+        // The bell's read of what Jesse decided (`ClaimAPI.decided`), else the account's own Claim (`mine`).
+        case "place_claims" where query.contains("turned_down"):
+            value = mine.flatMap { m in
+                ["linked", "turned_down"].contains(m.state)
+                    ? [["id": "sample-claim", "kind": m.kind, "target": m.target, "state": m.state, "decided_at": decidedAt]]
+                    : nil
+            } ?? []
+        case "place_claims":
+            value = mine.flatMap { ["waiting", "linked"].contains($0.state) ? [["target": $0.target, "state": $0.state,
+                                                                                "kind": $0.kind]] : nil } ?? []
+        case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
+            value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
         default: return nil
         }
         return try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
@@ -52,7 +67,8 @@ enum SampleClaim {
     private static func null(_ value: String?) -> Any { value ?? NSNull() }
 
     private static func state(_ entry: String) -> String {
-        guard let mine, mine.target == entry else { return "open" }
+        // Turned down reads as open, as the server's does; `-claim taken`: someone else runs it.
+        guard let mine, mine.target == entry, mine.state != "turned_down" else { return "open" }
         return mine.state
     }
 
