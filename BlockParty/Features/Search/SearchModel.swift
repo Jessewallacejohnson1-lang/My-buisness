@@ -339,6 +339,9 @@ final class SearchModel {
     /// and whether the last read failed. Kept across tab switches, as the rest is.
     private(set) var calendar: [DailyEvent]?
     private(set) var calendarFailed = false
+    /// Today's games on the Sports page (BP app game-card 45), in the read's order; nil until a read lands. A read that
+    /// fails keeps what's on screen.
+    private(set) var games: [FeedCardItem]?
     /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
     private(set) var calendarDays: [Date: [DailyEvent]]?
     /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
@@ -438,6 +441,12 @@ final class SearchModel {
             guard mine == latestCalendar, !Task.isCancelled, !(error is CancellationError) else { return }
             calendarFailed = true
         }
+    }
+
+    /// Reads today's games again, on every visit to the Sports page.
+    func loadGames() async {
+        guard let rows = try? await api.getDayGames() else { return }
+        games = rows.compactMap { YouCalendar.event(from: $0)?.item }.filter { $0.game != nil }
     }
 
     /// A place's page's Events (place-pages 05): the Event calendar, read here when Search hasn't yet, and the

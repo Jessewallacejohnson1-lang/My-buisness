@@ -1216,6 +1216,12 @@ struct CommunityAPI {
         }
     }
 
+    /// Today's games for Search's Sports page (BP app game-card 45): every public game of the Town's today, school games
+    /// the Event calendar leaves out too, a followed team's first, then by start (`get_day_games`).
+    func getDayGames() async throws -> [UpcomingEvent] {
+        try await Self.calendarRows(await db.rpc("get_day_games", anon: true)).events
+    }
+
     /// A page's Event cards, and how many rows it had: a card that doesn't decode is left out, never the read.
     @concurrent
     private nonisolated static func calendarRows(_ data: Data) async throws -> (events: [UpcomingEvent], rows: Int) {
