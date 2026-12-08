@@ -46,6 +46,7 @@ struct TeamPage: View {
     @State private var model: TeamPageModel
     @State private var query = ""
     @State private var opened: TeamProfile.Activity?
+    @State private var teamPage: TeamSeasonRoute?
     @State private var fold = SchoolFoldBox()
     @Namespace private var rows
 
@@ -114,6 +115,7 @@ struct TeamPage: View {
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $opened) { ActivityEvents(activity: $0, api: model.api) }
+        .navigationDestination(item: $teamPage) { TeamSeasonPage(route: $0) }
         .task { await model.load(actions) }
         // The clock goes white over the school's colour, as iOS inks it over any dark page (Jesse,
         // 2026-10-25: this page only). Every hold on a black clock (`holdsClock`) is let go
@@ -210,7 +212,9 @@ struct TeamPage: View {
     private func row(_ activity: TeamProfile.Activity, first: Bool) -> some View {
         HStack(spacing: 12) {
             ActivityStar(target: target(activity), name: activity.name, look: .disc(schoolColors.star), slides: true)
-            Button { opened = activity } label: {
+            Button {
+                if activity.kind == "sport" { teamPage = TeamSeasonRoute(activity: activity, team: team) } else { opened = activity }
+            } label: {
                 HStack(spacing: 12) {
                     Image(systemName: Self.symbol(activity))
                         .font(.glyph(17, weight: .regular))
@@ -228,7 +232,7 @@ struct TeamPage: View {
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if activity.next != nil {
+                    if opens(activity) {
                         Image(systemName: "chevron.right")
                             .font(.glyph(15, weight: .semibold))
                             .foregroundStyle(Hue.nameOnDark.opacity(0.35))
@@ -239,9 +243,10 @@ struct TeamPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press(.squish))
-            .disabled(activity.next == nil)
+            .disabled(!opens(activity))
             .accessibilityElement(children: .combine)
-            .accessibilityHint(activity.next == nil ? "" : "Shows what's coming up")
+            .accessibilityHint(activity.kind == "sport" ? "Opens the team's page"
+                               : activity.next == nil ? "" : "Shows what's coming up")
         }
         .padding(.horizontal, SchoolMetric.rowPad)
         .overlay(alignment: .top) {
@@ -249,6 +254,9 @@ struct TeamPage: View {
         }
         .matchedGeometryEffect(id: activity.id, in: rows)
     }
+
+    /// A sport opens its team's page (BP app team-pages 01); anything else its coming events, when it has one.
+    private func opens(_ activity: TeamProfile.Activity) -> Bool { activity.kind == "sport" || activity.next != nil }
 
     private func target(_ activity: TeamProfile.Activity) -> FollowTarget {
         FollowTarget(type: .activity, id: activity.id)
@@ -479,7 +487,7 @@ struct SchoolBarGround: View {
 /// The school's own Follow in the bar: the word in the school's tinted glass, white once you follow
 /// (the mock, Jesse 2026-11-11). Follow's rules otherwise: one tap each way, a refused one turns back
 /// with the shake, and an account that isn't signed up gets sign-up.
-private struct SchoolFollow: View {
+struct SchoolFollow: View {
     let target: FollowTarget
     let name: String
     let tint: Color
