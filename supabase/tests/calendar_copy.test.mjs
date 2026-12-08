@@ -115,3 +115,38 @@ test('the job refreshes the copy every 5 minutes', async () => {
   const [{ cmd }] = (await db.query(`select cmd from fake.schedules where name = 'town-calendar'`)).rows;
   assert.match(cmd, /refresh materialized view concurrently private\.town_calendar_copy/);
 });
+
+// School games leave the Event calendar (Jesse, 2026-12-08): a high school or middle school game shows only when it is
+// a Big game (Importance 4 or 5) or the reader follows its team or activity. College games stay.
+test("a school game is on the calendar only when it is Big or its team is followed; a college game stays", async () => {
+  await db.exec(`reset role; insert into public.teams (id, name, short_name, local) values
+    ('sartell', 'Sartell', 'Sartell', true), ('apollo', 'Apollo', 'Apollo', true),
+    ('saint-johns', 'Saint John''s', 'Saint John''s', true), ('bethel', 'Bethel', 'Bethel', false)
+    on conflict do nothing`);
+  const game = async (title, teams, level, importance) => {
+    const id = await add(title, 7, { interests: ['watch_sports', level] });
+    await db.query('update public.club_events set sport = $2, team_ids = $3, importance = $4 where id = $1',
+                   [id, 'Basketball', teams, importance]);
+  };
+  await game('Sartell Basketball vs Apollo', ['sartell', 'apollo'], 'high_school', 3);
+  await game('Apollo Basketball vs Sartell: Rivalry Night', ['apollo', 'sartell'], 'high_school', 4);
+  await game('Sartell 7th Grade Basketball vs Apollo', ['sartell', 'apollo'], 'middle_school', 2);
+  await game("Saint John's Basketball vs Bethel", ['saint-johns', 'bethel'], 'college', 3);
+  const FAN = '00000000-0000-0000-0000-00000000083d';
+  await people(db, FAN);
+  await db.query(`insert into public.town_profiles (user_id, interests) values ($1, '{college}')
+                  on conflict (user_id) do update set interests = excluded.interests`, [FAN]);
+  await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
+                  select $1, 'team', uuid from public.teams where id = 'sartell'`, [FAN]);
+  await refresh();
+  const games = async (who) => titles(await as(who, 'select card from public.get_town_calendar()'))
+    .filter((t) => / vs /.test(t)).sort();
+  assert.deepEqual(await games(null), ['Apollo Basketball vs Sartell: Rivalry Night'], 'signed out: the Big game only');
+  assert.deepEqual(await games(FAN), ['Apollo Basketball vs Sartell: Rivalry Night', "Saint John's Basketball vs Bethel",
+                                      'Sartell 7th Grade Basketball vs Apollo', 'Sartell Basketball vs Apollo'],
+                   "Sartell's follower: its games too, and the college game");
+  for (const who of [null, FAN]) {
+    assert.deepEqual(await as(who, 'select card from public.get_town_calendar()'),
+                     await as(who, 'select card from private.town_calendar_build(now())'), String(who));
+  }
+});
