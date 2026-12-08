@@ -307,7 +307,7 @@ final class HelloPill {
     }
 
     /// Your Claims Jesse decided, into the pill's memory at when he did: each once (business-accounts 04).
-    private func readClaims() async {
+    func readClaims() async {
         guard let read = await reads.claims() else { return }
         let now = clock()
         for claim in read { inbox.add(.claim(claim), at: claim.at, now: now) }

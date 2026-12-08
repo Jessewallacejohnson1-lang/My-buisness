@@ -147,7 +147,11 @@ struct NotificationsPage: View {
         // What you follow, read on every visit through the pill's own read (the session's client and account), so an
         // "added" row shows its own follow's picture, as the pill does (added-pill 01). A failed read keeps the
         // pictures the rows have.
-        .task { await pill.readFollows(again: true) }
+        .task {
+            await pill.readFollows(again: true)
+            // Jesse may have decided your Claim since the last open (business-accounts 04).
+            await pill.readClaims()
+        }
         // One found while the page was up was shown on it too.
         .onDisappear { if looking { inbox.toldAll() } }
     }
