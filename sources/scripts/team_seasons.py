@@ -338,10 +338,12 @@ def team_keys(rows, school):
     the name in the most rows, since the team is in every game of its page and another team only in some. Cathedral's
     girls hockey plays as "St. Cloud", the co-op; a tournament's page lists every team's games (Marshall's, Sep 11)."""
     base = {"", name_key(SCHOOLS[school][1]), name_key(school.replace("-", " "))}
-    count = Counter()
+    count, listing = Counter(), Counter()
     for r in rows:
-        count.update({name_key(r.get("school_name")), name_key(r.get("opponent"))})
-    best = max(count, key=lambda k: (count[k], k in base), default="")
+        if (r.get("scores") or "").strip():  # a meet's row ("Quad", no school, no score) says nothing of the team
+            count.update({name_key(r.get("school_name")), name_key(r.get("opponent"))})
+            listing[name_key(r.get("school_name"))] += 1
+    best = max(count, key=lambda k: (count[k], k in base, listing[k]), default="")
     return base | {best}
 
 
@@ -673,6 +675,11 @@ def selftest():
     check("a co-op's name is the team's: Cathedral girls hockey is St. Cloud",
           [(g["opponent"], g["us"], g["them"]) for g in hs_games(coop, date(2026, 12, 8), ck)],
           [("Anoka", 2, 3), ("Willmar", 3, 2), ("Roseau", 4, 0)])
+    wrestle = [row("12/3/2026", "Quad", ""), row("12/4/2026", "Defender Open", ""), row("12/5/2026", "STMA Invite", ""),
+               row("12/3/2026", "Glencoe-Silver Lake/LP", "12-60", "L", "St. Cloud")]
+    check("one dual among meets: the school listing it is us",
+          [(g["opponent"], g["us"]) for g in hs_games(wrestle, date(2026, 12, 8), team_keys(wrestle, "cathedral"))],
+          [("Glencoe-Silver Lake-LP", 12)])
     games = hs_games(rows, date(2026, 12, 8), keys)
     check("scored varsity games only, once each, short names, nothing ahead",
           [(g["date"], g["opponent"], g["us"], g["them"]) for g in games],
