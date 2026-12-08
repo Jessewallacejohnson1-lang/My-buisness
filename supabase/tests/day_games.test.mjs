@@ -45,6 +45,13 @@ test("a followed team's game comes first", async () => {
   assert.deepEqual(await titles(FAN), ['Sartell vs Tech', 'ROCORI vs Apollo', 'Apollo vs Tech']);
 });
 
+test('a game from a host you muted stays out', async () => {
+  await db.exec('reset role');
+  await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, 'Bound', 'Bound')`, [FAN]);
+  assert.deepEqual(await titles(FAN), []);
+  await db.exec('reset role; delete from public.feed_mutes');
+});
+
 test('each card carries its game, for the chip', async () => {
   const [{ card }] = await as(null, 'select card from public.get_day_games() limit 1');
   assert.equal(card.game.teams.length, 2);

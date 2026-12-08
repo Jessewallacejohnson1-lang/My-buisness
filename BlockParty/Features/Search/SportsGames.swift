@@ -105,9 +105,12 @@ struct SportsGames: View {
                     }
                 }
             }
+            .scrollTargetLayout()
             .padding(.horizontal, SearchMetric.side)
             .padding(.vertical, 2)
         }
+        // A swipe stops on a chip's edge, as the mock's row does.
+        .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, SearchMetric.gamesRowTop)
@@ -182,6 +185,8 @@ struct GameChip: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: SearchMetric.gameChipCorner, style: .continuous))
+        // 44 pt to the touch, the 40 pt chip in the middle.
+        .contentShape(Rectangle().inset(by: (SearchMetric.gameChip.height - PageMetric.tapMin) / 2))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.spoken(item, game: game, at: now))
     }

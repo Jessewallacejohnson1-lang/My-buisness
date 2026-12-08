@@ -445,7 +445,8 @@ final class SearchModel {
 
     /// Reads today's games again, on every visit to the Sports page.
     func loadGames() async {
-        guard let rows = try? await api.getDayGames() else { return }
+        // A failed first read folds the row away rather than leave its loading chips up for the visit.
+        guard let rows = try? await api.getDayGames() else { if games == nil { games = [] }; return }
         games = rows.compactMap { YouCalendar.event(from: $0)?.item }.filter { $0.game != nil }
     }
 
