@@ -5,7 +5,7 @@
 //  there are any"). A "Games today" pill under Search's pills, over the sport discs, only on a day with games; under it
 //  a sideways row of NFL's score chips, open when Sports opens, folded and opened again by the pill. Each chip is its
 //  two teams' colours, their logos at its ends and the start time in the game card's white pill; a game on now says
-//  Live behind Apple's red dot, with its score when one is coming. A tap opens the game's Event page.
+//  "Now" behind the green dot, or "Live" and its score behind Apple's red one when a score is coming. A tap opens the game's Event page.
 //  Mock: `references/games-pill/mock.html` (https://claude.ai/artifact/LorQfaYzittot1gVcZ5V1o).
 //
 
@@ -28,8 +28,6 @@ nonisolated extension SearchMetric {
     /// The white pill in the chip's middle: the game card's, at the chip's size.
     static let gamePillPad = CGSize(width: 7, height: 4)
     static let gamePillDot: CGFloat = 6
-    /// The chips come in one after another, this far apart, up to the sixth.
-    static let gameChipStagger = 0.03
 }
 
 /// The pill and its row of games. Nothing while today's games are read, or on a day with none.
@@ -43,23 +41,29 @@ struct SportsGames: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let games = Self.order(model.games ?? [], live: live, at: context.date)
-            if !games.isEmpty {
+            // Shimmering chips at their size while the first read is out, so the discs never jump down under a finger
+            // when it lands (search-and-places 2026-11-13); a day with no games folds it all away.
+            if model.games == nil || !games.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     pill.padding(.top, SearchMetric.gamesPillTop)
                     // The row folds into the pill and out of it, the discs riding its height, never under it.
-                    row(games, at: context.date)
-                        .frame(height: open ? SearchMetric.gamesRow : 0, alignment: .top)
-                        .clipped()
-                        .opacity(open ? 1 : 0)
-                        .accessibilityHidden(!open)
+                    Group {
+                        if model.games == nil { loadingRow } else { row(games, at: context.date) }
+                    }
+                    .frame(height: open ? SearchMetric.gamesRow : 0, alignment: .top)
+                    .clipped()
+                    .opacity(open ? 1 : 0)
+                    .accessibilityHidden(!open)
                 }
                 .transition(.opacity)
             }
         }
-        .animation(Motion.smooth, value: model.games?.isEmpty ?? true)
+        .animation(Motion.smooth, value: model.games?.isEmpty)
         .visitTask { await model.loadGames() }
-        // Live scores come in for these while Sports shows them (`LiveGames`), and stop when it goes.
-        .onChange(of: model.games ?? [], initial: true) { _, games in live?.hold("sports", games) }
+        // Live scores come in for these while Sports shows them (`LiveGames`), and stop when it goes; back from a
+        // game's page, they start again.
+        .onAppear { live?.hold("sports", model.games ?? []) }
+        .onChange(of: model.games ?? []) { _, games in live?.hold("sports", games) }
         .onDisappear { live?.hold("sports", []) }
     }
 
@@ -92,14 +96,12 @@ struct SportsGames: View {
     private func row(_ games: [FeedCardItem], at now: Date) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: SearchMetric.gameChipGap) {
-                ForEach(Array(games.enumerated()), id: \.element.id) { index, item in
+                ForEach(games, id: \.id) { item in
                     if let game = live?.game(item) ?? item.game {
                         NavigationLink(value: item) {
                             GameChip(item: item, game: game, now: now)
                         }
                         .buttonStyle(.press(.squish))
-                        .transition(.opacity.animation(
-                            reduceMotion ? nil : Motion.smooth.delay(Double(min(index, 5)) * SearchMetric.gameChipStagger)))
                     }
                 }
             }
@@ -107,15 +109,34 @@ struct SportsGames: View {
             .padding(.vertical, 2)
         }
         .scrollClipDisabled()
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.top, SearchMetric.gamesRowTop)
     }
 
+    private var loadingRow: some View {
+        HStack(spacing: SearchMetric.gameChipGap) {
+            ForEach(0..<4, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: SearchMetric.gameChipCorner, style: .continuous)
+                    .fill(Hue.fill)
+                    .frame(width: SearchMetric.gameChip.width, height: SearchMetric.gameChip.height)
+            }
+        }
+        .padding(.horizontal, SearchMetric.side)
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .shimmering()
+        .padding(.top, SearchMetric.gamesRowTop)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
+    }
+
     /// The day's games as the read gave them (a followed team's first, then by start), but those on now first and those
-    /// whose final is in last.
+    /// over last: a final in, or past their end (a high school game sends no final).
     static func order(_ games: [FeedCardItem], live: LiveGames?, at now: Date) -> [FeedCardItem] {
         func rank(_ item: FeedCardItem) -> Int {
             let game = live?.game(item) ?? item.game
-            if game?.final != nil || item.cancelled { return 2 }
+            if game?.final != nil || item.isOver(at: now) { return 2 }
             return GameChip.isOn(item, game: game, at: now) ? 0 : 1
         }
         return games.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
@@ -123,7 +144,7 @@ struct SportsGames: View {
 }
 
 /// One game: NFL's chip in its two teams' colours (the split Town card's), each logo at its end, the start time,
-/// "Live" or the live score, or "Final" in the game card's white pill between them.
+/// The start time, "Now", "Live" or the live score, or "Final" in the game card's white pill between them.
 struct GameChip: View {
     let item: FeedCardItem
     let game: Game
@@ -136,8 +157,8 @@ struct GameChip: View {
             logo(0)
             Spacer(minLength: 4)
             HStack(spacing: 4) {
-                if status.live {
-                    Circle().fill(Hue.live).frame(width: SearchMetric.gamePillDot, height: SearchMetric.gamePillDot)
+                if let dot = status.dot {
+                    Circle().fill(dot).frame(width: SearchMetric.gamePillDot, height: SearchMetric.gamePillDot)
                 }
                 Text(status.text).monospacedDigit().lineLimit(1)
             }
@@ -179,22 +200,22 @@ struct GameChip: View {
         return item.when?.isOn(now) ?? false
     }
 
-    /// What the white pill says: "Final", the live score or "Live" behind the red dot, else the start time.
-    static func status(_ item: FeedCardItem, game: Game, at now: Date) -> (live: Bool, text: String) {
-        if game.final != nil { return (false, "Final") }
-        if isOn(item, game: game, at: now) {
-            if let live = game.live, live.isLive(at: now), live.score.count == 2 {
-                return (true, "\(live.score[0])\u{2013}\(live.score[1])")
-            }
-            return (true, "Live")
+    /// What the white pill says, as the split game card does: the live score (or "Live") behind Apple's red dot while one
+    /// comes in, "Now" behind the green one while on by its hours (a high school game sends none), "Final", else the
+    /// start time.
+    static func status(_ item: FeedCardItem, game: Game, at now: Date) -> (dot: Color?, text: String) {
+        if game.final != nil { return (nil, "Final") }
+        if !item.cancelled, let live = game.live, live.isLive(at: now) {
+            return (Hue.live, live.score.count == 2 ? "\(live.score[0])\u{2013}\(live.score[1])" : "Live")
         }
-        return (false, item.startTime ?? "Today")
+        if isOn(item, game: game, at: now) { return (Hue.now, "Now") }
+        return (nil, item.startTime ?? "Today")
     }
 
     /// "Sartell vs Tech, Boys Basketball, 7 PM": one label for VoiceOver.
     static func spoken(_ item: FeedCardItem, game: Game, at now: Date) -> String {
         let status = status(item, game: game, at: now)
-        let when = status.live && status.text != "Live" ? "Live, \(status.text)" : status.text
+        let when = status.dot == Hue.live && status.text != "Live" ? "Live, \(status.text)" : status.text
         return "\(game.teams[0].short) vs \(game.teams[1].short), \(game.sport), \(when)"
     }
 }
