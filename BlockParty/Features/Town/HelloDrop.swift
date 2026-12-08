@@ -24,6 +24,10 @@ enum HelloDrop {
         case eventID(String, page: Game.Team? = nil)
         /// A count's Events: a tap opens the pill down into them (hello-drop 10).
         case events([Listed])
+        /// A Place's page by its registry id: your Claim on it linked (business-accounts 04).
+        case place(String)
+        /// An email to Jesse: your Claim couldn't be confirmed (business-accounts 04).
+        case mail(URL)
     }
 
     /// One Event in a count's list (hello-drop 10): its picture, title, and when · where.

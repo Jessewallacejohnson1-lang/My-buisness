@@ -203,6 +203,8 @@ final class AppSession {
     /// again.
     func pushArrived() {
         Task { await friendsBook.refreshDot() }
+        // Jesse may have decided your Claim (business-accounts 04): your Place's page, You and the tab bar follow.
+        Task { await owner.refresh() }
         Task { await notices.refresh() }
         Task { await chats.refresh() }
     }

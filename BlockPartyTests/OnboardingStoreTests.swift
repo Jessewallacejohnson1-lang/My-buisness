@@ -709,6 +709,17 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(Array(keys.prefix(3)), ["kennedy", "st-joseph-catholic", "st-johns-prep"])
     }
 
+    /// North and South Junior High each come right after the high school they feed, Apollo and Tech, and are found on
+    /// Search's Schools row too (onboarding 63).
+    func testNorthAndSouthJuniorHighFollowTheHighSchoolsTheyFeed() {
+        let keys = Town.schoolsStep.map(\.key)
+        XCTAssertEqual(keys.firstIndex(of: "north-junior-high"), keys.firstIndex(of: "apollo").map { $0 + 1 })
+        XCTAssertEqual(keys.firstIndex(of: "south-junior-high"), keys.firstIndex(of: "tech").map { $0 + 1 })
+        XCTAssertTrue(Set(["north-junior-high", "south-junior-high"]).isSubset(of: Town.searchSchools))
+        let middle = Town.schoolTypes.first { $0.id == "middle" }?.schools.map(\.key) ?? []
+        XCTAssertEqual(middle.prefix(4), ["kennedy", "st-joseph-catholic", "north-junior-high", "south-junior-high"])
+    }
+
     func testSchoolsShowEachKindInTheTownsOrderUnderItsShortNames() {
         let all = FollowSuggestions.build(
             places: [poi("p1", "Sartell Cafe", "cafe")],
