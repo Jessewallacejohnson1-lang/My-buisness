@@ -175,7 +175,7 @@ struct RootView: View {
         switch tap {
         case .link(let url): code.opened(url, signedOut: false)
         case .chat(let id): code.openChat(id)
-        case .bell, .town: code.openPage(tap)
+        case .bell, .town, .you: code.openPage(tap)
         }
     }
 
@@ -606,6 +606,7 @@ struct MainTabsView: View {
         switch code.takePage(ready: codeReady) {
         case .bell?: opener.open(.notifications)
         case .town?: opener.open(.tab(.town))
+        case .you?: opener.open(.tab(.you))
         default: break
         }
         // An alert's chat (notifications 02): read the chats first, since a new one may not be on the list yet; one
