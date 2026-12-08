@@ -141,7 +141,8 @@ nonisolated enum TeamSeasonWords {
             tab.leaders.compactMap { lead -> Leader? in
                 guard let top = ranked(season.players, tab: tab.name, by: lead.col).first,
                       let line = top.stats[tab.name], number(line[lead.col]) ?? 0 > 0 else { return nil }
-                let also = lead.also.flatMap { col in line[col].map { "\(shown($0)) \(col)" } }
+                let also = lead.also.flatMap { col in
+                    line[col].flatMap { v in number(v) ?? 0 > 0 ? "\(shown(v)) \(col)" : nil } }
                 return Leader(uni: top.uni, label: lead.label, name: top.name, value: shown(line[lead.col]),
                               unit: [lead.unit, also].compactMap { $0 }.joined(separator: " · "))
             }
@@ -276,6 +277,13 @@ struct TeamSeasonPage: View {
 
     // MARK: Top
 
+    /// The photo on show's credit ("Saint John's Athletics"), as the mock drew it.
+    private func credit(_ urls: [URL]) -> String? {
+        guard urls.indices.contains(page ?? 0) else { return nil }
+        let url = urls[page ?? 0].absoluteString
+        return model.season?.photos.first { $0.url == url }?.credit
+    }
+
     private func photos(_ colors: TeamPage.SchoolColors) -> some View {
         let urls = (model.season?.photos ?? []).compactMap { URL(string: $0.url) }.filter { !gone.contains($0) }
         return ZStack(alignment: .bottom) {
@@ -305,6 +313,16 @@ struct TeamSeasonPage: View {
                 .padding(.bottom, 12)
                 .animation(.easeOut(duration: 0.2), value: page)
                 .accessibilityHidden(true)
+            }
+            if let credit = credit(urls) {
+                Text(credit)
+                    .font(.sans(11))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.7))
+                    .lineLimit(1)
+                    .padding(.trailing, SchoolMetric.side)
+                    .padding(.bottom, 8)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .allowsHitTesting(false)
             }
         }
         .frame(height: TeamSeasonMetric.photos)
@@ -468,6 +486,7 @@ struct TeamSeasonPage: View {
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.nameOnDark)
                     .buttonStyle(.press(.dim))
+                    .contentShape(Rectangle().inset(by: -13))
                     .padding(.trailing, SchoolMetric.rowPad)
                 }
             }
@@ -475,7 +494,7 @@ struct TeamSeasonPage: View {
                     id: \.offset) { i, r in
                 HStack(spacing: 12) {
                     LogoDisc(logo: r.logo.flatMap(URL.init(string:)), initial: r.other.initial,
-                             logoSide: TeamSeasonMetric.opponent * 0.8, letter: .sansBold(14))
+                             logoSide: TeamSeasonMetric.opponent * 0.8, letter: .sansBold(14), fits: true)
                         .frame(width: TeamSeasonMetric.opponent, height: TeamSeasonMetric.opponent)
                     VStack(alignment: .leading, spacing: 0) {
                         Text((r.home == false ? "at " : "") + r.other)
@@ -582,7 +601,7 @@ private struct NextGameButtons: View {
         let going = actions.going(card).isGoing
         HStack(spacing: 8) {
             Button { actions.toggleGoing(card) } label: {
-                Text(going ? "Going" : "Go")
+                Text(going ? "Going" : "Attend")
                     .font(.displaySemi(17))
                     .foregroundStyle(going ? Hue.nameOnDark : Hue.onBrandDisc)
                     .frame(maxWidth: .infinity, minHeight: SchoolMetric.bar)
@@ -650,6 +669,7 @@ struct TeamStatsPage: View {
                         Text(col).foregroundStyle(Hue.nameOnDark.opacity(col == by ? 1 : 0.6))
                     }
                     .buttonStyle(.press(.dim))
+                    .contentShape(Rectangle().inset(by: -14))
                     .accessibilityLabel("Sort by \(col)")
                     .accessibilityAddTraits(col == by ? .isSelected : [])
                 }
@@ -677,7 +697,9 @@ struct TeamStatsPage: View {
                 .monospacedDigit()
                 .foregroundStyle(Hue.nameOnDark)
                 .frame(minHeight: 46)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(([p.name] + t.cols.map { "\($0) \(TeamSeasonWords.shown(p.stats[t.name]?[$0]))" })
+                    .joined(separator: ", "))
             }
         }
         .padding(.horizontal, SchoolMetric.rowPad)

@@ -58,6 +58,14 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(leaders[1].uni, "23")
     }
 
+    /// A second number of 0 says nothing ("55 hits · 0 HR"), so the leader line leaves it out.
+    func testALeadersSecondNumberOfZeroIsLeftOut() throws {
+        let zero = Data(String(decoding: answer, as: UTF8.self)
+            .replacingOccurrences(of: #""YDS": "4972", "TD": "58""#, with: #""YDS": "4972", "TD": "0""#).utf8)
+        let leaders = TeamSeasonWords.leaders(try Supabase.decode(zero, as: TeamSeason.self))
+        XCTAssertEqual(leaders[0].unit, "yds")
+    }
+
     func testATableSortsByItsColumnAndKeepsOnlyPlayersWithALineInIt() throws {
         let s = try season()
         XCTAssertEqual(TeamSeasonWords.ranked(s.players, tab: "Passing", by: "TD").map(\.name), ["Trey Feeney", "Reece Dawson"])
