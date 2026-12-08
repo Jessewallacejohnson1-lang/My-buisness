@@ -5,7 +5,12 @@
 //  and each sign-in (`register_push_token`), with whether this is a development build (Apple's sandbox) or a
 //  TestFlight or App Store one; Log out takes it back (`forget_push_token`), and Delete account takes it with the
 //  account. The server's `send-push` Edge Function sends. A tap on an alert opens the page its link names (an Event,
-//  a person, a Group) or its chat.
+//  a person, a Group), its chat, the bell for a comment, or Town for a post's review (ticket 03).
+//
+//  While the app is open, a new message drops Apple's banner, as Instagram's does (taste.md, Alerts), except inside
+//  that chat; anything else goes to the iPhone's list and the dots read again (ticket 03's Q3, Jesse's yes: the drop
+//  in the hello pill's shape and the bubble come in 1.0.1). The app icon's number is the server's
+//  (`my_badge`: unread chats and unseen friend requests), set again after each read that can change it.
 //
 
 import UIKit
@@ -83,16 +88,50 @@ enum Push {
         /// An Event's, a person's or a Group's link, as the app opens it from anywhere.
         case link(URL)
         case chat(String)
+        /// A comment: the bell, where it is on top and opens its post with the comments up (ticket 03).
+        case bell
+        /// Your post's review: the Town feed, where a post that went live shows.
+        case town
 
-        /// From the alert's payload (`send-push`): its `chat`, else its `link`.
+        /// From the alert's payload (`send-push`): its `chat`, else what its `kind` opens, else its `link`.
         init?(_ payload: [AnyHashable: Any]) {
+            let kind = (payload["kind"] as? String).flatMap(PushKind.init(rawValue:))
             if let chat = payload["chat"] as? String, UUID(uuidString: chat) != nil {
                 self = .chat(chat.lowercased())
+            } else if kind == .comment {
+                self = .bell
+            } else if kind == .postReview {
+                self = .town
             } else if let link = (payload["link"] as? String).flatMap(URL.init(string:)) {
                 self = .link(link)
             } else {
                 return nil
             }
+        }
+    }
+
+    /// An alert came while the app was open: the screens whose dots it may change read again (`AppSession`).
+    static let arrived = Notification.Name("bp.push.arrived")
+
+    /// The chat on screen, if any (`ChatBook.open`).
+    static var openChatID: () -> String? = { nil }
+
+    /// While the app is open, only a message drops a banner, and not inside its own chat.
+    nonisolated static func banner(kind: String?, chat: String?, openChat: String?) -> Bool {
+        guard let kind = kind.flatMap(PushKind.init(rawValue:)), kind.isMessage else { return false }
+        return chat == nil || chat?.lowercased() != openChat?.lowercased()
+    }
+
+    /// The app icon's number, the server's count. ponytail: read again after each read that can lower it and on each
+    /// alert; a realtime count if a stale number ever shows.
+    static func badge(supabase: Supabase? = nil) async {
+        let supabase = supabase ?? .app
+        guard supabase.mode == .live, supabase.auth.userId != nil else { return }
+        do {
+            let count = try Supabase.decode(try await supabase.rpc("my_badge"), as: Int.self)
+            try await UNUserNotificationCenter.current().setBadgeCount(max(0, count))
+        } catch {
+            Log.network("Push: badge not read: \(error)")
         }
     }
 }
@@ -122,6 +161,19 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Log.network("Push: Apple gave no token: \(error)")
+    }
+
+    /// While the app is open (ticket 03): a message's banner unless its chat is on screen; every alert goes to the
+    /// iPhone's list, the icon's number takes the server's, and the dots read again.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let info = notification.request.content.userInfo
+        let kind = info["kind"] as? String, chat = info["chat"] as? String
+        let banner = await MainActor.run {
+            NotificationCenter.default.post(name: Push.arrived, object: nil)
+            return Push.banner(kind: kind, chat: chat, openChat: Push.openChatID())
+        }
+        return banner ? [.banner, .sound, .list, .badge] : [.list, .badge]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

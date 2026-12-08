@@ -10,6 +10,7 @@ verify_jwt = false
 [functions.weather]
 verify_jwt = false
 
-# Only the server sends, with the project's secret key, which isn't a login: functions/send-push/index.ts checks it.
+# Only the server sends, with the project's secret key or the send-only key, neither a login: functions/send-push/index.ts
+# checks them.
 [functions.send-push]
 verify_jwt = false

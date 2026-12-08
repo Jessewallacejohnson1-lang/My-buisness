@@ -1,0 +1,174 @@
+//
+//  PushAsk.swift
+//  Block Party — the ask before Apple's (BP app docs/plans/notifications, tickets 01 and 03): a sheet at the first
+//  moment an alert would help, never on the first open (Jesse's Q11): the first Attend, the first message sent, the
+//  first Add friend. It shows the alert you'd get, then "Turn on" brings Apple's own ask, which Apple shows only once.
+//  Each moment asks at most once, and only while Apple's answer is still to come.
+//
+//  Mock Jesse said yes to on 2026-12-05 (01's "1. The ask"): https://claude.ai/artifact/3bzHgcmmxnBmq9fwMEP6FS; plain
+//  alerts with the app icon at Launch (03's Q1, 2026-12-07).
+//
+
+import SwiftUI
+
+@MainActor @Observable
+final class PushAsk {
+    static let shared = PushAsk()
+
+    /// One of the three moments, with the alert its sheet shows.
+    nonisolated enum Moment: Identifiable, Equatable {
+        /// Attend on an Event: its name.
+        case going(event: String)
+        /// A message sent: who it went to, when it's one person.
+        case message(to: String?)
+        /// Add friend: their first name.
+        case friend(name: String)
+
+        var id: String { key }
+
+        /// Each moment's own once (Apple's ask itself comes only once whatever the moment).
+        var key: String {
+            switch self {
+            case .going: "going"
+            case .message: "message"
+            case .friend: "friend"
+            }
+        }
+
+        /// The sample alert: its top line and its words (01's page; Apple puts the app's name on top of an alert
+        /// with no title).
+        var alert: (title: String, body: String) {
+            switch self {
+            case .going(let event): ("BlockParty.", "\(event) moved to 7 PM.")
+            case .message(let name?): (name, "New message")
+            case .message(nil): ("BlockParty.", "New message")
+            case .friend(let name): ("BlockParty.", "\(name) accepted your friend request.")
+            }
+        }
+
+        /// What turning on gets you.
+        var line: String {
+            switch self {
+            case .going: "Find out right away if it moves or is canceled."
+            case .message(let name?): "Find out right away when \(Self.first(name)) writes back."
+            case .message(nil): "Find out right away when someone writes back."
+            case .friend(let name): "Find out right away when \(Self.first(name)) accepts."
+            }
+        }
+
+        nonisolated static func first(_ name: String) -> String {
+            name.split(separator: " ").first.map(String.init) ?? name
+        }
+    }
+
+    /// The sheet up now.
+    var showing: Moment?
+
+    nonisolated static func askedKey(_ moment: Moment) -> String { "bp.push.asked.\(moment.key)" }
+
+    /// Whether `moment` may ask: its first time, and Apple's answer still to come.
+    nonisolated static func mayAsk(_ moment: Moment, notAsked: Bool, phone: UserDefaults) -> Bool {
+        notAsked && !phone.bool(forKey: askedKey(moment))
+    }
+
+    /// One of the three moments came: its sheet, if it may ask.
+    func reached(_ moment: Moment, phone: UserDefaults = .standard) {
+        // Only an account gets alerts.
+        guard AuthStore.shared.hasAccount, showing == nil, !phone.bool(forKey: Self.askedKey(moment)) else { return }
+        #if DEBUG
+        // Screenshot and test runs never meet it unless asked for.
+        if LaunchFlags.has(.uiTests) { return }
+        #endif
+        Task {
+            guard Self.mayAsk(moment, notAsked: await Push.notAsked(), phone: phone) else { return }
+            // A beat after the tap, so the Attend's check or the bubble is seen first.
+            try? await Task.sleep(for: .milliseconds(700))
+            if showing == nil { showing = moment }
+        }
+    }
+
+    /// The sheet is on screen: this moment has asked.
+    func shown(_ moment: Moment, phone: UserDefaults = .standard) {
+        phone.set(true, forKey: Self.askedKey(moment))
+    }
+}
+
+/// 01's sheet: the alert you'd get, "Turn on notifications", its line, Turn on and Not now.
+struct PushAskSheet: View {
+    let moment: PushAsk.Moment
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            alert
+                .padding(.top, 21)                      // under Apple's grabber: 01's 10 + 5 + 16, less the grabber's own
+            Text("Turn on notifications")
+                .font(.sansBold(22))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 16)
+            Text(moment.line)
+                .font(.sans(15))
+                .foregroundStyle(Hue.inkSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 6)
+            Button {
+                Haptics.light()
+                dismiss()
+                Task { await Push.ask() }
+            } label: {
+                Text("Turn on")
+                    .font(.displaySemi(17))
+                    .foregroundStyle(Hue.paper)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Hue.ink, in: Capsule())
+            }
+            .buttonStyle(.press(.squish))
+            .padding(.top, 18)
+            Button { dismiss() } label: {
+                Text("Not now")
+                    .font(.displaySemi(16))
+                    .foregroundStyle(Hue.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.dim))
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, 10)
+        .presentationDetents([.height(Self.height)])
+        .presentationDragIndicator(.visible)
+        .onAppear { PushAsk.shared.shown(moment) }
+    }
+
+    /// 01's sheet: the alert 62, the title 22 + 16, its line 2 lines of 15 + 6, Turn on 50 + 18, Not now 44 + 4.
+    static let height: CGFloat = 330
+
+    /// The alert as Apple draws it on the lock screen: the app icon, its top line with "now", its words.
+    private var alert: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Hue.brandDisc)
+                .frame(width: 38, height: 38)
+                .overlay {
+                    Image("DailyMark").renderingMode(.template).resizable().scaledToFit()
+                        .foregroundStyle(Hue.onBrandDisc)
+                        .padding(7)
+                }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(moment.alert.title).font(.sansSemibold(15)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text("now").font(.sans(13)).foregroundStyle(Hue.inkSecondary)
+                }
+                Text(moment.alert.body).font(.sans(15)).lineLimit(2)
+            }
+            .foregroundStyle(Hue.ink)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .background(Hue.fill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Sample alert: \(moment.alert.title), \(moment.alert.body)")
+    }
+}

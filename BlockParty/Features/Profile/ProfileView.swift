@@ -286,9 +286,17 @@ struct ProfileView: View {
                                action: { Haptics.selection(); showModeration = true })
                     ProfileRowDivider()
                 }
-                // Apple's ask the first time, then the iPhone's Settings (notifications 02, until 03's page).
-                ProfileRow(icon: "bell", title: "Notifications",
-                           action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
+                // A switch for each kind of alert (notifications 03); only an account gets alerts. With none, Apple's
+                // ask the first time, then the iPhone's Settings.
+                if friendsBook.hasAccount() {
+                    NavigationLink { NotificationSettingsPage() } label: {
+                        ProfileRow(icon: "bell", title: "Notifications")
+                    }
+                    .buttonStyle(.press(.squish))
+                } else {
+                    ProfileRow(icon: "bell", title: "Notifications",
+                               action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
+                }
                 ProfileRowDivider()
                 // `blocked-row` (BP app docs/plans/friends, ticket 04): only a real account can
                 // have blocked anyone.

@@ -548,6 +548,8 @@ struct ChatPage: View {
         Task {
             await thread.send(text, id: id, replying: answering)
             surfaceRefusal(thread)
+            // The first message sent: the ask before Apple's (notifications 03).
+            PushAsk.shared.reached(.message(to: isGroup ? nil : others.first?.displayName))
         }
         Task {
             try? await Task.sleep(for: .milliseconds(600))

@@ -132,6 +132,8 @@ nonisolated struct WaitingCode {
     private(set) var event: String?
     /// A chat an alert named (notifications 02): it opens once the tabs are up.
     private(set) var chat: String?
+    /// The bell (a comment's alert) or Town (a post's review), from an alert (notifications 03).
+    private(set) var page: Push.Tap?
 
     /// `signedOut`: the launch has looked and found no account. While it's still looking that's
     /// false, and `foundNoAccount` puts it right.
@@ -182,6 +184,16 @@ nonisolated struct WaitingCode {
     }
 
     mutating func openChat(_ id: String) { chat = id }
+
+    /// The bell or Town, from an alert; any other tap has its own place above.
+    mutating func openPage(_ tap: Push.Tap) { if tap == .bell || tap == .town { page = tap } }
+
+    /// The page to open now, once. Nothing until `ready`, and it stays till then.
+    mutating func takePage(ready: Bool) -> Push.Tap? {
+        guard ready, let page else { return nil }
+        self.page = nil
+        return page
+    }
 
     /// The chat to open now, once. Nothing until `ready`, and it stays till then.
     mutating func takeChat(ready: Bool) -> String? {
