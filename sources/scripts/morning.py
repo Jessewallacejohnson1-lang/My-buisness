@@ -99,6 +99,7 @@ import apple_maps
 import place_logos
 import team_logos
 import game_photos
+import team_seasons
 import venue_spots
 import audience
 import card_tags
@@ -1506,6 +1507,7 @@ def finish(run, dry_run):
                        ("standouts", lambda: standouts(run, dry_run)),
                        ("team logos", lambda: team_logos.keep(run, dry_run)),
                        ("game photos", lambda: game_photos.keep(run, dry_run)),
+                       ("team seasons", lambda: team_seasons.keep(run, dry_run)),
                        ("place logos", lambda: place_logos.keep(run, dry_run)),
                        ("venue spots", lambda: venue_spots.keep(run, dry_run)),
                        ("who it's for", lambda: audience.keep(run, dry_run)),

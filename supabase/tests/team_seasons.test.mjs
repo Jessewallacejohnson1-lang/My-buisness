@@ -1,0 +1,110 @@
+// A team's own page (supabase/migrations/*_team_seasons.sql, BP app docs/plans/team-pages, ticket 01): the season the
+// school publishes, a college's own finals counting at once after the last game read (Jesse, 2026-12-08: "college
+// updates live. highschool is tracked morning after game day"), the next game, the photos of its sport, and each shown
+// player's line, a hidden one never. Run: `npm test` here.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { realDatabase } from './fixture.mjs';
+import { townDay } from './town_day.mjs';
+
+const db = await realDatabase();
+await db.exec(`
+  insert into public.teams (id, name, short_name, local, school_name, photo_entries) values
+    ('saint-johns', 'Saint John''s', 'Saint John''s', true, 'Saint John''s University', '{sju}'),
+    ('sartell', 'Sartell', 'Sartell', true, 'Sartell High School', '{sartell-high-school}')
+  on conflict (id) do update set photo_entries = excluded.photo_entries;
+  insert into public.teams (id, name, short_name, local, logo_url) values
+    ('depauw', 'DePauw', 'DePauw', false, 'https://x/depauw.webp'), ('hanover', 'Hanover', 'Hanover', false, null),
+    ('uw-whitewater', 'UW-Whitewater', 'UW-Whitewater', false, null), ('tech', 'Tech', 'Tech', true, null)
+  on conflict (id) do nothing;
+`);
+const activity = async (team, name) => (await db.query(`insert into public.team_activities (team_id, name, kind, sort)
+  values ($1, $2, 'sport', 99) on conflict (team_id, name) do update set kind = 'sport' returning id`, [team, name])).rows[0].id;
+const FOOTBALL = await activity('saint-johns', 'Football');
+const SARTELL = await activity('sartell', 'Football');
+const page = async (id) => (await db.query('select public.team_season($1) p', [id])).rows[0].p;
+const game = (teams, date, score = null, sport = 'Football') => db.query(`insert into public.club_events
+  (title, status, team_ids, sport, event_date, start_time, final_score) values ('g', 'approved', $1, $2, $3, '12 PM', $4)
+  returning id`, [teams, sport, date, score]);
+
+await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, conf_name, conf_wins,
+  conf_losses, games, tabs, live, source_url) values ('saint-johns', $1, '2026', 11, 0, 'MIAC', 9, 0, $2, $3, true,
+  'https://gojohnnies.com/sports/football/stats/2026')`, [FOOTBALL,
+  JSON.stringify([{ date: '2026-09-05', opponent: 'UW-La Crosse', team_id: null, home: true, us: 24, them: 21 },
+                  { date: '2026-11-28', opponent: 'Hanover College', team_id: 'hanover', home: true, us: 52, them: 14 }]),
+  JSON.stringify([{ name: 'Passing', cols: ['GP', 'YDS', 'TD'], sort: 'YDS', leader: 'Passing', unit: 'yds', also: 'TD' }])]);
+await db.query(`insert into public.player_season_stats (team_id, activity_id, season, uni, name, pos, stats, hidden,
+  source_url) values ('saint-johns', $1, '2026', '1', 'Trey Feeney', 'QB', '{"Passing":{"GP":12,"YDS":4972,"TD":58}}',
+  false, 'x'), ('saint-johns', $1, '2026', '9', 'Hidden Player', null, '{"Passing":{"GP":1,"YDS":1,"TD":0}}', true, 'x')`,
+  [FOOTBALL]);
+
+test("a college's season: the read record, its own final after the last game read counts at once, newest first", async () => {
+  await game(['saint-johns', 'depauw'], '2026-12-05', [45, 14]);
+  // A final from before the last game read is already in the school's record.
+  await game(['saint-johns', 'hanover'], '2026-11-28', [52, 14]);
+  const p = await page(FOOTBALL);
+  assert.equal(p.season.wins, 12);
+  assert.equal(p.season.losses, 0);
+  assert.equal(p.season.conf, 'MIAC');
+  assert.deepEqual(p.results.map((r) => [r.date, r.other, r.us, r.them]),
+    [['2026-12-05', 'DePauw', 45, 14], ['2026-11-28', 'Hanover', 52, 14], ['2026-09-05', 'UW-La Crosse', 24, 21]]);
+  assert.match(p.results[0].logo, /depauw/);
+  assert.equal(p.season.points_for, 121);
+});
+
+test("a high school's season waits for the morning's read: its own finals don't add to it", async () => {
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, live, source_url)
+    values ('sartell', $1, '2026', 7, 3, '[{"date":"2026-10-17","opponent":"Tech","team_id":"tech","home":false,
+    "us":17,"them":21}]', false, 'x')`, [SARTELL]);
+  await game(['sartell', 'tech'], '2026-10-31', [28, 7]);
+  const p = await page(SARTELL);
+  assert.equal(p.season.wins, 7);
+  assert.equal(p.results.length, 1);
+});
+
+test('the next game is the soonest without a final, its card with it; a JV game is not the team', async () => {
+  await game(['uw-whitewater', 'saint-johns'], townDay(3));
+  await game(['saint-johns', 'uw-whitewater'], townDay(1), null, 'Football · JV');
+  const p = await page(FOOTBALL);
+  assert.equal(p.next.date, townDay(3));
+  assert.equal(p.next.home, false);
+  assert.equal(p.next.other.name, 'UW-Whitewater');
+});
+
+test("the players shown, never a hidden one, and the tabs they're read by", async () => {
+  const p = await page(FOOTBALL);
+  assert.deepEqual(p.players.map((x) => x.name), ['Trey Feeney']);
+  assert.equal(p.tabs[0].sort, 'YDS');
+});
+
+test("photos: the team's action photo first, then the school's scenes of the sport, never another sport's", async () => {
+  await db.exec(`insert into public.place_photos (entry_id, kind, url, status, subjects, added_at, source_url, position) values
+    ('sju', 'scene', 'https://x/qb.webp', 'live', '{football}', now() - interval '2 days', 'x', 101),
+    ('sju', 'scene', 'https://x/hoops.webp', 'live', '{basketball,boys}', now(), 'x', 102),
+    ('sju', 'scene', 'https://x/bennies.webp', 'live', '{football,girls}', now(), 'x', 103),
+    ('team-saint-johns', 'action', 'https://x/action.webp', 'live', '{football,boys}', now() - interval '9 days', 'x', 101)`);
+  const p = await page(FOOTBALL);
+  assert.deepEqual(p.photos.map((x) => x.url), ['https://x/action.webp', 'https://x/qb.webp']);
+});
+
+test('a team with no season read: no record, its own finals as results', async () => {
+  const TECH = await activity('tech', 'Football');
+  await game(['tech', 'sartell'], '2026-10-24', [10, 3]);
+  const p = await page(TECH);
+  assert.equal(p.season, null);
+  assert.deepEqual(p.results.map((r) => [r.other, r.us, r.them]), [['Sartell', 7, 28], ['Sartell', 10, 3]]);
+});
+
+test("the morning's Watch key writes a season and players, and can never show a hidden player again", async () => {
+  await db.exec('set role watch');
+  try {
+    await db.query(`insert into public.player_season_stats (team_id, activity_id, season, name, stats, source_url)
+      values ('saint-johns', $1, '2026', 'Hidden Player', '{"Passing":{"YDS":"2"}}', 'y')
+      on conflict (team_id, activity_id, season, name) do update set stats = excluded.stats, read_at = now()`, [FOOTBALL]);
+    await db.query(`update public.team_seasons set wins = 12 where activity_id = $1`, [FOOTBALL]);
+    await assert.rejects(db.query(`update public.player_season_stats set hidden = false where name = 'Hidden Player'`));
+  } finally { await db.exec('reset role'); }
+  const row = (await db.query(`select hidden, stats from public.player_season_stats where name = 'Hidden Player'`)).rows[0];
+  assert.equal(row.hidden, true);
+  assert.equal(row.stats.Passing.YDS, '2');
+});
