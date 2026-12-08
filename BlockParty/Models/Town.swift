@@ -56,8 +56,9 @@ nonisolated enum Town {
                    isHighSchool: true),
         SchoolType(id: "middle", label: "Middle school",
                    schools: [("kennedy", "Kennedy"), ("st-joseph-catholic", "St. Joseph Catholic"),
-                             ("cathedral", "Cathedral"), ("sartell", "Sartell"),
-                             ("sauk-rapids-rice", "Sauk Rapids-Rice")]),
+                             ("cathedral", "Cathedral"), ("north-junior-high", "North Junior High"),
+                             ("sartell", "Sartell"), ("sauk-rapids-rice", "Sauk Rapids-Rice"),
+                             ("south-junior-high", "South Junior High")]),
         SchoolType(id: "college", label: "CSB & SJU",
                    schools: [("saint-benedict", "Saint Benedict"), ("saint-johns", "Saint John's"),
                              ("csbsju-campus-events", "Campus Events")],
@@ -66,12 +67,14 @@ nonisolated enum Town {
 
     /// Onboarding's Schools step (BP app onboarding 61), by team id as short as a tile shows them: the Town's own
     /// first, then CSB and SJU, then the nearest (the approved mock v2). Schools alone: Campus Events stays in
-    /// Follow 3 (Jesse, 2026-12-07). One with no live row stays out.
+    /// Follow 3 (Jesse, 2026-12-07). One with no live row stays out. North and South Junior High (grades 6-8) follow
+    /// the high schools they feed, Apollo and Tech (onboarding 63).
     static let schoolsStep: [(key: String, name: String)] = [
         ("kennedy", "Kennedy"), ("st-joseph-catholic", "St. Joseph Catholic"), ("st-johns-prep", "St. John's Prep"),
         ("saint-benedict", "Saint Benedict"), ("saint-johns", "Saint John's"),
-        ("apollo", "Apollo"), ("tech", "Tech"), ("cathedral", "Cathedral"), ("sartell", "Sartell"), ("rocori", "ROCORI"),
-        ("sauk-rapids-rice", "Sauk Rapids-Rice"),
+        ("apollo", "Apollo"), ("north-junior-high", "North Junior High"), ("tech", "Tech"),
+        ("south-junior-high", "South Junior High"), ("cathedral", "Cathedral"), ("sartell", "Sartell"),
+        ("rocori", "ROCORI"), ("sauk-rapids-rice", "Sauk Rapids-Rice"),
     ]
     /// A school's own white-letter logo for the Schools step's dark glass, where its usual logo's dark words vanish
     /// (BP app onboarding 62): St. Joseph Catholic's, cut from its Facebook picture, a bundled WebP. Search and Edit
@@ -80,8 +83,9 @@ nonisolated enum Town {
 
     /// Search's Schools row by team id: the Town's own school first, then the mock Jesse picked (2026-11-11, BP app
     /// school-search 01). A local team not named here stays off it: the Apollo-Cathedral co-op is a team, not a school.
-    static let searchSchools = ["kennedy", "apollo", "cathedral", "rocori", "sartell", "sauk-rapids-rice", "tech",
-                                "saint-benedict", "saint-johns"]
+    /// North and South Junior High join it in the row's order (onboarding 63), so typing "North" finds them.
+    static let searchSchools = ["kennedy", "apollo", "cathedral", "north-junior-high", "rocori", "sartell",
+                                "sauk-rapids-rice", "south-junior-high", "tech", "saint-benedict", "saint-johns"]
 
     /// The trails Search lists, with the bundled photo of each.
     static let trails = [("Lake Wobegon Trail", "wobegon-trail"),
