@@ -72,6 +72,8 @@ final class AppSession {
         self.liveGames = liveGames ?? LiveGames(listen: { _ in })
         let chats = chats ?? ChatBook(supabase: supabase)
         self.chats = chats
+        // An alert for the chat on screen drops no banner (notifications 03).
+        Push.openChatID = { [weak chats] in chats?.open?.chatID }
         actions.memberWritten = { member in
             Task { await chats.refresh() }
             // A private Group you left isn't yours to walk back into, and one still waiting goes (start-a-group 09).
@@ -197,15 +199,23 @@ final class AppSession {
         return Task { for read in reads { await read.value } }
     }
 
+    /// An alert came while the app was open, or the app came back (notifications 03): the dots it can change read
+    /// again.
+    func pushArrived() {
+        Task { await friendsBook.refreshDot() }
+        Task { await notices.refresh() }
+        Task { await chats.refresh() }
+    }
+
     /// Back to the app: today's open, the friends dot and the bell, and on Daily today's picks.
     func cameForward(on tab: Tab) {
         LeftOff.clear()
         liveGames.away(false)
         recordOpen()
-        Task { await friendsBook.refreshDot() }
-        Task { await notices.refresh() }
+        pushArrived()
+        // An alert shown while the app was open set the icon's number itself; back from away, read it again.
+        Task { await Push.badge() }
         chats.start()
-        Task { await chats.refresh() }
         // Back the next morning on Daily: today's picks, not yesterday's, and the followed places' News.
         if tab == .blockParty {
             Task { await eventOfTheDay.refresh() }

@@ -358,6 +358,10 @@ struct AttendPill: View {
     private func attend() {
         checking = true
         toggleGoing()
+        // The first Attend: the ask before Apple's (notifications 03).
+        var day = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+        day.timeZone = Town.gregorian.timeZone
+        PushAsk.shared.reached(.going(event: item.title, day: DateHelpers.townDay(item.eventDate)?.formatted(day)))
     }
 
     /// Attend's tap, or the X's: off the going list in one tap, back to Attend.
