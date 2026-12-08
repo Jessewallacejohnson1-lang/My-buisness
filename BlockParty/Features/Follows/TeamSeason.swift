@@ -11,7 +11,7 @@
 import SwiftUI
 
 /// What `team_season` answers for one activity.
-struct TeamSeason: Decodable, Hashable {
+nonisolated struct TeamSeason: Decodable, Hashable {
     let activity: Activity
     let team: School
     let photos: [Photo]
