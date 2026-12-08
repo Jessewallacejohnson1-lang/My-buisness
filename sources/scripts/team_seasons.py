@@ -15,11 +15,16 @@ team_season() adds the finals the live-scores function writes after the last gam
 A sport is read the morning after a day it played (its games in club_events), and any morning it has no season yet,
 so a quiet sport costs nothing. A player hidden at a school's or a parent's ask stays hidden (hidden is never sent).
 
+High schools (team-pages 02): each scored sport's record and games from the school's own row on the state league's
+schedule, checked against the other school's row or a WJON scoreboard, read the morning after a game day (`live`
+false). See the High schools section below.
+
   python3 sources/scripts/team_seasons.py --selftest
-  python3 sources/scripts/team_seasons.py --dry-run [--all]     read now and print, writing nothing
+  python3 sources/scripts/team_seasons.py --dry-run [--all] [--high-schools]   read now and print, writing nothing
 """
-import argparse, html, re, sys
-from datetime import date, timedelta
+import argparse, html, json, re, sys
+from collections import Counter
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -229,7 +234,7 @@ def keep(run_, dry_run=False):
         done = run_.part(f"team-seasons{'-dry-run' if dry_run else ''}.json")
         if done.saved is not None:
             return done.saved
-        lines = kept_lines(run_.db, run_.today, dry_run)
+        lines = kept_lines(run_.db, run_.today, dry_run) + hs_lines(run_.db, run_.today, dry_run)
         done.save(lines)
         return lines
     except Exception as e:
@@ -264,6 +269,329 @@ def kept_lines(db, today, dry_run, every=False):
         conf = f", {r['conf_wins']}-{r['conf_losses']} {r['conf_name']}" if r["conf_name"] else ""
         lines.append(f"- Team season for {what} {r['season']}: {r['wins']}-{r['losses']}"
                      f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players")
+    return lines
+
+
+# High schools (BP app team-pages 02) ------------------------------------------------------------------------------
+# Jesse, 2026-12-08: "highschool is tracked morning after game day", every sport, a score counts when the other school
+# agrees. The schools' own Bound pages refuse readers (403), so the score is the school's own row on the state league's
+# schedule (each school enters its own; robots.txt allows /api/ and /schools/), ours first. Check 2 is the other
+# school's row for the same game, reversed; for a team with no league page we can find, a WJON prep scoreboard printing
+# both teams and the score. A disagreement holds the team's whole record back and the morning report names the game.
+# No second source: the game counts on the school's own row, and the report says how many games had one.
+LEAGUE = "https://www.mshsl.org"
+# Our high schools with a team page: their league group and how the league names the team.
+SCHOOLS = {"apollo": (635, "St. Cloud Apollo"), "tech": (537, "St. Cloud Tech"), "cathedral": (535, "St. Cloud Cathedral"),
+           "sartell": (504, "Sartell"), "rocori": (491, "ROCORI"), "sauk-rapids-rice": (506, "Sauk Rapids-Rice")}
+# Sports whose games carry a whole-number score for each team. Meets (swim, track, cross country, skiing, golf, dance)
+# and gymnastics (scores like 131.58) wait for a results look the page doesn't have yet (team-pages 04).
+SCORED = {"football", "soccer", "volleyball", "basketball", "hockey", "baseball", "softball", "lacrosse", "wrestling",
+          "tennis"}
+ONE_GENDER = {"volleyball", "softball"}
+OTHER_CHECKS = 150    # league reads a morning for check 2; a game not reached is checked on the team's next read
+WJON = "https://wjon.com/category/high-school-sports/feed/"
+WJON_DAYS = 3         # a scoreboard posted up to three days after the game
+
+
+def sport_key(name):
+    """An activity's sport as (base, gender): "Volleyball (girls)" and the league's "Volleyball, Girls" are both
+    ("volleyball", "girls"); "Boys Swim & Dive" is ("swim", "boys")."""
+    n = name.lower()
+    gender = "girls" if re.search(r"\bgirls?\b|\bwomen", n) else "boys" if re.search(r"\bboys?\b|\bmen\b", n) else None
+    n = re.sub(r"\(.*?\)|\b(girls?|boys?|women'?s|men'?s|varsity)\b|\d+-\d+|[,&]", " ", n)
+    n = " ".join(n.split())
+    n = {"swim dive": "swim", "swimming and diving": "swim", "track field": "track", "track and field": "track",
+         "cross country running": "cross country", "alpine ski": "alpine skiing", "nordic ski": "nordic skiing",
+         "nordic ski racing": "nordic skiing"}.get(n, n)
+    return n, gender
+
+
+def same_sport(ours, league):
+    (b, g), (lb, lg) = sport_key(ours), sport_key(league)
+    return b == lb and (g == lg or (g is None or lg is None) and b in ONE_GENDER)
+
+
+def league_activities(page):
+    """The school's league page's activities: [(id, name, start, end)], dates as "2026-11-16"."""
+    m = re.search(r'data-drupal-selector="drupal-settings-json">(.*?)</script>', page, re.S)
+    if not m:
+        raise RuntimeError("the league's page no longer carries its settings")
+    s = json.loads(m[1])
+    return [(a["id"], a["name"], d["start"], d["end"]) for a in s["activitiesList"]
+            if (d := s["activityDates"].get(str(a["id"])))]
+
+
+def hs_season(start, end):
+    """"2026-11-16".."2027-03-13" is "2026-27"; a season inside one year is that year."""
+    a, b = int(start[:4]), int(end[:4])
+    return f"{a}-{str(b)[2:]}" if b > a else str(a)
+
+
+def name_key(name):
+    """A school as one word to compare: "St. Cloud Cathedral High School" and "St. Cloud Cathedral" match."""
+    n = re.sub(r"\b(high school|secondary school|senior high|school|area|public schools?)\b", " ", (name or "").lower())
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+def team_keys(rows, school):
+    """The names the school's team plays under in one sport's rows: its own, a blank school (the page's own team), and
+    the name in the most rows, since the team is in every game of its page and another team only in some. Cathedral's
+    girls hockey plays as "St. Cloud", the co-op; a tournament's page lists every team's games (Marshall's, Sep 11)."""
+    base = {"", name_key(SCHOOLS[school][1]), name_key(school.replace("-", " "))}
+    count = Counter()
+    for r in rows:
+        count.update({name_key(r.get("school_name")), name_key(r.get("opponent"))})
+    best = max(count, key=lambda k: (count[k], k in base), default="")
+    return base | {best}
+
+
+def ours(row, keys):
+    return name_key(row.get("school_name")) in keys
+
+
+def hs_games(rows, today, our_keys):
+    """The school's own rows as games played with a score, oldest first: another school's row, a scrimmage, a
+    practice, an invite or a JV row is left out, and a row listed twice counts once."""
+    from read_events import LOWER, NAMED, PLACEHOLDERS, short_team
+    games, seen = [], set()
+    for r in sorted(rows, key=lambda r: datetime.strptime(r["event_date"], "%m/%d/%Y")):
+        day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
+        other = (r.get("opponent") or "").strip()
+        m = re.fullmatch(r"\s*(\d{1,3})\s*-\s*(\d{1,3})\s*", r.get("scores") or "")
+        flip = m and not ours(r, our_keys) and name_key(other) in our_keys
+        if flip:  # a tournament's row from the other side: "St. Cloud 4-3 W" under Litchfield is our 3-4 loss
+            other, m = r["school_name"].strip(), (None, m[2], m[1])
+        if (not m or day > today or not (flip or ours(r, our_keys)) or other.lower() in PLACEHOLDERS or NAMED.search(other) or LOWER.search(other)
+                or re.search(r"\bscrimmage\b", other, re.I)):
+            continue
+        us, them = int(m[1]), int(m[2])
+        key = (day, other.lower(), us, them)
+        if key in seen:
+            continue
+        seen.add(key)
+        wl = (r.get("w_l") or "").strip().upper()[:1] or None
+        wl = {"W": "L", "L": "W"}.get(wl, wl) if flip else wl
+        games.append({"date": day.isoformat(), "opponent": short_team(other), "round": None, "home": None,
+                      "us": us, "them": them, "listed": other, "w_l": wl})
+    return games
+
+
+def mark(us, them):
+    return "W" if us > them else "L" if us < them else "T"
+
+
+def other_verdict(game, our_keys, rows):
+    """Check 2 from the other school's league rows: "agree" when its own row for that day against us has the same
+    score, "disagree" when it has another, None when it lists no score for that game. A row of a third team's game
+    in a tournament on its page is left alone."""
+    opp = name_key(game["_listed"])
+    for r in rows:
+        if datetime.strptime(r["event_date"], "%m/%d/%Y").date().isoformat() != game["date"]:
+            continue
+        m = re.fullmatch(r"\s*(\d{1,3})\s*-\s*(\d{1,3})\s*", r.get("scores") or "")
+        s, o = name_key(r.get("school_name")), name_key(r.get("opponent"))
+        if not m:
+            continue
+        if o in our_keys - {""} and s in (opp, ""):
+            said = (int(m[2]), int(m[1]))      # theirs first: reversed to ours
+        elif s in our_keys - {""} and o == opp:
+            said = (int(m[1]), int(m[2]))      # our row, listed on their page too
+        else:
+            continue
+        return "agree" if said == (game["us"], game["them"]) else "disagree"
+    return None
+
+
+SCORE_LINE = re.compile(r"([A-Z][\w.'/ -]*?)\s+(\d{1,3}),\s+([A-Z][\w.'/ -]*?)\s+(\d{1,3})\b")
+
+
+def wjon_verdict(game, our_word, posts):
+    """Check 2 from WJON's prep scoreboards posted within three days of the game: "agree" when a line names both teams
+    and the score, "disagree" when a "Team 4, Team 3" line names both with other numbers, else None."""
+    opp = game["opponent"].lower().split("/")[0].strip()
+    day = date.fromisoformat(game["date"])
+    lo, hi = sorted((game["us"], game["them"]))
+    for posted, lines in posts:
+        if not day <= posted <= day + timedelta(WJON_DAYS):
+            continue
+        for line in lines:
+            low = line.lower()
+            if our_word not in low or opp not in low:
+                continue
+            for a, x, b, y in SCORE_LINE.findall(line):
+                x, y = int(x), int(y)
+                if our_word in a.lower() and opp in b.lower():
+                    return "agree" if (x, y) == (game["us"], game["them"]) else "disagree"
+                if opp in a.lower() and our_word in b.lower():
+                    return "agree" if (x, y) == (game["them"], game["us"]) else "disagree"
+            if re.search(rf"\b{hi}\s*[-–]\s*{lo}\b", line):
+                return "agree"
+    return None
+
+
+class Checks:
+    """Check 2's reads for one morning, each made once: the league's school list, a school's group, its rows for a
+    sport, and WJON's scoreboards."""
+
+    def __init__(self, fetch, today, budget=OTHER_CHECKS):
+        self.fetch, self.today, self.left = fetch, today, budget
+        self.index, self.groups, self.rows, self.posts = None, {}, {}, None
+
+    def get(self, url):
+        self.left -= 1
+        return self.fetch(url)[1]
+
+    def group(self, opponent):
+        """The league group of the school an opponent's name stands for ("Hopkins/Park" is Hopkins), or None."""
+        if self.index is None:
+            self.index = {}
+            for page in range(12):
+                found = re.findall(r'<a href="/schools/([^"]+)" class="school-teaser__title">([^<]+)</a>',
+                                   self.get(f"{LEAGUE}/schools?page={page}"))
+                if not found:
+                    break
+                for slug, name in found:
+                    self.index.setdefault(name_key(html.unescape(name)), slug)
+        slug = self.index.get(name_key(re.split(r"[/]", opponent)[0]))
+        if not slug:
+            return None
+        if slug not in self.groups:
+            m = re.search(r"/group/(\d+)/", self.get(f"{LEAGUE}/schools/{slug}"))
+            self.groups[slug] = int(m[1]) if m else None
+        return self.groups[slug]
+
+    def league_rows(self, group, act, start):
+        if (group, act) not in self.rows:
+            self.rows[(group, act)] = json.loads(self.get(
+                f"{LEAGUE}/api/team-data/schedule/{group}/varsity/{act}?start_date={start}&end_date={self.today}"))
+        return self.rows[(group, act)]
+
+    def wjon(self):
+        if self.posts is None:
+            self.posts = []
+            feed = self.get(WJON)
+            for item in feed.split("<item>")[1:]:
+                link, when = re.search(r"<link>(.*?)</link>", item), re.search(r"<pubDate>(.*?)</pubDate>", item)
+                title = re.search(r"<title>(.*?)</title>", item)
+                if not (link and when and title and re.search(r"score|result", title[1], re.I)):
+                    continue
+                posted = datetime.strptime(when[1][5:16], "%d %b %Y").date()
+                if posted < self.today - timedelta(WJON_DAYS + 2):
+                    continue
+                page = re.sub(r"(?s)<script.*?</script>|<style.*?</style>", "", self.get(link[1]))
+                lines = [" ".join(html.unescape(x).split())
+                         for x in re.split(r"<(?:p|br|li|h\d|div)[^>]*>", page)]
+                self.posts.append((posted, [re.sub(r"<[^>]+>", " ", x) for x in lines if x]))
+        return self.posts
+
+
+def check_games(games, kept, school, act, start, checks, keys):
+    """Each game's check: kept from the last read when it had one, else asked now. Returns the games with "check" set
+    ("school", "wjon", "none" or missing when the morning's reads ran out) and the games two sources disagree on."""
+    group, league_name = SCHOOLS[school]
+    our_word = re.sub(r"^st\. cloud ", "", league_name.lower())
+    out, wrong = [], []
+    for g in games:
+        g = {k: v for k, v in g.items() if k not in ("listed", "w_l")} | {"_listed": g["listed"], "_wl": g["w_l"]}
+        before = kept.get((g["date"], g["opponent"], g["us"], g["them"]))
+        if g["_wl"] and g["_wl"] != mark(g["us"], g["them"]):
+            wrong.append((g, f"its own row says {g['_wl']} beside {g['us']}-{g['them']}"))
+        elif before:
+            g["check"] = before
+        elif checks.left > 0:
+            verdict, how, asked = None, None, 0
+            try:
+                other = checks.group(g["_listed"])
+                if other and other != group and checks.left > 0:
+                    verdict, how = other_verdict(g, keys, checks.league_rows(other, act, start)), "school"
+                    asked += 1
+                if verdict is None and checks.left > 0:
+                    verdict, how = wjon_verdict(g, our_word, checks.wjon()), "wjon"
+                    asked += 1
+            except Exception:
+                verdict = None  # a read that failed: the game stays unchecked and is asked again next time
+            else:
+                if verdict == "agree":
+                    g["check"] = how
+                # Nothing found: final once every source was asked and WJON's three days are over.
+                elif verdict is None and asked and (checks.left > 0 or asked == 2) and (
+                        date.fromisoformat(g["date"]) + timedelta(WJON_DAYS) < checks.today):
+                    g["check"] = "none"
+            if verdict == "disagree":
+                wrong.append((g, f"{g['opponent']}'s {'league row' if how == 'school' else 'WJON scoreboard'} "
+                                 f"doesn't say {g['us']}-{g['them']}"))
+        out.append({k: v for k, v in g.items() if not k.startswith("_")})
+    return out, wrong
+
+
+def hs_due(db, today, team, league_act):
+    """A sport played yesterday or the day before, by the league's games the app has."""
+    since = (today - timedelta(days=2)).isoformat()
+    ids = quote("{" + team + "}", safe="")
+    return bool(db.rest("GET", f"club_events?select=id&team_ids=cs.{ids}&source_uid=like.mshsl:{league_act}:*"
+                               f"&event_date=gte.{since}&event_date=lt.{today.isoformat()}&status=eq.approved&limit=1"))
+
+
+def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHECKS):
+    """The morning's high school step: each due sport of each school read, checked and written; one line each."""
+    teams = db.rest("GET", "teams?select=id,name,short_name,aliases")
+    acts = db.rest("GET", "team_activities?select=id,team_id,name&fielded_by=is.null"
+                          f"&team_id=in.({','.join(SCHOOLS)})")
+    have = {(s["activity_id"], s["season"]): s for s in db.rest(
+        "GET", f"team_seasons?select=activity_id,season,games&team_id=in.({','.join(SCHOOLS)})")}
+    checks, lines = Checks(fetch, today, budget), []
+    for school, (group, _) in SCHOOLS.items():
+        if not any(a["team_id"] == school and sport_key(a["name"])[0] in SCORED for a in acts):
+            continue
+        try:
+            sports = league_activities(fetch(f"{LEAGUE}/group/{group}/full-schedule")[1])
+        except Exception as e:
+            lines.append(f"- High school seasons for {school} not read: {' '.join(str(e).split())[:160]}")
+            continue
+        for a in (a for a in acts if a["team_id"] == school):
+            base = sport_key(a["name"])[0]
+            if base not in SCORED:
+                continue
+            match = [s for s in sports if same_sport(a["name"], s[1]) and s[2] <= today.isoformat()]
+            if not match:
+                continue
+            act, _, start, end = match[0]
+            name, what = hs_season(start, end), f"{school} {a['name']}"
+            prior = have.get((a["id"], name))
+            unchecked = any("check" not in g for g in (prior or {}).get("games") or [])
+            if prior and not every and not unchecked and not hs_due(db, today, school, act):
+                continue
+            try:
+                rows = json.loads(fetch(f"{LEAGUE}/api/team-data/schedule/{group}/varsity/{act}"
+                                        f"?start_date={start}&end_date={today}")[1])
+            except Exception as e:
+                lines.append(f"- High school season for {what} not read: {' '.join(str(e).split())[:160]}")
+                continue
+            keys = team_keys(rows, school)
+            games = hs_games(rows, today, keys)
+            if not games:
+                continue  # nothing scored yet: the page keeps "No games yet"
+            kept = {(g["date"], g["opponent"], g["us"], g["them"]): g["check"]
+                    for g in (prior or {}).get("games") or [] if g.get("check") in ("school", "wjon", "none")}
+            games, wrong = check_games(games, kept, school, act, start, checks, keys)
+            if wrong:
+                lines.append(f"- High school record for {what} waits: " + "; ".join(
+                    f"{g['date']} vs {g['opponent']}, {why}" for g, why in wrong))
+                continue
+            for g in games:
+                g["team_id"] = team_id(g["opponent"], teams)
+            marks = [mark(g["us"], g["them"]) for g in games]
+            row = {"team_id": school, "activity_id": a["id"], "season": name, "wins": marks.count("W"),
+                   "losses": marks.count("L"), "ties": marks.count("T"), "conf_name": None, "conf_wins": None,
+                   "conf_losses": None, "conf_ties": None, "games": games, "tabs": [], "live": False,
+                   "source_url": f"{LEAGUE}/group/{group}/full-schedule", "read_at": today.isoformat() + "T12:00:00Z"}
+            if not dry_run:
+                db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", row,
+                        prefer="resolution=merge-duplicates,return=minimal")
+            two = sum(g.get("check") in ("school", "wjon") for g in games)
+            lines.append(f"- High school season for {what} {name}: {row['wins']}-{row['losses']}"
+                         f"{'-' + str(row['ties']) if row['ties'] else ''}, {len(games)} games, {two} confirmed by "
+                         f"a second source")
     return lines
 
 
@@ -323,6 +651,72 @@ def selftest():
     check("no team for a stranger", team_id("Hanover College", teams), None)
     check("tabs for the page", tab_rows(TABS["football"])[3]["leaders"][0], {"col": "TOT", "label": "Tackles",
                                                                             "unit": "tackles", "also": None})
+    # High schools
+    check("our name and the league's match", [same_sport(a, b) for a, b in [
+        ("Volleyball (girls)", "Volleyball, Girls"), ("Girls Hockey", "Hockey, Girls"), ("Boys Hockey", "Hockey, Girls"),
+        ("Football", "Football"), ("Girls Wrestling", "Wrestling"), ("Softball", "Softball, Girls")]],
+        [True, True, False, True, False, True])
+    check("a season across New Year", (hs_season("2026-11-16", "2027-03-13"), hs_season("2026-08-10", "2026-11-28")),
+          ("2026-27", "2026"))
+    row = lambda d, o, s, wl="", who="": {"event_date": d, "opponent": o, "scores": s, "w_l": wl, "school_name": who}
+    rows = [row("8/29/2026", "Apollo Scrimmage", "7-0"), row("9/3/2026", "Holdingford", "6-7"),
+            row("9/3/2026", "Holdingford", "6-7"), row("9/11/2026", "Atwater-Cosmos-Grove City", ""),
+            row("8/28/2026", "HLWW Invite", "0-0", "T"), row("9/14/2026", "St. Cloud Apollo", "21-14", "W"),
+            row("9/20/2026", "Willmar JV", "3-1"), row("12/20/2026", "Sartell", "1-0")]
+    rows.append(row("9/3/2026", "Willmar", "2-0", "W", "Maple Grove"))
+    rows.append(row("9/12/2026", "St. Cloud Cathedral", "4-3", "W", "Litchfield"))
+    keys = team_keys(rows, "cathedral")
+    check("a tournament's other teams", ours(rows[-2], keys), False)
+    coop = [row("11/21/2026", "Anoka", "2-3", "L", "St. Cloud"), row("11/24/2026", "Willmar", "3-2", "W", "St. Cloud"),
+            row("11/27/2026", "North Wright County", "3-3", "T", "Rogers"), row("12/5/2026", "St. Cloud", "0-4", "L", "Roseau")]
+    ck = team_keys(coop, "cathedral")
+    check("a co-op's name is the team's: Cathedral girls hockey is St. Cloud",
+          [(g["opponent"], g["us"], g["them"]) for g in hs_games(coop, date(2026, 12, 8), ck)],
+          [("Anoka", 2, 3), ("Willmar", 3, 2), ("Roseau", 4, 0)])
+    games = hs_games(rows, date(2026, 12, 8), keys)
+    check("scored varsity games only, once each, short names, nothing ahead",
+          [(g["date"], g["opponent"], g["us"], g["them"]) for g in games],
+          [("2026-09-03", "Holdingford", 6, 7), ("2026-09-12", "Litchfield", 3, 4), ("2026-09-14", "Apollo", 21, 14)])
+    games = [games[0], games[2]]
+    g0 = dict(games[0], _listed="Holdingford")
+    hold = [row("9/3/2026", "St. Cloud Cathedral", "7-6", "W", "Holdingford")]
+    check("the other school's row agrees", other_verdict(g0, keys, hold), "agree")
+    check("the other school's row disagrees", other_verdict(g0, keys, [row("9/3/2026", "St. Cloud Cathedral",
+                                                                           "7-5")]), "disagree")
+    check("no row that day", other_verdict(g0, keys, [row("9/4/2026", "St. Cloud Cathedral", "7-6")]), None)
+    check("a third team's tournament row on their page is left alone",
+          other_verdict(g0, keys, [row("9/3/2026", "St. Cloud Cathedral", "2-0", "W", "Eastview")] + hold), "agree")
+    check("a school's long name", name_key("St. Cloud Cathedral High School") == name_key("St. Cloud Cathedral"), True)
+    posts = [(date(2026, 9, 4), ["OTHER SCORES", "Holdingford 7, Cathedral 6", "Brainerd held off Tech for a 5-4 win"])]
+    check("WJON's score line agrees", wjon_verdict(games[0], "cathedral", posts), "agree")
+    check("WJON's score line disagrees", wjon_verdict(games[0], "cathedral",
+                                                       [(date(2026, 9, 4), ["Holdingford 9, Cathedral 6"])]), "disagree")
+    check("WJON too late", wjon_verdict(games[0], "cathedral", [(date(2026, 9, 9), ["Holdingford 7, Cathedral 6"])]),
+          None)
+
+    class Fake:
+        def __init__(self):
+            self.left, self.today, self.asked = 9, date(2026, 12, 8), []
+
+        def group(self, name):
+            return {"Holdingford": 246}.get(name)
+
+        def league_rows(self, group, act, start):
+            self.asked.append(group)
+            return hold
+
+        def wjon(self):
+            return []
+    fake = Fake()
+    out, wrong = check_games(games, {}, "cathedral", 128, "2026-08-10", fake, keys)
+    check("check 2: the other school's row, then WJON, then none", [g.get("check") for g in out], ["school", "none"])
+    check("nothing disagrees", wrong, [])
+    out, _ = check_games(games, {("2026-09-03", "Holdingford", 6, 7): "school"}, "cathedral", 128, "2026-08-10",
+                         Fake(), keys)
+    check("a game checked before isn't read again", out[0]["check"], "school")
+    bad = [dict(games[1], w_l="L")]
+    check("its own row's W/L against its score holds the record", len(check_games(bad, {}, "cathedral", 128,
+                                                                                  "2026-08-10", Fake(), keys)[1]), 1)
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
@@ -332,9 +726,12 @@ if __name__ == "__main__":
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--all", action="store_true", help="read every team, due or not")
+    ap.add_argument("--high-schools", action="store_true", help="the high schools only")
+    ap.add_argument("--checks", type=int, default=OTHER_CHECKS, help="league reads for check 2")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(0 if selftest() else 1)
     from db import Db
-    for line in kept_lines(Db(), date.today(), a.dry_run, every=a.all):
+    for line in (kept_lines(Db(), date.today(), a.dry_run, every=a.all) if not a.high_schools else []) + \
+            hs_lines(Db(), date.today(), a.dry_run, every=a.all, budget=a.checks):
         print(line)
