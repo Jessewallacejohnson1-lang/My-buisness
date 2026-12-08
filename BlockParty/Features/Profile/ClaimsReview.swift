@@ -211,7 +211,8 @@ struct LinkedClaimsPage: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(claim.placeName).font(.sansSemibold(16)).foregroundStyle(Hue.ink).lineLimit(1)
-                Text(claim.linkedLine()).font(.sans(14)).foregroundStyle(Hue.inkSecondary).lineLimit(1)
+                // Two lines at most, so the date is never cut.
+                Text(claim.linkedLine()).font(.sans(14)).foregroundStyle(Hue.inkSecondary).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -220,7 +221,7 @@ struct LinkedClaimsPage: View {
                     .padding(.horizontal, FollowMetric.rowPad)
                     .frame(height: FollowMetric.rowHeight)
                     .background(Hue.fill, in: RoundedRectangle(cornerRadius: LinkedMetric.removeCorner, style: .continuous))
-                    .contentShape(Rectangle().inset(by: (FollowMetric.rowHeight - PageMetric.tapMin) / 2))
+                    .contentShape(TapArea())
             }
             .buttonStyle(.press(.squish))
             .accessibilityLabel("Remove \(claim.person) from \(claim.placeName)")

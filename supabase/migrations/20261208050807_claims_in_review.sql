@@ -57,7 +57,7 @@ begin
 end;
 $$;
 
--- The 5-minute job. A Claim made before this file, or decided over a day ago, is never told.
+-- The 5-minute job. A Claim made, or decided, over a day ago is never told.
 create function private.tell_claims()
 returns void
 language plpgsql

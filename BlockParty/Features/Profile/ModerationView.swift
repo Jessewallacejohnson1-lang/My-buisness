@@ -192,11 +192,16 @@ final class ModerationModel: ObservableObject {
             reports = ((try? await r) ?? []).filter { !acting.contains($0.id) }
             messages = ((try? await m) ?? []).filter { !acting.contains($0.id) }
             comments = ((try? await rc) ?? []).filter { !acting.contains($0.id) }
-            if let read = try? await cl {
+            do {
+                let read = try await cl
                 claims = read.filter { $0.state == "waiting" && !acting.contains($0.id) }
                 linked = read.filter { $0.state == "linked" && !acting.contains($0.id) }
+                failed = false
+            } catch {
+                // Never "All caught up" while Claims may wait unread.
+                failed = claims.isEmpty && posts.isEmpty && clubs.isEmpty && reports.isEmpty
+                Log.network("Moderation.claims: \(error)")
             }
-            failed = false
         } catch {
             if posts.isEmpty && clubs.isEmpty && reports.isEmpty { failed = true }
             Log.network("Moderation.load: \(error)")
