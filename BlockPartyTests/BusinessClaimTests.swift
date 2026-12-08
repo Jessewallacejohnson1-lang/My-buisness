@@ -190,10 +190,11 @@ final class BusinessClaimTests: XCTestCase {
         await flow.propose()
         XCTAssertEqual(flow.step, .asked, "a split or no answer: an agent looks")
         let body = server.requests.first { $0.url?.lastPathComponent == "propose_place" }?.httpBody
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
-        XCTAssertEqual(body?["p_kind"], "page")
-        XCTAssertEqual(body?["p_website"], "joetownrocks.com")
-        XCTAssertEqual(body?["p_instagram"], "joetownrocks")
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        XCTAssertEqual(body?["p_kind"] as? String, "page")
+        XCTAssertEqual(body?["p_website"] as? String, "joetownrocks.com")
+        XCTAssertEqual(body?["p_instagram"] as? String, "joetownrocks")
+        XCTAssertTrue(body?["p_category"] is NSNull, "an Organizer's page has no category")
         XCTAssertEqual(called(server).suffix(2), ["propose_place", "moderate-post"])
         XCTAssertEqual(server.lastBody as? [String: String], ["ask": "5e0c"], "the check reads that ask")
         flow.back()
@@ -295,11 +296,16 @@ final class BusinessClaimTests: XCTestCase {
         await flow.addNext()
         XCTAssertEqual(flow.step, .add(.place), "no street yet")
         flow.addStreet = "1 Main St"
+        flow.addShowStreet = false
         await flow.addNext()
         XCTAssertEqual(flow.step, .add(.links))
         XCTAssertEqual(flow.addSteps.count, 5)
         await flow.addNext()
         XCTAssertEqual(flow.step, .asked, "Send on the links")
+        let body = server.requests.first { $0.url?.lastPathComponent == "propose_place" }?.httpBody
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        XCTAssertEqual(body?["p_category"] as? String, "coffee_shop")
+        XCTAssertEqual(body?["p_show_street"] as? Bool, false, "a home's street stays off its page")
     }
 
     func testAnOrganizerSkipsTheCategoryAndTheStreetAndBackGoesToFind() async {

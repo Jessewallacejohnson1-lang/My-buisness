@@ -398,6 +398,22 @@ test('an ask never takes a run Place, and none while running a page or with a Cl
   await assert.rejects(propose(OWNER, 'My Other Cafe'), /proposal_claim_waiting/);
 });
 
+test('the owner\'s category goes on the Place, and a street kept private goes nowhere', async () => {
+  await reset();
+  const ask = async (who, name, category, show) => (await as(who,
+    'select public.propose_place($1, $2, $3, $4, $5, $6, $7, $8, $9) as id',
+    [TOWN, 'place', name, '9 Home Ln', null, null, null, category, show]))[0].id;
+  const home = await ask(OWNER, 'Anita\'s Dog Walking', 'home_business', false);
+  assert.equal((await proposalOf(home)).address, '9 Home Ln', 'the check still reads the street for its pin');
+  const entry = await publish(home);
+  const place = (await db.query('select address, primary_type, types from public.places where entry_id = $1', [entry])).rows[0];
+  assert.deepEqual([place.address, place.primary_type, place.types], [null, 'home_business', ['home_business']]);
+  const odd = await ask(RIVAL, 'Odd Kind Shop', 'Robert\'); drop table x;--', true);
+  const shop = (await db.query('select address, primary_type, types from public.places where entry_id = $1',
+                               [await publish(odd)])).rows[0];
+  assert.deepEqual([shop.address, shop.primary_type, shop.types], ['9 Home Ln', null, []], 'a key or nothing');
+});
+
 test('a handle becomes its Instagram or Facebook page, and five asks a day is the cap', async () => {
   await reset();
   const id = (await as(OWNER, 'select public.propose_place($1, $2, $3, $4, $5, $6, $7) as id',

@@ -71,10 +71,11 @@ struct ClaimAPI {
     /// Adds a Place or an Organizer's page that isn't in BlockParty yet (business-accounts 05): the ask's id, for the
     /// AI check (`checkAsk`).
     func propose(page: Bool, name: String, address: String, website: String, instagram: String,
-                 facebook: String) async throws -> String {
+                 facebook: String, category: String? = nil, showStreet: Bool = true) async throws -> String {
         try Supabase.decode(await db.rpc("propose_place", [
             "p_town": Town.slug, "p_kind": page ? "page" : "place", "p_name": name, "p_address": address,
-            "p_website": website, "p_instagram": instagram, "p_facebook": facebook]))
+            "p_website": website, "p_instagram": instagram, "p_facebook": facebook,
+            "p_category": category ?? NSNull(), "p_show_street": showStreet]))
     }
 
     /// What the AI check said of an ask.

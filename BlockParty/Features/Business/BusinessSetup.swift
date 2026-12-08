@@ -154,7 +154,8 @@ final class ClaimFlow {
         step = .checking
         do {
             let id = try await api.propose(page: addPage, name: name, address: addStreet, website: addWebsite,
-                                           instagram: addInstagram, facebook: addFacebook)
+                                           instagram: addInstagram, facebook: addFacebook,
+                                           category: addPage ? nil : addCategory, showStreet: addPage || addShowStreet)
             switch await api.checkAsk(id) {
             case .live(let target):
                 picked = PlaceMatch(entryId: target, name: name, address: addPage ? nil : addStreet, logoUrl: nil,
