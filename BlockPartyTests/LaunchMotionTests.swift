@@ -41,17 +41,17 @@ final class LaunchMotionTests: XCTestCase {
     }
 
     /// The iPhone's launch picture and the app's first frame are one still: the launch screen draws
-    /// `LaunchName` at the same share of the way down, at the picture's own size (the 275 pt word,
+    /// `LaunchWord` at the same share of the way down, at the picture's own size (the 275 pt word,
     /// drawn by BP app references/robinhood-opening/make_still.py), and the first frame draws the
     /// whole word there, on the whole yellow.
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
-        XCTAssertTrue(board.contains(#"image="LaunchName""#))
+        XCTAssertTrue(board.contains(#"image="LaunchWord""#))
         let centre = try XCTUnwrap(board.components(separatedBy: "\n").first { $0.contains(#"id="launch-still-y""#) })
         let digits = try XCTUnwrap(centre.range(of: #"(?<=multiplier=")[0-9.]+"#, options: .regularExpression))
         let multiplier = try XCTUnwrap(Double(centre[digits]))
         XCTAssertEqual(multiplier / 2, Double(LaunchMotion.nameDown), accuracy: 0.0001)
-        let picture = try XCTUnwrap(UIImage(named: "LaunchName"))
+        let picture = try XCTUnwrap(UIImage(named: "LaunchWord"))
         XCTAssertEqual(picture.size, CGSize(width: 305, height: 90))
         for motion in [close, fade] {
             let still = motion.frame(at: 0)
