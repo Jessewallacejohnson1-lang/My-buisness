@@ -128,6 +128,8 @@ final class BusinessClaimTests: XCTestCase {
     private func day(_ s: String) -> Date { try! OnboardingAge.day.parse(s) }
 
     private func onBirthday(_ birthday: String) -> OnboardingStore {
+        // A fresh phone each time: a store reads back the last one's saved step and birthday.
+        defaults.removePersistentDomain(forName: "BusinessClaimTests")
         let store = OnboardingStore(defaults: defaults)
         store.open(.create)
         store.created()
