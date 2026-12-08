@@ -200,12 +200,11 @@ final class AppSession {
     }
 
     /// An alert came while the app was open, or the app came back (notifications 03): the dots it can change read
-    /// again, and the app icon's number takes the server's.
+    /// again.
     func pushArrived() {
         Task { await friendsBook.refreshDot() }
         Task { await notices.refresh() }
         Task { await chats.refresh() }
-        Task { await Push.badge() }
     }
 
     /// Back to the app: today's open, the friends dot and the bell, and on Daily today's picks.
@@ -214,6 +213,8 @@ final class AppSession {
         liveGames.away(false)
         recordOpen()
         pushArrived()
+        // An alert shown while the app was open set the icon's number itself; back from away, read it again.
+        Task { await Push.badge() }
         chats.start()
         // Back the next morning on Daily: today's picks, not yesterday's, and the followed places' News.
         if tab == .blockParty {

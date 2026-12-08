@@ -438,6 +438,7 @@ final class ProfileModel {
     func signOut() async {
         await Push.forget(supabase: supabase, phone: phone)
         await endSession()
+        await Push.badge(supabase: supabase)  // signed out: the app icon's number goes
     }
 
     /// Settings' Delete account (BP app launch-ready 01; Apple 5.1.1(v)): the server takes the rows, the
@@ -467,6 +468,7 @@ final class ProfileModel {
             return deleteDidFail()
         }
         await endSession()
+        await Push.badge(supabase: supabase)
         return true
     }
 
