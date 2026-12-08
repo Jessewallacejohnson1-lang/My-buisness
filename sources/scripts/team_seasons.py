@@ -140,7 +140,9 @@ def schedule(page, season_name):
         year = start + 1 if len(season_name) > 4 and month < 8 else start
         hi, lo = max(int(m[2]), int(m[3])), min(int(m[2]), int(m[3]))
         us, them = (hi, lo) if m[1] == "W" else (lo, hi) if m[1] == "L" else (hi, lo)
-        games.append({"date": f"{year}-{month:02d}-{int(when[2]):02d}", "opponent": text(name[1]),
+        # "#15 DePauw (NCAA Third Round)": the rank goes, the round is kept apart.
+        opp = re.match(r"(?:#\d+\s+)?(.*?)\s*(?:\((.*)\))?$", text(name[1]))
+        games.append({"date": f"{year}-{month:02d}-{int(when[2]):02d}", "opponent": opp[1], "round": opp[2],
                       "home": "sidearm-schedule-home-game" in head, "us": us, "them": them})
     return {"overall": record(pairs.get("Overall", "")), "conf": record(pairs.get("Conf", "")),
             "conf_name": conf_name[1] if conf_name else None, "games": sorted(games, key=lambda g: g["date"])}
@@ -275,7 +277,7 @@ SCHEDULE = """<span class="flex-item-1">Overall</span> <span class="flex-item-1"
 </li>
 <li class="sidearm-schedule-game sidearm-schedule-away-game L sidearm-schedule-game-completed" data-x>
  <div class="sidearm-schedule-game-opponent-date flex-item-1"> <span>Jan 9 (Sat)</span> </div>
- <div class="sidearm-schedule-game-opponent-name"> <a href="x">Hamline University</a> </div>
+ <div class="sidearm-schedule-game-opponent-name"> <a href="x">#15 Hamline University</a> (MIAC Final)</div>
  <div class="sidearm-schedule-game-result text-italic"> <span>L,</span> <span>70-81</span> </div>
 </li>
 <li class="sidearm-schedule-game sidearm-schedule-away-game upcoming-game" data-x>
@@ -309,6 +311,7 @@ def selftest():
     check("games played only, a January game in the next year, a loss ours first",
           [(g["date"], g["opponent"], g["home"], g["us"], g["them"]) for g in s["games"]],
           [("2026-09-05", "UW-La Crosse", True, 24, 21), ("2027-01-09", "Hamline University", False, 70, 81)])
+    check("a round kept apart", [g["round"] for g in s["games"]], [None, "MIAC Final"])
     p = stats(STATS, TABS["football"])
     check("a player's line by label, renamed, the total left out", p["Trey Feeney"],
           {"uni": "1", "stats": {"Passing": {"GP": "12", "CMP": "426", "ATT": "532", "YDS": "4972", "TD": "58",
