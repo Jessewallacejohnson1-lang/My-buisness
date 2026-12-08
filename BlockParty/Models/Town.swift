@@ -73,6 +73,10 @@ nonisolated enum Town {
         ("apollo", "Apollo"), ("tech", "Tech"), ("cathedral", "Cathedral"), ("sartell", "Sartell"), ("rocori", "ROCORI"),
         ("sauk-rapids-rice", "Sauk Rapids-Rice"),
     ]
+    /// A school's own white-letter logo for the Schools step's dark glass, where its usual logo's dark words vanish
+    /// (BP app onboarding 62): St. Joseph Catholic's, cut from its Facebook picture, a bundled WebP. Search and Edit
+    /// Profile keep the colour one, on their light grounds.
+    static let schoolsStepLogos = ["st-joseph-catholic": "st-joseph-catholic-white"]
 
     /// Search's Schools row by team id: the Town's own school first, then the mock Jesse picked (2026-11-11, BP app
     /// school-search 01). A local team not named here stays off it: the Apollo-Cathedral co-op is a team, not a school.

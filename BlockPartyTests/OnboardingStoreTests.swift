@@ -659,6 +659,21 @@ final class OnboardingStoreTests: XCTestCase {
         follow.toggleFollow(step[1].target)
     }
 
+    /// St. Joseph Catholic's navy words vanish on the step's dark glass: there it shows its own white-letter logo, a
+    /// file in the app (onboarding 62); its page keeps the colour one everywhere else.
+    func testStJosephCatholicShowsItsWhiteLogoOnTheSchoolsStep() {
+        let colour = "https://x.co/sjcs-colour.webp"
+        let all = FollowSuggestions.build(
+            places: [], schools: [],
+            pages: [TownPageRow(id: "j", slug: "st-joseph-catholic", name: "St. Joseph Catholic School", kind: "School",
+                                sourceName: nil, picture: colour, pictureKind: "logo")],
+            events: [])
+        XCTAssertEqual(all[0].logo?.url.absoluteString, colour)
+        let step = FollowSuggestions.schoolsStep(all)
+        XCTAssertEqual(step.map(\.name), ["St. Joseph Catholic"])
+        XCTAssertEqual(step[0].logo?.url.lastPathComponent, "st-joseph-catholic-white.webp", "the bundled file")
+    }
+
     /// Schools says Skip till a school or one of a school's activities is followed (onboarding 61).
     func testSchoolsSaysSkipTillASchoolOrAnActivityIsFollowed() {
         let all = FollowSuggestions.build(
