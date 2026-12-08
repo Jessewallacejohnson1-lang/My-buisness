@@ -100,5 +100,7 @@ final class PushAlertsTests: XCTestCase {
         XCTAssertEqual(PushAsk.Moment.message(to: "Maya Lund").line, "Find out right away when Maya writes back.")
         XCTAssertEqual(PushAsk.Moment.message(to: nil).line, "Find out right away when someone writes back.")
         XCTAssertEqual(PushAsk.Moment.going(event: "Fall Fest").line, "Find out right away if it moves or is canceled.")
+        XCTAssertEqual(PushAsk.Moment.going(event: "Fall Fest", day: "Sat, Dec 12").alert.body,
+                       "Fall Fest moved to Sat, Dec 12 · 7 PM.", "the day as the real alert gives it")
     }
 }

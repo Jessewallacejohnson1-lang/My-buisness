@@ -122,13 +122,14 @@ enum Push {
         return chat == nil || chat?.lowercased() != openChat?.lowercased()
     }
 
-    /// The app icon's number, the server's count. ponytail: read again after each read that can lower it and on each
-    /// alert; a realtime count if a stale number ever shows.
+    /// The app icon's number, the server's count; signed out, none. ponytail: read again after each read that can
+    /// lower it and on coming back; a realtime count if a stale number ever shows.
     static func badge(supabase: Supabase? = nil) async {
         let supabase = supabase ?? .app
-        guard supabase.mode == .live, supabase.auth.userId != nil else { return }
+        guard supabase.mode == .live else { return }
         do {
-            let count = try Supabase.decode(try await supabase.rpc("my_badge"), as: Int.self)
+            let count = supabase.auth.userId == nil ? 0
+                : try Supabase.decode(try await supabase.rpc("my_badge"), as: Int.self)
             try await UNUserNotificationCenter.current().setBadgeCount(max(0, count))
         } catch {
             Log.network("Push: badge not read: \(error)")

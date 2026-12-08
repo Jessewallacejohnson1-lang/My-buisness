@@ -17,11 +17,11 @@ final class PushAsk {
 
     /// One of the three moments, with the alert its sheet shows.
     nonisolated enum Moment: Identifiable, Equatable {
-        /// Attend on an Event: its name.
-        case going(event: String)
+        /// Attend on an Event: its name, and its day as the real alert words it ("Thu, Dec 10"), when it has one.
+        case going(event: String, day: String? = nil)
         /// A message sent: who it went to, when it's one person.
         case message(to: String?)
-        /// Add friend: their first name.
+        /// Add friend: their name (the line says the first).
         case friend(name: String)
 
         var id: String { key }
@@ -39,7 +39,7 @@ final class PushAsk {
         /// with no title).
         var alert: (title: String, body: String) {
             switch self {
-            case .going(let event): ("BlockParty.", "\(event) moved to 7 PM.")
+            case .going(let event, let day): ("BlockParty.", "\(event) moved to \(day.map { "\($0) · " } ?? "")7 PM.")
             case .message(let name?): (name, "New message")
             case .message(nil): ("BlockParty.", "New message")
             case .friend(let name): ("BlockParty.", "\(name) accepted your friend request.")
@@ -83,8 +83,16 @@ final class PushAsk {
             guard Self.mayAsk(moment, notAsked: await Push.notAsked(), phone: phone) else { return }
             // A beat after the tap, so the Attend's check or the bubble is seen first.
             try? await Task.sleep(for: .milliseconds(700))
-            if showing == nil { showing = moment }
+            if showing == nil, !Self.covered { showing = moment }
         }
+    }
+
+    /// Something over the shell (the map's cover, a sheet): the shell's sheet can't rise over it (as `InAppBrowser`
+    /// says), so this moment stays unasked and the next one asks.
+    private static var covered: Bool {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        return scene?.keyWindow?.rootViewController?.presentedViewController != nil
     }
 
     /// The sheet is on screen: this moment has asked.

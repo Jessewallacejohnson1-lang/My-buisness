@@ -309,13 +309,14 @@ final class FriendsBook {
     /// (Jesse, 2026-11-06), and only to someone they don't stand anywhere with yet: logging in can
     /// bring an account that's already their friend, or that blocked them.
     func requestFromCode(_ person: Neighbor) {
-        if relation(person) == .stranger { act(.add, person) }
+        if relation(person) == .stranger { act(.add, person, ask: false) }
     }
 
     /// One tap on Add friend, Cancel, Confirm or Delete, or a confirmed Unfriend, Block or
     /// Unblock. A tap on someone whose last tap is still being sent does nothing: the button
     /// already shows where it's going.
-    func act(_ action: Action, _ person: Neighbor) {
+    /// `ask`: false for the request a code sends by itself, at sign-up, so the alert ask never comes on the first open.
+    func act(_ action: Action, _ person: Neighbor, ask: Bool = true) {
         guard !writing.contains(person.id) else {
             // A Block never goes quietly unsent.
             if action == .block { Haptics.error(); problem = .blockFailed(person.firstName) }
@@ -331,8 +332,8 @@ final class FriendsBook {
                 let answer = try await write(action, person.id)
                 writing.remove(person.id)
                 if answer == .friends { HelloMoments.shared.reach(.firstFriend) }
-                // The first Add friend: the ask before Apple's (notifications 03).
-                if action == .add { PushAsk.shared.reached(.friend(name: person.firstName)) }
+                // The first Add friend that sends a request: the ask before Apple's (notifications 03).
+                if ask, answer == .sent { PushAsk.shared.reached(.friend(name: person.displayName)) }
                 // Blocked: off the hello pill and the bell at once, as off every list (hello-drop 06).
                 if answer == .blocked { HelloInbox.shared.forget(person.id) }
                 withAnimation(.easeInOut(duration: RealLifeActions.flip)) { chosen[person.id] = answer }
