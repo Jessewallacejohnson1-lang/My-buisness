@@ -138,6 +138,8 @@ struct PushAskSheet: View {
         .padding(.bottom, 10)
         .presentationDetents([.height(Self.height)])
         .presentationDragIndicator(.visible)
+        // White, as 01's mock draws it (the system sheet's glass took the page's colour behind it).
+        .presentationBackground(Hue.surface)
         .onAppear { PushAsk.shared.shown(moment) }
     }
 
