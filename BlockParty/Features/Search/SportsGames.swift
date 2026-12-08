@@ -56,7 +56,6 @@ struct SportsGames: View {
                 .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.9), value: open)
         .animation(Motion.smooth, value: model.games?.isEmpty ?? true)
         .visitTask { await model.loadGames() }
         // Live scores come in for these while Sports shows them (`LiveGames`), and stop when it goes.
@@ -65,7 +64,9 @@ struct SportsGames: View {
     }
 
     private var pill: some View {
-        Button { open.toggle() } label: {
+        // In one transaction with the page, so the discs below ride the row's height (an `.animation` here moved only
+        // the row, and the discs jumped).
+        Button { withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.9)) { open.toggle() } } label: {
             HStack(spacing: 6) {
                 Text("Games today")
                 Image(systemName: "chevron.down")
