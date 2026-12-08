@@ -13,7 +13,7 @@ import SwiftUI
 private enum AlertsAskMetric {
     /// The title's baseline. The line's first baseline sits 30 pt under it (198), its rows 17 pt apart.
     static let titleBaseline: CGFloat = 168
-    static let lineGap: CGFloat = 10
+    static let lineGap: CGFloat = 8.5
     static let lineRows: CGFloat = 17
     /// The words' sides: Instagram's line runs 36 pt in from each.
     static let side: CGFloat = 36
