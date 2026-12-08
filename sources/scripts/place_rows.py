@@ -295,6 +295,18 @@ def open_places(entries, town_id):
             and e.get("entity", "place") == "place" and str(e.get("address") or "").strip()]
 
 
+def waits(entry):
+    """A new Place an owner asked for (`proposal:`, BP app business-accounts 05) the AI check left open gets no row until an
+    agent's checks set `status: active`. A Place that already has a row and gains an owner's ask keeps it."""
+    return bool(entry.get("proposal")) and entry.get("status", "proposed") != "active"
+
+
+def asks_of(entries, rows):
+    """(proposal id, entry id) for each owner's ask whose Place has a row: its Claim is made once the row is live."""
+    return [(str(p), e["id"]) for e in entries if e["id"] in rows
+            for p in (e["proposal"] if isinstance(e.get("proposal"), list) else [e.get("proposal")]) if p]
+
+
 def social_pages(root, town_id):
     f = root / "sources" / "social" / f"{town_id}.json"
     pages = {}
@@ -319,6 +331,8 @@ def plan(entries, existing, town, town_id, social=None, overture=None, pages=Non
                 change = refresh(r, e, links)
                 if change:
                     changes[r["id"]] = {"name": r.get("name"), "entry_id": e["id"], **change}
+            continue
+        if waits(e):
             continue
         spot = spot_of(e, overture, town)
         if spot[0] is None:
@@ -359,7 +373,7 @@ def existing_rows(db):
                           "logo_url,search_logo,hours,apple_place_id,closed_at,source&entry_id=not.is.null") or []
 
 
-def apply(db, adds, changes, facts=()):
+def apply(db, adds, changes, facts=(), asks=()):
     """Writes: the adds in one POST, each change its own PATCH, then every row's facts in one upsert. Returns the
     lines to say."""
     lines = []
@@ -375,6 +389,15 @@ def apply(db, adds, changes, facts=()):
     if facts:
         db.rest("POST", "place_facts?on_conflict=entry_id", list(facts), prefer="resolution=merge-duplicates,return=minimal")
         lines.append(f"wrote the facts of {len(facts)} places, {sum(1 for f in facts if f['phone'])} with a phone")
+    sent = 0
+    for proposal, entry in asks:  # an ask already decided stays as it is, so every run may send them all
+        try:
+            db.rest("POST", "rpc/decide_proposal", {"p_id": proposal, "p_state": "linked", "p_kind": "place", "p_target": entry})
+            sent += 1
+        except Exception as e:  # a wrong id or a closed Place: say it, and send the others
+            lines.append(f"owner's ask {proposal} for {entry} not sent: {' '.join(str(e).split())[:200]}")
+    if sent:
+        lines.append(f"sent {sent} owners' asks to their Places")
     return lines
 
 
@@ -430,7 +453,7 @@ def main():
     overture = overture_places(folder, town, args.maps)
     social = social_pages(root, args.town)
     have = {r.get("entry_id") for r in existing}
-    new = [e for e in open_places(entries, args.town) if e["id"] not in have]
+    new = [e for e in open_places(entries, args.town) if e["id"] not in have and not waits(e)]
     pages, notes = {}, []
     if not args.no_fetch:
         sites = [(e, site_of(links_of(e, social.get(e["id"], ())))) for e in new]
@@ -445,7 +468,7 @@ def main():
     if args.apply:
         if not db.keys.get("Authorization"):
             sys.exit("--apply needs the service role key (SUPABASE_SERVICE_ROLE_KEY), not the publishable key")
-        print("\n".join(apply(db, adds, changes, facts)))
+        print("\n".join(apply(db, adds, changes, facts, asks_of(open_places(entries, args.town), rows))))
 
 
 # --- self-test ---------------------------------------------------------------------------------------------------
@@ -584,6 +607,26 @@ def selftest():
     assert said == ["added 2 places", "changed 2 rows"] and fake.calls[0][0] == "POST" and fake.calls[0][1] == "places" \
         and all(not k.startswith("_") for k in fake.calls[0][2][0]) and fake.calls[1] == ("PATCH", "places?id=eq.r1", {"links": changes2["r1"]["links"]}) \
         and fake.calls[2] == ("PATCH", "places?id=eq.r2", {"address": "100 Oak St"}), fake.calls
+    asked = {"id": "new-cafe", "_town": "stub-mn", "_name": "New Cafe", "address": "1 Main St", "proposal": "p1",
+             "at": [45.56, -94.32]}
+    assert waits(asked) and not waits({**asked, "status": "active"}) and not waits(krewe), "an owner's ask waits for Jesse's yes"
+    assert plan([asked], [], town, "stub-mn", social, overture)[0] == [] \
+        and len(plan([{**asked, "status": "active"}], [], town, "stub-mn", social, overture)[0]) == 1, "no row before the yes"
+    assert asks_of([{**asked, "status": "active"}, {**krewe, "proposal": ["p2", "p3"]}], {"new-cafe", "krewe"}) == \
+        [("p1", "new-cafe"), ("p2", "krewe"), ("p3", "krewe")] and asks_of([asked], set()) == [], "asks follow their rows"
+    fake = FakeDb()
+    said = apply(fake, [], {}, (), [("p1", "new-cafe")])
+    assert fake.calls == [("POST", "rpc/decide_proposal", {"p_id": "p1", "p_state": "linked", "p_kind": "place",
+                                                           "p_target": "new-cafe"})] and said == ["sent 1 owners' asks to their Places"]
+    class Refusing(FakeDb):
+        def rest(self, method, path, body=None, prefer=None):
+            if body.get("p_id") == "bad":
+                raise RuntimeError("proposal_none")
+            super().rest(method, path, body, prefer)
+    fake = Refusing()
+    said = apply(fake, [], {}, (), [("bad", "x"), ("p1", "new-cafe")])
+    assert len(fake.calls) == 1 and said == ["owner's ask bad for x not sent: proposal_none",
+                                             "sent 1 owners' asks to their Places"], said
     print("place_rows: selftest ok")
 
 

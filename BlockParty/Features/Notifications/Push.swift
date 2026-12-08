@@ -92,6 +92,8 @@ enum Push {
         case bell
         /// Your post's review: the Town feed, where a post that went live shows.
         case town
+        /// A Claim (business-accounts 04): You, where Jesse's Review and an owner's Place are.
+        case you
 
         /// From the alert's payload (`send-push`): its `chat`, else what its `kind` opens, else its `link`.
         init?(_ payload: [AnyHashable: Any]) {
@@ -102,6 +104,8 @@ enum Push {
                 self = .bell
             } else if kind == .postReview {
                 self = .town
+            } else if payload["kind"] as? String == "claim" {
+                self = .you
             } else if let link = (payload["link"] as? String).flatMap(URL.init(string:)) {
                 self = .link(link)
             } else {

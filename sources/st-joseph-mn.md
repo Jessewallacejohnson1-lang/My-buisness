@@ -730,6 +730,56 @@ concerts, dances and spirit weeks are on no other feed. The page shows District 
 `own_calendar_only` reads Tech's alone, since Kennedy's calendar already gives the district's board meetings and
 No School days. robots.txt allows `/calendar`, disallows `/fs/` (its iCal and RSS), Crawl-delay 5.
 
+## North Junior High
+```yaml
+id: north-junior-high
+aka: ["North Junior High School", "St. Cloud North Junior High"]
+status: active
+tier: watched
+category: nearby-school
+place_type: School / college
+added_by: agent:claude
+sources:
+  - url: https://www.gobound.com/mn/schools/northisd742/calendar/ical
+    kind: ical
+    method: fetch
+    trust: official
+    reader: gobound
+at: [45.57383, -94.19159]
+venue_at:
+  "north junior high school": [45.57383, -94.19159]
+```
+Notes: St. Cloud, 6.2 miles from St. Joseph; District 742's junior high (grades 6-8) that feeds Apollo. Added
+2026-12-08: its Bound calendar is read for its own games and activities, followers only (no `game_levels`), as other
+schools' middle school games are (BP app school-activities 10; Jesse, 2026-12-07, onboarding 63 Check-in 1: "Yes, I
+agree" to their own game calendars joining the morning check). The heading stays "North Junior High": the reader makes its team
+`north-junior-high` from it. Its Finalsite calendar (concerts, plays) is a later step.
+
+## South Junior High
+```yaml
+id: south-junior-high
+aka: ["South Junior High School", "St. Cloud South Junior High"]
+status: active
+tier: watched
+category: nearby-school
+place_type: School / college
+added_by: agent:claude
+sources:
+  - url: https://www.gobound.com/mn/schools/southisd742/calendar/ical
+    kind: ical
+    method: fetch
+    trust: official
+    reader: gobound
+at: [45.54686, -94.16724]
+venue_at:
+  "south junior high school": [45.54686, -94.16724]
+```
+Notes: St. Cloud, 7.4 miles from St. Joseph; District 742's junior high (grades 6-8) that feeds Tech. Added
+2026-12-08: its Bound calendar is read for its own games and activities, followers only (no `game_levels`), as other
+schools' middle school games are (BP app school-activities 10; Jesse, 2026-12-07, onboarding 63 Check-in 1: "Yes, I
+agree" to their own game calendars joining the morning check). The heading stays "South Junior High": the reader makes its team
+`south-junior-high` from it. Its Finalsite calendar (concerts, plays) is a later step.
+
 ## Cathedral High School
 ```yaml
 id: cathedral-high-school

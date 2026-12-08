@@ -28,6 +28,26 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case added(Added)
         /// Your own Event, shared from New event (BP app town-plus): live, or waiting for its check.
         case posted(Posted)
+        /// Your Claim, decided by Jesse or turned down by a rival's link (BP app business-accounts 04).
+        case claim(Claim)
+    }
+
+    /// "Cedar Street Salon & Spa is yours", or that it couldn't be confirmed: once on the pill, 7 days on the bell.
+    struct Claim: Codable, Hashable {
+        /// The Claim's id: one item for each decision.
+        let id: String
+        /// The Place's registry id, whose page a tap opens; nil for an Organizer's page.
+        let entry: String?
+        let place: String
+        let logo: URL?
+        let linked: Bool
+        /// When it was decided.
+        let at: Date
+
+        /// A turn-down's tap: an email to Jesse, naming the Place.
+        var mail: URL {
+            PhotoReport.mail(subject: "My claim on \(place)", body: "I run \(place). Here's how you can check:\n")
+        }
     }
 
     /// "Your event is live": what New event shared, as the pill and the bell say it.
@@ -153,6 +173,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .moment(let moment): "moment:\(moment.rawValue)"
         case .added(let added): "added:\(added.name):\(added.day)"
         case .posted(let posted): "posted:\(posted.eventId)"
+        case .claim(let claim): "claim:\(claim.id):\(claim.linked ? "linked" : "turned_down")"
         }
     }
 
@@ -160,7 +181,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// who joined, then what you follow added.
     var rank: Int {
         switch what {
-        case .moment, .posted: 0
+        case .moment, .posted, .claim: 0
         case .final: 1
         case .accepted: 2
         case .joined: 3
@@ -173,7 +194,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var waitsForYourDay: Bool {
         switch what {
         case .joined, .added: true
-        case .moment, .final, .accepted, .posted: false
+        case .moment, .final, .accepted, .posted, .claim: false
         }
     }
 
@@ -183,7 +204,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         switch what {
         case .moment(let moment): moment.yours
         case .posted: true
-        case .joined, .accepted, .final, .added: false
+        case .joined, .accepted, .final, .added, .claim: false
         }
     }
 
@@ -191,7 +212,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
-        case .final, .moment, .added, .posted: nil
+        case .final, .moment, .added, .posted, .claim: nil
         }
     }
 
@@ -219,7 +240,18 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : NewEventCopy.waiting,
                               target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
+        case .claim(let claim):
+            claim.linked
+                ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
+                                    logo: claim.logo)
+                : HelloDrop.Message(text: "We couldn't confirm you run \(claim.place)", target: .mail(claim.mail),
+                                    logo: claim.logo)
         }
+    }
+
+    /// The bell's words before the bold name, when the row doesn't start with it: a turn-down's.
+    var lead: String? {
+        if case .claim(let claim) = what, !claim.linked { "We couldn't confirm you run" } else { nil }
     }
 
     /// The bell's row: who in bold, what happened, and the picture beside them.
@@ -242,6 +274,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .posted(let posted):
             ("You", "shared \(posted.title)." + (posted.live ? "" : " It goes up once it's checked."),
              posted.photo.map { Picture.place($0) } ?? Picture.tick)
+        case .claim(let claim):
+            (claim.place, claim.linked ? "is yours. You can post as it now." : ". Write to \(PhotoReport.address)",
+             .logo(claim.logo))
         }
     }
 }
@@ -481,7 +516,7 @@ final class HelloInbox {
     func forgetAccount() {
         items.removeAll {
             switch $0.what {
-            case .accepted, .added, .posted: true
+            case .accepted, .added, .posted, .claim: true
             case .joined, .final, .moment: false
             }
         }

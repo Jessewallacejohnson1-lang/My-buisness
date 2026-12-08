@@ -68,6 +68,37 @@ struct ClaimAPI {
         try Supabase.decode(await db.rpc("check_claim_code", ["p_code": code]), as: String.self) == "linked"
     }
 
+    /// Adds a Place or an Organizer's page that isn't in BlockParty yet (business-accounts 05): the ask's id, for the
+    /// AI check (`checkAsk`).
+    func propose(page: Bool, name: String, address: String, website: String, instagram: String,
+                 facebook: String, category: String? = nil, showStreet: Bool = true) async throws -> String {
+        try Supabase.decode(await db.rpc("propose_place", [
+            "p_town": Town.slug, "p_kind": page ? "page" : "place", "p_name": name, "p_address": address,
+            "p_website": website, "p_instagram": instagram, "p_facebook": facebook,
+            "p_category": category ?? NSNull(), "p_show_street": showStreet]))
+    }
+
+    /// What the AI check said of an ask.
+    enum AskAnswer: Equatable {
+        /// Two yeses: its page is live (the Place's entry id or the page's id) and you run it.
+        case live(String)
+        /// Two noes: why, in words for the owner.
+        case declined(String)
+        /// A split, no answer, or a street with no map pin: an agent looks.
+        case waiting
+    }
+
+    /// The AI check on an ask (`moderate-post` `ask`), which makes its page on two yeses (Jesse, 2026-12-07).
+    func checkAsk(_ id: String) async -> AskAnswer {
+        struct Answer: Decodable { let ok: Bool; let reason: String?; let target: String? }
+        guard let data = try? await db.invoke("moderate-post", ["ask": id]),
+              let said = try? JSONDecoder().decode(Answer.self, from: data) else { return .waiting }
+        if said.ok, let target = said.target { return .live(target) }
+        // "Waiting." is the 202's: a split or no pin.
+        if !said.ok, let why = said.reason, !why.isEmpty, why != "Waiting." { return .declined(why) }
+        return .waiting
+    }
+
     /// Drops your waiting Claim, or lets go of your Place.
     func cancel() async throws { try await db.rpc("unlink_place") }
 
@@ -112,6 +143,12 @@ struct ClaimAPI {
         case text.contains("claim_bad_email"): return "Check the email and try again."
         case text.contains("claim_code_expired"), text.contains("claim_no_code"): return "That code ran out. Send a new one."
         case text.contains("claim_code_limit"): return "Too many codes. We'll check it instead."
+        case text.contains("proposal_exists"): return "It's already in Block Party."
+        case text.contains("proposal_limit"): return "Too many tries today. Try again tomorrow."
+        case text.contains("proposal_open"): return "You already asked us to add one."
+        case text.contains("proposal_claim_waiting"): return "You already have a request waiting."
+        case text.contains("proposal_needs_address"): return "Add its street address."
+        case text.contains("proposal_bad_name"): return "Check the name and try again."
         default: return "No connection. Try again."
         }
     }

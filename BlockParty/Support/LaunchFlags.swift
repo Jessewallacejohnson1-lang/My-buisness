@@ -19,11 +19,17 @@ nonisolated enum LaunchFlags {
         /// page's "Is this your business?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
         /// Habit Brewing with an email at badhabitbeer.com, a salon has none; the code 123456 links, any other is wrong.
         case businessSetup = "-business-setup"
-        /// `-claim waiting|linked` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits for Jesse's
-        /// check, or is linked, so its page, You and the tab bar show it (business-accounts 03).
+        /// `-claim waiting|linked|turned_down` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits
+        /// for Jesse's check, or is linked, so its page, You and the tab bar show it (business-accounts 03); linked or
+        /// turned down, Jesse decided it two minutes ago, so the hello pill and the bell say so; `taken`: someone else runs
+        /// it, so its page's ••• can report the owner (business-accounts 04).
         case claim = "-claim"
         /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
         case businessFind = "-business-find"
+        /// `-business-add intro|kind|name|category|place|links` (with `-business-setup`) opens Add your business at
+        /// that question, its name from `-business-find` or the Joetown Winter Rock Festival, and from the map on a
+        /// category and a street filled in (business-accounts 05).
+        case businessAdd = "-business-add"
         /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
         /// send that bundled photo, since AXe can't reach Apple's picker.

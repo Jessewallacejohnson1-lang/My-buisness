@@ -499,6 +499,13 @@ final class SearchModel {
         }
     }
 
+    /// The Places read again: a page an owner just added (business-accounts 05) opens from See your page.
+    func reloadPlaces() async {
+        guard let newPlaces = try? await api.getPlaces() else { return }
+        pois = newPlaces
+        show(pois, photos: savedPhotos)
+    }
+
     /// `photos` by registry entry; nil when they couldn't be read.
     func show(_ pois: [POI], photos: [String: [PlacePicture]]? = [:]) {
         places = Self.places(from: pois, photos: photos ?? [:], names: names)
@@ -924,6 +931,15 @@ final class SearchModel {
         guard let first = type.first else { return nil }
         return first.uppercased() + type.dropFirst().replacingOccurrences(of: "_", with: " ")
     }
+
+    /// Every kind by its words, once each, for Add your business's category search (business-accounts 05): the first
+    /// key in order where two keys share words ("Florist" is `florist`).
+    static let categories: [(key: String, word: String)] = {
+        var seen = Set<String>()
+        return kindWords.sorted { $0.key < $1.key }.compactMap { key, word in
+            word.isEmpty || !seen.insert(word).inserted ? nil : (key, word)
+        }.sorted { $0.word < $1.word }
+    }()
 
     private static let kindWords: [String: String] = [
         // Food and drink

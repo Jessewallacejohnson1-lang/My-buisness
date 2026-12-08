@@ -13,7 +13,10 @@ import SwiftUI
 @MainActor
 @Observable
 final class ClaimFlow {
-    enum Step: Equatable { case find, match, confirm, code, linked, waiting }
+    enum Step: Hashable { case find, match, confirm, code, linked, waiting, add(AddStep), checking, asked }
+    /// Add your business, one question a screen (business-accounts 05 round 6, Airbnb's Create a listing with
+    /// Instagram's and Nextdoor's questions). An Organizer skips the category and the street.
+    enum AddStep: Hashable { case intro, kind, name, category, place, links }
 
     private(set) var step: Step
     /// It started at Find, so Confirm's back goes there.
@@ -26,6 +29,21 @@ final class ClaimFlow {
     var local = ""
     var code = ""
     private(set) var sentTo: String?
+    /// "Add your business" (business-accounts 05): an Organizer's page, not a Place; its name, street and links.
+    var addPage = false
+    var addName = ""
+    var addStreet = ""
+    var addWebsite = ""
+    var addInstagram = ""
+    var addFacebook = ""
+    /// Its category as Search names kinds (`SearchModel.categories`' key), from a tile or the search.
+    var addCategory: String?
+    /// Off for a home business: its page shows no street and no pin (Nextdoor's "Display this address").
+    var addShowStreet = true
+    /// The ending came from Add: it has no logo yet, so it shows the art space.
+    private(set) var added = false
+    /// The search the name came from: a new search fills it again.
+    private var addFrom: String?
     private(set) var busy = false
     /// The server's no, in plain words, on the screen it happened on.
     private(set) var line: String?
@@ -77,6 +95,106 @@ final class ClaimFlow {
         line = nil
         step = .find
     }
+
+    /// "Not here? Add your business": Add's intro, with Find's words as its name.
+    func add() {
+        let typed = query.trimmingCharacters(in: .whitespaces)
+        if addName.isEmpty || addFrom != typed { addName = typed }
+        addFrom = typed
+        line = nil
+        step = .add(.intro)
+    }
+
+    /// The questions after the intro, for the progress bar: an Organizer's page has no category or street.
+    var addSteps: [AddStep] { addPage ? [.kind, .name, .links] : [.kind, .name, .category, .place, .links] }
+
+    /// Next may go on from this question.
+    func addReady(_ question: AddStep) -> Bool {
+        switch question {
+        case .name: addName.trimmingCharacters(in: .whitespaces).count >= 2
+        case .category: addCategory != nil
+        case .place: !addStreet.trimmingCharacters(in: .whitespaces).isEmpty
+        case .intro, .kind, .links: true
+        }
+    }
+
+    /// Next: the next question; on the links, Send.
+    func addNext() async {
+        guard case .add(let at) = step, addReady(at) else { return }
+        if at == .links { await propose(); return }
+        let order = [AddStep.intro] + addSteps
+        guard let i = order.firstIndex(of: at), i + 1 < order.count else { return }
+        line = nil
+        step = .add(order[i + 1])
+    }
+
+    /// Back: the question before; from the intro, Find.
+    func addBack() {
+        let order = [AddStep.intro] + addSteps
+        guard case .add(let at) = step, let i = order.firstIndex(of: at), i > 0 else { back(); return }
+        line = nil
+        step = .add(order[i - 1])
+    }
+
+    /// Send on Add: a name, and a street for a Place (an Organizer's page has none).
+    var addAllowed: Bool {
+        addReady(.name) && (addPage || addReady(.place))
+    }
+
+    /// Send on Add: the AI check reads it like a post (Jesse, 2026-12-07). Two yeses: its page is live and you run
+    /// it, "You're all set". Two noes: why, here, to fix and send again. Else an agent looks: "We'll check it". A name
+    /// BlockParty already has: that page's own "Is this your business?".
+    func propose() async {
+        guard addAllowed, !busy else { return }
+        busy = true
+        defer { busy = false }
+        let name = addName.trimmingCharacters(in: .whitespaces)
+        line = nil
+        step = .checking
+        do {
+            let id = try await api.propose(page: addPage, name: name, address: addPage ? "" : addStreet, website: addWebsite,
+                                           instagram: addInstagram, facebook: addFacebook,
+                                           category: addPage ? nil : addCategory, showStreet: addPage || addShowStreet)
+            switch await api.checkAsk(id) {
+            case .live(let target):
+                picked = PlaceMatch(entryId: target, name: name, address: addPage ? nil : addStreet, logoUrl: nil,
+                                    emailDomain: nil, page: addPage ? true : nil)
+                added = true
+                step = .linked
+            case .declined(let why):
+                line = why
+                step = .add(.links)
+            case .waiting:
+                line = nil
+                step = .asked
+            }
+        } catch {
+            // Only the page with this very name: a near match could be someone else's business.
+            if (error as? SupabaseError)?.message.contains("proposal_exists") == true,
+               let found = try? await api.match(name).first(where: { Self.key($0.name) == Self.key(name) }) {
+                pick(found)
+            } else {
+                line = ClaimAPI.words(error)
+                step = .add(.links)
+            }
+        }
+    }
+
+    #if DEBUG
+    /// `-business-add <question>`: Add at that question, filled as the samples would be, since AXe can't type.
+    func sample(_ at: String) {
+        let order: [String: AddStep] = ["intro": .intro, "kind": .kind, "name": .name, "category": .category,
+                                        "place": .place, "links": .links]
+        guard let question = order[at] else { return }
+        add()
+        if addName.isEmpty { addName = "Joetown Winter Rock Festival" }
+        if question == .links || question == .place { addCategory = "bar"; addStreet = "25 College Ave N" }
+        step = .add(question)
+    }
+    #endif
+
+    /// A name as the server compares names: letters and digits, lowercased.
+    static func key(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
 
     /// Send code: the Claim, then its code to the Place's own email. A Place whose code can't go waits for Jesse.
     func send() async {
@@ -155,6 +273,7 @@ struct BusinessSetup: View {
         #if DEBUG
         // AXe can't type on the simulator: `-business-find <name>` fills Find's box (business-accounts 03).
         if let typed = LaunchFlags.value(.businessFind) { flow.query = typed }
+        if let at = LaunchFlags.value(.businessAdd) { flow.sample(at) }
         #endif
         _flow = State(initialValue: flow)
         self.done = done
@@ -162,7 +281,8 @@ struct BusinessSetup: View {
 
     var body: some View {
         ZStack {
-            Hue.paper.ignoresSafeArea()
+            // All white, not the app's paper (Jesse, 2026-12-07, business-accounts 05 round 6).
+            Hue.surface.ignoresSafeArea()
             Group {
                 switch flow.step {
                 case .find: find
@@ -171,8 +291,13 @@ struct BusinessSetup: View {
                 case .code: codeStep
                 case .linked: ending(linked: true)
                 case .waiting: ending(linked: false)
+                case .add(let question): AddQuestion(flow: flow, question: question)
+                case .checking: checking
+                case .asked: asked
                 }
             }
+            // Each question is its own screen, so one Add question to the next slides too.
+            .id(flow.step)
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                               removal: .opacity))
         }
@@ -195,11 +320,34 @@ struct BusinessSetup: View {
                         Button { Haptics.selection(); flow.pick(place) } label: { MatchRow(place: place, item: item(place)) }
                             .buttonStyle(.press(.row))
                     }
+                    // Nothing found: "Not here?" and the big button, in place of "No matches" (business-accounts 05,
+                    // Jesse's pick 2A). With matches, one line after them: the owner looks at the matches first.
                     if flow.matches?.isEmpty == true {
-                        Text("No matches")
-                            .font(.sans(16))
-                            .foregroundStyle(Hue.inkSecondary)
-                            .padding(.top, 20)
+                        VStack(spacing: 0) {
+                            Text("Not here?")
+                                .font(.display(28))
+                                .foregroundStyle(Hue.ink)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Add it, and we'll make its page.")
+                                .font(.sans(16))
+                                .foregroundStyle(Hue.ink)
+                                .padding(.top, 8)
+                            pill("Add your business", allowed: true) { flow.add() }
+                                .padding(.top, 16)
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 28)
+                    } else if flow.matches != nil {
+                        Button { Haptics.selection(); flow.add() } label: {
+                            Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
+                                .font(.sans(16))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.press(.row))
+                        .padding(.top, 8)
+                        .accessibilityLabel("Add your business")
                     }
                 }
                 .padding(.top, 12)
@@ -321,21 +469,76 @@ struct BusinessSetup: View {
         .padding(.horizontal, 20)
     }
 
+    // MARK: - Checking it (business-accounts 05 round 6; Airbnb's "Switching to hosting")
+
+    private var checking: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            ArtSpace(width: 240, height: 240)
+            Text("Checking it")
+                .font(.display(28))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 26)
+                .accessibilityAddTraits(.isHeader)
+            Text("This takes a few seconds.")
+                .font(.sans(16))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 8)
+            // Three dots that keep moving, not a spinner (the app's rule: LoadingGuardTests).
+            Image(systemName: "ellipsis")
+                .font(.glyph(28, weight: .bold))
+                .foregroundStyle(Hue.ink)
+                .symbolEffect(.variableColor.iterative, options: .repeat(.continuous))
+                .padding(.top, 28)
+                .accessibilityLabel("Checking")
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+    }
+
+    /// Sent: today's "We'll check it", a storefront in place of the logo it doesn't have yet.
+    private var asked: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            ZStack(alignment: .bottomTrailing) {
+                Image(systemName: "storefront")
+                    .font(.glyph(40, weight: .regular))
+                    .foregroundStyle(Hue.ink)
+                    .frame(width: 104, height: 104)
+                    .background(Hue.onboardingField, in: Circle())
+                badge(linked: false)
+            }
+            .accessibilityHidden(true)
+            Text("We'll check it")
+                .font(.display(28))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 26)
+                .accessibilityAddTraits(.isHeader)
+            Text("We'll add its page, then link it to you.")
+                .font(.sans(16))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+            Spacer()
+            pill("Done", allowed: true) { done(nil) }
+                .padding(.bottom, 24)
+        }
+        .padding(.horizontal, 24)
+    }
+
     // MARK: - The endings (screen 5)
 
     private func ending(linked: Bool) -> some View {
         VStack(spacing: 0) {
             Spacer()
-            ZStack(alignment: .bottomTrailing) {
-                logo(side: 104)
-                Image(systemName: linked ? "checkmark" : "clock")
-                    .font(.glyph(15, weight: .bold))
-                    .foregroundStyle(linked ? Hue.surface : Hue.ink)
-                    .frame(width: 32, height: 32)
-                    .background(linked ? Hue.open : Hue.onboardingField, in: Circle())
-                    .overlay { Circle().strokeBorder(Hue.paper, lineWidth: 3) }
-                    .offset(x: 2, y: -2)
-                    .accessibilityHidden(true)
+            if linked && flow.added {
+                // A page just made has no logo yet: the owner's art (round 6).
+                ArtSpace(width: 240, height: 240)
+            } else {
+                ZStack(alignment: .bottomTrailing) {
+                    logo(side: 104)
+                    badge(linked: linked)
+                }
             }
             Text(linked ? "You're all set" : "We'll check it")
                 .font(.display(28))
@@ -353,6 +556,18 @@ struct BusinessSetup: View {
         }
         .padding(.horizontal, 24)
         .sensoryFeedback(.success, trigger: flow.step == .linked)
+    }
+
+    /// The tick or the clock on an ending's picture.
+    private func badge(linked: Bool) -> some View {
+        Image(systemName: linked ? "checkmark" : "clock")
+            .font(.glyph(15, weight: .bold))
+            .foregroundStyle(linked ? Hue.surface : Hue.ink)
+            .frame(width: 32, height: 32)
+            .background(linked ? Hue.open : Hue.onboardingField, in: Circle())
+            .overlay { Circle().strokeBorder(Hue.surface, lineWidth: 3) }
+            .offset(x: 2, y: -2)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private func logo(side: CGFloat) -> some View {
