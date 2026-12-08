@@ -231,14 +231,22 @@ struct AddQuestion: View {
 /// 3. What category is it? Airbnb's tiles for the eight most common, Nextdoor's "Search categories" for the rest.
 private struct AddCategory: View {
     @Bindable var flow: ClaimFlow
-    @State private var typed = ""
+    /// A kind picked from the search shows again on coming back to this question: its words stay in the box.
+    @State private var typed: String
+
+    init(flow: ClaimFlow) {
+        self.flow = flow
+        let picked = flow.addCategory
+        _typed = State(initialValue: Self.tiles.contains { $0.key == picked } ? ""
+                       : SearchModel.categories.first { $0.key == picked }?.word ?? "")
+    }
 
     /// The tiles: their words, their symbol, and Search's key for the kind.
     static let tiles: [(word: String, symbol: String, key: String)] = [
         ("Café", "cup.and.saucer", "coffee_shop"), ("Restaurant", "fork.knife", "restaurant"),
         ("Bar or brewery", "mug", "bar"), ("Shop", "bag", "store"),
-        ("Salon or beauty", "scissors", "beauty_salon"), ("Fitness", "dumbbell", "gym"),
-        ("Service", "wrench.and.screwdriver", "home_service"), ("Home business", "house", "home_business"),
+        ("Salon or beauty", "scissors", "beauty_salon"), ("Fitness", "dumbbell", "sport_or_fitness_facility"),
+        ("Service", "wrench.and.screwdriver", "professional_service"), ("Home business", "house", "home_business"),
     ]
 
     private var found: [(key: String, word: String)] {
@@ -336,7 +344,7 @@ private struct AddPlace: View {
         VStack(alignment: .leading, spacing: 0) {
             AddTitle(words: "Where is it?")
             ZStack(alignment: .top) {
-                Map(position: $camera, interactionModes: []) {
+                Map(position: $camera, interactionModes: [.pan, .zoom]) {
                     if let spot { Marker("", coordinate: spot).tint(Hue.ink) }
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
@@ -347,6 +355,8 @@ private struct AddPlace: View {
                         TextField("", text: $flow.addStreet, prompt: Text("Enter its street").foregroundStyle(Hue.inkSecondary))
                             .textContentType(.fullStreetAddress)
                             .focused($typing)
+                            .submitLabel(.done)
+                            .onSubmit { find(flow.addStreet, near: "St. Joseph, MN") }
                             .accessibilityLabel("Street address")
                     }
                     .font(.apple(16))
@@ -388,6 +398,8 @@ private struct AddPlace: View {
             .padding(.top, 14)
         }
         .onChange(of: flow.addStreet) { _, typed in hints.type(typed) }
+        // Back on this question with a street: its pin again.
+        .task { find(flow.addStreet, near: "St. Joseph, MN") }
     }
 
     /// A suggestion: its street fills the field, and the map goes there.
@@ -395,9 +407,15 @@ private struct AddPlace: View {
         flow.addStreet = hint.title
         typing = false
         hints.type("")
+        find(hint.title, near: hint.subtitle)
+    }
+
+    /// The map goes to a street and pins it, for the owner's eyes only.
+    private func find(_ street: String, near: String) {
+        guard !street.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         Task {
             let ask = MKLocalSearch.Request()
-            ask.naturalLanguageQuery = "\(hint.title), \(hint.subtitle)"
+            ask.naturalLanguageQuery = "\(street), \(near)"
             ask.resultTypes = .address
             guard let item = try? await MKLocalSearch(request: ask).start().mapItems.first else { return }
             spot = item.location.coordinate

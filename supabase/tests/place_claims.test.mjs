@@ -405,13 +405,16 @@ test('the owner\'s category goes on the Place, and a street kept private goes no
     [TOWN, 'place', name, '9 Home Ln', null, null, null, category, show]))[0].id;
   const home = await ask(OWNER, 'Anita\'s Dog Walking', 'home_business', false);
   assert.equal((await proposalOf(home)).address, '9 Home Ln', 'the check still reads the street for its pin');
-  const entry = await publish(home);
-  const place = (await db.query('select address, primary_type, types from public.places where entry_id = $1', [entry])).rows[0];
+  const entry = await publish(home, 45.56471, -94.31832);
+  const place = (await db.query('select address, primary_type, types, lat, lon from public.places where entry_id = $1',
+                                [entry])).rows[0];
   assert.deepEqual([place.address, place.primary_type, place.types], [null, 'home_business', ['home_business']]);
+  assert.deepEqual([place.lat, place.lon], [45.56, -94.32], 'the neighbourhood, never the front door');
   const odd = await ask(RIVAL, 'Odd Kind Shop', 'Robert\'); drop table x;--', true);
-  const shop = (await db.query('select address, primary_type, types from public.places where entry_id = $1',
-                               [await publish(odd)])).rows[0];
+  const shop = (await db.query('select address, primary_type, types, lat from public.places where entry_id = $1',
+                               [await publish(odd, 45.56471, -94.31832)])).rows[0];
   assert.deepEqual([shop.address, shop.primary_type, shop.types], ['9 Home Ln', null, []], 'a key or nothing');
+  assert.equal(shop.lat, 45.56471, 'a street on its page keeps its own spot');
 });
 
 test('a handle becomes its Instagram or Facebook page, and five asks a day is the cap', async () => {

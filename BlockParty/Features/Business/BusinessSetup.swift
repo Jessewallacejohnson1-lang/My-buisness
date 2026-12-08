@@ -138,8 +138,7 @@ final class ClaimFlow {
 
     /// Send on Add: a name, and a street for a Place (an Organizer's page has none).
     var addAllowed: Bool {
-        addName.trimmingCharacters(in: .whitespaces).count >= 2
-            && (addPage || !addStreet.trimmingCharacters(in: .whitespaces).isEmpty)
+        addReady(.name) && (addPage || addReady(.place))
     }
 
     /// Send on Add: the AI check reads it like a post (Jesse, 2026-12-07). Two yeses: its page is live and you run
@@ -153,7 +152,7 @@ final class ClaimFlow {
         line = nil
         step = .checking
         do {
-            let id = try await api.propose(page: addPage, name: name, address: addStreet, website: addWebsite,
+            let id = try await api.propose(page: addPage, name: name, address: addPage ? "" : addStreet, website: addWebsite,
                                            instagram: addInstagram, facebook: addFacebook,
                                            category: addPage ? nil : addCategory, showStreet: addPage || addShowStreet)
             switch await api.checkAsk(id) {
