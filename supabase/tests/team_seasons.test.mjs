@@ -94,3 +94,17 @@ test('a team with no season read: no record, its own finals as results', async (
   assert.equal(p.season, null);
   assert.deepEqual(p.results.map((r) => [r.other, r.us, r.them]), [['Sartell', 7, 28], ['Sartell', 10, 3]]);
 });
+
+test("the morning's Watch key writes a season and players, and can never show a hidden player again", async () => {
+  await db.exec('set role watch');
+  try {
+    await db.query(`insert into public.player_season_stats (team_id, activity_id, season, name, stats, source_url)
+      values ('saint-johns', $1, '2026', 'Hidden Player', '{"Passing":{"YDS":"2"}}', 'y')
+      on conflict (team_id, activity_id, season, name) do update set stats = excluded.stats, read_at = now()`, [FOOTBALL]);
+    await db.query(`update public.team_seasons set wins = 12 where activity_id = $1`, [FOOTBALL]);
+    await assert.rejects(db.query(`update public.player_season_stats set hidden = false where name = 'Hidden Player'`));
+  } finally { await db.exec('reset role'); }
+  const row = (await db.query(`select hidden, stats from public.player_season_stats where name = 'Hidden Player'`)).rows[0];
+  assert.equal(row.hidden, true);
+  assert.equal(row.stats.Passing.YDS, '2');
+});
