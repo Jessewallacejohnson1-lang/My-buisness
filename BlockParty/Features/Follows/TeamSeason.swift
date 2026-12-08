@@ -220,7 +220,11 @@ struct TeamSeasonPage: View {
     }
 
     private var route: TeamSeasonRoute { model.route }
-    private var title: String { "\(route.team.short) \(route.activity.name)" }
+    private var title: String { "\(short) \(route.activity.name)".trimmingCharacters(in: .whitespaces) }
+    /// The school's short name and logo: the page it came from, else `team_season`'s (a page opened
+    /// from a link carries neither).
+    private var short: String { route.team.short.isEmpty ? (model.season?.team.short ?? "") : route.team.short }
+    private var logo: URL? { route.team.logo ?? model.season?.team.logo.flatMap(URL.init(string:)) }
 
     var body: some View {
         let colors = schoolColors
@@ -310,7 +314,7 @@ struct TeamSeasonPage: View {
 
     private var who: some View {
         HStack(spacing: 12) {
-            LogoDisc(logo: route.team.logo, initial: route.team.initial, logoSide: TeamSeasonMetric.logo,
+            LogoDisc(logo: logo, initial: short.initial, logoSide: TeamSeasonMetric.logo,
                      letter: .sansSemibold(28), fits: true, disc: false)
                 .frame(width: TeamSeasonMetric.logo, height: TeamSeasonMetric.logo)
             Text(title)
@@ -399,7 +403,7 @@ struct TeamSeasonPage: View {
         VStack(spacing: 0) {
             heading("Next game")
             HStack {
-                side(logo: route.team.logo, name: route.team.short)
+                side(logo: logo, name: short)
                 VStack(spacing: 2) {
                     Text(TeamPage.day(next.date) ?? next.date)
                         .font(.sansSemibold(17))
