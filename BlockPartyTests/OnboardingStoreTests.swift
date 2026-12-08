@@ -716,6 +716,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(keys.firstIndex(of: "north-junior-high"), keys.firstIndex(of: "apollo").map { $0 + 1 })
         XCTAssertEqual(keys.firstIndex(of: "south-junior-high"), keys.firstIndex(of: "tech").map { $0 + 1 })
         XCTAssertTrue(Set(["north-junior-high", "south-junior-high"]).isSubset(of: Town.searchSchools))
+        let middle = Town.schoolTypes.first { $0.id == "middle" }?.schools.map(\.key) ?? []
+        XCTAssertEqual(middle.prefix(4), ["kennedy", "st-joseph-catholic", "north-junior-high", "south-junior-high"])
     }
 
     func testSchoolsShowEachKindInTheTownsOrderUnderItsShortNames() {
