@@ -197,6 +197,8 @@ test('anyone can read the approved list, nobody can change it, and Kennedy has a
   assert.deepEqual(Object.fromEntries(rows.map((r) => [r.team_id, r.n])), {
     apollo: 67, 'apollo-cathedral': 1, cathedral: 50, kennedy: 43, rocori: 49, 'saint-benedict': 46,
     'saint-johns': 43, sartell: 76, 'sauk-rapids-rice': 49, tech: 65,
+    // North and South Junior High (onboarding 63), from their own pages.
+    'north-junior-high': 31, 'south-junior-high': 29,
     // The town and junior teams (school-search 12): one sport each.
     'cold-spring-springers': 1, 'granite-city-lumberjacks': 1, 'sartell-muskies': 1, 'sartell-stone-poneys': 1,
     'sauk-rapids-cyclones': 1, 'st-cloud-norsemen': 1, 'st-joseph-joes': 1,
