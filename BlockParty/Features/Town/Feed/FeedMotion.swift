@@ -25,8 +25,7 @@ nonisolated enum FeedMotion {
     /// an error card and a press all hand over at the same speed.
     static let crossFade: Double = 0.20
 
-    /// Reduce Motion swaps the press scale for a dip in opacity — the same
-    /// information, carried by a fade.
+    /// A press under Reduce Motion: a dip in opacity in place of a squish.
     static func pressOpacity(isPressed: Bool, reduceMotion: Bool) -> Double {
         guard reduceMotion, isPressed else { return 1 }
         return 0.78
