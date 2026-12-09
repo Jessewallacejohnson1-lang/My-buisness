@@ -384,6 +384,60 @@ def bound_team(page, tabs):
         players
 
 
+# A meet sport's Bound page, by our (sport, gender): its coaches enter each meet's team places there (team-pages 08).
+BOUND_MEETS = {("swim", "girls"): "gsw", ("swim", "boys"): "bsw", ("cross country", "girls"): "girlscrosscountry",
+               ("cross country", "boys"): "boyscrosscountry", ("track", "girls"): "girlstrack",
+               ("track", "boys"): "boystrack", ("nordic skiing", "girls"): "girlsnordicski",
+               ("nordic skiing", "boys"): "boysnordicski", ("alpine skiing", "girls"): "girlsaplineskiing",
+               ("alpine skiing", "boys"): "boysaplineskiing", ("golf", "girls"): "ggf", ("golf", "boys"): "bgs",
+               ("gymnastics", None): "ggy", ("gymnastics", "girls"): "ggy"}
+
+
+def bound_meets(page):
+    """A Bound team page's meets of many teams that the team placed in, oldest first: {date, name, place, of, score},
+    "of" the teams with a team score (a team short of runners has none), the date the meet's first day."""
+    data = page_data(page)
+    team = next(v for k, v in data.items() if k.startswith("GET /api/teams/slug/"))
+    out = []
+    for c in (team.get("CompDictionary") or {}).values():
+        sides = list((c.get("TeamDictionary") or {}).values())
+        mine = [x for x in sides if x["IDTeam"] == team["IDTeam"]]
+        if (c.get("HeadToHeadFlag") or c.get("ExhibitionFlag") or c.get("Status") != "active" or not c.get("FinalFlag")
+                or not mine or not mine[0].get("Place")):
+            continue
+        when = datetime.fromisoformat(c["StartDateTime"].replace("Z", "+00:00")).astimezone(ZoneInfo(c.get(
+            "Timezone") or "America/Chicago"))
+        out.append({"date": when.date().isoformat(), "name": " ".join((c.get("Title") or "").split()),
+                    "place": mine[0]["Place"], "of": sum(1 for x in sides if x.get("Place")),
+                    "score": str(num(str(mine[0].get("Score")))) if mine[0].get("Score") else None})
+    return sorted(out, key=lambda m: m["date"])
+
+
+def with_bound(meets, duals, bound):
+    """The league's meets with Bound's places laid over them: a Bound meet that began up to two days before a league
+    meet's day is that meet (one only; two the same days are left to WJON). Bound's meets the league leaves out (a
+    state meet) join, named, unless a dual is on that day (the league's dual is the one shown). Returns the meets and
+    the ones Bound and WJON give two places for (Bound's stays)."""
+    out, used, clash = [], set(), []
+    for g in meets:
+        day = date.fromisoformat(g["date"])
+        hits = [i for i, b in enumerate(bound)
+                if i not in used and day - timedelta(2) <= date.fromisoformat(b["date"]) <= day]
+        if len(hits) == 1:
+            b = bound[hits[0]]
+            used.add(hits[0])
+            if g.get("place") is not None and g["place"] != b["place"] and g.get("check") == "wjon":
+                clash.append(g)
+            g = g | {"place": b["place"], "of": b["of"], "score": b["score"], "check": "bound"}
+        out.append(g)
+    taken = {g["date"] for g in out} | {g["date"] for g in duals}
+    for i, b in enumerate(bound):
+        if i not in used and b["name"] and b["date"] not in taken:
+            out.append({"kind": "meet", "date": b["date"], "name": b["name"], "round": meet_round(b["name"]),
+                        "place": b["place"], "of": b["of"], "score": b["score"], "check": "bound"})
+    return sorted(out, key=lambda g: g["date"]), clash
+
+
 def read_bound(team, activity, school, slug, sport, today, teams, fetch=run.fetch):
     """One high school team's season and players as rows for the two tables; (None, []) out of its season."""
     name = season(sport, today)
@@ -942,7 +996,15 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             keys = team_keys(rows, school)
             games = hs_games(rows, today, keys)
             meets = hs_meets(rows, today, keys) if base in MEETS else []
-            if not games and not meets:
+            bound, slug = [], BOUND_MEETS.get((base, gender))
+            if slug:
+                try:
+                    year = school_year("football", season("football", today))
+                    bound = bound_meets(fetch(f"{BOUND}/{HS_SCHOOLS[school]}/{slug}/v/stats/{year}",
+                                              headers={"User-Agent": BOUND_UA})[1])
+                except Exception as e:  # no Bound page this morning: WJON alone, as before
+                    lines.append(f"- Bound meets for {what} not read: {' '.join(str(e).split())[:120]}")
+            if not games and not meets and not bound:
                 continue  # nothing scored yet: the page keeps "No games yet"
             kept = {(g["date"], g["opponent"], g["us"], g["them"]): g["check"]
                     for g in (prior or {}).get("games") or [] if g.get("check") in ("school", "wjon", "none")
@@ -963,6 +1025,11 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 if clash:
                     lines.append(f"- High school meets for {what}: two WJON posts give two places for "
                                  + ", ".join(f"{g['name']} ({g['date']})" for g in clash))
+            if bound:
+                meets, clash = with_bound(meets, games, bound)
+                if clash:
+                    lines.append(f"- High school meets for {what}: Bound and WJON give two places for "
+                                 + ", ".join(f"{g['name']} ({g['date']})" for g in clash) + "; Bound's shows")
             marks = [mark(g["us"], g["them"]) for g in games]
             row = {"team_id": school, "activity_id": a["id"], "season": name, "wins": marks.count("W"),
                    "losses": marks.count("L"), "ties": marks.count("T"), "conf_name": None, "conf_wins": None,
@@ -1218,6 +1285,42 @@ def selftest():
           [(date(2026, 12, 5), ["Willmar gymnastics triangular", "St. Cloud/SRR - 134.63", "Willmar - 134",
                                 "Bemidji - 131.58"])], coops=COOPS["sauk-rapids-rice"]),
           {"place": 1, "of": None, "score": "134.63"})
+    # Bound's meet places (team-pages 08)
+    def nuxt(obj):
+        flat = []
+
+        def put(x):
+            flat.append(None)
+            i = len(flat) - 1
+            flat[i] = ({k: put(v) for k, v in x.items()} if isinstance(x, dict)
+                       else [put(v) for v in x] if isinstance(x, list) else x)
+            return i
+        put(obj)
+        return f'<script id="__NUXT_DATA__">{json.dumps(flat)}</script>'
+
+    def comp(title, when, places, h2h=False, final=True):
+        return {"Title": title, "StartDateTime": when, "HeadToHeadFlag": h2h, "FinalFlag": final, "Status": "active",
+                "Timezone": "America/Chicago", "TeamDictionary": {str(i): {"IDTeam": t, "Place": p, "Score": sc}
+                                                                  for i, (t, p, sc) in enumerate(places)}}
+    page = nuxt({"data": {"GET /api/teams/slug/x": {"IDTeam": "us", "CompDictionary": {
+        "a": comp("ROCORI Invitational", "2026-09-24T21:15:00Z", [("us", 6, 147), ("b", 1, 30), ("c", 0, 0)]),
+        "b": comp("Monticello Invite", "2026-09-12T14:30:00Z", [("us", 0, 0), ("b", 0, 0)], final=False),
+        "c": comp("Sartell vs Brainerd", "2026-09-03T23:00:00Z", [("us", 1, 98), ("b", 2, 88)], h2h=True),
+        "d": comp("MSHSL State Cross Country Meet ", "2026-11-07T16:00:00Z", [("us", 7, 210), ("b", 3, 99)])}}}})
+    got = bound_meets(page)
+    check("Bound: placed meets only, 'of' the teams with a score, the local day",
+          [(m["date"], m["name"], m["place"], m["of"], m["score"]) for m in got],
+          [("2026-09-24", "ROCORI Invitational", 6, 2, "147"), ("2026-11-07", "MSHSL State Cross Country Meet", 7, 2,
+                                                                   "210")])
+    league = [{"kind": "meet", "date": "2026-09-24", "name": "ROCORI Invite", "round": None, "place": None, "of": None,
+               "score": None, "check": "none"}]
+    out, clash = with_bound(league, [], got)
+    check("Bound fills a league meet, even one WJON marked none, and adds the state meet the league left out",
+          [(g["name"], g["place"], g["check"], g["round"]) for g in out],
+          [("ROCORI Invite", 6, "bound", None), ("MSHSL State Cross Country Meet", 7, "bound", "State")])
+    out, clash = with_bound([dict(league[0], place=5, check="wjon")], [{"date": "2026-11-07"}], got)
+    check("Bound beats WJON and says so; a dual's day keeps the dual", ([g["place"] for g in out], len(clash)),
+          ([6], 1))
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
