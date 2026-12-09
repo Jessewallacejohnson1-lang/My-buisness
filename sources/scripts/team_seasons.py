@@ -486,9 +486,10 @@ SPORT_WORDS = {"swim": ("swim", "diving"), "cross country": ("cross country",), 
                "alpine skiing": ("alpine", "ski"), "nordic skiing": ("nordic", "ski"), "golf": ("golf",),
                "gymnastics": ("gymnast",)}
 SCORE = re.compile(r"\s*(\d{1,3}(?:\.\d{1,3})?)\s*-\s*(\d{1,3}(?:\.\d{1,3})?)\s*")
-# The co-ops a school's teams play as, by the league's name (name_key): St. Cloud's gymnastics is Apollo's, Tech's and
-# Sauk Rapids-Rice's "St. Cloud/SRR"; on Sauk Rapids-Rice's Willmar triangular page Willmar is named most (team-pages 04).
-COOPS = {"apollo": {"stcloudsrr"}, "tech": {"stcloudsrr"}, "sauk-rapids-rice": {"stcloudsrr", "srr"}}
+# The co-ops a school's teams play as, by the league's name (name_key): St. Cloud's gymnastics is Apollo's, Tech's,
+# Cathedral's and Sauk Rapids-Rice's "St. Cloud/SRR"; on its Willmar triangular page Willmar is named most (team-pages 04).
+COOPS = {"apollo": {"stcloudsrr"}, "tech": {"stcloudsrr"}, "cathedral": {"stcloudsrr"},
+         "sauk-rapids-rice": {"stcloudsrr", "srr"}}
 ONE_GENDER = {"volleyball", "softball", "gymnastics"}
 OTHER_CHECKS = 150    # league reads a morning for check 2; a game not reached is checked on the team's next read
 WJON = "https://wjon.com/category/high-school-sports/feed/"
