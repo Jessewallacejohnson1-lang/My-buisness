@@ -63,6 +63,10 @@ test('Going after the refresh shows at once; an Event the copy lacks and the rea
   assert.equal(mine[trivia].going_count, 1);
   assert.equal(mine[fish].title, 'Fish fry', 'not in the copy yet: built');
   assert.equal(mine[yard].title, 'My big yard sale', 'own: built now');
+  assert.deepEqual(mine, await built(YOU));
+  // Everyone else sees the new Going count at the next refresh, as on the Event calendar.
+  assert.equal((await copied(null))[trivia].going_count, 0);
+  await refresh();
   for (const who of [null, YOU, PAL]) assert.deepEqual(await copied(who), await built(who), String(who));
 });
 
@@ -89,4 +93,13 @@ test('no one may read the copy itself, and the job refreshes it every 5 minutes'
   await assert.rejects(as(YOU, 'select * from private.feed_card_copy'));
   const [{ cmd }] = (await db.query(`select cmd from fake.schedules where name = 'feed-cards'`)).rows;
   assert.match(cmd, /refresh materialized view concurrently private\.feed_card_copy/);
+});
+
+test('every reader, signed out too, takes a found Event\'s card from the copy until the next refresh', async () => {
+  await refresh();
+  await db.query(`update public.club_events set title = 'Art walk downtown' where title = 'Art walk'`);
+  const art = (await db.query(`select id from public.club_events where title = 'Art walk downtown'`)).rows[0].id;
+  for (const who of [null, YOU]) assert.equal((await copied(who))[art].title, 'Art walk', String(who));
+  await refresh();
+  for (const who of [null, YOU]) assert.equal((await copied(who))[art].title, 'Art walk downtown', String(who));
 });
