@@ -29,8 +29,8 @@ enum SmallCardMetric {
     static let faceGap: CGFloat = 7
     /// Above and under the title, and between the when and place lines (Luma: baselines 28, 28 and 24 pt apart).
     static let titleTop: CGFloat = 8
-    static let titleBottom: CGFloat = 8
-    static let lineGap: CGFloat = 3
+    static let titleBottom: CGFloat = 9
+    static let lineGap: CGFloat = 5
     static let glyphGap: CGFloat = 7
     /// The green Going tag: hanging 10 pt below the picture's foot, in a 2 pt white edge.
     static let tagDrop: CGFloat = 10
