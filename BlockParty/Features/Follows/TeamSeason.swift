@@ -193,18 +193,26 @@ nonisolated enum TeamSeasonWords {
     /// A meet's score under its place: points for a race or a swim meet ("563 pts"), bare for gymnastics and golf.
     static func points(_ meet: TeamSeason.Meet, sport: String) -> String? {
         guard let s = meet.score else { return nil }
-        let bare = ["gymnast", "golf"].contains { sport.lowercased().contains($0) }
-        return bare ? s : "\(s) pts"
+        return bareScore(sport) ? s : "\(s) pts"
+    }
+
+    static func bareScore(_ sport: String) -> Bool { ["gymnast", "golf"].contains { sport.lowercased().contains($0) } }
+
+    /// A meet sport (its results are Meets): "Next meet", "No results yet" in place of a game's words.
+    static func isMeetSport(_ season: TeamSeason) -> Bool { season.meets != nil }
+
+    /// The league's "Swim & Dive - Girls" as a person says it: "Girls Swim & Dive".
+    static func sportName(_ name: String) -> String {
+        guard let r = name.range(of: #"\s+-\s+(Girls|Boys)$"#, options: .regularExpression) else { return name }
+        let gender = name[r].split(separator: " ").last.map(String.init) ?? ""
+        return "\(gender) \(name[..<r.lowerBound])"
     }
 
     /// What VoiceOver says for a meet's result: "1st of 11 teams, 563 points".
     static func result(_ meet: TeamSeason.Meet, sport: String) -> String {
         var words = meet.place.map(ordinal) ?? ""
         if let of = meet.of { words += " of \(of) teams" }
-        if let s = meet.score {
-            let bare = ["gymnast", "golf"].contains { sport.lowercased().contains($0) }
-            words += bare ? ", score \(s)" : ", \(s) points"
-        }
+        if let s = meet.score { words += bareScore(sport) ? ", score \(s)" : ", \(s) points" }
         return words
     }
 
@@ -317,7 +325,9 @@ struct TeamSeasonPage: View {
     }
 
     private var route: TeamSeasonRoute { model.route }
-    private var title: String { "\(short) \(route.activity.name)".trimmingCharacters(in: .whitespaces) }
+    private var title: String {
+        "\(short) \(TeamSeasonWords.sportName(route.activity.name))".trimmingCharacters(in: .whitespaces)
+    }
     /// The school's short name and logo: the page it came from, else `team_season`'s (a page opened
     /// from a link carries neither).
     private var short: String { route.team.short.isEmpty ? (model.season?.team.short ?? "") : route.team.short }
@@ -486,7 +496,7 @@ struct TeamSeasonPage: View {
         let lines = TeamSeasonWords.lines(season)
         let meetBlocks = TeamSeasonWords.meetBlocks(season)
         if season.season == nil, season.next == nil, lines.isEmpty, meetBlocks.isEmpty, season.players.isEmpty {
-            Text("No games yet")
+            Text(TeamSeasonWords.isMeetSport(season) ? "No results yet" : "No games yet")
                 .font(.sans(15))
                 .foregroundStyle(Hue.nameOnDark.opacity(0.6))
                 .frame(maxWidth: .infinity)
@@ -534,7 +544,7 @@ struct TeamSeasonPage: View {
 
     private func nextGame(_ next: TeamSeason.Next, _ season: TeamSeason) -> some View {
         VStack(spacing: 0) {
-            heading("Next game")
+            heading(TeamSeasonWords.isMeetSport(season) ? "Next meet" : "Next game")
             HStack {
                 side(logo: logo, name: short)
                 VStack(spacing: 2) {

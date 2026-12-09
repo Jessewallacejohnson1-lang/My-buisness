@@ -145,6 +145,12 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(TeamSeasonWords.meetBlocks(s).map(\.1), ["Duals", "Best score"])
     }
 
+    func testTheGenderComesFirstInATeamsName() {
+        XCTAssertEqual(TeamSeasonWords.sportName("Swim & Dive - Girls"), "Girls Swim & Dive")
+        XCTAssertEqual(TeamSeasonWords.sportName("Gymnastics"), "Gymnastics")
+        XCTAssertEqual(TeamSeasonWords.sportName("Girls Cross Country"), "Girls Cross Country")
+    }
+
     func testPlacesReadAsSpoken() {
         XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(TeamSeasonWords.ordinal),
                        ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"])

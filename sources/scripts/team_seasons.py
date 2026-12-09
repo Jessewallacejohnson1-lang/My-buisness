@@ -643,12 +643,13 @@ def gender_says(text):
     return {g for g, w in (("girls", r"\bgirls?'?\b|\bwomen"), ("boys", r"\bboys?'?\b|\bmen'?s?\b")) if re.search(w, t)}
 
 
-def meet_place(meet, our_word, gender, sport, posts, until=None):
+def meet_place(meet, our_word, gender, sport, posts, until=None, coops=frozenset()):
     """The team's place at a meet from WJON posts within three days of it, about its sport and naming the meet:
     a standings block of "Team - 563" lines (place by order, ties shared; "of N" only when the post says N teams took
     part), or a sentence "Rocori finished seventh". Returns {place, of, score}, None when no post says, or "disagree"
     when two posts give two places. A girls' or boys' heading or sentence must be the team's; with none, the post's.
-    A post from the day of the team's next meet (`until`) or later is about that one."""
+    A post from the day of the team's next meet (`until`) or later is about that one. A standings line naming the
+    school's co-op ("St. Cloud/SRR", `coops` as name_key) is the team's too."""
     day = date.fromisoformat(meet["date"])
     words = [w for w in re.findall(r"[a-z]+", meet["name"].lower()) if w not in GENERIC and len(w) > 2]
     found = []
@@ -667,7 +668,7 @@ def meet_place(meet, our_word, gender, sport, posts, until=None):
                 block.append((m[1].strip().lower(), num(m[2])))
                 continue
             if len(block) >= 2 and fits(gender_says(heading)):
-                at = next((i for i, (n, _) in enumerate(block) if our_word in n), None)
+                at = next((i for i, (n, _) in enumerate(block) if our_word in n or name_key(n) in coops), None)
                 if at is not None:
                     score = block[at][1]
                     count = re.search(r"\b(\d{1,2}|" + "|".join(COUNTS) + r") teams\b", text)
@@ -749,6 +750,7 @@ class Checks:
         self.fetch, self.today, self.left = fetch, today, budget
         self.index, self.groups, self.rows, self.posts = None, {}, {}, None
         self.articles = None
+        self.meet_gap = False
 
     def get(self, url):
         self.left -= 1
@@ -804,7 +806,11 @@ class Checks:
         (team-pages 04's fall), later mornings a few days."""
         if self.articles is None:
             self.articles = {}
-            page = self.fetch(WJON_SPORTS)[1]
+            try:
+                page = self.fetch(WJON_SPORTS)[1]
+            except Exception:
+                self.meet_gap = True  # no sitemap this morning: no meet is marked "none", the rest of the read goes on
+                return []
             for url, slug, mod in re.findall(r"<loc>(https://wjon\.com/([^<]+?)/)</loc>\s*<lastmod>(\d{4}-\d\d-\d\d)",
                                              page):
                 if MEET_POST.search(slug) and not NOT_MEET.search(slug):
@@ -817,7 +823,8 @@ class Checks:
                 try:
                     page = re.sub(r"(?s)<script(?![^>]*ld\+json).*?</script>|<style.*?</style>", "", self.fetch(url)[1])
                 except Exception:
-                    continue  # read again tomorrow
+                    self.meet_gap = True  # read again tomorrow; till then no meet is marked "none"
+                    continue
                 put = re.search(r'"datePublished":"(\d{4}-\d\d-\d\d)', page)
                 kept[0] = date.fromisoformat(put[1]) if put else kept[0]
                 kept[1] = [y for y in (" ".join(re.sub(r"<[^>]+>", " ", html.unescape(x)).split())
@@ -837,14 +844,14 @@ def check_meets(meets, kept, school, gender, sport, checks, start):
         if before and before.get("check"):
             g = g | {k: before.get(k) for k in ("place", "of", "score", "check")}
         else:
-            first = date.fromisoformat(start)
-            since = max(first, checks.today - timedelta(WJON_DAYS + 2)) if before else first
-            got = meet_place(g, our_word, gender, sport, checks.meet_posts(since), until)
+            # a post about the meet comes on its day or after: older ones are never read (each read is a page load)
+            since = max(date.fromisoformat(start), date.fromisoformat(g["date"]))
+            got = meet_place(g, our_word, gender, sport, checks.meet_posts(since), until, COOPS.get(school, set()))
             if got == "disagree":
                 wrong.append(g)
             elif got:
                 g = g | got | {"check": "wjon"}
-            elif date.fromisoformat(g["date"]) + timedelta(WJON_DAYS) < checks.today:
+            elif date.fromisoformat(g["date"]) + timedelta(WJON_DAYS) < checks.today and not getattr(checks, "meet_gap", False):
                 g = g | {"check": "none"}
         out.append(g)
     return out, wrong
@@ -1202,6 +1209,15 @@ def selftest():
     out, _ = check_meets([dict(clc, place=None, of=None, score=None)], {}, "rocori", "girls", "swim", Posts(),
                          "2026-08-17")
     check("nothing found and three days over: none", (out[0]["place"], out[0]["check"]), (None, "none"))
+    gap = Posts()
+    gap.meet_gap = True
+    out, _ = check_meets([dict(clc, place=None, of=None, score=None)], {}, "rocori", "girls", "swim", gap, "2026-08-17")
+    check("a post that failed to load: not 'none' yet", out[0].get("check"), None)
+    tri = {"kind": "meet", "date": "2026-12-04", "name": "Willmar Triangular"}
+    check("a co-op's standings line is the team's", meet_place(tri, "sauk rapids-rice", None, "gymnastics",
+          [(date(2026, 12, 5), ["Willmar gymnastics triangular", "St. Cloud/SRR - 134.63", "Willmar - 134",
+                                "Bemidji - 131.58"])], coops=COOPS["sauk-rapids-rice"]),
+          {"place": 1, "of": None, "score": "134.63"})
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
