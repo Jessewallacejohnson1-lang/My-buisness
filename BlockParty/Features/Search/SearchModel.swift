@@ -342,6 +342,8 @@ final class SearchModel {
     /// Today's games on the Sports page (BP app game-card 45), in the read's order; nil until a read lands. A read that
     /// fails keeps what's on screen.
     private(set) var games: [FeedCardItem]?
+    /// Each game's level, by its card's id: 1 college (junior hockey too), 2 high school, 3 middle school.
+    private(set) var gameLevels: [String: Int] = [:]
     /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
     private(set) var calendarDays: [Date: [DailyEvent]]?
     /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
@@ -447,7 +449,10 @@ final class SearchModel {
     func loadGames() async {
         // A failed first read folds the row away rather than leave its loading chips up for the visit.
         guard let rows = try? await api.getDayGames() else { if games == nil { games = [] }; return }
-        games = rows.compactMap { YouCalendar.event(from: $0)?.item }.filter { $0.game != nil }
+        let shown = rows.compactMap { row in YouCalendar.event(from: row.event).map { ($0.item, row.level) } }
+            .filter { $0.0.game != nil }
+        gameLevels = Dictionary(shown.map { ($0.0.id, $0.1) }, uniquingKeysWith: { first, _ in first })
+        games = shown.map(\.0)
     }
 
     /// A place's page's Events (place-pages 05): the Event calendar, read here when Search hasn't yet, and the

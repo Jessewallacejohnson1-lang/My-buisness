@@ -1,7 +1,8 @@
 //
 //  SportsGamesTests.swift
 //  Today's games on Search's Sports page (BP app game-card 45): each chip's white pill says the start time, "Now" while
-//  the game is on ("Live" and the score when one comes in), or "Final"; games on now come first and finished ones last, the read's order kept between.
+//  the game is on ("Live" and the score when one comes in), or "Final"; games on now come first and finished ones last, the read's order kept between. The list
+//  behind the pill heads those on now, then each level, those over at the foot of theirs.
 //
 
 import XCTest
@@ -50,5 +51,19 @@ final class SportsGamesTests: XCTestCase {
                      card("On", at: "7 PM"), card("Later", at: "9:15 PM")]
         XCTAssertEqual(SportsGames.order(games, live: nil, at: evening).map(\.title),
                        ["On", "Followed, later", "Later", "Over"])
+    }
+
+    @MainActor
+    func testTheListGivesOnNowThenEachLevelWithThoseOverAtItsFoot() {
+        let games = [card("College later", at: "9 PM"), card("High school over", at: "4 PM", final: [61, 58]),
+                     card("High school on", at: "7 PM"), card("High school later", at: "9:15 PM"),
+                     card("Middle school later", at: "8 PM")]
+        let levels = ["College later": 1, "High school over": 2, "High school on": 2, "High school later": 2,
+                      "Middle school later": 3]
+        let sections = GamesTodayPage.sections(games, levels: levels, live: nil, at: evening)
+        XCTAssertEqual(sections.map(\.title), ["On now", "College", "High school", "Middle school"])
+        XCTAssertEqual(sections.map { $0.items.map(\.title) },
+                       [["High school on"], ["College later"], ["High school later", "High school over"],
+                        ["Middle school later"]])
     }
 }

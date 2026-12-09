@@ -2,11 +2,14 @@
 //  SportsGames.swift
 //  Block Party — today's games on Search's Sports page (BP app game-card 45; Jesse, 2026-12-08: "i want the games
 //  dropdown in the sports search section", "nfl chip but its automatically open and has colors", "show live games if
-//  there are any"). A "Games today" pill under Search's pills, over the sport discs, only on a day with games; under it
-//  a sideways row of NFL's score chips, open when Sports opens, folded and opened again by the pill. Each chip is its
-//  two teams' colours, their logos at its ends and the start time in the game card's white pill; a game on now says
-//  "Now" behind the green dot, or "Live" and its score behind Apple's red one when a score is coming. A tap opens the game's Event page.
-//  Mock: `references/games-pill/mock.html` (https://claude.ai/artifact/LorQfaYzittot1gVcZ5V1o).
+//  there are any", then "the games today doesn't have an arrow on it, but if you do click it, it opens up into like a
+//  list of all the games today", "a dark glass look, just same as the search"). A "Games today" pill under Search's
+//  pills, in the search field's glass, over a sideways carousel of NFL's score chips; a tap on a chip opens the game, on
+//  the pill the list of every game today. Each chip is its two teams' colours, their logos at its ends and the start
+//  time in the game card's white pill; a game on now says "Now" behind the green dot, or "Live" and its score behind
+//  Apple's red one when a score is coming. On now first, then by level (college, high school, middle school), as the
+//  read gives them; over last.
+//  Mock: `references/games-pill/mock3.html` (https://claude.ai/artifact/LorQfaYzittot1gVcZ5V1o).
 //
 
 import SwiftUI
@@ -28,32 +31,34 @@ nonisolated extension SearchMetric {
     /// The white pill in the chip's middle: the game card's, at the chip's size.
     static let gamePillPad = CGSize(width: 7, height: 4)
     static let gamePillDot: CGFloat = 6
+    /// The list behind the pill (the mock's, Apple News' rows): logos 22 pt, 10 pt to the name, the two names 4 pt
+    /// apart, the row 10 pt top and bottom, a heading 20 pt over its rows and 6 pt above them.
+    static let gamesListLogo: CGFloat = 22
+    static let gamesListLogoGap: CGFloat = 10
+    static let gamesListLineGap: CGFloat = 4
+    static let gamesListGap: CGFloat = 12
+    static let gamesListRowPad: CGFloat = 10
+    static let gamesListHeadTop: CGFloat = 20
+    static let gamesListHeadBottom: CGFloat = 6
 }
 
-/// The pill and its row of games. Nothing while today's games are read, or on a day with none.
+/// The pill and its carousel of games. Nothing on a day with none.
 struct SportsGames: View {
     @Environment(SearchModel.self) private var model
     @Environment(LiveGames.self) private var live: LiveGames?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Open when Sports opens (Jesse: "automatically open").
-    @State private var open = true
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             let games = Self.order(model.games ?? [], live: live, at: context.date)
             // Shimmering chips at their size while the first read is out, so the discs never jump down under a finger
-            // when it lands (search-and-places 2026-11-13); a day with no games folds it all away.
+            // when it lands (search-and-places 2026-11-13); a day with no games takes it all away.
             if model.games == nil || !games.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     pill.padding(.top, SearchMetric.gamesPillTop)
-                    // The row folds into the pill and out of it, the discs riding its height, never under it.
                     Group {
                         if model.games == nil { loadingRow } else { row(games, at: context.date) }
                     }
-                    .frame(height: open ? SearchMetric.gamesRow : 0, alignment: .top)
-                    .clipped()
-                    .opacity(open ? 1 : 0)
-                    .accessibilityHidden(!open)
+                    .frame(height: SearchMetric.gamesRow, alignment: .top)
                 }
                 .transition(.opacity)
             }
@@ -67,30 +72,20 @@ struct SportsGames: View {
         .onDisappear { live?.hold("sports", []) }
     }
 
+    /// The search field's glass, ink at 7%, with no edge or arrow (Jesse: "a dark glass look, just same as the search").
     private var pill: some View {
-        // In one transaction with the page, so the discs below ride the row's height (an `.animation` here moved only
-        // the row, and the discs jumped).
-        Button { withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.9)) { open.toggle() } } label: {
-            HStack(spacing: 6) {
-                Text("Games today")
-                Image(systemName: "chevron.down")
-                    .font(.sansBold(11))
-                    .rotationEffect(.degrees(open ? 180 : 0))
-            }
-            .font(.sansSemibold(14))
-            .foregroundStyle(open ? SearchHead.sports.chipWordsOn : Hue.ink)
-            .padding(.horizontal, SearchMetric.chipPad)
-            .frame(height: SearchMetric.chipHeight)
-            .background {
-                if open { Capsule().fill(Hue.ink) } else { Capsule().strokeBorder(Hue.searchChipEdge, lineWidth: 1) }
-            }
-            .glassEffect(SearchHead.sports.chipGlass, in: Capsule())
-            .contentShape(Rectangle().inset(by: (SearchMetric.chipHeight - PageMetric.tapMin) / 2))
+        NavigationLink(value: GamesToday()) {
+            Text("Games today")
+                .font(.sansSemibold(14))
+                .foregroundStyle(Hue.ink)
+                .padding(.horizontal, SearchMetric.chipPad)
+                .frame(height: SearchMetric.chipHeight)
+                .glassEffect(.regular.tint(Hue.ink.opacity(SearchMetric.sportsFieldGlass)), in: Capsule())
+                .contentShape(Rectangle().inset(by: (SearchMetric.chipHeight - PageMetric.tapMin) / 2))
         }
         .buttonStyle(.press(.squish))
-        .sensoryFeedback(.selection, trigger: open)
         .padding(.horizontal, SearchMetric.side)
-        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .accessibilityHint("Shows every game today")
     }
 
     private func row(_ games: [FeedCardItem], at now: Date) -> some View {
@@ -143,6 +138,125 @@ struct SportsGames: View {
             return GameChip.isOn(item, game: game, at: now) ? 0 : 1
         }
         return games.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    }
+}
+
+/// What the "Games today" pill opens.
+struct GamesToday: Hashable {}
+
+/// Every game today, under small headings: those on now, then each level that has games (Jesse's pick, 2026-12-08),
+/// those over at the foot of their level. A row opens the game, as a chip does.
+struct GamesTodayPage: View {
+    @Environment(SearchModel.self) private var model
+    @Environment(LiveGames.self) private var live: LiveGames?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Hue.paper.ignoresSafeArea()
+            ScrollView {
+                TimelineView(.everyMinute) { context in
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Self.sections(model.games ?? [], levels: model.gameLevels, live: live, at: context.date),
+                                id: \.title) { section in
+                            Text(section.title)
+                                .font(.sansSemibold(13))
+                                .foregroundStyle(Hue.inkSecondary)
+                                .padding(.horizontal, SearchMetric.side)
+                                .padding(.top, SearchMetric.gamesListHeadTop)
+                                .padding(.bottom, SearchMetric.gamesListHeadBottom)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(section.items, id: \.id) { item in
+                                if let game = live?.game(item) ?? item.game {
+                                    NavigationLink(value: item) { GameListRow(item: item, game: game, now: context.date) }
+                                        .buttonStyle(.press(.row))
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.top, PageMetric.bar)
+                .padding(.bottom, SearchMetric.tabBarClearance)
+            }
+            PageBar(title: "Games today") { dismiss() }
+        }
+        .environment(\.colorScheme, .dark)
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear { live?.hold("games-today", model.games ?? []) }
+        .onDisappear { live?.hold("games-today", []) }
+    }
+
+    static let levelNames = [0: "Pro", 1: "College", 2: "High school", 3: "Middle school"]
+
+    /// "On now" first, then a heading for each level, in the read's order inside each, those over last in theirs.
+    static func sections(_ games: [FeedCardItem], levels: [String: Int], live: LiveGames?, at now: Date)
+        -> [(title: String, items: [FeedCardItem])] {
+        let ordered = SportsGames.order(games, live: live, at: now)
+        let on = ordered.filter { GameChip.isOn($0, game: live?.game($0) ?? $0.game, at: now) }
+        let rest = ordered.filter { item in !on.contains { $0.id == item.id } }
+        // `order` already put those over after the rest, so a stable sort by level keeps them at the foot of theirs.
+        let byLevel = rest.enumerated().sorted { (levels[$0.element.id] ?? 1, $0.offset) < (levels[$1.element.id] ?? 1, $1.offset) }
+            .map(\.element)
+        var sections: [(title: String, items: [FeedCardItem])] = on.isEmpty ? [] : [("On now", on)]
+        for item in byLevel {
+            let title = levelNames[levels[item.id] ?? 1] ?? "College"
+            if sections.last?.title == title { sections[sections.count - 1].items.append(item) } else { sections.append((title, [item])) }
+        }
+        return sections
+    }
+}
+
+/// One game in the list: its two teams one over the other, each logo by its name, and on the right what the chip's
+/// pill says, the sport under it.
+struct GameListRow: View {
+    let item: FeedCardItem
+    let game: Game
+    let now: Date
+
+    var body: some View {
+        let status = GameChip.status(item, game: game, at: now)
+        HStack(spacing: SearchMetric.gamesListGap) {
+            VStack(alignment: .leading, spacing: SearchMetric.gamesListLineGap) {
+                team(0)
+                team(1)
+            }
+            Spacer(minLength: SearchMetric.gamesListGap)
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 5) {
+                    if let dot = status.dot {
+                        Circle().fill(dot).frame(width: SearchMetric.gamePillDot, height: SearchMetric.gamePillDot)
+                    }
+                    Text(status.text).monospacedDigit()
+                }
+                .font(.sansSemibold(15))
+                .foregroundStyle(Hue.ink)
+                Text(game.sport)
+                    .font(.sans(13))
+                    .foregroundStyle(Hue.inkSecondary)
+            }
+            .lineLimit(1)
+        }
+        .padding(.horizontal, SearchMetric.side)
+        .padding(.vertical, SearchMetric.gamesListRowPad)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Hue.hairline).frame(height: 0.5).padding(.leading, SearchMetric.side)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(GameChip.spoken(item, game: game, at: now))
+    }
+
+    private func team(_ side: Int) -> some View {
+        let team = game.teams[side]
+        return HStack(spacing: SearchMetric.gamesListLogoGap) {
+            LogoDisc(logo: team.logo, initial: String(team.short.prefix(1)), logoSide: SearchMetric.gamesListLogo,
+                     letter: .sansSemibold(12), disc: false, lift: .page)
+                .frame(width: SearchMetric.gamesListLogo, height: SearchMetric.gamesListLogo)
+            Text(team.short)
+                .font(.sansSemibold(16))
+                .foregroundStyle(Hue.ink)
+                .lineLimit(1)
+        }
     }
 }
 

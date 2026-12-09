@@ -1217,9 +1217,15 @@ struct CommunityAPI {
     }
 
     /// Today's games for Search's Sports page (BP app game-card 45): every public game of the Town's today, school games
-    /// the Event calendar leaves out too, a followed team's first, then by start (`get_day_games`).
-    func getDayGames() async throws -> [UpcomingEvent] {
-        try await Self.calendarRows(await db.rpc("get_day_games", anon: true)).events
+    /// the Event calendar leaves out too, each with its level (1 college, 2 high school, 3 middle school), by level, then
+    /// a followed team's first, then by start (`get_day_games`).
+    func getDayGames() async throws -> [(event: UpcomingEvent, level: Int)] {
+        try Self.dayGameRows(await db.rpc("get_day_games", anon: true))
+    }
+
+    nonisolated static func dayGameRows(_ data: Data) throws -> [(event: UpcomingEvent, level: Int)] {
+        struct Row: Decodable { let card: UpcomingEvent.Lenient?; let level: Int? }
+        return try Supabase.decode(data, as: [Row].self).compactMap { row in row.card?.value.map { ($0, row.level ?? 1) } }
     }
 
     /// A page's Event cards, and how many rows it had: a card that doesn't decode is left out, never the read.

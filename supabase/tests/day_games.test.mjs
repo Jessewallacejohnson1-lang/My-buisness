@@ -24,25 +24,34 @@ const titles = async (who) => (await as(who, 'select card from public.get_day_ga
 
 await db.exec(`reset role; insert into public.teams (id, name, short_name, local) values
   ('sartell', 'Sartell', 'Sartell', true), ('apollo', 'Apollo', 'Apollo', true), ('tech', 'Tech', 'Tech', true),
-  ('rocori', 'ROCORI', 'ROCORI', true) on conflict do nothing`);
+  ('rocori', 'ROCORI', 'ROCORI', true), ('sju', 'SJU', 'SJU', true), ('st-olaf', 'St. Olaf', 'St. Olaf', false),
+  ('north', 'North', 'North', true), ('south', 'South', 'South', true) on conflict do nothing`);
 await game('Apollo vs Tech', ['apollo', 'tech'], { start: '7:15 PM' });
 await game('ROCORI vs Apollo', ['rocori', 'apollo'], { start: '6 PM' });
 await game('Sartell vs Tech', ['sartell', 'tech'], { start: '7:30 PM' });
+await game('SJU vs St. Olaf', ['sju', 'st-olaf'], { start: '8 PM', level: 'campus' });
+await game('North vs South · MS', ['north', 'south'], { start: '4 PM', level: 'middle_school' });
 await game('Sartell JV vs Tech', ['sartell', 'tech'], { more: 'followers_only = true' });
 await game('Tech vs ROCORI, called off', ['tech', 'rocori'], { more: 'cancelled_at = now()' });
 await game('Apollo vs Sartell tomorrow', ['apollo', 'sartell'], { days: 1 });
 await people(db, FAN);
 await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
-                select $1, 'team', uuid from public.teams where id = 'sartell'`, [FAN]);
+                select $1, 'team', uuid from public.teams where id in ('sartell', 'north')`, [FAN]);
 
-test("a day's games, school games the calendar leaves out too, by start time; none for followers alone, called off or another day", async () => {
-  assert.deepEqual(await titles(null), ['ROCORI vs Apollo', 'Apollo vs Tech', 'Sartell vs Tech']);
+test("a day's games, school games the calendar leaves out too, college first, then high school, each by start time; none for followers alone, called off or another day; middle school's for its followers", async () => {
+  assert.deepEqual(await titles(null), ['SJU vs St. Olaf', 'ROCORI vs Apollo', 'Apollo vs Tech', 'Sartell vs Tech']);
   const cal = (await as(null, 'select card from public.get_town_calendar()')).map((r) => r.card.title);
   assert.ok(!cal.includes('Apollo vs Tech'), 'the Event calendar leaves it out');
 });
 
-test("a followed team's game comes first", async () => {
-  assert.deepEqual(await titles(FAN), ['Sartell vs Tech', 'ROCORI vs Apollo', 'Apollo vs Tech']);
+test("a followed team's game comes first inside its level", async () => {
+  assert.deepEqual(await titles(FAN),
+                   ['SJU vs St. Olaf', 'Sartell vs Tech', 'ROCORI vs Apollo', 'Apollo vs Tech', 'North vs South · MS']);
+});
+
+test('each game carries its level: 1 college, 2 high school, 3 middle school', async () => {
+  const rows = await as(FAN, 'select card, level from public.get_day_games()');
+  assert.deepEqual(rows.map((r) => r.level), [1, 2, 2, 2, 3]);
 });
 
 test('a game from a host you muted stays out', async () => {
