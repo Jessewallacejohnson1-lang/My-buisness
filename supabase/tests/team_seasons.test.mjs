@@ -110,6 +110,10 @@ test("a meet team with no duals sends no season, so an older app shows no 0-0 (t
   assert.equal(p.meets.length, 1);
 });
 
+test("a game team sends no meets, so its page says Next game, not Next meet (team-pages 05)", async () => {
+  assert.equal((await page(FOOTBALL)).meets, null);
+});
+
 test("the players shown, never a hidden one, and the tabs they're read by", async () => {
   const p = await page(FOOTBALL);
   assert.deepEqual(p.players.map((x) => x.name), ['Trey Feeney']);

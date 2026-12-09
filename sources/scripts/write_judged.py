@@ -585,6 +585,9 @@ def tidy_title(title, host="", event=True):
     for college, short in COLLEGES:
         t = college.sub(short, t)
     t = BOTH.sub("CSB SJU", t)
+    # "CSB #15 Hockey": the poll's ranking, not the sport. The campus calendar wrote it from Dec 2, and its re-post of
+    # a game already listed as "CSB Hockey" came in as a second Event (watch-every-place 64).
+    t = re.sub(r"^(CSB|SJU) #\d+\s+", r"\1 ", t)
     if "CSB" in host and "SJU" in host:
         t = re.sub(r"^CSB SJU\s+", "", t)  # the host line already names both colleges
     # The colleges' own meet: the Athletics calendar writes the hosts as the opponent, "College of
@@ -2610,6 +2613,26 @@ def t_posted_twice():
                    location=swim["place"], source_name="SJU Athletics", source_uid="4075151")
     both = run([item(source_uid="4075151", **swim), item(source_uid="sidearm:vcal_9590-gojohnnies.com", **swim)], [fixed])
     assert [e["id"] for e in both["events"]] == [fixed["id"]], both["outcomes"]
+    # The campus calendar posted CSB's home hockey again on Dec 2 under new ids, its sport now "#15 Hockey", the poll's
+    # ranking (watch-every-place 64): still the listing already listed, a Mention of it, not a second Event.
+    hockey = dict(game, title="CSB #15 Hockey vs St. Scholastica", place="Ritsche Arena, St. Cloud",
+                  source_name="CSB Athletics", source_url="https://my.csbsju.edu/public/events/5006501",
+                  start="2026-12-05T17:00:00-06:00", end="2026-12-05T20:00:00-06:00")
+    first = listed(id="57159ca1-70af-4193-8782-fcebdb94a5bf", title="CSB Hockey vs St. Scholastica",
+                   event_date="2026-12-05", start_time="5 PM", location=hockey["place"], source_name="CSB Athletics",
+                   source_uid="4865626", source_url="https://gobennies.com/calendar.aspx?game_id=10398&sport_id=7",
+                   place_entry_id="activities-athletic-csb")
+    r = run([item(source_uid="5006501", **hockey)], [first])
+    assert [e["id"] for e in r["events"]] == [first["id"]], r["outcomes"]
+    assert r["events"][0]["row"]["title"] == first["title"], r["events"][0]["row"]
+    # SJU's Dec 5 game vs St. Olaf the same way, on Nov 29.
+    olaf = dict(game, title="SJU Basketball vs St. Olaf", source_url="https://my.csbsju.edu/public/events/5006481",
+                start="2026-12-05T17:00:00-06:00", end="2026-12-05T19:00:00-06:00")
+    sju = listed(id="a061c501-2706-46e0-90ca-89d45ddbe5f3", title=olaf["title"], event_date="2026-12-05",
+                 start_time="5 PM", location=olaf["place"], source_name="SJU Athletics", source_uid="4852655",
+                 source_url="https://tickets.csbsju.edu/event/sju-basketball-vs-st-olaf-8kekrk", place_entry_id="sju")
+    r = run([item(source_uid="5006481", **olaf)], [sju])
+    assert [e["id"] for e in r["events"]] == [sju["id"]], r["outcomes"]
 
 
 def t_same_time_no_place():

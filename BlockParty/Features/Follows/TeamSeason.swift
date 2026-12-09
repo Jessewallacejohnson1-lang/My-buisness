@@ -18,7 +18,7 @@ nonisolated struct TeamSeason: Decodable, Hashable {
     let season: Season?
     let next: Next?
     let results: [Result]
-    /// A meet sport's duals and meets (team-pages 04); nil from a server before 04.
+    /// A meet sport's duals and meets (team-pages 04); nil for a game sport, and from a server before 04.
     let meets: [Meet]?
     let tabs: [Tab]
     let players: [Player]
