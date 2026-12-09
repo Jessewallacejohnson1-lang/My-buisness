@@ -1,6 +1,6 @@
 //
 //  SportsGamesTests.swift
-//  Today's games on Search's Sports page (BP app game-card 45): each chip's white pill says the start time, "Now" while
+//  Today's games on Search's Sports page (BP app game-card 45): each chip's white pill says the start time, "Live" while
 //  the game is on ("Live" and the score when one comes in), or "Final"; games on now come first and finished ones last, the read's order kept between. The list
 //  behind the pill heads those on now, then each level, those over at the foot of theirs.
 //
@@ -39,10 +39,10 @@ final class SportsGamesTests: XCTestCase {
         let later = card("Later", at: "9 PM"), on = card("On", at: "7 PM"), over = card("Over", at: "4 PM", final: [61, 58])
         XCTAssertEqual(GameChip.status(later, game: later.game!, at: evening).text, "9 PM")
         XCTAssertNil(GameChip.status(later, game: later.game!, at: evening).dot)
-        XCTAssertEqual(GameChip.status(on, game: on.game!, at: evening).text, "Now")
+        XCTAssertEqual(GameChip.status(on, game: on.game!, at: evening).text, "Live")
         XCTAssertEqual(GameChip.status(on, game: on.game!, at: evening).dot, Hue.now)
         XCTAssertEqual(GameChip.status(over, game: over.game!, at: evening).text, "Final")
-        XCTAssertEqual(GameChip.spoken(on, game: on.game!, at: evening), "Sartell vs Tech, Boys Basketball, Now")
+        XCTAssertEqual(GameChip.spoken(on, game: on.game!, at: evening), "Sartell vs Tech, Boys Basketball, Live")
     }
 
     @MainActor
@@ -61,7 +61,7 @@ final class SportsGamesTests: XCTestCase {
         let levels = ["College later": 1, "High school over": 2, "High school on": 2, "High school later": 2,
                       "Middle school later": 3]
         let sections = GamesTodayPage.sections(games, levels: levels, live: nil, at: evening)
-        XCTAssertEqual(sections.map(\.title), ["On now", "College", "High school", "Middle school"])
+        XCTAssertEqual(sections.map(\.title), ["Live", "College", "High school", "Middle school"])
         XCTAssertEqual(sections.map { $0.items.map(\.title) },
                        [["High school on"], ["College later"], ["High school later", "High school over"],
                         ["Middle school later"]])

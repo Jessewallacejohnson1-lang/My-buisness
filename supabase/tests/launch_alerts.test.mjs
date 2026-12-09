@@ -236,15 +236,16 @@ test('a comment, once shown, tells the poster and whoever it names, with the bel
 test('the switches: each kind off and on, only the eight, only your own, and send-push skips who turned it off', async () => {
   await reset();
   const set = (who, kind, off) => as(who, 'select public.set_push_off($1, $2) as k', [kind, off]).then((r) => r[0].k);
-  assert.deepEqual(await set(ANA, 'comment', true), ['comment']);
-  assert.deepEqual(await set(ANA, 'comment', true), ['comment'], 'once');
-  assert.deepEqual(await set(ANA, 'message', true), ['comment', 'message']);
-  assert.deepEqual(await set(ANA, 'comment', false), ['message']);
-  assert.deepEqual((await as(ANA, 'select public.get_push_off() as k'))[0].k, ['message']);
-  assert.deepEqual((await as(BEN, 'select public.get_push_off() as k'))[0].k, [], 'all on by default; Ana\'s are hers');
+  assert.deepEqual(await set(ANA, 'comment', true), ['comment', 'friend_going']);
+  assert.deepEqual(await set(ANA, 'comment', true), ['comment', 'friend_going'], 'once');
+  assert.deepEqual(await set(ANA, 'message', true), ['comment', 'message', 'friend_going']);
+  assert.deepEqual(await set(ANA, 'comment', false), ['message', 'friend_going']);
+  assert.deepEqual((await as(ANA, 'select public.get_push_off() as k'))[0].k, ['message', 'friend_going'],
+    'friend_going starts off (next_alerts.sql)');
+  assert.deepEqual((await as(BEN, 'select public.get_push_off() as k'))[0].k, ['friend_going'], 'all on by default; Ana\'s are hers');
   await assert.rejects(set(ANA, 'hearts', true), /push_off_kinds/);
   await db.query('delete from public.town_profiles where user_id = $1', [CAL]);
-  assert.deepEqual(await set(CAL, 'post_review', true), ['post_review'], 'no profile yet: the row is made');
+  assert.deepEqual(await set(CAL, 'post_review', true), ['post_review', 'friend_going'], 'no profile yet: the row is made');
   for (const sql of ['select public.get_push_off()', `select public.set_push_off('comment', true)`, 'select public.my_badge()']) {
     await assert.rejects(as(null, sql), /permission denied/, sql);
   }

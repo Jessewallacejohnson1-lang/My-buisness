@@ -84,6 +84,32 @@ test("a co-op team's next game is its co-op's game: Cathedral Girls Hockey plays
   assert.equal(p.next.other.name, 'Alexandria');
 });
 
+test("a meet sport's duals and meets go out apart as meets, decimals kept; results keeps only the untagged (team-pages 04)", async () => {
+  const SWIM = await activity('sartell', 'Swim & Dive - Girls');
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, live, source_url)
+    values ('sartell', $1, '2026-27', 1, 0, $2, false, 'x')`, [SWIM, JSON.stringify([
+    { kind: 'dual', date: '2026-10-13', opponent: 'Tech', team_id: 'tech', home: null, us: 134.63, them: 134 },
+    { kind: 'meet', date: '2026-10-31', name: 'Central Lakes Conference Meet', round: 'Conference', place: 1, of: 11,
+      score: '563', check: 'wjon' }])]);
+  const p = await page(SWIM);
+  assert.deepEqual(p.results, []);
+  assert.deepEqual(p.meets.map((m) => [m.kind, m.date]), [['meet', '2026-10-31'], ['dual', '2026-10-13']]);
+  assert.equal(p.meets[1].us, 134.63);
+  assert.equal(p.meets[1].other, 'Tech');
+  assert.equal(p.meets[0].place, 1);
+  assert.equal(p.season.wins, 1);
+});
+
+test("a meet team with no duals sends no season, so an older app shows no 0-0 (team-pages 04)", async () => {
+  const XC = await activity('sartell', 'Cross Country (girls)');
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, live, source_url)
+    values ('sartell', $1, '2026', 0, 0, $2, false, 'x')`, [XC, JSON.stringify([
+    { kind: 'meet', date: '2026-11-07', name: 'State Meet', round: 'State', place: 7, of: null, score: null }])]);
+  const p = await page(XC);
+  assert.equal(p.season, null);
+  assert.equal(p.meets.length, 1);
+});
+
 test("the players shown, never a hidden one, and the tabs they're read by", async () => {
   const p = await page(FOOTBALL);
   assert.deepEqual(p.players.map((x) => x.name), ['Trey Feeney']);
