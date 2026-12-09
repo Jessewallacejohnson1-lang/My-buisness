@@ -20,6 +20,9 @@ schedule, checked against the other school's row or a WJON scoreboard, read the 
 false). See the High schools section below. Their player stats (team-pages 03) come from Bound, the league's site,
 one page a team (BOUND), each kid as first initial and last name: Bound fills the stat tabs and the players, and the
 record and games only for a season the league's reader hasn't written yet, so the two never take turns.
+A meet's place comes from the team's Bound page first (team-pages 08), then WJON, then the league's own section and
+state results (team-pages 09; pictures are read on the Mac only, pdf_ocr.swift). A meet sport is read again once a week (each team its own day)
+until four weeks after its season, for places entered late.
 
   python3 sources/scripts/team_seasons.py --selftest
   python3 sources/scripts/team_seasons.py --dry-run [--all] [--high-schools]   read now and print, writing nothing
@@ -377,6 +380,251 @@ def bound_team(page, tabs):
             pl["stats"][tab] = line
     return (team.get("Wins", 0), team.get("Losses", 0), team.get("Ties", 0)), sorted(games, key=lambda g: g["date"]), \
         players
+
+
+# A meet sport's Bound page, by our (sport, gender): its coaches enter each meet's team places there (team-pages 08).
+BOUND_MEETS = {("swim", "girls"): "gsw", ("swim", "boys"): "bsw", ("cross country", "girls"): "girlscrosscountry",
+               ("cross country", "boys"): "boyscrosscountry", ("track", "girls"): "girlstrack",
+               ("track", "boys"): "boystrack", ("nordic skiing", "girls"): "girlsnordicski",
+               ("nordic skiing", "boys"): "boysnordicski", ("alpine skiing", "girls"): "girlsaplineskiing",
+               ("alpine skiing", "boys"): "boysaplineskiing", ("golf", "girls"): "ggf", ("golf", "boys"): "bgs",
+               ("gymnastics", None): "ggy", ("gymnastics", "girls"): "ggy"}
+
+
+def bound_meets(page):
+    """A Bound team page's meets of many teams that the team placed in, oldest first: {date, name, place, of, score},
+    "of" the teams with a team score (a team short of runners has none), the date the meet's first day."""
+    data = page_data(page)
+    team = next(v for k, v in data.items() if k.startswith("GET /api/teams/slug/"))
+    out = []
+    for c in (team.get("CompDictionary") or {}).values():
+        sides = list((c.get("TeamDictionary") or {}).values())
+        mine = [x for x in sides if x["IDTeam"] == team["IDTeam"]]
+        if (c.get("HeadToHeadFlag") or c.get("ExhibitionFlag") or c.get("Status") != "active" or not c.get("FinalFlag")
+                or not mine or not mine[0].get("Place")):
+            continue
+        when = datetime.fromisoformat(c["StartDateTime"].replace("Z", "+00:00")).astimezone(ZoneInfo(c.get(
+            "Timezone") or "America/Chicago"))
+        out.append({"date": when.date().isoformat(), "name": " ".join((c.get("Title") or "").split()),
+                    "place": mine[0]["Place"], "of": sum(1 for x in sides if x.get("Place")),
+                    "score": str(num(str(mine[0].get("Score")))) if mine[0].get("Score") else None})
+    return sorted(out, key=lambda m: m["date"])
+
+
+def with_bound(meets, duals, bound):
+    """The league's meets with Bound's places laid over them: a Bound meet that began up to two days before a league
+    meet's day is that meet (one only; two the same days are left to WJON). Bound's meets the league leaves out (a
+    state meet) join, named, unless a dual is on that day (the league's dual is the one shown). Returns the meets and
+    the ones Bound and WJON give two places for (Bound's stays)."""
+    out, used, clash = [], set(), []
+    for g in meets:
+        day = date.fromisoformat(g["date"])
+        hits = [i for i, b in enumerate(bound)
+                if i not in used and day - timedelta(2) <= date.fromisoformat(b["date"]) <= day]
+        if len(hits) == 1:
+            b = bound[hits[0]]
+            used.add(hits[0])
+            if g.get("place") is not None and g["place"] != b["place"] and g.get("check") == "wjon":
+                clash.append(g)
+            g = g | {"place": b["place"], "of": b["of"], "score": b["score"], "check": "bound"}
+        out.append(g)
+    taken = {g["date"] for g in out} | {g["date"] for g in duals}
+    for i, b in enumerate(bound):
+        if i not in used and b["name"] and b["date"] not in taken:
+            out.append({"kind": "meet", "date": b["date"], "name": b["name"], "round": meet_round(b["name"]),
+                        "place": b["place"], "of": b["of"], "score": b["score"], "check": "bound"})
+    return sorted(out, key=lambda g: g["date"]), clash
+
+
+# The league's own results (team-pages 09): each sport's state meet results page and its section meets' listing link
+# results PDFs. Hy-Tek's (swim) carry text and read anywhere; others are pictures (cross country's state results, the
+# 6A section swim meet's), which Apple's Vision reads on the Mac only (pdf_ocr.swift). A place read on the Mac is
+# kept by the cloud's mornings after it (check "mshsl"). Bound and WJON come first: the league fills what they leave.
+OCR = Path(__file__).resolve().parent / "pdf_ocr.swift"
+PDF_MAX = 12_000_000
+NOT_RESULTS = re.compile(r"prelim|psych|heat|sheet|program|lane|diving|map|guide|schedule", re.I)
+MEET_NAMES = {"swim": "Swim & Dive", "cross country": "Cross Country", "track": "Track and Field",
+              "alpine skiing": "Alpine Skiing", "nordic skiing": "Nordic Skiing", "golf": "Golf",
+              "gymnastics": "Gymnastics"}
+
+
+def get_pdf(url):
+    """A PDF's bytes through the polite fetch's turn (run.fetch decodes text and stops at 2 MB). mshsl.org's
+    robots.txt bars every PDF; Jesse read its results PDFs anyway ("do it anyways", 2026-12-09): a handful a
+    season, one at a time, Crawl-delay kept. Any other site's robots.txt still holds."""
+    import urllib.request
+    with run.polite_turn(url, owner_allows=url.startswith(LEAGUE + "/sites/default/files/")):
+        with run._open(urllib.request.Request(url, headers={"User-Agent": run.UA}), 60) as r:
+            return r.read(PDF_MAX)
+
+
+def pdf_text(data, ocr=None):
+    """A results PDF's lines: Hy-Tek's text layer, its team rankings as "1. Visitation | 253"; else Vision's read on
+    a Mac (whole pages, then tiles); None for a picture where no Mac reads it."""
+    import zlib
+    parts = []
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", data, re.S):
+        try:
+            s = zlib.decompress(m[1])
+        except zlib.error:
+            continue
+        for arr, one in re.findall(rb"\[(.*?)\]\s*TJ|\(((?:[^()\\]|\\.)*)\)\s*Tj", s, re.S):
+            parts.append((b"".join(re.findall(rb"\(((?:[^()\\]|\\.)*)\)", arr)) if arr else one).decode("latin1"))
+    if parts:
+        t = "|".join(parts)
+        head = "\n".join(t.split("|")[:12])
+        # a team's name comes in pieces ("Sauk |Rapids-Rice"): every piece between its rank and its score
+        ranks = [f"{n}. {''.join(name.split('|'))} | {score}" for n, name, score in re.findall(
+            r"\|(\d{1,2})\.\|((?:[^|\d][^|]*\|)+?)(\d{1,4}(?:\.\d+)?)(?=\|)", "|" + t[t.rfind("Team Rankings"):] + "|")]
+        return head + "\nTeam Rankings\n" + "\n".join(ranks) if "Team Rankings" in t else head
+    if ocr is None:
+        import shutil
+        if not (sys.platform == "darwin" and shutil.which("swift")):
+            return None
+        ocr = mac_ocr
+    return ocr(data)
+
+
+def mac_ocr(data):
+    import subprocess, tempfile
+    with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+        f.write(data)
+        f.flush()
+        return subprocess.run(["swift", str(OCR), f.name], capture_output=True, timeout=600,
+                              check=True).stdout.decode()
+
+
+RANK = re.compile(r"^(\d{1,2})\.?\s+([A-Za-z][A-Za-z.'&/ -]*?)\s*(?:\|\s*(\d{1,4}(?:\.\d+)?)\b|\||$)")
+
+
+def standings(text):
+    """The longest run of team places in a results text: it starts at 1 within two lines of a team heading ("Team
+    Rankings", "TEAM SCORING SUMMARY", "Final Standings"), each place the last's or one more (a tie, or after one):
+    [(place, name, score or None)]. An athletes' list ("1 Evie Malec | SR") has no team heading over it.
+    ponytail: one column only; a field over one column's worth (Class AAA cross country's cont'd) is cut short."""
+    best, run_, since = [], [], 99
+    for line in text.splitlines():
+        m = RANK.match(line.strip())
+        n = int(m[1]) if m else None
+        if run_ and n in (run_[-1][0], run_[-1][0] + 1, len(run_) + 1):
+            run_.append((n, m[2].strip(), m[3]))
+            continue
+        best = max(best, run_, key=len)
+        run_ = [(1, m[2].strip(), m[3])] if n == 1 and since <= 2 else []
+        since = 0 if re.search(r"team|standings|rankings", line, re.I) else since + 1
+    return max(best, run_, key=len)
+
+
+def meet_days(text):
+    """A results text's meet days (first, last): "11/12/2026 to 11/14/2026", else "Saturday, November 7, 2026"."""
+    m = re.search(r"(\d{1,2}/\d{1,2}/\d{4})\s*to\s*(\d{1,2}/\d{1,2}/\d{4})", text)
+    if m:
+        return tuple(datetime.strptime(x, "%m/%d/%Y").date() for x in m.groups())
+    m = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) "
+                  r"(\d{1,2}), (\d{4})", text)
+    if m:
+        d = datetime.strptime(" ".join(m.groups()), "%B %d %Y").date()
+        return d, d
+    return None
+
+
+def is_us(name, league_name, coops=frozenset()):
+    """A standings name is the school's: "Sartell St Stephen", "Rocori Swim & Dive", a name cut short ("St. Cloud
+    Cathedra", 14 letters at least), or its co-op's."""
+    them, us = name_key(name), name_key(league_name)
+    return them.startswith(us) or len(them) >= 14 and us.startswith(them) or them in coops
+
+
+class League:
+    """The league's results pages for one morning, each page and PDF read once for every school."""
+
+    def __init__(self, fetch, pdf=get_pdf, ocr=None):
+        self.fetch, self.pdf, self.ocr, self.pages, self.texts, self.pictures = fetch, pdf, ocr, {}, {}, []
+
+    def page(self, url):
+        if url not in self.pages:
+            self.pages[url] = self.fetch(url)[1]
+        return self.pages[url]
+
+    def text(self, url):
+        if url not in self.texts:
+            self.texts[url] = pdf_text(self.pdf(url), self.ocr)
+            if self.texts[url] is None:
+                self.pictures.append(url)
+        return self.texts[url]
+
+    def results(self, act, act_name, gender, years, sections):
+        """[(round, url)] of the sport's results PDFs: the state results page's (the gender's or both) and, for each
+        (section, class) like (6, "A"), that section meet's."""
+        out = []
+        index = self.page(f"{LEAGUE}/sports-and-activities")
+        slug = next((h for h, t in re.findall(r'href="(/sports-and-activities/[^"]+)"[^>]*>(.*?)</a>', index, re.S)
+                     if same_sport(act_name, html.unescape(re.sub(r"<[^>]+>", "", t)))), None)
+        if not slug:
+            return out
+        sport = self.page(LEAGUE + slug)
+        for href in dict.fromkeys(re.findall(r'href="(/(\d{4})-[^"]*state[^"]*)"', sport)):
+            if href[1] in years and re.search(r"result", href[0]):
+                for pdf in dict.fromkeys(re.findall(r'href="([^"]+\.pdf)"', self.page(LEAGUE + href[0]))):
+                    # the file's gender, else its page's ("/2026-girls-swim-state-meet-results...")
+                    words = (gender_says(pdf.rsplit("/", 1)[-1].replace("-", " "))
+                             or gender_says(href[0].replace("-", " ")))
+                    if not NOT_RESULTS.search(pdf.rsplit("/", 1)[-1]) and (not words or gender in words):
+                        out.append(("State", pdf if pdf.startswith("http") else LEAGUE + pdf))
+        if sections:
+            listing = self.page(f"{LEAGUE}/section-events")
+            opts = lambda name: {html.unescape(t).strip(): v for v, t in re.findall(
+                r'<option value="(\d+)"[^>]*>([^<]*)', listing[listing.find(f'name="{name}"'):].split("</select>")[0])}
+            year_ids = {k: v for k, v in opts("field_year_target_id").items() if k[:4] in years}
+            for (sec, cls) in sections:
+                for y in year_ids.values():
+                    page = self.page(f"{LEAGUE}/section-events?field_activity_target_id={act}"
+                                     f"&field_year_target_id={y}&field_section_target_id="
+                                     f"{opts('field_section_target_id').get(str(sec), '')}"
+                                     f"&field_class_target_id={opts('field_class_target_id').get(cls, '')}")
+                    for pdf in dict.fromkeys(re.findall(r'href="([^"]+\.pdf)"', page[page.find("<main"):])):
+                        out.append(("Section", pdf if pdf.startswith("http") else LEAGUE + pdf))
+        return out
+
+
+def league_places(results, texts, league_name, coops, sport, start="0000", end="9999"):
+    """The school's places from the league's results held in its season (`start`..`end`; the boys' swim page links
+    the girls' fall results): [{date, first, name, round, place, of, score}]."""
+    out = []
+    for rnd, url in results:
+        text = texts(url)
+        days = text and meet_days(text)
+        if not days or not start <= days[1].isoformat() <= end:
+            continue
+        rows = standings(text)
+        mine = [r for r in rows if is_us(r[1], league_name, coops)]
+        if len(mine) == 1:
+            place, _, score = mine[0]
+            out.append({"date": days[1].isoformat(), "first": days[0].isoformat(), "round": rnd,
+                        "name": f"MSHSL {rnd} {MEET_NAMES[sport]} Meet", "place": place, "of": len(rows),
+                        "score": score and str(num(score))})
+    return out
+
+
+def with_league(meets, duals, places):
+    """The league's places laid under the meets: each fills the same round's meet within its days (a day either
+    side) that has no place yet, or joins as its own meet when there is none and no dual that day. Returns the
+    meets and the ones whose place differs (theirs stays)."""
+    out, clash = [dict(g) for g in meets], []
+    for p in places:
+        lo, hi = date.fromisoformat(p["first"]) - timedelta(1), date.fromisoformat(p["date"]) + timedelta(1)
+        # the last of the round's meets in those days: the finals, not a prelim or a diving day before them
+        hit = next((g for g in reversed(out) if g.get("round") == p["round"]
+                    and lo <= date.fromisoformat(g["date"]) <= hi), None)
+        if hit is None:
+            if p["date"] not in {g["date"] for g in duals}:
+                out.append({"kind": "meet", "date": p["date"], "name": p["name"], "round": p["round"],
+                            "place": p["place"], "of": p["of"], "score": p["score"], "check": "mshsl"})
+        elif hit.get("place") is None or hit.get("check") == "mshsl":
+            hit.update(place=p["place"], of=p["of"], score=p["score"], check="mshsl")
+        elif hit["place"] != p["place"]:
+            clash.append(hit)
+    return sorted(out, key=lambda g: g["date"]), clash
 
 
 def read_bound(team, activity, school, slug, sport, today, teams, fetch=run.fetch):
@@ -901,7 +1149,19 @@ def hs_due(db, today, team, league_act):
                                f"&event_date=gte.{since}&event_date=lt.{today.isoformat()}&status=eq.approved&limit=1"))
 
 
-def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHECKS):
+def weekly(base, end, today, key):
+    """A meet sport's weekly read, until four weeks after its season ends: a coach who enters a place on Bound after
+    the team's last meet, or the league's results posted late, still reach the page (team-pages 09). Each team has
+    its own weekday (by `key`, its activity id), so the reads spread over the week: all of them on one morning
+    (about 35 in winter, Bound's pages 10 s apart) would pass the cloud's 10 minutes a command."""
+    return (base in MEETS and today.weekday() == sum(map(ord, str(key))) % 7
+            and today <= date.fromisoformat(end) + timedelta(28))
+
+
+SECTION = re.compile(r"\b([1-8])\s*(A{1,4})\b")
+
+
+def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHECKS, league=None):
     """The morning's high school step: each due sport of each school read, checked and written; one line each."""
     teams = db.rest("GET", "teams?select=id,name,short_name,aliases")
     acts = db.rest("GET", "team_activities?select=id,team_id,name&fielded_by=is.null"
@@ -909,6 +1169,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
     have = {(s["activity_id"], s["season"]): s for s in db.rest(
         "GET", f"team_seasons?select=activity_id,season,games&team_id=in.({','.join(SCHOOLS)})")}
     checks, lines = Checks(fetch, today, budget), []
+    league = league or League(fetch)
     for school, (group, _) in SCHOOLS.items():
         if not any(a["team_id"] == school and sport_key(a["name"])[0] in SCORED | MEETS for a in acts):
             continue
@@ -926,9 +1187,13 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 continue
             act, _, start, end = match[0]
             name, what = hs_season(start, end), f"{school} {a['name']}"
+            # the league's end date can be a typo a year out (girls' swim 2026-08-17 to 2027-11-20): no season runs
+            # past seven months for the league's results and the Sunday re-read
+            end = min(end, (date.fromisoformat(start) + timedelta(214)).isoformat())
             prior = have.get((a["id"], name))
             unchecked = any("check" not in g for g in (prior or {}).get("games") or [])
-            if prior and not every and not unchecked and not hs_due(db, today, school, act):
+            if (prior and not every and not unchecked and not weekly(base, end, today, a["id"])
+                    and not hs_due(db, today, school, act)):
                 continue
             try:
                 rows = json.loads(fetch(f"{LEAGUE}/api/team-data/schedule/{group}/varsity/{act}"
@@ -939,7 +1204,28 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             keys = team_keys(rows, school)
             games = hs_games(rows, today, keys)
             meets = hs_meets(rows, today, keys) if base in MEETS else []
-            if not games and not meets:
+            bound, slug = [], BOUND_MEETS.get((base, gender))
+            if slug:
+                try:
+                    year = school_year("football", season("football", today))
+                    bound = bound_meets(fetch(f"{BOUND}/{HS_SCHOOLS[school]}/{slug}/v/stats/{year}",
+                                              headers={"User-Agent": BOUND_UA})[1])
+                except Exception as e:  # no Bound page this morning: WJON alone, as before
+                    lines.append(f"- Bound meets for {what} not read: {' '.join(str(e).split())[:120]}")
+            sections = {SECTION.search(g["name"]).groups() for g in meets
+                        if g["round"] == "Section" and SECTION.search(g["name"])}
+            places = [{"first": g["date"], **{k: g[k] for k in ("date", "name", "round", "place", "of", "score")}}
+                      for g in (prior or {}).get("games") or [] if g.get("check") == "mshsl"]
+            kept_rounds = {p["round"] for p in places}  # a round read once (on the Mac, for a picture) is not fetched again
+            if base in MEETS:
+                try:
+                    places += league_places([r for r in league.results(act, match[0][1], gender, {start[:4], end[:4]},
+                                                                       sections) if r[0] not in kept_rounds],
+                                            league.text, SCHOOLS[school][1], COOPS.get(school, set()), base,
+                                            start, end)
+                except Exception as e:  # the league's results not read: Bound's and WJON's places stand
+                    lines.append(f"- League results for {what} not read: {' '.join(str(e).split())[:120]}")
+            if not games and not meets and not bound and not places:
                 continue  # nothing scored yet: the page keeps "No games yet"
             kept = {(g["date"], g["opponent"], g["us"], g["them"]): g["check"]
                     for g in (prior or {}).get("games") or [] if g.get("check") in ("school", "wjon", "none")
@@ -960,6 +1246,16 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 if clash:
                     lines.append(f"- High school meets for {what}: two WJON posts give two places for "
                                  + ", ".join(f"{g['name']} ({g['date']})" for g in clash))
+            if bound:
+                meets, clash = with_bound(meets, games, bound)
+                if clash:
+                    lines.append(f"- High school meets for {what}: Bound and WJON give two places for "
+                                 + ", ".join(f"{g['name']} ({g['date']})" for g in clash) + "; Bound's shows")
+            if places:
+                meets, clash = with_league(meets, games, places)
+                if clash:
+                    lines.append(f"- High school meets for {what}: the league's results give another place for "
+                                 + ", ".join(f"{g['name']} ({g['date']})" for g in clash) + "; Bound's or WJON's shows")
             marks = [mark(g["us"], g["them"]) for g in games]
             row = {"team_id": school, "activity_id": a["id"], "season": name, "wins": marks.count("W"),
                    "losses": marks.count("L"), "ties": marks.count("T"), "conf_name": None, "conf_wins": None,
@@ -975,9 +1271,14 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                     continue
             two = sum(g.get("check") in ("school", "wjon") for g in games)
             placed = sum(g["place"] is not None for g in meets)
+            new = placed - sum(g.get("kind") == "meet" and g.get("place") is not None
+                               for g in (prior or {}).get("games") or [])
             lines.append(f"- High school season for {what} {name}: {row['wins']}-{row['losses']}"
                          f"{'-' + str(row['ties']) if row['ties'] else ''}, {len(games)} games, {two} confirmed by "
-                         f"a second source" + (f"; {len(meets)} meets, {placed} with a place" if meets else ""))
+                         f"a second source" + (f"; {len(meets)} meets, {placed} with a place ({new} new)" if meets else ""))
+    if league.pictures:
+        lines.append("- League results that are pictures, read on the Mac only (team_seasons.py --high-schools --all): "
+                     + ", ".join(league.pictures))
     return lines
 
 
@@ -1217,6 +1518,88 @@ def selftest():
           [(date(2026, 12, 5), ["Willmar gymnastics triangular", "St. Cloud/SRR - 134.63", "Willmar - 134",
                                 "Bemidji - 131.58"])], coops=COOPS["sauk-rapids-rice"]),
           {"place": 1, "of": None, "score": "134.63"})
+    # Bound's meet places (team-pages 08)
+    def nuxt(obj):
+        flat = []
+
+        def put(x):
+            flat.append(None)
+            i = len(flat) - 1
+            flat[i] = ({k: put(v) for k, v in x.items()} if isinstance(x, dict)
+                       else [put(v) for v in x] if isinstance(x, list) else x)
+            return i
+        put(obj)
+        return f'<script id="__NUXT_DATA__">{json.dumps(flat)}</script>'
+
+    def comp(title, when, places, h2h=False, final=True):
+        return {"Title": title, "StartDateTime": when, "HeadToHeadFlag": h2h, "FinalFlag": final, "Status": "active",
+                "Timezone": "America/Chicago", "TeamDictionary": {str(i): {"IDTeam": t, "Place": p, "Score": sc}
+                                                                  for i, (t, p, sc) in enumerate(places)}}
+    page = nuxt({"data": {"GET /api/teams/slug/x": {"IDTeam": "us", "CompDictionary": {
+        "a": comp("ROCORI Invitational", "2026-09-24T21:15:00Z", [("us", 6, 147), ("b", 1, 30), ("c", 0, 0)]),
+        "b": comp("Monticello Invite", "2026-09-12T14:30:00Z", [("us", 0, 0), ("b", 0, 0)], final=False),
+        "c": comp("Sartell vs Brainerd", "2026-09-03T23:00:00Z", [("us", 1, 98), ("b", 2, 88)], h2h=True),
+        "d": comp("MSHSL State Cross Country Meet ", "2026-11-07T16:00:00Z", [("us", 7, 210), ("b", 3, 99)])}}}})
+    got = bound_meets(page)
+    check("Bound: placed meets only, 'of' the teams with a score, the local day",
+          [(m["date"], m["name"], m["place"], m["of"], m["score"]) for m in got],
+          [("2026-09-24", "ROCORI Invitational", 6, 2, "147"), ("2026-11-07", "MSHSL State Cross Country Meet", 7, 2,
+                                                                   "210")])
+    league = [{"kind": "meet", "date": "2026-09-24", "name": "ROCORI Invite", "round": None, "place": None, "of": None,
+               "score": None, "check": "none"}]
+    out, clash = with_bound(league, [], got)
+    check("Bound fills a league meet, even one WJON marked none, and adds the state meet the league left out",
+          [(g["name"], g["place"], g["check"], g["round"]) for g in out],
+          [("ROCORI Invite", 6, "bound", None), ("MSHSL State Cross Country Meet", 7, "bound", "State")])
+    out, clash = with_bound([dict(league[0], place=5, check="wjon")], [{"date": "2026-11-07"}], got)
+    check("Bound beats WJON and says so; a dual's day keeps the dual", ([g["place"] for g in out], len(clash)),
+          ([6], 1))
+    # The league's results (team-pages 09)
+    import zlib
+    hytek = (b"1 0 obj<</Filter /FlateDecode>>stream\n" + zlib.compress(
+        b"(HY-TEK's MEET MANAGER 8.0 - 3:10 PM  11/20/2026)Tj (2026 MSHSL Girls A Swim - 11/18/2026 to 11/20/2026)Tj "
+        b"(Women - Team Rankings - Through Event 12)Tj (1.)Tj (Visitation)Tj (253)Tj (2.)Tj [(Sauk )-3(Rap)]TJ "
+        b"(ids-Rice)Tj (77)Tj (2.)Tj (Rocori)Tj (77)Tj (4.)Tj (Sar)Tj (tell St Stephen)Tj (69.5)Tj") + b"endstream")
+    text = pdf_text(hytek, ocr=lambda d: 1 / 0)
+    check("Hy-Tek's text: days, places with names in pieces, a tie", (meet_days(text), standings(text)),
+          ((date(2026, 11, 18), date(2026, 11, 20)), [(1, "Visitation", "253"), (2, "Sauk Rapids-Rice", "77"),
+                                                       (2, "Rocori", "77"), (4, "Sartell St Stephen", "69.5")]))
+    check("a picture with no Mac to read it", pdf_text(b"%PDF stream\nxx endstream", ocr=lambda d: None), None)
+    ocr = """Saturday, November 7, 2026
+1 Evie Malec | SR | 123 | Minnetonka
+TEAM SCORING SUMMARY | TEAM SCORING SUMMARY (cont'd)
+Final Standings | Score | Scoring Order
+1 Northfield | 55 | 7-8-9-11-20(34) (41) | 18:57 | 29 Maryn Leary | SO | 909 Orono
+2 Rocori | 188 | 19-26-40-46-57(75) (83) | 19:59
+3 St. Cloud Cathedra | 201 | 1-2-3
+45 Rory Kaldor | SO | 943 | Perham"""
+    check("a picture's read: the team heading's places only", standings(ocr),
+          [(1, "Northfield", "55"), (2, "Rocori", "188"), (3, "St. Cloud Cathedra", "201")])
+    check("a school's names in results", [is_us(n, "St. Cloud Cathedral") for n in ("St. Cloud Cathedra", "St. Cloud")],
+          [True, False])
+    got = league_places([("State", "u")], lambda u: ocr, "ROCORI", set(), "cross country")
+    check("a result outside the season is another season's", league_places(
+        [("State", "u")], lambda u: ocr, "ROCORI", set(), "cross country", "2026-11-30", "2027-03-06"), [])
+    check("a state place from the league", got, [{"date": "2026-11-07", "first": "2026-11-07", "round": "State",
+                                                  "name": "MSHSL State Cross Country Meet", "place": 2, "of": 3,
+                                                  "score": "188"}])
+    league = [{"kind": "meet", "date": "2026-11-14", "name": "Section 6A Girls Swim Meet", "round": "Section",
+               "place": None, "of": None, "score": None, "check": "none"},
+              {"kind": "meet", "date": "2026-10-31", "name": "Central Lakes Conference Meet", "round": "Conference",
+               "place": 3, "of": 9, "score": "300", "check": "bound"}]
+    out, clash = with_league(league, [], got + [
+        {"date": "2026-11-14", "first": "2026-11-12", "round": "Section", "name": "x", "place": 1, "of": 10,
+         "score": "431"},
+        {"date": "2026-10-31", "first": "2026-10-31", "round": "Conference", "name": "x", "place": 4, "of": 9,
+         "score": None}])
+    check("the league fills the empty section meet, adds the state meet, leaves Bound's place and says so",
+          ([(g["name"], g["place"], g["check"]) for g in out], len(clash)),
+          ([("Central Lakes Conference Meet", 3, "bound"), ("MSHSL State Cross Country Meet", 2, "mshsl"),
+            ("Section 6A Girls Swim Meet", 1, "mshsl")], 1))
+    day = sum(map(ord, "k")) % 7  # "k"'s weekday: 2026-12-14 is a Monday (0)
+    check("a weekly read on the team's own day, till four weeks after the season",
+          [weekly("swim", "2026-11-20", date(2026, 12, 14 + day + w), "k") for w in (0, 1, 7)],
+          [True, False, False])
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 

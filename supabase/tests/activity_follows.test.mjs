@@ -173,3 +173,24 @@ test("Search's next days are a copy built every 5 minutes, what a build gives (B
   const [{ cmd }] = (await db.query(`select cmd from fake.schedules where name = 'activities-next'`)).rows;
   assert.match(cmd, /refresh materialized view concurrently private\.activities_next_copy/);
 });
+
+test("a school's activity row shows its next varsity game; a JV one only when no varsity game is ahead (team-pages 05)", async () => {
+  const hockey = await id('tech', 'Girls Hockey');
+  const boys = await id('tech', 'Boys Hockey');
+  const row = async (act) => (await db.query(`select private.activities_next_build(array['tech']) b`)).rows[0].b
+    .find((r) => r.id === act);
+  await db.query(`insert into public.club_events (status, title, sport, team_ids, event_date, start_time) values
+    ('approved', 'Girls Hockey vs Fergus Falls · JV', 'Girls Hockey · JV', array['st-cloud', 'fergus-falls'], $1, '5 PM'),
+    ('approved', 'Girls Hockey vs Sartell · JV', 'Girls Hockey · JV', array['st-cloud', 'sartell'], $2, '5 PM'),
+    ('approved', 'Boys Hockey vs Sartell · C-squad', 'Boys Hockey · C-squad', array['tech', 'sartell'], $2, '4 PM')`,
+    [soon(4), soon(2)]);
+  const v = await row(hockey);
+  assert.deepEqual([v.date, v.time], [soon(4), '7 PM'], 'the varsity game, not the JV one before it or at 5 PM');
+  const c = await row(boys);
+  assert.deepEqual([c.date, c.time], [soon(2), '4 PM'], 'no varsity game ahead: the C-squad one shows');
+  const tech = (await db.query(`select uuid from public.teams where id = 'tech'`)).rows[0].uuid;
+  const [{ p }] = await as(null, `select public.team_page($1) p`, [tech]);
+  const next = (name) => p.activities.find((a) => a.name === name).next;
+  assert.deepEqual([next('Girls Hockey').date, next('Girls Hockey').time], [soon(4), '7 PM'], 'the school page says so too');
+  assert.deepEqual([next('Boys Hockey').date, next('Boys Hockey').time], [soon(2), '4 PM']);
+});
