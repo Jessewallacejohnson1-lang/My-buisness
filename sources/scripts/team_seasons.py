@@ -281,7 +281,7 @@ def read_team(team, activity, slug, sport, today, teams, fetch=run.fetch):
                   "conf_name": sched["conf_name"] if sched["conf"] else None, "conf_wins": cw, "conf_losses": cl,
                   "conf_ties": ct, "games": games, "tabs": tab_rows(TABS[sport]), "live": True, "source_url": sched_url,
                   "read_at": today.isoformat() + "T12:00:00Z"}
-    rows = [{"team_id": team, "activity_id": activity, "season": name, "uni": p["uni"], "name": n,
+    rows = [{"team_id": team, "activity_id": activity, "season": name, "uni": p["uni"], "name": n, "pkey": n,
              "stats": p["stats"], "source_url": stats_url} for n, p in players.items()]
     return season_row, rows
 
@@ -328,7 +328,8 @@ def short_name(first, last):
 
 
 def bound_team(page, tabs):
-    """A Bound stats page as (record, games, players) for its team, players by our name: {"uni", "pos", "stats"}."""
+    """A Bound stats page as (record, games, players) for its team, players by Bound's athlete id:
+    {"name", "uni", "pos", "stats"}."""
     data = page_data(page)
     team = next(v for k, v in data.items() if k.startswith("GET /api/teams/slug/"))
     us = team["IDTeam"]
@@ -347,7 +348,7 @@ def bound_team(page, tabs):
     people = team.get("AthleteDictionary") or {}
     groups = {g["Title"]: g for k, v in data.items() if k.startswith("POST /api/teams/") and "/stats" in k
               for g in v}
-    players, names = {}, {}
+    players = {}
     for tab, title, cols, _, _ in tabs:
         g = groups.get(title)
         if not g:
@@ -361,14 +362,6 @@ def bound_team(page, tabs):
             first, last = p.get("FirstName"), p.get("LastName")
             if not last:
                 first, _, last = (a.get("FullName") or "").partition(" ")
-            name = names.get(row["AthleteId"])
-            if not name:
-                name = short_name(first, last)
-                if name in players:
-                    # ponytail: two players one short name (sisters): the second is left out until Jesse picks a way
-                    # to tell them apart that keeps the first-initial rule.
-                    continue
-                names[row["AthleteId"]] = name
             cells = {abbr.get(m["MetricId"]): str(m.get("ValueDisplay", "")) for m in row.get("MetricItems") or []}
             line = {}
             for c in cols:
@@ -377,8 +370,10 @@ def bound_team(page, tabs):
                 if v is not None:
                     line[ours] = re.split(r"[/-]", v)[part] if part is not None and re.search(r"[/-]", v[1:]) else v
             uni = a.get("JerseyNumberHome") or p.get("JerseyNumberHome")
-            pl = players.setdefault(name, {"uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
-                                           "pos": a.get("PositionDisplay") or None, "stats": {}})
+            # Keyed by Bound's athlete id: two sisters are both "S. Bauer", the number tells them apart (team-pages 06).
+            pl = players.setdefault(str(row["AthleteId"]), {
+                "name": short_name(first, last), "uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
+                "pos": a.get("PositionDisplay") or None, "stats": {}})
             pl["stats"][tab] = line
     return (team.get("Wins", 0), team.get("Losses", 0), team.get("Ties", 0)), sorted(games, key=lambda g: g["date"]), \
         players
@@ -399,8 +394,8 @@ def read_bound(team, activity, school, slug, sport, today, teams, fetch=run.fetc
                   "conf_name": None, "conf_wins": None, "conf_losses": None, "conf_ties": None, "games": games,
                   "tabs": tab_rows(BOUND_TABS[sport]), "live": False, "source_url": url,
                   "read_at": today.isoformat() + "T12:00:00Z"}
-    rows = [{"team_id": team, "activity_id": activity, "season": name, "uni": p["uni"], "pos": p["pos"], "name": n,
-             "stats": p["stats"], "source_url": url} for n, p in players.items()]
+    rows = [{"team_id": team, "activity_id": activity, "season": name, "uni": p["uni"], "pos": p["pos"],
+             "name": p["name"], "pkey": k, "stats": p["stats"], "source_url": url} for k, p in players.items()]
     return season_row, rows
 
 
@@ -454,7 +449,7 @@ def kept_lines(db, today, dry_run, every=False):
             db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", write,
                     prefer="resolution=merge-duplicates,return=minimal")
             if rows:  # hidden is never sent, so a hidden player stays hidden
-                db.rest("POST", "player_season_stats?on_conflict=team_id,activity_id,season,name", rows,
+                db.rest("POST", "player_season_stats?on_conflict=team_id,activity_id,season,pkey", rows,
                         prefer="resolution=merge-duplicates,return=minimal")
         r = season_row
         conf = f", {r['conf_wins']}-{r['conf_losses']} {r['conf_name']}" if r["conf_name"] else ""
@@ -1079,9 +1074,11 @@ def selftest():
     check("Bound's record and games: the scrimmage and the game not played left out, the date in Minnesota",
           b[:2], ((1, 0, 0), [{"date": "2026-09-04", "opponent": "Monticello", "round": None, "home": False,
                                "us": 21, "them": 14}]))
-    check("Bound's lines: C/ATT split, renamed, by our short name", b[2]["A. Zimmer"],
-          {"uni": "9", "pos": "QB/DB", "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
-    check("two players one short name: the second waits", sorted(b[2]), ["A. Zimmer"])
+    check("Bound's lines: C/ATT split, renamed, by Bound's athlete id", b[2]["z"],
+          {"name": "A. Zimmer", "uni": "9", "pos": "QB/DB",
+           "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
+    check("two players one short name: both kept, each her own", sorted((k, p["name"]) for k, p in b[2].items()),
+          [("z", "A. Zimmer"), ("z2", "A. Zimmer")])
     # High schools
     check("our name and the league's match", [same_sport(a, b) for a, b in [
         ("Volleyball (girls)", "Volleyball, Girls"), ("Girls Hockey", "Hockey, Girls"), ("Boys Hockey", "Hockey, Girls"),
