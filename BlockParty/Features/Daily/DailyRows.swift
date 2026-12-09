@@ -183,7 +183,11 @@ struct DailyTownCard: View {
                                    startPoint: .top, endPoint: .bottom)
                 }
                 .overlay(alignment: .topLeading) {
-                    PhotoChip(text: when, dot: event.isNow(now) ? Hue.now : nil).padding(PhotoChip.inset)
+                    // On now, the Town card's "Happening now" pill (BP app happening-now 08).
+                    Group {
+                        if event.isNow(now) { HappeningNowPill() } else { PhotoChip(text: when) }
+                    }
+                    .padding(PhotoChip.inset)
                 }
                 .overlay(alignment: .bottomLeading) { words }
                 .clipShape(shape)

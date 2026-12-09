@@ -314,14 +314,13 @@ private struct AgendaCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             // Opening only adds below: the time and the title's first line stay put.
             VStack(alignment: .leading, spacing: 0) {
-                // "Now" behind the Town card's green dot while it's on (Jesse, ticket 10 Check-in 1).
-                HStack(spacing: PhotoChip.dotGap) {
-                    if started {
-                        Circle().fill(Hue.now).frame(width: PhotoChip.dotSide, height: PhotoChip.dotSide)
-                    }
+                // The Town card's "Happening now" pill while it's on (BP app happening-now 08).
+                if started {
+                    HappeningNowPill(fill: Hue.fill)
+                } else {
                     Text(when.text)
-                        .font(started ? .sansMedium(13) : .sans(13))
-                        .foregroundStyle(started ? Hue.ink : Hue.inkSecondary)
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.inkSecondary)
                 }
                 title
                 if open {

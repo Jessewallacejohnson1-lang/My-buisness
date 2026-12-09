@@ -7,7 +7,7 @@
 //  (`references/map-reset/mobbin/airbnb-map-wit-0-airbnb.jpg`): 20 pt in from each side,
 //  55 pt up from the bottom edge, a 352.7 × 198.6 photo (its shape kept at any width), the
 //  card's 20 pt corners, two 32 pt white circles 12 pt in from the photo's top right and
-//  12 pt apart, page dots 13 pt up, then four 16 pt lines 12 pt in: the title with "Now"
+//  12 pt apart, page dots 13 pt up, then four 16 pt lines 12 pt in: the title with the "Happening now" pill
 //  where Airbnb puts its rating, the place, the time, and the going count bold where Airbnb
 //  puts its price. Airbnb's heart is our heart, a like (taste.md: the heart means like).
 //  A spot with several events today pages through them on the photo, as Airbnb pages a
@@ -236,11 +236,7 @@ struct MapEventCard: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if live {
-                HStack(spacing: 5) {
-                    Circle().fill(Hue.now).frame(width: 7, height: 7)
-                    Text("Now").font(.sans(16)).foregroundStyle(Hue.ink)
-                }
-                .fixedSize()
+                HappeningNowPill(fill: Hue.fill.onLightCanvas)
             }
         }
         .accessibilityHidden(true)

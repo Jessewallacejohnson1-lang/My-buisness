@@ -11,8 +11,6 @@ import SwiftUI
 
 struct PhotoChip: View {
     let text: String
-    /// A dot before the words: "Now" behind Apple's green (`Hue.now`, event-card 04).
-    var dot: Color? = nil
 
     /// From the photo's top left corner.
     static let inset: CGFloat = 10
@@ -25,16 +23,11 @@ struct PhotoChip: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: Self.dotGap) {
-            if let dot {
-                Circle().fill(dot).frame(width: Self.dotSide, height: Self.dotSide)
-            }
-            Text(text)
-                .font(.sansMedium(14))
-                .foregroundStyle(Hue.ink)
-                // A second line at accessibility sizes: the day and time are never cut.
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-        }
+        Text(text)
+            .font(.sansMedium(14))
+            .foregroundStyle(Hue.ink)
+            // A second line at accessibility sizes: the day and time are never cut.
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
         .padding(.horizontal, Self.padding)
         .frame(minHeight: Self.height)
         .background(Capsule().fill(Hue.surface))
