@@ -54,6 +54,7 @@ Jesse's standing rules for what the feed shows, to whom and in what order, moved
 on 2026-12-03 (BP app faster-ships 07). They outrank this file's other notes; rewrite a rule's line
 when Jesse changes it.
 
+- 2026-12-08 — **Varsity only in the Town feed** (Jesse: "Yes, option 2"; BP app game-card 46, `supabase/town_feed.sql`): a game shows to its teams' followers, a Big game to all; a JV, B-, C-squad, grade or middle school game is never in the Town feed, followed or not. The Event calendar and the Block Party tab keep it for followers; Later Events and the Event of the day keep every game.
 - 2026-11-06 — **News with a date stays in the Town feed until that date, up to 30 days; with none, 7 days** (Jesse: "yes to both"; BP app town-feed 49). The date is the writer's `news_end`, from the judge or the story's own words, or the day the story is about. A story that has left doesn't come back. A calendar's closing or no-school day shows from 7 days before its day until midnight after its last, with its day on the card (BP app town-feed 50): `read_events.judged` sets `shows_from`, and `apply_judged` makes that its `published_at`.
 - 2026-11-05 — **The Town feed sinks what you've seen** (Jesse; BP app town-feed 41, `supabase/town_feed.sql`). Each open you've
   seen a card counts × 0.6, down to × 0.3, by series. It comes back once on its own day (a real happening only) and when a friend
