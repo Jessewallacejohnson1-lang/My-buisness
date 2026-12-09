@@ -238,7 +238,7 @@ struct InsightsAudience: View {
             InsightsCard(title: "Follower growth over time") {
                 if let audience {
                     InsightsLine(series: InsightsWords.growth(audience, followers: read.followers), before: nil,
-                                 start: InsightsWords.date(read.start), height: 90, axes: false)
+                                 start: InsightsWords.date(read.start), height: 90, axes: false, tight: true)
                         .padding(.top, 10)
                     InsightsBreakdown(rows: [("Follows", "\(audience.follows)"), ("Unfollows", "\(audience.unfollows)")])
                 } else {

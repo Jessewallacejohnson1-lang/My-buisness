@@ -472,10 +472,18 @@ struct InsightsLine: View {
     var axes = true
     /// Only the grid and the dotted line: a part still waiting for 100 followers.
     var empty = false
+    /// The scale from the line's own lowest to its highest, not from 0: a running total of followers.
+    var tight = false
 
     private var top: Int {
         let most = max(series.max() ?? 0, before?.max() ?? 0)
         return most <= 2 ? 2 : Int((Double(most) / 5).rounded(.up)) * 5
+    }
+
+    /// The three lines: 0, half and the top; tight, the line's lowest less one, the middle and its highest plus one.
+    private var grid: [Double] {
+        let lo = tight ? Double((series.min() ?? 0) - 1) : 0, hi = tight ? Double((series.max() ?? 0) + 1) : Double(top)
+        return [lo, (lo + hi) / 2, hi]
     }
 
     var body: some View {
@@ -491,11 +499,11 @@ struct InsightsLine: View {
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
         }
-        .chartYScale(domain: 0...top)
+        .chartYScale(domain: grid[0]...grid[2])
         .chartXScale(domain: 0...max(1, series.count - 1))
         .chartYAxis {
             // Shopify's three lines: 0, half and the top ("7.5" when the top is 15).
-            AxisMarks(position: .leading, values: [0, Double(top) / 2, Double(top)]) { value in
+            AxisMarks(position: .leading, values: grid) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Hue.insightsHair)
                 if axes, let v = value.as(Double.self) {
                     AxisValueLabel { Text(v.formatted(.number.precision(.fractionLength(0...1))))

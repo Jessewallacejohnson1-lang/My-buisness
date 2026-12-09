@@ -85,6 +85,7 @@ enum SampleClaim {
         guard LaunchFlags.has(.insightsAudience) else { return read }
         let byDay = (read["by_day"] as? [Any])?.count ?? days
         read["followers"] = 214
+        if var now = read["now"] as? [String: Any] { now["net_followers"] = 18; read["now"] = now }
         read["audience"] = ["follows": 22, "unfollows": 4, "women": 56, "men": 44,
                             "follows_by_day": (0..<byDay).map { $0 % 3 == 0 ? 1 : 0 },
                             "ages": [4, 31, 22, 17, 12, 9, 5], "active_times": [2, 1, 1, 3, 6, 8, 9, 7]]
