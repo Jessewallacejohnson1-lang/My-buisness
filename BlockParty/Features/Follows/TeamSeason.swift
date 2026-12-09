@@ -373,14 +373,13 @@ struct TeamSeasonPage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back")
                 Spacer()
-                // Once the season says whose team it is, so a college's Follow never shows a star first.
-                if let school = model.season?.team {
-                    if Self.colleges.contains(school.slug ?? "") {
-                        SchoolFollow(target: FollowTarget(type: .activity, id: route.activity.id), name: title,
-                                     tint: colors.glass)
-                    } else {
-                        TeamStar(target: FollowTarget(type: .activity, id: route.activity.id), name: title, colors: colors)
-                    }
+                // Once the season says whose team it is, so a college's Follow never shows a star first; a failed read
+                // still gets the star.
+                if model.season != nil || model.failed {
+                    let college = Self.colleges.contains(model.season?.team.slug ?? "")
+                    SchoolFollow(target: FollowTarget(type: .activity, id: route.activity.id), name: title,
+                                 tint: colors.glass, star: college ? nil : colors.star)
+                        .transition(.opacity)
                 }
             }
             .padding(.horizontal, SchoolMetric.barSide)

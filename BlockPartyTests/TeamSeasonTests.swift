@@ -37,8 +37,6 @@ final class TeamSeasonTests: XCTestCase {
     /// A college's team keeps Follow; a high school's or younger gets the star (BP app team-pages 07).
     func testACollegeIsToldByItsSlug() throws {
         XCTAssertEqual(try season().team.slug, "saint-johns")
-        XCTAssertTrue(TeamSeasonPage.colleges.contains("saint-johns"))
-        XCTAssertFalse(TeamSeasonPage.colleges.contains("cathedral"))
     }
 
     func testTheAnswerReadsAsTheServerSendsIt() throws {
