@@ -499,11 +499,6 @@ nonisolated enum LaunchFlags {
         /// what Report in a held card's menu opens (inside-cards 24), for a screenshot on the phone, which nothing here
         /// can tap or hold.
         case townMenuOpen = "-town-menu-open"
-        /// `-town-press <id>` (with `-town-samples`) holds that Town card, an Event (`e1` to `e7`) or a News (`n1` to
-        /// `n6` under `-town-news`), pressed a second after launch: its picture grown in its frame and the rest of the
-        /// screen dimmed (the Picture press, framed-card 01, 06), for stills, since a simulator's held touch goes to
-        /// the hold menu.
-        case townPress = "-town-press"
         /// `-town-news` (with `-town-samples`) adds six of the social watch's News posts (ids `n1` to `n6`) as the feed
         /// places them (town-feed 35): JoeTown's new merch after the second card, on the photo card with its post's own
         /// photo read from the network (town-feed 53), and the rest after the last Event: The Wandering Cow's (as one

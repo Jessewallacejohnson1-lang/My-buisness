@@ -475,6 +475,9 @@ see *Decided 2026-09-25* below.
 
 ## Decided 2026-09-25 — the event card tracks its own touch-down
 
+**Superseded 2026-12-08 (BP app town-feed 86):** Town cards hold still under a finger, so
+`FeedTouchDownTracker` and `FeedMotion.quietPress` are gone. `PhotoDoubleTap` below stands.
+
 The Town event card's host row, photo and going line are one link to the event page, and
 the whole card squishes by `FeedMotion.quietPress` on touch-down (event-detail Phase 1).
 What Jesse approved is the behaviour: the whole card squishes on touch-down, and a photo tap
