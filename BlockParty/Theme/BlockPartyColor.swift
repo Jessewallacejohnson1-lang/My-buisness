@@ -290,6 +290,30 @@ nonisolated enum Hue {
     /// The glass behind a pale logo that vanishes on the milky one: the night's own colour, so it shows dark.
     static let followGlassDark = Color(hex: 0x171B30, alpha: 0.8)
 
+    // MARK: Insights in Shopify's analytics look (BP app business-accounts 11, `references/insights/shopify.html`)
+
+    /// Sampled from Shopify's Mobbin frames (`references/insights/SOURCES.md`); light only, as Shopify draws them.
+    static let insightsTop    = Color(hex: 0x000000)
+    static let insightsSheet  = Color(hex: 0xF1F1F1)
+    static let insightsCard   = Color(hex: 0xFFFFFF)
+    static let insightsInk    = Color(hex: 0x303030)
+    static let insightsQuiet  = Color(hex: 0x616161)
+    static let insightsFaint  = Color(hex: 0x8A8A8A)
+    /// The days pill, the picked tab and the lock note.
+    static let insightsFill   = Color(hex: 0xF1F2F4)
+    static let insightsHair   = Color(hex: 0xE3E3E3)
+    /// Every other breakdown row.
+    static let insightsShade  = Color(hex: 0xF7F7F7)
+    static let insightsDots   = Color(hex: 0xB5B5B5)
+    static let insightsOutline = Color(hex: 0xD4D4D4)
+    /// The line and the first kind of bar.
+    static let insightsCyan   = Color(hex: 0x13ACF0)
+    /// The second kind: News, men.
+    static let insightsPurple = Color(hex: 0x6942E9)
+    /// A rise on the period before.
+    static let insightsRise   = Color(hex: 0x108A4F)
+    static let insightsLink   = Color(hex: 0x005BD3)
+
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
     /// The pale grey behind every question step, so white cards stand off it.

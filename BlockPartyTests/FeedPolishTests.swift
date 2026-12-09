@@ -15,26 +15,13 @@ import XCTest
 
 final class FeedMotionTests: XCTestCase {
 
-    func testReduceMotionRemovesEveryPressScaleAndSubstitutesAFade() {
-        XCTAssertEqual(FeedMotion.pressScale(isPressed: true, reduceMotion: true), 1)
-        XCTAssertEqual(FeedMotion.pressScale(isPressed: false, reduceMotion: true), 1)
-
+    func testReduceMotionSubstitutesAFadeForAPress() {
         XCTAssertLessThan(
             FeedMotion.pressOpacity(isPressed: true, reduceMotion: true),
             1,
             "Reduce Motion carries the press with a value dip instead"
         )
         XCTAssertEqual(FeedMotion.pressOpacity(isPressed: true, reduceMotion: false), 1)
-    }
-
-    func testFeedPressStaysQuietWhileASmallIconIsFelt() {
-        let quiet = FeedMotion.pressScale(isPressed: true, reduceMotion: false)
-        let icon = Press.depth(width: 44)
-
-        XCTAssertEqual(quiet, FeedMotion.quietPress)
-        // Jesse, 2026-10-23: at 0.985 only the photo looked pressed; the whole card moves now.
-        XCTAssertGreaterThanOrEqual(quiet, 0.97, "A whole card presses in a little, never more")
-        XCTAssertLessThan(icon, quiet, "A small icon sinks deeper, or it barely moves")
     }
 
     /// Jesse's feel check on the three press styles (codebase-health 20).

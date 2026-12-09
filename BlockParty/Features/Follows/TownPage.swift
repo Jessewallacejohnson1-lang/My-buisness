@@ -489,6 +489,11 @@ private struct PageHead: View {
             kindLine(page)
                 .padding(.top, SearchMetric.bizKindTop)
 
+            // Your own Organizer page: its Insights (business-accounts 11).
+            if let page, let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+                InsightsStrip(mine: mine).padding(.top, 16)
+            }
+
             if let page {
                 if !links.isEmpty {
                     LinkIcons(links: links) { taps?.insight(page.id, .page, $0.kind) }

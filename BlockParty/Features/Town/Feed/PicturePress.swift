@@ -2,13 +2,11 @@
 //  PicturePress.swift
 //  Block Party — the Picture press (BP app docs/plans/framed-card, ticket 01; GLOSSARY).
 //
-//  A Town card with a picture keeps its size under a finger while its picture grows in its frame, and everything else
-//  on the screen dims, the bars included (Jesse, 2026-12-01: "i want everywhere but the card to dim", "grow 105. 20
-//  percent dim"). Buttons on it keep their squish. A game's card keeps its size too, its two logos rising (framed-card
-//  03). The short white card keeps today's squish (Jesse, 2026-12-02: "we want to keep our small white cards"). Every
-//  other photo that opens something takes it too, through `Press.picture`: Search's tiles, photo cards and rows, You's
-//  Agenda and Groups, the Event page's host and small map (framed-card 04; logos, crests, faces and no photo keep their
-//  squish).
+//  A photo that opens something keeps its size under a finger while its picture grows in its frame, and everything
+//  else on the screen dims, the bars included (Jesse, 2026-12-01: "i want everywhere but the card to dim", "grow 105. 20
+//  percent dim"), through `Press.picture`: Search's tiles, photo cards and rows, You's Agenda and Groups, the Event
+//  page's host and small map (framed-card 04; logos, crests, faces and no photo keep their squish). Not the Town cards:
+//  they hold still under a finger, wherever they show (Jesse, 2026-12-08, BP app town-feed 86).
 //
 
 import SwiftUI
@@ -35,11 +33,6 @@ private struct PicturePressHold: ViewModifier {
 extension FeedMotion {
     /// The picture's size in its frame under a finger (Jesse: "grow 105").
     static let pictureGrow: CGFloat = 1.05
-    /// A game card's two logos under a finger: this much larger and this far up, their cast left on the card, spread
-    /// this far into Search's lift in flight (1.6x wider). Jesse at framed-card 03's Check-in 1: "Yes, I agree with all".
-    static let logoGrow: CGFloat = 1.08
-    static let logoRise: CGFloat = 6
-    static let logoLift: CGFloat = 0.375
     /// How much darker everything else on the screen goes ("20 percent dim").
     static let pressDim: Double = 0.20
     /// How long a finger stays still on a card before the rest of the screen dims, so a scroll that starts on a card
