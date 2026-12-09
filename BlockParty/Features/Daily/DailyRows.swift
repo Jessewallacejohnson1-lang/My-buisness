@@ -185,10 +185,10 @@ struct DailyTownCard: View {
                                    startPoint: .top, endPoint: .bottom)
                 }
                 .overlay(alignment: .topLeading) {
-                    // On now, the Town card's "Happening now" pill (BP app happening-now 08).
+                    // On now, the Town card's "HAPPENING NOW" (BP app happening-now 08).
                     ZStack(alignment: .topLeading) {
                         if event.isNow(now) {
-                            HappeningNowPill().transition(.opacity)
+                            HappeningNow().transition(.opacity)
                         } else {
                             PhotoChip(text: when).transition(.opacity)
                         }

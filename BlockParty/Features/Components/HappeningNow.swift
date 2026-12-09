@@ -1,0 +1,43 @@
+//
+//  HappeningNow.swift
+//  Block Party — "HAPPENING NOW" wherever an Event that isn't a game is on right now (BP app happening-now 08):
+//  Apple's green dot, then semibold capitals with a little letter spacing, no box. Over a picture the words are
+//  milk white, the picture showing through them, under a soft shadow so a pale sky can't swallow them; on a white
+//  card, the small line's grey. Jesse at Check-in 2: "no pill just make the letters milk white transparent to
+//  background and make sure they wont get lost if background is white". A game keeps its own "Live" chip.
+//
+
+import SwiftUI
+
+struct HappeningNow: View {
+    /// Over a photo, a flyer's blur or the poster's ink: milk white. false on a white card: grey.
+    var onPicture = true
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: PhotoChip.dotGap) {
+            Circle().fill(Hue.now).frame(width: 7, height: 7)
+            Text("Happening now")
+                .font(.sansSemibold(12))
+                .tracking(0.4)
+                .textCase(.uppercase)
+                .foregroundStyle(onPicture ? Color.white.opacity(0.85) : Hue.inkSecondary.onLightCanvas)
+                // At accessibility sizes it may take a second line, never spilling past its card.
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+        }
+        .shadow(color: .black.opacity(onPicture ? 0.45 : 0), radius: 4, y: 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(FeedWhenLine.now.spoken)
+    }
+}
+
+#Preview {
+    VStack(spacing: 16) {
+        HappeningNow()
+        HappeningNow(onPicture: false)
+    }
+    .padding()
+    .background(Color.gray)
+}

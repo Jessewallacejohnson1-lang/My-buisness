@@ -67,7 +67,7 @@ struct NoPhotoCard: View {
                 // In the small line's grey, read after the title as on a photo card.
                 if now || !(when ?? "").isEmpty {
                     CardTime(text: when ?? "", spoken: whenSpoken, now: now, part: part, color: Hue.inkSecondary.onLightCanvas,
-                             pillFill: Hue.fill.onLightCanvas, lines: 2)
+                             onPicture: false, lines: 2)
                         .padding(.top, Metric.lineGap)
                 }
                 if !factsTries.isEmpty {
