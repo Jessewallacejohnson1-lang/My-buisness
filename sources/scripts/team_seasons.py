@@ -454,9 +454,11 @@ MEET_NAMES = {"swim": "Swim & Dive", "cross country": "Cross Country", "track": 
 
 
 def get_pdf(url):
-    """A PDF's bytes through the polite fetch's turn (run.fetch decodes text and stops at 2 MB)."""
+    """A PDF's bytes through the polite fetch's turn (run.fetch decodes text and stops at 2 MB). mshsl.org's
+    robots.txt bars every PDF; Jesse read its results PDFs anyway ("do it anyways", 2026-12-09): a handful a
+    season, one at a time, Crawl-delay kept. Any other site's robots.txt still holds."""
     import urllib.request
-    with run.polite_turn(url):
+    with run.polite_turn(url, owner_allows=url.startswith(LEAGUE + "/sites/default/files/")):
         with run._open(urllib.request.Request(url, headers={"User-Agent": run.UA}), 60) as r:
             return r.read(PDF_MAX)
 
@@ -588,13 +590,14 @@ class League:
         return out
 
 
-def league_places(results, texts, league_name, coops, sport):
-    """The school's places from the league's results: [{date, first, name, round, place, of, score}]."""
+def league_places(results, texts, league_name, coops, sport, start="0000", end="9999"):
+    """The school's places from the league's results held in its season (`start`..`end`; the boys' swim page links
+    the girls' fall results): [{date, first, name, round, place, of, score}]."""
     out = []
     for rnd, url in results:
         text = texts(url)
         days = text and meet_days(text)
-        if not days:
+        if not days or not start <= days[1].isoformat() <= end:
             continue
         rows = standings(text)
         mine = [r for r in rows if is_us(r[1], league_name, coops)]
@@ -1211,7 +1214,8 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 try:
                     places += league_places(league.results(act, match[0][1], gender,
                                                            {start[:4], end[:4]}, sections),
-                                            league.text, SCHOOLS[school][1], COOPS.get(school, set()), base)
+                                            league.text, SCHOOLS[school][1], COOPS.get(school, set()), base,
+                                            start, end)
                 except Exception as e:  # the league's results not read: Bound's and WJON's places stand
                     lines.append(f"- League results for {what} not read: {' '.join(str(e).split())[:120]}")
             if not games and not meets and not bound and not places:
@@ -1565,6 +1569,8 @@ Final Standings | Score | Scoring Order
     check("a school's names in results", [is_us(n, "St. Cloud Cathedral") for n in ("St. Cloud Cathedra", "St. Cloud")],
           [True, False])
     got = league_places([("State", "u")], lambda u: ocr, "ROCORI", set(), "cross country")
+    check("a result outside the season is another season's", league_places(
+        [("State", "u")], lambda u: ocr, "ROCORI", set(), "cross country", "2026-11-30", "2027-03-06"), [])
     check("a state place from the league", got, [{"date": "2026-11-07", "first": "2026-11-07", "round": "State",
                                                   "name": "MSHSL State Cross Country Meet", "place": 2, "of": 3,
                                                   "score": "188"}])
