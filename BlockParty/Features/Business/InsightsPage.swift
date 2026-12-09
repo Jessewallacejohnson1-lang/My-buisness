@@ -492,18 +492,24 @@ struct InsightsLine: View {
         .chartYScale(domain: 0...top)
         .chartXScale(domain: 0...max(1, series.count - 1))
         .chartYAxis {
-            AxisMarks(position: .leading, values: axes ? [0, top / 2, top] : [0, top / 2, top]) { value in
+            // Shopify's three lines: 0, half and the top ("7.5" when the top is 15).
+            AxisMarks(position: .leading, values: [0, Double(top) / 2, Double(top)]) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Hue.insightsHair)
-                if axes {
-                    AxisValueLabel().font(.inter(12)).foregroundStyle(Hue.insightsQuiet)
+                if axes, let v = value.as(Double.self) {
+                    AxisValueLabel { Text(v.formatted(.number.precision(.fractionLength(0...1))))
+                        .font(.inter(12)).foregroundStyle(Hue.insightsQuiet) }
                 }
             }
         }
         .chartXAxis {
             if axes {
-                AxisMarks(values: [0, (series.count - 1) / 2, series.count - 1]) { value in
-                    AxisValueLabel {
-                        if let i = value.as(Int.self) { Text(label(i)).font(.inter(12)).foregroundStyle(Hue.insightsQuiet) }
+                // The first day, the middle one and the last, each kept inside the chart as Shopify's are.
+                let last = series.count - 1
+                AxisMarks(values: [0, last / 2, last]) { value in
+                    if let i = value.as(Int.self) {
+                        AxisValueLabel(anchor: i == 0 ? .topLeading : i == last ? .topTrailing : .top) {
+                            Text(label(i)).font(.inter(12)).foregroundStyle(Hue.insightsQuiet)
+                        }
                     }
                 }
             }

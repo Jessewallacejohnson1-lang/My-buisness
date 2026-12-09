@@ -163,7 +163,9 @@ begin
                                     and v.at < (y.b - make_interval(days => p_days)) at time zone 'America/Chicago')
                                  order by y.d) from days y) end,
     'items', coalesce((select jsonb_agg(r order by r.views desc, r.day desc) from (
-               select i.id, i.kind, i.title, i.day, i.time, i.image,
+               -- The picture its card shows (an Event's own, else what event_picture falls back to).
+               select i.id, i.kind, i.title, i.day, i.time,
+                 coalesce(i.image, case when i.kind = 'event' then public.event_picture(i.id) ->> 'url' end) as image,
                  (select count(*) from views v where v.iid = i.id and v.at >= v_start and v.at < v_end) as views,
                  (select count(*) from views v where v.iid = i.id) as views_all,
                  (select count(distinct v.user_id) from views v where v.iid = i.id) as people_all,
