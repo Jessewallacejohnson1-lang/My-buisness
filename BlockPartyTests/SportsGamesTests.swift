@@ -42,7 +42,7 @@ final class SportsGamesTests: XCTestCase {
         XCTAssertEqual(GameChip.status(on, game: on.game!, at: evening).text, "Live")
         XCTAssertEqual(GameChip.status(on, game: on.game!, at: evening).dot, Hue.now)
         XCTAssertEqual(GameChip.status(over, game: over.game!, at: evening).text, "Final")
-        XCTAssertEqual(GameChip.spoken(on, game: on.game!, at: evening), "Sartell vs Tech, Boys Basketball, Now")
+        XCTAssertEqual(GameChip.spoken(on, game: on.game!, at: evening), "Sartell vs Tech, Boys Basketball, Live")
     }
 
     @MainActor
