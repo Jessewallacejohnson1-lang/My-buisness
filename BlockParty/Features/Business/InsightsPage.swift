@@ -180,7 +180,7 @@ private struct InsightsBody: View {
                         case .audience: InsightsAudience(read: read)
                         }
                     } else if !failed {
-                        ProgressView().tint(Hue.insightsQuiet).padding(.top, 40)
+                        InsightsSkeleton()
                     } else {
                         Text("No connection. Pull to try again.")
                             .font(.inter(15))
@@ -346,6 +346,28 @@ private struct InsightsAbout: View {
 // MARK: - The parts every tab shares
 
 /// A Shopify report card: white, 12 pt corners, 16 inside, 16 below the last.
+/// Loading: grey shapes where the numbers, the line and the next card land (LoadingGuardTests).
+private struct InsightsSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 24) {
+                ForEach(0..<3, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 6) {
+                        SkeletonLine(height: 12).frame(width: 64)
+                        SkeletonLine(height: 18).frame(width: 36)
+                    }
+                }
+            }
+            SkeletonBlock(color: Hue.insightsFill).frame(height: 150).padding(.top, M.inset)
+            SkeletonBlock(cornerRadius: M.card, color: Hue.insightsCard).frame(height: 160).padding(.top, M.inset * 2)
+        }
+        .padding(.horizontal, M.inset)
+        .padding(.top, M.inset)
+        .shimmering()
+        .accessibilityLabel("Loading")
+    }
+}
+
 struct InsightsCard<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
