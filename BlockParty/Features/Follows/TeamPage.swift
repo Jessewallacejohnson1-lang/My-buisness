@@ -515,6 +515,44 @@ struct SchoolFollow: View {
     }
 }
 
+/// A school team's star on its page's bar, in Follow's place (BP app team-pages 07): the school page's star in the bar's
+/// glass circle, the glass tinted the school's star colour once starred. The same activity follow the school page's
+/// star makes.
+struct TeamStar: View {
+    let target: FollowTarget
+    let name: String
+    let colors: TeamPage.SchoolColors
+
+    @Environment(RealLifeActions.self) private var actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tappedAt = 0
+
+    var body: some View {
+        let starred = actions.follow(target).isFollowing
+        let failures = actions.followFailureCount(target)
+        Button {
+            tappedAt = failures
+            actions.toggleFollow(target)
+        } label: {
+            Image(systemName: starred ? "star.fill" : "star")
+                .font(.glyph(20, weight: .semibold))
+                .foregroundStyle(starred ? Hue.onBrandDisc : Hue.nameOnDark)
+                .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
+                .symbolEffect(.bounce, value: reduceMotion ? false : starred)
+                .frame(width: SchoolMetric.bar, height: SchoolMetric.bar)
+                .glassEffect((starred ? Glass.regular.tint(colors.star) : .regular.tint(colors.glass)).interactive(),
+                             in: Circle())
+        }
+        .buttonStyle(.plain)
+        .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: starred)
+        .accessibilityLabel("Star \(name)")
+        .accessibilityAddTraits(starred ? .isSelected : [])
+        .onAppear { actions.followOpened(target) }
+        .onDisappear { actions.followClosed(target) }
+    }
+}
+
 /// Follow on a school's bar: the word in the school's tinted glass, white once you follow. The Schools step's pop-up
 /// too (onboarding 61).
 struct SchoolFollowLabel: View {

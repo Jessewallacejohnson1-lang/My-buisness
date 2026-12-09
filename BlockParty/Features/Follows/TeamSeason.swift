@@ -221,6 +221,9 @@ struct TeamSeasonPage: View {
     }
 
     private var route: TeamSeasonRoute { model.route }
+    /// The Town's colleges, whose teams keep Follow; a high school's or younger team gets a star (BP app team-pages 07,
+    /// Jesse 2026-12-09). A new town adds its own, as the Town feed's `own_teams`.
+    static let colleges: Set<String> = ["Saint John's", "Saint Benedict"]
     private var title: String { "\(short) \(route.activity.name)".trimmingCharacters(in: .whitespaces) }
     /// The school's short name and logo: the page it came from, else `team_season`'s (a page opened
     /// from a link carries neither).
@@ -368,7 +371,11 @@ struct TeamSeasonPage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back")
                 Spacer()
-                SchoolFollow(target: FollowTarget(type: .activity, id: route.activity.id), name: title, tint: colors.glass)
+                if Self.colleges.contains(route.team.name) {
+                    SchoolFollow(target: FollowTarget(type: .activity, id: route.activity.id), name: title, tint: colors.glass)
+                } else {
+                    TeamStar(target: FollowTarget(type: .activity, id: route.activity.id), name: title, colors: colors)
+                }
             }
             .padding(.horizontal, SchoolMetric.barSide)
         }
