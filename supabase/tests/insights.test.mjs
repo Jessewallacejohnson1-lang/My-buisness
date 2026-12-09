@@ -79,7 +79,7 @@ test("it counts the Place's own shown Events and News, and nothing else", async 
   assert.equal(j.by_day.length, 30);
   assert.equal(j.by_day.at(-1).views, 4, "yesterday's line holds them");
   assert.equal(j.by_day.slice(0, -1).reduce((s, d) => s + d.views, 0), 0);
-  assert.equal((await read(OWNER, undefined, 7)).by_day.length, 7);
+  for (const days of [7, 30, 90]) assert.equal((await read(OWNER, undefined, days)).by_day.length, days, `${days} whole days, a clock change between`);
 });
 
 test('nothing in it names a person', async () => {
