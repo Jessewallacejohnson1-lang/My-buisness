@@ -379,6 +379,13 @@ as $$
                 then coalesce(e.importance, 0) >= 4
                 else not e.followers_only end
            or fl.followed is not null)
+      -- Varsity only (Jesse, 2026-12-08, game-card 46): a JV, B-, C-squad, grade or middle school game isn't in the
+      -- Town feed, followed or not; the Event calendar and the Block Party tab keep it for its followers. A Big game,
+      -- Later Events and the Event of the day as above. " · CI" is adapted sports' own top level: it stays.
+      and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+                       and coalesce(e.importance, 0) < 4
+                       and ('middle_school' = any(e.interests)
+                            or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'), false)
   ),
   timed as (
     select r.*,

@@ -248,6 +248,9 @@ struct SearchPage: View {
         .navigationDestination(for: SportShelf.self) { sport in
             SportPage(sport: sport).environment(model)
         }
+        .navigationDestination(for: GamesToday.self) { _ in
+            GamesTodayPage().environment(model)
+        }
         .visitTask { await model.load() }
         #if DEBUG
         // As soon as the places are in: `load()` returns only once every read is, and one that keeps failing held
