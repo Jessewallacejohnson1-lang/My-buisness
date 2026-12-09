@@ -957,8 +957,12 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                    "games": sorted(games + meets, key=lambda g: g["date"]), "live": False,
                    "source_url": f"{LEAGUE}/group/{group}/full-schedule", "read_at": today.isoformat() + "T12:00:00Z"}
             if not dry_run:
-                db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", row,
-                        prefer="resolution=merge-duplicates,return=minimal")
+                try:
+                    db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", row,
+                            prefer="resolution=merge-duplicates,return=minimal")
+                except Exception as e:  # one write timing out is one line; the other teams still write
+                    lines.append(f"- High school season for {what} not written: {' '.join(str(e).split())[:160]}")
+                    continue
             two = sum(g.get("check") in ("school", "wjon") for g in games)
             placed = sum(g["place"] is not None for g in meets)
             lines.append(f"- High school season for {what} {name}: {row['wins']}-{row['losses']}"
