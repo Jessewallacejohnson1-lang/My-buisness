@@ -39,6 +39,12 @@ enum Face {
 
     /// Font Dubai Black, the app's own (`scripts/font-dubai/`): every title and heading.
     static let title          = "FontDubai-Black"
+
+    /// Inter (OFL, `Inter-OFL.txt`) at 400, 500, 600 and 700, cut from the Google Fonts variable font at
+    /// opsz 14 with fontTools' instancer: the Insights screens only, in Shopify's analytics look (Jesse,
+    /// 2026-12-08, BP app business-accounts 11).
+    static let insights: [Font.Weight: String] = [.regular: "Inter-Regular", .medium: "Inter-Medium",
+                                                  .semibold: "Inter-SemiBold", .bold: "Inter-Bold"]
 }
 
 /// Register every bundled .ttf so its PostScript name resolves. Idempotent.
@@ -116,6 +122,12 @@ extension Font {
     /// words and the smaller headers.
     static func displaySemi(_ size: CGFloat, relativeTo style: TextStyle? = nil) -> Font {
         .custom(Face.displaySemi, size: size, relativeTo: style ?? nearestTextStyle(to: size))
+    }
+
+    /// Inter at an exact size and one of its four weights, scaling against the nearest text style: the
+    /// Insights screens, as Shopify's app draws its analytics (business-accounts 11).
+    static func inter(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
+        .custom(Face.insights[weight] ?? Face.insights[.regular]!, size: size, relativeTo: nearestTextStyle(to: size))
     }
 
     // MARK: - UI / body — SF Pro

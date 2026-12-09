@@ -637,6 +637,10 @@ private struct BusinessPageContent: View {
                     .animation(Motion.smooth, value: kind)
                     .padding(.top, SearchMetric.bizKindTop)
             }
+            // Your own Place: its Insights (business-accounts 11).
+            if state == .linked, let mine = owner.linked {
+                InsightsStrip(mine: mine).padding(.top, 16)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1235,11 +1239,11 @@ struct CastLogo: View {
 extension View {
     /// `CastLogo`'s shadow, the view's own outline cast straight down in three layers, each a share of `side`: Search's
     /// logos and a game's team logos (game-card 26). `stretch` and `strength` lift it mid-flight; a game's page casts it
-    /// stronger to show on the team colors. `drop` moves it further down, for a logo raised off it (framed-card 03).
-    func castShadow(_ color: Color, side: CGFloat, stretch: CGFloat = 1, strength: Double = 1, drop: CGFloat = 0) -> some View {
-        shadow(color: color.opacity(0.32 * strength), radius: max(1.4, side * 0.02) * stretch / 2, y: side * 0.016 * stretch + drop)
-            .shadow(color: color.opacity(0.20 * strength), radius: side * 0.10 * stretch / 2, y: side * 0.055 * stretch + drop)
-            .shadow(color: color.opacity(0.13 * strength), radius: side * 0.26 * stretch / 2, y: side * 0.13 * stretch + drop)
+    /// stronger to show on the team colors.
+    func castShadow(_ color: Color, side: CGFloat, stretch: CGFloat = 1, strength: Double = 1) -> some View {
+        shadow(color: color.opacity(0.32 * strength), radius: max(1.4, side * 0.02) * stretch / 2, y: side * 0.016 * stretch)
+            .shadow(color: color.opacity(0.20 * strength), radius: side * 0.10 * stretch / 2, y: side * 0.055 * stretch)
+            .shadow(color: color.opacity(0.13 * strength), radius: side * 0.26 * stretch / 2, y: side * 0.13 * stretch)
     }
 }
 

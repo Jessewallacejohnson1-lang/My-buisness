@@ -10,8 +10,8 @@
 //  own photo, when the photo step kept one, puts it on the Town photo card with that card's grey glass heart (Jesse,
 //  2026-11-08, town-feed 53). A tap opens its News page when its post is the place's own and its words are read
 //  (`NewsPage`, town-feed 65); else the post in Instagram or Facebook when that app is on the phone, else in Apple's
-//  in-app browser. The instant a finger lands, a photo grows in its card and the rest of the screen dims (the Picture
-//  press); the white card sinks, as an event card's does.
+//  in-app browser. It holds still under a finger, as an event card does (BP app
+//  town-feed 86).
 //
 
 import SwiftUI
@@ -32,49 +32,28 @@ struct TownNewsCard: View {
     /// The shell's stack, where its News page goes; nil where nothing can push.
     @Environment(\.hostOpener) private var opener
     private var words: NewsPostWords { .shared }
-    @State private var pressed = false
     @State private var link: SafariLink?
     /// A tap is waiting for its words: a second tap doesn't push the page twice.
     @State private var opening = false
-    /// The card's size, so the heart on its corner sinks in with it.
-    @State private var size: CGSize = .zero
-
-    /// The white card sinks whole under a finger; a photo keeps its card's size and grows in it (the Picture press).
-    private var sinks: Bool { news.photoSource == nil }
-
-    /// The white card's sink, 1 for a photo.
-    private var sinkScale: CGFloat {
-        sinks ? FeedMotion.pressScale(isPressed: pressed, reduceMotion: reduceMotion) : 1
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: open) {
                 face(heart: actions.canAct)
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-                    .scaleEffect(sinkScale)
-                    .opacity(sinks ? FeedMotion.pressOpacity(isPressed: pressed, reduceMotion: reduceMotion) : 1)
-                    .animation(sinks ? Press.animation(down: pressed, reduceMotion: reduceMotion)
-                               : FeedMotion.pictureAnimation(down: pressed, reduceMotion: reduceMotion), value: pressed)
                     .contentShape(Rectangle())
             }
             .buttonStyle(FeedCardLinkStyle())
-            .gesture(FeedTouchDownTracker(isPressed: $pressed))
-            .picturePress(pressed && !sinks, reduceMotion: reduceMotion)
             // The title first, then when, as on an Event card. On the button itself: a container around it made
             // VoiceOver's list hold the card twice, this and the button's own words (backlog 20).
             .accessibilityLabel([news.place.isEmpty ? "News" : "News from \(news.place)", news.headline, news.facts,
                                  news.published?.formatted(.relative(presentation: .named))]
                 .compactMap { $0 }.joined(separator: ". "))
             .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
-            // The heart in the card's bottom right corner, its own button over the post's, riding the corner
-            // in as the card sinks, as an Event card's does.
+            // The heart in the card's bottom right corner, its own button over the post's, as an Event card's.
             .overlay(alignment: .bottomTrailing) {
                 if actions.canAct {
                     TownCardHeart(news: news, onWhite: news.photoSource == nil)
                         .padding(TownCardHeart.inset)
-                        .offset(x: -size.width * (1 - sinkScale) / 2, y: -size.height * (1 - sinkScale) / 2)
-                        .animation(Press.animation(down: pressed, reduceMotion: reduceMotion), value: pressed)
                 }
             }
             .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
@@ -89,14 +68,6 @@ struct TownNewsCard: View {
             words.want(news.id)
         }
         .onDisappear { actions.cardClosed(news.id) }
-        #if DEBUG
-        // `-town-press <id>`: held pressed a second after launch, for stills (framed-card 06).
-        .task {
-            guard LaunchFlags.value(.townPress) == news.id else { return }
-            try? await Task.sleep(for: .seconds(1))
-            pressed = true
-        }
-        #endif
         .sheet(item: $link) { link in SafariView(url: link.url).ignoresSafeArea() }
     }
 
@@ -105,8 +76,7 @@ struct TownNewsCard: View {
     private func face(heart: Bool) -> some View {
         if let photo = news.photoSource {
             // The words keep clear of the heart as an Event photo card's do.
-            NewsPhotoFace(news: news, photo: photo, heartRoom: heart ? TownCardHeart.side + TownCardHeart.inset - 8 : 0,
-                          grow: FeedMotion.pictureScale(isPressed: pressed, reduceMotion: reduceMotion))
+            NewsPhotoFace(news: news, photo: photo, heartRoom: heart ? TownCardHeart.side + TownCardHeart.inset - 8 : 0)
                 // A new photo for this News starts over: not failed, its credit waiting for it.
                 .id(photo.url)
         } else {
@@ -179,8 +149,6 @@ private struct NewsPhotoFace: View {
     let photo: FeedCardImageSource
     /// The heart's room on the right of the words, none signed out.
     let heartRoom: CGFloat
-    /// The Picture press's grow, 1 at rest.
-    let grow: CGFloat
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -198,7 +166,6 @@ private struct NewsPhotoFace: View {
                     }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                .scaleEffect(grow)
                 .clipped()
                 FeedCardPhotoScrim(imageHeight: proxy.size.height)
             }

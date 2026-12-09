@@ -2804,7 +2804,7 @@ test('an activity you follow lifts its games and says so; following the whole sc
 test('a followers-only Event reaches only those following its activity or its school', async () => {
   await reset();
   await schools();
-  await game('Cathedral Volleyball vs Sartell · JV', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
+  await game('Cathedral Volleyball vs Sartell', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
              { followersOnly: true });
   await add('Fall fair', '2026-10-09');
   const OTHER = '00000000-0000-0000-0000-00000000000b';
@@ -2817,10 +2817,27 @@ test('a followers-only Event reaches only those following its activity or its sc
   await signIn(OTHER);
   assert.deepEqual(await titles('2026-10-08 12:00'), ['Fall fair'], "another activity's follower doesn't");
   await signIn(ME);
-  assert.deepEqual(await titles('2026-10-08 12:00'), ['Cathedral Volleyball vs Sartell · JV', 'Fall fair']);
+  assert.deepEqual(await titles('2026-10-08 12:00'), ['Cathedral Volleyball vs Sartell', 'Fall fair']);
   await signIn(SCHOOL);
-  assert.deepEqual((await why('2026-10-08 12:00'))['Cathedral Volleyball vs Sartell · JV'], ['follow', 'Sartell'],
+  assert.deepEqual((await why('2026-10-08 12:00'))['Cathedral Volleyball vs Sartell'], ['follow', 'Sartell'],
                    'the other school, followed whole');
+});
+
+// Varsity only (game-card 46): a followed team's JV, squad and grade games stay out of the Town feed.
+test("a followed school's JV, squad, grade and middle school games stay out of the Town feed; varsity and Big stay", async () => {
+  await reset();
+  await schools();
+  const games = ['Cathedral Volleyball vs Sartell', 'Boys Hockey vs Sartell · JV', 'Boys Basketball vs Sartell · C2-squad',
+                 'Girls Basketball vs Sartell · 8th Grade', 'Adapted Floor Hockey vs Sartell · CI'];
+  for (const t of games) await game(t, '2026-10-09', 'Basketball', ['cathedral', 'sartell'], { followersOnly: true });
+  const ms = await game('Wrestling vs Sartell', '2026-10-09', 'Wrestling', ['cathedral', 'sartell'], { followersOnly: true });
+  await db.query(`update public.club_events set interests = '{watch_sports,middle_school}', interests_tagged_at = now()
+                  where id = $1`, [ms]);
+  await game('Football vs Sartell · JV', '2026-10-09', 'Football', ['cathedral', 'sartell'], { importance: 5 });
+  await follow(ME, 'team', 'cathedral');
+  await signIn(ME);
+  assert.deepEqual((await titles('2026-10-08 12:00')).sort(),
+                   ['Adapted Floor Hockey vs Sartell · CI', 'Cathedral Volleyball vs Sartell', 'Football vs Sartell · JV']);
 });
 
 // A whole school followed (town-feed 67): the feed keeps a row only for its activities that play under another
@@ -2969,11 +2986,11 @@ test('what you follow says so before an interest it matches', async () => {
 test('Event of the day is never a followers-only Event, even for its followers', async () => {
   await reset();
   await schools();
-  await game('Cathedral Volleyball vs Sartell · JV', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
+  await game('Cathedral Volleyball at Sartell', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
              { followersOnly: true });
   await follow(ME, 'activity', 'cathedral', 'Volleyball (girls)');
   await signIn(ME);
-  assert.deepEqual(await titles('2026-10-09 12:00'), ['Cathedral Volleyball vs Sartell · JV']);
+  assert.deepEqual(await titles('2026-10-09 12:00'), ['Cathedral Volleyball at Sartell']);
   const { rows } = await db.query(
     `select title from public.flat_event_of_the_day(('2026-10-09 12:00'::timestamp at time zone 'America/Chicago'))`);
   assert.deepEqual(rows, []);
@@ -2981,7 +2998,7 @@ test('Event of the day is never a followers-only Event, even for its followers',
 
 // Games leave the Town feed (BP app game-card 38, Jesse 2026-11-30: "leaves town feed but people can find games in bp
 // tab"): a game reaches it only for whoever follows one of its teams, or that sport of one, unless it is a Big game.
-test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too; Going or a friend never keeps one; middle school, Later Events and Event of the day keep their rules (game-card 38)', async () => {
+test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too; Going or a friend never keeps one; no middle school game; Later Events and Event of the day keep theirs (game-card 38, 46)', async () => {
   await reset();
   await schools();
   const plain = await game('Cathedral Volleyball vs Sartell', day(1), 'Volleyball', ['cathedral', 'sartell'],
@@ -3002,12 +3019,10 @@ test('a game reaches the Town feed only for its teams\' followers unless it is B
   assert.deepEqual(await seen(), plus('Cathedral Volleyball vs Sartell'), 'following its sport at Cathedral');
   await db.exec('reset role; delete from public.town_follows');
   await follow(ME, 'team', 'sartell');
-  assert.deepEqual(await seen(), plus('Apollo Hockey vs Sartell', 'Cathedral Volleyball vs Sartell',
-                                      'Sartell 7th Grade Volleyball vs Apollo'),
-                   'following Sartell: every game it plays, middle school\'s too');
+  assert.deepEqual(await seen(), plus('Apollo Hockey vs Sartell', 'Cathedral Volleyball vs Sartell'),
+                   'following Sartell: every varsity game it plays, no middle school game (game-card 46)');
   await db.exec('reset role; delete from public.town_follows');
-  assert.deepEqual(await seen(['middle_school']), plus('Sartell 7th Grade Volleyball vs Apollo'),
-                   'middle school by its own rule: whoever picked it');
+  assert.deepEqual(await seen(['middle_school']), BIG, 'a middle school game, even for whoever picked it (game-card 46)');
   // Going, a Heart, a friend Going: none keeps a game (Jesse: "town feed is more new things").
   await goes(plain, ME);
   await neighbour(ANNA, 'Anna Lee');
@@ -3298,7 +3313,7 @@ test("an activity you follow names the game before the Place it's at; a Place ne
   const home = await game('Cathedral Volleyball vs Sartell', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
                           { source_name: PEONY });
   await db.query(`update public.club_events set place_entry_id = 'white-peony' where id = $1`, [home]);
-  const jv = await game('Cathedral Volleyball vs Sartell · JV', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
+  const jv = await game('Cathedral Volleyball at Sartell', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'],
                         { source_name: PEONY, followersOnly: true });
   await db.query(`update public.club_events set place_entry_id = 'white-peony' where id = $1`, [jv]);
   await followPlace(ME);
@@ -3309,7 +3324,7 @@ test("an activity you follow names the game before the Place it's at; a Place ne
   await signIn(ME);
   assert.deepEqual((await lifted('2026-10-08 12:00')).map((r) => [r.title, r.reason_name]), [
     ['Cathedral Volleyball vs Sartell', 'Cathedral Volleyball (girls)'],
-    ['Cathedral Volleyball vs Sartell · JV', 'Cathedral Volleyball (girls)']]);
+    ['Cathedral Volleyball at Sartell', 'Cathedral Volleyball (girls)']]);
   await noPlaces();
 });
 
