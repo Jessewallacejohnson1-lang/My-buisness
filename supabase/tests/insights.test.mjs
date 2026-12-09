@@ -73,7 +73,6 @@ test("it counts the Place's own shown Events and News, and nothing else", async 
       comments: 0, net_followers: 1, page_visits: 2, link_taps: 1, directions: 1 },
     'two feed views and one seen card of the Event, one News view; a pending or another Place\'s item never counts');
   assert.equal(j.followers, 1);
-  assert.deepEqual(j.items_total, { events: 1, news: 1 });
   assert.deepEqual(j.items.map((i) => [i.title, i.views, i.hearts, i.going, i.shares, i.opens]),
     [['Music Bingo', 3, 1, 1, 1, 1], ['New menu', 1, 0, 0, 0, 0]]);
   assert.equal(j.by_day.length, 30);

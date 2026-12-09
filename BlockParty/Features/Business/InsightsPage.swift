@@ -62,6 +62,11 @@ struct InsightsTab: View {
         .onAppear { if pushed { AppearanceStore.shared.releaseClock() } }
     }
 
+    /// The Place or Organizer page waiting, by name.
+    private var name: String {
+        owner.mine.flatMap { mine in places.first { $0.entryId == mine.target }?.name ?? mine.name } ?? "your business"
+    }
+
     /// The Check-in 1 page's waiting screen (Jesse's yes, 2026-12-07), on Shopify's sheet.
     private var waiting: some View {
         VStack(spacing: 0) {
@@ -71,10 +76,10 @@ struct InsightsTab: View {
                 .frame(width: 64, height: 64)
                 .background(Hue.insightsCard, in: Circle())
             Text("Waiting for approval")
-                .font(.inter(17, .semibold))
+                .font(.inter(18, .semibold))
                 .foregroundStyle(Hue.insightsInk)
                 .padding(.top, 16)
-            Text("Your Insights open once we confirm your business.")
+            Text("Your Insights open once we confirm \(name) is yours.")
                 .font(.inter(15))
                 .foregroundStyle(Hue.insightsQuiet)
                 .multilineTextAlignment(.center)
@@ -117,7 +122,7 @@ struct InsightsFrame<Content: View>: View {
                     Button(action: info) {
                         Image(systemName: "info.circle")
                             .font(.inter(20, .medium))
-                            .frame(width: 36, height: 36)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.press(.squish))
@@ -174,7 +179,9 @@ private struct InsightsBody: View {
                         case .content: InsightsContent(read: read, place: place, sort: sort)
                         case .audience: InsightsAudience(read: read)
                         }
-                    } else if failed {
+                    } else if !failed {
+                        ProgressView().tint(Hue.insightsQuiet).padding(.top, 40)
+                    } else {
                         Text("No connection. Pull to try again.")
                             .font(.inter(15))
                             .foregroundStyle(Hue.insightsQuiet)
@@ -222,6 +229,8 @@ private struct InsightsBody: View {
                             .padding(.horizontal, 12)
                             .frame(height: M.tabHeight)
                             .background(p == part ? Hue.insightsFill : .clear, in: RoundedRectangle(cornerRadius: M.tabCorner))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.press(.squish))
                     .accessibilityAddTraits(p == part ? .isSelected : [])
@@ -242,6 +251,8 @@ private struct InsightsBody: View {
                     .padding(.horizontal, 10)
                     .frame(height: M.pill)
                     .background(Hue.insightsFill, in: RoundedRectangle(cornerRadius: M.pillCorner))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .onChange(of: days) { Haptics.selection() }
                 if let read {
@@ -250,7 +261,7 @@ private struct InsightsBody: View {
                         .foregroundStyle(Hue.insightsFaint)
                 }
             }
-            .padding(.top, 12)
+            .padding(.top, 6)
             if part == .content {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -267,6 +278,8 @@ private struct InsightsBody: View {
                                     .frame(height: M.pill)
                                     .background(s == sort ? Hue.insightsInk : Hue.insightsFill,
                                                 in: RoundedRectangle(cornerRadius: M.pillCorner))
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.press(.squish))
                             .accessibilityAddTraits(s == sort ? .isSelected : [])
@@ -275,14 +288,14 @@ private struct InsightsBody: View {
                     .padding(.horizontal, M.inset)
                 }
                 .padding(.horizontal, -M.inset)
-                .padding(.top, 14)
+                .padding(.top, 8)
             }
             if part == .overview, let read {
                 InsightsNumbers(read: read, metric: $metric)
             }
         }
         .padding(.horizontal, M.inset)
-        .padding(.top, M.inset)
+        .padding(.top, M.inset - 6)
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Hue.insightsCard,
@@ -309,6 +322,7 @@ private struct InsightsAbout: View {
         ("Directions", "Taps on Directions on your page."),
         ("Opens", "How many times your Event or News page was opened."),
         ("Audience", "Ages, gender and active times show once 100 people follow you, so nobody can be picked out."),
+        ("—", "No earlier period to compare with yet. Insights began counting on Dec 6, 2026."),
     ]
 
     var body: some View {
@@ -479,6 +493,8 @@ struct InsightsLine: View {
     var empty = false
     /// The scale from the line's own lowest to its highest, not from 0: a running total of followers.
     var tight = false
+    /// What it draws, for VoiceOver.
+    var name = "By day"
 
     private var top: Int {
         let most = max(series.max() ?? 0, before?.max() ?? 0)
@@ -493,7 +509,7 @@ struct InsightsLine: View {
 
     var body: some View {
         Chart {
-            ForEach(Array((before ?? series.map { _ in 0 }).enumerated()), id: \.offset) { i, v in
+            ForEach(Array((tight ? [] : before ?? series.map { _ in 0 }).enumerated()), id: \.offset) { i, v in
                 LineMark(x: .value("Day", i), y: .value("Before", v), series: .value("Line", "before"))
                     .foregroundStyle(Hue.insightsCyan.opacity(0.55))
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 4]))
@@ -530,12 +546,13 @@ struct InsightsLine: View {
             }
         }
         .frame(height: height)
-        .accessibilityLabel("By day")
+        .accessibilityLabel(name)
         .accessibilityValue("\(series.reduce(0, +)) in all, most in a day \(series.max() ?? 0)")
     }
 
     private func label(_ i: Int) -> String {
-        guard let start, let day = Calendar.current.date(byAdding: .day, value: i, to: start) else { return "" }
-        return day.formatted(.dateTime.month(.abbreviated).day())
+        // A day is 24 hours on from the period's first: noon, so a clock change never moves it.
+        guard let start else { return "" }
+        return InsightsWords.day(start.addingTimeInterval(Double(i) * 86_400 + 43_200))
     }
 }

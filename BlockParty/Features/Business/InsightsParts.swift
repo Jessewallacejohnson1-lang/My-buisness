@@ -39,7 +39,7 @@ struct InsightsNumbers: View {
             .padding(.horizontal, -M.inset)
             .padding(.top, M.inset)
             InsightsLine(series: metric.series(read), before: metric.before(read),
-                         start: InsightsWords.date(read.start))
+                         start: InsightsWords.date(read.start), name: "\(metric.rawValue) by day")
                 .padding(.top, 10)
                 .animation(.smooth(duration: 0.25), value: metric)
             HStack(spacing: 16) {
@@ -109,6 +109,8 @@ struct InsightsOverview: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: M.pill)
                         .background(Hue.insightsFill, in: RoundedRectangle(cornerRadius: M.pillCorner))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(.squish))
                 .padding(.top, 14)
@@ -186,7 +188,7 @@ struct InsightsContent: View {
                 .frame(minWidth: 44, alignment: .trailing)
         }
         .padding(.horizontal, M.inset)
-        .frame(height: M.contentRow)
+        .frame(minHeight: M.contentRow)
         .overlay(alignment: .bottom) { Hue.insightsHair.frame(height: 1) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -221,7 +223,14 @@ struct InsightsAudience: View {
                                 read.now.netFollowers, read.before?.netFollowers))
                 Text("\(InsightsWords.signed(read.now.netFollowers)) in the last \(read.days) days")
                     .font(.inter(13)).foregroundStyle(Hue.insightsQuiet).padding(.top, 2)
-                if audience == nil {
+                if let audience {
+                    // At 100 followers the growth line and the follows sit here, as the approved page drew them.
+                    InsightsLine(series: InsightsWords.growth(audience, followers: read.followers), before: nil,
+                                 start: InsightsWords.date(read.start), height: 90, axes: false, tight: true,
+                                 name: "Follower growth over time")
+                        .padding(.top, 10)
+                    InsightsBreakdown(rows: [("Follows", "\(audience.follows)"), ("Unfollows", "\(audience.unfollows)")])
+                } else {
                     HStack(spacing: 10) {
                         Image(systemName: "lock").font(.inter(15, .medium))
                         Text("The parts below show at 100 followers. You have \(read.followers).")
@@ -235,13 +244,8 @@ struct InsightsAudience: View {
                     .padding(.top, 12)
                 }
             }
-            InsightsCard(title: "Follower growth over time") {
-                if let audience {
-                    InsightsLine(series: InsightsWords.growth(audience, followers: read.followers), before: nil,
-                                 start: InsightsWords.date(read.start), height: 90, axes: false, tight: true)
-                        .padding(.top, 10)
-                    InsightsBreakdown(rows: [("Follows", "\(audience.follows)"), ("Unfollows", "\(audience.unfollows)")])
-                } else {
+            if audience == nil {
+                InsightsCard(title: "Follower growth over time") {
                     InsightsValue(words: "", big: false)
                     InsightsLine(series: Array(repeating: 0, count: read.byDay.count), before: nil, start: nil,
                                  height: 90, axes: false, empty: true)
@@ -278,8 +282,13 @@ struct InsightsAudience: View {
                     }
                     .frame(height: 90, alignment: .bottom)
                     .padding(.top, 10)
-                    HStack {
-                        ForEach(["12 AM", "6 AM", "12 PM", "6 PM"], id: \.self) { Text($0); if $0 != "6 PM" { Spacer() } }
+                    // Each label under the bar its hour starts: 12 AM, 6 AM, 12 PM and 6 PM are bars 1, 3, 5 and 7.
+                    HStack(spacing: 6) {
+                        ForEach(0..<8, id: \.self) { i in
+                            Text(i % 2 == 0 ? ["12 AM", "6 AM", "12 PM", "6 PM"][i / 2] : "")
+                                .fixedSize()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     .font(.inter(12)).foregroundStyle(Hue.insightsQuiet).padding(.top, 4)
                 } else {

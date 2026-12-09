@@ -112,6 +112,8 @@ enum InsightsWords {
 
     /// "Nov 28".
     static func day(_ day: String?) -> String { day.flatMap { date($0) }.map { short.string(from: $0) } ?? "" }
+    /// "Nov 28", in Town time.
+    static func day(_ date: Date) -> String { short.string(from: date) }
 
     /// "Nov 8 – Dec 7", Shopify's range beside the days pill.
     static func range(_ insights: Insights) -> String { "\(day(insights.start)) – \(day(insights.end))" }
