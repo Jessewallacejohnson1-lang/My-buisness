@@ -100,7 +100,7 @@ export async function handle(body: any, db: Db, send: Send, jwt: () => Promise<s
   })
   const headers = { authorization: `bearer ${bearer}`, 'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10',
     ...(collapse ? { 'apns-collapse-id': collapse } : {}) }
-  const badges = new Map(people.map((p: { user_id: string; badge: number | null }) => [p.user_id, p.badge]))
+  const badges = new Map<string, number | null>(people.map((p: { user_id: string; badge: number | null }) => [p.user_id, p.badge]))
 
   const delivered = new Map<string, number>()
   const dead: string[] = []
