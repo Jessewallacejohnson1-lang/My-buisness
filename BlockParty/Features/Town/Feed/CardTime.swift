@@ -21,6 +21,8 @@ struct CardTime: View {
     let color: Color
     /// Over a picture "HAPPENING NOW" is milk white; false on a white card, grey.
     var onPicture = true
+    /// A game on now says plain "Now" (`HappeningNow.game`).
+    var game = false
     /// Lines at the default text sizes, one more at accessibility sizes: the game card's day over its time is 2.
     var lines = 1
 
@@ -42,7 +44,7 @@ struct CardTime: View {
 
     private var live: some View {
         HStack(spacing: PhotoChip.dotGap) {
-            HappeningNow(onPicture: onPicture)
+            HappeningNow(onPicture: onPicture, game: game)
             if let part {
                 Text(part)
                     .font(.sansSemibold(14))

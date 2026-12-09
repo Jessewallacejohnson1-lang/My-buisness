@@ -188,7 +188,7 @@ struct DailyTownCard: View {
                     // On now, the Town card's "HAPPENING NOW" (BP app happening-now 08).
                     ZStack(alignment: .topLeading) {
                         if event.isNow(now) {
-                            HappeningNow().transition(.opacity)
+                            HappeningNow(game: event.item.game != nil).transition(.opacity)
                         } else {
                             PhotoChip(text: when).transition(.opacity)
                         }

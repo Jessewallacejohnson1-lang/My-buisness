@@ -236,7 +236,7 @@ struct MapEventCard: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if live {
-                HappeningNow(onPicture: false)
+                HappeningNow(onPicture: false, game: item.game != nil)
                     .layoutPriority(1)
                     .transition(.opacity)
             }

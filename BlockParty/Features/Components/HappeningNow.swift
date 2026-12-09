@@ -12,16 +12,18 @@ import SwiftUI
 struct HappeningNow: View {
     /// Over a photo, a flyer's blur or the poster's ink: milk white. false on a white card: grey.
     var onPicture = true
+    /// A game says plain "Now" until its score is live, then its "Live" chip (Jesse: "unless it's a sports game").
+    var game = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: PhotoChip.dotGap) {
             Circle().fill(Hue.now).frame(width: 7, height: 7)
-            Text("Happening now")
+            Text(game ? "Now" : "Happening now")
                 .font(.sansSemibold(12))
                 .tracking(0.4)
-                .textCase(.uppercase)
+                .textCase(game ? nil : .uppercase)
                 .foregroundStyle(onPicture ? Color.white.opacity(0.85) : Hue.inkSecondary.onLightCanvas)
                 // At accessibility sizes it may take a second line, never spilling past its card.
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
@@ -29,7 +31,7 @@ struct HappeningNow: View {
         }
         .shadow(color: .black.opacity(onPicture ? 0.45 : 0), radius: 4, y: 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(FeedWhenLine.now.spoken)
+        .accessibilityLabel(game ? "Now" : FeedWhenLine.now.spoken)
     }
 }
 

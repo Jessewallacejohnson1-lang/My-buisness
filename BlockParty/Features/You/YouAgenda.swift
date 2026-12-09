@@ -317,7 +317,7 @@ private struct AgendaCard: View {
                 // The Town card's "Happening now" pill while it's on (BP app happening-now 08).
                 ZStack(alignment: .leading) {
                     if started {
-                        HappeningNow(onPicture: false).transition(.opacity)
+                        HappeningNow(onPicture: false, game: event.item.game != nil).transition(.opacity)
                     } else {
                         Text(when.text)
                             .font(.sans(13))
