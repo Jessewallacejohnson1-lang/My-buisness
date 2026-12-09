@@ -47,7 +47,7 @@ struct CardTime: View {
                 Text(part)
                     .font(.sansSemibold(14))
                     .foregroundStyle(color)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? lines + 1 : lines)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -55,13 +55,11 @@ struct CardTime: View {
     }
 
     private func words(_ text: String, spoken: String) -> some View {
-        HStack(spacing: PhotoChip.dotGap) {
-            Text(text)
-                .font(.sansSemibold(14))
-                .foregroundStyle(color)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? lines + 1 : lines)
-        }
-        .accessibilityElement(children: .ignore)
+        Text(text)
+            .font(.sansSemibold(14))
+            .foregroundStyle(color)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? lines + 1 : lines)
+            .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
 }

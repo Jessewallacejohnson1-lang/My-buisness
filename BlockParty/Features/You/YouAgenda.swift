@@ -315,13 +315,17 @@ private struct AgendaCard: View {
             // Opening only adds below: the time and the title's first line stay put.
             VStack(alignment: .leading, spacing: 0) {
                 // The Town card's "Happening now" pill while it's on (BP app happening-now 08).
-                if started {
-                    HappeningNowPill(fill: Hue.fill)
-                } else {
-                    Text(when.text)
-                        .font(.sans(13))
-                        .foregroundStyle(Hue.inkSecondary)
+                ZStack(alignment: .leading) {
+                    if started {
+                        HappeningNowPill(fill: Hue.fill.onLightCanvas).transition(.opacity)
+                    } else {
+                        Text(when.text)
+                            .font(.sans(13))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .transition(.opacity)
+                    }
                 }
+                .animation(reduceMotion ? nil : Motion.smooth, value: started)
                 title
                 if open {
                     VStack(alignment: .leading, spacing: 0) {

@@ -20,6 +20,8 @@ struct HappeningNowPill: View {
     static let dot: CGFloat = 7
     static let gap: CGFloat = 5
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(spacing: Self.gap) {
             Circle().fill(Hue.now).frame(width: Self.dot, height: Self.dot)
@@ -28,8 +30,9 @@ struct HappeningNowPill: View {
                 .tracking(0.4)
                 .textCase(.uppercase)
                 .foregroundStyle(Hue.ink.onLightCanvas)
-                .lineLimit(1)
-                .fixedSize()
+                // At accessibility sizes it may take a second line, never spilling past its card.
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
         }
         .padding(.horizontal, Self.side)
         .frame(minHeight: Self.height)

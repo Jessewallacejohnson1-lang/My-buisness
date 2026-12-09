@@ -16,8 +16,7 @@ struct PhotoChip: View {
     static let inset: CGFloat = 10
     static let height: CGFloat = 30
     private static let padding: CGFloat = 15
-    /// The game card plan's measures (BP app docs/plans/game-card): an 8 pt dot, 6 pt before the words.
-    static let dotSide: CGFloat = 8
+    /// The game card plan's gap (BP app docs/plans/game-card): 6 pt before the words, as after the pill.
     static let dotGap: CGFloat = 6
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

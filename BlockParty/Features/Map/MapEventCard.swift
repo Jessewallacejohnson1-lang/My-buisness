@@ -237,8 +237,11 @@ struct MapEventCard: View {
             Spacer(minLength: 0)
             if live {
                 HappeningNowPill(fill: Hue.fill.onLightCanvas)
+                    .layoutPriority(1)
+                    .transition(.opacity)
             }
         }
+        .animation(reduceMotion ? nil : Motion.smooth, value: live)
         .accessibilityHidden(true)
     }
 
