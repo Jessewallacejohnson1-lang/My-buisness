@@ -622,6 +622,8 @@ def hs_meets(rows, today, our_keys):
         if (day > today or not name or (m and float(m[1]) + float(m[2]) > 0) or not ours(r, our_keys)
                 or LOWER.search(name) or re.search(r"\bscrimmage\b", name, re.I)):
             continue
+        if re.search(r"\bdiving\b", name, re.I) and not re.search(r"\bswim", name, re.I):
+            continue  # a diving-only meet: the swim meet after it carries the team's place
         if not re.search(r"\b(meet|invite|invitational|open|relays?|championships?|classic|sections?|state|"
                          r"conference|true team|quad|triangular)\b", name, re.I):
             continue  # a dual's row with no score yet ("St. Cloud Tech") is not a meet
@@ -635,16 +637,17 @@ def gender_says(text):
     return {g for g, w in (("girls", r"\bgirls?'?\b|\bwomen"), ("boys", r"\bboys?'?\b|\bmen'?s?\b")) if re.search(w, t)}
 
 
-def meet_place(meet, our_word, gender, sport, posts):
+def meet_place(meet, our_word, gender, sport, posts, until=None):
     """The team's place at a meet from WJON posts within three days of it, about its sport and naming the meet:
     a standings block of "Team - 563" lines (place by order, ties shared; "of N" only when the post says N teams took
     part), or a sentence "Rocori finished seventh". Returns {place, of, score}, None when no post says, or "disagree"
-    when two posts give two places. A girls' or boys' heading or sentence must be the team's; with none, the post's."""
+    when two posts give two places. A girls' or boys' heading or sentence must be the team's; with none, the post's.
+    A post from the day of the team's next meet (`until`) or later is about that one."""
     day = date.fromisoformat(meet["date"])
     words = [w for w in re.findall(r"[a-z]+", meet["name"].lower()) if w not in GENERIC and len(w) > 2]
     found = []
     for posted, lines in posts:
-        if not day <= posted <= day + timedelta(WJON_DAYS):
+        if not day <= posted <= day + timedelta(WJON_DAYS) or (until and posted >= until):
             continue
         text = " ".join(lines).lower()
         if not any(w in text for w in SPORT_WORDS[sport]) or (words and not any(w in text for w in words)):
@@ -823,13 +826,14 @@ def check_meets(meets, kept, school, gender, sport, checks, start):
     our_word = re.sub(r"^st\. cloud ", "", SCHOOLS[school][1].lower())
     out, wrong = [], []
     for g in meets:
+        until = min((date.fromisoformat(m["date"]) for m in meets if m["date"] > g["date"]), default=None)
         before = kept.get((g["date"], g["name"]))
         if before and before.get("check"):
             g = g | {k: before.get(k) for k in ("place", "of", "score", "check")}
         else:
             first = date.fromisoformat(start)
             since = max(first, checks.today - timedelta(WJON_DAYS + 2)) if before else first
-            got = meet_place(g, our_word, gender, sport, checks.meet_posts(since))
+            got = meet_place(g, our_word, gender, sport, checks.meet_posts(since), until)
             if got == "disagree":
                 wrong.append(g)
             elif got:
@@ -1139,12 +1143,13 @@ def selftest():
     swim = [row("9/3/2026", "Brainerd", "98-88", "W", "Sartell"), row("9/26/2026", "Brainerd Invite", "0-0", "T"),
             row("10/9/2026", "True Team Section", ""), row("10/20/2026", "St. Cloud Tech", "", "", "Sartell"),
             row("10/29/2026", "Central Lakes Conference JV Diving Meet", ""),
+            row("10/29/2026", "Central Lakes Conference Diving Meet", ""),
             row("10/31/2026", "Central Lakes Conference Meet", ""), row("11/12/2026", "Section 6A Girls Swim Meet", ""),
             row("11/13/2026", "Section 6A Girls Swim Meet", ""), row("12/20/2026", "Holiday Invite", "")]
     sk = team_keys(swim, "sartell")
     check("a meet's 0-0 is no game", [(g["opponent"], g["us"]) for g in hs_games(swim, date(2026, 12, 8), sk)],
           [("Brainerd", 98)])
-    check("meets: no JV, a dual with no score left out, a meet over two days once, nothing ahead, its round",
+    check("meets: no JV, no diving-only meet, a dual with no score left out, a meet over two days once, nothing ahead, its round",
           [(m["date"], m["name"], m["round"]) for m in hs_meets(swim, date(2026, 12, 8), sk)],
           [("2026-09-26", "Brainerd Invite", None), ("2026-10-09", "True Team Section", "Section"),
            ("2026-10-31", "Central Lakes Conference Meet", "Conference"),
@@ -1172,6 +1177,8 @@ def selftest():
     check("a sentence's place", meet_place(state, "rocori", "girls", "cross country", story),
           {"place": 7, "of": None, "score": None})
     check("the girls' sentence isn't the boys'", meet_place(state, "rocori", "boys", "cross country", story), None)
+    check("a post on the next meet's day is that meet's", meet_place(clc, "rocori", "girls", "swim", post,
+                                                                     until=date(2026, 11, 1)), None)
     check("too late a post", meet_place(state, "rocori", "girls", "cross country",
                                         [(date(2026, 11, 12), story[0][1])]), None)
 
