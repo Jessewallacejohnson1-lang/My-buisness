@@ -222,7 +222,7 @@ struct SmallEventCard: View {
             }
         }
         Text(item.title)
-            .font(.display(18))
+            .font(.sansSemibold(17))
             .foregroundStyle(Hue.ink)
             .lineLimit(2)
             .multilineTextAlignment(.leading)

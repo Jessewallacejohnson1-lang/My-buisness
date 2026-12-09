@@ -44,7 +44,7 @@ struct PlaceCard: View {
                              name: place.name)
         } words: {
             Text(place.name)
-                .font(.display(18))
+                .font(.sansSemibold(17))
                 .foregroundStyle(Hue.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
