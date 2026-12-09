@@ -88,7 +88,11 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         var of: Int? = nil
         var score: String? = nil
 
-        var title: String { name ?? other ?? "" }
+        /// "Central Lakes Conference", as the mock wrote it: the league's trailing "Meet" goes, the row is one line.
+        var title: String {
+            guard let name else { return other ?? "" }
+            return name.hasSuffix(" Meet") ? String(name.dropLast(5)) : name
+        }
         var mark: String? {
             guard let us, let them else { return nil }
             return us > them ? "W" : us < them ? "L" : "T"

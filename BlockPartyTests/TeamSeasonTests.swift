@@ -96,7 +96,7 @@ final class TeamSeasonTests: XCTestCase {
     func testMeetsReadAndAMeetWithNoPlaceStaysOff() throws {
         let s = try Supabase.decode(swim, as: TeamSeason.self)
         let lines = TeamSeasonWords.lines(s)
-        XCTAssertEqual(lines.map(\.title), ["Central Lakes Conference Meet", "Willmar"])
+        XCTAssertEqual(lines.map(\.title), ["Central Lakes Conference", "Willmar"])
         XCTAssertEqual(lines[0].place, 1)
         XCTAssertEqual(TeamSeasonWords.lines(try season()).map(\.title), ["DePauw", "St. Scholastica"],
                        "a game sport's results become the same rows")
