@@ -21,7 +21,7 @@ false). See the High schools section below. Their player stats (team-pages 03) c
 one page a team (BOUND), each kid as first initial and last name: Bound fills the stat tabs and the players, and the
 record and games only for a season the league's reader hasn't written yet, so the two never take turns.
 A meet's place comes from the team's Bound page first (team-pages 08), then WJON, then the league's own section and
-state results (team-pages 09; pictures are read on the Mac only, pdf_ocr.swift). A meet sport is read again each Sunday
+state results (team-pages 09; pictures are read on the Mac only, pdf_ocr.swift). A meet sport is read again once a week (each team its own day)
 until four weeks after its season, for places entered late.
 
   python3 sources/scripts/team_seasons.py --selftest
@@ -1152,10 +1152,13 @@ def hs_due(db, today, team, league_act):
                                f"&event_date=gte.{since}&event_date=lt.{today.isoformat()}&status=eq.approved&limit=1"))
 
 
-def weekly(base, end, today):
-    """A meet sport's Sunday read, until four weeks after its season ends: a coach who enters a place on Bound after
-    the team's last meet, or the league's results posted late, still reach the page (team-pages 09)."""
-    return base in MEETS and today.weekday() == 6 and today <= date.fromisoformat(end) + timedelta(28)
+def weekly(base, end, today, key):
+    """A meet sport's weekly read, until four weeks after its season ends: a coach who enters a place on Bound after
+    the team's last meet, or the league's results posted late, still reach the page (team-pages 09). Each team has
+    its own weekday (by `key`, its activity id), so the reads spread over the week: all of them on one morning
+    (about 35 in winter, Bound's pages 10 s apart) would pass the cloud's 10 minutes a command."""
+    return (base in MEETS and today.weekday() == sum(map(ord, str(key))) % 7
+            and today <= date.fromisoformat(end) + timedelta(28))
 
 
 SECTION = re.compile(r"\b([1-8])\s*(A{1,4})\b")
@@ -1192,7 +1195,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             end = min(end, (date.fromisoformat(start) + timedelta(214)).isoformat())
             prior = have.get((a["id"], name))
             unchecked = any("check" not in g for g in (prior or {}).get("games") or [])
-            if (prior and not every and not unchecked and not weekly(base, end, today)
+            if (prior and not every and not unchecked and not weekly(base, end, today, a["id"])
                     and not hs_due(db, today, school, act)):
                 continue
             try:
@@ -1594,8 +1597,10 @@ Final Standings | Score | Scoring Order
           ([(g["name"], g["place"], g["check"]) for g in out], len(clash)),
           ([("Central Lakes Conference Meet", 3, "bound"), ("MSHSL State Cross Country Meet", 2, "mshsl"),
             ("Section 6A Girls Swim Meet", 1, "mshsl")], 1))
-    check("Sunday reads till four weeks after the season", [weekly("swim", "2026-11-20", date(2026, d, n)) for d, n in
-                                                           ((12, 13), (12, 20), (12, 14))], [True, False, False])
+    day = sum(map(ord, "k")) % 7  # "k"'s weekday: 2026-12-14 is a Monday (0)
+    check("a weekly read on the team's own day, till four weeks after the season",
+          [weekly("swim", "2026-11-20", date(2026, 12, 14 + day + w), "k") for w in (0, 1, 7)],
+          [True, False, False])
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
