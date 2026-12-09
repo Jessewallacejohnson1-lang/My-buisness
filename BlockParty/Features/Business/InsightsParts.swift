@@ -84,7 +84,7 @@ struct InsightsOverview: View {
                         .font(.inter(15)).foregroundStyle(Hue.insightsQuiet).padding(.top, 12)
                 }
                 ForEach(Array(top)) { item in
-                        NavigationLink { InsightsItemPage(item: item, place: place) } label: {
+                        NavigationLink(value: InsightsItemRoute(item: item)) {
                             HStack(spacing: 12) {
                                 InsightsThumb(image: item.image, place: place)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -156,7 +156,7 @@ struct InsightsContent: View {
             }
             LazyVStack(spacing: 0) {
                 ForEach(rows) { item in
-                    NavigationLink { InsightsItemPage(item: item, place: place) } label: { row(item) }
+                    NavigationLink(value: InsightsItemRoute(item: item)) { row(item) }
                         .buttonStyle(.press(.row))
                 }
             }
@@ -328,8 +328,14 @@ private extension Array {
 /// Opens).
 struct InsightsItemPage: View {
     let item: Insights.Item
-    let place: SearchItem?
     @Environment(\.dismiss) private var dismiss
+    @Environment(OwnerModel.self) private var owner
+    @Environment(SearchModel.self) private var search
+
+    /// Your Place's Search item, for its logo where the item has no picture.
+    private var place: SearchItem? {
+        owner.linked.flatMap { mine in mine.kind == "page" ? nil : search.items.first { $0.entryId == mine.target } }
+    }
 
     var body: some View {
         InsightsFrame(title: item.isEvent ? "Event insights" : "News insights", back: { dismiss() }) {
@@ -361,5 +367,39 @@ struct InsightsItemPage: View {
             }
         }
         .onAppear { AppearanceStore.shared.releaseClock() }
+    }
+}
+
+/// The strip under the name on your own Place or Organizer page (07's screen 6, Check-in 1's page): Insights and the
+/// people reached in the last 30 days; a tap opens Insights.
+struct InsightsStrip: View {
+    let mine: OwnerModel.Mine
+    @Environment(OwnerModel.self) private var owner
+    @State private var people: Int?
+
+    var body: some View {
+        NavigationLink(value: InsightsRoute()) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Insights").font(.sansSemibold(15)).foregroundStyle(Hue.ink)
+                    Text(people.map { "\($0) \($0 == 1 ? "person" : "people") reached in the last 30 days" } ?? " ")
+                        .font(.sans(14))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .contentTransition(.numericText())
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.sansSemibold(14)).foregroundStyle(Hue.inkSecondary)
+            }
+            .padding(.vertical, 11)
+            .padding(.horizontal, 14)
+            .background(Hue.fill, in: RoundedRectangle(cornerRadius: Radius.tile))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityHint("Opens your Insights")
+        .task {
+            let read = try? await InsightsAPI(db: owner.api.db).read(mine, days: 30)
+            withAnimation(Motion.smooth) { people = read?.now.people }
+        }
     }
 }

@@ -65,6 +65,15 @@ struct Insights: Decodable, Equatable {
     }
 }
 
+/// Insights on the shell's stack, from the strip on your own Place or Organizer page (Check-in 1's page, Jesse's yes
+/// 2026-12-07), with a back button.
+struct InsightsRoute: Hashable {}
+
+/// One Event's or News story's numbers, from a row.
+struct InsightsItemRoute: Hashable {
+    let item: Insights.Item
+}
+
 /// The server call (`insights`).
 struct InsightsAPI {
     let db: Supabase

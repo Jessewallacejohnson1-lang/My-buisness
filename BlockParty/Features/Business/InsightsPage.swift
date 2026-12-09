@@ -42,11 +42,15 @@ private typealias M = InsightsSize
 struct InsightsTab: View {
     /// Search's Places, for the Place's logo where an Event or News has no picture.
     let places: [SearchItem]
+    /// Pushed from the strip on your page: a back button in place of the big title.
+    var pushed = false
     @Environment(OwnerModel.self) private var owner
+    @Environment(\.dismiss) private var dismiss
     @State private var showingAbout = false
 
     var body: some View {
-        InsightsFrame(title: "Insights", info: owner.linked == nil ? nil : { showingAbout = true }) {
+        InsightsFrame(title: "Insights", back: pushed ? { dismiss() } : nil,
+                      info: owner.linked == nil ? nil : { showingAbout = true }) {
             if let mine = owner.linked {
                 InsightsBody(mine: mine, place: mine.kind == "page" ? nil : places.first { $0.entryId == mine.target })
             } else {
@@ -55,6 +59,7 @@ struct InsightsTab: View {
         }
         .environment(\.insightsAbout, $showingAbout)
         .sheet(isPresented: $showingAbout) { InsightsAbout() }
+        .onAppear { if pushed { AppearanceStore.shared.releaseClock() } }
     }
 
     /// The Check-in 1 page's waiting screen (Jesse's yes, 2026-12-07), on Shopify's sheet.

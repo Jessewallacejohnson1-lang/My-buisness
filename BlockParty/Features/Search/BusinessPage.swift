@@ -637,6 +637,10 @@ private struct BusinessPageContent: View {
                     .animation(Motion.smooth, value: kind)
                     .padding(.top, SearchMetric.bizKindTop)
             }
+            // Your own Place: its Insights (business-accounts 11).
+            if state == .linked, let mine = owner.linked {
+                InsightsStrip(mine: mine).padding(.top, 16)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
