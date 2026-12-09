@@ -79,4 +79,93 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(TeamSeasonWords.number("+3"), 3)
         XCTAssertNil(TeamSeasonWords.number("-"))
     }
+
+    // MARK: Meet results (team-pages 04)
+
+    /// Sartell-St. Stephen girls swim as the 04 version of `team_season` answers it: duals and meets in `meets`,
+    /// `results` empty; a meet with no place yet among them.
+    private let swim = Data("""
+    {"activity": {"id": "a1", "name": "Swim & Dive - Girls"},
+     "team": {"id": "t2", "slug": "sartell", "name": "Sartell", "short": "Sartell", "logo": null, "colors": ["#1A4EA2"]},
+     "photos": [], "next": null, "results": [], "tabs": [], "players": [],
+     "season": {"season": "2026-27", "wins": 10, "losses": 0, "ties": 0, "conf": null, "conf_wins": null,
+                "conf_losses": null, "conf_ties": null, "points_for": null, "points_against": null, "source": "x"},
+     "meets": [{"kind": "meet", "date": "2026-11-13", "name": "Section 6A Girls Swim Meet", "round": "Section",
+                "place": null, "of": null, "score": null, "check": "none", "logo": null, "other": null},
+               {"kind": "meet", "date": "2026-10-31", "name": "Central Lakes Conference Meet", "round": "Conference",
+                "place": 1, "of": 11, "score": "563", "check": "wjon", "logo": null, "other": null},
+               {"kind": "dual", "date": "2026-10-13", "opponent": "Willmar", "other": "Willmar", "logo": null,
+                "home": null, "us": 110, "them": 64, "round": null, "team_id": "willmar"}]}
+    """.utf8)
+
+    func testMeetsReadAndAMeetWithNoPlaceStaysOff() throws {
+        let s = try Supabase.decode(swim, as: TeamSeason.self)
+        let lines = TeamSeasonWords.lines(s)
+        XCTAssertEqual(lines.map(\.title), ["Central Lakes Conference", "Willmar"])
+        XCTAssertEqual(lines[0].place, 1)
+        XCTAssertEqual(TeamSeasonWords.lines(try season()).map(\.title), ["DePauw", "St. Scholastica"],
+                       "a game sport's results become the same rows")
+    }
+
+    func testAMeetTeamsCardSaysItsDualsAndItsFurthestFinish() throws {
+        let s = try Supabase.decode(swim, as: TeamSeason.self)
+        let blocks = TeamSeasonWords.meetBlocks(s)
+        XCTAssertEqual(blocks.map(\.0), ["10–0", "1st"])
+        XCTAssertEqual(blocks.map(\.1), ["Duals", "Conference"])
+        XCTAssertTrue(TeamSeasonWords.meetBlocks(try season()).isEmpty, "a game sport keeps Overall")
+    }
+
+    func testCrossCountryWithNoDualsShowsNoZeroAndTheStateBeatsTheConference() throws {
+        let xc = Data("""
+        {"activity": {"id": "a2", "name": "Cross Country (girls)"},
+         "team": {"id": "t3", "slug": "rocori", "name": "ROCORI", "short": "ROCORI", "logo": null, "colors": null},
+         "photos": [], "next": null, "results": [], "tabs": [], "players": [], "season": null,
+         "meets": [{"kind": "meet", "date": "2026-11-07", "name": "State Meet", "round": "State", "place": 7,
+                    "of": null, "score": null},
+                   {"kind": "meet", "date": "2026-10-20", "name": "Central Lakes Conference", "round": "Conference",
+                    "place": 3, "of": 8, "score": "78"}]}
+        """.utf8)
+        let s = try Supabase.decode(xc, as: TeamSeason.self)
+        XCTAssertEqual(TeamSeasonWords.meetBlocks(s).map(\.0), ["7th"])
+        XCTAssertEqual(TeamSeasonWords.meetBlocks(s).map(\.1), ["State"])
+    }
+
+    func testGymnasticsKeepsItsDecimalsAndItsBestScore() throws {
+        let gym = Data("""
+        {"activity": {"id": "a3", "name": "Gymnastics"},
+         "team": {"id": "t4", "slug": "sauk-rapids-rice", "name": "Sauk Rapids-Rice", "short": "Sauk Rapids-Rice",
+                  "logo": null, "colors": null},
+         "photos": [], "next": null, "results": [], "tabs": [], "players": [],
+         "season": {"season": "2026-27", "wins": 1, "losses": 0, "ties": 0, "conf": null, "conf_wins": null,
+                    "conf_losses": null, "conf_ties": null, "points_for": null, "points_against": null, "source": "x"},
+         "meets": [{"kind": "dual", "date": "2026-12-04", "opponent": "Willmar", "other": "Willmar", "logo": null,
+                    "home": null, "us": 134.63, "them": 134, "round": null}]}
+        """.utf8)
+        let s = try Supabase.decode(gym, as: TeamSeason.self)
+        let line = try XCTUnwrap(TeamSeasonWords.lines(s).first)
+        XCTAssertEqual(line.mark, "W")
+        XCTAssertEqual(TeamSeasonWords.score(line.us!), "134.63")
+        XCTAssertEqual(TeamSeasonWords.score(line.them!), "134")
+        XCTAssertEqual(TeamSeasonWords.meetBlocks(s).map(\.0), ["1–0", "134.63"])
+        XCTAssertEqual(TeamSeasonWords.meetBlocks(s).map(\.1), ["Duals", "Best score"])
+    }
+
+    func testTheGenderComesFirstInATeamsName() {
+        XCTAssertEqual(TeamSeasonWords.sportName("Swim & Dive - Girls"), "Girls Swim & Dive")
+        XCTAssertEqual(TeamSeasonWords.sportName("Gymnastics"), "Gymnastics")
+        XCTAssertEqual(TeamSeasonWords.sportName("Girls Cross Country"), "Girls Cross Country")
+    }
+
+    func testPlacesReadAsSpoken() {
+        XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(TeamSeasonWords.ordinal),
+                       ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"])
+    }
+
+    func testAMeetRowSaysItsPlaceWholeToVoiceOver() throws {
+        let s = try Supabase.decode(swim, as: TeamSeason.self)
+        let line = TeamSeasonWords.lines(s)[0]
+        XCTAssertEqual(TeamSeasonWords.result(line, sport: s.activity.name), "1st of 11 teams, 563 points")
+        XCTAssertEqual(TeamSeasonWords.points(line, sport: s.activity.name), "563 pts")
+        XCTAssertEqual(TeamSeasonWords.points(line, sport: "Gymnastics"), "563")
+    }
 }

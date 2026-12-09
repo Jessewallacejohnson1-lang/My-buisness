@@ -135,11 +135,6 @@ nonisolated enum SearchMetric {
 
     // The business page (`BusinessPage`). Laid out as a Profile (`ProfileMetric`, place-pages 08)
     // with the Event page's sides and rows (`EventPage.Metric`); these are its own.
-    static let openResponse: CGFloat = 0.5
-    static let openDamping: CGFloat = 0.84
-    static let closeResponse: CGFloat = 0.4
-    static let settleResponse: CGFloat = 0.45
-    static let settleDamping: CGFloat = 0.9
     /// What it is, 4 pt under its name, and About 24 pt under the link icons (the mock's `.kd`, `.ics`,
     /// `.abt`; profile-left 04). The lines a finger taps (hours, street, each link icon) are each a 44 pt
     /// box, stacked with no gap and the icons side by side, so none is under 44 and none overlaps
@@ -154,18 +149,6 @@ nonisolated enum SearchMetric {
     static let bizAboutTop: CGFloat = 24
     /// The friends who follow it, under the link icons (picked).
     static let bizFriendsTop: CGFloat = 12
-    static let bizBackFrom: CGFloat = 0.6
-    /// The band under the safe area's top that a drag down closes the page from.
-    static let bizBand: CGFloat = 69
-    /// A drag on the band counts once it has gone this far, so it can tell up and down from
-    /// sideways.
-    static let bizDragStart: CGFloat = 10
-    /// A finger drag this long closes the page from fully open.
-    static let bizDrag: CGFloat = 520
-    static let bizOverDrag: CGFloat = 1.04
-    /// Let go faster than this downward (pt/s), or under this far open, and it closes.
-    static let bizFlick: CGFloat = 500
-    static let bizKeepOpen: CGFloat = 0.6
     static let liftStretch: CGFloat = 1.6
     static let liftFade: Double = 0.25
     /// The address and link rows' glyph box: wide enough for the globe, so every row's words
@@ -191,7 +174,7 @@ struct SearchPage: View {
     /// Around town's shuffle: a new one each visit, since the shell builds the tab again on every
     /// switch, and the same one back from an Event page, so the grid never moves under the thumb.
     @State private var seed = UInt64.random(in: 0 ... .max)
-    @State private var opener = BusinessOpener()
+    @Environment(Opener.self) private var opener
     /// Each page follows the tilt on its own: a pushed row's page has its own.
     @State private var tilt = PhoneTilt()
     /// How far the Sports grid's scroll has carried the header (`CarriedHeader`).
@@ -232,15 +215,12 @@ struct SearchPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             Group {
-                // Covered by an open business, the logos stop following the tilt.
-                content.environment(opener.isOpen ? nil : tilt)
+                content
                 CarriedHeader(travel: travel) { header }
             }
             .environment(\.colorScheme, sports ? .dark : scheme)
-            BusinessPage()
         }
         .environment(model)
-        .environment(opener)
         .following(tilt)
         .navigationDestination(for: SearchShelf.self) { shelf in
             SearchShelfPage(shelf: shelf).environment(model)
@@ -258,7 +238,6 @@ struct SearchPage: View {
         .onChange(of: model.places.count, initial: true) { openDebugBusiness() }
         #endif
         .onAppear {
-            opener.reduceMotion = reduceMotion
             #if DEBUG
             if let debug = Self.debugChip { model.chip = debug }
             if let debug = Self.debugWords { model.words = debug }
@@ -269,8 +248,9 @@ struct SearchPage: View {
         .onChange(of: fieldFocused) { _, focused in
             if focused { model.searching = true }
         }
-        .onChange(of: opener.item?.id) { _, id in
-            if id != nil { fieldFocused = false }
+        // A page pushed over Search takes the keyboard down with it.
+        .onChange(of: opener.path.count) { _, count in
+            if count > 0 { fieldFocused = false }
         }
         // Neighbours are asked for as the words change, and again once an account logs in;
         // only under All, the pill that shows them.
@@ -599,17 +579,15 @@ struct SearchPage: View {
     private static var debugWords: String? { LaunchFlags.value(.searchWords) }
     /// Once a launch, so coming back to Search doesn't open it again.
     private static var debugBusinessOpened = false
-    /// `-open-business <id>` (with `-open-tab search`): opens that Place's page once
-    /// Search has read it, out of a small tile mid-screen as from a photo card, so a
-    /// place-photos check needn't find it on the wall (BP app backlog 03). The id is the
+    /// `-open-business <id>` (with `-open-tab search`): pushes that Place's page once
+    /// Search has read it, so a place-photos check needn't find it on the wall (BP app backlog 03). The id is the
     /// place's `places.id` or its Google `place_id`.
     private func openDebugBusiness() {
         guard !Self.debugBusinessOpened, let id = LaunchFlags.value(.openBusiness),
               let item = model.items.first(where: { $0.id == id || $0.id == "p:\(id)" || $0.placeID == id }),
               item.opens else { return }
         Self.debugBusinessOpened = true
-        let size = SearchMetric.logoOnTile, rect = CGRect(x: 160, y: 400, width: size, height: size)
-        opener.open(item, from: .tile(item, box: rect, radius: 0))
+        opener.open(.place(item))
     }
     /// `-search-focus`: opens on the recents, as after a tap on the field.
     private static var debugSearching: Bool {
@@ -763,22 +741,16 @@ struct ShelfSkeleton: View {
 private struct RowLogo: View {
     let item: SearchItem
     @Environment(SearchModel.self) private var model
-    @Environment(BusinessOpener.self) private var opener
-    @State private var frame = FrameBox()
+    @Environment(Opener.self) private var opener
 
     var body: some View {
         let size = SearchMetric.logoOnRow
         Button {
-            // No tile to grow out of: the backdrop grows from the logo, as from the wall.
-            let rect = frame.rect
             model.remember(item.id)
-            opener.open(item, from: .init(logo: rect, box: rect, radius: 0, shadow: item.markShadow))
+            opener.open(.place(item))
         } label: {
             PlaceMark(item: item, side: size)
-                .opacity(opener.isAway(item) ? 0 : 1)
-                .animation(nil, value: opener.isAway(item))
                 .contentShape(Rectangle())
-                .trackFrame(frame)
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel(item.name)
@@ -848,19 +820,15 @@ private struct LogoWall: View {
 private struct WallLogo: View {
     let item: SearchItem
     @Environment(SearchModel.self) private var model
-    @Environment(BusinessOpener.self) private var opener
-    @State private var frame = FrameBox()
+    @Environment(Opener.self) private var opener
 
     private var shadow: Color { Hue.hsl(Hue.searchStudioHue, 15, 18) }
 
     var body: some View {
         let size = SearchMetric.logoOnWall
         Button {
-            let cell = frame.rect
-            let rect = CGRect(x: cell.midX - size / 2, y: cell.minY + cell.height * SearchMetric.logoCenterY - size / 2,
-                              width: size, height: size)
             model.remember(item.id)
-            opener.open(item, from: .init(logo: rect, box: rect, radius: 0, shadow: shadow))
+            opener.open(.place(item))
         } label: {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
@@ -870,10 +838,7 @@ private struct WallLogo: View {
                             .position(x: cell.size.width / 2, y: cell.size.height * SearchMetric.logoCenterY)
                     }
                 }
-                .opacity(opener.isAway(item) ? 0 : 1)
-                .animation(nil, value: opener.isAway(item))
                 .contentShape(Rectangle())
-                .trackFrame(frame)
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel(item.name)
@@ -887,8 +852,7 @@ struct PhotoCard: View {
     /// New in St. Joseph's cards wear the mock's yellow New tag (five-tabs 04).
     var new = false
     @Environment(SearchModel.self) private var model
-    @Environment(BusinessOpener.self) private var opener
-    @State private var photoFrame = FrameBox()
+    @Environment(Opener.self) private var opener
 
     var body: some View {
         // A logo in place of a photo keeps its squish (framed-card 04).
@@ -899,10 +863,6 @@ struct PhotoCard: View {
                     .frame(height: SearchMetric.cardPhoto)
                     .overlay(alignment: .topLeading) { if new { NewTag() } }
                     .clipShape(RoundedRectangle(cornerRadius: Radius.photoCard, style: .continuous))
-                    // Away on its business's page while that is open: there is only ever one.
-                    .opacity(opener.isAway(item, from: photoFrame.rect) ? 0 : 1)
-                    .animation(nil, value: opener.isAway(item))
-                    .trackFrame(photoFrame)
                 Text(item.name)
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.ink)
@@ -925,12 +885,10 @@ struct PhotoCard: View {
         .accessibilityLabel([new ? "New" : nil, item.name, item.line(.now)].compactMap { $0 }.joined(separator: ", "))
     }
 
-    /// A restaurant or coffee shop opens its page from the photo: the photo itself grows into the
-    /// page's top photo (BP app place-photos 10).
     private func tap() {
         model.remember(item.id)
         guard item.opens else { return }
-        opener.open(item, from: .tile(item, box: photoFrame.rect, radius: Radius.photoCard))
+        opener.open(.place(item))
     }
 }
 
@@ -1026,9 +984,8 @@ struct ItemRow: View {
     let item: SearchItem
     var removable = false
     @Environment(SearchModel.self) private var model
-    @Environment(BusinessOpener.self) private var opener
+    @Environment(Opener.self) private var opener
     @Environment(\.colorScheme) private var scheme
-    @State private var avatarFrame = FrameBox()
     /// Its photo couldn't load: the row shows what kind of thing it is, as a row with no photo does (backlog 20).
     @State private var photoFailed = false
 
@@ -1043,7 +1000,6 @@ struct ItemRow: View {
                     if star != nil { Color.clear.frame(width: SearchMetric.star) }
                     avatar
                         .frame(width: SearchMetric.avatar, height: SearchMetric.avatar)
-                        .trackFrame(avatarFrame)
                     // Each minute, so an Event's "In 20 min" counts down and turns Now (BP app happening-now 07).
                     TimelineView(.everyMinute) { context in
                         VStack(alignment: .leading, spacing: 0) {
@@ -1124,13 +1080,9 @@ struct ItemRow: View {
             SearchPhoto(item: item).clipShape(Circle())
         } else if item.logo != nil {
             PlaceMark(item: item, side: SearchMetric.avatar)
-                .opacity(opener.isAway(item) ? 0 : 1)
-                .animation(nil, value: opener.isAway(item))
         } else if item.rowPhoto != nil, !photoFailed {
             SearchPhoto(item: shown, credit: false, onFailure: { photoFailed = true })
                 .clipShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
-                .opacity(opener.isAway(item) ? 0 : 1)
-                .animation(nil, value: opener.isAway(item))
         } else {
             Image(systemName: item.glyph)
                 .font(.glyph(SearchMetric.rowGlyph))
@@ -1141,14 +1093,7 @@ struct ItemRow: View {
     private func tap() {
         model.remember(item.id)
         guard item.opens else { return }
-        let box = avatarFrame.rect, size = SearchMetric.avatar
-        let rect = CGRect(x: box.midX - size / 2, y: box.midY - size / 2, width: size, height: size)
-        if item.logo == nil {
-            // Its photo grows into the page's (or its page fades in over the glyph), as a photo card's does.
-            opener.open(item, from: .tile(shown, box: rect, radius: Radius.searchField))
-        } else {
-            opener.open(item, from: .init(logo: rect, box: rect, radius: 0, shadow: item.markShadow))
-        }
+        opener.open(.place(item))
     }
 
     private func forget() {
@@ -1369,10 +1314,8 @@ private struct NoPhoto: View {
 
 struct SearchShelfPage: View {
     let shelf: SearchShelf
-    @State private var opener = BusinessOpener()
     @State private var tilt = PhoneTilt()
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -1382,15 +1325,10 @@ struct SearchShelfPage: View {
                     .padding(.top, PageMetric.bar)
                     .padding(.bottom, SearchMetric.tabBarClearance)
             }
-            // Covered by an open business, the logos stop following the tilt.
-            .environment(opener.isOpen ? nil : tilt)
             PageBar(title: shelf.title) { dismiss() }
-            BusinessPage()
         }
-        .environment(opener)
         .following(tilt)
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { opener.reduceMotion = reduceMotion }
     }
 
     @ViewBuilder private var list: some View {
@@ -1408,8 +1346,7 @@ struct SearchShelfPage: View {
     }
 }
 
-/// Remembers where a view is on screen without redrawing it each time it moves, so a
-/// logo knows where to fly from when it is tapped.
+/// Remembers where a view is on screen without redrawing it each time it moves (a chat bubble's hold).
 final class FrameBox {
     var rect = CGRect.zero
 }

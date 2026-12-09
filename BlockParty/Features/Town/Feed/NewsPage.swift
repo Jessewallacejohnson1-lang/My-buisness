@@ -107,7 +107,6 @@ struct NewsPage: View {
     @Environment(\.feedViews) private var taps
     @Environment(\.hostOpener) private var opener
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var markFrame = FrameBox()
     /// The picture on show, when its post has several.
     @State private var photoPage: Int?
     private var store: NewsPostWords { .shared }
@@ -179,7 +178,6 @@ struct NewsPage: View {
     private var header: some View {
         let mark = HStack(spacing: Metric.markGap) {
             HostMarkDisc(picture: news.picture, name: news.place, size: Metric.mark)
-                .trackFrame(markFrame)
             VStack(alignment: .leading, spacing: 0) {
                 Text(news.place)
                     .font(.sansSemibold(15))
@@ -198,7 +196,7 @@ struct NewsPage: View {
             if let row = placeRow, opener?.opens(row) == true {
                 Button {
                     tapped(.place)
-                    opener?.open(row, markFrame.rect)
+                    opener?.open(row)
                 } label: { mark.contentShape(Rectangle()) }
                     .buttonStyle(.press(.dim))
                     .accessibilityHint("Opens \(news.place)")

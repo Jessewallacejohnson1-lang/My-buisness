@@ -455,6 +455,13 @@ final class FeedCardImageLoader {
         }
     }
 
+    /// `readAhead`, waited on: back once the photo can draw in its view's first frame (or can't be read).
+    func ready(_ url: URL, box: CGSize, scale: CGFloat) async {
+        readAhead(url, box: box, scale: scale)
+        guard largest(for: url) == nil, let read = reading.first(where: { $0.key.url == url })?.value else { return }
+        _ = await read.value
+    }
+
     private func touch(_ request: FeedCardImageRequest) {
         cacheOrder.removeAll { $0 == request }
         cacheOrder.append(request)

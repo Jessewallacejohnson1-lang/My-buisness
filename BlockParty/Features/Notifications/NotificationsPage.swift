@@ -243,12 +243,12 @@ extension HostOpener {
     /// follow of it, else the page kept on the item), whose Events card lists them, else its newest Event while the
     /// Town feed has it; "added an event: …" opens that Event, else the page. nil: neither is known, and the row
     /// stays still.
-    func bellRow(_ added: HelloItem.Added, feed: [FeedCardItem], follows: [FollowRow]?) -> ((CGRect) -> Void)? {
+    func bellRow(_ added: HelloItem.Added, feed: [FeedCardItem], follows: [FollowRow]?) -> (() -> Void)? {
         let page = followed(added.name, in: feed.filter { added.ids.contains($0.id) }, page: added.page,
                             follows: follows)
-        var newest: ((CGRect) -> Void)?
+        var newest: (() -> Void)?
         if let card = feed.first(where: { $0.id == added.eventId }) {
-            newest = { _ in push(NoticeEventRoute(item: card)) }
+            newest = { push(NoticeEventRoute(item: card)) }
         }
         return added.count > 1 ? page ?? newest : newest ?? page
     }
@@ -269,14 +269,11 @@ private struct HelloItemRow: View {
     /// A linked Claim's row opens your Place's page; read only on its tap.
     @Environment(Opener.self) private var shell
     @Environment(\.openURL) private var openURL
-    /// The round picture's frame, where a Place's page flies out of.
-    @State private var face = FrameBox()
 
     var body: some View {
         let row = item.row(now: now)
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
-                .trackFrame(face)
             Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
@@ -332,7 +329,7 @@ private struct HelloItemRow: View {
         // "ROCORI added 6 events." opens ROCORI's page; one Event, or no page known, its Event (added-pill 04).
         case .added(let added):
             if let open = opener?.bellRow(added, feed: townFeed.cards, follows: HelloInbox.shared.follows) {
-                Button { open(face.rect) } label: { padded(words).contentShape(Rectangle()) }
+                Button { open() } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)
@@ -340,7 +337,7 @@ private struct HelloItemRow: View {
         // Your Claim (business-accounts 04): linked opens your Place's page; turned down, an email to Jesse.
         case .claim(let claim):
             if claim.linked, let entry = claim.entry {
-                Button { shell.openPlace(entry: entry, from: face.rect) } label: { padded(words).contentShape(Rectangle()) }
+                Button { shell.openPlace(entry: entry) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else if !claim.linked {
                 Button { openURL(claim.mail) } label: { padded(words).contentShape(Rectangle()) }

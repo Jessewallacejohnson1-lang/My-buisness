@@ -401,7 +401,7 @@ struct MainTabsView: View {
                     } else if let page {
                         // A Place the owner just added isn't in Search yet.
                         if !searchModel.items.contains(where: { $0.entryId == page.entryId }) { await searchModel.reloadPlaces() }
-                        opener.openPlace(entry: page.entryId, from: Self.seePageBox)
+                        opener.openPlace(entry: page.entryId)
                     }
                 }
             }
@@ -433,17 +433,7 @@ struct MainTabsView: View {
             }
         }
         #endif
-        // Over the whole app, outside the stack: its Events close it and push their page (place-pages 05).
-        .overlay {
-            BusinessPage()
-                .environment(opener.business)
-                .environment(searchModel)
-                .environment(\.openEvent, opener.eventDoor)
-                // Outside the shell, so it dims for its own pictures (framed-card 04).
-                .picturePressDim()
-        }
         .onAppear {
-            opener.business.reduceMotion = reduceMotion
             // The opener asks the shell which tab is up and switches it as a tap does.
             let tabs = tabs
             opener.tab = { tabs.tab }
@@ -599,8 +589,6 @@ struct MainTabsView: View {
     }
 
     private var codeReady: Bool { launch.finished && !welcoming }
-    /// Where See your page's Place flies from: the middle of the screen, where the setup's logo sat.
-    static let seePageBox = CGRect(x: 149, y: 300, width: 104, height: 104)
 
     private func openWaitingCode() {
         opener.openWaiting(&code, ready: codeReady)
@@ -835,7 +823,6 @@ struct MainTabsView: View {
             guard !townFeed.cards.isEmpty else { return print("FrameGapLog: open cycle found no Town cards") }
             if friendsBook.friends.isEmpty { await friendsBook.refresh(); await friendsBook.refreshSuggestions() }
             if friendsBook.friends.isEmpty, friendsBook.suggested.isEmpty { print("FrameGapLog: open cycle has no person for a Profile") }
-            let box = CGRect(x: 160, y: 400, width: SearchMetric.logoOnTile, height: SearchMetric.logoOnTile)
             // 3 s after the last step: Town reads its feed again on each return, and that read lands about 1.4 s
             // later with a freeze of its own, which fell on the next open at 1.5 s.
             @MainActor func step(_ name: String, open: () -> Void, back: () -> Void) async {
@@ -859,8 +846,7 @@ struct MainTabsView: View {
                     await step("profile", open: { opener.open(.person(person)) }, back: { opener.path.removeLast() })
                 }
                 if let place = searchModel.items.first(where: { $0.kind == .business && $0.opens }) {
-                    await step("place", open: { opener.open(.place(place, from: .tile(place, box: box, radius: 0))) },
-                               back: { opener.business.close() })
+                    await step("place", open: { opener.open(.place(place)) }, back: { opener.path.removeLast() })
                 }
                 await step("messages", open: { opener.open(.chat(.messages)) }, back: { opener.path.removeLast() })
                 await step("town-page", open: { opener.open(.townPage(.town)) }, back: { opener.path.removeLast() })

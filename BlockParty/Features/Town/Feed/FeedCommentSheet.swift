@@ -27,8 +27,6 @@ struct FeedCommentSheet: View {
     @State private var refusal: CommentRefusal?
     @State private var reporting: PostComment?
     @FocusState private var typing: Bool
-    /// The list's frame: a place named in a comment flies out from its middle.
-    @State private var listFrame = FrameBox()
 
     /// Instagram's sheet, measured (references/comments-work, 393 pt wide).
     private enum Metric {
@@ -120,7 +118,6 @@ struct FeedCommentSheet: View {
                 .animation(reduceMotion ? nil : Motion.smooth, value: thread.comments)
             }
             .scrollDismissesKeyboard(.interactively)
-            .trackFrame(listFrame)
             .onChange(of: thread.comments.last?.id) { _, newest in
                 guard let newest, thread.comments.last?.posting == true else { return }
                 withAnimation(reduceMotion ? nil : Motion.smooth) { proxy.scrollTo(newest, anchor: .bottom) }
@@ -375,8 +372,7 @@ struct FeedCommentSheet: View {
                             kind: nil, picture: nil, pictureKind: nil)
         guard opener.opens(row) else { return }
         dismiss()
-        let box = listFrame.rect
-        opener.open(row, CGRect(x: box.midX - 22, y: box.midY - 22, width: 44, height: 44))
+        opener.open(row)
     }
 }
 

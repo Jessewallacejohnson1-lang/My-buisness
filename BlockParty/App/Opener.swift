@@ -1,12 +1,12 @@
 //
 //  Opener.swift
 //  Block Party — where a tap goes (BP app codebase-health-3 06). One opener, held by the session, owns the
-//  shell's one stack, the map over the app and the business page over it, and decides where each thing a
-//  neighbour taps opens: an Event, a Group, a person, a host, a school, a Town page, a board, a chat, News,
-//  a link, a neighbour's code or a Group's link. The shell's pages are in `ShellPages`; a new page is a
+//  shell's one stack and the map over the app, and decides where each thing a neighbour taps opens: an
+//  Event, a Group, a person, a host, a Place, a school, a Town page, a board, a chat, News, a link, a
+//  neighbour's code or a Group's link. The shell's pages are in `ShellPages`; a new page is a
 //  target here and a line there.
 //
-//  The doors the cards and pages read (`\.hostOpener`, `\.openNews`, `\.viewOnMap`, `\.openEvent`) are made
+//  The doors the cards and pages read (`\.hostOpener`, `\.openNews`, `\.viewOnMap`) are made
 //  here, once, so they don't redraw what reads them each time the shell does. They stay in the environment
 //  because the map and a sheet's own stack put their own in place of the shell's.
 //
@@ -31,9 +31,8 @@ final class Opener {
         case event(FeedCardItem)
         case group(TownGroup)
         case person(Neighbor)
-        /// A host row or a followed row: a person's, a team's, a page's, a board's page, or a Place's business page
-        /// flying out of `picture`, its frame on screen.
-        case host(FollowRow, picture: CGRect)
+        /// A host row or a followed row: a person's, a team's, a page's, a board's or a Place's page.
+        case host(FollowRow)
         case team(Game.Team)
         case townPage(TownPageKind)
         case board(TownBoardRoute)
@@ -45,8 +44,8 @@ final class Opener {
         case calendar(Date)
         /// Its News page when its post's words are read (town-feed 65), else its post.
         case news(TownNews)
-        /// A Place's business page over the whole app (place-pages 05).
-        case place(SearchItem, from: BusinessOpener.Source)
+        /// A Place's page, pushed as every page is (place-page-open 01).
+        case place(SearchItem)
         /// View on Map: our map on its bubble, or Apple Maps at its place (`EventMapRoute`).
         case map(FeedCardItem)
         /// The map from the Town bar's yellow disc or the You tab's Map.
@@ -61,11 +60,10 @@ final class Opener {
         case eventLink(String)
     }
 
-    /// What the last open did to the shell, for the tests: a page pushed, a business page or the map raised, a
-    /// link handed out, a tab picked, or nothing.
+    /// What the last open did to the shell, for the tests: a page pushed, the map raised, a link handed out, a
+    /// tab picked, or nothing.
     enum Move: Equatable {
         case push(AnyHashable)
-        case place(String)
         case map(String)
         case townMap
         case link(URL)
@@ -80,8 +78,6 @@ final class Opener {
     var showMap = false
     /// A Group's link the Town can't see yet.
     var groupNotReady = false
-    /// A Place's business page, over the whole app as Search's is over its tab.
-    let business = BusinessOpener()
 
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
@@ -102,6 +98,14 @@ final class Opener {
     @ObservationIgnored var hasWords: (TownNews) async -> Bool = { await NewsPostWords.shared.caption($0.id) != nil }
     @ObservationIgnored var userId: () -> String? = { AuthStore.shared.userId?.lowercased() }
     @ObservationIgnored var hasAccount: () -> Bool = { AuthStore.shared.hasAccount }
+    /// Whether a Place's page would draw whole in its first frame: its cover photo decoded, its Events read.
+    @ObservationIgnored var placeDrawn: (SearchItem) -> Bool = { _ in true }
+    /// Reads what `placeDrawn` waits on.
+    @ObservationIgnored var readPlace: (SearchItem) async -> Void = { _ in }
+    /// How long a tap waits on that read before the page slides in anyway (picked, place-page-open 01).
+    @ObservationIgnored var placeWait: Duration = .milliseconds(400)
+    /// The Place whose read a tap waits on: a second tap meanwhile opens nothing more.
+    @ObservationIgnored private var placeOpening: String?
 
     @ObservationIgnored private let search: SearchModel
     @ObservationIgnored private let feed: TownFeed
@@ -113,7 +117,6 @@ final class Opener {
     @ObservationIgnored private(set) var hostDoor: HostOpener!
     @ObservationIgnored private(set) var newsDoor: NewsOpener!
     @ObservationIgnored private(set) var mapDoor: EventMapOpener!
-    @ObservationIgnored private(set) var eventDoor: EventPageOpener!
 
     init(search: SearchModel, feed: TownFeed, actions: RealLifeActions, groups: GroupsModel, friends: FriendsBook) {
         self.search = search
@@ -122,25 +125,22 @@ final class Opener {
         self.groups = groups
         self.friends = friends
         hostDoor = HostOpener(
-            opens: { [unowned self] in opens(.host($0, picture: .zero)) },
-            open: { [unowned self] in open(.host($0, picture: $1)) },
+            opens: { [unowned self] in opens(.host($0)) },
+            open: { [unowned self] in open(.host($0)) },
             group: { key in groups.group(key) ?? groups.all?.first { $0.name == key } },
             push: { [unowned self] in push($0) })
         newsDoor = NewsOpener { [unowned self] in open(.news($0)) }
+        placeDrawn = { [unowned self] in placeIsDrawn($0) }
+        readPlace = { [unowned self] in await readPlaceAhead($0) }
         mapDoor = EventMapOpener(open: { [unowned self] in open(.map($0)) }, show: { [unowned self] ask in
             mapDoor.ask = ask
             showMap = true
         })
-        // A business page's Events close it and push their page (place-pages 05).
-        eventDoor = EventPageOpener { [unowned self] item in
-            business.close()
-            open(.event(item))
-        }
     }
 
     /// Whether `target` opens anything: a host only when it has a page, a Place only when Search can open it.
     func opens(_ target: Target) -> Bool {
-        guard case .host(let row, _) = target else { return true }
+        guard case .host(let row) = target else { return true }
         switch row.targetType {
         case .profile, .team, .page, .board: return true
         case .place: return placeItem(row) != nil
@@ -155,7 +155,7 @@ final class Opener {
         case .event(let item): push(item)
         case .group(let group): push(group)
         case .person(let person): push(person)
-        case .host(let row, let picture): openHost(row, picture: picture)
+        case .host(let row): openHost(row)
         case .team(let team): push(team)
         case .townPage(let page): push(page)
         case .board(let board): push(board)
@@ -164,9 +164,10 @@ final class Opener {
         case .following: push(FollowingRoute())
         case .notifications: push(NotificationsRoute())
         case .calendar(let day): push(CalendarRoute(day: day))
-        case .place(let item, let source):
-            business.open(item, from: source)
-            last = .place(item.id)
+        case .place(let item):
+            // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
+            OpenedPlaces.add(item.placeID)
+            return openWhole(item)
         case .map(let event): viewOnMap(event)
         case .townMap:
             showMap = true
@@ -183,7 +184,7 @@ final class Opener {
         case .code(let id, let addFriend): return openCode(id, addFriend: addFriend)
         case .groupLink(let id): return openGroupLink(id)
         case .eventLink(let id):
-            business.close(); showMap = false
+            showMap = false
             let inFeed = { [unowned self] in feed.cards.first(where: { $0.id.lowercased() == id }) }
             if let card = inFeed() { push(card); return nil }
             // The list on screen may be the one kept on the phone (a cold start): one full read first, as Retry
@@ -219,10 +220,52 @@ final class Opener {
                 open(.tab(.town))
             }
         case .news(let post): open(.news(post))
-        // Your Claim linked: your Place's page, flying out where See your page's does.
-        case .place(let entry): openPlace(entry: entry, from: MainTabsView.seePageBox)
+        // Your Claim linked: your Place's page.
+        case .place(let entry): openPlace(entry: entry)
         case .mail(let url): openOutside(url)
         }
+    }
+
+    /// A Place's page slides in with everything on it at once (Jesse, 2026-12-09): its cover photo and its Events
+    /// are read first, for at most `placeWait`, while the tapped thing shows its press. Already read, it pushes now.
+    private func openWhole(_ item: SearchItem) -> Task<Void, Never>? {
+        let route = PlaceRoute(item: item)
+        guard !placeDrawn(item) else { push(route); return nil }
+        guard placeOpening != item.id else { return nil }
+        placeOpening = item.id
+        let wait = placeWait
+        let late = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            if !Task.isCancelled { self?.pushWaited(route) }
+        }
+        return Task {
+            await readPlace(item)
+            late.cancel()
+            pushWaited(route)
+        }
+    }
+
+    /// The waited-on page, once: by its read or by `placeWait`, whichever comes first.
+    private func pushWaited(_ route: PlaceRoute) {
+        guard placeOpening == route.item.id else { return }
+        placeOpening = nil
+        push(route)
+    }
+
+    /// The cover read ahead at the widest phone's size: a smaller page draws it at once too.
+    private static let coverBox = CGSize(width: 440, height: BusinessPage.edge(width: 440, top: 0, cover: true))
+
+    private func placeIsDrawn(_ item: SearchItem) -> Bool {
+        let photo = item.photos.first.map { FeedCardImageLoader.shared.largest(for: $0.url) != nil } ?? true
+        let events = item.entryId.map { search.placeEventIDs[$0] != nil } ?? true
+        return photo && events
+    }
+
+    private func readPlaceAhead(_ item: SearchItem) async {
+        // Both at once.
+        let photo = Task { if let url = item.photos.first?.url { await FeedCardImageLoader.shared.ready(url, box: Self.coverBox, scale: 3) } }
+        if let entry = item.entryId { await search.loadPlaceEvents(entry) }
+        await photo.value
     }
 
     /// Onto the shell's stack.
@@ -265,9 +308,8 @@ final class Opener {
     // MARK: - Each target
 
     /// What a host row opens (follows 08): a person's page, a team's, a page, a board's meetings, or a Place's
-    /// business page flying out of its picture, as Search opens it (its logo, or its letter disc while it has none);
-    /// a Place Search hasn't read opens nothing.
-    private func openHost(_ row: FollowRow, picture: CGRect) {
+    /// page as Search has it; a Place Search hasn't read opens nothing.
+    private func openHost(_ row: FollowRow) {
         switch row.targetType {
         case .profile: push(FollowedPersonRoute(row: row))
         // The shell's page swaps in the school as Search has it (ShellPages).
@@ -279,23 +321,16 @@ final class Opener {
                                 city: row.kind ?? Town.cityPage))
         case .place:
             guard let item = placeItem(row) else { last = .nothing; return }
-            if row.pictureKind == PlaceCard.photoKind {
-                // A place to try opens from its photo, as a Search photo card does (backlog 20).
-                open(.place(item, from: .photo(row.picture.flatMap(URL.init), of: item, box: picture, radius: Radius.card)))
-            } else {
-                open(.place(item, from: .init(logo: picture, box: picture, radius: picture.width / 2,
-                                              shadow: item.markShadow, fades: row.pictureKind != "logo")))
-            }
+            open(.place(item))
         default: last = .nothing
         }
     }
 
-    /// Your own Place's page by its registry id, flying out of `box` as a host row's does (business-accounts 03: You's
-    /// business row, the setup's See your page); a Place Search hasn't read opens nothing.
-    func openPlace(entry: String, from box: CGRect) {
+    /// Your own Place's page by its registry id (business-accounts 03: You's business row, the setup's See your
+    /// page); a Place Search hasn't read opens nothing.
+    func openPlace(entry: String) {
         guard let item = search.items.first(where: { $0.entryId == entry && $0.opens }) else { last = .nothing; return }
-        open(.place(item, from: .init(logo: box, box: box, radius: box.width / 2, shadow: item.markShadow,
-                                      fades: item.logo == nil)))
+        open(.place(item))
     }
 
     /// A Place's page as Search has it; nil for one Search can't open.

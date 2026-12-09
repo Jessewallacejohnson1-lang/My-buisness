@@ -274,8 +274,8 @@ nonisolated enum LaunchFlags {
         /// that no a second after the tap, with its shake and line, no sheet and nothing sent (onboardings 25, 39):
         /// `offline` gives the offline line, any other word the taken line.
         case signInRefused = "-sign-in-refused"
-        /// `-open-business <place id>` (with `-open-tab search`) opens that Place's page once Search has read its places,
-        /// out of a small tile mid-screen as from a photo card, so a place-photos check needs no scrolling; the id is its
+        /// `-open-business <place id>` (with `-open-tab search`) pushes that Place's page once Search has read its places,
+        /// so a place-photos check needs no scrolling; the id is its
         /// `places.id` or its Google `place_id`, with or without `p:`, and a place with no page of its own opens nothing. Its logo, read from the
         /// network, can take about 20 s to land on its disc.
         case openBusiness = "-open-business"

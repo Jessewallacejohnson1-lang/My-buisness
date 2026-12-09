@@ -593,7 +593,6 @@ struct EventCalendarView: View {
 /// 2026-12-05): a sideways row of chips, each its photo, title and "Until Dec 14". A tap opens its Event page.
 struct StillOnRow: View {
     let events: [DailyEvent]
-    @Environment(\.openEvent) private var openEvent
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -608,13 +607,7 @@ struct StillOnRow: View {
             ScrollView(.horizontal) {
                 HStack(spacing: CalendarMetric.chipGap) {
                     ForEach(events) { event in
-                        Group {
-                            if let openEvent {
-                                Button { openEvent.open(event.item) } label: { chip(event) }
-                            } else {
-                                NavigationLink(value: event.item) { chip(event) }
-                            }
-                        }
+                        NavigationLink(value: event.item) { chip(event) }
                         // A chip with a photo takes the Picture press (taste.md 2026-12-02); none, the squish.
                         .buttonStyle(.press(event.photo != nil ? .picture(corner: CalendarMetric.chipRadius) : .squish))
                         .accessibilityElement(children: .ignore)
@@ -684,22 +677,13 @@ struct CalendarRow: View {
     var trail: CGFloat = CalendarMetric.rowTrail
     /// The heart's circle: Search's grey on its white card; a darker wash where the row sits on that grey (place-pages 05).
     var heartFill: Color = Hue.fill
-    /// Set where the row sits outside a navigation stack (a place's page opened over the whole app): the tap
-    /// goes here instead of pushing.
-    @Environment(\.openEvent) private var openEvent
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var heartTappedAt = 0
 
     var body: some View {
         HStack(spacing: 0) {
-            Group {
-                if let openEvent {
-                    Button { openEvent.open(event.item) } label: { label }
-                } else {
-                    NavigationLink(value: event.item) { label }
-                }
-            }
+            NavigationLink(value: event.item) { label }
             // A row with no photo keeps the row's shade (framed-card 04).
             .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
             .accessibilityElement(children: .ignore)

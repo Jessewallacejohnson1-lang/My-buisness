@@ -48,8 +48,27 @@ final class PushAlertsTests: XCTestCase {
 
     func testEveryKindHasOneSwitchInThePagesOrder() {
         XCTAssertEqual(PushKind.groups.flatMap(\.kinds), PushKind.allCases)
-        XCTAssertEqual(PushKind.allCases.count, 8, "the Launch build's 8 (03's page)")
+        XCTAssertEqual(PushKind.allCases.count, 14, "the Launch build's 8 and 1.0.1's 6 (01's page, 04)")
         XCTAssertEqual(PushSwitches.kinds(["comment", "morning_of"]), [.comment], "a later build's kind is left out")
+    }
+
+    func testThe101AlertsOpenTheirEventOrGroupAndNeverDropABanner() {
+        let event = "https://blockpartymn.com/e/11111111-2222-3333-4444-555555555555"
+        let group = "https://blockpartymn.com/g/11111111-2222-3333-4444-555555555555"
+        for kind in ["event_today", "game_final", "friend_going", "group_event"] {
+            XCTAssertEqual(Push.Tap(["kind": kind, "link": event]), .link(URL(string: event)!), kind)
+            XCTAssertFalse(Push.banner(kind: kind, chat: nil, openChat: nil), kind)
+        }
+        for kind in ["group_invite", "group_yes"] {
+            XCTAssertEqual(Push.Tap(["kind": kind, "link": group]), .link(URL(string: group)!), kind)
+        }
+    }
+
+    func testFriendsGoingStartsOffInSamples() async {
+        let switches = PushSwitches(supabase: Supabase(auth: auth, send: server.send, mode: .samples(refuse: false)))
+        await switches.load()
+        XCTAssertEqual(switches.isOn(.friendGoing), false)
+        XCTAssertEqual(switches.isOn(.gameFinal), true)
     }
 
     func testTheSwitchesShowTheServersListAndATapWritesIt() async throws {

@@ -180,23 +180,18 @@ struct ExploreBlock: Layout {
     }
 }
 
-/// One of Around town's photos: it opens what it shows, an Event's page or a business's, the photo
-/// growing into the page's top photo as from a food card.
+/// One of Around town's photos: it opens what it shows, an Event's page or a business's.
 private struct ExploreTile: View {
     let item: SearchItem
     @Environment(SearchModel.self) private var model
-    @Environment(BusinessOpener.self) private var opener
-    @State private var frame = FrameBox()
+    @Environment(Opener.self) private var opener
 
     var body: some View {
         // A logo in place of a photo keeps its squish (framed-card 04).
         OpenButton(item: item, press: item.photo != nil ? .picture(corner: 0) : .squish, tap: tap) {
             SearchPhoto(item: item)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(opener.isAway(item, from: frame.rect) ? 0 : 1)
-                .animation(nil, value: opener.isAway(item))
                 .contentShape(Rectangle())
-                .trackFrame(frame)
         }
         .accessibilityLabel([item.name, item.line(.now)].compactMap { $0 }.joined(separator: ", "))
     }
@@ -204,7 +199,7 @@ private struct ExploreTile: View {
     private func tap() {
         model.remember(item.id)
         guard item.opens else { return }
-        opener.open(item, from: .tile(item, box: frame.rect, radius: 0))
+        opener.open(.place(item))
     }
 }
 

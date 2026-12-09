@@ -62,6 +62,8 @@ struct ShellPages: ViewModifier {
                 TeamPage(team: session.searchModel.asSearchHasIt(team))
                     .timesOpen("team").modifier(ShellPage(session: session))
             }
+            // A Place's page, from Search, a host row, a mark on a card or your own business row (place-page-open 01).
+            .navigationDestination(for: PlaceRoute.self) { BusinessPage(item: $0.item).modifier(ShellPage(session: session)) }
             // A group's page (rsvp-and-groups 05).
             .navigationDestination(for: TownGroup.self) {
                 GroupPage(group: $0).timesOpen("group").modifier(ShellPage(session: session))
