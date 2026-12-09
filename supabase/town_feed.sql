@@ -548,8 +548,9 @@ as $$
       on s.school_followed is null and s.submitted_by is distinct from auth.uid()
     cross join last_visit lv
     cross join town
-    -- The Event card, friends Going (ticket 28) with it: asked once for every shown Event.
-    left join private.event_cards(array(select x.id from shown x)) ec on ec.id = s.id
+    -- The Event card, friends Going (ticket 28) with it: asked once for every shown Event, from the 5-minute copy
+    -- (town-feed 85).
+    left join private.feed_cards(array(select x.id from shown x)) ec on ec.id = s.id
     left join private.town_going(array(select x.id from shown x)) tg on tg.event_id = s.id
     left join private.turn_owed(array(select x.id from shown x), p_now, (select (w->>'turnSeen')::int from weights),
                                 (select (w->>'turnTown')::int from weights)) ts on ts.event_id = s.id
