@@ -476,7 +476,9 @@ struct BlockPartyTabBar: View {
                 .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth), height: TabBarMetric.height)
                 .position(x: centreX(tab), y: TabBarMetric.height / 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(tab == .friends ? create ? "New post" : friendsLabel ?? tab.title : tab.title)
+                .accessibilityLabel(tab == .friends ? create ? "New post" : friendsLabel ?? tab.title
+                                    // A business account's Bp! keeps its icon and opens Insights (business-accounts 11).
+                                    : tab == .blockParty && create ? "Insights" : tab.title)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { onSelect(tab) }
         }

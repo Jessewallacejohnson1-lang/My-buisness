@@ -24,6 +24,9 @@ nonisolated enum LaunchFlags {
         /// turned down, Jesse decided it two minutes ago, so the hello pill and the bell say so; `taken`: someone else runs
         /// it, so its page's ••• can report the owner (business-accounts 04).
         case claim = "-claim"
+        /// `-insights-audience` (with `-claim linked`): Bad Habit Brewing's Insights with 214 followers and a made-up
+        /// audience, to see the Audience tab past 100 followers, which no Place has yet (business-accounts 11).
+        case insightsAudience = "-insights-audience"
         /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
         case businessFind = "-business-find"
         /// `-business-add intro|kind|name|category|place|links` (with `-business-setup`) opens Add your business at
