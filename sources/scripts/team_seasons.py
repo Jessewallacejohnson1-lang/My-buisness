@@ -571,7 +571,9 @@ class League:
         for href in dict.fromkeys(re.findall(r'href="(/(\d{4})-[^"]*state[^"]*)"', sport)):
             if href[1] in years and re.search(r"result", href[0]):
                 for pdf in dict.fromkeys(re.findall(r'href="([^"]+\.pdf)"', self.page(LEAGUE + href[0]))):
-                    words = gender_says(pdf.rsplit("/", 1)[-1].replace("-", " "))
+                    # the file's gender, else its page's ("/2026-girls-swim-state-meet-results...")
+                    words = (gender_says(pdf.rsplit("/", 1)[-1].replace("-", " "))
+                             or gender_says(href[0].replace("-", " ")))
                     if not NOT_RESULTS.search(pdf.rsplit("/", 1)[-1]) and (not words or gender in words):
                         out.append(("State", pdf if pdf.startswith("http") else LEAGUE + pdf))
         if sections:
@@ -616,8 +618,9 @@ def with_league(meets, duals, places):
     out, clash = [dict(g) for g in meets], []
     for p in places:
         lo, hi = date.fromisoformat(p["first"]) - timedelta(1), date.fromisoformat(p["date"]) + timedelta(1)
-        hit = next((g for g in out if g.get("round") == p["round"] and lo <= date.fromisoformat(g["date"]) <= hi),
-                   None)
+        # the last of the round's meets in those days: the finals, not a prelim or a diving day before them
+        hit = next((g for g in reversed(out) if g.get("round") == p["round"]
+                    and lo <= date.fromisoformat(g["date"]) <= hi), None)
         if hit is None:
             if p["date"] not in {g["date"] for g in duals}:
                 out.append({"kind": "meet", "date": p["date"], "name": p["name"], "round": p["round"],
@@ -1184,6 +1187,9 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 continue
             act, _, start, end = match[0]
             name, what = hs_season(start, end), f"{school} {a['name']}"
+            # the league's end date can be a typo a year out (girls' swim 2026-08-17 to 2027-11-20): no season runs
+            # past seven months for the league's results and the Sunday re-read
+            end = min(end, (date.fromisoformat(start) + timedelta(214)).isoformat())
             prior = have.get((a["id"], name))
             unchecked = any("check" not in g for g in (prior or {}).get("games") or [])
             if (prior and not every and not unchecked and not weekly(base, end, today)
@@ -1210,10 +1216,11 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                         if g["round"] == "Section" and SECTION.search(g["name"])}
             places = [{"first": g["date"], **{k: g[k] for k in ("date", "name", "round", "place", "of", "score")}}
                       for g in (prior or {}).get("games") or [] if g.get("check") == "mshsl"]
+            kept_rounds = {p["round"] for p in places}  # a round read once (on the Mac, for a picture) is not fetched again
             if base in MEETS:
                 try:
-                    places += league_places(league.results(act, match[0][1], gender,
-                                                           {start[:4], end[:4]}, sections),
+                    places += league_places([r for r in league.results(act, match[0][1], gender, {start[:4], end[:4]},
+                                                                       sections) if r[0] not in kept_rounds],
                                             league.text, SCHOOLS[school][1], COOPS.get(school, set()), base,
                                             start, end)
                 except Exception as e:  # the league's results not read: Bound's and WJON's places stand
