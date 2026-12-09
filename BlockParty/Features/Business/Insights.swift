@@ -102,16 +102,16 @@ enum InsightsWords {
     static func date(_ day: String) -> Date? { iso.date(from: String(day.prefix(10))) }
 
     /// "Nov 28".
-    static func day(_ day: String?) -> String { day.flatMap(date).map(short.string) ?? "" }
+    static func day(_ day: String?) -> String { day.flatMap { date($0) }.map { short.string(from: $0) } ?? "" }
 
     /// "Nov 8 – Dec 7", Shopify's range beside the days pill.
     static func range(_ insights: Insights) -> String { "\(day(insights.start)) – \(day(insights.end))" }
 
     /// "Sat, Nov 28, 1 PM": an Event's day and its time without ":00"; a News story's day.
     static func when(_ item: Insights.Item) -> String {
-        let date = item.day.flatMap(date).map(weekday.string) ?? ""
-        guard item.isEvent, let time = item.time?.replacing(":00", with: ""), !time.isEmpty else { return date }
-        return date.isEmpty ? time : "\(date), \(time)"
+        let shown = item.day.flatMap { date($0) }.map { weekday.string(from: $0) } ?? ""
+        guard item.isEvent, let time = item.time?.replacing(":00", with: ""), !time.isEmpty else { return shown }
+        return shown.isEmpty ? time : "\(shown), \(time)"
     }
 
     /// The change from the period before, as Shopify shows it: nil ("—") until there is a period before with
