@@ -8,6 +8,7 @@
 import XCTest
 @testable import BlockParty
 
+@MainActor
 final class InsightsTests: XCTestCase {
     /// Bad Habit Brewing's real 30-day read (Dec 8, 2026), as the server sent it.
     private func badHabit(_ days: Int = 30) throws -> Insights {
