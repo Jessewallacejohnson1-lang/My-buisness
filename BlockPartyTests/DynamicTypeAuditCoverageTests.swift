@@ -42,6 +42,7 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         // `.audited` the day the page is finished; the surface is parked in
         // `DynamicTypeAuditTests.notDevelopedYet`, ready to move one line.
 
+        "InsightsPage.swift:$showingAbout": .notYetAudited(reason: "About Insights (business-accounts 11): a list of what each number counts in a sheet that scrolls, so larger text wraps and scrolls. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "OnboardingPhone.swift:$countryOpen": .notYetAudited(reason: "Phone's two countries in Apple's sheet (onboarding 44): a title and two rows. Its height is fixed, so larger text would scroll off. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "OnboardingPhone.swift:$whyOpen": .notYetAudited(reason: "Phone's What if my number changes? in Apple's sheet (onboarding 44): a title, two lines and Got it. Its height is fixed, so larger text would run off. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfileView.swift:$changing": .notYetAudited(reason: "The Phone and Code steps from Settings (onboarding 17): the same screen as onboarding's, which isn't audited either. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),

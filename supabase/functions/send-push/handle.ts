@@ -93,20 +93,21 @@ export async function handle(body: any, db: Db, send: Send, jwt: () => Promise<s
   const cut = Array.from(words as string)
   const alert = { ...(text(title) ? { title } : {}), body: cut.length > WORDS ? cut.slice(0, WORDS - 1).join('') + '…' : words }
   const threadId = thread ?? chat
-  const payload = (badge: number) => JSON.stringify({
-    aps: { alert, sound: 'default', badge, ...(threadId ? { 'thread-id': threadId } : {}) },
+  // No badge from push_people (any kind but a message or a friend's): left out, so the phone keeps its number.
+  const payload = (badge: number | null) => JSON.stringify({
+    aps: { alert, sound: 'default', ...(badge == null ? {} : { badge }), ...(threadId ? { 'thread-id': threadId } : {}) },
     kind, ...(link ? { link } : {}), ...(chat ? { chat } : {}), ...(post ? { post } : {}),
   })
   const headers = { authorization: `bearer ${bearer}`, 'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10',
     ...(collapse ? { 'apns-collapse-id': collapse } : {}) }
-  const badges = new Map(people.map((p: { user_id: string; badge: number }) => [p.user_id, p.badge ?? 0]))
+  const badges = new Map<string, number | null>(people.map((p: { user_id: string; badge: number | null }) => [p.user_id, p.badge]))
 
   const delivered = new Map<string, number>()
   const dead: string[] = []
   await Promise.all(tokens.map(async ({ user_id: user, token, sandbox }) => {
     try {
       const res = await send(`${sandbox ? HOSTS.sandbox : HOSTS.live}/3/device/${token}`,
-        { method: 'POST', headers, body: payload(badges.get(user) as number) })
+        { method: 'POST', headers, body: payload(badges.get(user) ?? null) })
       if (res.ok) return void delivered.set(user, (delivered.get(user) ?? 0) + 1)
       const reason = String((await res.json().catch(() => ({}))).reason ?? '')
       if (res.status === 410 || DEAD.has(reason)) dead.push(token)

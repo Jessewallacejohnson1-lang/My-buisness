@@ -83,6 +83,13 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: CalendarRoute.self) {
                 EventCalendarPage(day: $0.day).timesOpen("calendar").modifier(ShellPage(session: session))
             }
+            // Insights from the strip on your own page, and one Event's or News story's (business-accounts 11).
+            .navigationDestination(for: InsightsRoute.self) { _ in
+                InsightsTab(places: session.searchModel.items, pushed: true).modifier(ShellPage(session: session))
+            }
+            .navigationDestination(for: InsightsItemRoute.self) {
+                InsightsItemPage(item: $0.item).modifier(ShellPage(session: session))
+            }
             .navigationDestination(for: NoticeEventRoute.self) { EventPage(item: $0.item).modifier(ShellPage(session: session)) }
             // A post that names you, from the bell (town-feed 60).
             .navigationDestination(for: PostRoute.self) {

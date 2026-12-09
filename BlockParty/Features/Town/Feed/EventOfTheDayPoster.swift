@@ -55,8 +55,7 @@ struct EventOfTheDayPoster: View {
 
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var linkPressed = false
-    /// Two fingers have lifted the poster (`pinchToZoom`): its squish lets go at once.
+    /// Two fingers have lifted the poster (`pinchToZoom`): its words step aside.
     @State private var lifted = false
     @State private var likeBurst = FeedLikeBurst()
     /// Report from the hold menu: the ••• sheet, opened at its reasons.
@@ -78,7 +77,6 @@ struct EventOfTheDayPoster: View {
     var body: some View {
         NavigationLink(value: item) { face }
             .buttonStyle(FeedCardLinkStyle())
-            .gesture(FeedTouchDownTracker(isPressed: $linkPressed))
             .accessibilityIdentifier("event-of-the-day-poster")
             .accessibilityLabel(spoken)
             // Over a flyer, the words wait for their first measure, so they never land on its foot for a frame.
@@ -90,9 +88,6 @@ struct EventOfTheDayPoster: View {
                                    share: { ShareCenter.shared.present(.event(item)) },
                                    story: { SharePayload.event(item).story },
                                    report: item.why == nil ? nil : $menuPresented, event: item))
-            .scaleEffect(lifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: reduceMotion))
-            .opacity(lifted ? 1 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: reduceMotion))
-            .animation(Press.animation(down: linkPressed, reduceMotion: reduceMotion), value: linkPressed)
             .modifier(FeedCardMenuSheet(isPresented: $menuPresented, item: item,
                                         report: picture.report(place: item.whereLine)))
             // On screen, a heart or Attend that fails may shake here.
