@@ -49,6 +49,9 @@ struct TownFeedColumn: View {
     var onNearEnd: (() -> Void)? = nil
     /// A round on its way: a card's skeleton under the last card.
     var loadingMore = false
+    /// What the one-big-in-six rule counts over, when not `items`: the feed's whole read, so a card that leaves,
+    /// is hidden or goes up to Going never turns another big or small under a finger (town-feed 87).
+    var bigFrom: [TownFeedItem]? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
@@ -66,7 +69,7 @@ struct TownFeedColumn: View {
 
     var body: some View {
         // Which Event cards stay big, once for the column (town-feed 87).
-        let big = SmallCards.big(items.compactMap { item in item.eventCard.map { (item.id, $0) } })
+        let big = SmallCards.big((bigFrom ?? items).compactMap { item in item.eventCard.map { (item.id, $0) } })
         LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
             if items.isEmpty {
                 TownFeedEmptyState()
@@ -136,10 +139,10 @@ struct TownFeedColumn: View {
                     inset: TownFeedMetric.cardInset
                 )
             } else {
-                SmallEventCard(item: event, onShare: { ShareCenter.shared.present(.event(event)) })
+                SmallEventCard(item: event, now: now, onShare: { ShareCenter.shared.present(.event(event)) })
             }
         case .going(let events):
-            GoingSection(events: events)
+            GoingSection(events: events, now: now)
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
                 .padding(.horizontal, TownFeedMetric.cardInset)

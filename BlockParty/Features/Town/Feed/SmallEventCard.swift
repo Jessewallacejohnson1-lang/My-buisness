@@ -148,32 +148,37 @@ struct SmallCardTag: View {
 
 struct SmallEventCard: View {
     let item: FeedCardItem
+    /// The clock its when line goes by: the column's, which ticks each minute.
+    var now = Date()
     var onShare: (() -> Void)? = nil
 
     @Environment(RealLifeActions.self) private var actions
+    /// Opens its Event page on the shell's stack.
+    @Environment(Opener.self) private var opener: Opener?
     /// Report from the hold menu: the ••• sheet, opened at its reasons.
     @State private var menuPresented = false
 
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            NavigationLink(value: item) {
-                SmallCardLayout {
-                    picture
-                        .overlay(alignment: .bottom) {
-                            if actions.going(item).isGoing {
-                                SmallCardTag(text: "Going", going: true)
-                                    .offset(y: SmallCardMetric.tagDrop)
-                            }
+        Group {
+            SmallCardLayout {
+                picture
+                    .overlay(alignment: .bottom) {
+                        if actions.going(item).isGoing {
+                            SmallCardTag(text: "Going", going: true)
+                                .offset(y: SmallCardMetric.tagDrop)
                         }
-                        .grayscale(item.cancelled ? 1 : 0)
-                } words: {
-                    words(now: context.date)
-                }
+                    }
+                    .grayscale(item.cancelled ? 1 : 0)
+            } words: {
+                words(now: now)
             }
-            .buttonStyle(FeedCardLinkStyle())
+            // A tap, not a button: a sideways drag across the row (an edge swipe back) lifted inside it and opened the
+            // page. A tap fails once the finger moves.
+            .onTapGesture { opener?.open(.event(item)) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken(now: context.date))
+            .accessibilityLabel(spoken(now: now))
             .accessibilityAddTraits(.isButton)
+            .accessibilityAction { opener?.open(.event(item)) }
         }
         .accessibilityIdentifier("small-event-card")
         // Held: Apple's menu, the row lifted as itself.

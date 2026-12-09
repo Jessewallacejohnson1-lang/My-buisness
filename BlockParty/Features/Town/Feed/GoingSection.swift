@@ -18,6 +18,7 @@ struct GoingSection: View {
     static let shown = 3
 
     let events: [FeedCardItem]
+    var now = Date()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -27,7 +28,9 @@ struct GoingSection: View {
             .buttonStyle(.press(.dim))
             .accessibilityLabel("Going, see all")
             .accessibilityAddTraits(.isHeader)
-            ForEach(events) { SmallEventCard(item: $0, onShare: { [item = $0] in ShareCenter.shared.present(.event(item)) }) }
+            ForEach(events) { item in
+                SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) })
+            }
         }
     }
 }
@@ -40,7 +43,7 @@ private struct GoingTitle: View {
                 .font(.displaySemi(24))
                 .foregroundStyle(Hue.ink)
             Image(systemName: "chevron.right")
-                .font(.sansSemibold(17))
+                .font(.sans(17))
                 .foregroundStyle(Hue.weekday)
         }
         .frame(minHeight: 44)
@@ -62,7 +65,19 @@ struct GoingPage: View {
             TimelineView(.everyMinute) { context in
                 let going = GoingSection.all(model: model, actions: actions, now: context.date)
                 LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
-                    if let going, going.isEmpty {
+                    if going == nil, model.failed {
+                        FeedUnavailableBody(title: "Your Going didn't load") { Task { await model.refresh() } }
+                            .padding(.top, 72)
+                    } else if going == nil {
+                        // The rows' shape while the read is out, as the feed's skeleton, never a spinner.
+                        ForEach(0..<3, id: \.self) { _ in
+                            SkeletonBlock(cornerRadius: SmallCardMetric.corner)
+                                .frame(height: SmallCardMetric.picture)
+                                .padding(.horizontal, SmallCardMetric.side)
+                                .padding(.top, SmallCardMetric.top - TownFeedMetric.cardGap)
+                        }
+                        .accessibilityLabel("Loading your Going")
+                    } else if going?.isEmpty == true {
                         Text("Nothing Going yet")
                             .font(.sans(15))
                             .foregroundStyle(Hue.inkSecondary)
@@ -70,7 +85,8 @@ struct GoingPage: View {
                             .padding(.top, 72)
                     }
                     ForEach(going ?? []) { item in
-                        SmallEventCard(item: item, onShare: { ShareCenter.shared.present(.event(item)) })
+                        SmallEventCard(item: item, now: context.date,
+                                       onShare: { ShareCenter.shared.present(.event(item)) })
                     }
                 }
                 .padding(.bottom, 96)
@@ -87,8 +103,7 @@ extension GoingSection {
     /// Your Going not over by `now`, soonest first: the read's and this session's taps, as You's Calendar has them;
     /// nil until the first read lands. No account, none.
     static func all(model: YouModel, actions: RealLifeActions, now: Date) -> [FeedCardItem]? {
-        guard actions.canAct else { return [] }
-        return events(model: model, actions: actions, now: now)?.map(\.item)
+        events(model: model, actions: actions, now: now)?.map(\.item)
     }
 
     /// The same as the Calendar's days hold them, for the Town feed to take the next few of.

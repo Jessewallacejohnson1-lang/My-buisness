@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-09 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush`, `testSingleTapOnPhotoPushesTheEventPage` ·
+  red once each on the Mac on feat/small-cards (town-feed 87), at load 5 to 26: "Timed out while evaluating UI query" in
+  `firstBigTownCard`'s drags down to the first big card · green on their second try, and all 11 of the run passed · no
+  fix yet: watch whether GitHub sees it
 - 2026-12-08 · `town_feed_top.test.mjs` "a roll leads with the real happenings of the next 7 days, the big ones the
   likeliest first (town-feed 73)" · red once on GitHub (run 47986163355, a7cbd78, a Swift and image change; its parent
   a02dbd2, the same SQL, green ten minutes before): Big Saturday led 55 of 60 rolls against its floor of 57 · green on

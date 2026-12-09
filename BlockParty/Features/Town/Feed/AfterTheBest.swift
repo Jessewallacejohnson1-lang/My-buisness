@@ -39,30 +39,30 @@ struct PlaceCard: View {
     @Environment(\.hostOpener) private var opener
 
     var body: some View {
-        Button(action: open) {
-            SmallCardLayout {
-                SmallCardPicture(photo: place.photos.first { $0.kind == .photo }?.url, logo: place.logo?.url,
-                                 name: place.name)
-            } words: {
-                Text(place.name)
-                    .font(.display(18))
-                    .foregroundStyle(Hue.ink)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, SmallCardMetric.titleGap)
-                if let kind = place.sub {
-                    Text(kind)
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .lineLimit(1)
-                }
+        SmallCardLayout {
+            SmallCardPicture(photo: place.photos.first { $0.kind == .photo }?.url, logo: place.logo?.url,
+                             name: place.name)
+        } words: {
+            Text(place.name)
+                .font(.display(18))
+                .foregroundStyle(Hue.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, SmallCardMetric.titleGap)
+            if let kind = place.sub {
+                Text(kind)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
             }
         }
-        .buttonStyle(FeedCardLinkStyle())
+        // A tap, not a button, as the small Event card: a sideways drag across it opens nothing.
+        .onTapGesture(perform: open)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([place.name, place.sub].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens its page")
+        .accessibilityAction { open() }
     }
 
     /// Its Place page, through the shell's opener, as a host's logo opens it.
