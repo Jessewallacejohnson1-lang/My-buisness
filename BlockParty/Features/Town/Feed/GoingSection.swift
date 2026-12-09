@@ -77,7 +77,7 @@ struct GoingPage: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Going") { dismiss() } }
-        .background(Hue.surface.ignoresSafeArea())
+        .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { if actions.canAct { await model.refresh() } }
     }
