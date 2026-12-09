@@ -486,6 +486,9 @@ SPORT_WORDS = {"swim": ("swim", "diving"), "cross country": ("cross country",), 
                "alpine skiing": ("alpine", "ski"), "nordic skiing": ("nordic", "ski"), "golf": ("golf",),
                "gymnastics": ("gymnast",)}
 SCORE = re.compile(r"\s*(\d{1,3}(?:\.\d{1,3})?)\s*-\s*(\d{1,3}(?:\.\d{1,3})?)\s*")
+# The co-ops a school's teams play as, by the league's name (name_key): St. Cloud's gymnastics is Apollo's, Tech's and
+# Sauk Rapids-Rice's "St. Cloud/SRR"; on Sauk Rapids-Rice's Willmar triangular page Willmar is named most (team-pages 04).
+COOPS = {"apollo": {"stcloudsrr"}, "tech": {"stcloudsrr"}, "sauk-rapids-rice": {"stcloudsrr", "srr"}}
 ONE_GENDER = {"volleyball", "softball", "gymnastics"}
 OTHER_CHECKS = 150    # league reads a morning for check 2; a game not reached is checked on the team's next read
 WJON = "https://wjon.com/category/high-school-sports/feed/"
@@ -545,12 +548,14 @@ def team_keys(rows, school):
     """The names the school's team plays under in one sport's rows: its own, a blank school (the page's own team), and
     the name in the most rows, since the team is in every game of its page and another team only in some. Cathedral's
     girls hockey plays as "St. Cloud", the co-op; a tournament's page lists every team's games (Marshall's, Sep 11)."""
-    base = {"", name_key(SCHOOLS[school][1]), name_key(school.replace("-", " "))}
+    base = {"", name_key(SCHOOLS[school][1]), name_key(school.replace("-", " "))} | COOPS.get(school, set())
     count, listing = Counter(), Counter()
     for r in rows:
         if (r.get("scores") or "").strip():  # a meet's row ("Quad", no school, no score) says nothing of the team
             count.update({name_key(r.get("school_name")), name_key(r.get("opponent"))})
             listing[name_key(r.get("school_name"))] += 1
+    if any(k in base for k in count if k):
+        return base  # the team's own name, or its co-op's, is in the rows: the most-named team may be a host's
     best = max(count, key=lambda k: (count[k], k in base, listing[k]), default="")
     return base | {best}
 
@@ -1158,7 +1163,8 @@ def selftest():
           [("2026-09-26", "Brainerd Invite", None), ("2026-10-09", "True Team Section", "Section"),
            ("2026-10-31", "Central Lakes Conference Meet", "Conference"),
            ("2026-11-13", "Section 6A Girls Swim Meet", "Section")])
-    gym = [row("12/4/2026", "Willmar", "134.63-134", "W", "St. Cloud/SRR")]
+    gym = [row("12/4/2026", "Willmar", "131.58-134", "L", "Bemidji"), row("12/4/2026", "St. Cloud/SRR", "", "", "Bemidji"),
+           row("12/4/2026", "Willmar", "134.63-134", "W", "St. Cloud/SRR")]
     check("gymnastics keeps its decimals", [(g["us"], g["them"]) for g in hs_games(gym, date(2026, 12, 8),
                                                                                    team_keys(gym, "sauk-rapids-rice"))],
           [(134.63, 134)])
