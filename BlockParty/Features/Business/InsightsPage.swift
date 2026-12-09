@@ -43,15 +43,18 @@ struct InsightsTab: View {
     /// Search's Places, for the Place's logo where an Event or News has no picture.
     let places: [SearchItem]
     @Environment(OwnerModel.self) private var owner
+    @State private var showingAbout = false
 
     var body: some View {
-        InsightsFrame(title: "Insights") {
+        InsightsFrame(title: "Insights", info: owner.linked == nil ? nil : { showingAbout = true }) {
             if let mine = owner.linked {
                 InsightsBody(mine: mine, place: mine.kind == "page" ? nil : places.first { $0.entryId == mine.target })
             } else {
                 waiting
             }
         }
+        .environment(\.insightsAbout, $showingAbout)
+        .sheet(isPresented: $showingAbout) { InsightsAbout() }
     }
 
     /// The Check-in 1 page's waiting screen (Jesse's yes, 2026-12-07), on Shopify's sheet.
@@ -154,7 +157,6 @@ private struct InsightsBody: View {
     @State private var sort = InsightsSort.views
     @State private var read: Insights?
     @State private var failed = false
-    @State private var showingAbout = false
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -177,11 +179,9 @@ private struct InsightsBody: View {
                 .padding(.bottom, M.foot)
             }
             .refreshable { await load() }
-            .environment(\.insightsAbout, $showingAbout)
         }
         // No cache: each visit and each days pick reads again, as Daily does.
         .visitTask(id: days) { await load() }
-        .sheet(isPresented: $showingAbout) { InsightsAbout() }
     }
 
     private func pick(_ to: Part, _ scroller: ScrollViewProxy) {
@@ -470,6 +470,8 @@ struct InsightsLine: View {
     let start: Date?
     var height = M.chart
     var axes = true
+    /// Only the grid and the dotted line: a part still waiting for 100 followers.
+    var empty = false
 
     private var top: Int {
         let most = max(series.max() ?? 0, before?.max() ?? 0)
@@ -483,7 +485,7 @@ struct InsightsLine: View {
                     .foregroundStyle(Hue.insightsCyan.opacity(0.55))
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 4]))
             }
-            ForEach(Array(series.enumerated()), id: \.offset) { i, v in
+            ForEach(Array((empty ? [] : series).enumerated()), id: \.offset) { i, v in
                 LineMark(x: .value("Day", i), y: .value("Now", v), series: .value("Line", "now"))
                     .foregroundStyle(Hue.insightsCyan)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))

@@ -244,8 +244,7 @@ struct InsightsAudience: View {
                 } else {
                     InsightsValue(words: "", big: false)
                     InsightsLine(series: Array(repeating: 0, count: read.byDay.count), before: nil, start: nil,
-                                 height: 90, axes: false)
-                        .opacity(0.6)
+                                 height: 90, axes: false, empty: true)
                 }
             }
             InsightsCard(title: "Gender") {
@@ -292,18 +291,21 @@ struct InsightsAudience: View {
 
     private func ring(women: Double?, men: Double?) -> some View {
         ZStack {
-            Circle().stroke(Hue.insightsHair, lineWidth: M.ringLine)
-            if let women, let men {
-                Circle().trim(from: 0, to: max(0, women / 100 - 0.005))
-                    .stroke(Hue.insightsCyan, lineWidth: M.ringLine)
-                Circle().trim(from: women / 100, to: max(women / 100, (women + men) / 100 - 0.005))
-                    .stroke(Hue.insightsPurple, lineWidth: M.ringLine)
+            ZStack {
+                Circle().stroke(Hue.insightsHair, lineWidth: M.ringLine)
+                if let women, let men {
+                    Circle().trim(from: 0, to: max(0, women / 100 - 0.005))
+                        .stroke(Hue.insightsCyan, lineWidth: M.ringLine)
+                    Circle().trim(from: women / 100, to: max(women / 100, (women + men) / 100 - 0.005))
+                        .stroke(Hue.insightsPurple, lineWidth: M.ringLine)
+                }
             }
+            // From twelve o'clock, as Shopify's ring starts.
+            .rotationEffect(.degrees(-90))
             Text(women == nil ? "—" : "\(read.followers)")
                 .font(.inter(17, .bold))
                 .foregroundStyle(women == nil ? Hue.insightsFaint : Hue.insightsInk)
         }
-        .rotationEffect(.degrees(-90))
         .frame(width: M.ring - M.ringLine, height: M.ring - M.ringLine)
         .padding(M.ringLine / 2)
         .accessibilityHidden(true)
