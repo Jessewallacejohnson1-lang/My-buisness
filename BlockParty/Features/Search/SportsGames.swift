@@ -84,6 +84,8 @@ struct SportsGames: View {
                 .contentShape(Rectangle().inset(by: (SearchMetric.chipHeight - PageMetric.tapMin) / 2))
         }
         .buttonStyle(.press(.squish))
+        // Nothing to list until the read lands.
+        .disabled(model.games == nil)
         .padding(.horizontal, SearchMetric.side)
         .accessibilityHint("Shows every game today")
     }
