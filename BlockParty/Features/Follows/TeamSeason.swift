@@ -18,6 +18,8 @@ nonisolated struct TeamSeason: Decodable, Hashable {
     let season: Season?
     let next: Next?
     let results: [Result]
+    /// A meet sport's duals and meets (team-pages 04); nil from a server before 04.
+    let meets: [Meet]?
     let tabs: [Tab]
     let players: [Player]
 
@@ -69,6 +71,30 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         var mark: String { us > them ? "W" : us < them ? "L" : "T" }
     }
 
+    /// A meet sport's result (team-pages 04, mock https://claude.ai/artifact/Rxt7Jb2z5smuHq86GCz69V): a dual, both
+    /// scores with gymnastics' decimals, or a meet of many teams, the team's place, of how many and its score. A game
+    /// sport's `Result` reads as a dual, so the Results card has one kind of row.
+    struct Meet: Decodable, Hashable {
+        let kind: String
+        let date: String
+        var name: String? = nil
+        var other: String? = nil
+        var logo: String? = nil
+        var home: Bool? = nil
+        var us: Double? = nil
+        var them: Double? = nil
+        var round: String? = nil
+        var place: Int? = nil
+        var of: Int? = nil
+        var score: String? = nil
+
+        var title: String { name ?? other ?? "" }
+        var mark: String? {
+            guard let us, let them else { return nil }
+            return us > them ? "W" : us < them ? "L" : "T"
+        }
+    }
+
     /// A stat table's tab as the school's page has it: its columns, the one it sorts by, and the Leaders card's lines.
     struct Tab: Decodable, Hashable {
         let name: String
@@ -110,6 +136,72 @@ nonisolated enum TeamSeasonWords {
                         "Avg. score"))
         }
         return out
+    }
+
+    // MARK: Meet sports (team-pages 04)
+
+    /// The Results card's rows, newest first: a game sport's results, or a meet sport's duals and the meets with a
+    /// place (one with none stays off, Jesse's pick 2).
+    static func lines(_ season: TeamSeason) -> [TeamSeason.Meet] {
+        let games = season.results.map {
+            TeamSeason.Meet(kind: "dual", date: $0.date, other: $0.other, logo: $0.logo, home: $0.home,
+                            us: Double($0.us), them: Double($0.them), round: $0.round)
+        }
+        let meets = (season.meets ?? []).filter { $0.kind == "meet" ? $0.place != nil : $0.mark != nil }
+        return (games + meets).enumerated().sorted { a, b in
+            a.element.date != b.element.date ? a.element.date > b.element.date : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// A meet team's record card: its duals (none at 0–0), its furthest finish (State, then Section, then
+    /// Conference) and, for gymnastics, its best score. Empty for a game sport, which keeps Overall.
+    static func meetBlocks(_ season: TeamSeason) -> [(String, String)] {
+        guard let meets = season.meets, !meets.isEmpty else { return [] }
+        var out: [(String, String)] = []
+        if let s = season.season, s.wins + s.losses + s.ties > 0 { out.append((record(s.wins, s.losses, s.ties), "Duals")) }
+        let rank = ["State", "Section", "Conference"]
+        if let best = meets.filter({ $0.place != nil && rank.contains($0.round ?? "") })
+            .min(by: { (rank.firstIndex(of: $0.round!)!, $1.date) < (rank.firstIndex(of: $1.round!)!, $0.date) }),
+           let place = best.place, let round = best.round {
+            out.append((ordinal(place), round))
+        }
+        if season.activity.name.lowercased().contains("gymnast"),
+           let top = meets.compactMap({ $0.kind == "dual" ? $0.us : number($0.score) }).max() {
+            out.append((score(top), "Best score"))
+        }
+        return out
+    }
+
+    /// "134.63", "134", "131.5": a score as the league wrote it.
+    static func score(_ value: Double) -> String {
+        if value == value.rounded() { return String(Int(value)) }
+        var s = String(format: "%.2f", value)
+        while s.hasSuffix("0") { s.removeLast() }
+        return s
+    }
+
+    /// 1st, 2nd, 3rd, 4th, 11th, 21st.
+    static func ordinal(_ n: Int) -> String {
+        let end = (11...13).contains(n % 100) ? "th" : [1: "st", 2: "nd", 3: "rd"][n % 10] ?? "th"
+        return "\(n)\(end)"
+    }
+
+    /// A meet's score under its place: points for a race or a swim meet ("563 pts"), bare for gymnastics and golf.
+    static func points(_ meet: TeamSeason.Meet, sport: String) -> String? {
+        guard let s = meet.score else { return nil }
+        let bare = ["gymnast", "golf"].contains { sport.lowercased().contains($0) }
+        return bare ? s : "\(s) pts"
+    }
+
+    /// What VoiceOver says for a meet's result: "1st of 11 teams, 563 points".
+    static func result(_ meet: TeamSeason.Meet, sport: String) -> String {
+        var words = meet.place.map(ordinal) ?? ""
+        if let of = meet.of { words += " of \(of) teams" }
+        if let s = meet.score {
+            let bare = ["gymnast", "golf"].contains { sport.lowercased().contains($0) }
+            words += bare ? ", score \(s)" : ", \(s) points"
+        }
+        return words
     }
 
     /// A value's number for sorting: "4972" 4972, ".352" 0.352, "80.08%" 80.08, "+3" 3; nil for "-" or nothing.
@@ -387,7 +479,9 @@ struct TeamSeasonPage: View {
     @ViewBuilder
     private func content(_ season: TeamSeason) -> some View {
         // A team with nothing read yet (most high schools until their morning read): one plain line, not a blank page.
-        if season.season == nil, season.next == nil, season.results.isEmpty, season.players.isEmpty {
+        let lines = TeamSeasonWords.lines(season)
+        let meetBlocks = TeamSeasonWords.meetBlocks(season)
+        if season.season == nil, season.next == nil, lines.isEmpty, meetBlocks.isEmpty, season.players.isEmpty {
             Text("No games yet")
                 .font(.sans(15))
                 .foregroundStyle(Hue.nameOnDark.opacity(0.6))
@@ -396,35 +490,42 @@ struct TeamSeasonPage: View {
                 .schoolCard()
                 .padding(.top, SchoolMetric.gap)
         }
-        if let record = season.season {
-            HStack(spacing: 0) {
-                ForEach(Array(TeamSeasonWords.blocks(record, games: season.results.count).enumerated()), id: \.offset) { i, block in
-                    VStack(spacing: 2) {
-                        Text(block.0)
-                            .font(.sansBold(30))
-                            .monospacedDigit()
-                            .foregroundStyle(Hue.nameOnDark)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(block.1)
-                            .font(.sans(13))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.65))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .overlay(alignment: .leading) {
-                        if i > 0 { Rectangle().fill(Hue.nameOnDark.opacity(0.15)).frame(width: 0.5).padding(.vertical, 4) }
-                    }
-                }
-            }
-            .padding(.vertical, 14)
-            .accessibilityElement(children: .combine)
-            .schoolCard()
-            .padding(.top, SchoolMetric.gap)
+        if !meetBlocks.isEmpty {
+            recordCard(meetBlocks)
+        } else if let record = season.season {
+            recordCard(TeamSeasonWords.blocks(record, games: season.results.count))
         }
         if let next = season.next { nextGame(next, season) }
-        if !season.results.isEmpty { results(season.results) }
+        if !lines.isEmpty { results(lines) }
         let leaders = TeamSeasonWords.leaders(season)
         if !leaders.isEmpty { leadersCard(leaders) }
+    }
+
+    /// Overall, the conference's and the average score; for a meet sport its duals, furthest finish and best score.
+    private func recordCard(_ blocks: [(String, String)]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
+                VStack(spacing: 2) {
+                    Text(block.0)
+                        .font(.sansBold(30))
+                        .monospacedDigit()
+                        .foregroundStyle(Hue.nameOnDark)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(block.1)
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.nameOnDark.opacity(0.65))
+                }
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .leading) {
+                    if i > 0 { Rectangle().fill(Hue.nameOnDark.opacity(0.15)).frame(width: 0.5).padding(.vertical, 4) }
+                }
+            }
+        }
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .combine)
+        .schoolCard()
+        .padding(.top, SchoolMetric.gap)
     }
 
     private func nextGame(_ next: TeamSeason.Next, _ season: TeamSeason) -> some View {
@@ -474,7 +575,7 @@ struct TeamSeasonPage: View {
         .frame(width: 110)
     }
 
-    private func results(_ all: [TeamSeason.Result]) -> some View {
+    private func results(_ all: [TeamSeason.Meet]) -> some View {
         let more = all.count > TeamSeasonMetric.shownResults
         return VStack(spacing: 0) {
             HStack {
@@ -493,26 +594,59 @@ struct TeamSeasonPage: View {
             ForEach(Array((allResults ? all : Array(all.prefix(TeamSeasonMetric.shownResults))).enumerated()),
                     id: \.offset) { i, r in
                 HStack(spacing: 12) {
-                    LogoDisc(logo: r.logo.flatMap(URL.init(string:)), initial: r.other.initial,
-                             logoSide: TeamSeasonMetric.opponent * 0.8, letter: .sansBold(14), fits: true)
-                        .frame(width: TeamSeasonMetric.opponent, height: TeamSeasonMetric.opponent)
+                    if r.kind == "meet" {
+                        // A meet of many teams has no one opponent: the sport's symbol in a quiet disc (the mock).
+                        Image(systemName: TeamPage.symbol(route.activity))
+                            .font(.glyph(15, weight: .semibold))
+                            .frame(width: TeamSeasonMetric.opponent, height: TeamSeasonMetric.opponent)
+                            .background(Hue.nameOnDark.opacity(0.16), in: Circle())
+                            .accessibilityHidden(true)
+                    } else {
+                        LogoDisc(logo: r.logo.flatMap(URL.init(string:)), initial: r.title.initial,
+                                 logoSide: TeamSeasonMetric.opponent * 0.8, letter: .sansBold(14), fits: true)
+                            .frame(width: TeamSeasonMetric.opponent, height: TeamSeasonMetric.opponent)
+                    }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text((r.home == false ? "at " : "") + r.other)
+                        Text((r.home == false ? "at " : "") + r.title)
                             .font(.sans(17))
                             .lineLimit(1)
-                        Text([TeamPage.day(r.date), r.round].compactMap { $0 }.joined(separator: " · "))
+                        Text([TeamPage.day(r.date), r.kind == "meet" ? nil : r.round].compactMap { $0 }
+                            .joined(separator: " · "))
                             .font(.sans(13))
                             .foregroundStyle(Hue.nameOnDark.opacity(0.55))
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: 6) {
-                        Text(r.mark)
-                            .foregroundStyle(r.mark == "W" ? Hue.now : Hue.nameOnDark.opacity(0.55))
-                        Text("\(r.us)–\(r.them)")
+                    if let place = r.place {
+                        VStack(alignment: .trailing, spacing: 0) {
+                            HStack(spacing: 0) {
+                                Text(TeamSeasonWords.ordinal(place))
+                                    .foregroundStyle(place == 1 ? Hue.now : Hue.nameOnDark)
+                                if let of = r.of {
+                                    Text(" of \(of)")
+                                        .font(.sans(17))
+                                        .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+                                }
+                            }
+                            .font(.sansSemibold(17))
+                            if let points = TeamSeasonWords.points(r, sport: route.activity.name) {
+                                Text(points)
+                                    .font(.sans(13))
+                                    .foregroundStyle(Hue.nameOnDark.opacity(0.55))
+                            }
+                        }
+                        .monospacedDigit()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(TeamSeasonWords.result(r, sport: route.activity.name))
+                    } else if let mark = r.mark, let us = r.us, let them = r.them {
+                        HStack(spacing: 6) {
+                            Text(mark)
+                                .foregroundStyle(mark == "W" ? Hue.now : Hue.nameOnDark.opacity(0.55))
+                            Text("\(TeamSeasonWords.score(us))–\(TeamSeasonWords.score(them))")
+                        }
+                        .font(.sansSemibold(17))
+                        .monospacedDigit()
                     }
-                    .font(.sansSemibold(17))
-                    .monospacedDigit()
                 }
                 .foregroundStyle(Hue.nameOnDark)
                 .frame(minHeight: SchoolMetric.rowHeight)
