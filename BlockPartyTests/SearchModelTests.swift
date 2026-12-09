@@ -296,23 +296,6 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(shown({ $0.fill($1) }, "square"), 50, accuracy: 3, "70 pt circle: a square's corners on it")
     }
 
-    /// A card's photo grows from the card into the page's cover (402 x 228 on a 402 pt phone, straight-edged,
-    /// so nothing runs on under it), scrolled up with the page, overshooting a touch past it; only at rest
-    /// open is it the page's own (place-photos 10).
-    func testACardsPhotoGrowsIntoThePagesTopPhoto() {
-        let card = CGRect(x: 16, y: 352, width: 167, height: 157)
-        XCTAssertEqual(BusinessPage.flight(from: card, width: 402, scrollY: 0, progress: 0), card)
-        let open = BusinessPage.flight(from: card, width: 402, scrollY: 0, progress: 1)
-        XCTAssertEqual(open.origin, .zero)
-        XCTAssertEqual(open.width, 402)
-        XCTAssertEqual(open.height, 228, accuracy: 0.2)
-        XCTAssertEqual(BusinessPage.flight(from: card, width: 402, scrollY: 120, progress: 1).minY, -120)
-        XCTAssertGreaterThan(BusinessPage.flight(from: card, width: 402, scrollY: 0, progress: 1.02).width, 402)
-        XCTAssertTrue(BusinessPage.inFlight(0.98))
-        XCTAssertTrue(BusinessPage.inFlight(1.01))
-        XCTAssertFalse(BusinessPage.inFlight(1))
-    }
-
     /// The Group, Town and school pages keep their own cover (profile-left 03 gives a Place's its own shape).
     func testAGroupsCoverIsUnchanged() {
         XCTAssertEqual(402 / GroupPage.Metric.heroAspect, 245.1, accuracy: 0.1)
@@ -1141,42 +1124,6 @@ final class SearchModelTests: XCTestCase {
         XCTAssertFalse(model.recentIDs.contains("q:3"))
         XCTAssertEqual(SearchModel(supabase: supabase, defaults: defaults).recentIDs, model.recentIDs)
         XCTAssertEqual(SearchModel.queryID("  Pumpkin "), "q:pumpkin")
-    }
-
-    /// The business page's spring turns around from wherever it is, at the speed it
-    /// had, rather than jumping: a back tap halfway open sends it home from there.
-    func testSpringTurnsAroundWithoutAJump() {
-        let spring = LiveSpring(0)
-        spring.animate(to: 1, response: SearchMetric.openResponse, damping: SearchMetric.openDamping)
-        for _ in 0..<12 { spring.advance(by: 1.0 / 60) }
-        let halfway = spring.value
-        XCTAssertGreaterThan(halfway, 0.2)
-        XCTAssertLessThan(halfway, 0.9)
-        spring.animate(to: 0, response: SearchMetric.closeResponse, damping: 1)
-        spring.advance(by: 1.0 / 60)
-        XCTAssertEqual(spring.value, halfway, accuracy: 0.05)
-        for _ in 0..<240 { spring.advance(by: 1.0 / 60) }
-        XCTAssertEqual(spring.value, 0, accuracy: 0.001)
-    }
-
-    /// Reopened before it got home, the business stays; home, it is let go.
-    func testReopeningMidCloseKeepsTheBusiness() {
-        let opener = BusinessOpener()
-        let item = SearchItem(id: "p:stjoe-bruno-press", kind: .business, name: "Bruno Press",
-                              logo: SearchLogo(placeId: "stjoe-bruno-press", row: logo()))
-        let source = BusinessOpener.Source(logo: .zero, box: .zero, radius: 0, shadow: .black)
-        func run(_ frames: Int) { for _ in 0..<frames { opener.progress.advance(by: 1.0 / 60) } }
-        opener.open(item, from: source)
-        run(60)
-        opener.close()
-        run(6)
-        opener.open(item, from: source)
-        run(120)
-        XCTAssertEqual(opener.item?.id, item.id)
-        XCTAssertEqual(opener.progress.value, 1, accuracy: 0.001)
-        opener.close()
-        run(120)
-        XCTAssertNil(opener.item)
     }
 
     /// CSS's hsl(), which the backdrops and cast shadows are written in.

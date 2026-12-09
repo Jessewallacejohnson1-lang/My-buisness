@@ -57,11 +57,6 @@ struct FeedEventCard: View {
     @State private var photoSize: CGSize = .zero
     /// Going and Heart, shared with the event page, so a Join there shows here at once.
     @Environment(RealLifeActions.self) private var actions
-    /// Where the host's picture is, for a Place's page to fly out of, and a tap already reading who
-    /// the host is (follows 08).
-    @State private var hostFrame = FrameBox()
-    /// The business it was made with's mark, behind the host's (town-feed 58): where its page flies out of.
-    @State private var partnerFrame = FrameBox()
     /// The collab menu's logos, by URL, drawn once each is in (town-feed 58; Jesse at Check-in 2: "add logos to names").
     @State private var menuLogos: [URL: Image] = [:]
     @State private var hostTapped = Date.distantPast
@@ -206,8 +201,7 @@ struct FeedEventCard: View {
     @ViewBuilder
     private func collabMark(_ partner: EventCollab) -> some View {
         let stack = HostStack(host: HostMarkDisc(picture: item.hostMark.picture, name: item.hostMark.name),
-                              partner: HostMarkDisc(picture: partner.picture, name: partner.name),
-                              hostFrame: hostFrame, partnerFrame: partnerFrame)
+                              partner: HostMarkDisc(picture: partner.picture, name: partner.name))
             .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
         if hostOpener == nil {
             stack.accessibilityLabel(collabNames).accessibilitySortPriority(1)
@@ -263,7 +257,7 @@ struct FeedEventCard: View {
         guard let opener = hostOpener else { return }
         if opener.opens(collab.row) {
             taps?.tapped(item.id, .place)
-            opener.open(collab.row, partnerFrame.rect)
+            opener.open(collab.row)
         } else {
             opener.push(item)
         }
@@ -273,7 +267,6 @@ struct FeedEventCard: View {
     private var soloMark: some View {
         let host = item.hostMark
         let mark = HostMarkDisc(picture: host.picture, name: host.name)
-            .trackFrame(hostFrame)
             .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
             .contentShape(Circle().inset(by: -(MeetupPillStyle.minTarget - HostMarkDisc.side) / 2))
             .accessibilityLabel(host.name)
@@ -300,7 +293,7 @@ struct FeedEventCard: View {
             }
             return
         }
-        if opener.openCarried(item, picture: hostFrame.rect) { taps?.tapped(item.id, .place) }
+        if opener.openCarried(item) { taps?.tapped(item.id, .place) }
     }
 
     // MARK: - Image
@@ -338,7 +331,6 @@ struct FeedEventCard: View {
         Button(action: openHost) {
             NoPhotoCardMark(logo: whiteCardFace.logo, photo: whiteCardFace.photo, name: whiteCardFace.name)
                 .grayscale(item.cancelled ? 1 : 0)
-                .trackFrame(hostFrame)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish))
@@ -826,17 +818,14 @@ struct HostMarkDisc: View {
 struct HostStack: View {
     let host: HostMarkDisc
     let partner: HostMarkDisc
-    /// Where each mark is on screen, so a pick's page flies out of its own mark.
-    var hostFrame = FrameBox()
-    var partnerFrame = FrameBox()
 
     static let step: CGFloat = HostMarkDisc.side / 3
     static let side: CGFloat = HostMarkDisc.side + step
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            partner.trackFrame(partnerFrame).offset(x: Self.step)
-            host.trackFrame(hostFrame).offset(y: Self.step)
+            partner.offset(x: Self.step)
+            host.offset(y: Self.step)
         }
         .frame(width: Self.side, height: Self.side, alignment: .topLeading)
     }

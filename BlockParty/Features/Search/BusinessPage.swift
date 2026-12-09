@@ -1,206 +1,39 @@
 //
 //  BusinessPage.swift
-//  Block Party — a business opened from its logo in Search. Its backdrop grows out of
-//  the tile, the logo flies to the left, and its page rises: laid out like a person's Profile
-//  (Jesse, 2026-11-25, BP app profile-left 03): the photos Block Party saved of it swiping as the
-//  cover, straight-edged at Luma's height, its own lettering see-through and whole on it, its whole
-//  logo on a white disc at the left with its middle on the cover's foot, Follow and the round map
-//  beside it, its name and what it is under it on the left, then its hours, street, own words, links
-//  and Events. With no photo there is no cover: the logo sits at the top left of the plain page.
-//  Back, or a drag down on the band under the clock, sends it home the way it came. Opened from a
-//  photo (a card, an Around town tile), the photo itself grows into the page's top photo instead,
-//  the page riding its foot (BP app place-photos 10).
-//
-//  Everything runs off one progress value (0 closed, 1 open), stepped by a spring that
-//  always starts from where it is, so the page can stop and turn around anywhere and a
-//  finger can take it over mid-flight. The values are the mockup's (Jesse's Search
-//  mockup v7, 2026-10-02). Not Apple's zoom transition: that grows the whole page out
-//  of the tile at once, and can't fly the logo to its corner on its own path.
+//  Block Party — a Place's page, pushed onto the shell's stack as every other page is, sliding in
+//  whole from the side (Jesse, 2026-12-08, BP app place-page-open 01: "copy Instagram"): laid out like
+//  a person's Profile (Jesse, 2026-11-25, BP app profile-left 03): the photos Block Party saved of it
+//  swiping as the cover, straight-edged at Luma's height, its own lettering see-through and whole on it,
+//  its whole logo on a white disc at the left with its middle on the cover's foot, Follow and the round
+//  map beside it, its name and what it is under it on the left, then its hours, street, own words, links
+//  and Events. With no photo there is no cover: the logo sits at the top left of the plain page. Back, or
+//  the edge swipe, slides it out the way it came.
 //
 
 import SwiftUI
 import UIKit
 
-/// The mockup's spring: response and damping ratio, Apple's two knobs, stepped every
-/// frame from the live value and velocity. SwiftUI's own animations can't hand back
-/// their live value, which a drag that grabs the page mid-flight has to start from.
-@MainActor @Observable
-final class LiveSpring: NSObject {
-    private(set) var value: CGFloat
-    @ObservationIgnored private var velocity: CGFloat = 0
-    @ObservationIgnored private var target: CGFloat
-    @ObservationIgnored private var response: CGFloat = 0.5
-    @ObservationIgnored private var damping: CGFloat = 1
-    @ObservationIgnored private var link: CADisplayLink?
-    @ObservationIgnored private var last: CFTimeInterval = 0
-    @ObservationIgnored private var done: (() -> Void)?
-
-    init(_ value: CGFloat) {
-        self.value = value
-        target = value
-    }
-
-    /// Puts it somewhere at once: a finger dragging it, or Reduce Motion.
-    func set(_ value: CGFloat) {
-        stop()
-        self.value = value
-        target = value
-        velocity = 0
-    }
-
-    /// Springs to `target` from the live value. A new call turns it around mid-flight,
-    /// keeping its speed; `completion` runs only if it comes to rest at this target.
-    func animate(to target: CGFloat, response: CGFloat, damping: CGFloat, velocity: CGFloat? = nil,
-                 instant: Bool = false, completion: (() -> Void)? = nil) {
-        self.target = target
-        self.response = response
-        self.damping = damping
-        if let velocity { self.velocity = velocity }
-        done = completion
-        if instant {
-            set(target)
-            finish()
-            return
-        }
-        guard link == nil else { return }
-        last = CACurrentMediaTime()
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-        link.add(to: .main, forMode: .common)
-        self.link = link
-    }
-
-    @objc private func tick(_ link: CADisplayLink) {
-        advance(by: link.timestamp - last)
-        last = link.timestamp
-    }
-
-    /// One frame of the spring, in four steps. Long frames are cut to 34 ms, so a
-    /// hitch never throws it.
-    func advance(by seconds: CFTimeInterval) {
-        let k = pow(2 * .pi / response, 2), c = 4 * .pi * damping / response
-        let dt = min(0.034, max(0, seconds)) / 4
-        var x = value
-        for _ in 0..<4 {
-            velocity += (-k * (x - target) - c * velocity) * dt
-            x += velocity * dt
-        }
-        if abs(x - target) < 0.0005 && abs(velocity) < 0.005 {
-            value = target
-            velocity = 0
-            stop()
-            finish()
-        } else {
-            value = x
-        }
-    }
-
-    private func finish() {
-        let done = self.done
-        self.done = nil
-        done?()
-    }
-
-    private func stop() {
-        link?.invalidate()
-        link = nil
-    }
-}
-
-/// Which business is open, where its logo came from, and how far open it is.
-@MainActor @Observable
-final class BusinessOpener {
-    struct Source {
-        /// The logo's square on screen, and the box the backdrop grows out of.
-        var logo: CGRect
-        var box: CGRect
-        /// The box's corner. 0 means it came from a logo with no tile of its own (the
-        /// wall, a result row): there the backdrop fades in instead of growing out.
-        var radius: CGFloat
-        var shadow: Color
-        /// Opened from a photo (a card, an Around town tile): that photo grows out of `box` into the
-        /// page's top photo and the page comes with it, with no backdrop growing and nothing rising
-        /// from below (BP app place-photos 10). Nil opens from a logo.
-        var photo: URL? = nil
-        /// Opened from a round photo (a Following row), where the logo isn't on screen: the backdrop
-        /// fades in over it and the logo fades in as it flies.
-        var fades = false
-
-        /// From a tile on Search: its photo grows when the tile shows it; a tile showing the logo instead
-        /// (no photo saved, or it failed or hasn't landed) flies the logo out of its middle, as before.
-        static func tile(_ item: SearchItem, box: CGRect, radius: CGFloat) -> Source {
-            photo(item.cover, of: item, box: box, radius: radius)
-        }
-
-        /// From a photo on screen (a Search tile, a place to try at the Town feed's end, BP app backlog 20): it
-        /// grows when its bitmap is in; one not landed or failed flies the logo out of its middle instead.
-        static func photo(_ url: URL?, of item: SearchItem, box: CGRect, radius: CGFloat) -> Source {
-            if let url, FeedCardImageLoader.shared.largest(for: url) != nil {
-                return Source(logo: box, box: box, radius: radius, shadow: item.markShadow, photo: url)
-            }
-            let side = SearchMetric.logoOnTile
-            return Source(logo: CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side),
-                          box: box, radius: radius, shadow: item.markShadow, fades: true)
-        }
-    }
-
-    private(set) var item: SearchItem?
-    private(set) var source: Source?
-    /// Where it is headed: open, or home.
-    private(set) var isOpen = false
-    let progress = LiveSpring(0)
-    @ObservationIgnored var reduceMotion = false
-
-    func open(_ item: SearchItem, from source: Source) {
-        self.item = item
-        self.source = source
-        // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
-        OpenedPlaces.add(item.placeID)
-        isOpen = true
-        progress.animate(to: 1, response: SearchMetric.openResponse, damping: SearchMetric.openDamping, instant: reduceMotion)
-    }
-
-    /// Home, from wherever it is. `velocity` is the finger's, in progress per second.
-    func close(velocity: CGFloat? = nil) {
-        guard item != nil else { return }
-        isOpen = false
-        progress.animate(to: 0, response: SearchMetric.closeResponse, damping: 1, velocity: velocity,
-                         instant: reduceMotion) { [weak self] in
-            guard let self, !self.isOpen else { return }
-            item = nil
-            source = nil
-        }
-    }
-
-    /// A drag let go short of closing: back open, carrying the finger's speed.
-    func settleOpen(velocity: CGFloat) {
-        isOpen = true
-        progress.animate(to: 1, response: SearchMetric.settleResponse, damping: SearchMetric.settleDamping,
-                         velocity: velocity, instant: reduceMotion)
-    }
-
-    /// Hides the logo it flew from while it is away, so there is only ever one.
-    func isAway(_ item: SearchItem) -> Bool { self.item?.id == item.id }
-
-    /// The same, for a tile whose photo grew: only the tile it grew from, when the place shows twice on
-    /// Search (the open-now row and Around town).
-    func isAway(_ item: SearchItem, from box: CGRect) -> Bool { isAway(item) && source?.box == box }
+/// A Place's page on the shell's stack.
+struct PlaceRoute: Hashable {
+    let item: SearchItem
 }
 
 /// The open business, over the whole screen. Draws nothing while nothing is open.
 struct BusinessPage: View {
-    @Environment(BusinessOpener.self) private var opener
+    let item: SearchItem
     @Environment(\.feedViews) private var taps
+    /// Back from an Event pushed on top shows the page again: still one open.
+    @State private var counted = false
 
     var body: some View {
-        if let item = opener.item, let source = opener.source {
-            BusinessPageBody(item: item, source: source, opener: opener)
-                .timesOpen("place")
-                // A new business starts on its first photo, at the top.
-                .id(item.id)
-                // Each open counts for its Insights (business-accounts 10), whichever tab or card it came from.
-                .onAppear { if let place = item.placeID { taps?.insight(place, .place, .open) } }
-        }
+        BusinessPageBody(item: item)
+            .timesOpen("place")
+            // Each open counts for its Insights (business-accounts 10), whichever tab or card it came from.
+            .onAppear {
+                guard !counted else { return }
+                counted = true
+                if let place = item.placeID { taps?.insight(place, .place, .open) }
+            }
     }
 
     /// A row under the page's About: the glyph, its words, what it opens.
@@ -277,97 +110,53 @@ struct BusinessPage: View {
                       width: logoSide, height: logoSide)
     }
 
-    /// Where a photo opened from a card is at `progress`: from the card's `box` to the page's cover (full
-    /// width, down to its straight foot), scrolled up by `scrollY`. Not clamped: the
-    /// open's overshoot grows it a touch past its spot and back.
-    static func flight(from box: CGRect, width: CGFloat, scrollY: CGFloat, progress p: CGFloat) -> CGRect {
-        let to = CGRect(x: 0, y: -max(0, scrollY), width: width, height: width / heroAspect)
-        return CGRect(x: box.minX + (to.minX - box.minX) * p, y: box.minY + (to.minY - box.minY) * p,
-                      width: box.width + (to.width - box.width) * p, height: box.height + (to.height - box.height) * p)
-    }
-
-    /// While a photo opened from a card is on its way (in or home, or held by a drag), the page's own
-    /// photos wait under it; at rest open, they take over from it.
-    static func inFlight(_ progress: CGFloat) -> Bool { progress != 1 }
 }
 
-/// What the page's scroll tells the logo over it: how far down the page is, whether a photo is left
-/// for it to rest on (none, and it sits at the top instead), and which photo is on
-/// screen, which goes home into the card it came from (Jesse, 2026-11-15, place-photos 10).
+/// What the page's scroll tells the logo over it: how far down the page is, and whether a photo is left
+/// for it to rest on (none, and it sits at the top instead).
 @MainActor @Observable
 private final class PageState {
     var scrollY: CGFloat = 0
     var hasPhotos: Bool
-    var photo: URL?
     /// Someone else runs it (business-accounts 04): its ••• can report the owner.
     var taken = false
 
-    init(hasPhotos: Bool, photo: URL?) {
+    init(hasPhotos: Bool) {
         self.hasPhotos = hasPhotos
-        self.photo = photo
     }
 }
 
 private struct BusinessPageBody: View {
     let item: SearchItem
-    let source: BusinessOpener.Source
-    let opener: BusinessOpener
     @State private var page: PageState
+    @Environment(\.dismiss) private var dismiss
 
-    init(item: SearchItem, source: BusinessOpener.Source, opener: BusinessOpener) {
+    init(item: SearchItem) {
         self.item = item
-        self.source = source
-        self.opener = opener
-        _page = State(initialValue: PageState(hasPhotos: !item.photos.isEmpty, photo: source.photo))
+        _page = State(initialValue: PageState(hasPhotos: !item.photos.isEmpty))
     }
 
     var body: some View {
         // Measured inside the safe area, drawn over the whole screen: a reader that ignores the
-        // safe area reports no insets, and the page needs the top one. Nothing here reads the
-        // spring, so each of its frames redraws only the parts that move.
+        // safe area reports no insets, and the page needs the top one.
         GeometryReader { geo in
             let insets = geo.safeAreaInsets
             let full = CGSize(width: geo.size.width + insets.leading + insets.trailing,
                               height: geo.size.height + insets.top + insets.bottom)
-            let frame = geo.frame(in: .global)
-            let origin = CGPoint(x: frame.minX - insets.leading, y: frame.minY - insets.top)
-
-            let box = source.box.offsetBy(dx: -origin.x, dy: -origin.y)
             ZStack(alignment: .topLeading) {
-                // The page's paper grows out of the card it came from; under a photo, it fades in.
-                GrowingBackdrop(box: box, radius: source.radius, photo: source.photo != nil, fades: source.fades,
-                                screen: CGRect(origin: .zero, size: full), progress: opener.progress)
-
-                if let photo = source.photo {
-                    // The card's photo grows into the page's top photo, the page riding its foot.
-                    GrowingPhoto(url: page.photo ?? photo, box: box, radius: source.radius, width: full.width,
-                                 page: page, progress: opener.progress)
-                    RidingPhoto(box: box, width: full.width, page: page, progress: opener.progress) {
-                        BusinessPageContent(item: item, page: page, size: full, top: insets.top, flight: opener.progress)
-                    }
-                } else {
-                    Rising(progress: opener.progress, travel: full.height) {
-                        BusinessPageContent(item: item, page: page, size: full, top: insets.top)
-                    }
-                }
-
-                FlyingLogo(item: item, source: source, from: source.logo.offsetBy(dx: -origin.x, dy: -origin.y),
-                           width: full.width, top: insets.top, progress: opener.progress, page: page)
-
+                Hue.paper
+                BusinessPageContent(item: item, page: page, size: full, top: insets.top)
+                PlaceLogo(item: item, width: full.width, top: insets.top, page: page)
                 // Over the logo, which scrolls up under it.
-                TopButtons(item: item, opener: opener, page: page, top: insets.top)
+                TopButtons(item: item, page: page, top: insets.top) { dismiss() }
             }
             .frame(width: full.width, height: full.height, alignment: .topLeading)
             .offset(x: -insets.leading, y: -insets.top)
             .accessibilityElement(children: .contain)
-            .gesture(CoverClosePan(opener: opener, page: page, band: insets.top + SearchMetric.bizBand))
         }
         .ignoresSafeArea(.keyboard)
-        .allowsHitTesting(opener.isOpen)
-        // Over the whole screen: VoiceOver stays on the business, not the rows behind it, and
-        // its two-finger scrub sends the page home.
-        .accessibilityAddTraits(opener.isOpen ? .isModal : [])
-        .accessibilityAction(.escape) { opener.close() }
+        // Hidden, never `navigationBarBackButtonHidden`: `SwipeBack` (RootView) keeps the swipe.
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -381,9 +170,6 @@ private struct BusinessPageContent: View {
     let size: CGSize
     /// The safe area's top: with no cover the sheet's edge sits under it.
     let top: CGFloat
-    /// Opened from a photo: the open's progress, which holds the page's photos back while the card's
-    /// photo is on its way and fades in the name and credit over it as it lands.
-    var flight: LiveSpring? = nil
 
     @State private var cover = CoverPhotos()
     /// A tap on the cover opens its photos whole.
@@ -435,14 +221,10 @@ private struct BusinessPageContent: View {
                 .navigationTransition(.zoom(sourceID: "cover", in: zoom))
         }
         .onChange(of: photos.isEmpty) { _, none in page.hasPhotos = !none }
-        .onChange(of: cover.page) {
-            // With no page, the photo last on screen stays the close's.
-            if cover.page != nil, let photo = cover.current(photos) { page.photo = photo.url }
-        }
     }
 
     /// The cover, Luma's height with a straight foot. With no photo it is only the room above the logo's
-    /// middle: the backdrop fills it.
+    /// middle: the page's paper fills it.
     private var hero: some View {
         Color.clear
             .frame(height: BusinessPage.edge(width: size.width, top: top, cover: !photos.isEmpty))
@@ -452,7 +234,6 @@ private struct BusinessPageContent: View {
                         PhotoPager(urls: photos.map(\.url), page: $cover.page, shown: $cover.shown,
                                    value: cover.spoken(photos)) { cover.fail($0, of: item.photos) }
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                        .modifier(Landed(flight: flight, from: 1))
                         // Alongside the pager's swipe and the page's scroll, never instead of them.
                         .contentShape(Rectangle())
                         .simultaneousGesture(TapGesture().onEnded { openPhotos() })
@@ -472,7 +253,6 @@ private struct BusinessPageContent: View {
                                                 - PlaceNameArt.bottom - top))
                         .opacity(PlaceNameArt.seeThrough)
                         .padding(.bottom, PlaceNameArt.bottom)
-                        .modifier(Landed(flight: flight, from: Self.lettersFrom))
                         // A tap through it opens the photo under it.
                         .allowsHitTesting(false)
                 }
@@ -488,7 +268,6 @@ private struct BusinessPageContent: View {
                 .padding(.bottom, Self.chipsBottom)
                 // Past this they would grow over the lettering's foot.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .modifier(Landed(flight: flight, from: Self.lettersFrom))
             }
     }
 
@@ -498,8 +277,6 @@ private struct BusinessPageContent: View {
         showingPhotos = true
     }
 
-    /// Opened from a photo, the name, credit and counter fade in over its last 45% (the mock's).
-    static let lettersFrom: CGFloat = 0.55
     /// The counter's foot 12 pt above the cover's (the mock's `.ctr`), the credit's chip 6 pt left of it (picked).
     static let chipsBottom: CGFloat = 12
     static let creditGap: CGFloat = 6
@@ -580,7 +357,7 @@ private struct BusinessPageContent: View {
         .padding(.horizontal, Metric.inset)
         .padding(.bottom, SearchMetric.tabBarClearance)
         // Paper to the bottom of the screen, however little the page says, and a screen further,
-        // so pushing the page up past its end never shows the backdrop under it.
+        // so pushing the page up past its end never shows what is under it.
         .frame(maxWidth: .infinity,
                minHeight: size.height - BusinessPage.edge(width: size.width, top: top, cover: !photos.isEmpty),
                alignment: .topLeading)
@@ -596,7 +373,7 @@ private struct BusinessPageContent: View {
         }
     }
 
-    /// A person's head (`ProfilePage`, profile-left 03): the logo's lower half at the left (`FlyingLogo`
+    /// A person's head (`ProfilePage`, profile-left 03): the logo's lower half at the left (`PlaceLogo`
     /// draws it over the page), Follow and the round map beside it, their middle 27 pt under its middle,
     /// then on the left the name 16 pt under the logo and what it is with its real count ("Cajun · 128
     /// followers", follows 02).
@@ -852,211 +629,25 @@ private struct HoursLine: View {
     }
 }
 
-/// The page's paper, growing out of the card it came from into the whole screen.
-private struct GrowingBackdrop: View {
-    let box: CGRect
-    let radius: CGFloat
-    /// Opened from a photo: no box grows, the paper fades in over the whole screen while the photo
-    /// grows over it, gone from Search by 40% of the way (the mock's).
-    let photo: Bool
-    let fades: Bool
-    let screen: CGRect
-    let progress: LiveSpring
-
-    var body: some View {
-        let c = min(max(progress.value, 0), 1)
-        if photo {
-            Hue.paper.opacity(min(1, c * 2.5))
-        } else {
-            Hue.paper
-                .clipShape(RoundedClip(rect: lerp(box, screen, c), radius: lerp(radius, 0, c)))
-                .opacity(radius > 0 && !fades ? 1 : min(1, c * 4))
-        }
-    }
-}
-
-/// The photo a card showed, growing out of the card into the page's top photo and back, its corners
-/// squaring off as it goes (Jesse, 2026-11-15: "yes I agree with the mockup 100%", place-photos 10).
-/// Drawn as the card and the page draw it, filling its frame round the photo's focus, so the hand-over
-/// to the page's own photos at rest can't be seen. It reads the largest bitmap already decoded: the
-/// card's at first, the page's sharper one once the pager under it has loaded.
-private struct GrowingPhoto: View {
-    let url: URL
-    let box: CGRect
-    let radius: CGFloat
-    let width: CGFloat
-    let page: PageState
-    let progress: LiveSpring
-
-    var body: some View {
-        let p = progress.value
-        if BusinessPage.inFlight(p) {
-            let f = BusinessPage.flight(from: box, width: width, scrollY: page.scrollY, progress: p)
-            let loader = FeedCardImageLoader.shared
-            ZStack {
-                if let image = loader.largest(for: url) {
-                    Image(decorative: image, scale: 1)
-                        .resizable()
-                        .scaledToFill()
-                        .offset(FeedCardURLPhoto.offset(image: CGSize(width: image.width, height: image.height),
-                                                        box: f.size, focus: loader.focus(for: url)))
-                } else {
-                    Hue.fill
-                }
-            }
-            .frame(width: f.width, height: f.height)
-            .clipShape(RoundedRectangle(cornerRadius: max(0, lerp(radius, 0, min(max(p, 0), 1))), style: .continuous))
-            .offset(x: f.minX, y: f.minY)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
-/// The page under a growing photo: shrunk to the photo's width and riding its foot, so the paper's
-/// straight edge sits on the photo the whole way, its words fading in from a third of the way (the mock's).
-private struct RidingPhoto<Content: View>: View {
-    let box: CGRect
-    let width: CGFloat
-    let page: PageState
-    let progress: LiveSpring
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        let p = progress.value
-        let c = min(max(p, 0), 1)
-        let flying = BusinessPage.inFlight(p)
-        let f = BusinessPage.flight(from: box, width: width, scrollY: page.scrollY, progress: p)
-        let k = flying ? f.width / max(width, 1) : 1
-        // Where the page's own cover (as tall as the flight's end, scrolled up by scrollY) puts its
-        // foot on the flying photo's.
-        let photo = width / BusinessPage.heroAspect - max(0, page.scrollY)
-        content
-            .scaleEffect(k, anchor: .topLeading)
-            .offset(x: flying ? f.minX : 0, y: flying ? f.maxY - k * photo : 0)
-            .opacity(flying ? min(max((c - 0.35) / 0.5, 0), 1) : 1)
-    }
-}
-
-/// Opened from a photo, what waits for it to land: hidden while it's on its way, then fading in over
-/// the end of the way from `from` (1: only once it rests). Nothing to wait for opens as before.
-private struct Landed: ViewModifier {
-    let flight: LiveSpring?
-    let from: CGFloat
-
-    func body(content: Content) -> some View {
-        content.opacity(Self.opacity(flight?.value, from: from))
-    }
-
-    static func opacity(_ progress: CGFloat?, from: CGFloat) -> Double {
-        guard let progress, BusinessPage.inFlight(progress) else { return 1 }
-        guard from < 1 else { return 0 }
-        return min(max((min(progress, 1) - from) / (1 - from), 0), 1)
-    }
-}
-
-/// The page rises from below as it opens and sinks back as it closes.
-private struct Rising<Content: View>: View {
-    let progress: LiveSpring
-    let travel: CGFloat
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        let p = progress.value
-        content
-            .offset(y: p >= 1 ? 0 : (1 - max(p, 0)) * travel)
-            .opacity(p > 0.001 ? 1 : 0)
-    }
-}
-
-/// A drag down that starts in the band under the clock and Back sends the page home, following the
-/// finger, only while the page is at its top. UIKit's pan, not a SwiftUI drag over the band: that took
-/// every touch there, so the cover under it never scrolled the page, swiped its photos or opened on a
-/// tap. This one begins only for a finger moving down, more down than across; the page's scroll and the
-/// photos' pager wait for it to say no, which it does at once for any other finger (`ChatTimesPan`).
-private struct CoverClosePan: UIGestureRecognizerRepresentable {
-    let opener: BusinessOpener
-    let page: PageState
-    /// How far down the screen the band reaches.
-    let band: CGFloat
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        return pan
-    }
-
-    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
-        context.coordinator.band = band
-        context.coordinator.page = page
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        let c = context.coordinator
-        switch pan.state {
-        case .began, .changed:
-            let from = c.from ?? opener.progress.value
-            c.from = from
-            let drop = pan.translation(in: nil).y
-            opener.progress.set(min(max(from - drop / SearchMetric.bizDrag, 0), SearchMetric.bizOverDrag))
-        case .ended, .cancelled:
-            c.from = nil
-            let down = pan.velocity(in: nil).y
-            let speed = -down / SearchMetric.bizDrag
-            if down > SearchMetric.bizFlick || opener.progress.value < SearchMetric.bizKeepOpen {
-                opener.close(velocity: speed)
-            } else {
-                opener.settleOpen(velocity: speed)
-            }
-        default: c.from = nil
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var band: CGFloat = 0
-        var page: PageState?
-        var from: CGFloat?
-
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer, let page, page.scrollY <= 1 else { return false }
-            let start = pan.location(in: nil).y - pan.translation(in: nil).y
-            let speed = pan.velocity(in: nil)
-            return start < band && speed.y > 0 && speed.y > abs(speed.x)
-        }
-
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            other.view is UIScrollView
-        }
-    }
-}
-
 /// Back, Share and •••, the Profile's glass circles where the Profile has them (BP app place-pages 11, the
 /// place-pages 08 mock): white glass on the cover, solid white with a hairline on a page with no photo. They
-/// fade and grow in as the page opens, and stay put while the page scrolls under them. Share opens the app's
-/// share sheet; ••• Apple's menu, whose one row mails us the wrong detail (as Report photo does).
+/// stay put while the page scrolls under them. Share opens the app's share sheet; ••• Apple's menu, whose one
+/// row mails us the wrong detail (as Report photo does).
 private struct TopButtons: View {
     let item: SearchItem
-    let opener: BusinessOpener
     let page: PageState
     let top: CGFloat
+    let back: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let p = min(max(opener.progress.value, 0), 1)
         let flat = !page.hasPhotos
-        // Each circle grows in about its own middle, as Back did alone.
-        let grow = lerp(SearchMetric.bizBackFrom, 1, p)
         HStack(spacing: ProfileMetric.glassBoxGap) {
-            ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat) { opener.close() }
-                .scaleEffect(grow)
+            ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
             Spacer(minLength: 0)
             ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", flat: flat) {
                 ShareCenter.shared.present(.place(item))
             }
-            .scaleEffect(grow)
             Menu {
                 Button("Report a wrong detail", systemImage: "exclamationmark.bubble") {
                     openURL(PhotoReport.wrongDetail(place: item.name))
@@ -1072,78 +663,56 @@ private struct TopButtons: View {
             }
             .menuStyle(.button)
             .buttonStyle(.press(.squish))
-            .scaleEffect(grow)
             .accessibilityLabel("More options, \(item.name)")
         }
         .padding(.horizontal, ProfileMetric.glassSide - (PageMetric.tapMin - ProfileMetric.glass) / 2)
         .padding(.top, top - (PageMetric.tapMin - ProfileMetric.glass) / 2)
         // Every photo failing turns the glass solid white with the page, not in one frame.
         .animation(Motion.smooth, value: flat)
-        .opacity(min(max(p * 2 - 1, 0), 1))
         // VoiceOver reads them first, as they sit.
         .accessibilityElement(children: .contain)
         .accessibilitySortPriority(1)
     }
 }
 
-/// The logo flies from where it was tapped to its spot at the left, a person's picture's, the white disc
-/// and its ring of paper growing in round it (profile-left 03); its middle on the cover's foot, or at
-/// the top with no cover. Mid-flight it lifts: its shadow stretches and fades a little, and goes as it
-/// lands on the disc. Open, it scrolls with the page. A place with no logo yet flies its letter disc the
-/// same way (place-pages 01).
-private struct FlyingLogo: View {
+/// The logo at its spot at the left, a person's picture's, on its white disc with its ring of paper
+/// (profile-left 03): its middle on the cover's foot, or at the top with no cover. It scrolls with the
+/// page. A place with no logo yet shows its letter disc (place-pages 01).
+private struct PlaceLogo: View {
     let item: SearchItem
-    let source: BusinessOpener.Source
-    let from: CGRect
     let width: CGFloat
     let top: CGFloat
-    let progress: LiveSpring
     let page: PageState
 
     @ObservedObject private var logos = POILogoCache.shared
 
     var body: some View {
-        let p = progress.value
-        let c = min(max(p, 0), 1)
-        // From a photo the logo was never on screen: it doesn't fly, it fades in where it rests as
-        // the photo lands (Jesse, 2026-11-15, place-photos 10).
-        let fromPhoto = source.photo != nil
-        let lift = fromPhoto ? 0 : sin(.pi * c)
         let rest = BusinessPage.logo(width: width, top: top, cover: page.hasPhotos)
-        let flying = lerp(fromPhoto ? rest : from, rest, p)
-        let shown = fromPhoto ? Landed.opacity(p, from: BusinessPageContent.lettersFrom)
-            : (source.fades ? min(1, c * 4) : 1)
-        // The disc grows with the logo: 80 pt round the logo's 70 at rest.
-        let k = flying.width / BusinessPage.logoSide
         // Search's tile draws the file with its border; the disc shows the ink at the mock's size.
         let grow = item.logo.flatMap { logo in
             logos.image(for: logo.url).map { BusinessPage.logoGrow($0, url: logo.url) }
         } ?? 1
         Group {
             if let logo = item.logo {
-                CastLogo(logo: logo, side: flying.width * lerp(fromPhoto ? grow : 1, grow, p), shadow: source.shadow,
-                         stretch: 1 + lift * SearchMetric.liftStretch,
-                         strength: (1 - lift * SearchMetric.liftFade) * (1 - c))
+                CastLogo(logo: logo, side: rest.width * grow, shadow: item.markShadow, strength: 0)
             } else {
-                LetterDisc(initial: item.initial, side: flying.width)
+                LetterDisc(initial: item.initial, side: rest.width)
             }
         }
             // The file's empty border spills past the disc's box; the disc stays centred on it.
-            .frame(width: flying.width, height: flying.width)
+            .frame(width: rest.width, height: rest.width)
             .background {
                 Circle()
                     .fill(Hue.surface)
                     .overlay { Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
-                    .padding(ProfileMetric.ring * k)
+                    .padding(ProfileMetric.ring)
                     .background(Hue.paper, in: Circle())
-                    .frame(width: (ProfileMetric.picture + 2 * ProfileMetric.ring) * k,
-                           height: (ProfileMetric.picture + 2 * ProfileMetric.ring) * k)
-                    .opacity(fromPhoto ? 1 : c)
+                    .frame(width: ProfileMetric.picture + 2 * ProfileMetric.ring,
+                           height: ProfileMetric.picture + 2 * ProfileMetric.ring)
             }
             // With the page as it scrolls, and down with it when pulled past its top.
-            .offset(x: flying.minX, y: flying.minY - page.scrollY * c)
-            .opacity(shown)
-            // Every photo failed after it landed: it moves to the top, not jumps.
+            .offset(x: rest.minX, y: rest.minY - page.scrollY)
+            // Every photo failed: it moves to the top, not jumps.
             .animation(Motion.smooth, value: page.hasPhotos)
             .allowsHitTesting(false)
             // The page's title says the name.
@@ -1269,21 +838,4 @@ private struct LogoShine: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
-}
-
-/// A rounded rectangle at a set place: the backdrop's window as it grows.
-nonisolated struct RoundedClip: Shape {
-    var rect: CGRect
-    var radius: CGFloat
-
-    func path(in _: CGRect) -> Path {
-        Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
-    }
-}
-
-private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
-
-private func lerp(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
-    CGRect(x: lerp(a.minX, b.minX, t), y: lerp(a.minY, b.minY, t),
-           width: lerp(a.width, b.width, t), height: lerp(a.height, b.height, t))
 }

@@ -208,8 +208,6 @@ struct PlaceEventsSection: View {
 
     @Environment(SearchModel.self) private var model: SearchModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Set where the page sits outside a navigation stack (opened over the whole app): a row's tap goes here.
-    @Environment(\.openEvent) private var openEvent
     @State private var all = false
     /// The repeats whose more dates are open, by row id.
     @State private var opened: Set<String> = []
@@ -436,17 +434,10 @@ struct PlaceEventsSection: View {
         .accessibilityLabel("\(event.item.title), \(title.day), \(title.weekday), \(event.startSpoken(now: now))")
     }
 
-    /// Opens the Event page as the month's rows do: pushed in the page's stack, or by the opener over the whole app.
+    /// Opens the Event page as the month's rows do: pushed in the page's stack.
     private func opener(_ item: FeedCardItem, press: Press, @ViewBuilder label: () -> some View) -> some View {
-        let label = label()
-        return Group {
-            if let openEvent {
-                Button { openEvent.open(item) } label: { label }
-            } else {
-                NavigationLink(value: item) { label }
-            }
-        }
-        .buttonStyle(.press(press))
+        NavigationLink(value: item) { label() }
+            .buttonStyle(.press(press))
     }
 
     private func line(_ glyph: String, _ text: String) -> some View {
@@ -583,15 +574,4 @@ struct PlaceEventsSection: View {
             .contentTransition(.opacity)
             .accessibilityAddTraits(.isHeader)
     }
-}
-
-/// Opens an Event page from a place's page when that page sits outside a navigation stack (the shell's own, opened
-/// over the whole app): it closes the place and pushes the Event (place-pages 05). A value, so the environment can
-/// hold it without a bare closure.
-struct EventPageOpener {
-    let open: (FeedCardItem) -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var openEvent: EventPageOpener? = nil
 }

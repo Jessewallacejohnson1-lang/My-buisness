@@ -15,7 +15,7 @@
 //  The host line: Eventbrite's "Organized by", under where an Event is: the Place or person who
 //  hosts it, "Host · 128 followers", and Follow. Its picture and name open the host's own page, as an
 //  Instagram name opens its profile (follows 08): a person's, a page's, a board's meetings, a team's,
-//  or a Place's business page flying out of its picture (`HostOpener`, the shell's).
+//  or a Place's (`HostOpener`, the shell's).
 //
 
 import SwiftUI
@@ -41,7 +41,7 @@ struct FollowingPage: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let rows {
                     ForEach(rows) { row in
-                        FollowingRow(row: row, opens: opener?.opens(row) == true) { opener?.open(row, $0) }
+                        FollowingRow(row: row, opens: opener?.opens(row) == true) { opener?.open(row) }
                     }
                 } else if failed {
                     FailedLine()
@@ -121,14 +121,12 @@ private struct FollowingRow: View {
     /// A person, a team, the Town's pages and boards, or a Place Search can open (`HostOpener.opens`). Anything else
     /// (an activity) has no page here.
     let opens: Bool
-    let open: (CGRect) -> Void
-    @State private var picture = FrameBox()
+    let open: () -> Void
 
     var body: some View {
         HStack(spacing: FriendsMetric.avatarGap) {
             Group {
                 FollowPicture(row: row, size: FriendsMetric.neighborFace)
-                    .trackFrame(picture)
                 VStack(alignment: .leading, spacing: FriendsMetric.lineGap) {
                     Text(row.name)
                         .font(.sansSemibold(17))
@@ -145,7 +143,7 @@ private struct FollowingRow: View {
                 .accessibilityElement(children: .combine)
                 // VoiceOver presses the row here; the button behind is for fingers.
                 .accessibilityAddTraits(opens ? .isButton : [])
-                .accessibilityAction { if opens { open(picture.rect) } }
+                .accessibilityAction { if opens { open() } }
             }
             .allowsHitTesting(false)
             FollowButton(target: row.target, name: row.name, size: .row, minWidth: FollowMetric.listWidth)
@@ -154,7 +152,7 @@ private struct FollowingRow: View {
         .frame(height: FriendsMetric.row)
         .background {
             if opens {
-                Button { open(picture.rect) } label: { Color.clear.contentShape(Rectangle()) }
+                Button { open() } label: { Color.clear.contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
                     .accessibilityHidden(true)
             }
@@ -261,8 +259,8 @@ struct FollowedPersonRoute: Hashable {
 struct HostOpener {
     /// Whether `open` takes this host anywhere: a Place only when Search can open it.
     let opens: (FollowRow) -> Bool
-    /// Pushes its page, or flies a Place's business page out of `picture` (its frame on screen).
-    let open: (_ host: FollowRow, _ picture: CGRect) -> Void
+    /// Pushes its page.
+    let open: (FollowRow) -> Void
     /// A Group from Search's read, by id, or by its name as the Town feed names it (added-pill 04).
     let group: (String) -> TownGroup?
     /// Pushes onto the shell's stack: a Group, a game's school, or the Event's own page, where a
@@ -277,14 +275,14 @@ extension HostOpener {
     /// A Group page inside a sheet: it pushes onto the sheet's own stack. The shell's sits beneath the sheet, where a
     /// push shows nothing; its hosts' pages are there, so none opens from here.
     static func inSheet(push: @escaping (any Hashable) -> Void) -> HostOpener {
-        HostOpener(opens: { _ in false }, open: { _, _ in }, group: { _ in nil }, push: push)
+        HostOpener(opens: { _ in false }, open: { _ in }, group: { _ in nil }, push: push)
     }
 
     /// The host a card carries (codebase-health-3 10), opened at once with no read: true when its page opened, false when
     /// it has none and the Event's opened instead.
-    func openCarried(_ item: FeedCardItem, picture: CGRect) -> Bool {
+    func openCarried(_ item: FeedCardItem) -> Bool {
         if let host = item.host, opens(host) {
-            open(host, picture)
+            open(host)
             return true
         }
         push(item)
@@ -297,19 +295,18 @@ extension HostOpener {
     /// your side's school in a game (a starred activity, which the Following list doesn't hold), or the Group putting
     /// one on. Never another school's or Place's page: an away game read from the other school's calendar has that
     /// school as its host. nil: none known. The bell's "added" row asks here (`bellRow`); the pill's tap on a final
-    /// gone from the Town feed opens the final's own school page instead (added-pill 03). The answer takes the
-    /// picture's frame, where a Place's page flies from.
+    /// gone from the Town feed opens the final's own school page instead (added-pill 03).
     func followed(_ name: String, in cards: [FeedCardItem], page: HelloItem.Added.Page? = nil,
-                  follows: [FollowRow]?) -> ((CGRect) -> Void)? {
-        if let row = follows?.first(where: { $0.name == name }), opens(row) { return { open(row, $0) } }
+                  follows: [FollowRow]?) -> (() -> Void)? {
+        if let row = follows?.first(where: { $0.name == name }), opens(row) { return { open(row) } }
         switch page ?? HelloItem.Added.page(of: name, in: cards) {
         case .school(let id, let school, let logo)?:
             let team = Game.Team(followed: FollowRow(targetType: .team, targetId: id, name: school, kind: nil,
                                                      picture: logo?.absoluteString, pictureKind: nil))
-            return { _ in push(team) }
+            return { push(team) }
         case .group(let id)?:
             guard let club = group(id) else { return nil }
-            return { _ in push(club) }
+            return { push(club) }
         case nil:
             return nil
         }
@@ -405,7 +402,6 @@ private struct EventHostLine: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.feedViews) private var taps
     @Environment(\.hostOpener) private var opener
-    @State private var picture = FrameBox()
     /// The last open, so a quick second tap doesn't push the page twice.
     @State private var openedAt = Date.distantPast
     /// The button under the card is down: its picture grows.
@@ -438,7 +434,6 @@ private struct EventHostLine: View {
                 .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: host.targetType == .profile ? EventHostRow.picture / 2
                                             : EventHostRow.pictureCorner, style: .continuous))
-                .trackFrame(picture)
                 VStack(alignment: .leading, spacing: 2) {
                     // Two lines at 17 pt, so a long name ("Saint Benedict's Monastery")
                     // isn't cut beside Follow (picked).
@@ -484,7 +479,6 @@ private struct EventHostLine: View {
                 hostPicture(host, size: sun ? EventLook.sunHostFace : EventLook.hostLogo)
                     .pictureGrows()
                     .clipShape(Circle())
-                    .trackFrame(picture)
                 VStack(alignment: .leading, spacing: 1) {
                     let name = Text(host.name)
                     let kind = Text([EventHostRow.hostWord(host), FollowWords.count(actions.follow(host.target).count)]
@@ -563,7 +557,7 @@ private struct EventHostLine: View {
         guard Date().timeIntervalSince(openedAt) > HostOpener.again else { return }
         openedAt = Date()
         if let eventID { taps?.tapped(eventID, .place) }
-        opener?.open(host, picture.rect)
+        opener?.open(host)
     }
 }
 

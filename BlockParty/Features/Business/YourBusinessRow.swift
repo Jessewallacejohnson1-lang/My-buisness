@@ -13,7 +13,6 @@ struct YourBusinessRow: View {
     @Environment(SearchModel.self) private var search
     @Environment(OwnerModel.self) private var owner
     @Environment(Opener.self) private var opener
-    @State private var logoFrame = FrameBox()
 
     private var item: SearchItem? { mine.kind == "page" ? nil : search.items.first { $0.entryId == mine.target } }
     private var name: String { item?.name ?? mine.name ?? "Your business" }
@@ -25,7 +24,7 @@ struct YourBusinessRow: View {
                 if mine.kind == "page" {
                     opener.open(.townPage(.page(id: mine.target, name: mine.name ?? "")))
                 } else {
-                    opener.openPlace(entry: mine.target, from: logoFrame.rect)
+                    opener.openPlace(entry: mine.target)
                 }
             } label: {
                 HStack(spacing: 12) {
@@ -34,7 +33,6 @@ struct YourBusinessRow: View {
                         else { Avatar(avatarUrl: mine.picture, size: Self.logo, blank: .initial(name, font: Self.logo * 0.4)) }
                     }
                     .frame(width: Self.logo, height: Self.logo)
-                    .trackFrame(logoFrame)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name)
                             .font(.sansSemibold(16))

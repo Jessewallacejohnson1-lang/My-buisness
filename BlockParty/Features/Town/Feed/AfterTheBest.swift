@@ -33,19 +33,14 @@ struct CaughtUpLine: View {
 
 /// A place to try: its cover photo in the Town card's frame with its name and kind over it and its
 /// logo at the top right, or with no photo the short white card with its logo on the left. Nothing
-/// under it (Jesse at Check-in 1). A tap opens its business page as Search does: the photo grows into
-/// the page's top photo, as a Search photo card's does (BP app backlog 20), or the logo flies from the white card.
+/// under it (Jesse at Check-in 1). A tap opens its Place page as Search does.
 struct PlaceCard: View {
-    /// A host row's picture kind saying its picture is this card's photo, which the page grows out of.
-    static let photoKind = "place-card-photo"
-
     let place: SearchItem
 
     @Environment(\.hostOpener) private var opener
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pressed = false
-    @State private var frame = FrameBox()
     /// The photo once its bitmap is on screen: its credit waits for it.
     @State private var shown: Set<URL> = []
     @State private var failed = false
@@ -79,7 +74,6 @@ struct PlaceCard: View {
                         drawsMark: false)
                 .overlay(alignment: .leading) {
                     NoPhotoCardMark(logo: place.logo?.url, name: place.name)
-                        .trackFrame(frame)
                         .padding(.leading, NoPhotoCard.Metric.horizontal)
                 }
                 .padding(.horizontal, TownFeedMetric.cardInset)
@@ -112,7 +106,6 @@ struct PlaceCard: View {
         .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1 : CGFloat(source.cardAspect), contentMode: .fit)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .trackFrame(frame)
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 8) {
                 PhotoCredit(names: credit.map { [$0] } ?? [])
@@ -152,14 +145,11 @@ struct PlaceCard: View {
         .padding(.horizontal, TownFeedMetric.cardInset)
     }
 
-    /// Its business page, through the shell's opener, as a host's logo opens it.
+    /// Its Place page, through the shell's opener, as a host's logo opens it.
     private func open() {
         guard let opener, let id = place.placeID else { return }
-        // With a photo, the page opens from it: the photo grows once its bitmap is in, else the logo flies.
-        let row = FollowRow(targetType: .place, targetId: id, name: place.name, kind: nil,
-                            picture: cover?.url?.absoluteString ?? place.logo?.url.absoluteString,
-                            pictureKind: cover != nil ? Self.photoKind : "logo")
-        if opener.opens(row) { opener.open(row, frame.rect) }
+        let row = FollowRow(targetType: .place, targetId: id, name: place.name, kind: nil, picture: nil, pictureKind: nil)
+        if opener.opens(row) { opener.open(row) }
     }
 }
 

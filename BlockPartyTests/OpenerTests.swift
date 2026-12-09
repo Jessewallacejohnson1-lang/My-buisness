@@ -1,7 +1,7 @@
 //
 //  OpenerTests.swift
 //  BlockPartyTests — where a tap goes (`Opener`, BP app codebase-health-3 06), without a view: each target from each
-//  door puts its page on the shell's stack, raises the business page or the map, hands a link out or picks a tab; a
+//  door puts its page on the shell's stack, raises the map, hands a link out or picks a tab; a
 //  target that can't open says so; a code or a Group's link waits for the app, then opens once; the Event page put
 //  back after a restart isn't counted as an open, and a Town open is counted once.
 //
@@ -33,7 +33,7 @@ final class OpenerTests: XCTestCase {
             primaryType: "store", types: ["store"], address: nil, logoUrl: nil,
             searchLogo: logo ? SearchLogo.Row(url: URL(string: "https://example.com/logo-0.webp")!, hue: 354,
                                               chroma: true, wall: false) : nil,
-            entryId: nil)
+            entryId: "entry-\(placeId)")
     }
 
     /// An opener over the session's models, the Town feed holding e1 and e2, Search a Place with a logo, one with none
@@ -119,13 +119,13 @@ final class OpenerTests: XCTestCase {
     func testAHostRowOpensItsPage() async {
         let (opener, _, _, actions, _) = await made()
         let person = row(.profile, sam.userId, "Sam")
-        opener.open(.host(person, picture: .zero))
+        opener.open(.host(person))
         XCTAssertEqual(opener.last, .push(FollowedPersonRoute(row: person)))
-        opener.open(.host(row(.page, "p-city", Town.cityPage), picture: .zero))
+        opener.open(.host(row(.page, "p-city", Town.cityPage)))
         XCTAssertEqual(opener.last, .push(TownPageKind.city))
         let council = row(.board, "b1", "City Council", kind: "City of Sartell")
         actions.read(following: [council.target])
-        opener.open(.host(council, picture: .zero))
+        opener.open(.host(council))
         XCTAssertEqual(opener.last, .push(TownBoardRoute(board: .init(id: "b1", name: "City Council", following: true, next: nil),
                                                          city: "City of Sartell")))
     }
@@ -136,57 +136,40 @@ final class OpenerTests: XCTestCase {
         let (opener, _, search, _, _) = await made()
         let school = try XCTUnwrap(search.schools.compactMap(\.team).first)
         let host = row(.team, try XCTUnwrap(school.id), "Cathedral", picture: "https://x/c.png", pictureKind: "logo")
-        opener.open(.host(host, picture: .zero))
+        opener.open(.host(host))
         XCTAssertEqual(opener.last, .push(Game.Team(followed: host)))
         XCTAssertEqual(search.asSearchHasIt(Game.Team(followed: host)), school, "the page swaps in Search's (ShellPages)")
         let other = Game.Team(followed: row(.team, "u-other", "Other"))
         XCTAssertEqual(search.asSearchHasIt(other), other)
     }
 
-    /// A Place Search can open flies its business page out of the row's picture, with a logo or without one (its
-    /// letter disc); one Search can't open, or an activity, doesn't open, and says so first.
-    func testAPlaceOpensItsBusinessPageWithOrWithoutALogo() async throws {
+    /// A Place Search can open pushes its page onto the shell's stack as every page is (place-page-open 01), with a
+    /// logo or without one (its letter disc), from a host row, Search or your own business row; one Search can't open,
+    /// or an activity, doesn't open, and says so first.
+    func testAPlacePushesItsPageWithOrWithoutALogo() async throws {
         let (opener, _, search, _, _) = await made()
         for id in ["place-logo", "place-plain"] {
             let place = row(.place, id, id)
-            XCTAssertTrue(opener.opens(.host(place, picture: .zero)), id)
-            opener.open(.host(place, picture: CGRect(x: 10, y: 10, width: 60, height: 60)))
+            XCTAssertTrue(opener.opens(.host(place)), id)
+            opener.open(.host(place))
             let item = try XCTUnwrap(search.items.first { $0.placeID == id })
-            XCTAssertEqual(opener.last, .place(item.id), id)
-            XCTAssertTrue(opener.business.isOpen, id)
-            opener.business.close()
+            XCTAssertEqual(opener.last, .push(PlaceRoute(item: item)), id)
         }
+        XCTAssertEqual(opener.path.count, 2, "one page each")
+        let shop = try XCTUnwrap(search.items.first { $0.placeID == "place-logo" })
+        opener.open(.place(shop))
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: shop)))
+        opener.openPlace(entry: try XCTUnwrap(shop.entryId))
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: shop)))
+        XCTAssertEqual(opener.path.count, 4)
         for dead in [row(.place, "place-unknown", "Gone"), row(.activity, "a1", "Volleyball")] {
-            XCTAssertFalse(opener.opens(.host(dead, picture: .zero)), dead.name)
-            opener.open(.host(dead, picture: .zero))
+            XCTAssertFalse(opener.opens(.host(dead)), dead.name)
+            opener.open(.host(dead))
             XCTAssertEqual(opener.last, .nothing, dead.name)
         }
-        XCTAssertEqual(opener.path.count, 0)
-    }
-
-    /// A place to try opens from its photo, as a Search photo card does (BP app backlog 20): the page grows out of the
-    /// card's frame and corners, and a photo not on screen yet flies a tile-sized logo out of its middle, never a grey
-    /// box (the bitmap-in case, the photo growing, is the Eyes pass's). A host's round picture still flies the logo
-    /// out of the disc, the page fading in.
-    func testAPlaceToTryOpensFromItsPhoto() async throws {
-        let (opener, _, _, _, _) = await made()
-        let frame = CGRect(x: 17, y: 300, width: 368, height: 206)
-        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/not-loaded.jpg",
-                              pictureKind: PlaceCard.photoKind), picture: frame))
-        let card = try XCTUnwrap(opener.business.source)
-        XCTAssertNil(card.photo, "no bitmap yet: no grey box grows")
-        XCTAssertEqual(card.box, frame)
-        XCTAssertEqual(card.radius, Radius.card)
-        XCTAssertEqual(card.logo.size, CGSize(width: SearchMetric.logoOnTile, height: SearchMetric.logoOnTile))
-        XCTAssertEqual(card.logo.midY, frame.midY)
-        XCTAssertTrue(card.fades)
-        opener.business.close()
-        opener.open(.host(row(.place, "place-logo", "Bruno Press", picture: "https://x/bruno.jpg", pictureKind: "photo"),
-                          picture: CGRect(x: 10, y: 10, width: 60, height: 60)))
-        let disc = try XCTUnwrap(opener.business.source)
-        XCTAssertNil(disc.photo)
-        XCTAssertTrue(disc.fades)
-        XCTAssertEqual(disc.radius, 30)
+        opener.openPlace(entry: "not-a-place")
+        XCTAssertEqual(opener.last, .nothing)
+        XCTAssertEqual(opener.path.count, 4)
     }
 
     /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with
@@ -196,35 +179,26 @@ final class OpenerTests: XCTestCase {
         let door: HostOpener = opener.hostDoor
         var item = card("e1")
         item.host = row(.page, "p-city", Town.cityPage)
-        XCTAssertEqual(door.openCarried(item, picture: .zero), true)
+        XCTAssertEqual(door.openCarried(item), true)
         XCTAssertEqual(opener.last, .push(TownPageKind.city))
         item.host = row(.place, "place-unknown", "Gone")
-        XCTAssertEqual(door.openCarried(item, picture: .zero), false, "no page of its own")
+        XCTAssertEqual(door.openCarried(item), false, "no page of its own")
         XCTAssertEqual(opener.last, .push(item))
         item.host = nil
-        XCTAssertEqual(door.openCarried(item, picture: .zero), false, "no host")
+        XCTAssertEqual(door.openCarried(item), false, "no host")
         XCTAssertEqual(opener.last, .push(item))
     }
 
     /// The shell's host door is the opener's, so a card, an Event page and Following all ask the same rule.
-    func testTheHostDoorIsTheOpeners() async {
-        let (opener, _, _, _, _) = await made()
+    func testTheHostDoorIsTheOpeners() async throws {
+        let (opener, _, search, _, _) = await made()
         let place = row(.place, "place-plain", "Plain Shop")
         XCTAssertTrue(opener.hostDoor.opens(place))
-        opener.hostDoor.open(place, .zero)
-        XCTAssertTrue(opener.business.isOpen)
+        opener.hostDoor.open(place)
+        let item = try XCTUnwrap(search.items.first { $0.placeID == "place-plain" })
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: item)))
         opener.hostDoor.push(sewing)
         XCTAssertEqual(opener.last, .push(sewing))
-    }
-
-    /// A business page's Event closes the page and opens the Event on the shell (place-pages 05).
-    func testABusinessPagesEventClosesItFirst() async throws {
-        let (opener, _, search, _, _) = await made()
-        let item = try XCTUnwrap(search.items.first { $0.placeID == "place-logo" })
-        opener.open(.place(item, from: .tile(item, box: .zero, radius: 0)))
-        opener.eventDoor.open(card("e1"))
-        XCTAssertFalse(opener.business.isOpen)
-        XCTAssertEqual(opener.last, .push(card("e1")))
     }
 
     // MARK: Tabs, the map, News and links
@@ -328,9 +302,9 @@ final class OpenerTests: XCTestCase {
     func testWhatYouFollowOpensYourSchoolsPageForAnAwayGame() async throws {
         let (opener, _, _, _, _) = await made()
         let away = hosted("away", host: "Albany High School", game: awayGame)
-        try XCTUnwrap(opener.hostDoor.followed("ROCORI", in: [away], follows: [rocori]))(.zero)
+        try XCTUnwrap(opener.hostDoor.followed("ROCORI", in: [away], follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
-        try XCTUnwrap(opener.hostDoor.followed("ROCORI", in: [away], follows: nil))(.zero)
+        try XCTUnwrap(opener.hostDoor.followed("ROCORI", in: [away], follows: nil))()
         let side = try XCTUnwrap(awayGame.teams.last)
         XCTAssertEqual(side.id, "u-rocori")
         XCTAssertEqual(opener.last, .push(side), "no follows: your side of the game, not Albany")
@@ -346,12 +320,11 @@ final class OpenerTests: XCTestCase {
                     "local": true}]}
         """)
         let match = hosted("v1", host: "Sartell High School", game: volleyball)
-        try XCTUnwrap(opener.hostDoor.followed("Cathedral Volleyball (girls)", in: [match], follows: []))(.zero)
+        try XCTUnwrap(opener.hostDoor.followed("Cathedral Volleyball (girls)", in: [match], follows: []))()
         XCTAssertEqual(opener.last, .push(volleyball.teams[1]))
     }
 
-    /// A followed Place, person and Town page open their pages as their Following rows do, a Place flying out of the
-    /// picture; a Group you're in, which the Following list doesn't hold, opens from its Event. A Place Search can't
+    /// A followed Place, person and Town page open their pages as their Following rows do; a Group you're in, which the Following list doesn't hold, opens from its Event. A Place Search can't
     /// open, or a Group's name on an Event the Group doesn't host, is no page.
     func testWhatYouFollowOpensItsOwnPage() async throws {
         let (opener, _, search, _, _) = await made(groups: [sewing])
@@ -359,17 +332,16 @@ final class OpenerTests: XCTestCase {
         let person = row(.profile, sam.userId, "Sam")
         let city = row(.page, "p-city", Town.cityPage)
         let follows = [place, person, city, row(.place, "place-unknown", "Gone")]
-        try XCTUnwrap(opener.hostDoor.followed("Bruno Press", in: [], follows: follows))(CGRect(x: 16, y: 300, width: 44, height: 44))
+        try XCTUnwrap(opener.hostDoor.followed("Bruno Press", in: [], follows: follows))()
         let shop = try XCTUnwrap(search.items.first { $0.placeID == "place-logo" })
-        XCTAssertEqual(opener.last, .place(shop.id))
-        opener.business.close()
-        try XCTUnwrap(opener.hostDoor.followed("Sam", in: [], follows: follows))(.zero)
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: shop)))
+        try XCTUnwrap(opener.hostDoor.followed("Sam", in: [], follows: follows))()
         XCTAssertEqual(opener.last, .push(FollowedPersonRoute(row: person)))
-        try XCTUnwrap(opener.hostDoor.followed(Town.cityPage, in: [], follows: follows))(.zero)
+        try XCTUnwrap(opener.hostDoor.followed(Town.cityPage, in: [], follows: follows))()
         XCTAssertEqual(opener.last, .push(TownPageKind.city))
         var knit = hosted("knit", host: sewing.name)
         knit.groupID = sewing.id
-        try XCTUnwrap(opener.hostDoor.followed(sewing.name, in: [knit], follows: follows))(.zero)
+        try XCTUnwrap(opener.hostDoor.followed(sewing.name, in: [knit], follows: follows))()
         XCTAssertEqual(opener.last, .push(sewing))
         XCTAssertNil(opener.hostDoor.followed("Gone", in: [hosted("g1", host: "Gone")], follows: follows))
         XCTAssertNil(opener.hostDoor.followed(sewing.name, in: [card("e1")], follows: follows))
@@ -386,15 +358,15 @@ final class OpenerTests: XCTestCase {
             HelloItem.Added(name: name, day: "2026-12-01", eventId: ids[0], title: "", eventDate: nil, startTime: nil,
                             count: ids.count, picture: nil, pictureIsPhoto: false, photo: nil, eventIds: ids)
         }
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), feed: feed, follows: [rocori]))(.zero)
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), feed: feed, follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
         let unknown = [row(.place, "place-unknown", "Paramount Center")]
         try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), feed: feed,
-                                              follows: unknown))(.zero)
+                                              follows: unknown))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)), "no page known: the newest Event")
         XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), feed: feed, follows: unknown),
                      "the newest has left the Town feed: nothing")
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), feed: feed, follows: [rocori]))(.zero)
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), feed: feed, follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: away)), "one Event: that Event")
     }
 
@@ -408,17 +380,17 @@ final class OpenerTests: XCTestCase {
         concert.followed = "ROCORI"
         let rocoriItem = try XCTUnwrap(HelloItem.Added.found([away, concert], now: now).first)
         XCTAssertEqual(rocoriItem.count, 2)
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: nil))(.zero)
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: nil))()
         let side = try XCTUnwrap(awayGame.teams.last)
         XCTAssertEqual(opener.last, .push(side), "gone from the feed: ROCORI's page, kept")
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: [rocori]))(.zero)
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)), "your own follow first")
 
         var knit = hosted("knit", host: sewing.name)
         knit.followed = sewing.name
         knit.groupID = sewing.id
         let sewingItem = try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)
-        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, feed: [], follows: []))(.zero)
+        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, feed: [], follows: []))()
         XCTAssertEqual(opener.last, .push(sewing), "one Event gone from the feed: its Group's page")
     }
 

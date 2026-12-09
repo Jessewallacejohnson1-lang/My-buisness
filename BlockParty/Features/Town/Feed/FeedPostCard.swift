@@ -34,10 +34,6 @@ struct FeedPostCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Where an `@` name or a `#` tag in the words goes (town-feed 60).
     @Environment(\.hostOpener) private var opener
-    /// The words' frame, where a place's page flies out from.
-    @State private var wordsFrame = FrameBox()
-    /// The picture and name's frame, where a Place's page flies out from (business-accounts 09).
-    @State private var headerFrame = FrameBox()
     /// A link just opened: the tap under it doesn't also fold or open See more.
     @State private var linkTappedAt = Date.distantPast
     @State private var menuPresented = false
@@ -126,7 +122,7 @@ struct FeedPostCard: View {
             // does, with the same squish under the finger.
             Button {
                 guard let host = post.host, let opener, opener.opens(host) else { return }
-                opener.open(host, headerFrame.rect)
+                opener.open(host)
             } label: {
             HStack(spacing: Metric.pictureGap) {
                 Avatar(post.posterPhoto, size: Metric.picture)
@@ -146,7 +142,6 @@ struct FeedPostCard: View {
             .allowsHitTesting(post.host != nil)
             .accessibilityElement(children: .combine)
             .accessibilityRemoveTraits(post.host == nil ? .isButton : [])
-            .trackFrame(headerFrame)
             Spacer(minLength: 0)
             if sendable && mine {
                 // Your own post (town-feed 44; Jesse at Check-in 1: "i agree"): Apple's menu from the •••, Edit and then
@@ -218,7 +213,6 @@ struct FeedPostCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .trackFrame(wordsFrame)
         .onTapGesture {
             guard Date().timeIntervalSince(linkTappedAt) > 0.4 else { return }
             withAnimation(reduceMotion ? nil : Motion.snappy) { expanded.toggle() }
@@ -253,7 +247,7 @@ struct FeedPostCard: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// A friend's page, a place's page flying out of the words as from a card's logo, or the tag's own page.
+    /// A friend's page, a place's page, or the tag's own page.
     /// No haptic: opening a page isn't a commit (taste.md, haptics).
     private func open(_ target: PostWords.Target) {
         guard let opener else { return }
@@ -263,9 +257,7 @@ struct FeedPostCard: View {
                                 kind: nil, picture: nil, pictureKind: nil)
             guard opener.opens(row) else { return }
             if name.kind == .place { taps?.tapped(post.id, .place) }
-            // From the words' middle: a link's own spot isn't known to the tap.
-            let box = wordsFrame.rect
-            opener.open(row, CGRect(x: box.midX - 22, y: box.midY - 22, width: 44, height: 44))
+            opener.open(row)
         case .tag(let word):
             opener.push(TagRoute(tag: word))
         }
