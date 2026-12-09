@@ -21,11 +21,11 @@ nonisolated enum PushKind: String, CaseIterable, Sendable {
     case friendRequest = "friend_request"
     case friendAccepted = "friend_accepted"
     case eventChanged = "event_changed"
-    case comment
-    case postReview = "post_review"
     case eventToday = "event_today"
     case gameFinal = "game_final"
     case friendGoing = "friend_going"
+    case comment
+    case postReview = "post_review"
     case groupInvite = "group_invite"
     case groupEvent = "group_event"
     case groupYes = "group_yes"
