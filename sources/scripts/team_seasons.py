@@ -486,10 +486,17 @@ SPORT_WORDS = {"swim": ("swim", "diving"), "cross country": ("cross country",), 
                "alpine skiing": ("alpine", "ski"), "nordic skiing": ("nordic", "ski"), "golf": ("golf",),
                "gymnastics": ("gymnast",)}
 SCORE = re.compile(r"\s*(\d{1,3}(?:\.\d{1,3})?)\s*-\s*(\d{1,3}(?:\.\d{1,3})?)\s*")
-ONE_GENDER = {"volleyball", "softball"}
+ONE_GENDER = {"volleyball", "softball", "gymnastics"}
 OTHER_CHECKS = 150    # league reads a morning for check 2; a game not reached is checked on the team's next read
 WJON = "https://wjon.com/category/high-school-sports/feed/"
 WJON_DAYS = 3         # a scoreboard posted up to three days after the game
+# Meet results posts sit in WJON's Sports category (the conference swim meet's and the state cross country's were not
+# in High School Sports), and its feed shows one page only, so the category's sitemap lists them: a post is read
+# only when its address speaks of a meet sport or a meet, and not of St. Cloud State's teams.
+WJON_SPORTS = "https://wjon.com/sitemap/category/sports.xml"
+MEET_POST = re.compile(r"swim|diving|cross-country|track|ski|nordic|alpine|golf|gymnast|meet|invite|conference|"
+                       r"section|state|champion|results")
+NOT_MEET = re.compile(r"st-cloud-state|scsu|huskies|vikings|twins|wolves|gophers|wild")
 
 
 def sport_key(name):
@@ -732,7 +739,7 @@ class Checks:
     def __init__(self, fetch, today, budget=OTHER_CHECKS):
         self.fetch, self.today, self.left = fetch, today, budget
         self.index, self.groups, self.rows, self.posts = None, {}, {}, None
-        self.articles, self.feed_pages, self.reached = {}, 0, None
+        self.articles = None
 
     def get(self, url):
         self.left -= 1
@@ -783,30 +790,27 @@ class Checks:
 
 
     def meet_posts(self, since):
-        """Every WJON high school post since `since`, as (day posted, lines): the feed read page by page until it
-        passes `since`, each post read once a morning. Outside the check budget: a season's first read goes back to
-        its start once (team-pages 04's fall), later mornings a few days."""
-        while (self.reached is None or self.reached >= since) and self.feed_pages < 12:
-            self.feed_pages += 1
-            feed = self.fetch(f"{WJON}?paged={self.feed_pages}")[1]
-            items = feed.split("<item>")[1:]
-            if not items:
-                break
-            for item in items:
-                link, when = re.search(r"<link>(.*?)</link>", item), re.search(r"<pubDate>(.*?)</pubDate>", item)
-                if link and when:
-                    posted = datetime.strptime(when[1][5:16], "%d %b %Y").date()
-                    self.articles.setdefault(link[1], [posted, None])
-                    self.reached = posted if self.reached is None else min(self.reached, posted)
+        """WJON's sports posts about a meet since `since`, as (day posted, lines): the category's sitemap read once a
+        morning, each post read once. Outside the check budget: a season's first read goes back to its start once
+        (team-pages 04's fall), later mornings a few days."""
+        if self.articles is None:
+            self.articles = {}
+            page = self.fetch(WJON_SPORTS)[1]
+            for url, slug, mod in re.findall(r"<loc>(https://wjon\.com/([^<]+?)/)</loc>\s*<lastmod>(\d{4}-\d\d-\d\d)",
+                                             page):
+                if MEET_POST.search(slug) and not NOT_MEET.search(slug):
+                    self.articles[url] = [date.fromisoformat(mod), None]
         out = []
         for url, kept in self.articles.items():
             if kept[0] < since:
-                continue
+                continue  # last changed before `since`: posted before it too
             if kept[1] is None:
                 try:
-                    page = re.sub(r"(?s)<script.*?</script>|<style.*?</style>", "", self.fetch(url)[1])
+                    page = re.sub(r"(?s)<script(?![^>]*ld\+json).*?</script>|<style.*?</style>", "", self.fetch(url)[1])
                 except Exception:
                     continue  # read again tomorrow
+                put = re.search(r'"datePublished":"(\d{4}-\d\d-\d\d)', page)
+                kept[0] = date.fromisoformat(put[1]) if put else kept[0]
                 kept[1] = [y for y in (" ".join(re.sub(r"<[^>]+>", " ", html.unescape(x)).split())
                                        for x in re.split(r"<(?:p|br|li|h\d|div|td|tr)[^>]*>", page)) if y]
             out.append((kept[0], kept[1]))
