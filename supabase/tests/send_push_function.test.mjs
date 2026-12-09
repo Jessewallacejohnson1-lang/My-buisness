@@ -32,7 +32,7 @@ function fakeDb(tokens, { failRead = false, off = [], badge = {} } = {}) {
       calls.push({ rpc: name, args });
       if (name !== 'push_people') return { error: null };
       const kept = [...new Set(args.p_users)].filter((u) => args.p_kind === 'test' || !off.includes(u));
-      return { data: kept.map((u) => ({ user_id: u, badge: badge[u] ?? 0 })), error: null };
+      return { data: kept.map((u) => ({ user_id: u, badge: u in badge ? badge[u] : 0 })), error: null };
     },
   };
 }
@@ -92,6 +92,14 @@ test('one call reaches many people: each phone carries its own app-icon number, 
   assert.deepEqual(countedAll(db), [
     { p_user: AVERY, p_kind: 'comment', p_tokens: 1, p_delivered: 1 },
     { p_user: BLAKE, p_kind: 'comment', p_tokens: 1, p_delivered: 1 }]);
+});
+
+test('a kind push_people counts no number for (a morning, a final) leaves the badge out, so the phone keeps its own', async () => {
+  const db = fakeDb([{ token: PHONE, sandbox: false }], { badge: { [AVERY]: null } });
+  const apple = fakeApple();
+  await handle({ user_ids: [AVERY], kind: 'event_today', body: 'Rocktoberfest is today at 4 PM.', link: EVENT }, db,
+    apple.send, jwt);
+  assert.deepEqual(apple.sent[0].payload.aps, { alert: { body: 'Rocktoberfest is today at 4 PM.' }, sound: 'default' });
 });
 
 test('someone who turned the kind off gets nothing and isn\'t counted; a test send reaches them anyway', async () => {
