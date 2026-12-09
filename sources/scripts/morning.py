@@ -106,6 +106,7 @@ import card_tags
 import importance
 import event_parts
 import feed_judge
+import main_source
 import signups
 import nothing_scheduled
 import meeting_times
@@ -1306,7 +1307,7 @@ def plan_descriptions(lines, events):
             continue
         e = given[ln["id"]]
         if isinstance(ln.get("check"), str) and ln["check"].strip():
-            checks.append(f"{e['title']} ({e['date']}): {ln['check'].strip()}")
+            checks.append((ln["id"], f"{e['title']} ({e['date']}): {ln['check'].strip()}"))
         if ln["id"] in writes:
             continue
         words = lambda key: " ".join(ln[key].split()) if isinstance(ln.get(key), str) else ""
@@ -1350,7 +1351,33 @@ def describe(run, dry_run):
         if left:
             return [f"[morning] run again: {len(answered) - left} of {len(answered)} Abouts saved"]
     return ([f"[morning] described {len(writes)} of {len(events)} events given" + (" (dry run: nothing written)" if dry_run else "")]
-            + [f"[check] {c}" for c in checks])
+            + [f"[check] {settled_check(run.db, i, c, dry_run)}" for i, c in checks])
+
+
+LISTED = "title,event_date,start_time,end_at,location,all_day,source_url,source_uid,source_name"
+
+
+def settled_check(db, event_id, line, dry_run, settle=main_source.settle):
+    """A helper's [check] line with what the Event's own listing on its host's page says (watch-every-place 65; Jesse,
+    2026-12-09: "go closest to main source"): its day, start, end and a missing place are written from it, live, and
+    the line names the page. No listing we can read: the line as it was, for Jesse."""
+    try:
+        row = (db.rest("GET", f"club_events?select={LISTED}&id=eq.{quote(event_id)}") or [None])[0]
+        feeds = main_source.bound_feeds(db) if row and str(row.get("source_uid") or "").startswith("bound:") else ()
+        got = row and settle(row, None, feeds=feeds)
+        if not got:
+            return line
+        change, page = got
+        if not change:
+            return f"{line} Settled: its host's own listing agrees with the card ({page})."
+        said = main_source.said(change, row)
+        if "location" in change:
+            change["place_entry_id"] = write_judged.place_of(change["location"], row.get("source_name"))[0]
+        if not dry_run:
+            db.rest("PATCH", f"club_events?id=eq.{quote(event_id)}", change, prefer="return=minimal")
+        return f"{line} Settled from its host's own listing ({page}): {said}" + (" (dry run: nothing written)." if dry_run else ".")
+    except Exception as e:  # a listing that breaks leaves the question for Jesse
+        return f"{line} (its host's listing not read: {' '.join(str(e).split())[:80]})"
 
 
 def todays_events(db, today, tags=None, abouts=None, levels=None):
@@ -2411,7 +2438,7 @@ def selftest():
                                        {"id": "a", "about": "a second answer"},
                                        {"id": "b", "about": "Short.", "check": "Starts at 4, not 7."},
                                        {"id": "z", "about": "not given"}, "junk"], given)
-    checks.append((writes == {"a": {"description": "Weekly Pilates at City Hall."}} and found == ["Game (2026-10-27): Starts at 4, not 7."],
+    checks.append((writes == {"a": {"description": "Weekly Pilates at City Hall."}} and found == [("b", "Game (2026-10-27): Starts at 4, not 7.")],
                    "Abouts are written once, only for given Events and only when longer; CHECK lines are kept"))
     # The About cleaned under inside-cards 14 (what it is and what to expect) is shorter than the one it had, so a
     # shorter About is taken when the line says it was cleaned, or moves the cost to `price`; the price alone is a write.
@@ -2425,6 +2452,26 @@ def selftest():
     # Who it's for by age, only as a source says it, in the app's one shape (inside-cards 30); "all ages" writes nothing.
     writes, _ = plan_descriptions([{"id": "b", "about": "", "ages": "adults 21+ only"}, {"id": "a", "about": "", "ages": "all ages"}], given)
     checks.append((writes == {"b": {"ages": "21+"}}, "an age a source says is written in the app's shape; all ages is not"))
+    # A [check] goes to the host's own listing first (watch-every-place 65): Eastview's, 2026-12-09.
+    class CheckDb:
+        patched = []
+
+        def rest(self, method, path, body=None, prefer=None):
+            if method == "PATCH":
+                self.patched.append((path, body))
+                return None
+            return [] if path.startswith("sources") else [{"title": "Eastview High School Dance Invitational", "event_date": "2026-12-12", "start_time": "9 AM",
+                     "end_at": None, "location": None, "source_name": "Sauk Rapids-Rice High School", "source_uid": "bound:h1"}]
+    ask = "Eastview High School Dance Invitational (2026-12-12): no place or end."
+    feed = "https://www.gobound.com/mn/schools/saukrapidsrice/calendar/ical"
+    end = lambda row, ask_, feeds: ({"end_at": "2026-12-12T15:15:00-06:00"}, feed)
+    line = settled_check(CheckDb(), "e1", ask, False, settle=end)
+    checks.append((line == f"{ask} Settled from its host's own listing ({feed}): end to 3:15 PM."
+                   and CheckDb.patched == [("club_events?id=eq.e1", {"end_at": "2026-12-12T15:15:00-06:00"})],
+                   f"a [check] the host's listing answers is written live and says so: {line} {CheckDb.patched}"))
+    checks.append((settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: ({}, feed)).endswith("agrees with the card "
+                   f"({feed}).") and settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: None) == ask,
+                   "the listing says the card's: settled; no listing: the line as it was, for Jesse"))
     checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + missed_mornings_described() + live_games_told() + live_ahead_told() + photos_told() + credits_told()
     asked = []
 

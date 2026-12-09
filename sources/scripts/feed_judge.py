@@ -2,7 +2,9 @@
 """
 feed_judge.py: two judges read what an Apify check put in the Town feed, beside its own posts (BP app
 watch-every-place 52; Jesse, 2026-11-24: "have a agents judge job be to finish clearing data for apify solving the
-hiccups we have found"). What both say is done, where they differ is one line in the morning report.
+hiccups we have found"). What both say is done. Where they differ on an Event's day, start, end or missing place, its
+own listing on its host's page settles it (main_source.py, watch-every-place 65); anything else is one line in the morning
+report.
 
   python3 sources/scripts/feed_judge.py prepare          the check's new and changed Events and News, and the Events this
                                                          morning's [check] lines named, in .runs/morning/feed-judge/batch-N.json
@@ -25,6 +27,7 @@ from registry import find_root
 from read_events import LOCAL
 from run import Supabase
 from db import DbError
+import main_source
 import write_judged
 from write_judged import words
 
@@ -35,7 +38,7 @@ MOST = 0.25         # of a check's items two judges may change; FEW always may
 FEW = 4
 SOCIAL = "or=(source_url.ilike.*facebook.com*,source_url.ilike.*instagram.com*)"
 EVENT = ("id,title,event_date,start_time,end_at,all_day,location,description,price,ages,source_name,source_url,moved_at,"
-         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category")  # category: is_game reads Watch sports
+         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category,source_uid")  # category: is_game reads Watch sports
 NEWS = "id,title,blurb,category,source_name,source_url,post_words,posted_at,ends_on,starts_at,created_at,published_at,status"
 REASONS = {"copy": "other", "over": "other", "not open": "not_event", "not an event or news": "not_event"}
 CHECK = re.compile(r"^\[check\] (.+) \((\d{4}-\d\d-\d\d)\): (.+)$", re.M)
@@ -166,7 +169,8 @@ def prepare(out, now=None, db=None, grab=None, page=None):
                       **({"also_live_from_this_host": mates[:ALSO]} if mates else {})})
         laid[key] = {"id": r["id"], "kind": kind, "title": r["title"], "host": r["source_name"], "read_as": read_as(shown(kind, r), posts, check),
                      "shown": it, "said": " ".join(p.get("words") or "" for p in posts) + " " + str(it.get("its_page_says") or ""),
-                     "posted": r.get("posted_at"), "ends": r.get("end_at") if kind == "Event" else None}
+                     "posted": r.get("posted_at"), "ends": r.get("end_at") if kind == "Event" else None,
+                     **({"row": {c: r.get(c) for c in LISTED}} if kind == "Event" else {})}
     keeps = {a: {"id": i} for i, a in alias.items()}
     (folder / "laid.json").write_text(json.dumps({"items": laid, "names": keeps}, indent=1, ensure_ascii=False))
     for n, i in enumerate(range(0, len(items), PER_JUDGE), 1):
@@ -312,6 +316,38 @@ def decide(it, a, b, names, now):
     return "differ", f"one judge: {said_by(a)[:280]} | the other: {said_by(b)[:280]}", None, None, None
 
 
+LISTED = ("title", "event_date", "start_time", "end_at", "location", "all_day", "source_url", "source_uid")
+
+
+def by_listing(it, a, b, db, settle=main_source.settle):
+    """(outcome, why, fix) when two judges differ only on what the Event's own listing on its host's page answers (its
+    day, start, end, a missing place): the listing wins (watch-every-place 65; Jesse, 2026-12-09: "go closest to main
+    source"). None otherwise: a take-out, an unsure, ages, a post with no listing we read."""
+    if it["kind"] != "Event" or not it.get("row") or {a["verdict"], b["verdict"]} - {"fine", "fix"}:
+        return None
+    ask = set()
+    for j in (a, b):
+        if j["verdict"] == "fix":
+            cols = changes(it["shown"], "Event", j.get("fix"))
+            if not cols:
+                return None
+            ask |= set(cols) - {"place_entry_id"}
+    if not ask or not ask <= main_source.ANSWERS:
+        return None
+    row = it["row"]
+    feeds = main_source.bound_feeds(db) if db and str(row.get("source_uid") or "").startswith("bound:") else ()
+    got = settle(row, ask, feeds=feeds)
+    if not got:
+        return None
+    change, page = got
+    change = {k: v for k, v in change.items() if k in ask}
+    if not change:
+        return "fine", f"its host's own listing agrees with the card ({page})", None
+    if "location" in change:
+        change["place_entry_id"] = write_judged.place_of(change["location"], it["host"])[0]
+    return "fixed", f"from its host's own listing ({page})", change
+
+
 def change_words(it, fix):
     was = it["shown"]
     old = {"title": it["title"], "event_date": was.get("day"), "start_time": was.get("start"), "end_at": was.get("end"), "location": was.get("place")}
@@ -322,7 +358,7 @@ def change_words(it, fix):
                      for k, v in fix.items() if k != "place_entry_id")
 
 
-def keep(out, dry_run=False, db=None, now=None):
+def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     now = now or datetime.now(timezone.utc)
     folder = out / "feed-judge"
     kept = json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {"items": {}, "names": {}}
@@ -334,9 +370,12 @@ def keep(out, dry_run=False, db=None, now=None):
     for k, d in say.items():  # two copies each taken out for the other: neither
         if d[4] in gone:
             say[k] = ("differ", f"a copy of one taken out too: {d[1]}", None, None, None)
+    db, n, told = db or (None if dry_run else Supabase()), Counter(), []
+    for k, d in say.items():  # what they differ on, its host's own listing settles first
+        if d[0] == "differ" and (got := by_listing(laid[k], a[k], b[k], db, settle)):
+            say[k] = (*got, None, None)
     acts = [k for k, d in say.items() if d[0] in ("fixed", "taken out")]
     held = len(acts) > max(FEW, MOST * len(both))
-    db, n, told = db or (None if dry_run else Supabase()), Counter(), []
     for k in both:
         outcome, why, fix, reason, _ = say[k]
         it = laid[k]
@@ -430,12 +469,12 @@ def selftest():
         copy = {"item": key["Holla for a Dolla"], "verdict": "take out", "reason": "copy", "keep": key["Black Friday deals"], "why": "A teaser"}
         fine = lambda t: {"item": key[t], "verdict": "fine"}
 
-        def run(a, b, dry=False):
+        def run(a, b, dry=False, settle=lambda *_, **__: None):
             for name, rows in (("a", a), ("b", b)):
                 (out / "feed-judge" / f"{name}.jsonl").write_text("prose\n" + "\n".join(json.dumps(r) for r in rows))
             db.calls.clear()
             with contextlib.redirect_stdout(io.StringIO()):
-                lines = keep(out, dry, db)
+                lines = keep(out, dry, db, settle=settle)
             return lines, [b["p_row"] for m, p, b in db.calls if p == "rpc/feed_judge"]
         lines, rows = run([place, copy, fine("Black Friday deals"), fine("Chapel Anniversary")],
                           [{**place, "fix": {"end": "7:00 PM", "place": "Riverview Intermediate School"}}, copy, fine("Black Friday deals"),
@@ -448,6 +487,16 @@ def selftest():
               and got["Black Friday deals"]["outcome"] == "fine", "both name the same copy to keep: taken out, the copy kept")
         check(got["Chapel Anniversary"]["outcome"] == "differ" and "fix" not in got["Chapel Anniversary"]
               and any("differ: Chapel Anniversary" in x and "start to '7:30 PM'" in x for x in lines), "where they differ nothing is written, and the line says both")
+        chapel = ([fine("Chapel Anniversary")], [{"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"start": "7:30 PM"}}])
+        lines, rows = run(*chapel, settle=lambda row, ask, feeds: ({}, "https://sbm.example/a"))
+        check(rows[0]["outcome"] == "fine" and "own listing agrees" in rows[0]["why"] and not any("Chapel" in x for x in lines[1:]),
+              f"they differ on the start and the host's own listing says the card's: fine, no question ({rows})")
+        lines, rows = run(*chapel, settle=lambda row, ask, feeds: ({"start_time": "7:30 PM", "end_at": "x"}, "https://sbm.example/a"))
+        check(rows[0]["outcome"] == "fixed" and rows[0]["fix"] == {"start_time": "7:30 PM"} and "sbm.example/a" in rows[0]["why"],
+              f"the listing's other start: fixed from it, only what was asked, the page named ({rows})")
+        ages = ([fine("Chapel Anniversary")], [{"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"ages": "Families"}}])
+        lines, rows = run(*ages, settle=lambda row, ask, feeds: ({}, "p"))
+        check(rows[0]["outcome"] == "differ", "ages: no listing answers them, the question stays")
         out_of = lambda j, **kw: {**copy, **kw}
         lines, rows = run([copy, {**copy, "item": key["Black Friday deals"], "keep": key["Holla for a Dolla"]}],
                           [copy, {**copy, "item": key["Black Friday deals"], "keep": key["Holla for a Dolla"]}])

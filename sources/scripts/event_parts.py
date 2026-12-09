@@ -35,7 +35,9 @@ which cost nothing more, and one small paid read (`bp-times-<kind>`) of the host
   that matters), so a show is read the day before and on its day. `keep --noon` adds its lines to today's report.
 Besides parts, each helper gives the Event's own day and start when the host's newest words differ from the card
 (`when`). Both alike: the card moves there ("Time fixed"), not as a move when its old start is still one of its shows.
-One alone, or two that differ: a "Times disagree" line, and the card stays. A show's performances are each a part, its
+One alone, or two that differ: the Event's own listing on its host's page settles it first (main_source.py,
+watch-every-place 65): its time wins, a fix or a "Times settled" line. No listing that answers: a "Times disagree" line,
+and the card stays. A show's performances are each a part, its
 listed start too. The post a kept part or fix quotes is kept as the host's words on a mention, so later mornings read it.
 
   python3 sources/scripts/event_parts.py prepare
@@ -57,6 +59,7 @@ from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
+import main_source  # noqa: E402
 import run  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
@@ -207,7 +210,7 @@ def is_show(event):
 def candidates(db, today, days=LOOKAHEAD):
     """Every approved Event running today or starting within `days`, the soonest first. Games aside: two teams
     playing have no parts, and their schedule pages are all other games' times."""
-    rows = db.rest("GET", "club_events?select=id,title,what,event_date,start_time,end_at,all_day,location,place_entry_id,source_url"
+    rows = db.rest("GET", "club_events?select=id,title,what,event_date,start_time,end_at,all_day,location,place_entry_id,source_url,source_uid"
                           f"&status=eq.approved&cancelled_at=is.null&sport=is.null"
                           f"&or=(end_at.gte.{today},and(end_at.is.null,event_date.gte.{today}))"
                           f"&event_date=lte.{today + timedelta(days)}&order=event_date,id") or []
@@ -219,7 +222,7 @@ def new_events(db, today):
     """The Events saved this morning (made since local midnight) still to come, games aside: the check at creation."""
     since = urllib.parse.quote(datetime.combine(today, time(0), LOCAL).isoformat())
     rows = db.rest("GET", "club_events?select=id,created_at,title,what,event_date,start_time,end_at,all_day,location,"
-                          f"place_entry_id,source_url&status=eq.approved&cancelled_at=is.null&sport=is.null&created_at=gte.{since}"
+                          f"place_entry_id,source_url,source_uid&status=eq.approved&cancelled_at=is.null&sport=is.null&created_at=gte.{since}"
                           f"&or=(end_at.gte.{today},and(end_at.is.null,event_date.gte.{today}))&order=event_date,id") or []
     return [{**r, "starts": s, "ends": e} for r in rows for s, e in [span(r)]]
 
@@ -450,6 +453,7 @@ def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, pos
         show = is_show(e)
         found[key] = {"id": e["id"], "title": e["title"], "starts": e["starts"].isoformat(), "ends": e["ends"].isoformat(),
                       "location": e.get("location"), "place_entry_id": e.get("place_entry_id"), "show": show,
+                      "source_url": e.get("source_url"), "source_uid": e.get("source_uid"),
                       "all_day": bool(e.get("all_day")), "end_at": e.get("end_at"),
                       "posts": {p["url"]: {"name": p["name"], "words": p.get("words") or ""} for p in got
                                 if p.get("entry_id") == e.get("place_entry_id")}}
@@ -538,6 +542,25 @@ def new_time(e, a, b):
 def disagree_line(e, why):
     card = f"{e['listed'].date()}, all day" if e.get("all_day") else at(e["listed"].date(), e["listed"].time())
     return f"- Times disagree: {e['title']} (Event {e['id']}): the card says {card}; {why}; the card stays until both helpers agree"
+
+
+def by_listing(db, e, settle=main_source.settle):
+    """(a fix or None, a settled line or None) from the Event's own listing on its host's page: its day and start win
+    (Jesse, 2026-12-09: "go closest to main source"). None when no listing answers: the Times disagree line stays."""
+    row = {"title": e["title"], "event_date": e["listed"].date().isoformat(), "start_time": clock(e["listed"].time()),
+           "end_at": e.get("end_at"), "location": e.get("location"), "all_day": e.get("all_day"),
+           "source_url": e.get("source_url"), "source_uid": e.get("source_uid")}
+    feeds = main_source.bound_feeds(db) if str(e.get("source_uid") or "").startswith("bound:") else ()
+    got = settle(row, {"event_date", "start_time"}, feeds=feeds)
+    if not got:
+        return None
+    change, page = got
+    if {"event_date", "start_time"} & set(change):
+        return {"day": date.fromisoformat(change.get("event_date", row["event_date"])),
+                "start": parse_clock(change.get("start_time", row["start_time"])), "page": page,
+                "quote": "its host's own listing"}, None
+    return None, (f"- Times settled: {e['title']} (Event {e['id']}): the card's {at(e['listed'].date(), e['listed'].time())} "
+                  f"is its host's own listing's ({page}); no question")
 
 
 def fix_body(e, fix, kept):
@@ -658,6 +681,12 @@ def kept_lines(run_, dry_run):
                 disagree = disagree_line(e, f"the host's words say {at(fix['day'], fix['start'])} (\"{fix['quote'][:120]}\"), "
                                             f"but {clock(e['listed'].time())} is one of its saved shows")
                 fix = None
+        if disagree and not fix:  # the host's own listing settles it first (watch-every-place 65)
+            settled = by_listing(run_.db, e)
+            if settled:
+                fix, line = settled
+                disagree = None
+                left += [line] if line else []
         quoted = [p["source_url"] for p in kept] + ([fix["page"]] if fix else [])
         posts = {u: e["posts"][u] for u in quoted if u in (e.get("posts") or {})}
         if not dry_run:
@@ -1217,6 +1246,17 @@ def selftest():
     ok(noon[2:] == (0, 2) and not noon_saved and len(noon_started) == 2
        and {b.get("onlyPostsNewerThan") for b in noon_started} == {"2026-12-11T18:00:00"},
        f"the noon check reads every host page fresh for pay, back 2 days, and no saved read: {noon} {noon_started}")
+
+    # A Times disagree goes to the host's own listing first (watch-every-place 65): the Vigil of 2026-12-09.
+    vigil = {"id": "v1", "title": "Vigil for Sister Bernard Heit", "listed": datetime(2026, 12, 10, 19, 30),
+             "source_url": "https://my.csbsju.edu/public/events/5007440"}
+    same = by_listing(None, vigil, settle=lambda row, ask, feeds: ({}, "https://campus/5007440/"))
+    ok(same == (None, "- Times settled: Vigil for Sister Bernard Heit (Event v1): the card's 2026-12-10 7:30 PM is its host's "
+                      "own listing's (https://campus/5007440/); no question"), f"the listing says the card's time: settled {same}")
+    moved = by_listing(None, vigil, settle=lambda row, ask, feeds: ({"start_time": "7 PM"}, "https://campus/5007440/"))
+    ok(moved[0] == {"day": date(2026, 12, 10), "start": time(19), "page": "https://campus/5007440/",
+                    "quote": "its host's own listing"} and moved[1] is None, f"the listing's other time: a fix {moved}")
+    ok(by_listing(None, vigil, settle=lambda row, ask, feeds: None) is None, "no listing answers: the line stays")
 
     failed = [why for good_, why in checks if not good_]
     for why in failed:

@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""
+main_source.py: an Event's own listing on its host's page, the closest page to the truth (BP app watch-every-place 65;
+Jesse, 2026-12-09: "go closest to main source"). Before the morning asks Jesse a question (two helpers' times disagree,
+two judges differ on a time, a helper's [check] line), it reads the listing. What the listing says wins and goes live,
+and the line names the page. Only what no listing answers goes on to the report.
+
+Listings, read for free through the polite fetch (never Firecrawl, never a paid read):
+- the campus calendar (my.csbsju.edu/public/events/<id>): its API, CAMPUS_API<id>/
+- Bound (source_uid bound:<uid>): the school's iCal export, the one the morning reads (Bound's game pages refuse bots)
+- any other page: the JSON-LD Event on it for the card's day
+A Facebook or Instagram post is never read (Apify is paid), so those questions still go to Jesse.
+
+What a listing answers: the day, the start, the end, and a place for a card that has none. A card's place in other
+words ("Saint Benedict's Monastery" for "104 Chapel Lane") is no answer either way. A start exactly 12 hours off the
+card's is no answer: that is a feed's AM/PM slip, which wrong_times and the readers already keep right.
+
+  python3 sources/scripts/main_source.py --selftest
+"""
+
+import json
+import re
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from read_events import LOCAL, clock, parse_ics, unescape, when  # noqa: E402
+from write_judged import SOCIAL_LINK, parse_clock, words  # noqa: E402
+
+CAMPUS_API = "https://my.csbsju.edu/api/v2/events/unauthenticated/"
+CAMPUS_PAGE = re.compile(r"my\.csbsju\.edu/public/events/(\d+)")
+LD = re.compile(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", re.S | re.I)
+TIMES = {"event_date", "start_time", "moved_at"}  # a move mark is answered by the day and start
+ANSWERS = TIMES | {"end_at", "location"}
+
+
+def fetch(url):
+    import run
+    return run.fetch(url)[1]
+
+
+def bound_feeds(db):
+    """Every Bound iCal export the registry watches."""
+    return [r["url"] for r in db.rest("GET", "sources?select=url&url=like.*gobound.com*ical*&status=eq.active") or []]
+
+
+def at(stamp):
+    """A listing's time as a local datetime; one with no zone is the town's clock. A day alone is no time: None."""
+    if not stamp or "T" not in str(stamp):
+        return None
+    t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    return t.astimezone(LOCAL) if t.tzinfo else t.replace(tzinfo=LOCAL)
+
+
+def campus(link, read):
+    m = CAMPUS_PAGE.search(link or "")
+    if not m:
+        return None
+    row = json.loads(read(f"{CAMPUS_API}{m[1]}/"))
+    if row.get("all_day"):
+        return None
+    return {"page": f"{CAMPUS_API}{m[1]}/", "start": at(row.get("start_date")), "end": at(row.get("end_date")),
+            "place": (row.get("location") or "").strip()}
+
+
+def bound(uid, read, feeds):
+    if not (uid or "").startswith("bound:"):
+        return None
+    want = uid.removeprefix("bound:")
+    for feed in feeds:
+        for ev in parse_ics(read(feed)):
+            if ev.get("UID", ("", ""))[1].strip() == want and "DTSTART" in ev:
+                start, all_day = when(ev["DTSTART"])
+                end = when(ev["DTEND"])[0] if "DTEND" in ev and not all_day else None
+                return None if all_day else {"page": feed, "start": start, "end": end if end and end > start else None,
+                                             "place": unescape(ev.get("LOCATION", ("", ""))[1]).strip()}
+    return None
+
+
+def ld_events(page):
+    out = []
+    def walk(x):
+        if isinstance(x, list):
+            for y in x:
+                walk(y)
+        elif isinstance(x, dict):
+            kind = x.get("@type")
+            if any("Event" in str(k) for k in (kind if isinstance(kind, list) else [kind])):
+                out.append(x)
+            walk(x.get("@graph"))
+    for block in LD.findall(page or ""):
+        try:
+            walk(json.loads(block))
+        except ValueError:
+            continue
+    return out
+
+
+def json_ld(link, day, title, read):
+    """The page's JSON-LD Event on the card's day; of several, the one naming most of the title's words."""
+    if not link or SOCIAL_LINK.search(link):
+        return None
+    on_day = [e for e in ld_events(read(link)) if (t := at(e.get("startDate"))) and t.date() == day]
+    if not on_day:
+        return None
+    e = max(on_day, key=lambda e: len(words(title) & words(str(e.get("name") or ""))))
+    if len(on_day) > 1 and not words(title) & words(str(e.get("name") or "")):
+        return None
+    place = e.get("location")
+    place = (place[0] if isinstance(place, list) and place else place) or {}
+    start, end = at(e.get("startDate")), at(e.get("endDate"))
+    return {"page": link, "start": start, "end": end if end and end > start else None,
+            "place": (place.get("name") if isinstance(place, dict) else str(place) or "").strip()}
+
+
+def listing(row, read=fetch, feeds=()):
+    """The host's own listing of the Event, {page, start, end, place}, or None when it has none we can read."""
+    day = date.fromisoformat(str(row["event_date"])[:10])
+    try:
+        return (campus(row.get("source_url"), read) or bound(row.get("source_uid"), read, feeds)
+                or json_ld(row.get("source_url"), day, row.get("title") or "", read))
+    except Exception:  # a page that won't answer answers nothing: the question goes on to Jesse
+        return None
+
+
+def settle(row, ask=None, read=fetch, feeds=()):
+    """(the columns to change, the page) when the host's own listing answers every column in `ask` (None: all it can);
+    else None. An empty change: the card already says what the listing says."""
+    got = listing(row, read, feeds)
+    if not got or not got["start"] or row.get("all_day"):
+        return None
+    card_day = date.fromisoformat(str(row["event_date"])[:10])
+    card_at = parse_clock(row.get("start_time"))
+    start = got["start"]
+    if card_at and abs((datetime.combine(start.date(), start.time()) - datetime.combine(card_day, card_at))) == timedelta(hours=12):
+        return None  # an AM/PM slip in the feed: wrong_times' and the readers' to keep
+    answered, change = set(TIMES), {}
+    if start.date() != card_day:
+        change["event_date"] = start.date().isoformat()
+    if start.time().replace(tzinfo=None) != card_at:
+        change["start_time"] = clock(start)
+    if got["end"]:
+        answered.add("end_at")
+        card_end = row.get("end_at") and datetime.fromisoformat(str(row["end_at"]).replace(" ", "T"))
+        if not card_end or card_end != got["end"]:
+            change["end_at"] = got["end"].isoformat()
+    if got["place"] and not (row.get("location") or "").strip():
+        answered.add("location")
+        change["location"] = got["place"]
+    if ask is not None and not set(ask) <= answered:
+        return None
+    return change, got["page"]
+
+
+def said(change, row):
+    """The change in words: "start 7 PM to 7:30 PM; end to 3:15 PM"."""
+    name = {"event_date": "day", "start_time": "start", "end_at": "end", "location": "place"}
+    show = lambda k, v: clock(at(v)) if k == "end_at" and v else v
+    return "; ".join(f"{name[k]} {show(k, row.get(k))} to {show(k, v)}" if row.get(k) else f"{name[k]} to {show(k, v)}"
+                     for k, v in change.items())
+
+
+def selftest():
+    failed, passed = [], []
+
+    def check(ok, what):
+        print(("ok    " if ok else "FAIL  ") + what)
+        (passed if ok else failed).append(what)
+    # The four questions of the 2026-12-09 morning report, as their listings answered that day.
+    pages = {
+        f"{CAMPUS_API}5007440/": json.dumps({"start_date": "2026-12-11T01:30:00Z", "end_date": "2026-12-11T02:30:00Z",
+                                             "all_day": False, "location": "104 Chapel Lane, Saint Joseph, MN, USA"}),
+        f"{CAMPUS_API}4534140/": json.dumps({"start_date": "2026-12-12T00:00:00Z", "end_date": "2026-12-12T03:00:00Z",
+                                             "all_day": False, "location": ""}),
+        "https://www.gobound.com/mn/schools/saukrapidsrice/calendar/ical": (
+            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTEND;TZID=America/Chicago:20261212T151500\r\n"
+            "DTSTART;TZID=America/Chicago:20261212T090000\r\nLOCATION:\r\nSUMMARY:Eastview High School Dance Invitational\r\n"
+            "UID:h20261208033751651ca640695d28743\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"),
+        "https://sbm.example/vigil": ('<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Event",'
+                                      '"name":"Vigil for Sister Bernard Heit","startDate":"2026-12-10T19:30:00-06:00",'
+                                      '"endDate":"2026-12-10T20:30:00-06:00","location":{"@type":"Place","name":"Chapel"}}]}</script>'),
+    }
+    read = lambda u: pages[u]
+    feeds = ["https://www.gobound.com/mn/schools/saukrapidsrice/calendar/ical"]
+    vigil = {"title": "Vigil for Sister Bernard Heit", "event_date": "2026-12-10", "start_time": "7:30 PM",
+             "end_at": "2026-12-11T02:30:00+00:00", "location": "Saint Benedict's Monastery",
+             "source_url": "https://my.csbsju.edu/public/events/5007440"}
+    check(settle(vigil, {"event_date", "start_time"}, read) == ({}, f"{CAMPUS_API}5007440/"),
+          "Vigil: the campus listing says 7:30 PM, as the card does: settled, nothing changed")
+    magic = {"title": "Magic the Gathering", "event_date": "2026-12-11", "start_time": "6 PM", "end_at": "2026-12-12 03:00:00+00",
+             "location": "Clemens Library", "source_url": "https://my.csbsju.edu/public/events/4534140"}
+    check(settle(magic, {"start_time", "moved_at"}, read) == ({}, f"{CAMPUS_API}4534140/"),
+          "Magic: the campus listing says 6 PM, as the card does (the post's 6:30 PM loses)")
+    check(settle({**magic, "start_time": "6:30 PM"}, {"start_time"}, read) == ({"start_time": "6 PM"}, f"{CAMPUS_API}4534140/"),
+          "a card off its listing moves to it")
+    check(settle({**magic, "start_time": "6 AM"}, None, read) is None, "12 hours off is a feed's AM/PM slip: no answer")
+    east = {"title": "Eastview High School Dance Invitational", "event_date": "2026-12-12", "start_time": "9 AM", "end_at": None,
+            "location": None, "source_url": "https://gobound.com/direct/noncomps/h2026/show",
+            "source_uid": "bound:h20261208033751651ca640695d28743"}
+    got = settle(east, None, read, feeds)
+    check(got and got[0] == {"end_at": "2026-12-12T15:15:00-06:00"} and said(got[0], east) == "end to 3:15 PM",
+          f"Eastview: Bound's iCal gives the end; its place is blank there, so no place: {got}")
+    check(settle(east, {"location"}, read, feeds) is None, "a place the listing doesn't give: the question goes on")
+    jindo = {"title": "Jindo Music Bingo Night", "event_date": "2026-12-19", "start_time": "7 PM",
+             "source_url": "https://www.facebook.com/events/993787359681813/"}
+    check(settle(jindo, {"ages"}, read) is None and listing(jindo, read) is None, "Jindo: a Facebook post is never read")
+    check(settle({**magic, "start_time": "6 PM"}, {"ages"}, read) is None, "ages: no listing answers them")
+    ld = {**vigil, "source_url": "https://sbm.example/vigil", "start_time": "7 PM", "end_at": None, "location": ""}
+    got = settle(ld, None, read)
+    check(got == ({"start_time": "7:30 PM", "end_at": "2026-12-10T20:30:00-06:00", "location": "Chapel"}, "https://sbm.example/vigil"),
+          f"JSON-LD: start, end and a blank place from the page: {got}")
+    check(said(got[0], ld) == "start 7 PM to 7:30 PM; end to 8:30 PM; place to Chapel", said(got[0], ld))
+    check(settle({**ld, "event_date": "2026-12-11"}, None, read) is None, "no Event on the card's day on the page: no answer")
+    check(settle(vigil, None, lambda u: (_ for _ in ()).throw(OSError("403"))) is None, "a page that won't answer: no answer")
+    print(f"{len(passed)} passed, {len(failed)} failed")
+    return not failed
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(0 if selftest() else 1)
+    print(__doc__)
