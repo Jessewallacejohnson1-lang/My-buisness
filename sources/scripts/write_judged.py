@@ -157,7 +157,9 @@ THE RULES
     the source has none) updates its event instead of adding it twice. A host's Facebook event, the only date
     its link gives this time, is known by the event's number ("fb:<n>"), so a new date or time moves its Event
     rather than adding a second (BP app watch-every-place 24); one event page listing several dates keeps a
-    "page:" id per date. Its About: the newest when the host's own words changed (source_words; Jesse, 2026-11-14:
+    "page:" id per date. A Bound id is one game on every school's calendar in it: known by the id alone, so another
+    school's copy updates the listed Event, which keeps its own key and takes the newest read's place and time; of two
+    copies already listed, the one showing (listed_as; BP app come-back 07). Its About: the newest when the host's own words changed (source_words; Jesse, 2026-11-14:
     "whichever is the newest"), else a longer one fills a thin one, never one the describe step or the cleaning
     wrote (writer_wins); a new cover gets the photo picker's look again (event_photos.py). Status only ever goes
     pending -> approved on a found event the writer left pending; an admin's approve or
@@ -461,6 +463,16 @@ def back_home(was, old, ev):
 def place_facts(place, poster):
     """What two_hosts reads of where an event is and who posted it."""
     return {"spots": spots(place), "host": places().get(place_key(poster)), "names": words(poster)}
+
+
+def listed_as(by_uid, games, source, uid):
+    """The listed Event a read is: by its source and id, and a Bound id by the id alone, since Bound lists one game under
+    one id on every school in it (BP app come-back 07: the second school's copy, under another title or at a moved gym,
+    made a second row). Of two copies listed, the one showing (a copy taken out or called off stays so), then the read's
+    own school's."""
+    own = by_uid.get((source, uid))
+    hidden = lambda g: g["old"]["status"] != "approved" or bool(g["old"].get("cancelled_at"))
+    return min(games.get(uid, ()), key=lambda g: (hidden(g), g["old"]["source_name"] != source, g is not own), default=own)
 
 
 def own_ids_differ(g, source, uid, facts):
@@ -1645,15 +1657,18 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
         if isinstance(it, dict) and it.get("kind") == "event" and facebook_event(it.get("source_url")):
             starts.setdefault((str(it.get("source_name") or "").strip(), facebook_event(it["source_url"])),
                               set()).add(str(it.get("start") or ""))
-    groups, by_uid, news, also = [group(row, home=home) for row in existing], {}, {}, {}
+    groups, by_uid, news, also, games = [group(row, home=home) for row in existing], {}, {}, {}, {}
     for g in groups:
         for m in [g["old"]] + g["mentions"]:
             if m.get("source_uid"):
                 by_uid[(m["source_name"], m["source_uid"])] = g
+                if str(m["source_uid"]).startswith("bound:"):
+                    games.setdefault(m["source_uid"], []).append(g)
     # One event a reader read under two ids (read_events.one_each): the copy already listed stands, so its card stays
     # and no second one is made (BP app data-audit 05, Conference Kick).
-    items = [next((j for j in it["joined"] if (j.get("source_name"), j.get("source_uid")) in by_uid), it)
-             if isinstance(it, dict) and it.get("joined") and (it.get("source_name"), it.get("source_uid")) not in by_uid
+    items = [next((j for j in it["joined"] if listed_as(by_uid, games, j.get("source_name"), j.get("source_uid"))), it)
+             if isinstance(it, dict) and it.get("joined")
+             and not listed_as(by_uid, games, it.get("source_name"), it.get("source_uid"))
              else it for it in items]
     items = [{k: v for k, v in it.items() if k != "joined"} if isinstance(it, dict) and "joined" in it else it for it in items]
     for i, it in enumerate(items):
@@ -1721,7 +1736,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             # A show open for days (read_events.show_runs) is known by its run id alone: its Event started
             # weeks ago, outside the listed days, and a day's old copy must not take it (town-feed 62).
             run = key[1].startswith("run:")
-            g = by_uid.get(key) or (None if run else min((g for g in groups if (joins(g, ev["facts"])
+            g = listed_as(by_uid, games, *key) or (None if run else min((g for g in groups if (joins(g, ev["facts"])
                                                               or one_start and one_facebook_event(g, ev["row"], ev["facts"])
                                                               or same_show(g["facts"], ev["facts"]))
                                         and not own_ids_differ(g, *key, ev["facts"])),
@@ -3731,6 +3746,30 @@ def t_moved_meet_from_another_school():
     assert len(own) == 1 and own[0]["row"] is None, "another id from another school is a Mention"
 
 
+def t_one_bound_game_one_event():
+    """ROCORI and Sartell's B-squad game on Dec 11 is one Bound id on both schools' calendars. Listed from ROCORI's at
+    ROCORI High School Gym, then read from Sartell's at Cold Spring Elementary under another title: one Event, at the
+    new place (BP app come-back 07; it made a second row, and ROCORI's copy kept the old gym). Of two copies already
+    listed, the one showing takes the read: a copy taken out stays out, and one called off isn't brought back."""
+    rocori = listed(id="r", title="Boys Basketball vs Sartell · B-squad", event_date="2026-12-11", start_time="6 PM",
+                    location="ROCORI High School Gym", source_name="ROCORI High School", source_uid="bound:h1",
+                    followers_only=True)
+    sartell = item(title="Boys Basketball vs ROCORI · B-squad", start="2026-12-11T18:00:00-06:00", end=None,
+                   place="Cold Spring Elementary CSE Gym", town="Cold Spring", area="game", source_name="Sartell High School",
+                   source_url="https://gobound.com/direct/comps/h1/show", source_uid="bound:h1", interest="watch_sports",
+                   size="everyday", followers_only=True, game={"sport": "Boys Basketball · B-squad", "teams": ["ROCORI", "Sartell"]})
+    g = run([sartell], [rocori])["events"]
+    assert len(g) == 1 and g[0]["id"] == "r", g
+    assert (g[0]["row"]["location"], g[0]["row"]["source_name"]) == ("Cold Spring Elementary CSE Gym", "ROCORI High School"), g[0]["row"]
+    shown = dict(rocori, id="s", source_name="Sartell High School")
+    for out in (dict(status="rejected", review_reason="duplicate"), dict(cancelled_at="2026-11-04T12:00:00+00:00")):
+        for school in ("Sartell High School", "ROCORI High School"):
+            r = run([dict(sartell, source_name=school)], [dict(rocori, **out), shown])
+            assert [e["id"] for e in r["events"]] == ["s"], (out, school, r["events"])
+            assert r["events"][0]["row"]["location"] == "Cold Spring Elementary CSE Gym", r["events"][0]["row"]
+            assert not r["restored"] and not r["cancelled"], (out, school)
+
+
 COPIES = Path(__file__).resolve().parents[1] / "evals" / "copies" / "copies.json"
 
 
@@ -4123,7 +4162,7 @@ TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
-         t_moved_meet_from_another_school, t_college_page_game]
+         t_moved_meet_from_another_school, t_one_bound_game_one_event, t_college_page_game]
 
 
 def selftest():
