@@ -3,7 +3,7 @@
 -- sport's games with a "kind": "dual" (both scores, gymnastics' decimals kept) or "meet" (its name, the team's place,
 -- of how many, its score). team_season() now lists those apart as `meets`; `results` keeps only the games without a
 -- kind, so a build before 04 (whole-number scores) never meets a decimal, and a meet team with no duals sends no
--- season. Everything else is 20261208172009_team_season_this_season.sql as it was.
+-- season. Everything else is 20261208191135_team_season_coop.sql as it was.
 
 create or replace function public.team_season(p_activity uuid)
 returns jsonb
@@ -20,15 +20,16 @@ as $$
   ),
   t as (select t.* from public.teams t join a on t.id = a.team_id),
   s as (select s.* from public.team_seasons s join a on s.activity_id = a.id order by s.read_at desc limit 1),
-  -- The activity's own games in the app (a JV or a C-squad's "Basketball · JV" aside).
+  -- The activity's own games in the app, its co-op's included (a JV or a C-squad's "Basketball · JV" aside).
   g as (
     select e.id, e.event_date, e.start_time, e.occasion, e.final_score, e.team_ids,
-           array_position(e.team_ids, a.owner) as side,
-           (select k from unnest(e.team_ids) k where k <> a.owner limit 1) as other_id
+           coalesce(array_position(e.team_ids, a.owner), array_position(e.team_ids, a.coop)) as side,
+           (select k from unnest(e.team_ids) k
+            where k is distinct from a.owner and k is distinct from a.coop limit 1) as other_id
     from a join public.team_activities ta on ta.id = a.id
     join public.club_events e on public.activity_has_event(ta, e)
     where e.status = 'approved' and e.cancelled_at is null and cardinality(e.team_ids) = 2
-      and a.owner = any(e.team_ids) and coalesce(e.sport, '') not like '%·%'
+      and (a.owner = any(e.team_ids) or a.coop = any(e.team_ids)) and coalesce(e.sport, '') not like '%·%'
   ),
   last_read as (select max((x ->> 'date')::date) as d from s, jsonb_array_elements(s.games) x),
   -- A meet sport's games carry a kind (team-pages 04): a dual ("dual", decimals kept) or a meet of many teams
