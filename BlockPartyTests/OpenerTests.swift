@@ -74,6 +74,8 @@ final class OpenerTests: XCTestCase {
         opener.readNeighbor = { [sam] id in id == sam.userId ? sam : nil }
         opener.userId = { "me-1" }
         opener.hasAccount = { true }
+        // A Place's page drawn already: it pushes at once (its wait is `testAPlacePageWaitsToSlideInWhole`).
+        opener.placeDrawn = { _ in true }
         return (opener, feed, search, actions, box)
     }
 
@@ -170,6 +172,32 @@ final class OpenerTests: XCTestCase {
         opener.openPlace(entry: "not-a-place")
         XCTAssertEqual(opener.last, .nothing)
         XCTAssertEqual(opener.path.count, 4)
+    }
+
+    /// A Place whose cover photo or Events aren't read yet waits on them before its page slides in, so it arrives whole
+    /// (place-page-open 01); a second tap meanwhile opens nothing more, and a read that hangs waits `placeWait` at most.
+    func testAPlacePageWaitsToSlideInWhole() async throws {
+        let (opener, _, search, _, _) = await made()
+        let shop = try XCTUnwrap(search.items.first { $0.placeID == "place-logo" })
+        var reads = 0
+        opener.placeDrawn = { _ in false }
+        opener.readPlace = { _ in reads += 1 }
+        let open = try XCTUnwrap(opener.open(.place(shop)), "it waits on the read")
+        XCTAssertEqual(opener.path.count, 0, "nothing slides in before the read")
+        XCTAssertNil(opener.open(.place(shop)), "a second tap opens nothing more")
+        await open.value
+        XCTAssertEqual(reads, 1)
+        XCTAssertEqual(opener.path.count, 1)
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: shop)))
+
+        opener.readPlace = { _ in try? await Task.sleep(for: .seconds(5)) }
+        opener.placeWait = .milliseconds(10)
+        let hung = try XCTUnwrap(opener.open(.place(shop)))
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(opener.path.count, 2, "a read that hangs still opens the page")
+        hung.cancel()
+        await hung.value
+        XCTAssertEqual(opener.path.count, 2, "and once only")
     }
 
     /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with

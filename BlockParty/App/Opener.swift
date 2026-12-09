@@ -98,6 +98,14 @@ final class Opener {
     @ObservationIgnored var hasWords: (TownNews) async -> Bool = { await NewsPostWords.shared.caption($0.id) != nil }
     @ObservationIgnored var userId: () -> String? = { AuthStore.shared.userId?.lowercased() }
     @ObservationIgnored var hasAccount: () -> Bool = { AuthStore.shared.hasAccount }
+    /// Whether a Place's page would draw whole in its first frame: its cover photo decoded, its Events read.
+    @ObservationIgnored var placeDrawn: (SearchItem) -> Bool = { _ in true }
+    /// Reads what `placeDrawn` waits on.
+    @ObservationIgnored var readPlace: (SearchItem) async -> Void = { _ in }
+    /// How long a tap waits on that read before the page slides in anyway (picked, place-page-open 01).
+    @ObservationIgnored var placeWait: Duration = .milliseconds(400)
+    /// The Place whose read a tap waits on: a second tap meanwhile opens nothing more.
+    @ObservationIgnored private var placeOpening: String?
 
     @ObservationIgnored private let search: SearchModel
     @ObservationIgnored private let feed: TownFeed
@@ -122,6 +130,8 @@ final class Opener {
             group: { key in groups.group(key) ?? groups.all?.first { $0.name == key } },
             push: { [unowned self] in push($0) })
         newsDoor = NewsOpener { [unowned self] in open(.news($0)) }
+        placeDrawn = { [unowned self] in placeIsDrawn($0) }
+        readPlace = { [unowned self] in await readPlaceAhead($0) }
         mapDoor = EventMapOpener(open: { [unowned self] in open(.map($0)) }, show: { [unowned self] ask in
             mapDoor.ask = ask
             showMap = true
@@ -157,7 +167,7 @@ final class Opener {
         case .place(let item):
             // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
             OpenedPlaces.add(item.placeID)
-            push(PlaceRoute(item: item))
+            return openWhole(item)
         case .map(let event): viewOnMap(event)
         case .townMap:
             showMap = true
@@ -214,6 +224,48 @@ final class Opener {
         case .place(let entry): openPlace(entry: entry)
         case .mail(let url): openOutside(url)
         }
+    }
+
+    /// A Place's page slides in with everything on it at once (Jesse, 2026-12-09): its cover photo and its Events
+    /// are read first, for at most `placeWait`, while the tapped thing shows its press. Already read, it pushes now.
+    private func openWhole(_ item: SearchItem) -> Task<Void, Never>? {
+        let route = PlaceRoute(item: item)
+        guard !placeDrawn(item) else { push(route); return nil }
+        guard placeOpening != item.id else { return nil }
+        placeOpening = item.id
+        let wait = placeWait
+        let late = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            if !Task.isCancelled { self?.pushWaited(route) }
+        }
+        return Task {
+            await readPlace(item)
+            late.cancel()
+            pushWaited(route)
+        }
+    }
+
+    /// The waited-on page, once: by its read or by `placeWait`, whichever comes first.
+    private func pushWaited(_ route: PlaceRoute) {
+        guard placeOpening == route.item.id else { return }
+        placeOpening = nil
+        push(route)
+    }
+
+    /// The cover read ahead at the widest phone's size: a smaller page draws it at once too.
+    private static let coverBox = CGSize(width: 440, height: BusinessPage.edge(width: 440, top: 0, cover: true))
+
+    private func placeIsDrawn(_ item: SearchItem) -> Bool {
+        let photo = item.photos.first.map { FeedCardImageLoader.shared.largest(for: $0.url) != nil } ?? true
+        let events = item.entryId.map { search.placeEventIDs[$0] != nil } ?? true
+        return photo && events
+    }
+
+    private func readPlaceAhead(_ item: SearchItem) async {
+        // Both at once.
+        let photo = Task { if let url = item.photos.first?.url { await FeedCardImageLoader.shared.ready(url, box: Self.coverBox, scale: 3) } }
+        if let entry = item.entryId { await search.loadPlaceEvents(entry) }
+        await photo.value
     }
 
     /// Onto the shell's stack.
