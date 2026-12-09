@@ -64,7 +64,7 @@ struct NotificationSettingsPage: View {
                 .accessibilityHidden(true)
             Spacer(minLength: 8)
             Toggle(kind.title, isOn: Binding(
-                get: { switches.isOn(kind) ?? true },
+                get: { switches.isOn(kind) ?? (kind != .friendGoing) },  // shows how each starts while it loads
                 set: { on in Task { await switches.set(kind, on: on) } }))
                 .labelsHidden()
                 .disabled(switches.isOn(kind) == nil)

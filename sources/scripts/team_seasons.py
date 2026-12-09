@@ -474,14 +474,33 @@ LEAGUE = "https://www.mshsl.org"
 # Our high schools with a team page: their league group and how the league names the team.
 SCHOOLS = {"apollo": (635, "St. Cloud Apollo"), "tech": (537, "St. Cloud Tech"), "cathedral": (535, "St. Cloud Cathedral"),
            "sartell": (504, "Sartell"), "rocori": (491, "ROCORI"), "sauk-rapids-rice": (506, "Sauk Rapids-Rice")}
-# Sports whose games carry a whole-number score for each team. Meets (swim, track, cross country, skiing, golf, dance)
-# and gymnastics (scores like 131.58) wait for a results look the page doesn't have yet (team-pages 04).
+# Sports whose games carry a whole-number score for each team.
 SCORED = {"football", "soccer", "volleyball", "basketball", "hockey", "baseball", "softball", "lacrosse", "wrestling",
           "tennis"}
-ONE_GENDER = {"volleyball", "softball"}
+# Meet sports (team-pages 04; Jesse, 2026-12-08: "agree with all", then "yes" to Check-in 1): a dual keeps both scores,
+# gymnastics' decimals included ("134.63-134"), and a meet of many teams (the league's row names it, with no score)
+# shows the team's place from a WJON results post. Each is stored with its "kind", which team_season() lists apart.
+MEETS = {"swim", "cross country", "track", "alpine skiing", "nordic skiing", "golf", "gymnastics"}
+# Words in a WJON post that say it is about the sport.
+SPORT_WORDS = {"swim": ("swim", "diving"), "cross country": ("cross country",), "track": ("track",),
+               "alpine skiing": ("alpine", "ski"), "nordic skiing": ("nordic", "ski"), "golf": ("golf",),
+               "gymnastics": ("gymnast",)}
+SCORE = re.compile(r"\s*(\d{1,3}(?:\.\d{1,3})?)\s*-\s*(\d{1,3}(?:\.\d{1,3})?)\s*")
+# The co-ops a school's teams play as, by the league's name (name_key): St. Cloud's gymnastics is Apollo's, Tech's,
+# Cathedral's and Sauk Rapids-Rice's "St. Cloud/SRR"; on its Willmar triangular page Willmar is named most (team-pages 04).
+COOPS = {"apollo": {"stcloudsrr"}, "tech": {"stcloudsrr"}, "cathedral": {"stcloudsrr"},
+         "sauk-rapids-rice": {"stcloudsrr", "srr"}}
+ONE_GENDER = {"volleyball", "softball", "gymnastics"}
 OTHER_CHECKS = 150    # league reads a morning for check 2; a game not reached is checked on the team's next read
 WJON = "https://wjon.com/category/high-school-sports/feed/"
 WJON_DAYS = 3         # a scoreboard posted up to three days after the game
+# Meet results posts sit in WJON's Sports category (the conference swim meet's and the state cross country's were not
+# in High School Sports), and its feed shows one page only, so the category's sitemap lists them: a post is read
+# only when its address speaks of a meet sport or a meet, and not of St. Cloud State's teams.
+WJON_SPORTS = "https://wjon.com/sitemap/category/sports.xml"
+MEET_POST = re.compile(r"swim|diving|cross-country|track|ski|nordic|alpine|golf|gymnast|meet|invite|conference|"
+                       r"section|state|champion|results")
+NOT_MEET = re.compile(r"st-cloud-state|scsu|huskies|vikings|twins|wolves|gophers|wild")
 
 
 def sport_key(name):
@@ -489,9 +508,11 @@ def sport_key(name):
     ("volleyball", "girls"); "Boys Swim & Dive" is ("swim", "boys")."""
     n = name.lower()
     gender = "girls" if re.search(r"\bgirls?\b|\bwomen", n) else "boys" if re.search(r"\bboys?\b|\bmen\b", n) else None
-    n = re.sub(r"\(.*?\)|\b(girls?|boys?|women'?s|men'?s|varsity)\b|\d+-\d+|[,&]", " ", n)
+    # "Basketball - Girls": the hyphen between sport and gender goes too.
+    n = re.sub(r"\(.*?\)|\b(girls?|boys?|women'?s|men'?s|varsity)\b|\d+-\d+|[,&]|\s-(?=\s|$)", " ", n)
     n = " ".join(n.split())
-    n = {"swim dive": "swim", "swimming and diving": "swim", "track field": "track", "track and field": "track",
+    n = {"swim dive": "swim", "swimming diving": "swim", "swim and dive": "swim", "swimming and diving": "swim",
+         "track field": "track", "track and field": "track",
          "cross country running": "cross country", "alpine ski": "alpine skiing", "nordic ski": "nordic skiing",
          "nordic ski racing": "nordic skiing"}.get(n, n)
     return n, gender
@@ -528,12 +549,14 @@ def team_keys(rows, school):
     """The names the school's team plays under in one sport's rows: its own, a blank school (the page's own team), and
     the name in the most rows, since the team is in every game of its page and another team only in some. Cathedral's
     girls hockey plays as "St. Cloud", the co-op; a tournament's page lists every team's games (Marshall's, Sep 11)."""
-    base = {"", name_key(SCHOOLS[school][1]), name_key(school.replace("-", " "))}
+    base = {"", name_key(SCHOOLS[school][1]), name_key(school.replace("-", " "))} | COOPS.get(school, set())
     count, listing = Counter(), Counter()
     for r in rows:
         if (r.get("scores") or "").strip():  # a meet's row ("Quad", no school, no score) says nothing of the team
             count.update({name_key(r.get("school_name")), name_key(r.get("opponent"))})
             listing[name_key(r.get("school_name"))] += 1
+    if any(k in base for k in count if k):
+        return base  # the team's own name, or its co-op's, is in the rows: the most-named team may be a host's
     best = max(count, key=lambda k: (count[k], k in base, listing[k]), default="")
     return base | {best}
 
@@ -550,14 +573,16 @@ def hs_games(rows, today, our_keys):
     for r in sorted(rows, key=lambda r: datetime.strptime(r["event_date"], "%m/%d/%Y")):
         day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
         other = (r.get("opponent") or "").strip()
-        m = re.fullmatch(r"\s*(\d{1,3})\s*-\s*(\d{1,3})\s*", r.get("scores") or "")
+        m = SCORE.fullmatch(r.get("scores") or "")
+        if m and float(m[1]) == float(m[2]) == 0:
+            m = None  # a meet's "0-0 T" placeholder
         flip = m and not ours(r, our_keys) and name_key(other) in our_keys
         if flip:  # a tournament's row from the other side: "St. Cloud 4-3 W" under Litchfield is our 3-4 loss
             other, m = r["school_name"].strip(), (None, m[2], m[1])
         if (not m or day > today or not (flip or ours(r, our_keys)) or other.lower() in PLACEHOLDERS or NAMED.search(other) or LOWER.search(other)
                 or re.search(r"\bscrimmage\b", other, re.I)):
             continue
-        us, them = int(m[1]), int(m[2])
+        us, them = num(m[1]), num(m[2])
         key = (day, other.lower(), us, them)
         if key in seen:
             continue
@@ -567,6 +592,101 @@ def hs_games(rows, today, our_keys):
         games.append({"date": day.isoformat(), "opponent": short_team(other), "round": None, "home": None,
                       "us": us, "them": them, "listed": other, "w_l": wl})
     return games
+
+
+def num(s):
+    """A score as the league wrote it: "98" 98, "134.63" 134.63."""
+    return float(s) if "." in s else int(s)
+
+
+ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh",
+            "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth",
+            "twentieth"]
+COUNTS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+          "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+ORD = r"(\d{1,2})(?:st|nd|rd|th)|" + "|".join(ORDINALS)
+GENERIC = {"meet", "invite", "invitational", "girls", "boys", "swim", "swimming", "diving", "and", "the", "of", "at",
+           "class", "a", "aa", "aaa", "cross", "country", "track", "field", "golf", "ski", "nordic", "alpine", "high",
+           "school", "varsity", "running", "race", "championship", "championships", "mshsl", "team", "true"}
+
+
+def meet_round(name):
+    n = name.lower()
+    return ("State" if re.search(r"\bstate\b", n) else "Section" if re.search(r"\bsections?\b", n)
+            else "Conference" if re.search(r"\bconference\b|\bclc\b", n) else None)
+
+
+def hs_meets(rows, today, our_keys):
+    """The league's meet rows (a meet's name where the opponent goes, no score) as meets, oldest first: the team's own
+    or the page's blank school, varsity only, a meet over several days once on its last day so far."""
+    from read_events import LOWER
+    meets = {}
+    for r in sorted(rows, key=lambda r: datetime.strptime(r["event_date"], "%m/%d/%Y")):
+        day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
+        name = " ".join((r.get("opponent") or "").split())
+        m = SCORE.fullmatch(r.get("scores") or "")
+        if (day > today or not name or (m and float(m[1]) + float(m[2]) > 0) or not ours(r, our_keys)
+                or LOWER.search(name) or re.search(r"\bscrimmage\b", name, re.I)):
+            continue
+        if re.search(r"\bdiving\b", name, re.I) and not re.search(r"\bswim", name, re.I):
+            continue  # a diving-only meet: the swim meet after it carries the team's place
+        if not re.search(r"\b(meet|invite|invitational|open|relays?|championships?|classic|sections?|state|"
+                         r"conference|true team|quad|triangular)\b", name, re.I):
+            continue  # a dual's row with no score yet ("St. Cloud Tech") is not a meet
+        meets[name.lower()] = {"kind": "meet", "date": day.isoformat(), "name": name, "round": meet_round(name),
+                               "place": None, "of": None, "score": None}
+    return sorted(meets.values(), key=lambda g: g["date"])
+
+
+def gender_says(text):
+    t = text.lower()
+    return {g for g, w in (("girls", r"\bgirls?'?\b|\bwomen"), ("boys", r"\bboys?'?\b|\bmen'?s?\b")) if re.search(w, t)}
+
+
+def meet_place(meet, our_word, gender, sport, posts, until=None, coops=frozenset()):
+    """The team's place at a meet from WJON posts within three days of it, about its sport and naming the meet:
+    a standings block of "Team - 563" lines (place by order, ties shared; "of N" only when the post says N teams took
+    part), or a sentence "Rocori finished seventh". Returns {place, of, score}, None when no post says, or "disagree"
+    when two posts give two places. A girls' or boys' heading or sentence must be the team's; with none, the post's.
+    A post from the day of the team's next meet (`until`) or later is about that one. A standings line naming the
+    school's co-op ("St. Cloud/SRR", `coops` as name_key) is the team's too."""
+    day = date.fromisoformat(meet["date"])
+    words = [w for w in re.findall(r"[a-z]+", meet["name"].lower()) if w not in GENERIC and len(w) > 2]
+    found = []
+    for posted, lines in posts:
+        if not day <= posted <= day + timedelta(WJON_DAYS) or (until and posted >= until):
+            continue
+        text = " ".join(lines).lower()
+        if not any(w in text for w in SPORT_WORDS[sport]) or (words and not any(w in text for w in words)):
+            continue
+        post_g = gender_says(text)
+        fits = lambda g: (gender in g) if g else (not gender or post_g in (set(), {gender}))
+        block, heading = [], ""
+        for line in lines + [""]:
+            m = re.fullmatch(r"(?:\d{1,2}\.\s*)?([A-Za-z][\w.'/ -]*?)\s*-\s*(\d{1,4}(?:\.\d{1,3})?)", line)
+            if m:
+                block.append((m[1].strip().lower(), num(m[2])))
+                continue
+            if len(block) >= 2 and fits(gender_says(heading)):
+                at = next((i for i, (n, _) in enumerate(block) if our_word in n or name_key(n) in coops), None)
+                if at is not None:
+                    score = block[at][1]
+                    count = re.search(r"\b(\d{1,2}|" + "|".join(COUNTS) + r") teams\b", text)
+                    n = count and (int(count[1]) if count[1].isdigit() else COUNTS.index(count[1]) + 2)
+                    found.append({"place": 1 + sum(s != score for _, s in block[:at]),
+                                  "of": len(block) if n == len(block) else None, "score": str(score)})
+            block, heading = [], line
+        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(lines)):
+            m = re.search(rf"\b{re.escape(our_word)}\s+(?:finished|took|placed)\s+(?:in\s+)?({ORD})\b", sentence, re.I)
+            if m and fits(gender_says(sentence)):
+                place = int(m[2]) if m[2] else ORDINALS.index(m[1].lower()) + 1
+                found.append({"place": place, "of": None, "score": None})
+    if not found:
+        return None
+    if len({f["place"] for f in found}) > 1:
+        return "disagree"
+    best = max(found, key=lambda f: (f["of"] is not None, f["score"] is not None))
+    return best
 
 
 def mark(us, them):
@@ -581,14 +701,14 @@ def other_verdict(game, our_keys, rows):
     for r in rows:
         if datetime.strptime(r["event_date"], "%m/%d/%Y").date().isoformat() != game["date"]:
             continue
-        m = re.fullmatch(r"\s*(\d{1,3})\s*-\s*(\d{1,3})\s*", r.get("scores") or "")
+        m = SCORE.fullmatch(r.get("scores") or "")
         s, o = name_key(r.get("school_name")), name_key(r.get("opponent"))
         if not m:
             continue
         if o in our_keys - {""} and s in (opp, ""):
-            said = (int(m[2]), int(m[1]))      # theirs first: reversed to ours
+            said = (num(m[2]), num(m[1]))      # theirs first: reversed to ours
         elif s in our_keys - {""} and o == opp:
-            said = (int(m[1]), int(m[2]))      # our row, listed on their page too
+            said = (num(m[1]), num(m[2]))      # our row, listed on their page too
         else:
             continue
         return "agree" if said == (game["us"], game["them"]) else "disagree"
@@ -629,6 +749,8 @@ class Checks:
     def __init__(self, fetch, today, budget=OTHER_CHECKS):
         self.fetch, self.today, self.left = fetch, today, budget
         self.index, self.groups, self.rows, self.posts = None, {}, {}, None
+        self.articles = None
+        self.meet_gap = False
 
     def get(self, url):
         self.left -= 1
@@ -676,6 +798,63 @@ class Checks:
                          for x in re.split(r"<(?:p|br|li|h\d|div)[^>]*>", page)]
                 self.posts.append((posted, [re.sub(r"<[^>]+>", " ", x) for x in lines if x]))
         return self.posts
+
+
+    def meet_posts(self, since):
+        """WJON's sports posts about a meet since `since`, as (day posted, lines): the category's sitemap read once a
+        morning, each post read once. Outside the check budget: a season's first read goes back to its start once
+        (team-pages 04's fall), later mornings a few days."""
+        if self.articles is None:
+            self.articles = {}
+            try:
+                page = self.fetch(WJON_SPORTS)[1]
+            except Exception:
+                self.meet_gap = True  # no sitemap this morning: no meet is marked "none", the rest of the read goes on
+                return []
+            for url, slug, mod in re.findall(r"<loc>(https://wjon\.com/([^<]+?)/)</loc>\s*<lastmod>(\d{4}-\d\d-\d\d)",
+                                             page):
+                if MEET_POST.search(slug) and not NOT_MEET.search(slug):
+                    self.articles[url] = [date.fromisoformat(mod), None]
+        out = []
+        for url, kept in self.articles.items():
+            if kept[0] < since:
+                continue  # last changed before `since`: posted before it too
+            if kept[1] is None:
+                try:
+                    page = re.sub(r"(?s)<script(?![^>]*ld\+json).*?</script>|<style.*?</style>", "", self.fetch(url)[1])
+                except Exception:
+                    self.meet_gap = True  # read again tomorrow; till then no meet is marked "none"
+                    continue
+                put = re.search(r'"datePublished":"(\d{4}-\d\d-\d\d)', page)
+                kept[0] = date.fromisoformat(put[1]) if put else kept[0]
+                kept[1] = [y for y in (" ".join(re.sub(r"<[^>]+>", " ", html.unescape(x)).split())
+                                       for x in re.split(r"<(?:p|br|li|h\d|div|td|tr)[^>]*>", page)) if y]
+            out.append((kept[0], kept[1]))
+        return out
+
+
+def check_meets(meets, kept, school, gender, sport, checks, start):
+    """Each meet's place: kept from the last read when it had one (or "none"), else WJON now; "none" once WJON's
+    three days are over with nothing. Returns the meets and the ones two posts disagree on."""
+    our_word = re.sub(r"^st\. cloud ", "", SCHOOLS[school][1].lower())
+    out, wrong = [], []
+    for g in meets:
+        until = min((date.fromisoformat(m["date"]) for m in meets if m["date"] > g["date"]), default=None)
+        before = kept.get((g["date"], g["name"]))
+        if before and before.get("check"):
+            g = g | {k: before.get(k) for k in ("place", "of", "score", "check")}
+        else:
+            # a post about the meet comes on its day or after: older ones are never read (each read is a page load)
+            since = max(date.fromisoformat(start), date.fromisoformat(g["date"]))
+            got = meet_place(g, our_word, gender, sport, checks.meet_posts(since), until, COOPS.get(school, set()))
+            if got == "disagree":
+                wrong.append(g)
+            elif got:
+                g = g | got | {"check": "wjon"}
+            elif date.fromisoformat(g["date"]) + timedelta(WJON_DAYS) < checks.today and not getattr(checks, "meet_gap", False):
+                g = g | {"check": "none"}
+        out.append(g)
+    return out, wrong
 
 
 def check_games(games, kept, school, act, start, checks, keys):
@@ -734,7 +913,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
         "GET", f"team_seasons?select=activity_id,season,games&team_id=in.({','.join(SCHOOLS)})")}
     checks, lines = Checks(fetch, today, budget), []
     for school, (group, _) in SCHOOLS.items():
-        if not any(a["team_id"] == school and sport_key(a["name"])[0] in SCORED for a in acts):
+        if not any(a["team_id"] == school and sport_key(a["name"])[0] in SCORED | MEETS for a in acts):
             continue
         try:
             sports = league_activities(fetch(f"{LEAGUE}/group/{group}/full-schedule")[1])
@@ -742,8 +921,8 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             lines.append(f"- High school seasons for {school} not read: {' '.join(str(e).split())[:160]}")
             continue
         for a in (a for a in acts if a["team_id"] == school):
-            base = sport_key(a["name"])[0]
-            if base not in SCORED:
+            base, gender = sport_key(a["name"])
+            if base not in SCORED | MEETS:
                 continue
             match = [s for s in sports if same_sport(a["name"], s[1]) and s[2] <= today.isoformat()]
             if not match:
@@ -762,10 +941,12 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 continue
             keys = team_keys(rows, school)
             games = hs_games(rows, today, keys)
-            if not games:
+            meets = hs_meets(rows, today, keys) if base in MEETS else []
+            if not games and not meets:
                 continue  # nothing scored yet: the page keeps "No games yet"
             kept = {(g["date"], g["opponent"], g["us"], g["them"]): g["check"]
-                    for g in (prior or {}).get("games") or [] if g.get("check") in ("school", "wjon", "none")}
+                    for g in (prior or {}).get("games") or [] if g.get("check") in ("school", "wjon", "none")
+                    and "opponent" in g}
             games, wrong = check_games(games, kept, school, act, start, checks, keys)
             if wrong:
                 lines.append(f"- High school record for {what} waits: " + "; ".join(
@@ -773,18 +954,33 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
                 continue
             for g in games:
                 g["team_id"] = team_id(g["opponent"], teams)
+                if base in MEETS:
+                    g["kind"] = "dual"
+            if meets:
+                meets, clash = check_meets(meets, {(g["date"], g.get("name")): g for g in (prior or {}).get("games")
+                                                   or [] if g.get("kind") == "meet"}, school, gender, base, checks,
+                                           start)
+                if clash:
+                    lines.append(f"- High school meets for {what}: two WJON posts give two places for "
+                                 + ", ".join(f"{g['name']} ({g['date']})" for g in clash))
             marks = [mark(g["us"], g["them"]) for g in games]
             row = {"team_id": school, "activity_id": a["id"], "season": name, "wins": marks.count("W"),
                    "losses": marks.count("L"), "ties": marks.count("T"), "conf_name": None, "conf_wins": None,
-                   "conf_losses": None, "conf_ties": None, "games": games, "live": False,
+                   "conf_losses": None, "conf_ties": None,
+                   "games": sorted(games + meets, key=lambda g: g["date"]), "live": False,
                    "source_url": f"{LEAGUE}/group/{group}/full-schedule", "read_at": today.isoformat() + "T12:00:00Z"}
             if not dry_run:
-                db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", row,
-                        prefer="resolution=merge-duplicates,return=minimal")
+                try:
+                    db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", row,
+                            prefer="resolution=merge-duplicates,return=minimal")
+                except Exception as e:  # one write timing out is one line; the other teams still write
+                    lines.append(f"- High school season for {what} not written: {' '.join(str(e).split())[:160]}")
+                    continue
             two = sum(g.get("check") in ("school", "wjon") for g in games)
+            placed = sum(g["place"] is not None for g in meets)
             lines.append(f"- High school season for {what} {name}: {row['wins']}-{row['losses']}"
                          f"{'-' + str(row['ties']) if row['ties'] else ''}, {len(games)} games, {two} confirmed by "
-                         f"a second source")
+                         f"a second source" + (f"; {len(meets)} meets, {placed} with a place" if meets else ""))
     return lines
 
 
@@ -957,6 +1153,71 @@ def selftest():
     bad = [dict(games[1], w_l="L")]
     check("its own row's W/L against its score holds the record", len(check_games(bad, {}, "cathedral", 128,
                                                                                   "2026-08-10", Fake(), keys)[1]), 1)
+    # Meet sports (team-pages 04)
+    check("a sport and its gender after a hyphen", [sport_key(n) for n in ("Swimming & Diving - Girls",
+          "Basketball - Girls", "Swim and Dive - Boys", "Gymnastics", "Nordic Ski Racing - Boys")],
+          [("swim", "girls"), ("basketball", "girls"), ("swim", "boys"), ("gymnastics", None), ("nordic skiing", "boys")])
+    swim = [row("9/3/2026", "Brainerd", "98-88", "W", "Sartell"), row("9/26/2026", "Brainerd Invite", "0-0", "T"),
+            row("10/9/2026", "True Team Section", ""), row("10/20/2026", "St. Cloud Tech", "", "", "Sartell"),
+            row("10/29/2026", "Central Lakes Conference JV Diving Meet", ""),
+            row("10/29/2026", "Central Lakes Conference Diving Meet", ""),
+            row("10/31/2026", "Central Lakes Conference Meet", ""), row("11/12/2026", "Section 6A Girls Swim Meet", ""),
+            row("11/13/2026", "Section 6A Girls Swim Meet", ""), row("12/20/2026", "Holiday Invite", "")]
+    sk = team_keys(swim, "sartell")
+    check("a meet's 0-0 is no game", [(g["opponent"], g["us"]) for g in hs_games(swim, date(2026, 12, 8), sk)],
+          [("Brainerd", 98)])
+    check("meets: no JV, no diving-only meet, a dual with no score left out, a meet over two days once, nothing ahead, its round",
+          [(m["date"], m["name"], m["round"]) for m in hs_meets(swim, date(2026, 12, 8), sk)],
+          [("2026-09-26", "Brainerd Invite", None), ("2026-10-09", "True Team Section", "Section"),
+           ("2026-10-31", "Central Lakes Conference Meet", "Conference"),
+           ("2026-11-13", "Section 6A Girls Swim Meet", "Section")])
+    gym = [row("12/4/2026", "Willmar", "131.58-134", "L", "Bemidji"), row("12/4/2026", "St. Cloud/SRR", "", "", "Bemidji"),
+           row("12/4/2026", "Willmar", "134.63-134", "W", "St. Cloud/SRR")]
+    check("gymnastics keeps its decimals", [(g["us"], g["them"]) for g in hs_games(gym, date(2026, 12, 8),
+                                                                                   team_keys(gym, "sauk-rapids-rice"))],
+          [(134.63, 134)])
+    clc = {"kind": "meet", "date": "2026-10-31", "name": "Central Lakes Conference Meet"}
+    post = [(date(2026, 11, 1), ["Sartell-St. Stephen hosted the Central Lakes Conference Girls' Swimming and Diving "
+                                 "Championship. Eleven teams took part.", "Sartell-St. Stephen - 563", "Brainerd - 346",
+                                 "ROCORI - 270", "Bemidji - 244", "St. Cloud Tech - 207", "Fergus Falls - 178",
+                                 "Detroit Lakes - 158", "Sauk Rapids-Rice - 139", "Alexandria - 102",
+                                 "St. Cloud Apollo - 94", "Willmar - 24", "Paul Habstritt, WJON"])]
+    check("a standings block: place, the whole field, the score", meet_place(clc, "rocori", "girls", "swim", post),
+          {"place": 3, "of": 11, "score": "270"})
+    check("no 'eleven teams' line: no 'of'", meet_place(clc, "sartell", "girls", "swim",
+          [(post[0][0], [post[0][1][0].replace(" Eleven teams took part.", "")] + post[0][1][1:])])["of"], None)
+    check("a boys' meet doesn't take the girls' post", meet_place(clc, "rocori", "boys", "swim", post), None)
+    check("another sport's post says nothing", meet_place(clc, "rocori", "girls", "golf", post), None)
+    state = {"kind": "meet", "date": "2026-11-07", "name": "Class AA State Cross Country Meet"}
+    story = [(date(2026, 11, 8), ["Duffy won the state cross country title.", "In Class AA girls, Rocori finished "
+                                  "seventh and Becker eleventh. In boys' Class AA, Annandale finished eleventh.",
+                                  "GIRLS' CLASS AA - TEAM", "Northfield-55", "Orono-87", "Byron-120"])]
+    check("a sentence's place", meet_place(state, "rocori", "girls", "cross country", story),
+          {"place": 7, "of": None, "score": None})
+    check("the girls' sentence isn't the boys'", meet_place(state, "rocori", "boys", "cross country", story), None)
+    check("a post on the next meet's day is that meet's", meet_place(clc, "rocori", "girls", "swim", post,
+                                                                     until=date(2026, 11, 1)), None)
+    check("too late a post", meet_place(state, "rocori", "girls", "cross country",
+                                        [(date(2026, 11, 12), story[0][1])]), None)
+
+    class Posts(Fake):
+        def meet_posts(self, since):
+            return story
+    out, _ = check_meets([dict(state, place=None, of=None, score=None)], {}, "rocori", "girls", "cross country",
+                         Posts(), "2026-08-17")
+    check("a meet's place checked by WJON", (out[0]["place"], out[0]["check"]), (7, "wjon"))
+    out, _ = check_meets([dict(clc, place=None, of=None, score=None)], {}, "rocori", "girls", "swim", Posts(),
+                         "2026-08-17")
+    check("nothing found and three days over: none", (out[0]["place"], out[0]["check"]), (None, "none"))
+    gap = Posts()
+    gap.meet_gap = True
+    out, _ = check_meets([dict(clc, place=None, of=None, score=None)], {}, "rocori", "girls", "swim", gap, "2026-08-17")
+    check("a post that failed to load: not 'none' yet", out[0].get("check"), None)
+    tri = {"kind": "meet", "date": "2026-12-04", "name": "Willmar Triangular"}
+    check("a co-op's standings line is the team's", meet_place(tri, "sauk rapids-rice", None, "gymnastics",
+          [(date(2026, 12, 5), ["Willmar gymnastics triangular", "St. Cloud/SRR - 134.63", "Willmar - 134",
+                                "Bemidji - 131.58"])], coops=COOPS["sauk-rapids-rice"]),
+          {"place": 1, "of": None, "score": "134.63"})
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 

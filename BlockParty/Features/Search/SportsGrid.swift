@@ -190,6 +190,8 @@ struct SportsGrid: View {
     @Environment(SearchModel.self) private var model
 
     var body: some View {
+        // Today's games over the sports (BP app game-card 45).
+        SportsGames()
         DiscGrid(loading: model.isLoading(.school)) {
             ForEach(model.sports) { sport in
                 NavigationLink(value: sport) {

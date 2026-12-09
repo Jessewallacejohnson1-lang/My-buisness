@@ -1,7 +1,8 @@
 //
 //  PushSwitches.swift
-//  Block Party — Settings > Notifications' switches (BP app docs/plans/notifications, ticket 03): one per kind of
-//  alert the Launch build sends, all on until turned off. The server keeps the kinds turned off
+//  Block Party — Settings > Notifications' switches (BP app docs/plans/notifications, tickets 03 and 04): one per
+//  kind of alert, all on until turned off but Friends going, which starts off (the server answers it as off until
+//  turned on). The server keeps the kinds turned off
 //  (`town_profiles.push_off`, read by `get_push_off`, written by `set_push_off`), and `send-push` skips anyone who
 //  turned a kind off, so a switch holds on every phone the account is signed in on.
 //
@@ -20,8 +21,14 @@ nonisolated enum PushKind: String, CaseIterable, Sendable {
     case friendRequest = "friend_request"
     case friendAccepted = "friend_accepted"
     case eventChanged = "event_changed"
+    case eventToday = "event_today"
+    case gameFinal = "game_final"
+    case friendGoing = "friend_going"
     case comment
     case postReview = "post_review"
+    case groupInvite = "group_invite"
+    case groupEvent = "group_event"
+    case groupYes = "group_yes"
 
     /// The switch's words (01's page).
     var title: String {
@@ -34,6 +41,12 @@ nonisolated enum PushKind: String, CaseIterable, Sendable {
         case .eventChanged: "Canceled or moved"
         case .comment: "Comments"
         case .postReview: "Post review"
+        case .eventToday: "The morning of"
+        case .gameFinal: "Final scores"
+        case .friendGoing: "Friends going to Events you liked"
+        case .groupInvite: "Group invites"
+        case .groupEvent: "New events"
+        case .groupYes: "Accepted join requests"
         }
     }
 
@@ -41,8 +54,9 @@ nonisolated enum PushKind: String, CaseIterable, Sendable {
     static let groups: [(title: String, kinds: [PushKind])] = [
         ("Messages", [.message, .goingChat, .groupChat]),
         ("Friends", [.friendRequest, .friendAccepted]),
-        ("Events", [.eventChanged]),
+        ("Events", [.eventChanged, .eventToday, .gameFinal, .friendGoing]),
         ("Posts", [.comment, .postReview]),
+        ("Groups", [.groupInvite, .groupEvent, .groupYes]),
     ]
 
     /// A chat's message, of any of the three chats.
@@ -72,7 +86,7 @@ final class PushSwitches {
     /// The iPhone's answer and the server's switches.
     func load() async {
         system = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        guard supabase.mode == .live else { off = []; saved = []; return }
+        guard supabase.mode == .live else { off = [.friendGoing]; saved = [.friendGoing]; return }
         do {
             let kinds = Self.kinds(try Supabase.decode(try await supabase.rpc("get_push_off"), as: [String].self))
             if !writing { off = kinds; saved = kinds }

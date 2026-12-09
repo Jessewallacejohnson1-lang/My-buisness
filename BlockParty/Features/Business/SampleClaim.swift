@@ -58,6 +58,8 @@ enum SampleClaim {
         case "place_claims":
             value = mine.flatMap { ["waiting", "linked"].contains($0.state) ? [["target": $0.target, "state": $0.state,
                                                                                 "kind": $0.kind]] : nil } ?? []
+        // Bad Habit Brewing's real Insights, read on Dec 8, 2026 (business-accounts 11), for 7, 30 or 90 days.
+        case "rpc/insights": value = insights(days: args["p_days"] as? Int ?? 30) ?? NSNull()
         case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
             value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
         default: return nil
@@ -71,6 +73,23 @@ enum SampleClaim {
         guard let row = places()?.first(where: { $0["entry_id"] as? String == entry }) else { return nil }
         return PlaceMatch(entryId: entry, name: row["name"] as? String ?? "", address: row["address"] as? String,
                           logoUrl: nil, emailDomain: domains[entry])
+    }
+
+    /// `Resources/Fixtures/insights-bad-habit.json`, and with `-insights-audience` the Check-in page's made-up 214
+    /// followers and their audience.
+    private static func insights(days: Int) -> [String: Any]? {
+        guard let url = Bundle.main.url(forResource: "insights-bad-habit", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let all = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]],
+              var read = all["\(days)"] else { return nil }
+        guard LaunchFlags.has(.insightsAudience) else { return read }
+        let byDay = (read["by_day"] as? [Any])?.count ?? days
+        read["followers"] = 214
+        if var now = read["now"] as? [String: Any] { now["net_followers"] = 18; read["now"] = now }
+        read["audience"] = ["follows": 22, "unfollows": 4, "women": 56, "men": 44,
+                            "follows_by_day": (0..<byDay).map { $0 % 3 == 0 ? 1 : 0 },
+                            "ages": [4, 31, 22, 17, 12, 9, 5], "active_times": [2, 1, 1, 3, 6, 8, 9, 7]]
+        return read
     }
 
     /// JSON's null for nothing.

@@ -718,6 +718,35 @@ struct MainTabsView: View {
         #endif
     }
 
+    /// The Block Party tab's Daily page.
+    @ViewBuilder private var daily: some View {
+        Group {
+            if eventOfTheDay.events != nil {
+                // The Town feed's list, worked out once for the page (daily-tab 25).
+                let feed = townFeed.shown
+                DailyPage(events: eventOfTheDay.events ?? [],
+                          picked: $dailyDay, dayPicks: dayPicks, friends: dailyFriends,
+                          cards: feed.compactMap(\.card), posts: feed.compactMap(\.post),
+                          // A story you hid or whose place you muted goes here too.
+                          news: followingNews.items.filter { !townFeed.hides.isHidden(id: $0.id, host: $0.place) },
+                          feed: feed, friendGames: friendGames, calendar: searchModel.calendarDays,
+                          openCalendar: { opener.open(.calendar($0)) },
+                          refresh: {
+                              await eventOfTheDay.refresh(force: true)
+                              await followingNews.refresh()
+                          })
+                    // Following's post and News cards (daily-tab 23): the •••'s Delete and
+                    // the hold's Not interested and Mute.
+                    .environment(townFeed)
+            } else {
+                Hue.paper.ignoresSafeArea()
+            }
+        }
+        // Read on every visit, as when the tab was built each time.
+        .visitTask { await eventOfTheDay.refresh() }
+        .visitTask { await followingNews.refresh() }
+    }
+
     /// One tab's page, built on its first visit and kept (`TabSelection.visited`).
     @ViewBuilder private func tabContent(_ page: Tab) -> some View {
         switch page {
@@ -736,31 +765,12 @@ struct MainTabsView: View {
         // on top, and under it the picked day, or the named, reserved slot on a
         // day with nothing in it.
         case .blockParty:
-            Group {
-                if eventOfTheDay.events != nil {
-                    // The Town feed's list, worked out once for the page (daily-tab 25).
-                    let feed = townFeed.shown
-                    DailyPage(events: eventOfTheDay.events ?? [],
-                              picked: $dailyDay, dayPicks: dayPicks, friends: dailyFriends,
-                              cards: feed.compactMap(\.card), posts: feed.compactMap(\.post),
-                              // A story you hid or whose place you muted goes here too.
-                              news: followingNews.items.filter { !townFeed.hides.isHidden(id: $0.id, host: $0.place) },
-                              feed: feed, friendGames: friendGames, calendar: searchModel.calendarDays,
-                              openCalendar: { opener.open(.calendar($0)) },
-                              refresh: {
-                                  await eventOfTheDay.refresh(force: true)
-                                  await followingNews.refresh()
-                              })
-                        // Following's post and News cards (daily-tab 23): the •••'s Delete and
-                        // the hold's Not interested and Mute.
-                        .environment(townFeed)
-                } else {
-                    Hue.paper.ignoresSafeArea()
-                }
+            // A business account's Bp! tab is its Insights (Jesse, 2026-12-06; BP app business-accounts 11).
+            if session.owner.business {
+                InsightsTab(places: searchModel.items)
+            } else {
+                daily
             }
-            // Read on every visit, as when the tab was built each time.
-            .visitTask { await eventOfTheDay.refresh() }
-            .visitTask { await followingNews.refresh() }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab, the
         // Town feed's cards and the calendar's friends' games for what friends are going to.
         case .friends:

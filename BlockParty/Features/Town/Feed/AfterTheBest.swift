@@ -40,7 +40,6 @@ struct PlaceCard: View {
     @Environment(\.hostOpener) private var opener
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var pressed = false
     /// The photo once its bitmap is on screen: its credit waits for it.
     @State private var shown: Set<URL> = []
     @State private var failed = false
@@ -52,13 +51,9 @@ struct PlaceCard: View {
     var body: some View {
         Button(action: open) {
             face
-                .scaleEffect(FeedMotion.pressScale(isPressed: pressed, reduceMotion: reduceMotion))
-                .opacity(FeedMotion.pressOpacity(isPressed: pressed, reduceMotion: reduceMotion))
-                .animation(Press.animation(down: pressed, reduceMotion: reduceMotion), value: pressed)
                 .contentShape(Rectangle())
         }
         .buttonStyle(FeedCardLinkStyle())
-        .gesture(FeedTouchDownTracker(isPressed: $pressed))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([place.name, place.sub].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)

@@ -48,13 +48,8 @@ struct FeedEventCard: View {
     /// Report from the hold menu: the ••• sheet, opened at its reasons.
     @State private var menuPresented = false
     @State private var likeBurst = FeedLikeBurst()
-    /// The link's press, so the photo sinks in. Set on touch-down by
-    /// `FeedTouchDownTracker`, the one writer.
-    @State private var linkPressed = false
-    /// Two fingers have lifted the card's face (`pinchToZoom`): its squish lets go at once.
+    /// Two fingers have lifted the card's face (`pinchToZoom`): its buttons step aside.
     @State private var faceLifted = false
-    /// The photo's size, so the heart on its corner sinks in with it.
-    @State private var photoSize: CGSize = .zero
     /// Going and Heart, shared with the event page, so a Join there shows here at once.
     @Environment(RealLifeActions.self) private var actions
     /// The collab menu's logos, by URL, drawn once each is in (town-feed 58; Jesse at Check-in 2: "add logos to names").
@@ -75,45 +70,26 @@ struct FeedEventCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The photo is the link to the event's page. The line under it stays outside it, so
-            // "Can't go?" keeps its own tap and pressing it never squishes the card.
+            // "Can't go?" keeps its own tap. A Town card holds still under a finger (Jesse, 2026-12-08: "I want it
+            // to be stagnant"; BP app town-feed 86): only a hold lifts it, into its share card.
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // A card with a picture keeps its size and its picture grows in its frame (the Picture press,
-                    // BP app framed-card 01), a game's its two logos rise (framed-card 03); the white card sinks, the
-                    // line under it still (Jesse, 2026-10-27).
                     face
                         // Two fingers lift the photo where it sits; its words and buttons step aside (BP app photo-zoom).
                         .pinchToZoom(corner: Radius.card, slot: Hue.paper, lifted: $faceLifted)
-                        .onGeometryChange(for: CGSize.self) { $0.size } action: { photoSize = $0 }
-                        .scaleEffect(pressScale)
-                        .opacity(!sinks || faceLifted ? 1
-                                 : FeedMotion.pressOpacity(isPressed: linkPressed, reduceMotion: motionIsReduced))
-                        .animation(sinks ? Press.animation(down: linkPressed, reduceMotion: motionIsReduced)
-                                   : FeedMotion.pictureAnimation(down: linkPressed, reduceMotion: motionIsReduced),
-                                   value: linkPressed)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(FeedCardLinkStyle())
             .accessibilityIdentifier("event-card-link")
-            // The press comes from the touch itself, not the link: the photo's double
-            // tap holds the link's own press until it fails, so the photo grows the
-            // moment a finger lands.
-            .gesture(FeedTouchDownTracker(isPressed: $linkPressed))
-            // Everything else on the screen dims while a picture is down (the shell's `picturePressDim`).
-            .picturePress(linkPressed && !sinks && !faceLifted, reduceMotion: motionIsReduced)
             // The heart in the card's bottom right corner, over the link as its own button: one spot on
             // the photo, the white card and the game card, in glass on the game's colors (event-card 06; inside-cards 24;
             // game-card 33).
             .overlay(alignment: .bottomTrailing) {
                 if actions.canAct {
-                    // Rides the card's corner in as it sinks.
                     TownCardHeart(item: item, onWhite: item.isPhotoless)
                         .padding(TownCardHeart.inset)
                         .stepsAside(faceLifted)
-                        .offset(x: -photoSize.width * (1 - pressScale) / 2,
-                                y: -photoSize.height * (1 - pressScale) / 2)
-                        .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
                 }
             }
             // On the white card with no photo, its logo is the host's mark, its own button over the
@@ -122,21 +98,15 @@ struct FeedEventCard: View {
                 if item.isPhotoless, marksHost {
                     whiteCardMark
                         .padding(.leading, NoPhotoCard.Metric.horizontal)
-                        .offset(x: photoSize.width * (1 - pressScale) / 2)
-                        .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
                 }
             }
             // The host's mark on the photo's top right, its own button over the link, as the heart is:
             // it opens the host's page (follows 08), not the Event's.
             .overlay(alignment: .topTrailing) {
                 if showsHostMark {
-                    // Rides the photo's corner in as it sinks.
                     hostMark
                         .padding(PhotoChip.inset)
                         .stepsAside(faceLifted)
-                        .offset(x: -photoSize.width * (1 - pressScale) / 2,
-                                y: photoSize.height * (1 - pressScale) / 2)
-                        .animation(Press.animation(down: linkPressed, reduceMotion: motionIsReduced), value: linkPressed)
                 }
             }
             // Held: Apple's menu, the card lifted in its share card's look (framed-card 02).
@@ -167,7 +137,6 @@ struct FeedEventCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
         .task { await runDebugAutoplay() }
         .task { await openMenuForDebug() }
-        .task { await pressForDebug() }
     }
 
     // MARK: - Host
@@ -373,8 +342,6 @@ struct FeedEventCard: View {
             ZStack(alignment: .bottom) {
                 imageContent
                     .frame(width: proxy.size.width, height: proxy.size.height)
-                    // Grows in its frame under a finger; the words over it stay.
-                    .scaleEffect(pictureScale)
                     // What a photo rubber-banding sideways shows beside it: the ink it loads on;
                     // beside the white game card, white.
                     .background(item.game == nil ? Hue.ink : Hue.surface.onLightCanvas)
@@ -416,8 +383,6 @@ struct FeedEventCard: View {
                     .aspectRatio(CGFloat(item.image.ownAspect), contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                     .grayscale(item.cancelled ? 1 : 0)
-                    // The flyer grows over its blur under a finger.
-                    .scaleEffect(pictureScale)
             }
             .padding(.top, Self.flyerTop + markWidth - HostMarkDisc.side)
             .padding(.horizontal, Self.flyerSide)
@@ -531,8 +496,7 @@ struct FeedEventCard: View {
     @ViewBuilder
     private var imageContent: some View {
         if let game = item.game {
-            SplitGameCard(item: item, game: game, place: item.smallLines,
-                          raised: linkPressed && !faceLifted && !motionIsReduced)
+            SplitGameCard(item: item, game: game, place: item.smallLines)
         } else if let url = displayImage.url {
             // The Event page's carousel with the Event's one photo: it rubber-bands (a sideways swipe
             // used to open the Event page as if it were a tap, 2026-10-20). The place's other photos stay
@@ -633,19 +597,6 @@ struct FeedEventCard: View {
     /// heart halfway down (26 pt then): it sits 8 pt further in.
     static let whiteHeartRoom: CGFloat = 34
 
-    /// The white card sinks whole under a finger, as before the Picture press (Jesse, 2026-12-02: "keep our small white
-    /// cards"). A game's card keeps its size and its logos rise (framed-card 03).
-    private var sinks: Bool { item.isPhotoless }
-
-    private var pressScale: CGFloat {
-        !sinks || faceLifted ? 1 : FeedMotion.pressScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
-    }
-
-    /// The Picture press: the picture grows in its frame.
-    private var pictureScale: CGFloat {
-        sinks || item.game != nil || faceLifted ? 1 : FeedMotion.pictureScale(isPressed: linkPressed, reduceMotion: motionIsReduced)
-    }
-
     private var motionIsReduced: Bool {
         accessibilityReduceMotion
     }
@@ -669,16 +620,6 @@ struct FeedEventCard: View {
         #endif
     }
 
-    /// DEBUG-only: `-town-press <id>` holds that card pressed a second after launch, its picture grown and the rest of the
-    /// screen dimmed, for stills: a simulator's held touch goes to the hold menu (framed-card 06).
-    private func pressForDebug() async {
-        #if DEBUG
-        guard LaunchFlags.value(.townPress) == item.id else { return }
-        try? await Task.sleep(for: .seconds(1))
-        linkPressed = true
-        #endif
-    }
-
     /// DEBUG-only gallery driver: the double tap's like and its burst.
     private func runDebugAutoplay() async {
         #if DEBUG
@@ -695,81 +636,6 @@ extension FeedCardItem {
     /// or a game's, which have it in the line under them, nor on a called-off card, whose line keeps
     /// the red Canceled.
     var goingOverPhoto: Bool { game == nil && !isPhotoless && !cancelled }
-}
-
-/// A touch-down the instant a finger lands, and its end, reported WITHOUT taking part
-/// in who wins the touch: the feed's scroll, the link and the photo's double tap all
-/// still get it. A SwiftUI `LongPressGesture` here, even as `.simultaneousGesture`,
-/// stopped the feed scrolling and turned a drag into a push (measured 2026-09-25),
-/// the pan-stealing `FeedMotion`'s header warns about. A slide past `slop` counts as
-/// letting go, so a drag that becomes a scroll releases the squish.
-///
-/// It reads the touches themselves and never leaves `.possible`: Apple's hold menu (`TownCardHold`) holds back every
-/// other recognizer's state until it knows the finger isn't holding, so a recognizer's action came only at the lift
-/// and never during a hold (BP app framed-card 06). Touches reach every recognizer at once whatever the others wait on.
-struct FeedTouchDownTracker: UIGestureRecognizerRepresentable {
-    @Binding var isPressed: Bool
-
-    /// UIKit's tap slop, the distance a tap stops being a tap.
-    private static let slop: CGFloat = 10
-
-    final class Recognizer: UIGestureRecognizer {
-        var report: (Bool) -> Void = { _ in }
-        private var start: CGPoint?
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard start == nil, let touch = touches.first else { return }
-            start = touch.location(in: nil)
-            report(true)
-        }
-
-        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let start, let point = touches.first?.location(in: nil) else { return }
-            // Past the slop it's a scroll: let go, and stop reading this touch.
-            if hypot(point.x - start.x, point.y - start.y) > FeedTouchDownTracker.slop { end() }
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { end() }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { end() }
-
-        /// UIKit can reset it with no end or cancel (removed from its view, a system gesture): let go then too.
-        override func reset() {
-            super.reset()
-            if start != nil { report(false) }
-            start = nil
-        }
-
-        private func end() {
-            report(false)
-            state = .failed
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            true
-        }
-    }
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator()
-    }
-
-    func makeUIGestureRecognizer(context: Context) -> Recognizer {
-        let recognizer = Recognizer()
-        recognizer.cancelsTouchesInView = false
-        recognizer.delaysTouchesEnded = false
-        recognizer.delegate = context.coordinator
-        recognizer.report = { isPressed = $0 }
-        return recognizer
-    }
-
-    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
-        recognizer.report = { isPressed = $0 }
-    }
 }
 
 /// A host's picture on a Town card's photo, top right (Jesse, 2026-10-29): a place's logo on a white disc, as Town news
@@ -971,7 +837,7 @@ struct MenuPressStyle: ButtonStyle {
     }
 }
 
-/// The link draws nothing on press: the card's squish comes from `FeedTouchDownTracker`.
+/// The link draws nothing on press: a Town card holds still under a finger (BP app town-feed 86).
 struct FeedCardLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
