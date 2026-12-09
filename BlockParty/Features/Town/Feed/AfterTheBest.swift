@@ -31,113 +31,38 @@ struct CaughtUpLine: View {
     }
 }
 
-/// A place to try: its cover photo in the Town card's frame with its name and kind over it and its
-/// logo at the top right, or with no photo the short white card with its logo on the left. Nothing
-/// under it (Jesse at Check-in 1). A tap opens its Place page as Search does.
+/// A place to try, in the small card's look (Jesse, 2026-12-09, BP app town-feed 87): its photo in the 80 pt square,
+/// else its logo, else its first letter, and its name and kind beside it. A tap opens its Place page as Search does.
 struct PlaceCard: View {
     let place: SearchItem
 
     @Environment(\.hostOpener) private var opener
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// The photo once its bitmap is on screen: its credit waits for it.
-    @State private var shown: Set<URL> = []
-    @State private var failed = false
-
-    private var cover: FeedCardImageSource? {
-        place.photos.first { $0.kind == .photo }.map(FeedCardImageSource.init)
-    }
 
     var body: some View {
         Button(action: open) {
-            face
-                .contentShape(Rectangle())
+            SmallCardLayout {
+                SmallCardPicture(photo: place.photos.first { $0.kind == .photo }?.url, logo: place.logo?.url,
+                                 name: place.name)
+            } words: {
+                Text(place.name)
+                    .font(.display(18))
+                    .foregroundStyle(Hue.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .padding(.vertical, SmallCardMetric.titleGap)
+                if let kind = place.sub {
+                    Text(kind)
+                        .font(.sans(15))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(1)
+                }
+            }
         }
         .buttonStyle(FeedCardLinkStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([place.name, place.sub].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens its page")
-    }
-
-    @ViewBuilder
-    private var face: some View {
-        if let cover {
-            picture(cover)
-        } else {
-            NoPhotoCard(logo: place.logo?.url, name: place.name, when: nil, title: place.name, facts: place.sub,
-                        drawsMark: false)
-                .overlay(alignment: .leading) {
-                    NoPhotoCardMark(logo: place.logo?.url, name: place.name)
-                        .padding(.leading, NoPhotoCard.Metric.horizontal)
-                }
-                .padding(.horizontal, TownFeedMetric.cardInset)
-        }
-    }
-
-    /// The place's own photo: the photo's own shape, its credit, the logo, the words off the bottom left.
-    private func picture(_ source: FeedCardImageSource) -> some View {
-        let image = failed ? FeedCardImageSource.fallback : source
-        let credit = image.url.flatMap { PhotoPager.isShown($0, in: shown) ? image.attribution : nil }
-        return GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                Group {
-                    if let url = image.url {
-                        PhotoPager(urls: [url], page: .constant(0), shown: $shown,
-                                   value: "", onFailure: { _ in failed = true }, skeleton: false, bounces: true)
-                    } else {
-                        Rectangle().fill(Hue.ink)
-                    }
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .background(Hue.ink)
-                .clipped()
-                if image.isPhoto {
-                    FeedCardPhotoScrim(imageHeight: proxy.size.height)
-                }
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-        }
-        .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1 : CGFloat(source.cardAspect), contentMode: .fit)
-        .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            HStack(spacing: 8) {
-                PhotoCredit(names: credit.map { [$0] } ?? [])
-                    .padding(-PhotoCredit.edgeInset)
-                    .animation(reduceMotion ? nil : Motion.smooth, value: credit)
-                if let logo = place.logo?.url {
-                    LogoDisc(logo: logo, initial: String(place.name.prefix(1)), logoSide: HostMarkDisc.logoSide,
-                             letter: .sansSemibold(14), fits: true)
-                        .frame(width: HostMarkDisc.side, height: HostMarkDisc.side)
-                        .overlay(Circle().strokeBorder(Hue.surface, lineWidth: HostMarkDisc.ring))
-                        .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
-                }
-            }
-            .frame(minHeight: PhotoChip.height)
-            .padding(PhotoChip.inset)
-        }
-        .overlay(alignment: .bottomLeading) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(place.name)
-                    .font(.display(28))
-                    .lineHeight(Font.cardTitleLine)
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let kind = place.sub {
-                    Text(kind)
-                        .font(.sans(13))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .feedCardPhotoTypeShadow()
-            .allowsHitTesting(false)
-            .padding(16)
-        }
-        .padding(.horizontal, TownFeedMetric.cardInset)
     }
 
     /// Its Place page, through the shell's opener, as a host's logo opens it.

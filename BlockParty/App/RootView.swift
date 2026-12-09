@@ -759,6 +759,7 @@ struct MainTabsView: View {
                 townFeed: townFeed,
                 eventOfTheDay: eventOfTheDay,
                 places: searchModel.place,
+                going: { [you, actions] in GoingSection.events(model: you, actions: actions, now: $0) ?? [] },
                 tappedAgain: townTappedAgain
             )
         // Daily shows paper while its first read is out, then its page: the week

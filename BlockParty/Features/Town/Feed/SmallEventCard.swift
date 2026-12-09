@@ -1,0 +1,272 @@
+//
+//  SmallEventCard.swift
+//  Block Party — the Town feed's small card (BP app town-feed 87; Jesse, 2026-12-09, version B of
+//  `references/event-list-luma/`): Luma's Home row. An 80 pt picture on the left, then the host's face and
+//  name, the title, when and the Place, a divider from the words to the screen's edge. Most Events are this;
+//  at most one in six keeps the big photo card (`SmallCards.big`). The Going section at the feed's top and
+//  the Going page list the same rows, and the Places to try after "You're all caught up" take its look.
+//
+//  It holds still under a finger as every Town card does (ticket 86); a tap opens the Event page and a hold
+//  opens Apple's menu (`TownCardHold`). No heart and no faces on the row.
+//
+
+import SwiftUI
+
+/// The measures, off the Luma Reference as the approved mock draws them.
+enum SmallCardMetric {
+    static let picture: CGFloat = 80
+    static let corner: CGFloat = 8
+    /// Between the picture and the words.
+    static let gap: CGFloat = 13
+    /// From the screen's left edge, and the words' room on the right (the mock's 20, Jesse at Check-in 1).
+    static let side: CGFloat = 20
+    /// Above the row and under its words, the divider at their foot.
+    static let top: CGFloat = 18
+    static let bottom: CGFloat = 18
+    static let divider: CGFloat = 1
+    /// The host's face beside its name.
+    static let face: CGFloat = 20
+    static let faceGap: CGFloat = 8
+    /// Between the host line, the title and the two lines under it.
+    static let titleGap: CGFloat = 4
+    static let glyphGap: CGFloat = 7
+    /// The green Going tag: hanging 10 pt below the picture's foot, in a 2 pt white edge.
+    static let tagDrop: CGFloat = 10
+    static let tagEdge: CGFloat = 2
+    static let tagSide: CGFloat = 10
+    static let tagHeight: CGFloat = 22
+    static let priceSide: CGFloat = 7
+    static let priceHeight: CGFloat = 20
+}
+
+/// Which Event cards stay big (Jesse, 2026-12-09): one with its own photo or flyer, the first of them in the feed's
+/// order, so the one that ranks highest for you, and then none for the next five Events. Games are not counted.
+enum SmallCards {
+    static let run = 6
+
+    /// The ids of the big ones among `cards`, each with its id in the column, in the column's order.
+    static func big(_ cards: [(id: String, item: FeedCardItem)]) -> Set<String> {
+        var big = Set<String>()
+        var since = run
+        for card in cards where card.item.game == nil {
+            if since >= run - 1, card.item.ownPicture {
+                big.insert(card.id)
+                since = 0
+            } else {
+                since += 1
+            }
+        }
+        return big
+    }
+}
+
+extension FeedCardItem {
+    /// Its own photo or flyer: never its place's photo or a scene of its kind (town-feed 87).
+    var ownPicture: Bool { game == nil && image.isPhoto && !coverOnly && !scene }
+}
+
+/// The row's shape, its picture and words given: the Event's, or a Place to try.
+struct SmallCardLayout<Picture: View, Words: View>: View {
+    @ViewBuilder let picture: Picture
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        HStack(alignment: .top, spacing: SmallCardMetric.gap) {
+            picture
+                .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+            VStack(alignment: .leading, spacing: 0) { words }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, SmallCardMetric.side)
+                .padding(.bottom, SmallCardMetric.bottom)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
+                }
+        }
+        .padding(.top, SmallCardMetric.top - TownFeedMetric.cardGap)
+        .padding(.leading, SmallCardMetric.side)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, the Place's picture, else the
+/// host's logo, else the first letter on yellow.
+struct SmallCardPicture: View {
+    let photo: URL?
+    var flyer = false
+    var logo: URL? = nil
+    let name: String
+
+    var body: some View {
+        Group {
+            if let photo {
+                FeedCardURLPhoto(url: photo, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil)
+            } else if let logo {
+                Hue.surface.overlay {
+                    LogoDisc(logo: logo, initial: name.initial, logoSide: SmallCardMetric.picture * 0.75,
+                             letter: .displaySemi(32), fits: true, disc: false)
+                }
+            } else {
+                Hue.brandDisc.overlay {
+                    Text(name.initial)
+                        .font(.displaySemi(32))
+                        .foregroundStyle(Hue.onBrandDisc)
+                }
+            }
+        }
+        .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+        .clipShape(RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous)
+                .strokeBorder(Hue.hairline, lineWidth: 0.5)
+        }
+    }
+}
+
+/// A green tag: "Going" on the picture's foot, the price at the host line's end (Jesse picked green).
+struct SmallCardTag: View {
+    let text: String
+    var going = false
+
+    var body: some View {
+        Text(text)
+            .font(.sansSemibold(going ? 14 : 13))
+            .foregroundStyle(Hue.priceTag)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, going ? SmallCardMetric.tagSide : SmallCardMetric.priceSide)
+            .frame(height: going ? SmallCardMetric.tagHeight : SmallCardMetric.priceHeight)
+            .background {
+                if going {
+                    Capsule().fill(Hue.priceTagWash)
+                        .overlay(Capsule().strokeBorder(Hue.surface, lineWidth: SmallCardMetric.tagEdge))
+                } else {
+                    RoundedRectangle(cornerRadius: Radius.priceTag, style: .continuous).fill(Hue.priceTagWash)
+                }
+            }
+    }
+}
+
+struct SmallEventCard: View {
+    let item: FeedCardItem
+    var onShare: (() -> Void)? = nil
+
+    @Environment(RealLifeActions.self) private var actions
+    /// Report from the hold menu: the ••• sheet, opened at its reasons.
+    @State private var menuPresented = false
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            NavigationLink(value: item) {
+                SmallCardLayout {
+                    picture
+                        .overlay(alignment: .bottom) {
+                            if actions.going(item).isGoing {
+                                SmallCardTag(text: "Going", going: true)
+                                    .offset(y: SmallCardMetric.tagDrop)
+                            }
+                        }
+                        .grayscale(item.cancelled ? 1 : 0)
+                } words: {
+                    words(now: context.date)
+                }
+            }
+            .buttonStyle(FeedCardLinkStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken(now: context.date))
+            .accessibilityAddTraits(.isButton)
+        }
+        .accessibilityIdentifier("small-event-card")
+        // Held: Apple's menu, the row lifted as itself.
+        .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why, share: onShare,
+                               story: { SharePayload.event(item).story }, report: item.why == nil ? nil : $menuPresented,
+                               event: item))
+        .modifier(FeedCardMenuSheet(isPresented: $menuPresented, item: item, report: item.image.report(place: item.whereLine)))
+        .onAppear { actions.cardOpened(item.id, group: item.groupID) }
+        .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
+    }
+
+    /// Its own picture, else its Place's, else the host's logo, else its first letter.
+    private var picture: some View {
+        let host = item.hostMark
+        let face = host.picture
+        let logo: URL? = {
+            if case .placeLogo(let picture) = item.image { return picture.url }
+            if case .placeLogo(let picture)? = item.place { return picture.url }
+            return face?.kind == .logo ? face?.url : nil
+        }()
+        return SmallCardPicture(photo: item.image.url ?? item.place?.url ?? (face?.kind == .photo ? face?.url : nil),
+                                flyer: item.whole && item.image.url != nil, logo: logo,
+                                name: host.name.isEmpty ? item.title : host.name)
+    }
+
+    @ViewBuilder
+    private func words(now: Date) -> some View {
+        let host = item.hostMark
+        let price = PlaceEvents.priceTag(item.price)
+        if !host.name.isEmpty || price != nil {
+            HStack(spacing: SmallCardMetric.faceGap) {
+                if !host.name.isEmpty {
+                    HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear)
+                    Text(host.name)
+                        .font(.sans(14))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if let price { SmallCardTag(text: price) }
+            }
+        }
+        Text(item.title)
+            .font(.display(18))
+            .foregroundStyle(Hue.ink)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, SmallCardMetric.titleGap)
+        if let when = item.cardWhen(at: now) {
+            line("clock", when.text, now: item.isNow(at: now))
+        }
+        let place = Self.place(item)
+        if !place.isEmpty {
+            HStack(spacing: SmallCardMetric.glyphGap) {
+                glyph("mappin.and.ellipse")
+                SmallLine(tries: place).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+            }
+        }
+    }
+
+    /// Where, as the Town card's small line says a place ("Gorecki Family Theater, Collegeville", else without
+    /// its town), never cut off.
+    static func place(_ item: FeedCardItem) -> [String] {
+        let (venue, town) = FeedCardItem.shortPlace(item.whereLine)
+        guard !venue.isEmpty else { return [] }
+        return town.isEmpty ? [venue] : ["\(venue), \(town)", venue]
+    }
+
+    private func line(_ glyphName: String, _ text: String, now: Bool) -> some View {
+        HStack(spacing: SmallCardMetric.glyphGap) {
+            if now {
+                Circle().fill(Hue.now).frame(width: PhotoChip.dotSide, height: PhotoChip.dotSide)
+                    .frame(width: SmallCardMetric.face)
+            } else {
+                glyph(glyphName)
+            }
+            Text(text)
+                .font(.sans(15))
+                .foregroundStyle(now ? Hue.ink : Hue.inkSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    private func glyph(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.sans(14))
+            .foregroundStyle(Hue.weekday)
+            .frame(width: SmallCardMetric.face)
+    }
+
+    private func spoken(now: Date) -> String {
+        [item.title, item.cardWhen(at: now)?.spoken, Self.place(item).first, item.hostName.isEmpty ? nil : item.hostName,
+         PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}

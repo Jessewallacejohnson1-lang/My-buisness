@@ -65,6 +65,8 @@ struct TownFeedColumn: View {
     private static let nearEnd = 5
 
     var body: some View {
+        // Which Event cards stay big, once for the column (town-feed 87).
+        let big = SmallCards.big(items.compactMap { item in item.eventCard.map { (item.id, $0) } })
         LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
             if items.isEmpty {
                 TownFeedEmptyState()
@@ -72,7 +74,7 @@ struct TownFeedColumn: View {
                     .padding(.horizontal, TownFeedMetric.cardInset)
             } else {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    card(for: item)
+                    card(for: item, big: big.contains(item.id))
                         .modifier(TownCardEntrance(
                             index: index,
                             enabled: entrance && index < Self.entranceCardCount && !reduceMotion,
@@ -109,16 +111,16 @@ struct TownFeedColumn: View {
     }
 
     @ViewBuilder
-    private func card(for item: TownFeedItem) -> some View {
+    private func card(for item: TownFeedItem, big: Bool) -> some View {
         if let feed, let hide = feed.hides.undo, hide.id == item.hideID {
             FeedUndoLine(hide: hide, feed: feed, inset: TownFeedMetric.cardInset)
         } else {
-            plainCard(for: item)
+            plainCard(for: item, big: big)
         }
     }
 
     @ViewBuilder
-    private func plainCard(for item: TownFeedItem) -> some View {
+    private func plainCard(for item: TownFeedItem, big: Bool) -> some View {
         switch item {
         case .posting(let posting):
             PostingCard(
@@ -126,11 +128,18 @@ struct TownFeedColumn: View {
                 onShare: { Self.share(posting) }
             )
         case .event(let event), .again(.event(let event), _):
-            FeedEventCard(
-                item: event,
-                onShare: { ShareCenter.shared.present(.event(event)) },
-                inset: TownFeedMetric.cardInset
-            )
+            // A game keeps its card; one in six Events with its own photo stays big, the rest are small (town-feed 87).
+            if big || event.game != nil {
+                FeedEventCard(
+                    item: event,
+                    onShare: { ShareCenter.shared.present(.event(event)) },
+                    inset: TownFeedMetric.cardInset
+                )
+            } else {
+                SmallEventCard(item: event, onShare: { ShareCenter.shared.present(.event(event)) })
+            }
+        case .going(let events):
+            GoingSection(events: events)
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
                 .padding(.horizontal, TownFeedMetric.cardInset)
