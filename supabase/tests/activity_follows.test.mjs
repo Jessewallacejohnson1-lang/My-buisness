@@ -188,4 +188,9 @@ test("a school's activity row shows its next varsity game; a JV one only when no
   assert.deepEqual([v.date, v.time], [soon(4), '7 PM'], 'the varsity game, not the JV one before it or at 5 PM');
   const c = await row(boys);
   assert.deepEqual([c.date, c.time], [soon(2), '4 PM'], 'no varsity game ahead: the C-squad one shows');
+  const tech = (await db.query(`select uuid from public.teams where id = 'tech'`)).rows[0].uuid;
+  const [{ p }] = await as(null, `select public.team_page($1) p`, [tech]);
+  const next = (name) => p.activities.find((a) => a.name === name).next;
+  assert.deepEqual([next('Girls Hockey').date, next('Girls Hockey').time], [soon(4), '7 PM'], 'the school page says so too');
+  assert.deepEqual([next('Boys Hockey').date, next('Boys Hockey').time], [soon(2), '4 PM']);
 });
