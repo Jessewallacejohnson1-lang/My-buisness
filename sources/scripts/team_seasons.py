@@ -440,14 +440,16 @@ def kept_lines(db, today, dry_run, every=False):
             if played is None:  # a high school sport out of season or not on Bound says nothing
                 lines.append(f"- Team season for {what}: nothing on its pages yet")
             continue
-        write = season_row
-        if played is not None and db.rest("GET", f"team_seasons?select=season&activity_id=eq.{activity}"
-                                                 f"&season=eq.{season_row['season']}"):
-            # The league's reader owns a high school's record and games (team-pages 02): Bound adds the tabs only.
-            write = {k: season_row[k] for k in ("team_id", "activity_id", "season", "tabs")}
+        where = f"team_seasons?activity_id=eq.{activity}&season=eq.{season_row['season']}"
+        league = played is not None and db.rest("GET", where.replace("?", "?select=season&"))
         if not dry_run:
-            db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", write,
-                    prefer="resolution=merge-duplicates,return=minimal")
+            if league:
+                # The league's reader owns a high school's record and games (team-pages 02): Bound adds the tabs
+                # only, by an update (an upsert of the tabs alone fails the season's required columns).
+                db.rest("PATCH", where, {"tabs": season_row["tabs"]}, prefer="return=minimal")
+            else:
+                db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", season_row,
+                        prefer="resolution=merge-duplicates,return=minimal")
             if rows:  # hidden is never sent, so a hidden player stays hidden
                 db.rest("POST", "player_season_stats?on_conflict=team_id,activity_id,season,pkey", rows,
                         prefer="resolution=merge-duplicates,return=minimal")
