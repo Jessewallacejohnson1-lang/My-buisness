@@ -25,15 +25,17 @@ enum SmallCardMetric {
     static let bottom: CGFloat = 18
     static let divider: CGFloat = 1
     /// The host's face beside its name.
-    static let face: CGFloat = 20
-    static let faceGap: CGFloat = 8
-    /// Between the host line, the title and the two lines under it.
-    static let titleGap: CGFloat = 4
+    static let face: CGFloat = 14
+    static let faceGap: CGFloat = 7
+    /// Above and under the title, and between the when and place lines (Luma: baselines 28, 28 and 24 pt apart).
+    static let titleTop: CGFloat = 8
+    static let titleBottom: CGFloat = 8
+    static let lineGap: CGFloat = 3
     static let glyphGap: CGFloat = 7
     /// The green Going tag: hanging 10 pt below the picture's foot, in a 2 pt white edge.
     static let tagDrop: CGFloat = 10
     static let tagEdge: CGFloat = 2
-    static let tagSide: CGFloat = 10
+    static let tagSide: CGFloat = 9
     static let tagHeight: CGFloat = 22
     static let priceSide: CGFloat = 7
     static let priceHeight: CGFloat = 20
@@ -129,7 +131,7 @@ struct SmallCardTag: View {
 
     var body: some View {
         Text(text)
-            .font(.sansSemibold(going ? 14 : 13))
+            .font(.sansSemibold(going ? 12 : 13))
             .foregroundStyle(Hue.priceTag)
             .lineLimit(1)
             .fixedSize()
@@ -222,20 +224,25 @@ struct SmallEventCard: View {
             }
         }
         Text(item.title)
-            .font(.sansSemibold(17))
+            .font(.sansMedium(17))
             .foregroundStyle(Hue.ink)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
-            .padding(.vertical, SmallCardMetric.titleGap)
+            .padding(.top, SmallCardMetric.titleTop)
+            .padding(.bottom, SmallCardMetric.titleBottom)
         if let when = item.cardWhen(at: now) {
             line("clock", when.text, now: item.isNow(at: now))
         }
         let place = Self.place(item)
         if !place.isEmpty {
             HStack(spacing: SmallCardMetric.glyphGap) {
-                glyph("mappin.and.ellipse")
-                SmallLine(tries: place).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                PinGlyph()
+                    .stroke(Hue.rowGlyph, lineWidth: 1.3)
+                    .frame(width: 11, height: 13.5)
+                    .frame(width: SmallCardMetric.face)
+                SmallLine(tries: place).font(.sans(16)).foregroundStyle(Hue.inkSecondary)
             }
+            .padding(.top, SmallCardMetric.lineGap)
         }
     }
 
@@ -256,7 +263,7 @@ struct SmallEventCard: View {
                 glyph(glyphName)
             }
             Text(text)
-                .font(.sans(15))
+                .font(.sans(16))
                 .foregroundStyle(now ? Hue.ink : Hue.inkSecondary)
                 .lineLimit(1)
         }
@@ -265,7 +272,7 @@ struct SmallEventCard: View {
     private func glyph(_ name: String) -> some View {
         Image(systemName: name)
             .font(.sans(14))
-            .foregroundStyle(Hue.weekday)
+            .foregroundStyle(Hue.rowGlyph)
             .frame(width: SmallCardMetric.face)
     }
 
@@ -273,5 +280,19 @@ struct SmallEventCard: View {
         [item.title, item.cardWhen(at: now)?.spoken, Self.place(item).first, item.hostName.isEmpty ? nil : item.hostName,
          PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
             .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// Luma's place glyph: a pin's outline with a ring in its head (Apple has no outline pin).
+struct PinGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        let w = r.width, c = CGPoint(x: r.midX, y: r.minY + w / 2)
+        var p = Path()
+        p.addArc(center: c, radius: w / 2, startAngle: .degrees(150), endAngle: .degrees(30), clockwise: false)
+        p.addQuadCurve(to: CGPoint(x: r.midX, y: r.maxY), control: CGPoint(x: r.maxX - w * 0.12, y: r.minY + w * 0.95))
+        p.addQuadCurve(to: CGPoint(x: c.x + (w / 2) * cos(.pi * 150 / 180), y: c.y + (w / 2) * sin(.pi * 150 / 180)),
+                       control: CGPoint(x: r.minX + w * 0.12, y: r.minY + w * 0.95))
+        p.addEllipse(in: CGRect(x: c.x - w * 0.18, y: c.y - w * 0.18, width: w * 0.36, height: w * 0.36))
+        return p
     }
 }

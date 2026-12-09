@@ -44,11 +44,11 @@ struct PlaceCard: View {
                              name: place.name)
         } words: {
             Text(place.name)
-                .font(.sansSemibold(17))
+                .font(.sansMedium(17))
                 .foregroundStyle(Hue.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-                .padding(.vertical, SmallCardMetric.titleGap)
+                .padding(.vertical, 4)
             if let kind = place.sub {
                 Text(kind)
                     .font(.sans(15))

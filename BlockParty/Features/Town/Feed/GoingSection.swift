@@ -35,12 +35,12 @@ struct GoingSection: View {
     }
 }
 
-/// "Going ›", as the mock sets a section's title: Inter Tight, the chevron in the weekday's grey.
+/// "Going ›", as Luma sets a section's title: Apple's SF Semibold 20, the chevron in the weekday's grey.
 private struct GoingTitle: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("Going")
-                .font(.displaySemi(24))
+                .font(.sansSemibold(20))
                 .foregroundStyle(Hue.ink)
             Image(systemName: "chevron.right")
                 .font(.sans(17))
