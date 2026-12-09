@@ -126,6 +126,8 @@ test('a Group invite and a private Group\'s yes reach the person, with the Group
   await as(BEN, 'select public.ask_to_join($1)', [GROUP]);
   await as(HAL, 'select public.answer_join($1, $2, true)', [GROUP, BEN]);
   assert.deepEqual(await sent(), [['group_yes', [BEN], 'St. Cloud River Runners accepted your request.', g(GROUP)]]);
+  await db.query('insert into public.club_members (club_id, user_id) values ($1, $2)', [GROUP, CAL]);
+  assert.deepEqual(await sent(), [], 'a member added by SQL, with no one signed in, is nobody\'s yes');
 });
 
 test('a Group\'s new Event tells its members but the poster once it is live; a change of status after does not', async () => {
@@ -140,6 +142,9 @@ test('a Group\'s new Event tells its members but the poster once it is live; a c
     'St. Cloud River Runners added an event: Long Run, Sat, Dec 12 · 7 AM.', e(id(950))]], 'Ben blocked Hal');
   await db.query(`update public.club_events set status = 'approved' where id = $1`, [id(950)]);
   assert.deepEqual(await sent(), []);
+  await db.query(`update public.club_events set status = 'rejected' where id = $1`, [id(950)]);
+  await db.query(`update public.club_events set status = 'approved' where id = $1`, [id(950)]);
+  assert.deepEqual(await sent(), [], 'taken out and put back: no second alert');
 });
 
 test('a Friend Going to an Event you hearted: nothing until you turn it on, then once, never a hidden Going', async () => {
