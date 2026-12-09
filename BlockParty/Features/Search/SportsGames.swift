@@ -6,7 +6,7 @@
 //  list of all the games today", "a dark glass look, just same as the search"). A "Games today" pill under Search's
 //  pills, in the search field's glass, over a sideways carousel of NFL's score chips; a tap on a chip opens the game, on
 //  the pill the list of every game today. Each chip is its two teams' colours, their logos at its ends and the start
-//  time in the game card's white pill; a game on now says "Now" behind the green dot, or "Live" and its score behind
+//  time in the game card's white pill; a game on now says "Live" behind the green dot (Jesse, 2026-12-09), or "Live" and its score behind
 //  Apple's red one when a score is coming. On now first, then by level (college, high school, middle school), as the
 //  read gives them; over last.
 //  Mock: `references/games-pill/mock3.html` (https://claude.ai/artifact/LorQfaYzittot1gVcZ5V1o).
@@ -190,7 +190,7 @@ struct GamesTodayPage: View {
 
     static let levelNames = [0: "Pro", 1: "College", 2: "High school", 3: "Middle school"]
 
-    /// "On now" first, then a heading for each level, in the read's order inside each, those over last in theirs.
+    /// "Live" first, then a heading for each level, in the read's order inside each, those over last in theirs.
     static func sections(_ games: [FeedCardItem], levels: [String: Int], live: LiveGames?, at now: Date)
         -> [(title: String, items: [FeedCardItem])] {
         let ordered = SportsGames.order(games, live: live, at: now)
@@ -199,7 +199,7 @@ struct GamesTodayPage: View {
         // `order` already put those over after the rest, so a stable sort by level keeps them at the foot of theirs.
         let byLevel = rest.enumerated().sorted { (levels[$0.element.id] ?? 1, $0.offset) < (levels[$1.element.id] ?? 1, $1.offset) }
             .map(\.element)
-        var sections: [(title: String, items: [FeedCardItem])] = on.isEmpty ? [] : [("On now", on)]
+        var sections: [(title: String, items: [FeedCardItem])] = on.isEmpty ? [] : [("Live", on)]
         for item in byLevel {
             let title = levelNames[levels[item.id] ?? 1] ?? "College"
             if sections.last?.title == title { sections[sections.count - 1].items.append(item) } else { sections.append((title, [item])) }
@@ -263,7 +263,7 @@ struct GameListRow: View {
 }
 
 /// One game: NFL's chip in its two teams' colours (the split Town card's), each logo at its end, the start time,
-/// The start time, "Now", "Live" or the live score, or "Final" in the game card's white pill between them.
+/// The start time, "Live" or the live score, or "Final" in the game card's white pill between them.
 struct GameChip: View {
     let item: FeedCardItem
     let game: Game
@@ -322,14 +322,14 @@ struct GameChip: View {
     }
 
     /// What the white pill says, as the split game card does: the live score (or "Live") behind Apple's red dot while one
-    /// comes in, "Now" behind the green one while on by its hours (a high school game sends none), "Final", else the
+    /// comes in, "Live" behind the green one while on by its hours (a high school game sends none), "Final", else the
     /// start time.
     static func status(_ item: FeedCardItem, game: Game, at now: Date) -> (dot: Color?, text: String) {
         if game.final != nil { return (nil, "Final") }
         if !item.cancelled, let live = game.live, live.isLive(at: now) {
             return (Hue.live, live.score.count == 2 ? "\(live.score[0])\u{2013}\(live.score[1])" : "Live")
         }
-        if isOn(item, game: game, at: now) { return (Hue.now, "Now") }
+        if isOn(item, game: game, at: now) { return (Hue.now, "Live") }
         return (nil, item.startTime ?? "Today")
     }
 
