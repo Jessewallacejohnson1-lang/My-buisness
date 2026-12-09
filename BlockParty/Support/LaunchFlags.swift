@@ -270,6 +270,10 @@ nonisolated enum LaunchFlags {
         case onboardingNoIsland = "-onboarding-no-island"
         /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"
+        /// `-onboarding-account create|logIn|forgot|code|confirm|newPassword` (with `-onboarding`) opens that account
+        /// screen over the Welcome, its email box filled with sam.rivera@example.com, with nothing sent, so Enter the code
+        /// can be shot without an emailed code (BP app launch-ready 30).
+        case onboardingAccount = "-onboarding-account"
         /// `-sign-in-refused taken|offline` answers Continue with Apple or Google (on the Welcome and on Log in) with
         /// that no a second after the tap, with its shake and line, no sheet and nothing sent (onboardings 25, 39):
         /// `offline` gives the offline line, any other word the taken line.

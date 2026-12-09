@@ -102,12 +102,16 @@ The flow view draws what it says. Nothing else, apart from one look Jesse approv
 (2026-11-09): Find your friends' pill is white with ink words (onboarding 37), in the same frame.
 The second exception: the Name steps' and the Photo step's pill (Jesse's yes, 2026-12-04, BP app onboarding 57;
 the Name steps since launch-ready 25) is his Reference's: 16 pt in from each side, 48 tall and round, 58 pt from the
-bottom or 12 over the keyboard, the Code step's black faded until it may go on, on the Code step's grey fade.
+bottom or 12 over the keyboard, on white (launch-ready 30; the Code step's grey fade before).
 From Birthday on, the pill is every step's again. The
 third (Jesse's yes, 2026-11-22, BP app onboarding 44 and 45): Phone and Code copy Hinge's, so each has Hinge's
 small black pill, 120 x 48 and centred, 45 pt over the number pad on Phone and 1 pt on Code; an X back to the
 Welcome and no dashes or back; and Continue waits for the server, as signing in can't go on without it, with
-the X and the pencil live the whole time. Specifically
+the X and the pencil live the whole time. The fourth (Jesse's yes, 2026-12-09, BP app launch-ready 30): the account
+screens (Create account, Log in, Forgot password's three and the emailed code) put their Next right under their boxes,
+as Instagram's, with Send code again or Forgot password? centred under it; it scrolls with them. Every onboarding
+pill is Apple's glass button with black words, butter (`Hue.nextButter`) while it can't go on yet and BlockParty's
+yellow once it can, Apple's own press (launch-ready 30, Jesse's blue "Get started"). Specifically
 not allowed:
 
 - A centred button on one screen and a bottom-pinned one on the next.

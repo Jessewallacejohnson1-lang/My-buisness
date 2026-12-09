@@ -1,7 +1,8 @@
 //
 //  LoginView.swift
-//  Block Party — Log in and Create account (BP app onboarding 27): the Phone page's grey fade with
-//  the icon circle, a header, Luma's two labelled grey boxes and the black Next pill (onboarding 34). No app icon (Jesse,
+//  Block Party — Log in and Create account (BP app onboarding 27): white (launch-ready 30) with
+//  the icon circle, a header, two labelled white boxes and the yellow glass Next right under them, as Instagram's
+//  (launch-ready 30; Luma's look before, onboarding 34). No app icon (Jesse,
 //  2026-11-02: "no logo icon i dont like it"). Onboarding shows them from the Welcome. Log in's
 //  "Forgot password?" leads to three more in the same look: the email, the emailed code and a new
 //  password (onboarding 40).
@@ -9,8 +10,9 @@
 
 import SwiftUI
 
-/// Which of the Welcome's two ways in is up, or which step of Log in's Forgot password.
-enum OnboardingAccount {
+/// Which of the Welcome's two ways in is up, or which step of Log in's Forgot password. Named as DEBUG
+/// `-onboarding-account` takes them.
+enum OnboardingAccount: String {
     case create, logIn
     /// Forgot password (onboarding 40, Instagram's flow): the email, the emailed code, a new password.
     case forgot, code, newPassword
@@ -45,6 +47,10 @@ enum OnboardingAccount {
         case .create, .code, .confirm: "envelope"
         }
     }
+
+    /// The black BlockParty. name over the title in place of the circle: Create account (launch-ready 24) and the
+    /// emailed code (launch-ready 30).
+    var wordmark: Bool { self == .create || takesCode }
 
     /// Forgot password's steps.
     var resets: Bool { self == .forgot || self == .code || self == .newPassword }
@@ -262,12 +268,14 @@ enum LogInMetric {
     static let orGap: CGFloat = 7
 }
 
-/// The boxes, Luma's (onboarding 34): each a small grey label over a grey box; the hint on
-/// Create account and the new password, and the server's no under them. Log in adds "Forgot
-/// password?"; Forgot password's steps take the email, the code or the new password (onboarding 40).
+/// The boxes (onboarding 34): each a small grey label over a white box; the hint on Create account and the new
+/// password, the server's no, then Next right under them, as Instagram's (launch-ready 30). Log in adds "Forgot
+/// password?" under Next; Forgot password's steps take the email, the code or the new password (onboarding 40).
 struct AccountFields: View {
     @Bindable var form: AccountForm
     let way: OnboardingAccount
+    /// What Next says and whether it may go on (`OnboardingStore.nextBar`).
+    let next: OnboardingNext
     let submit: () -> Void
     /// Log in's Continue with Apple and Continue with Google (onboardings 25, 39).
     var apple: () -> Void = {}
@@ -343,6 +351,10 @@ struct AccountFields: View {
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
+            OnboardingNextBar(title: next.title, allowed: next.allowed, busy: form.busy, refused: form.refusals,
+                              glass: true, action: submit)
+                .disabled(form.signingIn)
+                .padding(.top, 16)
             if way == .logIn, !phoned {
                 link("Forgot password?", action: forgot).disabled(form.signingIn).transition(.opacity)
             }
@@ -387,14 +399,14 @@ struct AccountFields: View {
 
     private var hairline: some View { Hue.hingeSmall.opacity(0.4).frame(height: 1) }
 
-    /// An ink link under the boxes, its words lined up with theirs (mock `.link`).
+    /// An ink link centred under Next, its words 16 pt under it (Instagram's Send code again, launch-ready 30's mock).
     private func link(_ title: String, action: @escaping () -> Void) -> some View {
         OnboardingLink(title: title, action: action)
-            .padding(.leading, -12)
-            .padding(.top, 6)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)   // the link's 44 pt row puts its words 12 pt down
     }
 
-    /// The code, Luma's code box (mock v8 `.codebox`): six slots 22 pt apart in a 56 pt grey box, the
+    /// The code, Luma's code box (mock v8 `.codebox`): six slots 22 pt apart in a 56 pt white box (launch-ready 30), the
     /// digits typed in ink, a dot for each still to come, and a caret on the next. A field you can't
     /// see takes the typing, so iOS offers the code from Mail over the keyboard.
     private var codeBox: some View {
@@ -421,8 +433,8 @@ struct AccountFields: View {
         .accessibilityHidden(true)
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(Hue.onboardingField, in: shape)
-        .overlay(shape.strokeBorder(Hue.ink, lineWidth: focus == .code ? 1.5 : 0))
+        .background(Hue.hingeWhite, in: shape)
+        .whiteBoxEdge(shape, focused: focus == .code)
         .overlay {
             TextField("", text: $form.code)
                 .textContentType(.oneTimeCode)
@@ -442,8 +454,8 @@ struct AccountFields: View {
         .padding(.top, 24)
     }
 
-    /// One box, Luma's: the small grey label 24 pt above it, a 46 pt grey box, an ink line inside its
-    /// edge while typing in it (mock v8 `.flabel`, `.field`).
+    /// One box, Luma's: the small grey label 24 pt above it, a 46 pt white box with a thin grey edge, an ink line
+    /// inside its edge while typing in it (mock v8 `.flabel`, `.field`; launch-ready 30).
     private func box<Input: View>(_ label: String, _ field: Field, top: CGFloat = 24,
                                   @ViewBuilder input: () -> Input) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -454,7 +466,7 @@ struct AccountFields: View {
                 .foregroundStyle(Hue.ink)
                 .tint(Hue.ink)
                 .focused($focus, equals: field)
-                .onboardingField(focused: focus == field)
+                .onboardingField(focused: focus == field, white: true)
                 .contentShape(Rectangle())
                 .onTapGesture { focus = field }
         }

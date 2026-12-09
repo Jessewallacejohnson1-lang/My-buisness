@@ -177,8 +177,8 @@ nonisolated enum Hue {
     /// DESIGN.md's "accents are small by rule" still holds: the map disc, Daily's top and
     /// the poster's date are the three, each scoped in by Jesse. Another is his call, not an
     /// agent's. Onboarding was the fourth (Jesse, 2026-10-24): its progress bar filled with it,
-    /// and its screens sat on a faint wash of it until 2026-11-02. Onboarding has none of it
-    /// since 2026-11-08 (BP app onboarding 32).
+    /// and its screens sat on a faint wash of it until 2026-11-02. Onboarding had none of it
+    /// from 2026-11-08 (BP app onboarding 32) until its Next became yellow glass (Jesse, 2026-12-09, launch-ready 30).
     static let brandDisc     = Color(hex: brandYellowHex)
 
     /// Ink drawn ON `brandDisc`, pinned to the LIGHT ramp.
@@ -197,6 +197,9 @@ nonisolated enum Hue {
     /// together so the restated value cannot drift from `ink`'s light column.
     nonisolated static let onBrandDiscHex: UInt32 = 0x111111
     static let onBrandDisc   = Color(hex: onBrandDiscHex)
+    /// Onboarding's glass Next while it can't go on yet: butter, turning `brandDisc` once it can (Jesse, BP app
+    /// launch-ready 30: "make it butter color before you can click next then lemon"). Its only use.
+    static let nextButter    = Color(hex: 0xFFE680)
 
     // MARK: The Meetup pill (RSVP and Invite; Jesse picked Meetup's black, 2026-10-17)
 
@@ -219,8 +222,9 @@ nonisolated enum Hue {
     static let bigArtCanvas   = Color(light: 0xFBFAFD, dark: 0x141412)
     /// A step's soft colour at the top: Birthday's lilac (Jesse's yes, 2026-11-19).
     static let bigArtBirthday = Color(light: 0xE6D8FA, dark: 0x141412)
-    /// White: Find your friends' (Jesse's market drawing is on white paper, onboarding 51), and the Name and
-    /// Photo steps', as Clubhouse's (onboarding 55).
+    /// White: Find your friends' (Jesse's market drawing is on white paper, onboarding 51), the Name and
+    /// Photo steps', as Clubhouse's (onboarding 55), and the account screens' and the business page's (BP app
+    /// launch-ready 30: "yes keep white").
     static let bigArtFriends  = Color(light: 0xFFFFFF, dark: 0x141412)
     /// Under 13's quiet grey (onboarding 47, mock v2 `young`).
     static let bigArtTooYoung = Color(light: 0xE8E8ED, dark: 0x141412)
@@ -268,13 +272,10 @@ nonisolated enum Hue {
     /// bottom one. White words and chrome on it; in the dark it stays, as it is already dark.
     static let deepTop    = Color(hex: 0x3D4877)
     static let deepBottom = Color(hex: 0xA0707F)
-    /// The chrome on it: the white Next pill while not allowed (white at 26%, its words at 78%), and the dashes' track.
-    static let deepOff      = Color(hex: 0xFFFFFF, alpha: 0.26)
+    /// The chrome on it: faint white words (white at 78%), and the dashes' track.
     static let deepOffWords = Color(hex: 0xFFFFFF, alpha: 0.78)
     static let deepTrack    = Color(hex: 0xFFFFFF, alpha: 0.28)
-    /// The white Next pill under the finger: a touch greyer, as the Welcome's pill goes.
-    static let deepPressed  = Color(hex: 0xECECEA)
-    /// Its words: ink that stays ink in the dark, as the backdrop stays deep (mock v5 `.btn` #111).
+    /// Ink that stays ink in the dark, as the backdrop stays deep (mock v5 `.btn` #111): Follow 3's search words.
     static let deepPillWords = Color(hex: 0x111111)
     /// A picked circle's check (mock v5 `.bd`): Google's green, not Apple's `now`.
     static let pickCheck    = Color(hex: 0x34A853)
@@ -282,7 +283,6 @@ nonisolated enum Hue {
     /// Dusk is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
-    static let nightOff     = Color(hex: 0x645D6C)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
     static let followGlass  = Color(hex: 0xFFFFFF, alpha: 0.45)
     /// That glass as it shows over the night, measured on BP Build (iOS 26.5): the ground `LogoInk` reads a logo's ink against.
@@ -320,6 +320,9 @@ nonisolated enum Hue {
     static let onboardingCanvas = Color(light: 0xF5F5F7, dark: 0x141412)
     /// A field box, and the circle behind each question's icon.
     static let onboardingField  = Color(light: 0xEAEAED, dark: 0x23231F)
+    /// A white box's thin edge on the white account, Name and Photo screens, so it shows while not typed in
+    /// (BP app launch-ready 30's mock).
+    static let whiteBoxEdge     = Color(hex: 0xD9D9DE)
     /// The icon in that circle (mock `--ink2`). Words stay `inkSecondary`, which reads at 4.5:1 here.
     static let onboardingIcon   = Color(hex: 0x85858A)
     /// An interest row's empty check circle (mock v8 `.ring`, onboarding 36).
