@@ -114,7 +114,7 @@ final class DailyPageTests: XCTestCase {
             DailyFollowing.today(from: cards, day: week[0].id, later: Set(week.dropFirst().map(\.id)), now: now),
             now: now, limit: 10)
         XCTAssertEqual(rows.map(\.event.item.title), ["Tonight", "Raffle", "Melody Band", "Trivia"])
-        XCTAssertTrue(rows[1].time(now: now).hasPrefix(Town.format(rows[1].event.starts, "EEE") + " · "))
+        XCTAssertTrue(rows[1].time(now: now).hasPrefix(Town.format(rows[1].event.starts, "EEE") + "\u{00A0}·\u{00A0}"), "one unbroken phrase")
         // Another day picked in the week keeps that day's rows alone.
         XCTAssertEqual(DailyFollowing.today(from: cards, day: week[2].id, now: now).map(\.event.item.title), ["Raffle"])
     }
@@ -123,7 +123,7 @@ final class DailyPageTests: XCTestCase {
     @MainActor
     func testFollowingTimeIsTheStart() {
         let samples = DailyFollowing.samples(on: day)
-        func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ") }
+        func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ") }
         XCTAssertEqual(plain(samples[2].time(now: town(12))), "5:30 PM")
         XCTAssertEqual(samples[0].time(now: town(12)), "Now")
     }

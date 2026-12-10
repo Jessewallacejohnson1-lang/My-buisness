@@ -29,7 +29,10 @@ struct DailyFollowing: Identifiable {
 
     /// In grey after the words: when the event starts ("7 PM", or "Now").
     /// Another day's says it short first, "Sun · 2 PM" (BP app first-look 02).
-    func time(now: Date) -> String { event.dayLine(now: now) ?? event.startTime(now: now) }
+    /// Unbroken, so "Tue · 6:30 PM" never splits across two lines.
+    func time(now: Date) -> String {
+        event.dayLine(now: now)?.replacingOccurrences(of: " ", with: "\u{00A0}") ?? event.startTime(now: now)
+    }
 
     /// `day`'s from what you follow: the Town feed's cards it lifts for a follow, an activity or a
     /// whole school (BP app school-activities 03), a person, a Place or a Group you're in (town-feed
@@ -82,7 +85,7 @@ struct DailyFollowing: Identifiable {
         let shownIDs = Set(shown.map(\.id))
         let left = items.filter { !$0.event.isOver(now) && !shownIDs.contains($0.event.id) }.sorted { $0.when < $1.when }
         let today = left.filter { calendar.isDate($0.event.starts, inSameDayAs: now) }
-        let later = left.filter { !calendar.isDate($0.event.starts, inSameDayAs: now) && $0.event.starts > now }
+        let later = left.filter { !calendar.isDate($0.event.starts, inSameDayAs: now) }
         return Array((today.prefix(limit) + later.prefix(laterLimit)).prefix(limit))
     }
 
@@ -319,7 +322,13 @@ private struct FollowingRow: View {
         NavigationLink(value: item.event.item) { face }
             .buttonStyle(.press(.squish))
             .countsSeen(item.event.item.id, .event)
-            .accessibilityLabel("\(item.name) \(item.what) \(item.event.dayLine(now: now).map { _ in Town.format(item.event.starts, "EEEE") + ", " + item.event.startSpoken(now: now) } ?? item.event.startSpoken(now: now))")
+            .accessibilityLabel("\(item.name) \(item.what) \(spokenWhen)")
+    }
+
+    /// Another day's says its weekday first, "Friday, 5 PM", as the row shows "Fri · 5 PM".
+    private var spokenWhen: String {
+        let spoken = item.event.startSpoken(now: now)
+        return item.event.dayLine(now: now) == nil ? spoken : "\(Town.format(item.event.starts, "EEEE")), \(spoken)"
     }
 
     private var face: some View {

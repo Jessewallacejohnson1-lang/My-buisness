@@ -145,7 +145,8 @@ struct DailyLists {
         // shows the rows alone (Jesse at daily-tab 23's Check-in 1).
         let followingCards = isToday && topic == nil
             ? DailyFollowingCard.today(posts: posts, news: news, rows: following.count, now: clock) : []
-        let followed = Set(following.map(\.event.id))
+        // Only the day's own: Friends going looks a week ahead, and keeps a friend's Friday plan Following also lists.
+        let followed = Set(following.filter { Town.day($0.event.starts) == day.id }.map(\.event.id))
         // A game reaches the Town feed only when you follow one of its teams or it is a Big game (BP app game-card 38,
         // Jesse 2026-11-30: "people can find games in bp tab"): a Sports pick gets the day's others back here, after
         // the feed's own in Suggestions and For you.
