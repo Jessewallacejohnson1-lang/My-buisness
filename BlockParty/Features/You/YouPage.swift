@@ -367,15 +367,18 @@ struct YouPage: View {
     }
 
     /// An empty day's one suggestion (first-look 06): the day's top Event of the day still to come; on today once
-    /// those are over, from 9 PM, tomorrow's (Daily's top card then, first-look 01), `tomorrow` saying so.
+    /// those are over, from 9 PM, tomorrow's (Daily's top card then, first-look 01), `tomorrow` saying so. Only a pick
+    /// that starts on that day: one begun earlier lands on its first day's Agenda once you Attend, so its card would stay.
     static func suggestion(day: Date, today: Date, now: Date, todays: [DailyEvent],
                            picks: [String: [DailyEvent]]) -> (event: DailyEvent, tomorrow: Bool)? {
-        let top = { (events: [DailyEvent]) in DailyEvent.showing(events, now: now, limit: 1).first }
-        guard day == today else { return day > today ? top(picks[Town.day(day)] ?? []).map { ($0, false) } : nil }
-        if let event = top(todays) { return (event, false) }
+        let top = { (on: Date, events: [DailyEvent]) in
+            DailyEvent.showing(events.filter { Town.day($0.starts) == Town.day(on) }, now: now, limit: 1).first
+        }
+        guard day == today else { return day > today ? top(day, picks[Town.day(day)] ?? []).map { ($0, false) } : nil }
+        if let event = top(today, todays) { return (event, false) }
         guard Town.gregorian.component(.hour, from: now) >= DailyLists.tomorrowFrom,
               let next = Town.gregorian.date(byAdding: .day, value: 1, to: today) else { return nil }
-        return top(picks[Town.day(next)] ?? []).map { ($0, true) }
+        return top(next, picks[Town.day(next)] ?? []).map { ($0, true) }
     }
 
     private func pick(_ date: Date, from current: Date) {

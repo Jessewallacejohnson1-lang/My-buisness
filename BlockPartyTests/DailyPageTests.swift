@@ -660,6 +660,9 @@ final class DailyPageTests: XCTestCase {
         XCTAssertNil(offer(at: 20.5), "over, but before 9 PM: nothing")
         XCTAssertEqual(offer(at: 10, day: tomorrow), "Jazz Ensemble")
         XCTAssertNil(offer(at: 10, day: today.addingTimeInterval(-86400)))
+        let fair = YouCalendar.event(from: dayCard("Winter Fair", day: "2026-10-01", at: "6 PM"))!
+        XCTAssertNil(YouPage.suggestion(day: tomorrow, today: today, now: town(10), todays: [],
+                                        picks: ["2026-10-02": [fair]]), "begun the day before: never tomorrow's")
     }
 
     // MARK: For you (daily-tab 25)

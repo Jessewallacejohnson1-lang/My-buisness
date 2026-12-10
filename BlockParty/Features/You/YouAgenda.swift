@@ -346,6 +346,7 @@ private struct AgendaCard: View {
                                     .background(Capsule().fill(Hue.fill))
                             }
                         }
+                        .padding(.trailing, room)
                         .transition(.opacity)
                     }
                 }
@@ -412,7 +413,7 @@ private struct AgendaCard: View {
         .contentShape(card)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AgendaCards.spoken(title: event.item.title,
-                                               when: [when.spoken, pill].compactMap { $0 }.joined(separator: ", "),
+                                               when: [when.spoken, pill, tag].compactMap { $0 }.joined(separator: ", "),
                                                friends: friends.map(\.name), more: more))
     }
 
