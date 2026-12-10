@@ -212,6 +212,7 @@ struct DailyPage: View {
     /// Its hides and mutes, for the calendar's games (BP app game-card 38).
     @Environment(TownFeed.self) private var townFeed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     /// How far the page has scrolled, held only up to `edgeFade`.
     @State private var scrolled: CGFloat = 0
     /// The topic picked under the week (daily-tab 19), nil for "Best of": everything.
@@ -237,14 +238,21 @@ struct DailyPage: View {
             heldAt = nil
             AppearanceStore.shared.holdClock("daily", false)
         }
+        // Back from the background is an open too: what ended meanwhile leaves.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, heldAt != nil { heldAt = .now }
+        }
     }
 
     /// The clock the lists are made at: the minute the page came on screen or was pulled, so nothing ending drops
     /// out from under a reader and moves the cards (Instagram's feed holds still, first-look 10); the words under
-    /// them still count each minute. A new Town day makes them again.
+    /// them still count each minute. Held from the minute's start, as the timeline's `now` is, so nothing leaves at
+    /// the first tick; past midnight with the page still open, from the new Town day's start.
     static func listsAt(held: Date?, now: Date) -> Date {
-        guard let held, Town.day(held) == Town.day(now), held <= now else { return now }
-        return held
+        guard let held else { return now }
+        let minute = Town.gregorian.dateInterval(of: .minute, for: held)?.start ?? held
+        guard Town.day(minute) == Town.day(now) else { return Town.gregorian.startOfDay(for: now) }
+        return min(minute, now)
     }
 
     private func page(now: Date, listsAt: Date, days: [DailyWeekDay], shown: String) -> some View {

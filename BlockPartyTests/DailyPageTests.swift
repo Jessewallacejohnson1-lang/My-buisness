@@ -628,9 +628,11 @@ final class DailyPageTests: XCTestCase {
     /// Town day, or none held, makes them at now (first-look 10).
     @MainActor
     func testTheListsHoldStillWhileYouRead() {
-        XCTAssertEqual(DailyPage.listsAt(held: town(21.98), now: town(22.5)), town(21.98))
+        XCTAssertEqual(DailyPage.listsAt(held: town(21.75), now: town(22.5)), town(21.75))
+        XCTAssertEqual(DailyPage.listsAt(held: town(21.75) + 30, now: town(21.75)), town(21.75), "mid-minute: the minute's start")
+        XCTAssertEqual(DailyPage.listsAt(held: town(21.75) + 30, now: town(22.5)), town(21.75))
         XCTAssertEqual(DailyPage.listsAt(held: nil, now: town(22.5)), town(22.5))
-        XCTAssertEqual(DailyPage.listsAt(held: town(23.9), now: town(24.2)), town(24.2), "a new day")
+        XCTAssertEqual(DailyPage.listsAt(held: town(23.9), now: town(24.5)), town(24), "a new day: from its midnight")
     }
 
     /// At night today's page looks to tomorrow (BP app first-look 01): from 9 PM, once today's Event of the day is
