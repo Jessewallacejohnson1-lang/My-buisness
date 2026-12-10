@@ -259,7 +259,7 @@ struct YouPage: View {
                         YouDay(date: date, month: YouCalendar.month(on: date, first: days.first),
                                events: events, isToday: date == today,
                                isPast: date < today, isPicked: date == day, ring: ring,
-                               gapColor: Hue.onboardingCanvas, dayFill: Hue.onboardingField)
+                               dayFill: Hue.onboardingField)
                     }
                     .buttonStyle(.press(.squish))
                     .opacity(othersHidden && other ? 0 : 1)
@@ -498,11 +498,10 @@ struct YouDay: View {
     let ring: Namespace.ID
     var disc = false
     /// The gap inside the picked day's ring and the rim round the plans count: the colour of the
-    /// page under the Calendar, the Profile's grey on You (profile-middle), paper on Search's.
+    /// page under the Calendar: paper, on You and on Search's.
     var gapColor: Color = Hue.paper
-    /// A plan's disc with no photo, and any day's while its photo loads. On You's grey (onboarding's
-    /// canvas, `Hue.onboardingCanvas`) it takes onboarding's field grey, the one set on that same
-    /// canvas, since `Hue.fill` all but vanishes there; Search's keeps `Hue.fill`.
+    /// A plan's disc with no photo, and any day's while its photo loads: on You onboarding's field grey
+    /// (it was set on You's old grey ground; it reads on white too), Search's keeps `Hue.fill`.
     var dayFill: Color = Hue.fill
     /// Its circle and number: You's and Search's 48.3 and 20; a place's page draws 40 and 16 (place-pages 05).
     var side: CGFloat = YouMetric.day

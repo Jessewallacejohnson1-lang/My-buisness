@@ -256,9 +256,9 @@ struct EventCalendarPage: View {
             // size (a shape on the bar itself stretched it across the bar).
             .background { Color.clear.contentShape(Rectangle()) }
             // The fade's own top slice, drawn from the screen's top as the page's is, so the two meet unseen.
-            .background { SportsFade.calendar.ignoresSafeArea(edges: .top) }
+            .background { Hue.paper.ignoresSafeArea(edges: .top) }
         }
-        .background { SportsFade.calendar.ignoresSafeArea() }
+        .background { Hue.paper.ignoresSafeArea() }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
