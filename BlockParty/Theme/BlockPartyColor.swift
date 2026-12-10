@@ -225,7 +225,7 @@ nonisolated enum Hue {
     /// Under 13's quiet grey (onboarding 47, mock v2 `young`).
     static let bigArtTooYoung = Color(light: 0xE8E8ED, dark: 0x141412)
     /// Clubhouse's cream on the Name and Photo steps (onboarding 55, `references/profile-clubhouse/SPEC.md`):
-    /// the name box and the photo's squircle, and the squircle's 1 pt ring.
+    /// the name box and the photo's circle, and the circle's 1 pt ring.
     static let onboardingCream     = Color(light: 0xF6F5EE, dark: 0x23231F)
     static let onboardingCreamRing = Color(light: 0xE7E6E1, dark: 0x2E2E2A)
     /// The grey words on a Big art step: its line under the question, the labels over its boxes (mock v2
