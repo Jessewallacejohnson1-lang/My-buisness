@@ -624,6 +624,15 @@ final class DailyPageTests: XCTestCase {
                                isGoing: { _ in false }, isHearted: { hearted.contains($0.id) })
     }
 
+    /// The lists hold the minute the page came on screen, so a card ending mid-read doesn't move the page; a new
+    /// Town day, or none held, makes them at now (first-look 10).
+    @MainActor
+    func testTheListsHoldStillWhileYouRead() {
+        XCTAssertEqual(DailyPage.listsAt(held: town(21.98), now: town(22.5)), town(21.98))
+        XCTAssertEqual(DailyPage.listsAt(held: nil, now: town(22.5)), town(22.5))
+        XCTAssertEqual(DailyPage.listsAt(held: town(23.9), now: town(24.2)), town(24.2), "a new day")
+    }
+
     /// At night today's page looks to tomorrow (BP app first-look 01): from 9 PM, once today's Event of the day is
     /// over, tomorrow's shows in its place; before 9 PM, or while today's is still on, nothing of tomorrow's.
     @MainActor
