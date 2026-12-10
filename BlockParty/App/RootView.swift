@@ -334,8 +334,10 @@ struct MainTabsView: View {
     @State private var calendarSync = CalendarSync()
     /// Counts taps on the Town tab while on Town (`TownView.tappedAgain`).
     @State private var townTappedAgain = 0
-    /// New post, from the Town bar's + (BP app references/post-screen).
+    /// New post as a sheet: Create, your Place's page, your post on its way (BP app references/post-screen).
     @State private var creating = false
+    /// New post from the Post button, opened and closed with Cash App's circle (BP app backlog 45).
+    @State private var reveal = PostReveal()
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
     @State private var tabBarCompact = false
     /// Your profile: the You tab's photo in the bar, and New post's name line.
@@ -388,6 +390,13 @@ struct MainTabsView: View {
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
+        }
+        // The Post button's New post: presented with no slide of its own over its circle, fading in and out on it.
+        .fullScreenCover(isPresented: Bindable(reveal).presented) {
+            NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
+                         close: { reveal.close(reduceMotion: reduceMotion) })
+                .opacity(reveal.shown ? 1 : 0)
+                .presentationBackground(.clear)
         }
         // The business setup: from a business sign-up once the app is up, or a Place page's "Is this your business?"
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
@@ -574,10 +583,16 @@ struct MainTabsView: View {
                                hidden: { townFeed.hides.isHidden($0) })
     }
 
-    /// The Town bar's +: New post, for a real account (Jesse, 2026-11-01: "anyone signed in").
+    /// New post as a sheet, for a real account (Jesse, 2026-11-01: "anyone signed in").
     private func create() {
         guard auth.hasAccount else { return }
         creating = true
+    }
+
+    /// The Post button: its circle grows over the screen and New post fades in on it (BP app backlog 45).
+    private func openPost() {
+        guard auth.hasAccount else { return }
+        reveal.open(reduceMotion: reduceMotion)
     }
 
     /// A post New post saved: faded on Town until the check answers; a yes reads Town again.
@@ -651,12 +666,20 @@ struct MainTabsView: View {
             .onPreferenceChange(TabBarCompactKey.self) { tabBarCompact = $0 }
 
             ReadTab(tabs) { tabs in
-                BlockPartyTabBar(selection: tabs.tab, onSelect: select,
-                                 avatarURL: profile.avatarUrl, compact: tabBarCompact,
-                                 friendsDot: friendsBook.dot || chats.unread,
-                                 friendsLabel: friendsBook.dot ? "Friends, new friend request"
-                                     : chats.unread ? "Friends, unread message" : nil,
-                                 create: session.owner.business)
+                // The Post button beside the bar on Town and a neighbour's Block Party tab (an Owner's is Insights);
+                // elsewhere it shrinks away and the bar takes its room (BP app backlog 45).
+                let posting = tabs.tab == .town || (tabs.tab == .blockParty && !session.owner.business)
+                ZStack(alignment: .bottomTrailing) {
+                    BlockPartyTabBar(selection: tabs.tab, onSelect: select,
+                                     avatarURL: profile.avatarUrl, compact: tabBarCompact,
+                                     friendsDot: friendsBook.dot || chats.unread,
+                                     friendsLabel: friendsBook.dot ? "Friends, new friend request"
+                                         : chats.unread ? "Friends, unread message" : nil,
+                                     create: session.owner.business,
+                                     room: posting ? PostButtonMetric.room : 0)
+                    PostButton(shown: posting, compact: tabBarCompact, reveal: reveal, action: openPost)
+                        .padding(.trailing, TabBarMetric.margin)
+                }
             }
                 // Apple's measured spot: 21pt above the PHYSICAL bottom edge, not
                 // above the home-indicator safe area. The full-height frame is what
@@ -666,6 +689,9 @@ struct MainTabsView: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(edges: .bottom)
                 .zIndex(10)
+            // The Post button's circle, over the bar, under New post.
+            PostRevealCircle(reveal: reveal)
+                .zIndex(11)
             // THE `.environment(\.colorScheme, .light)` THAT USED TO BE HERE IS GONE.
             //
             // It existed because the app was light-only BY CONSTRUCTION — every `Hue`

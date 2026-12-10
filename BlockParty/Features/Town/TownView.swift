@@ -10,7 +10,7 @@ struct TownView: View {
     /// only forwards the taps.
     var onOpenMap: () -> Void = {}
     var onOpenNotifications: () -> Void = {}
-    /// The bar's + → New post (BP app references/post-screen).
+    /// New post again, from your post on its way (`PostingPostCard`).
     var onCreate: () -> Void = {}
     /// The wordmark's menu: the Town's own page or its City's (follows 04).
     var onOpenPage: (TownPageKind) -> Void = { _ in }
@@ -278,7 +278,6 @@ struct TownView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             TownBar(onOpenMap: onOpenMap,
                         onOpenNotifications: onOpenNotifications,
-                        onCreate: onCreate,
                         onOpenPage: onOpenPage,
                         chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
                         chromeFloating: chromeFloating,
