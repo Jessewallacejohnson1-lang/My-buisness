@@ -390,6 +390,8 @@ struct OnboardingWhitePill: View {
     var busy = false
     /// Bumped on a no: it shakes as the Next pill does.
     var refused = 0
+    /// The white boxes' thin grey edge, so it shows on Log in's white (BP app launch-ready 30).
+    var edge = false
     let action: () -> Void
 
     var body: some View {
@@ -400,6 +402,7 @@ struct OnboardingWhitePill: View {
             }
             .foregroundStyle(Hue.onBrandDisc)
             .frame(maxWidth: .infinity, minHeight: 48)
+            .overlay(Capsule().strokeBorder(Hue.whiteBoxEdge, lineWidth: edge ? 1 : 0))
             .contentShape(Capsule())
         }
         .buttonStyle(WhitePillPress())

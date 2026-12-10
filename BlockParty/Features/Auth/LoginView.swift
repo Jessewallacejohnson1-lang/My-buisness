@@ -380,10 +380,10 @@ struct AccountFields: View {
         VStack(spacing: LogInMetric.orGap) {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
-                                    refused: form.appleRefusals) { focus = nil; apple() }
+                                    refused: form.appleRefusals, edge: true) { focus = nil; apple() }
                     .disabled(form.asking == .google)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
-                                    refused: form.googleRefusals) { focus = nil; google() }
+                                    refused: form.googleRefusals, edge: true) { focus = nil; google() }
                     .disabled(form.asking == .apple)
             }
             .disabled(form.busy)
