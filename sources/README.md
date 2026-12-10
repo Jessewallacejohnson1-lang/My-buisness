@@ -200,6 +200,8 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
   `scripts/harvest_chamber.py` saved through Firecrawl.
   `mblsportal.sos.mn.gov` (Minnesota Secretary of State filings) has `Disallow: /` for
   every agent (measured 2026-10-04): never fetched; filings count only as search snippets.
+  `mshsl.org` bars every PDF (`Disallow: *.pdf`, measured 2026-12-09); Jesse said read its
+  results PDFs anyway ("do it anyways", BP app team-pages 09): `team_seasons.get_pdf` only.
 - **A page our fetch can't reach, or that is built by JavaScript, goes through Firecrawl**
   (`run.py`, Jesse 2026-10-22). That includes a page robots.txt keeps our own fetcher out of:
   Jesse lifted that limit for Firecrawl the same day (our fetcher still obeys robots.txt). A

@@ -115,12 +115,14 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         }
     }
 
-    struct Player: Decodable, Hashable {
+    struct Player: Decodable, Hashable, Identifiable {
         let uni: String?
         let name: String
         let pos: String?
         /// Its lines by tab, each column's value as the school writes it ("4972", ".352", "+3").
         let stats: [String: [String: String]]
+        /// Two sisters are both "S. Bauer": the shirt number tells them apart (BP app team-pages 06).
+        var id: String { "\(uni ?? "")·\(name)" }
     }
 }
 
@@ -837,7 +839,7 @@ struct TeamStatsPage: View {
             .font(.sansSemibold(12))
             .foregroundStyle(Hue.nameOnDark.opacity(0.6))
             .frame(minHeight: 32)
-            ForEach(rows, id: \.name) { p in
+            ForEach(rows) { p in
                 Divider().overlay(Hue.nameOnDark.opacity(0.12))
                 GridRow {
                     HStack(spacing: 6) {
