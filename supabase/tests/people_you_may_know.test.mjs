@@ -145,3 +145,56 @@ test('"Suggest me to people I may know" off keeps you off every list', async () 
   // It's yours: you still see others.
   assert.deepEqual(await list(CAL), ['Ana Lee: 1 mutual']);
 });
+
+// New neighbours (BP app first-look 03): onboarded in the last 30 days, adult to adult, newest first after the
+// other sources, marked new_neighbor only when that is the whole reason.
+const joined = (who, daysAgo, birthday = '1990-01-01') => db.query(
+  `update public.town_profiles set onboarded_at = now() - make_interval(days => $2), birthday = $3::date
+   where user_id = $1`, [who, daysAgo, birthday]);
+const newList = async (who) => (await as(who, 'select * from public.get_people_you_may_know()')).map((r) =>
+  `${r.display_name}: ${r.new_neighbor ? 'new' : r.mutual_friends ? `${r.mutual_friends} mutual` : 'other'}`);
+
+test('a brand-new neighbour sees the newest neighbours, newest first, each marked new', async () => {
+  await reset();
+  for (const [who, days] of [[ANA, 0], [BEN, 3], [CAL, 10], [DEE, 29]]) await joined(who, days);
+  assert.deepEqual(await newList(ANA), ['Ben Ortiz: new', 'Cal Ruiz: new', 'Dee Moss: new']);
+});
+
+test('new neighbours come after friends of friends, and a friend of a friend is never "new"', async () => {
+  await reset();
+  for (const who of [ANA, BEN, CAL, DEE]) await joined(who, 2);
+  await joined(EVE, 1);
+  await makeFriends(ANA, BEN);
+  await makeFriends(BEN, CAL);
+  assert.deepEqual(await newList(ANA), ['Cal Ruiz: 1 mutual', 'Eve Park: new', 'Dee Moss: new']);
+});
+
+test('never someone who joined over 30 days ago, never onboarded, or has Suggest me off', async () => {
+  await reset();
+  await joined(ANA, 1);
+  await joined(BEN, 31);
+  await joined(CAL, 5);
+  await as(CAL, 'update public.town_profiles set suggest_me = false where user_id = $1', [CAL]);
+  // Dee never finished onboarding (no onboarded_at).
+  assert.deepEqual(await newList(ANA), []);
+});
+
+test('adult to adult only: never to or from someone under 18 or with no birthday', async () => {
+  await reset();
+  const teen = `${new Date().getFullYear() - 15}-06-01`;
+  await joined(ANA, 1);
+  await joined(BEN, 2, teen);
+  await joined(CAL, 3, null);
+  await joined(DEE, 4);
+  assert.deepEqual(await newList(ANA), ['Dee Moss: new']);
+  // The teen sees no new neighbours at all.
+  assert.deepEqual(await newList(BEN), []);
+});
+
+test('the X and a request take a new neighbour off the list', async () => {
+  await reset();
+  for (const [who, days] of [[ANA, 0], [BEN, 1], [CAL, 2]]) await joined(who, days);
+  await hide(ANA, BEN);
+  await one(ANA, 'send_friend_request', CAL);
+  assert.deepEqual(await newList(ANA), []);
+});
