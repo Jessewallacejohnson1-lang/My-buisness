@@ -35,7 +35,6 @@ nonisolated extension SearchMetric {
     /// The warm-grey fade from the top, to paper by 440 pt, through its middle shade at 240 pt.
     static let sportsFade: CGFloat = 440
     static let sportsFadeMid: CGFloat = 240
-    /// The Event calendar's light fade (BP app five-tabs 10, mock round 4): to paper by 640 pt, past the month.
     /// Apple's discs (`mobbin/1.jpg`): 80 pt, three to a row 154 pt apart (a 132 pt cell and 22 under it), the logo
     /// in a 45 pt box, the name 8 pt under the disc. The first sits 24 pt under the chips.
     static let discTop: CGFloat = 24
@@ -130,10 +129,10 @@ struct SportsTitle: View {
 /// The Sports chip's ground: a warm grey at the top of the screen fading to the dark paper by 440 pt, the mock's
 /// "darker fade" (Jesse, 2026-11-11), drawn from the screen's top wherever it shows.
 struct SportsFade: View {
-    var top = Hue.sportsFadeTop
-    var mid = Hue.sportsFadeMid
-    var midAt = SearchMetric.sportsFadeMid
-    var height = SearchMetric.sportsFade
+    private let top = Hue.sportsFadeTop
+    private let mid = Hue.sportsFadeMid
+    private let midAt = SearchMetric.sportsFadeMid
+    private let height = SearchMetric.sportsFade
 
     var body: some View {
         LinearGradient(stops: [.init(color: top, location: 0),
@@ -145,8 +144,7 @@ struct SportsFade: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background(Hue.paper)
             .clipped()
-            // Only a picture: its 640 pt gradient, clipped to a header's slice, still took every touch below it
-            // (the Event calendar's page, five-tabs 13).
+            // Only a picture: a gradient clipped to a header's slice still took every touch below it (five-tabs 13).
             .allowsHitTesting(false)
     }
 }

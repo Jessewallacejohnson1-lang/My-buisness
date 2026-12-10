@@ -234,7 +234,7 @@ enum EventCalendar {
 }
 
 /// The Event calendar on its own page from the Block Party tab's week (five-tabs 13): over the tab bar as every page
-/// the app opens, its back chevron on the calendar's grey fade, no search field or pills, open on the week's day.
+/// the app opens, its back chevron on the page's white, no search field or pills, open on the week's day.
 struct EventCalendarPage: View {
     let day: Date
     @Environment(\.dismiss) private var dismiss
@@ -255,7 +255,7 @@ struct EventCalendarPage: View {
             // fell through to a row scrolled under the bar's grey. Behind the arrow, so VoiceOver's arrow stays its own
             // size (a shape on the bar itself stretched it across the bar).
             .background { Color.clear.contentShape(Rectangle()) }
-            // The fade's own top slice, drawn from the screen's top as the page's is, so the two meet unseen.
+            // The page's white, drawn from the screen's top as the page's is, so the two meet unseen.
             .background { Hue.paper.ignoresSafeArea(edges: .top) }
         }
         .background { Hue.paper.ignoresSafeArea() }

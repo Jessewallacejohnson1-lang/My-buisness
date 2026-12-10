@@ -106,7 +106,7 @@ nonisolated enum Hue {
     // app background: Instagram's white (BP app backlog 44, Jesse 2026-12-10: "the same shade meta uses"), warm
     // near-black in the dark
     static let paper         = Color(light: 0xFFFFFF, dark: 0x141412)
-    // cards — a step ABOVE the page in both modes, so a card is still an object
+    // cards — the page's white in light mode (Instagram's look, backlog 44), a step above it in the dark
     static let surface       = Color(light: 0xFFFFFF, dark: 0x1D1D1A)
     // secondary text, captions, inactive
     static let inkSecondary  = Color(light: 0x6E6E6E, dark: 0x9C9A93)
