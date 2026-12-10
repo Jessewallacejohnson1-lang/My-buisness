@@ -33,6 +33,9 @@ struct FeedCardURLPhoto: View {
     var wholeTop: CGFloat = 0
     /// Cut around its middle, not its focus: a photo picked by eye for its frame (Follow 3's circles, BP app onboarding 50).
     var centered = false
+    /// Where the cut holds, in place of the focus: a flyer's top, where its name mostly is (Jesse, 2026-12-09, BP app
+    /// town-feed 87's small card).
+    var anchor: UnitPoint? = nil
 
     @Environment(\.displayScale) private var displayScale
 
@@ -51,7 +54,8 @@ struct FeedCardURLPhoto: View {
                 loadingFill: loadingFill,
                 whole: whole,
                 wholeTop: wholeTop,
-                centered: centered
+                centered: centered,
+                anchor: anchor
             )
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -107,6 +111,7 @@ private struct FeedCardDownsampledPhoto: View {
     var whole: CGFloat? = nil
     var wholeTop: CGFloat = 0
     var centered = false
+    var anchor: UnitPoint? = nil
 
     /// The bitmap this view loaded, tagged with its URL so a view handed a new URL never
     /// shows the old photo.
@@ -132,7 +137,7 @@ private struct FeedCardDownsampledPhoto: View {
                     .resizable()
                     .scaledToFill()
                     .offset(FeedCardURLPhoto.offset(image: CGSize(width: image.width, height: image.height), box: box,
-                                                    focus: centered ? .center : FeedCardImageLoader.shared.focus(for: request.url)))
+                                                    focus: anchor ?? (centered ? .center : FeedCardImageLoader.shared.focus(for: request.url))))
                     .transition(.opacity)
             } else {
                 // Ink, not a light fill: the card's title is white and already sits on

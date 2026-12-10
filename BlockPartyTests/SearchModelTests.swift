@@ -1038,7 +1038,9 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(SearchModel.dayPart(at(3, 11, 59)).ends, at(3, 12))
         XCTAssertEqual(SearchModel.dayPart(at(3, 12)).title, "This afternoon")
         XCTAssertEqual(SearchModel.dayPart(at(3, 17)).title, "Tonight")
-        XCTAssertEqual(SearchModel.dayPart(at(3, 23)).ends, at(4, 5))
+        XCTAssertEqual(SearchModel.dayPart(at(3, 20, 59)).ends, at(4, 5))
+        XCTAssertEqual(SearchModel.dayPart(at(3, 21)).title, "Tomorrow", "from 9 PM, tomorrow's (first-look 05)")
+        XCTAssertEqual(SearchModel.dayPart(at(3, 23)).ends, at(5, 5))
         XCTAssertEqual(SearchModel.dayPart(at(4, 2)).title, "Tonight")
         XCTAssertEqual(SearchModel.dayPart(at(4, 2)).ends, at(4, 5))
     }
@@ -1067,6 +1069,27 @@ final class SearchModelTests: XCTestCase {
                        "tonight: the evening's, and what's open then")
         model.show(events: (0..<12).map { card("E\($0)", time: "11 AM") }, now: at(3, 10))
         XCTAssertEqual(model.happening(at: at(3, 10)).count, SearchModel.restRowMax)
+    }
+
+    /// From 9 PM the first row is tomorrow's Events, timed first in the Town feed's order, each its time alone; an
+    /// exhibit on for weeks and tonight's leave it. Anywhere else, an exhibit begun before today says "Until Thu",
+    /// never its first day's "2 PM" (first-look 05).
+    func testAfterNinePMTheRowIsTomorrows() {
+        let model = SearchModel(supabase: supabase, defaults: defaults)
+        var exhibit = card("Exhibit", day: "2026-11-01", time: "2 PM")
+        exhibit.endAt = at(20, 17)
+        exhibit.liveKind = false   // an exhibit, as live: not "Now" all day
+        var festival = card("Festival", time: "9 AM")
+        festival.endAt = at(5, 18)
+        model.show(events: [exhibit, festival, card("Bingo", time: "6:30 PM"), card("Fair", day: "2026-11-04", allDay: true),
+                            card("Jazz", day: "2026-11-04", time: "7:30 PM"), card("Choir", day: "2026-11-04", time: "5:30 PM"),
+                            card("Late", day: "2026-11-05", time: "1 AM"), card("Friday", day: "2026-11-06", time: "9 AM")],
+                   now: at(3, 21, 30))
+        let row = model.happening(at: at(3, 21, 30)).filter { $0.kind == .event }
+        XCTAssertEqual(row.map(\.name), ["Jazz", "Choir", "Late", "Fair"])
+        XCTAssertEqual(row.map { $0.line(at(3, 21, 30)) }, ["7:30 PM", "5:30 PM", "1 AM", "All day"])
+        XCTAssertEqual(model.happening(at: at(3, 10)).first { $0.name == "Exhibit" }?.line(at(3, 10)), "Until Nov 20",
+                       "the exhibit, in the morning, says how long it runs")
     }
 
     /// New in St. Joseph: the Events with a photo added in the last week, newest first, without games,

@@ -85,12 +85,14 @@ struct SearchItem: Identifiable, Hashable {
     var board: TownBoardRoute? = nil
     /// A Town feed News item: it opens as its Town card does (search-helpful 07).
     var news: TownNews? = nil
+    /// `sub` already says an Event's when, as the row it sits on words it: Tomorrow's row says "7:30 PM" alone.
+    var subIsWhen = false
 
     /// The line under its name: `sub`, then an activity's next day ("Kennedy · Tomorrow"). An Event's
     /// time is worked out at `now`, as `SearchModel.events` first wrote it, so "In 20 min" ticks down to Now
     /// (BP app happening-now 07).
     func line(_ now: Date) -> String? {
-        let when = kind == .event ? card.flatMap { YouCalendar.event(from: $0) }.map(SearchModel.eventLine(now: now)) : nil
+        let when = kind == .event && !subIsWhen ? card.flatMap { YouCalendar.event(from: $0) }.map(SearchModel.eventLine(now: now)) : nil
         let parts = [when ?? sub, next.flatMap { Self.day($0, now: now) }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -1117,8 +1119,13 @@ final class SearchModel {
     /// Today, This week and Later.
     /// An Event's time on Search: "Now" while it's on (a long Event's part on too, as its Town card), another day's
     /// "Fri · 7 PM", else today's "7 PM", "In 20 min" (BP app happening-now 07) or "All day".
+    /// One that began on an earlier day and isn't on says how long it runs, "Until Thu", never its first day's
+    /// "2 PM" (first-look 05), as the results rows (`when`).
     static func eventLine(now: Date) -> (DailyEvent) -> String {
-        { $0.dayLine(now: now) ?? $0.startTime(now: now) }
+        { event in
+            if !event.isNow(now), let when = event.when, when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
+            return event.dayLine(now: now) ?? event.startTime(now: now)
+        }
     }
 
     static func events(from cards: [FeedCardItem], now: Date) -> [SearchItem] {
@@ -1141,10 +1148,13 @@ final class SearchModel {
 
     /// Most cards on a resting row, and tiles in Around town.
     static let restRowMax = 10
+    /// From this hour to midnight the first row is Tomorrow (first-look 05).
+    static let tomorrowFrom = 21
     static let aroundMax = 60
 
     /// The part of the day the first row is named for, and when it ends: morning from 5 to noon,
-    /// afternoon to 5 PM, then tonight until 5 the next morning. Working words.
+    /// afternoon to 5 PM, then tonight until 5 the next morning; from 9 PM to midnight, tomorrow's
+    /// (first-look 05), until 5 the morning after. Working words.
     static func dayPart(_ now: Date) -> (title: String, ends: Date) {
         let cal = Town.gregorian, hour = cal.component(.hour, from: now)
         func at(_ hour: Int, daysOn: Int = 0) -> Date {
@@ -1152,6 +1162,7 @@ final class SearchModel {
             return cal.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? now
         }
         switch hour {
+        case tomorrowFrom...: return ("Tomorrow", at(5, daysOn: 2))
         case 5..<12: return ("This morning", at(12))
         case 12..<17: return ("This afternoon", at(17))
         case 17...: return ("Tonight", at(5, daysOn: 1))
@@ -1164,17 +1175,32 @@ final class SearchModel {
     /// and a photo, `restRowMax` in all. Each says when: "Now", "6:30 PM", or how long the place
     /// stays open. A row of photos: an Event with none waits under the Events pill (picked).
     func happening(at now: Date) -> [SearchItem] {
-        let ends = Self.dayPart(now).ends
+        let ends = Self.dayPart(now).ends, cal = Town.gregorian
+        // From 9 PM, tomorrow's: those starting from 5 AM to 5 AM (`TimeWords.fits`), so an exhibit on for weeks stays out.
+        let tomorrow = cal.component(.hour, from: now) >= Self.tomorrowFrom
+            ? (cal.date(byAdding: .day, value: -1, to: ends) ?? ends) ..< ends : nil
+        let feed = Dictionary((lastShown?.cards ?? []).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         let on = events.compactMap { item -> (SearchItem, EventWhen)? in
-            guard item.card?.image.isPhoto == true, let when = item.card?.when, when.end > now, when.start < ends
-            else { return nil }
+            guard item.card?.image.isPhoto == true, let when = item.card?.when else { return nil }
             var item = item
-            item.sub = item.line(now)
+            if let tomorrow {
+                // Only what starts tomorrow, as Daily's tomorrow (first-look 01): one already on tonight stays out.
+                guard Town.day(when.start) > Town.day(now),
+                      TimeWords.fits(start: when.start, end: when.end, timed: when.timed, in: tomorrow, now: now,
+                                     calendar: cal) else { return nil }
+                item.sub = when.timed ? Town.clock(when.start) : "All day"
+                item.subIsWhen = true
+            } else {
+                guard when.end > now, when.start < ends else { return nil }
+                item.sub = item.line(now)
+            }
             return (item, when)
         }
         .sorted { a, b in
-            let order = { (w: EventWhen) in (w.timed ? 0 : 1, w.isOn(now) ? 0 : 1, w.start) }
-            return order(a.1) < order(b.1)
+            // Tomorrow's keep the Town feed's order, timed first.
+            let order = { (i: SearchItem, w: EventWhen) in
+                (w.timed ? 0 : 1, tomorrow == nil && w.isOn(now) ? 0 : 1, tomorrow == nil ? 0 : feed[i.card?.id ?? ""] ?? .max, w.start) }
+            return order(a.0, a.1) < order(b.0, b.1)
         }
         .map(\.0)
         let open = places.filter { $0.opens && !$0.photos.isEmpty }.compactMap { place -> SearchItem? in
