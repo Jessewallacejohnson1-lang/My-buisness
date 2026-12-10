@@ -147,6 +147,8 @@ struct DailyTownCard: View {
     let showsFriends: Bool
     let now: Date
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// The words' height, for where a flyer's room ends.
     @State private var wordsHeight: CGFloat = 0
 
@@ -183,7 +185,16 @@ struct DailyTownCard: View {
                                    startPoint: .top, endPoint: .bottom)
                 }
                 .overlay(alignment: .topLeading) {
-                    PhotoChip(text: when, dot: event.isNow(now) ? Hue.now : nil).padding(PhotoChip.inset)
+                    // On now, the Town card's "HAPPENING NOW" (BP app happening-now 08).
+                    ZStack(alignment: .topLeading) {
+                        if event.isNow(now) {
+                            HappeningNow(game: event.item.game != nil).transition(.opacity)
+                        } else {
+                            PhotoChip(text: when).transition(.opacity)
+                        }
+                    }
+                    .animation(reduceMotion ? nil : Motion.smooth, value: event.isNow(now))
+                    .padding(PhotoChip.inset)
                 }
                 .overlay(alignment: .bottomLeading) { words }
                 .clipShape(shape)
