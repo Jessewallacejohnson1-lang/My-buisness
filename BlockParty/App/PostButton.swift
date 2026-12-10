@@ -35,12 +35,11 @@ nonisolated enum PostButtonMetric {
     static let whiten = Animation.timingCurve(0.6, 0, 0.8, 0.6, duration: 0.19)
     static let pageIn: Duration = .milliseconds(340)
     static let fadeIn = Animation.easeOut(duration: 0.2)
-    // The close: the page fades in ~130 ms, the circle shrinks back near-evenly in ~150 ms, the glyph 60 ms after.
+    // The close: the page fades out in ~130 ms, the circle shrinks back near-evenly in ~150 ms, the glyph 60 ms after.
     static let fadeOut = Animation.easeIn(duration: 0.13)
-    static let shrinkAfter: Duration = .milliseconds(150)
     static let shrink = Animation.timingCurve(0.25, 0.3, 0.7, 0.9, duration: 0.15)
     static let yellowAgain = Animation.timingCurve(0.2, 0.4, 0.4, 1, duration: 0.15)
-    static let glyphBack: Duration = .milliseconds(210)
+    static let glyphBack: Duration = .milliseconds(60)
 
     /// The button's centre on a screen this size: on the tab bar's bottom line, `TabBarMetric.margin` in from the
     /// right and up from the physical bottom edge.
@@ -85,15 +84,17 @@ nonisolated enum PostButtonMetric {
             withAnimation(.easeOut(duration: 0.15)) { shown = true }
             return
         }
-        withAnimation(PostButtonMetric.grow) { grown = true }
         withAnimation(PostButtonMetric.whiten) { white = true }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(190))
+        // Each step waits for the one before it to land, not for a clock: on a busy phone a sleep ran ahead of the
+        // animation it waited on, and the circle went before it had shrunk (eyes pass, 2026-12-10).
+        withAnimation(PostButtonMetric.grow) { grown = true } completion: { [self] in
             guard mine == turn else { return }
             Self.instantly { presented = true }
-            try? await Task.sleep(for: PostButtonMetric.pageIn - .milliseconds(190))
-            guard mine == turn else { return }
-            withAnimation(PostButtonMetric.fadeIn) { shown = true }
+            Task { @MainActor in
+                try? await Task.sleep(for: PostButtonMetric.pageIn - .milliseconds(190))
+                guard mine == turn else { return }
+                withAnimation(PostButtonMetric.fadeIn) { shown = true }
+            }
         }
     }
 
@@ -109,19 +110,19 @@ nonisolated enum PostButtonMetric {
             blank = false
             return
         }
-        withAnimation(PostButtonMetric.fadeOut) { shown = false }
-        Task { @MainActor in
-            try? await Task.sleep(for: PostButtonMetric.shrinkAfter)
+        withAnimation(PostButtonMetric.fadeOut) { shown = false } completion: { [self] in
             guard mine == turn else { return }
             Self.instantly { presented = false }
-            withAnimation(PostButtonMetric.shrink) { grown = false }
             withAnimation(PostButtonMetric.yellowAgain) { white = false }
-            try? await Task.sleep(for: .milliseconds(150))
-            guard mine == turn else { return }
-            drawn = false
-            try? await Task.sleep(for: PostButtonMetric.glyphBack - .milliseconds(150))
-            guard mine == turn else { return }
-            blank = false
+            withAnimation(PostButtonMetric.shrink) { grown = false } completion: { [self] in
+                guard mine == turn else { return }
+                drawn = false
+                Task { @MainActor in
+                    try? await Task.sleep(for: PostButtonMetric.glyphBack)
+                    guard mine == turn else { return }
+                    blank = false
+                }
+            }
         }
     }
 

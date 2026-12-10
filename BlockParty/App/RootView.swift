@@ -395,7 +395,9 @@ struct MainTabsView: View {
         .fullScreenCover(isPresented: Bindable(reveal).presented) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
                          close: { reveal.close(reduceMotion: reduceMotion) })
-                .opacity(reveal.shown ? 1 : 0)
+                // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
+                // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
+                .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
                 .presentationBackground(.clear)
         }
         // The business setup: from a business sign-up once the app is up, or a Place page's "Is this your business?"
