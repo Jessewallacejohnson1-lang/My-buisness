@@ -4548,12 +4548,12 @@ at: [45.56133, -94.37514]  # Overture's point; the state's address point is 13 m
 phone: "(320) 363-7723"
 added_by: agent:town-verify
 sources:
-  - url: http://www.dancingbearscompany.com
+  - url: TODO
     kind: website
-    method: fetch
+    method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-12-09: http://www.dancingbearscompany.com is a parked domain (it sends you to a /lander page). The place stays (BP app come-back 08, Jesse's yes).
 
 ## Dancing Pines Retreat
 ```yaml
