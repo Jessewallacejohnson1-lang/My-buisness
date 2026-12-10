@@ -980,8 +980,11 @@ struct EventMoreThisWeek: View {
                 .font(.display(EventLook.aboutHeading))
                 .accessibilityAddTraits(.isHeader)
             ForEach(events) { event in
-                let when = event.timed ? "\(Town.format(event.starts, "EEEMMMd")) · \(Town.clock(event.starts))"
-                    : Town.format(event.starts, "EEEMMMd")
+                // A Place page row's time ("Still on", "All day", the host's words), the day before it.
+                let time = PlaceEvents.time(event, now: Date())
+                let still = time.text == "Still on"
+                let when = still ? time.text : "\(Town.format(event.starts, "EEEMMMd")) · \(time.text)"
+                let spoken = still ? time.spoken : "\(Town.format(event.starts, "EEEEMMMMd")), \(time.spoken)"
                 NavigationLink(value: event.item) {
                     HStack(alignment: .top, spacing: Size.listPhotoGap) {
                         Color.white.opacity(0.12)
@@ -1006,7 +1009,7 @@ struct EventMoreThisWeek: View {
                 }
                 .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(event.item.title), \(when)")
+                .accessibilityLabel("\(event.item.title), \(spoken)")
                 .accessibilityAddTraits(.isButton)
             }
         }

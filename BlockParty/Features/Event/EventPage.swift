@@ -867,7 +867,8 @@ struct EventPage: View {
             }
 
             // Somewhere to go next, never a dead end (first-look 08). None: no section.
-            let more = Self.moreThisWeek(item, cards: townFeed?.cards ?? [], now: .now)
+            // Not in the Review queue: its sheet's stack opens no Event from a row.
+            let more = reviewing ? [] : Self.moreThisWeek(item, cards: townFeed?.cards ?? [], now: .now)
             if !more.isEmpty {
                 EventMoreThisWeek(events: more)
                     .padding(.top, sun ? EventLook.sunSectionTop : EventLook.aboutTop)
