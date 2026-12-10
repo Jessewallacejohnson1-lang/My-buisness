@@ -18,7 +18,8 @@ final class EventPageTests: XCTestCase {
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
 
-    /// More this week: the same host, then the same place, then the same kind, each in the Town feed's order, 3 at
+    /// More this week: the same host, then the same place, then the same kind, each picked in the Town feed's order and
+    /// shown by day, 3 at
     /// most, within today and the next six days; not the page's own Event, another date of it, one called off or over
     /// (first-look 08).
     @MainActor
@@ -42,6 +43,9 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.moreThisWeek(page, cards: cards, now: now).map(\.item.title),
                        ["Chorale party", "Hall talk", "Jazz"])
         XCTAssertTrue(EventPage.moreThisWeek(card("Lone", kind: .faith), cards: cards, now: now).isEmpty)
+        let brunch = card("Chorale brunch", day: "2026-12-11", host: "Chorale")
+        XCTAssertEqual(EventPage.moreThisWeek(page, cards: cards + [brunch], now: now).map(\.item.title),
+                       ["Chorale brunch", "Chorale party", "Hall talk"], "a step's by day: Fri before Sat")
     }
 
     func testUpcomingEventBecomesFeedCardItem() {

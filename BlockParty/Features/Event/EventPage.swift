@@ -1446,7 +1446,8 @@ struct EventPage: View {
     /// About's words: its description, led by what it is part of when its flyer lists other things too ("Part of Sal's
     /// Bar & Grill's lineup"; Jesse, 2026-11-10, BP app town-feed 59), the line alone without a description.
     /// More this week (first-look 08): up to 3 other Events of today and the next six days, not over or called off,
-    /// from the same host, then the same place, then the same kind, each step in the Town feed's order. Another date
+    /// from the same host, then the same place, then the same kind, each step's picked in the Town feed's order and
+    /// shown by day (Jesse at first-look 11). Another date
     /// of this same Event isn't "more".
     static func moreThisWeek(_ item: FeedCardItem, cards: [FeedCardItem], now: Date) -> [DailyEvent] {
         let end = Town.gregorian.date(byAdding: .day, value: DailyWeek.length, to: Town.gregorian.startOfDay(for: now)) ?? now
@@ -1460,9 +1461,12 @@ struct EventPage: View {
             { item.category != nil && $0.category == item.category }]
         var more: [DailyEvent] = []
         for step in steps {
-            for event in events where more.count < moreShown && step(event.item) && !more.contains(where: { $0.id == event.id }) {
-                more.append(event)
+            var picked: [DailyEvent] = []
+            for event in events where more.count + picked.count < moreShown && step(event.item)
+                && !more.contains(where: { $0.id == event.id }) {
+                picked.append(event)
             }
+            more += picked.sorted { $0.starts < $1.starts }
         }
         return more
     }
