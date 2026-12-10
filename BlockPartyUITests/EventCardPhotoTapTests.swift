@@ -28,9 +28,9 @@ final class EventCardPhotoTapTests: XCTestCase {
         // live read otherwise, and with no real event on (most nights) the cards sat a poster's
         // height higher, so a drag from the card carried it under the top bar (red on GitHub
         // 2026-10-30 02:56 and 03:15 UTC, green at 01:59 with a live event on).
-        // `-town-news`: since most Events became small cards (town-feed 87) the samples ended just under the first
-        // big card, which had no room to scroll up; the News cards give it some.
-        app.launchArguments = ["-open-tab", "town", "-town-samples", "-ui-tests", "-town-news",
+        // No `-town-news`: with a News photo card on screen XCUITest's looks hung 200 s, half the runs (BP app town-feed
+        // 88).
+        app.launchArguments = ["-open-tab", "town", "-town-samples", "-ui-tests",
                                "-daily-samples", "-daily-hour", "12"]
         app.launch()
     }
@@ -122,13 +122,14 @@ final class EventCardPhotoTapTests: XCTestCase {
         XCTAssertTrue(pageOpened(timeout: 15), "the pushed page has no Back button for the swipe test to look for")
     }
 
-    /// A drag up that starts on the photo scrolls the feed and never opens the page.
-    func testADragUpOnThePhotoScrollsTheFeed() {
+    /// A drag that starts on the photo scrolls the feed and never opens the page. Down, not up: the samples end just
+    /// under the first big card (town-feed 87), so only the way back has room.
+    func testADragOnThePhotoScrollsTheFeed() {
         let link = firstCardLink()
         let top = link.frame.minY
-        photo(of: link, y: 120).press(forDuration: 0.05, thenDragTo: photo(of: link, y: -80))
-        XCTAssertFalse(pageOpened(timeout: 2), "a drag up on the photo pushed the event page")
-        XCTAssertLessThan(link.frame.minY, top - 50, "a drag up that started on the photo didn't scroll the feed")
+        photo(of: link, y: 120).press(forDuration: 0.05, thenDragTo: photo(of: link, y: 320))
+        XCTAssertFalse(pageOpened(timeout: 2), "a drag on the photo pushed the event page")
+        XCTAssertGreaterThan(link.frame.minY, top + 50, "a drag that started on the photo didn't scroll the feed")
     }
 
     /// A Town card has one photo (BP app town-feed 40): a sideways swipe on it rubber-bands and opens

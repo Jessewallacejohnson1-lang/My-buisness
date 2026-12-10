@@ -10,12 +10,6 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
-- 2026-12-09 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush`, `testSingleTapOnPhotoPushesTheEventPage` ·
-  red once each on the Mac on feat/small-cards (town-feed 87), at load 5 to 26: "Timed out while evaluating UI query" in
-  `firstBigTownCard`'s drags down to the first big card · green on their second try, and all 11 of the run passed · tried (same day): the walk down to the big card
-  looks once per half-screen drag, not 25 times, and skeletons hold still in a UI test run (the app sat 25% busy at
-  rest); still red once each for `testADragUpOnThePhotoScrollsTheFeed` and `testSingleTapOnPhotoPushesTheEventPage`
-  (a 200 s hang on the first look, `link.exists`), green on retry · next: find what holds the main thread then
 - 2026-12-08 · `town_feed_top.test.mjs` "a roll leads with the real happenings of the next 7 days, the big ones the
   likeliest first (town-feed 73)" · red once on GitHub (run 47986163355, a7cbd78, a Swift and image change; its parent
   a02dbd2, the same SQL, green ten minutes before): Big Saturday led 55 of 60 rolls against its floor of 57 · green on
@@ -102,6 +96,12 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-09 · `EventCardPhotoTapTests` (all 7) · on feat/small-cards (town-feed 87) a 200 s hang on the first look
+  at the screen, `link.exists` in `firstBigTownCard`, in half the runs and 7 of 7 with the feed opened at one spot ·
+  cause: a News photo card on screen (`-town-news`, which the branch had added for room) keeps the main thread busy
+  under XCUITest's looks; the same spot with Going swapped for an empty block hung too, and with no `-town-news` all 7
+  passed on the first try · fix in this commit: no `-town-news`, and the drag test drags down, where there is room ·
+  the News card itself is BP app town-feed 88
 - 2026-12-06 · `EventCalendarPageTests.testNextMonthTurnsTheMonthOnTheBlockPartyTabsCalendar` · red in 2 of 3 full runs
   on feat/calendar-for-you, and in 1 of 29 runs alone on main (7 more passed in 23 to 37 s, against 8 s) ·
   each photo the Event calendar draws ran Vision's face and saliency look on the simulator's CPU, all at once, and one
