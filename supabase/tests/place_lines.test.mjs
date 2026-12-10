@@ -92,3 +92,12 @@ test('what you follow leads the feed\'s end, and a closed place or one not liste
   await deal('2026-11-24 15:00+00');
   assert.equal((await wall()).at(-1), 'new', 'not listed yet: last');
 });
+
+test("a Thin place taken out leaves the feed's end, and its row still reads, for typing and its page", async () => {
+  await db.query(`update public.places set thin_at = now() where name = 'p20'`);
+  assert.ok(!(await feed('2026-11-24 15:00+00')).includes('p20'));
+  const rows = await as('anon', `select name from public.places where name = 'p20'`);
+  assert.deepEqual(rows, [{ name: 'p20' }]);
+  await db.query(`update public.places set thin_at = null where name = 'p20'`);
+  assert.ok((await feed('2026-11-24 15:00+00')).includes('p20'), 'back the day it is cleared');
+});

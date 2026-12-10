@@ -1134,6 +1134,39 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.aroundTown(seed: 7).count, 10, "11 to deal, two whole blocks")
     }
 
+    /// A Thin place taken out (BP app thin-places 03): `places.thin_at` as Postgres sends it reads without failing the
+    /// places; the place leaves the rows, the pills, the part of the day's row, Around town and Follow's circles, and
+    /// typing still finds it, here and in Follow's search box.
+    func testAThinPlaceTakenOutIsFoundOnlyByTyping() throws {
+        let json = """
+        [{"id": "a", "place_id": "stjoe-mini-storage", "name": "St Joe Mini-Storage", "lat": 45.5, "lon": -94.3,
+          "family": "business", "primary_type": "storage", "types": ["storage"], "address": null, "logo_url": null,
+          "entry_id": "st-joe-mini-storage", "thin_at": "2026-12-10T14:09:34.123456+00:00",
+          "search_logo": {"url": "https://x.supabase.co/a.webp", "hue": 80, "chroma": true}},
+         {"id": "b", "place_id": "stjoe-bruno-press", "name": "Bruno Press", "lat": 45.5, "lon": -94.3,
+          "family": "food", "primary_type": "cafe", "types": [], "address": null, "logo_url": null, "thin_at": null}]
+        """
+        var pois = try Supabase.decode(Data(json.utf8), as: [POI].self)
+        XCTAssertEqual(pois.map(\.name), ["St Joe Mini-Storage", "Bruno Press"], "the date never costs the places")
+        XCTAssertNotNil(pois[0].thinAt)
+        XCTAssertNil(pois[1].thinAt)
+        pois[0].hours = PlaceHours(days: Array(repeating: [8 * 60 ..< 18 * 60], count: 7))
+        let model = SearchModel(supabase: supabase, defaults: defaults)
+        model.show(pois, photos: ["st-joe-mini-storage": [picture("storage")]])
+        XCTAssertTrue(model.row(.business).isEmpty, "off the logo wall")
+        XCTAssertFalse(model.chips.contains(.businesses), "no pill with only it behind it")
+        XCTAssertFalse(model.happening(at: at(3, 10)).contains { $0.name == "St Joe Mini-Storage" }, "open, but not shown")
+        model.show(events: (0..<9).map { card("E\($0)", day: "2026-11-20") }, now: at(3, 10))
+        XCTAssertEqual(model.aroundTown(seed: 7).count, 5, "9 Events and no place: one whole block")
+        XCTAssertEqual(model.matches(for: "mini storage", in: .all).first?.name, "St Joe Mini-Storage", "typing finds it")
+        XCTAssertEqual(model.matches(for: "storage", in: .businesses).first?.placeID, "a", "its page opens from the row")
+
+        let follow = FollowSuggestions.ordered(FollowSuggestions.build(places: pois, schools: [], pages: [], events: []),
+                                               picked: [])
+        XCTAssertEqual(FollowSuggestions.circles(follow).map(\.name), ["Bruno Press"])
+        XCTAssertEqual(FollowSuggestions.search(follow, "storage").map(\.name), ["St Joe Mini-Storage"])
+    }
+
     /// Newest first, no repeats, eight at most, and kept between launches.
     func testRecents() {
         defaults.set([String](), forKey: SearchModel.recentsKey)
