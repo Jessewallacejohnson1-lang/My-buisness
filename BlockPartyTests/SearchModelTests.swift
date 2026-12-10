@@ -1078,6 +1078,7 @@ final class SearchModelTests: XCTestCase {
         let model = SearchModel(supabase: supabase, defaults: defaults)
         var exhibit = card("Exhibit", day: "2026-11-01", time: "2 PM")
         exhibit.endAt = at(20, 17)
+        exhibit.liveKind = false   // an exhibit, as live: not "Now" all day
         var festival = card("Festival", time: "9 AM")
         festival.endAt = at(5, 18)
         model.show(events: [exhibit, festival, card("Bingo", time: "6:30 PM"), card("Fair", day: "2026-11-04", allDay: true),
