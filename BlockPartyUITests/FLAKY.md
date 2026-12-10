@@ -12,8 +12,10 @@ flake moves to Fixed, dated, and stays there.
 
 - 2026-12-09 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush`, `testSingleTapOnPhotoPushesTheEventPage` ·
   red once each on the Mac on feat/small-cards (town-feed 87), at load 5 to 26: "Timed out while evaluating UI query" in
-  `firstBigTownCard`'s drags down to the first big card · green on their second try, and all 11 of the run passed · no
-  fix yet: watch whether GitHub sees it
+  `firstBigTownCard`'s drags down to the first big card · green on their second try, and all 11 of the run passed · tried (same day): the walk down to the big card
+  looks once per half-screen drag, not 25 times, and skeletons hold still in a UI test run (the app sat 25% busy at
+  rest); still red once each for `testADragUpOnThePhotoScrollsTheFeed` and `testSingleTapOnPhotoPushesTheEventPage`
+  (a 200 s hang on the first look, `link.exists`), green on retry · next: find what holds the main thread then
 - 2026-12-08 · `town_feed_top.test.mjs` "a roll leads with the real happenings of the next 7 days, the big ones the
   likeliest first (town-feed 73)" · red once on GitHub (run 47986163355, a7cbd78, a Swift and image change; its parent
   a02dbd2, the same SQL, green ten minutes before): Big Saturday led 55 of 60 rolls against its floor of 57 · green on

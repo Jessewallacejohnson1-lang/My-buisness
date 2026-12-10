@@ -8,18 +8,27 @@
 import XCTest
 
 extension XCUIApplication {
-    /// The first big Town card's link, its top between a fifth of the way down and the screen's middle: steps of a
-    /// fifth of the screen never carry it past, up under the top bar.
+    /// The first big Town card's link, its top between a tenth of the way down and the screen's middle. Each
+    /// look at the screen is a UI query, and a busy app can time one out (FLAKY.md 2026-12-09), so it drags half a
+    /// screen at a time, slowly, and looks once per drag; a drag that carries the card up under the top bar is
+    /// undone by a short drag back.
     func firstBigTownCard(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let link = buttons["event-card-link"].firstMatch
         // The feed's first cards, before any drag; the big card itself is built only once it nears the screen.
         _ = buttons["small-event-card"].firstMatch.waitForExistence(timeout: 10)
-        var drags = 0
-        while !(link.exists && link.frame.minY <= frame.height * 0.4), drags < 25 {
-            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)),
-                       withVelocity: .slow, thenHoldForDuration: 0.2)
-            drags += 1
+        func drag(from: CGFloat, to: CGFloat) {
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        for _ in 0..<12 {
+            if link.exists {
+                let top = link.frame.minY / frame.height
+                if top < 0.1 { drag(from: 0.4, to: 0.65); continue }
+                if top <= 0.5 { break }
+                drag(from: 0.8, to: 0.8 - (top - 0.3)); continue
+            }
+            drag(from: 0.8, to: 0.3)
         }
         XCTAssertTrue(link.exists, "no big event card on Town", file: file, line: line)
         return link

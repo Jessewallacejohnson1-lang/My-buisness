@@ -251,18 +251,19 @@ struct SmallEventCard: View {
         return town.isEmpty ? [venue] : ["\(venue), \(town)", venue]
     }
 
+    /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08).
+    @ViewBuilder
     private func line(_ glyphName: String, _ text: String, now: Bool) -> some View {
-        HStack(spacing: SmallCardMetric.glyphGap) {
-            if now {
-                Circle().fill(Hue.now).frame(width: PhotoChip.dotSide, height: PhotoChip.dotSide)
-                    .frame(width: SmallCardMetric.face)
-            } else {
+        if now {
+            HappeningNow(onPicture: false)
+        } else {
+            HStack(spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)
+                Text(text)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
             }
-            Text(text)
-                .font(.sans(15))
-                .foregroundStyle(now ? Hue.ink : Hue.inkSecondary)
-                .lineLimit(1)
         }
     }
 
