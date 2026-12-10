@@ -135,7 +135,8 @@ struct DailyLists {
         // What you follow is Following's: what that section shows, no section above takes
         // (school-activities 03).
         let following = DailyFollowing.showing(
-            DailyFollowing.today(from: cards, day: day.id, now: clock, follows: follows)
+            DailyFollowing.today(from: cards, day: day.id, later: isToday ? Set(week.dropFirst().map(\.id)) : [],
+                                 now: clock, follows: follows)
                 .filter { row in topic.map { DailyTopic.matches(row, $0) } ?? true },
             now: clock, without: events + tomorrow, limit: 10)
         // The cards under the rows: today's page under Best of only; a topic, or another day in the week,
