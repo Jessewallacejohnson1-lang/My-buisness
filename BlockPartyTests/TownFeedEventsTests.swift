@@ -2495,14 +2495,47 @@ final class TownFeedEventsTests: XCTestCase {
                                 return [.init(kind: .place, id: "p1")]
                             })
         await town.reload(at: now)
-        await town.loadMore()
+        await town.loadMore(at: now)
         XCTAssertTrue(town.rounds.isEmpty)
         XCTAssertFalse(town.loadingMore, "a failed round leaves no skeleton")
         XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id), ["event:a", "caught-up"],
                        "offline the list still ends on the line, which asks again when it comes back on screen")
         fail.value = false
-        await town.loadMore()
+        await town.loadMore(at: now + TownFeed.retryWait - 1)
+        XCTAssertTrue(town.rounds.isEmpty, "not asked again at once: offline the end never asks without a stop")
+        await town.loadMore(at: now + TownFeed.retryWait)
         XCTAssertEqual(town.rounds.count, 1)
+    }
+
+    func testAnEmptyRoundEndsTheAskingUntilAFreshOrder() async {
+        let asked = Box(0)
+        let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
+                            readMore: { _, _, _ in asked.value += 1; return [] })
+        await town.reload(at: now)
+        await town.loadMore()
+        await town.loadMore()
+        await town.loadMore()
+        XCTAssertEqual(asked.value, 1, "past an empty round the end asks no more (town-feed 89)")
+        XCTAssertEqual(town.rounds.count, 1)
+        await town.reload(at: now)
+        await town.loadMore()
+        XCTAssertEqual(asked.value, 2, "a fresh order asks again")
+    }
+
+    func testARoundSearchCantDrawEndsTheAskingUntilSearchDrawsIt() async {
+        let asked = Box(0)
+        let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
+                            readMore: { _, _, _ in asked.value += 1; return [.init(kind: .place, id: "p1")] })
+        await town.reload(at: now)
+        await town.loadMore()
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now) { _ in nil }.map(\.id), ["event:a", "caught-up"],
+                       "Search hasn't read its places yet: the round draws nothing")
+        await town.loadMore()
+        XCTAssertEqual(asked.value, 1, "a round that drew nothing ends the asking")
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now) { self.place($0) }.map(\.id),
+                       ["event:a", "caught-up", "place:0:p:p1"])
+        await town.loadMore()
+        XCTAssertEqual(asked.value, 2, "once Search draws it, the end asks again")
     }
 
     func testALaterEventSaidNotInterestedToStaysOut() async {

@@ -257,6 +257,12 @@ final class TownFeed {
     private(set) var loadingMore = false
     /// Numbers the rounds' reads, so one that a fresh order or a new account overtook never lands.
     @ObservationIgnored private var moreRead = 0
+    /// The last round put no card in the column: it came back empty, or with places Search hasn't read.
+    /// The end asks no more until it draws one or a fresh order clears the rounds (town-feed 89).
+    @ObservationIgnored private var lastRoundBlank = false
+    /// When the last round failed: offline the end asks again only after `retryWait` (town-feed 89).
+    @ObservationIgnored private var failedAt: Date?
+    static let retryWait: TimeInterval = 5
 
     /// What shows past the ranked list: "You're all caught up", at once, so offline or between rounds the
     /// list still ends on it and it asks again when it comes back on screen; then the later Events not
@@ -271,6 +277,8 @@ final class TownFeed {
         items += later.filter { $0.leavesAt > at && above[$0.id] == nil }
             .compactMap(\.card).filter { !hides.isHidden($0) }.map(TownFeedItem.event)
         for (round, rows) in rounds.enumerated() {
+            let before = items.count
+            defer { if round == rounds.count - 1 { lastRoundBlank = items.count == before } }
             for row in rows {
                 switch row.kind {
                 case .place: if let place = places(row.id) { items.append(.place(place, round: round)) }
@@ -283,9 +291,11 @@ final class TownFeed {
     }
 
     /// Near the end of the column: the next round. The first brings the later Events with its places.
-    /// One at a time; a failed one is asked again when the end comes near again.
-    func loadMore() async {
-        guard !loadingMore, let entries, !entries.isEmpty else { return }
+    /// One at a time; none past a round that drew nothing (town-feed 89); a failed one is asked again
+    /// when the end comes near again, once `retryWait` has passed.
+    func loadMore(at now: Date = Date()) async {
+        guard !loadingMore, let entries, !entries.isEmpty, !lastRoundBlank,
+              failedAt.map({ now.timeIntervalSince($0) >= Self.retryWait }) ?? true else { return }
         loadingMore = true
         let mine = moreRead, round = rounds.count
         do {
@@ -298,8 +308,11 @@ final class TownFeed {
                 later = newLater
             }
             rounds.append(rows)
+            lastRoundBlank = rows.isEmpty
+            failedAt = nil
         } catch {
             guard mine == moreRead else { return }
+            failedAt = now
             Log.network("TownFeed: round \(round) past the list: \(error)")
         }
         loadingMore = false
@@ -312,6 +325,8 @@ final class TownFeed {
         later = []
         rounds = []
         loadingMore = false
+        lastRoundBlank = false
+        failedAt = nil
     }
 
     /// The events still on, in the database's order.
