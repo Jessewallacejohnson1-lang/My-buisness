@@ -320,7 +320,8 @@ struct EventOfTheDayPoster: View {
     /// What VoiceOver reads for the link, in the order the poster shows it: its name, when, what it is
     /// ("Lecture") and where, and who's going.
     private var spoken: String {
-        let when = item.partOn(at: now).map { "Now, \($0.title)" }
+        // Under Tomorrow the time alone, as the line shows it, so "Tomorrow" isn't said twice.
+        let when = chip != nil ? event.startSpoken(now: now) : item.partOn(at: now).map { "Now, \($0.title)" }
             ?? (item.isNow(at: now) ? FeedWhenLine.now.spoken : item.whenLine(at: now)?.spoken)
         return [chip ?? "Event of the day", item.title, when, item.whatLine, item.whereLine,
                 actions.rsvp(item)?.top].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
