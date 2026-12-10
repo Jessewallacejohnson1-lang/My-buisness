@@ -40,6 +40,8 @@ nonisolated enum PostButtonMetric {
     static let shrink = Animation.timingCurve(0.25, 0.3, 0.7, 0.9, duration: 0.15)
     static let yellowAgain = Animation.timingCurve(0.2, 0.4, 0.4, 1, duration: 0.15)
     static let glyphBack: Duration = .milliseconds(60)
+    /// The shrink's 150 ms and the ~80 ms it starts late after New post goes (MEASURED, eyes pass).
+    static let landed: Duration = .milliseconds(230)
 
     /// The button's centre on a screen this size: on the tab bar's bottom line, `TabBarMetric.margin` in from the
     /// right and up from the physical bottom edge.
@@ -114,14 +116,16 @@ nonisolated enum PostButtonMetric {
             guard mine == turn else { return }
             Self.instantly { presented = false }
             withAnimation(PostButtonMetric.yellowAgain) { white = false }
-            withAnimation(PostButtonMetric.shrink) { grown = false } completion: { [self] in
+            withAnimation(PostButtonMetric.shrink) { grown = false }
+            // Not the shrink's completion: with New post just dismissed it came 1.4 s late, the circle sitting on the
+            // button with no + (eyes pass, 2026-12-10). The shrink draws a few frames after this line; `landed` covers both.
+            Task { @MainActor in
+                try? await Task.sleep(for: PostButtonMetric.landed)
                 guard mine == turn else { return }
                 drawn = false
-                Task { @MainActor in
-                    try? await Task.sleep(for: PostButtonMetric.glyphBack)
-                    guard mine == turn else { return }
-                    blank = false
-                }
+                try? await Task.sleep(for: PostButtonMetric.glyphBack)
+                guard mine == turn else { return }
+                blank = false
             }
         }
     }
