@@ -314,7 +314,7 @@ struct OnboardingFollowGrid: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var scroll = ScrollPosition()
-    /// The grid's order once read, which follows rearrange.
+    /// The grid's order once read, which follows rearrange: its circles, so no Thin place taken out is pulled up.
     @State private var order: [FollowSuggestion]?
     /// Bumped for a place a follow pulls up, so it arrives as a new tile growing out of the one
     /// followed instead of sliding up from far down the grid.
@@ -331,7 +331,9 @@ struct OnboardingFollowGrid: View {
     private static let space = "follow-grid"
 
     private func reorder() {
-        order = suggestions.map { FollowSuggestions.ordered($0, picked: interests, under18: under18) }
+        order = suggestions.map {
+            FollowSuggestions.circles(FollowSuggestions.ordered($0, picked: interests, under18: under18))
+        }
         showing = [:]
     }
 
@@ -417,7 +419,9 @@ struct OnboardingFollowGrid: View {
     @ViewBuilder private func tiles(_ side: CGFloat) -> some View {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if let order, !order.isEmpty {
-            let shown = q.isEmpty ? FollowSuggestions.circles(order) : FollowSuggestions.search(order, q)
+            // The search box finds a Thin place taken out too: every place the order was made from.
+            let shown = q.isEmpty ? order
+                : FollowSuggestions.search(FollowSuggestions.ordered(suggestions ?? [], picked: interests, under18: under18), q)
             if shown.isEmpty {
                 Text("No places found")
                     .font(.apple(15))
