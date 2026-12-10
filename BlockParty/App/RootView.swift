@@ -791,6 +791,8 @@ struct MainTabsView: View {
             SearchPage(model: searchModel,
                        cards: townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards,
                        news: townFeed.news)
+                // Its map's bubbles and the full map it opens (happening-now 09).
+                .environment(townFeed)
                 // The Town tab reads the feed; a launch straight onto Search reads it here.
                 .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).

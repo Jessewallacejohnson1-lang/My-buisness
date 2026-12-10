@@ -76,7 +76,8 @@ struct SearchNowMap: View {
         }
     }
 
-    /// The bubbles on the still: one per spot, merged where they touch, those off its edges left out.
+    /// The bubbles on the still: one per spot, merged where they touch (no tags under them here, so a bead apart, as
+    /// the mock), those off its edges left out.
     private func bubbles(_ events: [FeedCardItem]) -> [(bubble: TodayBubble, point: CGPoint)] {
         let size = CGSize(width: width, height: NowMapFrame.height)
         guard width > 0 else { return [] }
@@ -91,21 +92,25 @@ struct SearchNowMap: View {
     private func card(_ bubbles: [(bubble: TodayBubble, point: CGPoint)], title: String) -> some View {
         let shape = RoundedRectangle(cornerRadius: NowMapFrame.corner, style: .continuous)
         return Button { show(nil) } label: {
-            ZStack {
-                Hue.mapLand
-                if let shot {
-                    Image(uiImage: shot)
-                        .resizable()
-                        .scaledToFill()
-                        .transition(.opacity)
+            // The still and the bubbles over the ground, never sizing it: a still made at a first, too-wide
+            // measure once pushed the whole page wider.
+            Hue.mapLand
+                .frame(maxWidth: .infinity)
+                .frame(height: NowMapFrame.height)
+                .overlay {
+                    if let shot {
+                        Image(uiImage: shot)
+                            .resizable()
+                            .scaledToFill()
+                            .transition(.opacity)
+                    }
                 }
-                ForEach(bubbles, id: \.bubble.id) { b in
-                    TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
-                        .position(b.point)
+                .overlay {
+                    ForEach(bubbles, id: \.bubble.id) { b in
+                        TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
+                            .position(b.point)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: NowMapFrame.height)
             .pictureGrows()
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) }
@@ -147,8 +152,17 @@ struct SearchNowMap: View {
         }
         .overlay(alignment: .bottomTrailing) { MapCredit() }
         .animation(Motion.smooth, value: shot != nil)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // Never past the screen's: Search's page first measures far wider (SearchAtRest).
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
+            let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?
+                .screen.bounds.width ?? new
+            width = min(new, screen - 2 * SearchMetric.side)
+        }
         .task(id: width) { await makeShot() }
+        // Each bubble's picture, so it comes on with its photo, not the empty glass.
+        .task(id: bubbles.map(\.bubble.id)) {
+            POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
+        }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
             SJMapView(onClose: { open = false }, request: door, afterToday: true)
                 .environment(\.hostOpener, nil)
@@ -165,10 +179,12 @@ struct SearchNowMap: View {
     }
 
     private func makeShot() async {
-        guard width > 0, Self.lastShot?.width != width else { return }
-        let image = await SmallMapShot.make(at: NowMapFrame.center, size: CGSize(width: width, height: NowMapFrame.height),
+        guard width > 0 else { return }
+        if let last = Self.lastShot, last.width == width { shot = last.image; return }
+        let asked = width
+        let image = await SmallMapShot.make(at: NowMapFrame.center, size: CGSize(width: asked, height: NowMapFrame.height),
                                             scale: displayScale, zoom: NowMapFrame.zoom)
-        guard let image else { return }
+        guard let image, asked == width else { return }
         Self.lastShot = (width, image)
         shot = image
     }
