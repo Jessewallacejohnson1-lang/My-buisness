@@ -1184,10 +1184,11 @@ final class SearchModel {
             guard item.card?.image.isPhoto == true, let when = item.card?.when else { return nil }
             var item = item
             if let tomorrow {
-                guard TimeWords.fits(start: when.start, end: when.end, timed: when.timed, in: tomorrow, now: now,
+                // Only what starts tomorrow, as Daily's tomorrow (first-look 01): one already on tonight stays out.
+                guard Town.day(when.start) > Town.day(now),
+                      TimeWords.fits(start: when.start, end: when.end, timed: when.timed, in: tomorrow, now: now,
                                      calendar: cal) else { return nil }
-                item.sub = when.start < tomorrow.lowerBound ? "Until \(when.until(now))"
-                    : when.timed ? Town.clock(when.start) : "All day"
+                item.sub = when.timed ? Town.clock(when.start) : "All day"
                 item.subIsWhen = true
             } else {
                 guard when.end > now, when.start < ends else { return nil }
@@ -1198,7 +1199,7 @@ final class SearchModel {
         .sorted { a, b in
             // Tomorrow's keep the Town feed's order, timed first.
             let order = { (i: SearchItem, w: EventWhen) in
-                (w.timed ? 0 : 1, w.isOn(now) ? 0 : 1, tomorrow == nil ? 0 : feed[i.card?.id ?? ""] ?? .max, w.start) }
+                (w.timed ? 0 : 1, tomorrow == nil && w.isOn(now) ? 0 : 1, tomorrow == nil ? 0 : feed[i.card?.id ?? ""] ?? .max, w.start) }
             return order(a.0, a.1) < order(b.0, b.1)
         }
         .map(\.0)

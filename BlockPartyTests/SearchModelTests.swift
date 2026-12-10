@@ -1078,7 +1078,9 @@ final class SearchModelTests: XCTestCase {
         let model = SearchModel(supabase: supabase, defaults: defaults)
         var exhibit = card("Exhibit", day: "2026-11-01", time: "2 PM")
         exhibit.endAt = at(20, 17)
-        model.show(events: [exhibit, card("Bingo", time: "6:30 PM"), card("Fair", day: "2026-11-04", allDay: true),
+        var festival = card("Festival", time: "9 AM")
+        festival.endAt = at(5, 18)
+        model.show(events: [exhibit, festival, card("Bingo", time: "6:30 PM"), card("Fair", day: "2026-11-04", allDay: true),
                             card("Jazz", day: "2026-11-04", time: "7:30 PM"), card("Choir", day: "2026-11-04", time: "5:30 PM"),
                             card("Late", day: "2026-11-05", time: "1 AM"), card("Friday", day: "2026-11-06", time: "9 AM")],
                    now: at(3, 21, 30))
