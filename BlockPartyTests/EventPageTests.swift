@@ -18,6 +18,32 @@ final class EventPageTests: XCTestCase {
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
 
+    /// More this week: the same host, then the same place, then the same kind, each in the Town feed's order, 3 at
+    /// most, within today and the next six days; not the page's own Event, another date of it, one called off or over
+    /// (first-look 08).
+    @MainActor
+    func testMoreThisWeekFillsByHostThenPlaceThenKind() {
+        func card(_ title: String, day: String = "2026-12-10", time: String = "7 PM", host: String = "",
+                  place: String? = nil, kind: EventCategory? = nil, off: Bool = false) -> FeedCardItem {
+            var item = FeedCardItem(id: title, title: title, dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                    goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
+                                    eventDate: day, startTime: time)
+            (item.hostName, item.location, item.category, item.cancelled) = (host, place, kind, off)
+            return item
+        }
+        let page = card("Cabaret", host: "Chorale", place: "Great Hall", kind: .musicArts)
+        let cards = [card("Cabaret", day: "2026-12-11", host: "Chorale"), card("Jazz", kind: .musicArts),
+                     card("Hall talk", place: "Great Hall"), card("Choir tea", host: "Chorale", off: true),
+                     card("Far concert", day: "2026-12-20", kind: .musicArts), card("Bingo", kind: .food),
+                     card("Gone", time: "9 AM", kind: .musicArts), card("Joy", day: "2026-12-13", kind: .musicArts),
+                     card("Band", kind: .musicArts), card("Chorale party", day: "2026-12-12", host: "Chorale"),
+                     page]
+        let now = Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 14))!
+        XCTAssertEqual(EventPage.moreThisWeek(page, cards: cards, now: now).map(\.item.title),
+                       ["Chorale party", "Hall talk", "Jazz"])
+        XCTAssertTrue(EventPage.moreThisWeek(card("Lone", kind: .faith), cards: cards, now: now).isEmpty)
+    }
+
     func testUpcomingEventBecomesFeedCardItem() {
         let item = FeedCardItem(event(imageUrl: Self.photoURL.absoluteString))
 

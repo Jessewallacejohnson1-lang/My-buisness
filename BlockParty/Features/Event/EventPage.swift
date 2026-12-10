@@ -41,6 +41,8 @@ struct EventPage: View {
     @Environment(RealLifeActions.self) private var actions
     /// Every game's newest score, from whatever tab opened the page (codebase-health-2 08); nil in previews.
     @Environment(LiveGames.self) private var live: LiveGames?
+    /// The Town feed's cards, for More this week (first-look 08): no read of its own.
+    @Environment(TownFeed.self) private var townFeed: TownFeed?
     /// The page's hold on Live games while it's open, its own, so two pages of one Event let go one at a time.
     @State private var liveHolder = "page:" + UUID().uuidString
     /// `actions.heartFailureCount` when the heart was last tapped: equal means a tap since the
@@ -863,6 +865,14 @@ struct EventPage: View {
                 EventAbout(text: about)
                     .padding(.top, sun ? EventLook.sunSectionTop : EventLook.aboutTop)
             }
+
+            // Somewhere to go next, never a dead end (first-look 08). None: no section.
+            // Not in the Review queue: its sheet's stack opens no Event from a row.
+            let more = reviewing ? [] : Self.moreThisWeek(item, cards: townFeed?.cards ?? [], now: .now)
+            if !more.isEmpty {
+                EventMoreThisWeek(events: more)
+                    .padding(.top, sun ? EventLook.sunSectionTop : EventLook.aboutTop)
+            }
         }
         .padding(.horizontal, EventLook.side)
         .padding(.bottom, Metric.contentBottom)
@@ -1435,6 +1445,30 @@ struct EventPage: View {
 
     /// About's words: its description, led by what it is part of when its flyer lists other things too ("Part of Sal's
     /// Bar & Grill's lineup"; Jesse, 2026-11-10, BP app town-feed 59), the line alone without a description.
+    /// More this week (first-look 08): up to 3 other Events of today and the next six days, not over or called off,
+    /// from the same host, then the same place, then the same kind, each step in the Town feed's order. Another date
+    /// of this same Event isn't "more".
+    static func moreThisWeek(_ item: FeedCardItem, cards: [FeedCardItem], now: Date) -> [DailyEvent] {
+        let end = Town.gregorian.date(byAdding: .day, value: DailyWeek.length, to: Town.gregorian.startOfDay(for: now)) ?? now
+        let title = item.title.lowercased()
+        let events = cards.lazy.filter { $0.title.lowercased() != title && !$0.cancelled }
+            .compactMap { YouCalendar.event(from: $0) }
+            .filter { !$0.isOver(now) && $0.starts < end }
+        let steps: [(FeedCardItem) -> Bool] = [
+            { !item.hostName.isEmpty && $0.hostName == item.hostName },
+            { item.location != nil && $0.location == item.location },
+            { item.category != nil && $0.category == item.category }]
+        var more: [DailyEvent] = []
+        for step in steps {
+            for event in events where more.count < moreShown && step(event.item) && !more.contains(where: { $0.id == event.id }) {
+                more.append(event)
+            }
+        }
+        return more
+    }
+
+    static let moreShown = 3
+
     static func aboutText(_ description: String?, lineup host: String? = nil) -> String? {
         let part = nonempty(host).map { "Part of \($0)\(($0.hasSuffix("s") ? "'" : "'s")) lineup" }
         let words = [part, nonempty(description)].compactMap { $0 }

@@ -968,6 +968,56 @@ struct EventAbout: View {
     }
 }
 
+/// More this week, under About (first-look 08, Eventbrite's Upcoming events): each a Place page's Event row, its
+/// picture, title and "Thu, Dec 10 · 7:30 PM"; a tap opens its Event page.
+struct EventMoreThisWeek: View {
+    let events: [DailyEvent]
+    private typealias Size = PlaceEventsMetric
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Size.listRowTop) {
+            Text("More this week")
+                .font(.display(EventLook.aboutHeading))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(events) { event in
+                // A Place page row's time ("Still on", "All day", the host's words), the day before it.
+                let time = PlaceEvents.time(event, now: Date())
+                let still = time.text == "Still on"
+                let when = still ? time.text : "\(Town.format(event.starts, "EEEMMMd")) · \(time.text)"
+                let spoken = still ? time.spoken : "\(Town.format(event.starts, "EEEEMMMMd")), \(time.spoken)"
+                NavigationLink(value: event.item) {
+                    HStack(alignment: .top, spacing: Size.listPhotoGap) {
+                        Color.white.opacity(0.12)
+                            .frame(width: Size.listPhoto, height: Size.listPhoto)
+                            .overlay { if let url = event.photo { FeedCardURLPhoto(url: url) } }
+                            .pictureGrows()
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(event.item.title)
+                                .font(.sansSemibold(17))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            Text(when)
+                                .font(.sans(15))
+                                .foregroundStyle(.white.opacity(EventLook.dim))
+                                .lineLimit(1)
+                        }
+                        .padding(.top, Size.listTextTop)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(event.item.title), \(spoken)")
+                .accessibilityAddTraits(.isButton)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// An Event page's Attend bar (inside-cards 18; Jesse, 2026-11-06: "remove the share buttion but it on the bottem next
 /// to attend", "change attends button to more neatrual color your pick", "show friends that are going on the left of
 /// bottem pill and if you join it shows your profile too"). At the left the friends' faces and the count, the count
