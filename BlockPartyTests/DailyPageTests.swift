@@ -602,6 +602,26 @@ final class DailyPageTests: XCTestCase {
                                isGoing: { _ in false }, isHearted: { hearted.contains($0.id) })
     }
 
+    /// At night today's page looks to tomorrow (BP app first-look 01): from 9 PM, once today's Event of the day is
+    /// over, tomorrow's shows in its place; before 9 PM, or while today's is still on, nothing of tomorrow's.
+    @MainActor
+    func testTomorrowsPickTakesTheTopFromNinePMOnceTodaysIsOver() {
+        let late = dayCard("Late show", day: "2026-10-01", at: "10 PM")
+        let jazz = dayCard("Jazz Ensemble", day: "2026-10-02", at: "7:30 PM")
+        func lists(at hour: Double, today: [FeedCardItem]) -> DailyLists {
+            let now = town(hour), week = DailyWeek.days(from: now)
+            return DailyLists.make(day: week[0], week: week, now: now,
+                                   picks: today.compactMap { YouCalendar.event(from: $0) },
+                                   tomorrowPicks: [jazz].compactMap { YouCalendar.event(from: $0) },
+                                   cards: [], interests: [], topic: nil,
+                                   isGoing: { _ in false }, isHearted: { _ in false })
+        }
+        XCTAssertEqual(lists(at: 21.5, today: []).tomorrow.map(\.item.title), ["Jazz Ensemble"])
+        XCTAssertEqual(lists(at: 20.5, today: []).tomorrow.map(\.item.title), [])
+        XCTAssertEqual(lists(at: 21.5, today: [late]).tomorrow.map(\.item.title), [])
+        XCTAssertEqual(lists(at: 21.5, today: [late]).events.map(\.item.title), ["Late show"])
+    }
+
     // MARK: For you (daily-tab 25)
 
     private func entry(_ card: FeedCardItem) -> TownFeedEntry { TownFeedEntry(card: card, leavesAt: .distantFuture) }

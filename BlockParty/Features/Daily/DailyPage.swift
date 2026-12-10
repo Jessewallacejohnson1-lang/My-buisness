@@ -94,13 +94,15 @@ struct DailyLists {
     /// Under Following (daily-tab 25): the Town feed's Events of the week, posts and News for you,
     /// on today's page under Best of only. With any, Suggestions' row folds into it.
     var forYou: [TownFeedEntry] = []
+    /// Today's page from 9 PM once its Event of the day is over: tomorrow's, under "Tomorrow" (BP app first-look 01).
+    var tomorrow: [DailyEvent] = []
 
     /// Suggestions' row shows only where For you doesn't take it in (Jesse at daily-tab 25's Check-in 1).
     var showsSuggestions: Bool { forYou.isEmpty }
 
     /// Every event on the page, for its topics.
     var items: [FeedCardItem] {
-        (events + friendsGoing + suggestions).map(\.item) + following.map(\.event.item)
+        (events + tomorrow + friendsGoing + suggestions).map(\.item) + following.map(\.event.item)
     }
 
     /// `day`'s sections, `week` being today and the six days after it. Each leaves out what one
@@ -110,7 +112,11 @@ struct DailyLists {
     /// a Sports pick finds the day's games the Town feed leaves out (BP app game-card 38). `friendGames`: the calendar's
     /// games a friend is Going to that the feed leaves out, for Friends are going (game-card 42). `follows`: what you follow
     /// as the hello pill read it, for Following's pictures (nil before that read).
+    /// The hour (Town clock) from which today's page, its Event of the day over, shows tomorrow's (first-look 01).
+    static let tomorrowFrom = 21
+
     static func make(day: DailyWeekDay, week: [DailyWeekDay], now: Date, picks: [DailyEvent],
+                     tomorrowPicks: [DailyEvent] = [],
                      cards: [FeedCardItem], posts: [TownPost] = [], news: [TownNews] = [],
                      feed: [TownFeedEntry] = [], games: [DailyEvent] = [], friendGames: [FeedCardItem] = [],
                      follows: [FollowRow]? = nil,
@@ -121,6 +127,9 @@ struct DailyLists {
         let clock = isToday ? now : day.start
         let fits = { (item: FeedCardItem) in topic.map { DailyTopic.matches(item, $0) } ?? true }
         let events = DailyEvent.showing(picks.filter { fits($0.item) }, now: clock, limit: 3)
+        // At night today is over: the top looks to tomorrow (Jesse, first-look 01), and the page stays today's.
+        let night = isToday && events.isEmpty && Town.gregorian.component(.hour, from: now) >= tomorrowFrom
+        let tomorrow = night ? DailyEvent.showing(tomorrowPicks.filter { fits($0.item) }, now: clock, limit: 3) : []
         // Today looks a week ahead; a day picked in the week, that day (Jesse, daily-tab 21).
         let friendDays = Set(isToday ? week.map(\.id) : [day.id])
         // What you follow is Following's: what that section shows, no section above takes
@@ -128,7 +137,7 @@ struct DailyLists {
         let following = DailyFollowing.showing(
             DailyFollowing.today(from: cards, day: day.id, now: clock, follows: follows)
                 .filter { row in topic.map { DailyTopic.matches(row, $0) } ?? true },
-            now: clock, without: events, limit: 10)
+            now: clock, without: events + tomorrow, limit: 10)
         // The cards under the rows: today's page under Best of only; a topic, or another day in the week,
         // shows the rows alone (Jesse at daily-tab 23's Check-in 1).
         let followingCards = isToday && topic == nil
@@ -159,12 +168,12 @@ struct DailyLists {
         let forYou = isToday && topic == nil
             ? DailyForYou.picks(from: feed + dayGames.map { TownFeedEntry(card: $0.item, leavesAt: $0.ends) },
                                 days: week.map(\.id), interests: interests,
-                                shown: Set((events + friendsGoing).map(\.id)).union(followed)
+                                shown: Set((events + tomorrow + friendsGoing).map(\.id)).union(followed)
                                     .union(followingCards.map(\.entryID)),
                                 now: clock)
             : []
         return DailyLists(events: events, friendsGoing: friendsGoing, suggestions: suggestions, following: following,
-                          followingCards: followingCards, forYou: forYou)
+                          followingCards: followingCards, forYou: forYou, tomorrow: tomorrow)
     }
 }
 
@@ -227,6 +236,7 @@ struct DailyPage: View {
         let interests = Interests.get()
         func lists(_ topic: String?) -> DailyLists {
             DailyLists.make(day: day, week: days, now: now, picks: isToday ? events : dayPicks.picks[day.id] ?? [],
+                            tomorrowPicks: isToday && days.count > 1 ? dayPicks.picks[days[1].id] ?? [] : [],
                             cards: cards, posts: posts, news: news, feed: feed,
                             // The day's Events, for a Sports pick's games (BP app game-card 38); one you hid or whose
                             // host you muted stays out, as on Town.
@@ -335,6 +345,7 @@ struct DailyPage: View {
             VStack(spacing: DailyMetric.eventSectionTop) {
                 // Event of the day first (Jesse, daily-tab 18).
                 if !lists.events.isEmpty { EventOfTheDaySection(events: lists.events, now: now) }
+                else if !lists.tomorrow.isEmpty { EventOfTheDaySection(events: lists.tomorrow, now: now, chip: "Tomorrow") }
                 if !lists.friendsGoing.isEmpty { FriendsGoingSection(events: lists.friendsGoing, now: now) }
                 if lists.showsSuggestions, !lists.suggestions.isEmpty {
                     SuggestionsSection(events: lists.suggestions, now: now)
