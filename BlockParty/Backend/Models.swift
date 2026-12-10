@@ -290,9 +290,12 @@ nonisolated struct PlacePicture: Decodable, Hashable, Sendable {
     /// The Event's other own photos after this one, in order: an exhibit's other pieces of its show, which its page
     /// swipes through (BP app event-photos 25). nil on every other picture.
     var morePieces: [Lenient]? = nil
+    /// A photo of its place's kind of Event, not of this one (`place_photos.kind = 'scene'`): it shows on the card,
+    /// but never makes it a big Town card (BP app town-feed 87). nil on every other picture.
+    var scene: Bool? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case url, kind, credit, site, hue, cover, whole, lineup
+        case url, kind, credit, site, hue, cover, whole, lineup, scene
         case width = "w", height = "h", others = "more", flyerBox = "flyer", morePieces = "pieces"
     }
 

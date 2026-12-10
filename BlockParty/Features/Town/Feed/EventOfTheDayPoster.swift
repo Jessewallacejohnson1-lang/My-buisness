@@ -24,6 +24,9 @@ import SwiftUI
 struct EventOfTheDayPoster: View {
     let event: DailyEvent
     let now: Date
+    /// The chip's word when it isn't "Event of the day": "Tomorrow" says the day, so the yellow line is the time alone
+    /// ("7:30 PM", BP app first-look 01).
+    var chip: String? = nil
 
     /// The approved Round 3 page's numbers, at 370 pt wide on a 402 pt phone.
     private enum Metric {
@@ -119,7 +122,7 @@ struct EventOfTheDayPoster: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .top) {
                 HStack(spacing: 8) {
-                    PhotoChip(text: "Event of the day")
+                    PhotoChip(text: chip ?? "Event of the day")
                         // One shadow round the chip's edge, not one under each of its words.
                         .compositingGroup()
                         .shadow(color: .black.opacity(Metric.chipShadow), radius: Metric.chipShadowRadius, y: 1)
@@ -273,7 +276,7 @@ struct EventOfTheDayPoster: View {
         // open, whatever its day: the line at `now` when it isn't the plain one. Else Daily's short day.
         let line = item.whenLine(at: now)
         let moment = line == item.whenLine ? nil : line
-        let text = moment?.text ?? event.dayLine(now: now) ?? item.whenLine?.text
+        let text = moment?.text ?? (chip != nil ? event.startTime(now: now) : event.dayLine(now: now)) ?? item.whenLine?.text
         if on || text != nil {
             CardTime(text: text ?? "", spoken: moment?.spoken, now: on, part: item.partOn(at: now)?.title, color: Hue.brandDisc,
                      game: item.game != nil)
@@ -317,9 +320,10 @@ struct EventOfTheDayPoster: View {
     /// What VoiceOver reads for the link, in the order the poster shows it: its name, when, what it is
     /// ("Lecture") and where, and who's going.
     private var spoken: String {
-        let when = item.partOn(at: now).map { "Now, \($0.title)" }
+        // Under Tomorrow the time alone, as the line shows it, so "Tomorrow" isn't said twice.
+        let when = chip != nil ? event.startSpoken(now: now) : item.partOn(at: now).map { "Now, \($0.title)" }
             ?? (item.isNow(at: now) ? FeedWhenLine.now.spoken : item.whenLine(at: now)?.spoken)
-        return ["Event of the day", item.title, when, item.whatLine, item.whereLine,
+        return [chip ?? "Event of the day", item.title, when, item.whatLine, item.whereLine,
                 actions.rsvp(item)?.top].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 

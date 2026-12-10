@@ -551,6 +551,23 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertEqual(Self.person("A").suggestLine, "Suggested for you")
     }
 
+    /// A neighbour who joined lately says so (BP app first-look 03); a shared friend or Group still comes first.
+    func testANewNeighbourSaysNewInTheTown() throws {
+        var new = Self.person("A")
+        new.newNeighbor = true
+        XCTAssertEqual(new.suggestLine, "New in \(Town.everyday)")
+        new.mutualFriends = 1
+        XCTAssertEqual(new.suggestLine, "1 mutual friend")
+        let row = #"[{"user_id":"u1","display_name":"Ana","avatar_url":null,"since":null,"relation":"none","mutual_friends":0,"friends_since":null,"shared_group":null,"new_neighbor":true}]"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let people = try decoder.decode([Neighbor].self, from: Data(row.utf8))
+        XCTAssertEqual(people.first?.suggestLine, "New in \(Town.everyday)")
+        // An older row with no new_neighbor still decodes.
+        let old = row.replacingOccurrences(of: #","new_neighbor":true"#, with: "")
+        XCTAssertNil(try decoder.decode([Neighbor].self, from: Data(old.utf8)).first?.newNeighbor)
+    }
+
     func testTheReadFillsTheRowInTheServersOrder() async {
         let b = book([Self.person("Kim", mutual: 4), Self.person("Hal", mutual: 2)])
         XCTAssertEqual(b.suggested, [])

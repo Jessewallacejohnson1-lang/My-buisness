@@ -24,13 +24,14 @@ final class LaunchBallTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.otherElements["launch"].waitForExistence(timeout: 10), "the launch didn't play")
 
-        let card = app.buttons["event-card-link"].firstMatch
+        // Town's first Event is a small card since town-feed 87; a tap on its middle opens its page.
+        let card = app.descendants(matching: .any)["small-event-card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), "no event card on Town")
         // Under 1 s on a phone, and the app shows within 6 s whatever happens. A fixed wait, because
         // XCUITest still lists the finished launch's element (hidden from VoiceOver, untouchable)
         // and never sees it go: the tap below is the proof that it went.
         Thread.sleep(forTimeInterval: 9)
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 120)).tap()
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 15), "Town's card didn't open after the launch")
     }
 
@@ -45,10 +46,10 @@ final class LaunchBallTests: XCTestCase {
             app.launchArguments = ["-open-tab", "town", "-town-samples", "-ui-tests", "-launch-play",
                                    "-launch-at", moment, "-daily-samples", "-daily-hour", "12"]
             app.launch()
-            let card = app.buttons["event-card-link"].firstMatch
+            let card = app.descendants(matching: .any)["small-event-card"].firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 10), "no event card on Town")
             Thread.sleep(forTimeInterval: 2)
-            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 120)).tap()
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             XCTAssertEqual(app.buttons["Back"].waitForExistence(timeout: opens ? 15 : 4), opens,
                            opens ? "a tap once the yellow was gone didn't reach Town" : "a tap on the yellow went through to Town")
             app.terminate()

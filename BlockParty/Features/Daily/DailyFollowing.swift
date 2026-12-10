@@ -28,19 +28,24 @@ struct DailyFollowing: Identifiable {
     var photo: URL? { event.item.image.url }
 
     /// In grey after the words: when the event starts ("7 PM", or "Now").
-    func time(now: Date) -> String { event.startTime(now: now) }
+    /// Another day's says it short first, "Sun · 2 PM" (BP app first-look 02).
+    /// Unbroken, so "Tue · 6:30 PM" never splits across two lines.
+    func time(now: Date) -> String {
+        event.dayLine(now: now)?.replacingOccurrences(of: " ", with: "\u{00A0}") ?? event.startTime(now: now)
+    }
 
     /// `day`'s from what you follow: the Town feed's cards it lifts for a follow, an activity or a
     /// whole school (BP app school-activities 03), a person, a Place or a Group you're in (town-feed
     /// 37). None hides the section; DEBUG `-daily-samples` gets the samples. `follows`: what you follow, as the hello
     /// pill read it (`HelloInbox.follows`); nil before that read.
-    static func today(from cards: [FeedCardItem], day: String, now: Date,
+    /// `later`: the week's other days, whose Events today's page shows too (BP app first-look 02).
+    static func today(from cards: [FeedCardItem], day: String, later: Set<String> = [], now: Date,
                       follows: [FollowRow]? = nil) -> [DailyFollowing] {
         #if DEBUG
         if DailySamples.on { return samples(on: now) }
         #endif
         return cards.compactMap { card in
-            guard let name = card.followed, card.eventDate == day, !card.cancelled,
+            guard let name = card.followed, card.eventDate == day || later.contains(card.eventDate ?? ""), !card.cancelled,
                   let event = YouCalendar.event(from: card) else { return nil }
             let face = avatar(of: card, name: name, follows: follows)
             return DailyFollowing(id: "follow-\(card.id)", name: name, avatar: face.url, logo: face.logo,
@@ -72,15 +77,16 @@ struct DailyFollowing: Identifiable {
     }
 
     /// What the rows show (Jesse, 2026-10-06): today's events still on or to come, soonest first,
-    /// leaving out any a section above already shows; `limit` rows at most.
+    /// leaving out any a section above already shows; `limit` rows at most. Then the rest of the week's, soonest
+    /// first, `laterLimit` at most, before the News (Jesse, 2026-12-09, BP app first-look 02: "3").
     static func showing(_ items: [DailyFollowing], now: Date, without shown: [DailyEvent] = [],
-                        limit: Int) -> [DailyFollowing] {
+                        limit: Int, laterLimit: Int = 3) -> [DailyFollowing] {
         let calendar = Town.gregorian
         let shownIDs = Set(shown.map(\.id))
-        return Array(items.filter {
-            !$0.event.isOver(now) && calendar.isDate($0.event.starts, inSameDayAs: now) && !shownIDs.contains($0.event.id)
-        }
-        .sorted { $0.when < $1.when }.prefix(limit))
+        let left = items.filter { !$0.event.isOver(now) && !shownIDs.contains($0.event.id) }.sorted { $0.when < $1.when }
+        let today = left.filter { calendar.isDate($0.event.starts, inSameDayAs: now) }
+        let later = left.filter { !calendar.isDate($0.event.starts, inSameDayAs: now) }
+        return Array((today.prefix(limit) + later.prefix(laterLimit)).prefix(limit))
     }
 
     #if DEBUG
@@ -316,7 +322,13 @@ private struct FollowingRow: View {
         NavigationLink(value: item.event.item) { face }
             .buttonStyle(.press(.squish))
             .countsSeen(item.event.item.id, .event)
-            .accessibilityLabel("\(item.name) \(item.what) \(item.event.startSpoken(now: now))")
+            .accessibilityLabel("\(item.name) \(item.what) \(spokenWhen)")
+    }
+
+    /// Another day's says its weekday first, "Friday, 5 PM", as the row shows "Fri · 5 PM".
+    private var spokenWhen: String {
+        let spoken = item.event.startSpoken(now: now)
+        return item.event.dayLine(now: now) == nil ? spoken : "\(Town.format(item.event.starts, "EEEE")), \(spoken)"
     }
 
     private var face: some View {

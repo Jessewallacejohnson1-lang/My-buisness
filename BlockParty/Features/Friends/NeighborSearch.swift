@@ -27,6 +27,8 @@ struct Neighbor: Identifiable, Hashable, Codable {
     var friendsSince: String? = nil
     /// An approved group you're both in, on a People you may know card (daily-tab 22).
     var sharedGroup: String? = nil
+    /// True when the only reason for a People you may know card is that they joined lately (BP app first-look 03).
+    var newNeighbor: Bool? = nil
     var id: String { userId }
 
     /// "Sam" of "Sam Rivera", for the friend sheet's words.
@@ -41,10 +43,11 @@ struct Neighbor: Identifiable, Hashable, Codable {
     }
 
     /// A suggestion's reason (`suggest-reason`): the friends you share, else the group you're both
-    /// in, else Instagram's "Suggested for you" (`suggest-header`) for someone who follows you,
-    /// which is never said.
+    /// in, else "New in St. Joseph" for a neighbour who joined lately (BP app first-look 03), else
+    /// Instagram's "Suggested for you" (`suggest-header`) for someone who follows you, which is never said.
     var suggestLine: String {
-        mutualLine ?? sharedGroup.map { "Both in \($0)" } ?? "Suggested for you"
+        mutualLine ?? sharedGroup.map { "Both in \($0)" }
+            ?? (newNeighbor == true ? "New in \(Town.everyday)" : "Suggested for you")
     }
 
     /// Search's people (search-helpful 08): your friends first, then the most friends you share, else the server's
