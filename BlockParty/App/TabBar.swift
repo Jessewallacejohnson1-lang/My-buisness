@@ -497,7 +497,7 @@ struct BlockPartyTabBar: View {
     }
 }
 
-/// The You tab's photo, as Instagram's profile tab draws it but the squircle (backlog 40), with an ink ring when
+/// The You tab's photo, as Instagram's profile tab draws it, with an ink ring when
 /// selected (GUESSED ring: the recording never selects that tab). Without a photo the tab keeps the
 /// person icon, ink like every icon (taste.md 2026-09-27).
 private struct TabAvatar: View {

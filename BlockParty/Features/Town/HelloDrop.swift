@@ -94,7 +94,7 @@ enum HelloDrop {
         /// line's own first, which names whose picture it is ("Johnnies beat Gusties").
         var initial: String { letter ?? String(text.prefix(1)) }
 
-        /// Its picture is a person's (a contact who joined, a request accepted), so it is the squircle.
+        /// Its picture is a person's (a contact who joined, a request accepted), so it is the blank figure.
         var isPerson: Bool {
             if case .person = target { true } else { false }
         }

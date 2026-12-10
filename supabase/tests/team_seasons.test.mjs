@@ -33,9 +33,10 @@ await db.query(`insert into public.team_seasons (team_id, activity_id, season, w
   JSON.stringify([{ date: '2026-09-05', opponent: 'UW-La Crosse', team_id: null, home: true, us: 24, them: 21 },
                   { date: '2026-11-28', opponent: 'Hanover College', team_id: 'hanover', home: true, us: 52, them: 14 }]),
   JSON.stringify([{ name: 'Passing', cols: ['GP', 'YDS', 'TD'], sort: 'YDS', leader: 'Passing', unit: 'yds', also: 'TD' }])]);
-await db.query(`insert into public.player_season_stats (team_id, activity_id, season, uni, name, pos, stats, hidden,
-  source_url) values ('saint-johns', $1, '2026', '1', 'Trey Feeney', 'QB', '{"Passing":{"GP":12,"YDS":4972,"TD":58}}',
-  false, 'x'), ('saint-johns', $1, '2026', '9', 'Hidden Player', null, '{"Passing":{"GP":1,"YDS":1,"TD":0}}', true, 'x')`,
+await db.query(`insert into public.player_season_stats (team_id, activity_id, season, uni, name, pkey, pos, stats,
+  hidden, source_url) values ('saint-johns', $1, '2026', '1', 'Trey Feeney', 'Trey Feeney', 'QB',
+  '{"Passing":{"GP":12,"YDS":4972,"TD":58}}', false, 'x'), ('saint-johns', $1, '2026', '9', 'Hidden Player',
+  'Hidden Player', null, '{"Passing":{"GP":1,"YDS":1,"TD":0}}', true, 'x')`,
   [FOOTBALL]);
 
 test("a college's season: the read record, its own final after the last game read counts at once, newest first", async () => {
@@ -141,13 +142,31 @@ test('a team with no season read: no record, its own finals as results', async (
 test("the morning's Watch key writes a season and players, and can never show a hidden player again", async () => {
   await db.exec('set role watch');
   try {
-    await db.query(`insert into public.player_season_stats (team_id, activity_id, season, name, stats, source_url)
-      values ('saint-johns', $1, '2026', 'Hidden Player', '{"Passing":{"YDS":"2"}}', 'y')
-      on conflict (team_id, activity_id, season, name) do update set stats = excluded.stats, read_at = now()`, [FOOTBALL]);
+    await db.query(`insert into public.player_season_stats (team_id, activity_id, season, name, pkey, stats, source_url)
+      values ('saint-johns', $1, '2026', 'Hidden Player', 'Hidden Player', '{"Passing":{"YDS":"2"}}', 'y')
+      on conflict (team_id, activity_id, season, pkey) do update set stats = excluded.stats, read_at = now()`, [FOOTBALL]);
     await db.query(`update public.team_seasons set wins = 12 where activity_id = $1`, [FOOTBALL]);
     await assert.rejects(db.query(`update public.player_season_stats set hidden = false where name = 'Hidden Player'`));
   } finally { await db.exec('reset role'); }
   const row = (await db.query(`select hidden, stats from public.player_season_stats where name = 'Hidden Player'`)).rows[0];
   assert.equal(row.hidden, true);
   assert.equal(row.stats.Passing.YDS, '2');
+});
+
+test('two sisters with one short name both show, each with her own line (team-pages 06)', async () => {
+  const SRR = await activity('sartell', 'Girls Soccer');
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, live, source_url)
+    values ('sartell', $1, '2026', false, 'x')`, [SRR]);
+  await db.exec('set role watch');
+  try {
+    for (const [uni, pkey, goals] of [['2', 'ath-1', '4'], ['43', 'ath-2', '9'], ['2', 'ath-1', '5']]) {
+      await db.query(`insert into public.player_season_stats (team_id, activity_id, season, uni, name, pkey, stats,
+        source_url) values ('sartell', $1, '2026', $2, 'S. Bauer', $3, $4, 'x')
+        on conflict (team_id, activity_id, season, pkey) do update set stats = excluded.stats`,
+        [SRR, uni, pkey, JSON.stringify({ Scoring: { G: goals } })]);
+    }
+  } finally { await db.exec('reset role'); }
+  const p = await page(SRR);
+  assert.deepEqual(p.players.map((x) => [x.name, x.uni, x.stats.Scoring.G]).sort(),
+    [['S. Bauer', '2', '5'], ['S. Bauer', '43', '9']]);
 });

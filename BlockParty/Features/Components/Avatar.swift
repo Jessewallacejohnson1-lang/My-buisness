@@ -1,8 +1,8 @@
 //
 //  Avatar.swift
 //  Block Party — a person's, place's, group's or host's picture, the one way the app draws it (BP app
-//  codebase-health 18). A person's is the squircle of onboarding's Photo step (backlog 40, Jesse 2026-11-22: "tweak
-//  all the profile pictures in the app now to the new one"); a place, group or host stays round.
+//  codebase-health 18). Every one is round, a person's too (BP app circle-faces, Jesse 2026-12-09: "switch it back
+//  please", "circles", ending backlog 40's squircle).
 //
 //  A person without a photo is Instagram's blank profile picture (Jesse said yes to it everywhere,
 //  2026-10-26); a place, group or host without one keeps its first letter. The photo
@@ -12,22 +12,9 @@
 
 import SwiftUI
 
-/// A person's picture's shape: the Photo step's squircle, its corner the same share of the side at every size. A
-/// ring or tap shape around a face takes it too, and an inset keeps the corner concentric.
-struct FaceShape: InsettableShape {
-    private var inset: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        let corner = max(0, min(rect.width, rect.height) * Radius.faceShare - inset)
-        return RoundedRectangle(cornerRadius: corner, style: .continuous).path(in: rect.insetBy(dx: inset, dy: inset))
-    }
-
-    func inset(by amount: CGFloat) -> FaceShape {
-        var shape = self
-        shape.inset += amount
-        return shape
-    }
-}
+/// A person's picture's shape, which a ring or tap shape around a face takes too: a circle, as every picture is
+/// (BP app circle-faces).
+typealias FaceShape = Circle
 
 struct Avatar: View {
     /// What shows without a photo, or when it can't load.
@@ -47,28 +34,18 @@ struct Avatar: View {
     let picked: UIImage?
     /// A rounded square with these corners instead of a circle (an Event's host card).
     let corner: CGFloat?
-    /// The squircle: a person, who has the blank figure. A neighbour who hosts an Event is round, as every host
-    /// is (Jesse's yes), so the caller says so.
-    let person: Bool
 
     /// The URL that failed to load, so a dead link shows the blank instead of the light fill.
     @State private var failed: URL?
 
     init(_ url: URL?, size: CGFloat, blank: Blank = .figure, outlined: Bool = false, picked: UIImage? = nil,
-         corner: CGFloat? = nil, person: Bool? = nil) {
+         corner: CGFloat? = nil) {
         self.url = url
         self.size = size
         self.blank = blank
         self.outlined = outlined
         self.picked = picked
         self.corner = corner
-        if let person {
-            self.person = person
-        } else if case .figure = blank {
-            self.person = true
-        } else {
-            self.person = false
-        }
     }
 
     /// From a profile's `avatar_url`.
@@ -98,7 +75,7 @@ struct Avatar: View {
 
     private var shape: AnyShape {
         if let corner { return AnyShape(RoundedRectangle(cornerRadius: corner, style: .continuous)) }
-        return person ? AnyShape(FaceShape()) : AnyShape(Circle())
+        return AnyShape(Circle())
     }
 
     private var blankFace: some View {

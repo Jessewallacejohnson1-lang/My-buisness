@@ -348,7 +348,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The squircle at the left. A tap opens it whole; it drags down to close.
+    /// The circle at the left. A tap opens it whole; it drags down to close.
     private var photo: some View {
         Button {
             Haptics.light()

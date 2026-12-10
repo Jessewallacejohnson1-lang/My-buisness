@@ -3,7 +3,7 @@
 //  Block Party — Adjust: move and zoom a picked photo inside the frame it will show in, before it goes up (BP app
 //  backlog 32; Jesse, 2026-11-17: yes to the mock https://claude.ai/artifact/VNkvCwR1n8jmAUc1DbhtbY,
 //  `references/photo-adjust/`). One screen for a post's photos (the post's own shape or square, a tap on the photo in
-//  New post), the profile photo (a squircle) and the cover (the profile's shape), the last two opening by themselves
+//  New post), the profile photo (a circle) and the cover (the profile's shape), the last two opening by themselves
 //  right after a pick. Apple's own zooming scroll view does the moving: it follows the finger, flings, stretches past
 //  the edge and springs back so the frame stays filled, as Photos' crop does.
 //
@@ -142,10 +142,10 @@ struct PhotoAdjustView: View {
     private enum Metric {
         /// The post's frame starts here from the screen's top (the mock's 130 pt), the bar above it.
         static let postTop: CGFloat = 130
-        /// The squircle leaves 20 pt each side.
+        /// The circle leaves 20 pt each side.
         static let faceInset: CGFloat = 20
         static let hintGap: CGFloat = 18
-        /// Under the squircle the hint sits further off (the mock's 24).
+        /// Under the circle the hint sits further off (the mock's 24).
         static let faceHintGap: CGFloat = 24
         static let barLift: CGFloat = 8
         static let shapeButton: CGFloat = 36
@@ -211,7 +211,7 @@ struct PhotoAdjustView: View {
         }
     }
 
-    /// Everything outside the frame darkened, the frame cut out (a squircle for the profile photo). Drawn as shapes so
+    /// Everything outside the frame darkened, the frame cut out (a circle for the profile photo). Drawn as shapes so
     /// the hole moves with the shape button.
     private func dimmer(_ frame: CGRect, in screen: CGSize) -> some View {
         let edge = shape == .face ? AnyShape(FaceShape()) : AnyShape(Rectangle())

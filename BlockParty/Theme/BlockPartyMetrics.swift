@@ -44,9 +44,8 @@ enum Radius {
     static let shareFace: CGFloat = 14
     /// A small card's host face, Luma's rounded square (BP app town-feed 87, measured off `references/small-cards/luma-upcoming.jpg`).
     static let hostSquare: CGFloat = 3.5
-    /// Onboarding's Name box and Photo squircle, measured off Clubhouse's (BP app onboarding 55,
-    /// `references/profile-clubhouse/SPEC.md`): the box's corner, and a face's iOS smooth corner as a
-    /// share of its side (66.6 on the Photo step's 160, whose inside is Clubhouse's 158 at 65.6): every person's picture (backlog 40).
+    /// Onboarding's Name box, measured off Clubhouse's (BP app onboarding 55, `references/profile-clubhouse/SPEC.md`),
+    /// and a face's grey loading block's corner as a share of its side: half, round as every face is (BP app circle-faces).
     static let nameBox: CGFloat = 4.8
     /// The Phone and Code steps' boxes, measured off Hinge's (BP app onboarding 44 and 45,
     /// `references/phone-hinge/SPEC.md`, `references/code-hinge/SPEC.md`).
@@ -54,7 +53,7 @@ enum Radius {
     static let hingeDigit: CGFloat = 18.3
     /// Follow 3's white search box, Spotify's, measured (BP app onboarding 50, `references/follow-spotify/SPEC.md`).
     static let followSearch: CGFloat = 3.7
-    static let faceShare: CGFloat = 0.416
+    static let faceShare: CGFloat = 0.5
 }
 
 /// The single elevation in the system — one soft, neutral lift. Everything else

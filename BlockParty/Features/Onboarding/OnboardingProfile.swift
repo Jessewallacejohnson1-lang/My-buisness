@@ -5,7 +5,7 @@
 //  "What's your name?" over a First name and a Last name box side by side, then "What Mom calls you" over one box,
 //  at Clubhouse's sizes and spots (BP app `references/profile-clubhouse/SPEC.md`), white boxes on the Code step's grey
 //  fade (BP app launch-ready 25, `references/photo-step-fixes/mock.html`). Then "Add a profile pic" (onboarding 57):
-//  the light blue face squircle on the same fade, its line under the title as Instagram's (launch-ready 26), at the
+//  the light blue face circle on the same fade, its line under the title as Instagram's (launch-ready 26), at the
 //  spots measured in BP app `references/profile-pic-tip/SPEC.md`. The answers live in `OnboardingStore`;
 //  `OnboardingFlow` owns the backdrop, the back arrow, Skip and the Next pill.
 //  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
@@ -165,7 +165,7 @@ private struct OnboardingNameBox: View {
     }
 }
 
-/// "Add a profile pic" with its line under it, as Instagram's (launch-ready 26), over the light blue squircle.
+/// "Add a profile pic" with its line under it, as Instagram's (launch-ready 26), over the light blue circle.
 struct OnboardingPhotoStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
@@ -196,18 +196,18 @@ struct OnboardingPhotoStep: View {
         .padding(.bottom, ProfilePicStep.bottomClear)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .top)
-        // Laid out as if the Name step's keyboard were already gone, so the squircle arrives in its spot
-        // and only the pill rides down with the keyboard (it crossed the squircle on the way).
+        // Laid out as if the Name step's keyboard were already gone, so the circle arrives in its spot
+        // and only the pill rides down with the keyboard (it crossed the circle on the way).
         .ignoresSafeArea(.keyboard)
         // Large text grows the title and the line, never under Skip or Next (an iPhone SE at the largest sizes).
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
-/// The face squircle at the Reference's 184 pt (onboarding 57, `references/profile-pic-tip/SPEC.md`): light blue with the
+/// The face circle at the Reference's 184 pt (onboarding 57, `references/profile-pic-tip/SPEC.md`): light blue with the
 /// app's blank figure while empty and a soft white glow, shimmering while a picked photo loads (an iCloud one can
 /// take a while), then the photo filling it; a black camera badge on its lower right. A tap opens Apple's photo
-/// picker, or asks library or camera when the phone has one, and the photo goes through Adjust's squircle before it lands.
+/// picker, or asks library or camera when the phone has one, and the photo goes through Adjust's circle before it lands.
 struct OnboardingProfilePhoto: View {
     @Bindable var store: OnboardingStore
 
@@ -217,13 +217,13 @@ struct OnboardingProfilePhoto: View {
     @State private var pick: PhotosPickerItem?
     /// A picked photo is on its way in, from the library's pick to Adjust.
     @State private var loading = false
-    /// A photo just picked or taken, in Adjust's squircle before it lands (backlog 32).
+    /// A photo just picked or taken, in Adjust's circle before it lands (backlog 32).
     @State private var adjusting: UIImage?
     /// The camera's photo, held until the camera has gone so Adjust can come up.
     @State private var taken: UIImage?
 
     static let side: CGFloat = 184
-    /// The camera badge: 47 pt, its middle 67.5 right of the squircle's and 64.5 under it.
+    /// The camera badge: 47 pt, its middle 67.5 right of the circle's and 64.5 under it.
     private static let badge: CGFloat = 47
     private static let badgeSpot = CGSize(width: 67.5, height: 64.5)
     private static let shape = FaceShape()
@@ -233,7 +233,7 @@ struct OnboardingProfilePhoto: View {
         Button {
             Haptics.light()
             if Self.hasCamera { asking = true } else { library = true }
-        } label: { squircle }
+        } label: { circle }
         .buttonStyle(.press(.squish))
         // One pick at a time: a second one would race the first.
         .disabled(loading)
@@ -258,7 +258,7 @@ struct OnboardingProfilePhoto: View {
                 if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
                     adjusting = await PhotoCrop.shrunk(image)
                 } else {
-                    Haptics.error()   // an iCloud photo offline: the squircle stops shimmering, empty again
+                    Haptics.error()   // an iCloud photo offline: the circle stops shimmering, empty again
                 }
                 pick = nil
                 loading = false
@@ -272,9 +272,9 @@ struct OnboardingProfilePhoto: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { store.photo = jpeg }
     }
 
-    private var squircle: some View {
+    private var circle: some View {
         ZStack {
-            // Loading is a skeleton (LoadingGuardTests): the empty squircle shimmers while the photo comes in.
+            // Loading is a skeleton (LoadingGuardTests): the empty circle shimmers while the photo comes in.
             Group {
                 if loading { Self.shape.fill(Hue.profilePicBlue).shimmering() } else { Self.shape.fill(Hue.profilePicBlue) }
             }
@@ -291,7 +291,7 @@ struct OnboardingProfilePhoto: View {
             }
         }
         .frame(width: Self.side, height: Self.side)
-        // Before the badge, so all of the badge takes a tap, its part outside the squircle too.
+        // Before the badge, so all of the badge takes a tap, its part outside the circle too.
         .contentShape(Self.shape)
         .overlay {
             Image(systemName: "camera.fill")

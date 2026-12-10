@@ -195,8 +195,6 @@ struct FollowPicture: View {
     let row: FollowRow
     let size: CGFloat
     var corner: CGFloat? = nil
-    /// An Event's host: round, as every host is, a neighbour included (Jesse's yes to hosts staying circles).
-    var host = false
 
     var body: some View {
         let url = row.picture.flatMap(URL.init)
@@ -232,7 +230,7 @@ struct FollowPicture: View {
                 .accessibilityHidden(true)
         } else {
             Avatar(url, size: size, blank: row.targetType == .profile ? .figure : .initial(row.name, font: size * 0.4),
-                   corner: corner, person: row.targetType == .profile && !host)
+                   corner: corner)
         }
     }
 
@@ -428,7 +426,7 @@ private struct EventHostLine: View {
                             .accessibilityHidden(true)
                     } else {
                         FollowPicture(row: host, size: EventHostRow.picture,
-                                      corner: host.targetType == .profile ? nil : EventHostRow.pictureCorner, host: true)
+                                      corner: host.targetType == .profile ? nil : EventHostRow.pictureCorner)
                     }
                 }
                 .pictureGrows()
@@ -532,7 +530,7 @@ private struct EventHostLine: View {
             HostMarkDisc(picture: face, name: host.name, size: size)
                 .accessibilityHidden(true)
         } else if EventHostRow.showsPhoto(host, cover: cover) {
-            FollowPicture(row: host, size: size, host: true)
+            FollowPicture(row: host, size: size)
         } else {
             Circle()
                 .fill(.white)

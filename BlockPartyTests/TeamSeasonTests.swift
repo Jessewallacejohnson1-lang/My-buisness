@@ -80,6 +80,13 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertNil(TeamSeasonWords.number("-"))
     }
 
+    /// Two sisters are both "S. Bauer" (team-pages 06): each is her own row, told apart by her number.
+    func testTwoSistersWithOneShortNameAreTwoRows() {
+        let one = TeamSeason.Player(uni: "2", name: "S. Bauer", pos: nil, stats: [:])
+        let two = TeamSeason.Player(uni: "43", name: "S. Bauer", pos: nil, stats: [:])
+        XCTAssertNotEqual(one.id, two.id)
+    }
+
     // MARK: Meet results (team-pages 04)
 
     /// Sartell-St. Stephen girls swim as the 04 version of `team_season` answers it: duals and meets in `meets`,

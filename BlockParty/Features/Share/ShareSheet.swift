@@ -181,7 +181,7 @@ struct ShareSheet: View {
                 if let list, let targets = list.targets {
                     ForEach(targets) { target in
                         let done = list.sent.contains(target.id)
-                        ShareRound(word: done ? "Sent" : target.name, dim: done, done: done, people: target.isPeople) {
+                        ShareRound(word: done ? "Sent" : target.name, dim: done, done: done) {
                             ChatTargetFace(target: target, size: ShareMetric.circle)
                         } action: {
                             Task { await list.deliver(target) }
@@ -278,8 +278,6 @@ private struct ShareRound<Face: View>: View {
     var dim = false
     var done = false
     var fill: Color? = nil
-    /// A person or two, so the squircle; an Event, a Group and the buttons stay round.
-    var people = false
     @ViewBuilder let face: () -> Face
     let action: () -> Void
 
@@ -289,7 +287,7 @@ private struct ShareRound<Face: View>: View {
                 face()
                     .frame(width: ShareMetric.circle, height: ShareMetric.circle)
                     .background { if let fill { Circle().fill(fill) } }
-                    .clipShape(people ? AnyShape(FaceShape()) : AnyShape(Circle()))
+                    .clipShape(Circle())
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "checkmark")
                             .font(.glyph(ShareMetric.badgeGlyph, weight: .bold))

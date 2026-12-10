@@ -3681,7 +3681,7 @@ Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submi
 ## BL Grafx
 ```yaml
 id: bl-grafx
-status: proposed
+status: retired
 tier: listed
 category: "home_service"
 place_type: "Business"
@@ -3696,7 +3696,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 7 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://blgrafx.com/ no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes).
+Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 7 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://blgrafx.com/ no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes). Retired 2026-12-09: likely closed: its website has no DNS record since 2024 and no page of its own was found (Unknown in the Dec 4 data audit). Hidden in the app (`places.closed_at`), Jesse's yes (BP app come-back 04).
 
 ## Bliss Direct Media
 ```yaml
@@ -7993,7 +7993,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: Active 
 ## Sisters & Company
 ```yaml
 id: sisters
-status: proposed
+status: retired
 tier: listed
 category: "second_hand_store"
 place_type: "Business"
@@ -8008,7 +8008,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4:30 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4:30 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted. Retired 2026-12-09: likely closed: nothing after its 2014 opening story; no website or Facebook page (Unknown in the Dec 4 data audit). Hidden in the app (`places.closed_at`), Jesse's yes (BP app come-back 04).
 
 ## Six · Twelve Boutique
 ```yaml
@@ -9180,7 +9180,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Greater Minnesota Mentoring Academy
 ```yaml
 id: greater-minnesota-mentoring-academy
-status: proposed
+status: retired
 tier: listed
 category: "education"
 place_type: "School / college"
@@ -9194,7 +9194,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Retired 2026-12-09: likely closed: its GiveMN page now shows OneCommunity Alliance in St. Cloud (Unknown in the Dec 4 data audit). Hidden in the app (`places.closed_at`), Jesse's yes (BP app come-back 04).
 
 ## Kidstop
 ```yaml
@@ -9224,7 +9224,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Lillian Leonard Primary
 ```yaml
 id: lillian-leonard-primary
-status: proposed
+status: retired
 tier: listed
 category: "elementary_school"
 place_type: "School / college"
@@ -9239,7 +9239,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.9). Unreviewed — tier `listed`, so it publishes nothing until promoted. Inside `academy-little-saints` since 2026-11-19: held in Little Saints Academy's building (The Newsleaders, 2017, thenewsleaders.com/?p=108362); neither check found proof it still runs after 2017; two separate checks agreed (BP app place-pages 09).
+Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.9). Unreviewed — tier `listed`, so it publishes nothing until promoted. Inside `academy-little-saints` since 2026-11-19: held in Little Saints Academy's building (The Newsleaders, 2017, thenewsleaders.com/?p=108362); neither check found proof it still runs after 2017; two separate checks agreed (BP app place-pages 09). Retired 2026-12-09: likely closed: nothing after its 2017 opening story; Little Saints Academy no longer names it (Unknown in the Dec 4 data audit). Hidden in the app (`places.closed_at`), Jesse's yes (BP app come-back 04).
 
 ## Meyer Farm Project
 ```yaml

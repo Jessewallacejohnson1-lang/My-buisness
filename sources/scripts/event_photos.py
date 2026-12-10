@@ -1052,8 +1052,9 @@ def dig_keep(out, dry_run=False, db=None, now=None):
     """The pickers' picks saved as each Event's photo, credited to the page or post it came from: the person's by name,
     else the best fit of the free rungs' photo and its place's own posts, which one picker saw side by side (Jesse,
     2026-11-07: "best fitting and having judgment"). photo_dug_at marked on every Event the dig finished: the free rungs did, and so did
-    its place's posts when it went on to them (or the month's money for them was spent). One the dig didn't finish
-    stays unmarked for the next morning."""
+    its place's posts when it went on to them. One the dig didn't finish stays unmarked for the next morning, and so
+    does one left bare when the month's money for posts was spent: a look that leaves its host's posts unread is no
+    look (Jesse, 2026-12-09, BP app come-back 04 and 08; the morning report's Data health counts a dug Event as looked)."""
     import place_photos
     folder = out / "dig"
     groups, found, laid, picks, reached = free_round(folder)
@@ -1104,7 +1105,8 @@ def dig_keep(out, dry_run=False, db=None, now=None):
                     raise
     if not dry_run:
         Part(folder / "kept.json").each([k for g in done for k in ([f"photo:{g['key']}"] if g["key"] in chosen else [])
-                                         + [f"dug:{e['id']}" for e in g["events"]]], save_one)
+                                         + ([f"dug:{e['id']}" for e in g["events"]]
+                                            if g["key"] in chosen or g["key"] not in skipped else [])], save_one)
     count = lambda gs: sum(len(g["events"]) for g in gs)
     got = [g for g in done if g["key"] in chosen and g["key"] not in unsaved]
     per = ", ".join(f"{r} {count([g for g in got if chosen[g['key']][1][0]['from'] == r])}" for r in RUNGS + ("posts",))
@@ -1980,6 +1982,8 @@ def selftest():
         said = dig_keep(out, db=fake, now=datetime(2026, 11, 7, 14, tzinfo=timezone.utc))
         check("[dig]   still bare: Liver Fry (pages on site; the month's money for posts was spent)" in said,
               f"a title left bare at the limit says why: {said}")
+        check(not {"b2", "b3"} & {p.split("=eq.")[1] for m, p, b in fake.calls if m == "PATCH"},
+              "a title left bare at the limit stays unmarked: its posts weren't read, so it is no look")
 
     def asked(new, kept_rows, others):
         class Kept:
