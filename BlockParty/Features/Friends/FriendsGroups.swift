@@ -61,8 +61,9 @@ struct GroupCircles: View {
     }
 }
 
-/// One Group to join: its picture (logo on its backdrop, else Search's group icon; never its
-/// photos, which carry a credit), name, when it next meets, and Join, the charcoal of Join group.
+/// One Group to join: its picture (logo on its backdrop, else its starter's photo, else its first photo, the meeting
+/// Place's, whose credit shows on the Group page (BP app first-look 04), else Search's group icon), name, when it next
+/// meets, and Join, the charcoal of Join group.
 /// Once you're in, the pill says Joined in the light face and a tap leaves (the See all page).
 struct GroupJoinRow: View {
     let group: TownGroup
