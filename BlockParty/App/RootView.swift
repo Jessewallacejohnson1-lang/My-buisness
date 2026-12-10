@@ -485,6 +485,9 @@ struct MainTabsView: View {
         .environment(you)
         // The Town's Groups, for every screen that shows one.
         .environment(session.groups)
+        // The Event of the day's picks, for the You Agenda's empty day (first-look 06).
+        .environment(session.eventOfTheDay)
+        .environment(session.dayPicks)
         // The friend sheet and its refusals (follows 05).
         .friendSurfaces(friendsBook, actions: actions)
         // Each list the Town feed lands, kept or read: Events of what you follow found since the

@@ -622,6 +622,24 @@ final class DailyPageTests: XCTestCase {
         XCTAssertEqual(lists(at: 21.5, today: [late]).events.map(\.item.title), ["Late show"])
     }
 
+    /// The You Agenda's empty day offers the day's top pick still to come; today, once those are over, from 9 PM
+    /// tomorrow's, marked tomorrow; a past day, nothing (first-look 06).
+    @MainActor
+    func testAnEmptyAgendaDayOffersTheDaysPick() {
+        let talk = YouCalendar.event(from: dayCard("Talk", day: "2026-10-01", at: "6 PM"))!
+        let jazz = YouCalendar.event(from: dayCard("Jazz Ensemble", day: "2026-10-02", at: "7:30 PM"))!
+        let today = Town.gregorian.startOfDay(for: town(10)), tomorrow = today.addingTimeInterval(86400)
+        func offer(at hour: Double, day: Date = today, todays: [DailyEvent] = [talk]) -> String? {
+            YouPage.suggestion(day: day, today: today, now: town(hour), todays: todays,
+                               picks: ["2026-10-02": [jazz]]).map { "\($0.event.item.title)\($0.tomorrow ? " (Tomorrow)" : "")" }
+        }
+        XCTAssertEqual(offer(at: 10), "Talk")
+        XCTAssertEqual(offer(at: 21.5), "Jazz Ensemble (Tomorrow)", "today's is over")
+        XCTAssertNil(offer(at: 20.5), "over, but before 9 PM: nothing")
+        XCTAssertEqual(offer(at: 10, day: tomorrow), "Jazz Ensemble")
+        XCTAssertNil(offer(at: 10, day: today.addingTimeInterval(-86400)))
+    }
+
     // MARK: For you (daily-tab 25)
 
     private func entry(_ card: FeedCardItem) -> TownFeedEntry { TownFeedEntry(card: card, leavesAt: .distantFuture) }

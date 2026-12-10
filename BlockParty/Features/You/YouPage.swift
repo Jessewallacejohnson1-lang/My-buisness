@@ -147,6 +147,8 @@ struct YouPage: View {
     var openGroup: (TownGroup) -> Void = { _ in }
     @Environment(RealLifeActions.self) private var actions
     @Environment(GroupsModel.self) private var groups
+    @Environment(EventOfTheDay.self) private var eventOfTheDay: EventOfTheDay?
+    @Environment(DailyDayPicks.self) private var dayPicks: DailyDayPicks?
     private let agenda = GroupAgenda.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -183,6 +185,15 @@ struct YouPage: View {
                   comingUp: YouCalendar.comingUp(mine, state: agenda.state, now: now))
                 // On every visit and each new week: the list on screen stays meanwhile.
                 .visitTask(id: first) { await model.refresh(now: now) }
+                // The day's Event of the day, and tomorrow's for tonight, for an empty day (first-look 06). Daily
+                // has usually read them already.
+                .visitTask(id: Town.day(day)) {
+                    guard let dayPicks else { return }
+                    let week = DailyWeek.days(from: now)
+                    for other in week.dropFirst() where other.start == day || other.id == week[1].id {
+                        await dayPicks.refresh(other)
+                    }
+                }
         }
         // On every visit, for your Profile's groups and a neighbour's page.
         .visitTask { await groups.read() }
@@ -355,6 +366,18 @@ struct YouPage: View {
         return (today ? "Today, " : "") + "\(Town.format(date, "EEEEMMMMd")), \(count)"
     }
 
+    /// An empty day's one suggestion (first-look 06): the day's top Event of the day still to come; on today once
+    /// those are over, from 9 PM, tomorrow's (Daily's top card then, first-look 01), `tomorrow` saying so.
+    static func suggestion(day: Date, today: Date, now: Date, todays: [DailyEvent],
+                           picks: [String: [DailyEvent]]) -> (event: DailyEvent, tomorrow: Bool)? {
+        let top = { (events: [DailyEvent]) in DailyEvent.showing(events, now: now, limit: 1).first }
+        guard day == today else { return day > today ? top(picks[Town.day(day)] ?? []).map { ($0, false) } : nil }
+        if let event = top(todays) { return (event, false) }
+        guard Town.gregorian.component(.hour, from: now) >= DailyLists.tomorrowFrom,
+              let next = Town.gregorian.date(byAdding: .day, value: 1, to: today) else { return nil }
+        return top(picks[Town.day(next)] ?? []).map { ($0, true) }
+    }
+
     private func pick(_ date: Date, from current: Date) {
         guard date != current else { return }
         Haptics.selection()
@@ -385,6 +408,8 @@ struct YouPage: View {
                    // An empty today points to the next plan; a tap on it picks its day, as a tap
                    // on that day does (ticket 11).
                    next: going.flatMap { YouCalendar.next($0, day: day, now: now) },
+                   suggestion: Self.suggestion(day: day, today: YouCalendar.calendar.startOfDay(for: now), now: now,
+                                               todays: eventOfTheDay?.events ?? [], picks: dayPicks?.picks ?? [:]),
                    pick: { pick(YouCalendar.calendar.startOfDay(for: $0.starts), from: day) },
                    retry: { Task { await model.refresh() } }, open: open, openGroup: openGroup)
     }
