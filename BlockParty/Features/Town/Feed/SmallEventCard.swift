@@ -132,17 +132,17 @@ struct SmallCardTag: View {
     var body: some View {
         Text(text)
             .font(.sansSemibold(going ? 12 : 13))
-            .foregroundStyle(Hue.priceTag)
+            .foregroundStyle(Hue.goingTag)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, going ? SmallCardMetric.tagSide : SmallCardMetric.priceSide)
             .frame(height: going ? SmallCardMetric.tagHeight : SmallCardMetric.priceHeight)
             .background {
                 if going {
-                    Capsule().fill(Hue.priceTagWash)
+                    Capsule().fill(Hue.goingTagWash)
                         .overlay(Capsule().strokeBorder(Hue.surface, lineWidth: SmallCardMetric.tagEdge))
                 } else {
-                    RoundedRectangle(cornerRadius: Radius.priceTag, style: .continuous).fill(Hue.priceTagWash)
+                    RoundedRectangle(cornerRadius: Radius.priceTag, style: .continuous).fill(Hue.goingTagWash)
                 }
             }
     }
@@ -213,7 +213,8 @@ struct SmallEventCard: View {
         if !host.name.isEmpty || price != nil {
             HStack(spacing: SmallCardMetric.faceGap) {
                 if !host.name.isEmpty {
-                    HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear)
+                    HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear,
+                                 corner: Radius.hostSquare)
                     Text(host.name)
                         .font(.sans(14))
                         .foregroundStyle(Hue.inkSecondary)
