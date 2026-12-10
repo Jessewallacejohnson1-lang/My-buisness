@@ -79,7 +79,7 @@ struct GroupJoinRow: View {
             NavigationLink(value: group) {
                 HStack(spacing: FriendsMetric.avatarGap) {
                     Hue.fill
-                        .overlay { YouGroupPicture(group: group) }
+                        .overlay { YouGroupPicture(group: group, placePhoto: true) }
                         .frame(width: FriendsMetric.groupTile, height: FriendsMetric.groupTile)
                         .clipShape(RoundedRectangle(cornerRadius: FriendsMetric.groupTileRadius, style: .continuous))
                     VStack(alignment: .leading, spacing: FriendsMetric.lineGap) {
@@ -164,8 +164,10 @@ struct GroupJoinRow: View {
     }
 
     /// "Sam invited you" while an invite waits (start-a-group 02). Else "Meets tomorrow 6 PM · 12 members": its next get-together in the bell's short words
-    /// (`EventWhen.short`), then the members once someone has joined (the Group page's rule:
-    /// never a zero count). nil with neither.
+    /// (`EventWhen.short`), then the members from 3 (Jesse, BP app first-look 04: no "1 member" on a row). nil with neither.
+    /// The fewest members a row counts (first-look 04).
+    static let countFrom = 3
+
     static func line(_ group: TownGroup, members: Int, now: Date) -> String? {
         if let who = group.invitedBy, !group.joined { return "\(who) invited you" }
         let meets = next(group, now: now)
@@ -175,7 +177,7 @@ struct GroupJoinRow: View {
                 let word = ["Today", "Tonight", "Tomorrow"].contains { when.hasPrefix($0) }
                 return "Meets " + (word ? when.prefix(1).lowercased() + when.dropFirst() : when)
             }
-        let count = members > 0 ? "\(members) \(members == 1 ? "member" : "members")" : nil
+        let count = members >= Self.countFrom ? "\(members) members" : nil
         // "Private · 12 members": a private Group says so, its meetings being its members' (start-a-group 03).
         let parts = [group.isPrivate ? "Private" : nil, meets, count].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")

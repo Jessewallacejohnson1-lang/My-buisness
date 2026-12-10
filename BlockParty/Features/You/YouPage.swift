@@ -415,10 +415,13 @@ struct YouHighlight<Picture: View>: View {
 }
 
 /// A group's picture: its logo on its backdrop as Search draws it, else Search's group icon on
-/// the grey. Never its photos: a saved photo carries its credit wherever it shows (MEMORY.md,
-/// 2026-10-16) and a circle this size has no room for one (Jesse, ticket 09 Check-in 1).
+/// the grey. Never its photos in a circle: a saved photo carries its credit wherever it shows (MEMORY.md,
+/// 2026-10-16) and a circle this size has no room for one (Jesse, ticket 09 Check-in 1). `placePhoto`: the
+/// square Groups-to-join rows show its first photo (the Place it meets at, when it has none of its own), its credit
+/// on the Group page (Jesse, 2026-12-09, BP app first-look 04: "Yes, photo in the square rows").
 struct YouGroupPicture: View {
     let group: TownGroup?
+    var placePhoto = false
 
     /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
     /// (framed-card 04).
@@ -438,6 +441,8 @@ struct YouGroupPicture: View {
         } else if let photo = group?.imageUrl {
             // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02).
             FeedCardURLPhoto(url: photo, loadingFill: Hue.fill)
+        } else if placePhoto, let photo = group?.photos.first {
+            FeedCardURLPhoto(url: photo.url, loadingFill: Hue.fill)
         } else {
             Image(systemName: "person.2")
                 .font(.glyph(glyph))

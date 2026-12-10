@@ -240,14 +240,15 @@ final class FriendsBookTests: XCTestCase {
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
     }
 
-    /// "Meets tonight 6 PM", the bell's short words after "Meets", then the members once there are any.
+    /// "Meets tonight 6 PM", the bell's short words after "Meets", then the members from 3 (first-look 04).
     func testAGroupToJoinSaysWhenItMeetsNext() {
         let monday = Self.townDate(2026, 11, 2, hour: 12)
         func line(_ day: String?, _ time: String?, members: Int = 0) -> String? {
             GroupJoinRow.line(Self.group("G", day, time), members: members, now: monday)
         }
         XCTAssertEqual(line("2026-11-02", "18:00"), "Meets tonight 6 PM")
-        XCTAssertEqual(line("2026-11-03", "09:30", members: 1), "Meets tomorrow 9:30 AM · 1 member")
+        XCTAssertEqual(line("2026-11-03", "09:30", members: 1), "Meets tomorrow 9:30 AM")
+        XCTAssertEqual(line("2026-11-03", "09:30", members: 2), "Meets tomorrow 9:30 AM")
         XCTAssertEqual(line("2026-11-05", "13:00", members: 12), "Meets Thu 1 PM · 12 members")
         XCTAssertEqual(line("2026-11-19", "18:00"), "Meets Nov 19")
         XCTAssertNil(line(nil, nil))
