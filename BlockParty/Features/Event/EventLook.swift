@@ -790,28 +790,8 @@ struct EventSmallMap: View {
         .buttonStyle(.press(.picture(corner: corner)))
         .animation(Motion.smooth, value: shot != nil)
         .accessibilityLabel("See it on the map")
-        .overlay(alignment: .bottomTrailing) { credit }
+        .overlay(alignment: .bottomTrailing) { MapCredit() }
     }
-
-    /// The map's credits, as the full map's ⓘ lists them.
-    private var credit: some View {
-        Menu {
-            Link("© Mapbox", destination: Self.mapbox)
-            Link("© OpenStreetMap", destination: Self.openStreetMap)
-            Link("Improve this map", destination: Self.improve)
-        } label: {
-            Image(systemName: "info.circle")
-                .font(.glyph(EventLook.smallMapCreditGlyph))
-                .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
-                .frame(width: EventLook.smallMapCredit, height: EventLook.smallMapCredit)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Map credits")
-    }
-
-    private static let mapbox = URL(string: "https://www.mapbox.com/about/maps/")!
-    private static let openStreetMap = URL(string: "https://www.openstreetmap.org/copyright")!
-    private static let improve = URL(string: "https://apps.mapbox.com/feedback/")!
 
     /// The Event's photo, else its place's, else its logo, as its bubble on the map; the yellow with none.
     private var pin: some View {
@@ -833,6 +813,28 @@ struct EventSmallMap: View {
     }
 }
 
+/// A small map's credits, as the full map's ⓘ lists them (the Event page's, Search's).
+struct MapCredit: View {
+    var body: some View {
+        Menu {
+            Link("© Mapbox", destination: Self.mapbox)
+            Link("© OpenStreetMap", destination: Self.openStreetMap)
+            Link("Improve this map", destination: Self.improve)
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.glyph(EventLook.smallMapCreditGlyph))
+                .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+                .frame(width: EventLook.smallMapCredit, height: EventLook.smallMapCredit)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Map credits")
+    }
+
+    private static let mapbox = URL(string: "https://www.mapbox.com/about/maps/")!
+    private static let openStreetMap = URL(string: "https://www.openstreetmap.org/copyright")!
+    private static let improve = URL(string: "https://apps.mapbox.com/feedback/")!
+}
+
 /// One still of Block Party's map for the small map (inside-cards 19): Mapbox's snapshotter on the map's own style and
 /// palette, at the map's opening zoom, so it reads as the map it opens. No wordmark (Jesse's 2026-08-14 call) and no
 /// attribution line on a 150 pt still: the full map it opens keeps its ⓘ.
@@ -848,14 +850,15 @@ final class SmallMapShot {
     }
 
     /// The still, or nil when the style or the tiles couldn't load.
-    static func make(at spot: CLLocationCoordinate2D, size: CGSize, scale: CGFloat) async -> UIImage? {
+    static func make(at spot: CLLocationCoordinate2D, size: CGSize, scale: CGFloat,
+                     zoom: Double = SJMapView.openZoom) async -> UIImage? {
         guard size.width > 0 else { return nil }
         let shot = SmallMapShot(size: size, scale: scale)
-        return await withCheckedContinuation { shot.start(at: spot, then: $0) }
+        return await withCheckedContinuation { shot.start(at: spot, zoom: zoom, then: $0) }
     }
 
     /// Recoloured once its style is in, then drawn. Each wait holds this object until it's done.
-    private func start(at spot: CLLocationCoordinate2D, then done: CheckedContinuation<UIImage?, Never>) {
+    private func start(at spot: CLLocationCoordinate2D, zoom: Double, then done: CheckedContinuation<UIImage?, Never>) {
         self.done = done
         waits.append(snapshotter.onStyleLoaded.observeNext { [self] _ in
             BasemapPalette.recolor(snapshotter)
@@ -863,7 +866,7 @@ final class SmallMapShot {
         })
         // A style that never loads would leave the still waiting for good; a tile or a sprite missing still draws.
         waits.append(snapshotter.onMapLoadingError.observe { [self] in if $0.type == .style { finish(nil) } })
-        snapshotter.setCamera(to: CameraOptions(center: spot, zoom: SJMapView.openZoom))
+        snapshotter.setCamera(to: CameraOptions(center: spot, zoom: zoom))
         snapshotter.styleURI = BasemapPalette.style
     }
 

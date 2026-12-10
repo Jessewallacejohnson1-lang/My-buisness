@@ -1,6 +1,6 @@
 //
 //  SearchAtRest.swift
-//  Block Party — Search with nothing typed under All (BP app five-tabs 04): a row named for the part
+//  Block Party — Search with nothing typed under All (BP app five-tabs 04): the map of today's Events (happening-now 09), a row named for the part
 //  of the day ("This morning", "Tonight") of today's Events and the places open now, the Schools'
 //  crests (school-search 01), New in St. Joseph (the week's new Events, each with a New tag), then
 //  Around town, Instagram's Explore grid of what's around town, dealt again each visit. Everything
@@ -38,6 +38,8 @@ struct SearchAtRest: View {
             let now = DailyClock.now(context.date)
             let loading = !(model.eventsLoaded && model.placesLoaded)
             VStack(alignment: .leading, spacing: 0) {
+                // The map first (happening-now 09), on the map's own clock.
+                SearchNowMap(now: TodayBubbleClock.now(context.date))
                 let happening = model.happening(at: now)
                 row(SearchModel.dayPart(now).title, happening, loading: loading)
                 schools

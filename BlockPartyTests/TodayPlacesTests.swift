@@ -100,4 +100,38 @@ final class TodayPlacesTests: XCTestCase {
         XCTAssertFalse(TodayPlaces(events: [calledOff, event("sale", nil)], spots: [:]).dayIsOver(now: at(23)),
                        "an untimed event keeps the day going")
     }
+
+    /// Search's map (happening-now 09) shows today's while one is on or to come, and tomorrow's from the moment the
+    /// last of today's ends; a day with nothing turns to tomorrow at once.
+    func testSearchsMapTurnsToTomorrowOnceTodaysLastEventEnds() {
+        var parade = event("parade", "10 AM")
+        parade.eventDate = "2026-10-31"
+        var nextWeek = event("auction", "6 PM")
+        nextWeek.eventDate = "2026-11-06"
+        let cards = [event("raffle", "5 PM", end: 19), event("dj", "9 PM", end: 23), parade, nextWeek]
+
+        let evening = TodayPlaces.shown(cards, now: at(19.5))
+        XCTAssertEqual(evening.events.map(\.id), ["raffle", "dj"], "the DJ night keeps today")
+        XCTAssertFalse(evening.tomorrow)
+        let late = TodayPlaces.shown(cards, now: at(23.25))
+        XCTAssertEqual(late.events.map(\.id), ["parade"], "tomorrow's, never next week's")
+        XCTAssertTrue(late.tomorrow)
+        XCTAssertTrue(TodayPlaces.shown([parade], now: at(9)).tomorrow, "nothing today: tomorrow's at once")
+        XCTAssertEqual(TodayPlaces.dayAfter(Town.midnight("2026-12-31")!.addingTimeInterval(23.9 * 3600)), "2027-01-01")
+    }
+
+    /// The small map's still puts a spot where Mapbox draws it: the middle in the middle, a spot east to the right
+    /// and north up, 0.01° of longitude about 80 pt at its zoom.
+    func testSearchsMapPutsEachSpotWhereTheStillDrawsIt() {
+        let size = CGSize(width: 370, height: NowMapFrame.height)
+        let middle = NowMapFrame.point(NowMapFrame.center, in: size)
+        XCTAssertEqual(middle.x, 185, accuracy: 0.001)
+        XCTAssertEqual(middle.y, 80, accuracy: 0.001)
+        let east = NowMapFrame.point(CLLocationCoordinate2D(latitude: NowMapFrame.center.latitude,
+                                                            longitude: NowMapFrame.center.longitude + 0.01), in: size)
+        XCTAssertEqual(east.x - 185, 79.6, accuracy: 0.5)
+        let north = NowMapFrame.point(obbink, in: size)
+        XCTAssertLessThan(north.y, 80, "Obbink is north of the middle")
+        XCTAssertGreaterThan(north.x, 185, "and east of it")
+    }
 }
