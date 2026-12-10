@@ -590,8 +590,15 @@ struct MainTabsView: View {
     }
 
     /// The Post button: its circle grows over the screen and New post fades in on it (BP app backlog 45).
+    /// Screenshot runs and UI tests have no account but get past the gate (`RootView.hasAccount`), so DEBUG opens it
+    /// for them too.
     private func openPost() {
-        guard auth.hasAccount else { return }
+        #if DEBUG
+        let shooting = LaunchFlags.has(.skipOnboarding) || LaunchFlags.has(.uiTests)
+        #else
+        let shooting = false
+        #endif
+        guard auth.hasAccount || shooting else { return }
         reveal.open(reduceMotion: reduceMotion)
     }
 
