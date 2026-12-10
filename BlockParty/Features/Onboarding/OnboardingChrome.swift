@@ -64,7 +64,8 @@ struct OnboardingBackdrop: View {
             // Mock v5: the top colour to 32% down, then into the bottom one.
             sky(Hue.deepTop, Hue.deepBottom).opacity(deep ? 1 : 0)
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
-            Hue.bigArtFriends.opacity(white ? 1 : 0)
+            // White in the dark too, as Hinge's fade was: these screens' words and boxes are the light ones.
+            Hue.hingeWhite.opacity(white ? 1 : 0)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
