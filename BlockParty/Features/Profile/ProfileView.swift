@@ -48,6 +48,8 @@ struct ProfileView: View {
     @State private var showingCode = false
     /// Start a group's sheet, from the last row of your Groups (BP app start-a-group 02).
     @State private var startingGroup = false
+    /// Groups just joined from Groups to join, held there on Joined a moment, as on Friends (first-look 07).
+    @State private var holding: Set<String> = []
     /// Switch, from a tap on your name (business-accounts 09).
     @State private var switching = false
 
@@ -96,6 +98,7 @@ struct ProfileView: View {
         openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
         openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
+        joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
         // Room for the tab bar under your Groups, as every tab leaves.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -123,7 +126,7 @@ struct ProfileView: View {
     /// bio or "+ Add bio".
     private var face: ProfileFace {
         let bio = model.bio.trimmingCharacters(in: .whitespacesAndNewlines)
-        let mine = (groups.all ?? []).filter { actions.member($0).isMember }
+        let mine = (groups.all ?? []).filter { actions.member($0).isMember && !holding.contains($0.id) }
         return ProfileFace(
             name: model.displayName.isEmpty ? "Add your name" : model.displayName,
             avatarUrl: model.avatarUrl,
@@ -143,6 +146,15 @@ struct ProfileView: View {
         guard mine.isEmpty else { return [] }
         let ids = Set(mine.map(\.id))
         return Array(FriendsHomePage.groups(all, member: { ids.contains($0.id) }, now: now).open.prefix(2))
+    }
+
+    /// Joined shows on its row, then the Group moves up into yours (`FriendsHomePage.hold`).
+    private func hold(_ group: TownGroup) {
+        holding.insert(group.id)
+        Task {
+            try? await Task.sleep(for: FriendsMetric.joinedHold)
+            _ = holding.remove(group.id)
+        }
     }
 
     // MARK: - Settings

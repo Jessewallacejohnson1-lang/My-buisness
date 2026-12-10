@@ -67,7 +67,7 @@ struct ProfileFace {
     /// Changes when a section comes or goes, so it fades rather than pops.
     fileprivate var shape: [Int] {
         [bio == nil ? 0 : 1, addsBio ? 1 : 0, friends ?? -1, following ?? -1, countsLoading ? 1 : 0, groups.count,
-         going?.count ?? -1]
+         going?.count ?? -1, toJoin.count]
     }
 }
 
@@ -185,6 +185,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
     var openFollowers: (() -> Void)? = nil
     /// Your own page: Start a group, the last row of Groups (BP app start-a-group 02); nil on a neighbour's.
     var startGroup: (() -> Void)? = nil
+    /// A Join on one of Groups to join, so it holds Joined before it moves up into your Groups (first-look 07).
+    var joined: (TownGroup) -> Void = { _ in }
     /// Your own page once a Place is yours: a tap on your name opens Switch (business-accounts 09).
     var switchName: () -> Void = {}
 
@@ -243,7 +245,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                                           action: startGroup)
                                 .padding(.top, Sizes.rowTop)
                             ForEach(face.toJoin) { group in
-                                GroupJoinRow(group: group, tile: Sizes.tile, corner: Sizes.tileCorner,
+                                GroupJoinRow(group: group, joined: joined, tile: Sizes.tile, corner: Sizes.tileCorner,
                                              font: .apple(16, weight: .semibold), side: 0, height: nil)
                                     .padding(.top, Sizes.rowTop)
                             }
