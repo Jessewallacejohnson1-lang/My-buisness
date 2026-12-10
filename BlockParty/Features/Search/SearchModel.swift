@@ -87,6 +87,8 @@ struct SearchItem: Identifiable, Hashable {
     var news: TownNews? = nil
     /// `sub` already says an Event's when, as the row it sits on words it: Tomorrow's row says "7:30 PM" alone.
     var subIsWhen = false
+    /// A Thin place taken out (`POI.thinAt`): typing finds it and its page opens, but no row, shelf or tile shows it.
+    var takenOut = false
 
     /// The line under its name: `sub`, then an activity's next day ("Kennedy · Tomorrow"). An Event's
     /// time is worked out at `now`, as `SearchModel.events` first wrote it, so "In 20 min" ticks down to Now
@@ -662,13 +664,13 @@ final class SearchModel {
     // MARK: Rows
 
     /// One kind's row, in order. Businesses show only with a logo: the row is logos, each
-    /// shown once. Schools show their crests, not their activities.
+    /// shown once. Schools show their crests, not their activities. A Thin place taken out is in none.
     func row(_ kind: SearchItem.Kind) -> [SearchItem] {
         Self.ordered(items.filter { Self.inRow($0, kind) })
     }
 
     private static func inRow(_ item: SearchItem, _ kind: SearchItem.Kind) -> Bool {
-        item.kind == kind && (kind != .business || item.logo?.onWall != false) && item.activity == nil
+        item.kind == kind && (kind != .business || item.logo?.onWall != false) && item.activity == nil && !item.takenOut
     }
 
     /// Whether a kind's row is still waiting on Supabase.
@@ -916,7 +918,7 @@ final class SearchModel {
                               about: nonempty(poi.about), links: poi.links ?? [],
                               hours: poi.hours.flatMap { $0.days.allSatisfy(\.isEmpty) ? nil : $0 }, placeID: poi.id,
                               entryId: poi.entryId,
-                              nameArt: poi.entryId.flatMap { names[$0] })
+                              nameArt: poi.entryId.flatMap { names[$0] }, takenOut: poi.thinAt != nil)
         }
     }
 
@@ -1203,7 +1205,7 @@ final class SearchModel {
             return order(a.0, a.1) < order(b.0, b.1)
         }
         .map(\.0)
-        let open = places.filter { $0.opens && !$0.photos.isEmpty }.compactMap { place -> SearchItem? in
+        let open = places.filter { $0.opens && !$0.photos.isEmpty && !$0.takenOut }.compactMap { place -> SearchItem? in
             guard let status = place.hours?.status(at: now) else { return nil }
             switch status {
             case .open, .closesSoon, .always:
@@ -1239,7 +1241,7 @@ final class SearchModel {
     /// its own tile with it and the rest hold still.
     func aroundTown(seed: UInt64) -> [SearchItem] {
         let shown = events.filter { $0.card?.image.isPhoto == true }
-            + places.filter { $0.opens && !$0.photos.isEmpty }.map { place in
+            + places.filter { $0.opens && !$0.photos.isEmpty && !$0.takenOut }.map { place in
                 var place = place
                 place.photo = place.photos.first.map { .saved($0) }
                 return place

@@ -38,6 +38,8 @@ struct FollowSuggestion: Identifiable, Equatable {
     var events = 0
     /// 18 and over (`places.adults_only`): for adults only.
     var adultsOnly = false
+    /// A Thin place taken out (`POI.thinAt`, BP app thin-places 03): no circle of its own, but the search box finds it.
+    var takenOut = false
 
     var id: FollowTarget { target }
     var isSchool: Bool { categories.contains("school") }
@@ -125,7 +127,7 @@ enum FollowSuggestions {
                                          photo: photo(of: poi, live: poi.entryId.flatMap { photos[$0] } ?? []),
                                          line: poi.followSpot,
                                          categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? [])),
-                                         adultsOnly: poi.adultsOnly == true),
+                                         adultsOnly: poi.adultsOnly == true, takenOut: poi.thinAt != nil),
                         fit, poi.entryId.flatMap { byPlace[$0] } ?? [])
         }
         let fromSchools = schools.map { school in
@@ -241,6 +243,9 @@ enum FollowSuggestions {
         return (next, pulled.map(\.target))
     }
 
+    /// The circles before a search: the order without a Thin place taken out, which only the search box finds.
+    static func circles(_ order: [FollowSuggestion]) -> [FollowSuggestion] { order.filter { !$0.takenOut } }
+
     /// A search: every name or kind that has the words, busiest first.
     static func search(_ all: [FollowSuggestion], _ query: String) -> [FollowSuggestion] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -280,7 +285,7 @@ enum FollowSuggestions {
     /// The first three rows' pictures, read while the steps before are up so the circles come with theirs.
     static func readAhead(_ all: [FollowSuggestion], picked: [String], under18: Bool, width: CGFloat, scale: CGFloat) {
         let side = FollowCircleMetric.side(width)
-        let first = ordered(all, picked: picked, under18: under18).prefix(9)
+        let first = circles(ordered(all, picked: picked, under18: under18)).prefix(9)
         for url in first.compactMap(\.photo) {
             FeedCardImageLoader.shared.readAhead(url, box: CGSize(width: side, height: side), scale: scale)
         }
@@ -412,7 +417,7 @@ struct OnboardingFollowGrid: View {
     @ViewBuilder private func tiles(_ side: CGFloat) -> some View {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if let order, !order.isEmpty {
-            let shown = q.isEmpty ? order : FollowSuggestions.search(order, q)
+            let shown = q.isEmpty ? FollowSuggestions.circles(order) : FollowSuggestions.search(order, q)
             if shown.isEmpty {
                 Text("No places found")
                     .font(.apple(15))
