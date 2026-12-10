@@ -307,6 +307,7 @@ final class TownFeed {
                 actions?.read(newLater.compactMap(\.card))
                 later = newLater
             }
+            Log.network("TownFeed: round \(round) past the list, \(rows.count) rows")
             rounds.append(rows)
             lastRoundBlank = rows.isEmpty
             failedAt = nil
