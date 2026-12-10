@@ -400,6 +400,11 @@ nonisolated enum Hue {
     static let priceTag      = Color(light: 0x2E9E4B, dark: 0x5CCB78)
     static let priceTagWash  = Color(light: 0xEAF6EC, dark: 0x1D3323)
     static let weekday       = Color(light: 0x9A9A96, dark: 0x77756F)
+    /// A small card's clock and pin, Luma's light grey (town-feed 87). Dark value is the agent's pick, unchecked.
+    static let rowGlyph      = Color(light: 0xC2C2C2, dark: 0x5E5D58)
+    /// A small card's green tags (Going, the price), Luma's measured green on its wash. Dark values are the agent's pick, unchecked.
+    static let goingTag      = Color(light: 0x68B64A, dark: 0x7BCB5E)
+    static let goingTagWash  = Color(light: 0xEAF7E6, dark: 0x1D3323)
     /// The Town's Event of the day poster, DICE's dark card (the approved Round 3 page, BP app
     /// event-card 03), which its photo fades into. The same in both appearances: a poster.
     static let poster        = Color(hex: 0x1A1A1A)

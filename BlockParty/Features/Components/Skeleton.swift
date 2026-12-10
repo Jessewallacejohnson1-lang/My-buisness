@@ -77,7 +77,11 @@ struct Shimmer: ViewModifier {
     private static let period: Double = 1.4
 
     func body(content: Content) -> some View {
-        if reduceMotion {
+        // A UI test run holds still: a skeleton left sweeping off screen kept the app 25% busy at rest, and the
+        // photo tests' looks at the screen timed out behind it (BP app town-feed 87, `LaunchFlags.uiTests`).
+        if LaunchFlags.has(.uiTests) {
+            content
+        } else if reduceMotion {
             content.modifier(Breathe())
         } else {
             content.overlay { sweep(over: content) }

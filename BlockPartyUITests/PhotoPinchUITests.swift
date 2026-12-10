@@ -48,11 +48,7 @@ final class PhotoPinchUITests: XCTestCase {
 
     /// A Town card pinches as the poster does, and opens nothing.
     func testATownCardPinchesAndOpensNothing() {
-        let link = app.buttons["event-card-link"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "no event card on Town")
-        // Out from under the tab bar first.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        let link = app.firstBigTownCard()
         link.pinch(withScale: 2.5, velocity: 2)
         XCTAssertFalse(pageOpened(timeout: 2), "a pinch on a Town card opened the Event page")
     }

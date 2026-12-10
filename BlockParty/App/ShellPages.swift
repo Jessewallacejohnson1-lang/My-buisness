@@ -73,6 +73,8 @@ struct ShellPages: ViewModifier {
                 TownPageView(shown: $0).timesOpen("town-page").modifier(ShellPage(session: session))
             }
             .navigationDestination(for: TownBoardRoute.self) { TownBoardPage(route: $0).modifier(ShellPage(session: session)) }
+            // The Town feed's "Going ›" (town-feed 87).
+            .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // Settings' Liked (inside-cards 16).
             .navigationDestination(for: LikedRoute.self) { _ in LikedPage(model: session.likes).modifier(ShellPage(session: session)) }
             // Settings' Following list (follows 02).
