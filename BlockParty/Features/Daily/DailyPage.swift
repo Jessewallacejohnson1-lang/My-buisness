@@ -94,7 +94,7 @@ struct DailyLists {
     /// Under Following (daily-tab 25): the Town feed's Events of the week, posts and News for you,
     /// on today's page under Best of only. With any, Suggestions' row folds into it.
     var forYou: [TownFeedEntry] = []
-    /// Today's page from 9 PM once its Event of the day is over: tomorrow's, under "Tomorrow" (BP app first-look 01).
+    /// Today's page from 5 PM once its Event of the day is over: tomorrow's, under "Tomorrow" (BP app first-look 01, 11).
     var tomorrow: [DailyEvent] = []
 
     /// Suggestions' row shows only where For you doesn't take it in (Jesse at daily-tab 25's Check-in 1).
@@ -105,8 +105,9 @@ struct DailyLists {
         (events + tomorrow + friendsGoing + suggestions).map(\.item) + following.map(\.event.item)
     }
 
-    /// The hour (Town clock) from which today's page, its Event of the day over, shows tomorrow's (first-look 01).
-    static let tomorrowFrom = 21
+    /// The hour (Town clock) from which today's page, its Event of the day over, shows tomorrow's: as soon as tonight's
+    /// ends (Jesse at first-look 11, "yes it should"; 9 PM before).
+    static let tomorrowFrom = 17
 
     /// `day`'s sections, `week` being today and the six days after it. Each leaves out what one
     /// above it shows (SPEC.md); a topic keeps only its own. `picks` are the day's Event of the day

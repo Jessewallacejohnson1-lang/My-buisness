@@ -367,7 +367,7 @@ struct YouPage: View {
     }
 
     /// An empty day's one suggestion (first-look 06): the day's top Event of the day still to come; on today once
-    /// those are over, from 9 PM, tomorrow's (Daily's top card then, first-look 01), `tomorrow` saying so. Only a pick
+    /// those are over, from 5 PM, tomorrow's (Daily's top card then, first-look 01, 11), `tomorrow` saying so. Only a pick
     /// that starts on that day: one begun earlier lands on its first day's Agenda once you Attend, so its card would stay.
     static func suggestion(day: Date, today: Date, now: Date, todays: [DailyEvent],
                            picks: [String: [DailyEvent]]) -> (event: DailyEvent, tomorrow: Bool)? {
@@ -455,8 +455,9 @@ struct YouGroupPicture: View {
 
     /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
     /// (framed-card 04).
-    static func isPhoto(_ group: TownGroup?) -> Bool {
-        group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil && group?.imageUrl != nil
+    static func isPhoto(_ group: TownGroup?, placePhoto: Bool = false) -> Bool {
+        group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil
+            && (group?.imageUrl != nil || placePhoto && group?.photos.isEmpty == false)
     }
     var logoSide = YouMetric.groupLogo
     var glyph = YouMetric.groupGlyph

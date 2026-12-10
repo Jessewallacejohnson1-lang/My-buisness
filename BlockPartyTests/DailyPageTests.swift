@@ -635,10 +635,10 @@ final class DailyPageTests: XCTestCase {
         XCTAssertEqual(DailyPage.listsAt(held: town(23.9), now: town(24.5)), town(24), "a new day: from its midnight")
     }
 
-    /// At night today's page looks to tomorrow (BP app first-look 01): from 9 PM, once today's Event of the day is
-    /// over, tomorrow's shows in its place; before 9 PM, or while today's is still on, nothing of tomorrow's.
+    /// In the evening today's page looks to tomorrow (BP app first-look 01, 11): from 5 PM, once today's Event of the
+    /// day is over, tomorrow's shows in its place; before 5 PM, or while today's is still on, nothing of tomorrow's.
     @MainActor
-    func testTomorrowsPickTakesTheTopFromNinePMOnceTodaysIsOver() {
+    func testTomorrowsPickTakesTheTopFromFivePMOnceTodaysIsOver() {
         let late = dayCard("Late show", day: "2026-10-01", at: "10 PM")
         let jazz = dayCard("Jazz Ensemble", day: "2026-10-02", at: "7:30 PM")
         func lists(at hour: Double, today: [FeedCardItem]) -> DailyLists {
@@ -650,12 +650,13 @@ final class DailyPageTests: XCTestCase {
                                    isGoing: { _ in false }, isHearted: { _ in false })
         }
         XCTAssertEqual(lists(at: 21.5, today: []).tomorrow.map(\.item.title), ["Jazz Ensemble"])
-        XCTAssertEqual(lists(at: 20.5, today: []).tomorrow.map(\.item.title), [])
+        XCTAssertEqual(lists(at: 17.5, today: []).tomorrow.map(\.item.title), ["Jazz Ensemble"])
+        XCTAssertEqual(lists(at: 16.5, today: []).tomorrow.map(\.item.title), [])
         XCTAssertEqual(lists(at: 21.5, today: [late]).tomorrow.map(\.item.title), [])
         XCTAssertEqual(lists(at: 21.5, today: [late]).events.map(\.item.title), ["Late show"])
     }
 
-    /// The You Agenda's empty day offers the day's top pick still to come; today, once those are over, from 9 PM
+    /// The You Agenda's empty day offers the day's top pick still to come; today, once those are over, from 5 PM
     /// tomorrow's, marked tomorrow; a past day, nothing (first-look 06).
     @MainActor
     func testAnEmptyAgendaDayOffersTheDaysPick() {
@@ -668,7 +669,8 @@ final class DailyPageTests: XCTestCase {
         }
         XCTAssertEqual(offer(at: 10), "Talk")
         XCTAssertEqual(offer(at: 21.5), "Jazz Ensemble (Tomorrow)", "today's is over")
-        XCTAssertNil(offer(at: 20.5), "over, but before 9 PM: nothing")
+        XCTAssertEqual(offer(at: 20.5), "Jazz Ensemble (Tomorrow)", "today's is over, after 5 PM")
+        XCTAssertEqual(offer(at: 17.5), "Talk", "today's still to come")
         XCTAssertEqual(offer(at: 10, day: tomorrow), "Jazz Ensemble")
         XCTAssertNil(offer(at: 10, day: today.addingTimeInterval(-86400)))
         let fair = YouCalendar.event(from: dayCard("Winter Fair", day: "2026-10-01", at: "6 PM"))!
