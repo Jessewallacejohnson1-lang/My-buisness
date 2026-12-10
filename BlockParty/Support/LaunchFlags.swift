@@ -629,7 +629,8 @@ nonisolated enum LaunchFlags {
         /// passed, and skips the launch so no test waits it out unless `-launch-play` is passed; and the Town bar runs
         /// without its blur, whose paused animation would hold every XCUITest step to its 60 s idle timeout; and photos
         /// skip Vision's look for faces (`FeedCardImageLoader.load`), centred instead: on the simulator's CPU, a page of
-        /// them held XCUITest's every look for up to 25 s (BP app calendar-month-turn-flake, 2026-12-06).
+        /// them held XCUITest's every look for up to 25 s (BP app calendar-month-turn-flake, 2026-12-06). Skeletons hold still
+        /// with no sweep (`Shimmer`): one left sweeping kept the app busy and timed the photo tests' looks out (town-feed 87).
         case uiTests = "-ui-tests"
         /// `-welcome-photo dogs|millstream` shows that Welcome photo, where each new person otherwise gets one at
         /// random, for a screenshot; the Welcome keeps it for the whole launch (onboarding 54).

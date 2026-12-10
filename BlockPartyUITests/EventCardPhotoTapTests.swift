@@ -28,6 +28,8 @@ final class EventCardPhotoTapTests: XCTestCase {
         // live read otherwise, and with no real event on (most nights) the cards sat a poster's
         // height higher, so a drag from the card carried it under the top bar (red on GitHub
         // 2026-10-30 02:56 and 03:15 UTC, green at 01:59 with a live event on).
+        // No `-town-news`: with a News photo card on screen XCUITest's looks hung 200 s, half the runs (BP app town-feed
+        // 88).
         app.launchArguments = ["-open-tab", "town", "-town-samples", "-ui-tests",
                                "-daily-samples", "-daily-hour", "12"]
         app.launch()
@@ -35,9 +37,7 @@ final class EventCardPhotoTapTests: XCTestCase {
 
     /// The first event card's link: host row and photo.
     private func firstCardLink() -> XCUIElement {
-        let link = app.buttons["event-card-link"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "no event card on Town")
-        return link
+        app.firstBigTownCard()
     }
 
     /// A point on the card's photo, `y` points below the link's top (the host row is 42 pt), and
@@ -87,7 +87,6 @@ final class EventCardPhotoTapTests: XCTestCase {
     /// taps: the poster's heart likes and its Attend goes, and so does the first card's heart once a drag
     /// has brought it out from under the tab bar. With the hold around them, none of them acted.
     func testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps() throws {
-        let link = firstCardLink()
         let poster = app.buttons["event-of-the-day-poster"]
         XCTAssertTrue(poster.waitForExistence(timeout: 10), "no poster on Town")
         let like = try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Like,'"))
@@ -100,9 +99,9 @@ final class EventCardPhotoTapTests: XCTestCase {
         app.buttons["Attend"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Going"].waitForExistence(timeout: 5), "a tap on the poster's Attend didn't go")
 
-        // The first card's own heart, once a drag has brought it out from under the tab bar.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)))
+        // The first big card's own heart, once drags have brought it up the screen (town-feed 87: the poster's
+        // Going section and small cards come first).
+        let link = firstCardLink()
         let cardLike = try XCTUnwrap(likeButton(under: link), "no heart under the first card")
         cardLike.tap()
         let cardLiked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Liked'"), object: cardLike)
@@ -123,13 +122,14 @@ final class EventCardPhotoTapTests: XCTestCase {
         XCTAssertTrue(pageOpened(timeout: 15), "the pushed page has no Back button for the swipe test to look for")
     }
 
-    /// A drag up that starts on the photo scrolls the feed and never opens the page.
-    func testADragUpOnThePhotoScrollsTheFeed() {
+    /// A drag that starts on the photo scrolls the feed and never opens the page. Down, not up: the samples end just
+    /// under the first big card (town-feed 87), so only the way back has room.
+    func testADragOnThePhotoScrollsTheFeed() {
         let link = firstCardLink()
         let top = link.frame.minY
-        photo(of: link, y: 120).press(forDuration: 0.05, thenDragTo: photo(of: link, y: -80))
-        XCTAssertFalse(pageOpened(timeout: 2), "a drag up on the photo pushed the event page")
-        XCTAssertLessThan(link.frame.minY, top - 50, "a drag up that started on the photo didn't scroll the feed")
+        photo(of: link, y: 120).press(forDuration: 0.05, thenDragTo: photo(of: link, y: 320))
+        XCTAssertFalse(pageOpened(timeout: 2), "a drag on the photo pushed the event page")
+        XCTAssertGreaterThan(link.frame.minY, top + 50, "a drag that started on the photo didn't scroll the feed")
     }
 
     /// A Town card has one photo (BP app town-feed 40): a sideways swipe on it rubber-bands and opens
