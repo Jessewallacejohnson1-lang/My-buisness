@@ -762,8 +762,11 @@ struct MainTabsView: View {
                 townFeed: townFeed,
                 eventOfTheDay: eventOfTheDay,
                 places: searchModel.place,
+                going: { [you, actions] in GoingSection.events(model: you, actions: actions, now: $0) ?? [] },
                 tappedAgain: townTappedAgain
             )
+            // The Going section's list is the You tab's: read it here when nothing has yet (town-feed 87).
+            .visitTask { if you.going == nil { await you.refresh() } }
         // Daily shows paper while its first read is out, then its page: the week
         // on top, and under it the picked day, or the named, reserved slot on a
         // day with nothing in it.

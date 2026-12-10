@@ -97,11 +97,33 @@ final class DailyPageTests: XCTestCase {
                        ["follow-1"])
     }
 
+    /// Today's page also shows the week's coming Events from what you follow (BP app first-look 02): today's first,
+    /// then up to 3 later ones, soonest first; a later row says its day short, "Fri · 7 PM".
+    @MainActor
+    func testFollowingAddsTheWeeksComingEventsAfterTodays() {
+        func followed(_ title: String, day: String, at time: String) -> FeedCardItem {
+            var card = dayCard(title, day: day, at: time)
+            card.followed = "Sal's Bar & Grill"
+            return card
+        }
+        let now = town(21.9), week = DailyWeek.days(from: now)
+        let cards = [followed("Bingo", day: week[6].id, at: "6:30 PM"), followed("Raffle", day: week[2].id, at: "5 PM"),
+                     followed("Melody Band", day: week[4].id, at: "2 PM"), followed("Trivia", day: week[5].id, at: "7 PM"),
+                     followed("Tonight", day: week[0].id, at: "10:30 PM"), followed("Next week", day: "2026-10-20", at: "7 PM")]
+        let rows = DailyFollowing.showing(
+            DailyFollowing.today(from: cards, day: week[0].id, later: Set(week.dropFirst().map(\.id)), now: now),
+            now: now, limit: 10)
+        XCTAssertEqual(rows.map(\.event.item.title), ["Tonight", "Raffle", "Melody Band", "Trivia"])
+        XCTAssertTrue(rows[1].time(now: now).hasPrefix(Town.format(rows[1].event.starts, "EEE") + "\u{00A0}·\u{00A0}"), "one unbroken phrase")
+        // Another day picked in the week keeps that day's rows alone.
+        XCTAssertEqual(DailyFollowing.today(from: cards, day: week[2].id, now: now).map(\.event.item.title), ["Raffle"])
+    }
+
     /// A row says when its event starts, "Now" once it has.
     @MainActor
     func testFollowingTimeIsTheStart() {
         let samples = DailyFollowing.samples(on: day)
-        func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ") }
+        func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ") }
         XCTAssertEqual(plain(samples[2].time(now: town(12))), "5:30 PM")
         XCTAssertEqual(samples[0].time(now: town(12)), "Now")
     }

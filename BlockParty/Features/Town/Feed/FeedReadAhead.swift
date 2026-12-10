@@ -112,7 +112,7 @@ extension TownFeedItem {
             return pictures
         case .place(let place, _):
             return FeedPictures(logos: [place.logo?.url].compactMap { $0 })
-        case .caughtUp:
+        case .caughtUp, .going:
             return FeedPictures()
         }
     }

@@ -21,6 +21,9 @@ struct TownView: View {
 
     /// A place as Search holds it, by `places.id`: the feed's places to try (town-feed 23).
     var places: (String) -> SearchItem?
+    /// Your Going, soonest first and not over at the given time: the feed shows the next few under the poster
+    /// (town-feed 87).
+    var going: (Date) -> [DailyEvent]
     /// Goes up by one each time the Town tab is tapped while on Town: scrolled down, the feed
     /// goes to its top; at the top, it reads again as a pull does (BP app town-feed 61).
     var tappedAgain = 0
@@ -57,8 +60,10 @@ struct TownView: View {
         townFeed: TownFeed,
         eventOfTheDay: EventOfTheDay,
         places: @escaping (String) -> SearchItem? = { _ in nil },
+        going: @escaping (Date) -> [DailyEvent] = { _ in [] },
         tappedAgain: Int = 0
     ) {
+        self.going = going
         self.tappedAgain = tappedAgain
         self.onOpenMap = onOpenMap
         self.onOpenNotifications = onOpenNotifications
@@ -168,7 +173,7 @@ struct TownView: View {
                         // Scrolled down it holds as the list under it does, and moves on at the top.
                         TimelineView(.everyMinute) { context in
                             let items = townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: context.date,
-                                                        places: places)
+                                                        places: places, going: going(context.date))
                                 .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
                             let top = items.first.flatMap { item -> String? in
                                 if case .eventOfTheDay(let event) = item { return event.id }
@@ -179,7 +184,9 @@ struct TownView: View {
                                             onCardOnScreen: { townFeed.cardOnScreen($0, $1) },
                                             now: townFeed.posterClock(at: context.date),
                                             onNearEnd: { Task { await townFeed.loadMore() } },
-                                            loadingMore: townFeed.loadingMore)
+                                            loadingMore: townFeed.loadingMore,
+                                            bigFrom: TownFeedItem.town(townFeed.entries ?? [], eventOfTheDay: nil)
+                                                + items.drop { $0.id != TownFeedItem.caughtUp.id })
                                 // The poster comes, changes and goes, and the cards make room,
                                 // rather than popping.
                                 .animation(Motion.smooth, value: top)
