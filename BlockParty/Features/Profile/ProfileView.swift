@@ -48,6 +48,8 @@ struct ProfileView: View {
     @State private var showingCode = false
     /// Start a group's sheet, from the last row of your Groups (BP app start-a-group 02).
     @State private var startingGroup = false
+    /// Groups just joined from Groups to join, held there on Joined a moment, as on Friends (first-look 07).
+    @State private var holding: Set<String> = []
     /// Switch, from a tap on your name (business-accounts 09).
     @State private var switching = false
 
@@ -96,6 +98,7 @@ struct ProfileView: View {
         openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
         openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
+        joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
         // Room for the tab bar under your Groups, as every tab leaves.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -123,6 +126,7 @@ struct ProfileView: View {
     /// bio or "+ Add bio".
     private var face: ProfileFace {
         let bio = model.bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mine = (groups.all ?? []).filter { actions.member($0).isMember && !holding.contains($0.id) }
         return ProfileFace(
             name: model.displayName.isEmpty ? "Add your name" : model.displayName,
             avatarUrl: model.avatarUrl,
@@ -131,8 +135,26 @@ struct ProfileView: View {
             following: model.extras?.following,
             followers: model.extras?.followers,
             countsLoading: model.countsLoading,
-            groups: (groups.all ?? []).filter { actions.member($0).isMember },
+            groups: mine,
+            toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
             addsBio: bio.isEmpty && model.canDescribe)
+    }
+
+    /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest
+    /// get-together), so a new neighbour's Groups is more than Start a group (BP app first-look 07). None once you're in one.
+    static func toJoin(_ all: [TownGroup], mine: [TownGroup], now: Date) -> [TownGroup] {
+        guard mine.isEmpty else { return [] }
+        let ids = Set(mine.map(\.id))
+        return Array(FriendsHomePage.groups(all, member: { ids.contains($0.id) }, now: now).open.prefix(2))
+    }
+
+    /// Joined shows on its row, then the Group moves up into yours (`FriendsHomePage.hold`).
+    private func hold(_ group: TownGroup) {
+        holding.insert(group.id)
+        Task {
+            try? await Task.sleep(for: FriendsMetric.joinedHold)
+            _ = holding.remove(group.id)
+        }
     }
 
     // MARK: - Settings

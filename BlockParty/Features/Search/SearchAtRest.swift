@@ -34,7 +34,8 @@ struct SearchAtRest: View {
     var body: some View {
         // Each minute, so "This morning" turns into "This afternoon" and an Event that started says Now.
         TimelineView(.everyMinute) { context in
-            let now = context.date
+            // Under DEBUG `-daily-hour` holds it too, so Tomorrow's row can be shot by day (BP app first-look 05).
+            let now = DailyClock.now(context.date)
             let loading = !(model.eventsLoaded && model.placesLoaded)
             VStack(alignment: .leading, spacing: 0) {
                 let happening = model.happening(at: now)

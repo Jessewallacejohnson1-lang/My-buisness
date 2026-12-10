@@ -3487,7 +3487,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Avon Ag-Lime
 ```yaml
 id: avon-ag-lime
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "13266 Collegeville Road"
@@ -3500,7 +3500,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: MN SOS assumed name 'Avon Ag Lime' (Huls Bros Trucking) active, renewed 4/29/2026 at this address; old avonaglime.com domain no longer resolves.. Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://www.avonaglime.com no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes).
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: MN SOS assumed name 'Avon Ag Lime' (Huls Bros Trucking) active, renewed 4/29/2026 at this address; old avonaglime.com domain no longer resolves.. Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://www.avonaglime.com no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes). Retired 2026-12-10 on Jesse's yes (BP app thin-places 04, town-verify): the same business as Huls Bros Trucking (its state assumed name, same address and phone): its names are that entry's aka. Hidden in the app (migration 20261210135446).
 
 ## Baldwin Supply Company - St Cloud
 ```yaml
@@ -3643,7 +3643,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Birchwood Electric, Security and Home Technology
 ```yaml
 id: birchwood-electric-security-home-technol
-status: proposed
+status: retired
 tier: listed
 category: "home_service"
 place_type: "Business"
@@ -3657,7 +3657,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://www.birchwoodstandard.com no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes).
+Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website dropped 2026-10-19: http://www.birchwoodstandard.com no longer exists (no DNS record). The place stays (place-photos 07, Jesse's yes). Retired 2026-12-10 on Jesse's yes (BP app thin-places 04, town-verify): Closed: its electrical contractor licence ended by voluntary termination (expired 2024-02-29), its security licence in 2022; no sign of life in a year. Hidden in the app (migration 20261210135446).
 
 ## Birdie’s Pizza & Garden Bar
 ```yaml
@@ -5704,6 +5704,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-05: Own website is
 id: huls-bros-trucking
 status: active
 tier: watched
+aka: ["Avon Ag-Lime", "Avon Ag Lime"]
 category: "travel_and_transportation"
 place_type: "Business"
 address: "13266 Collegeville Rd"
@@ -6004,7 +6005,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so thi
 ## K&A Autobody
 ```yaml
 id: k-autobody
-status: active
+status: retired
 tier: watched
 category: "automotive_service"
 place_type: "Business"
@@ -6018,7 +6019,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Retired 2026-12-10 on Jesse's yes (BP app thin-places 04, town-verify): Moved to 1149 29th Ave NE, Sauk Rapids (same phone; its own Facebook page), outside the Town. Its website link was a Philadelphia namesake. Hidden in the app (migration 20261210135446).
 
 ## K & L Lawncare
 ```yaml
@@ -6796,7 +6797,8 @@ id: mortgages-on-main
 status: proposed
 tier: listed
 place_type: "Business"
-address: "710 County Road 75 # 102"
+address: "303 Cedar St E"
+at: [45.567922, -94.312138]  # Apple Maps' point for the office; Google's is 4 m off (thin-places 04)
 phone: "(320) 271-4666"
 added_by: agent:town-verify
 sources:
@@ -6805,7 +6807,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps listing in St. Joseph, open; moved from County Road 75 to 303 Cedar St E. Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps listing in St. Joseph, open; moved from County Road 75 to 303 Cedar St E. Unreviewed — tier `listed`, so it publishes nothing until promoted. Rechecked 2026-12-10 (thin-places 04): open at 303 Cedar St E (BBB lists M.O.M. St. Joseph, LLC there; a Google review 2026-08-28); its own site shows only Sauk Centre since early 2024.
 
 ## Malibu Tan
 ```yaml

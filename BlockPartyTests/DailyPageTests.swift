@@ -114,7 +114,7 @@ final class DailyPageTests: XCTestCase {
             DailyFollowing.today(from: cards, day: week[0].id, later: Set(week.dropFirst().map(\.id)), now: now),
             now: now, limit: 10)
         XCTAssertEqual(rows.map(\.event.item.title), ["Tonight", "Raffle", "Melody Band", "Trivia"])
-        XCTAssertTrue(rows[1].time(now: now).hasPrefix(Town.format(rows[1].event.starts, "EEE") + " · "))
+        XCTAssertTrue(rows[1].time(now: now).hasPrefix(Town.format(rows[1].event.starts, "EEE") + "\u{00A0}·\u{00A0}"), "one unbroken phrase")
         // Another day picked in the week keeps that day's rows alone.
         XCTAssertEqual(DailyFollowing.today(from: cards, day: week[2].id, now: now).map(\.event.item.title), ["Raffle"])
     }
@@ -123,7 +123,7 @@ final class DailyPageTests: XCTestCase {
     @MainActor
     func testFollowingTimeIsTheStart() {
         let samples = DailyFollowing.samples(on: day)
-        func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ") }
+        func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ") }
         XCTAssertEqual(plain(samples[2].time(now: town(12))), "5:30 PM")
         XCTAssertEqual(samples[0].time(now: town(12)), "Now")
     }
@@ -651,6 +651,27 @@ final class DailyPageTests: XCTestCase {
         XCTAssertEqual(lists(at: 20.5, today: []).tomorrow.map(\.item.title), [])
         XCTAssertEqual(lists(at: 21.5, today: [late]).tomorrow.map(\.item.title), [])
         XCTAssertEqual(lists(at: 21.5, today: [late]).events.map(\.item.title), ["Late show"])
+    }
+
+    /// The You Agenda's empty day offers the day's top pick still to come; today, once those are over, from 9 PM
+    /// tomorrow's, marked tomorrow; a past day, nothing (first-look 06).
+    @MainActor
+    func testAnEmptyAgendaDayOffersTheDaysPick() {
+        let talk = YouCalendar.event(from: dayCard("Talk", day: "2026-10-01", at: "6 PM"))!
+        let jazz = YouCalendar.event(from: dayCard("Jazz Ensemble", day: "2026-10-02", at: "7:30 PM"))!
+        let today = Town.gregorian.startOfDay(for: town(10)), tomorrow = today.addingTimeInterval(86400)
+        func offer(at hour: Double, day: Date = today, todays: [DailyEvent] = [talk]) -> String? {
+            YouPage.suggestion(day: day, today: today, now: town(hour), todays: todays,
+                               picks: ["2026-10-02": [jazz]]).map { "\($0.event.item.title)\($0.tomorrow ? " (Tomorrow)" : "")" }
+        }
+        XCTAssertEqual(offer(at: 10), "Talk")
+        XCTAssertEqual(offer(at: 21.5), "Jazz Ensemble (Tomorrow)", "today's is over")
+        XCTAssertNil(offer(at: 20.5), "over, but before 9 PM: nothing")
+        XCTAssertEqual(offer(at: 10, day: tomorrow), "Jazz Ensemble")
+        XCTAssertNil(offer(at: 10, day: today.addingTimeInterval(-86400)))
+        let fair = YouCalendar.event(from: dayCard("Winter Fair", day: "2026-10-01", at: "6 PM"))!
+        XCTAssertNil(YouPage.suggestion(day: tomorrow, today: today, now: town(10), todays: [],
+                                        picks: ["2026-10-02": [fair]]), "begun the day before: never tomorrow's")
     }
 
     // MARK: For you (daily-tab 25)

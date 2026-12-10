@@ -44,7 +44,9 @@ jobs:
     # Runs unless the scope job said skip, so a failed scope job still runs the tests.
     if: ${{ !cancelled() && needs.scope.outputs.tests != 'skip' }}
     runs-on: macos-latest
-    timeout-minutes: 30
+    # 40, not 30: since town-feed 87 the photo tests drag down past the small cards to the first big card, and the UI
+    # tests took 18 min (12.5 before); two main runs in a row hit 30 with the tests just done (2026-12-10).
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4

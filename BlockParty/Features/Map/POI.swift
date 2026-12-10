@@ -79,6 +79,10 @@ struct POI: Identifiable, Decodable, Hashable {
     var followSpot: FollowSpot? = nil
     /// 18 and over (`places.adults_only`): in Follow 3 for adults only.
     var adultsOnly: Bool? = nil
+    /// When it was taken out as a Thin place (`places.thin_at`, BP app thin-places 03): out of Search's browse, the Town
+    /// feed's places and Follow's circles, still found by typing. Kept as the text Postgres sends: the app's decoder
+    /// reads no dates, and one it couldn't read would fail every place.
+    var thinAt: String? = nil
 
     var logoURL: URL? { logoUrl.flatMap(URL.init(string:)) }
 

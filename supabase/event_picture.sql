@@ -51,7 +51,7 @@ as $$
           order by p.position, p.id
           limit 1),
         (select case when s.whole then '{"whole": true}'::jsonb else '{}'::jsonb end
-                || jsonb_build_object('url', s.url, 'kind', 'photo', 'credit', s.credit, 'site', s.source_url,
+                || jsonb_build_object('scene', true, 'url', s.url, 'kind', 'photo', 'credit', s.credit, 'site', s.source_url,
                                    'w', s.width, 'h', s.height,
                                    'more', coalesce((select jsonb_agg(jsonb_build_object('url', o.url, 'kind', 'photo',
                                                               'credit', o.credit, 'site', o.source_url,
