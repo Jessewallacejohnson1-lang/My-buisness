@@ -27,18 +27,18 @@ enum SmallCardMetric {
     /// The host's face beside its name.
     static let face: CGFloat = 14
     static let faceGap: CGFloat = 7
-    /// Above and under the title, and between the when and place lines (Luma: baselines 28, 28 and 24 pt apart).
+    /// Above and under the title, and between the when and place lines (Luma: baselines 27.7, 27 and 23.8 pt apart).
     static let titleTop: CGFloat = 8
     static let titleBottom: CGFloat = 9
-    static let lineGap: CGFloat = 5
+    static let lineGap: CGFloat = 5.5
     static let glyphGap: CGFloat = 7
     /// The green Going tag: hanging 10 pt below the picture's foot, in a 2 pt white edge.
     static let tagDrop: CGFloat = 10
     static let tagEdge: CGFloat = 2
     static let tagSide: CGFloat = 9
     static let tagHeight: CGFloat = 22
-    static let priceSide: CGFloat = 7
-    static let priceHeight: CGFloat = 20
+    static let priceSide: CGFloat = 6
+    static let priceHeight: CGFloat = 17.5
 }
 
 /// Which Event cards stay big (Jesse, 2026-12-09): one with its own photo or flyer, the first of them in the feed's
@@ -131,19 +131,15 @@ struct SmallCardTag: View {
 
     var body: some View {
         Text(text)
-            .font(.sansSemibold(going ? 12 : 13))
+            .font(.sansMedium(going ? 12 : 11))
             .foregroundStyle(Hue.goingTag)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, going ? SmallCardMetric.tagSide : SmallCardMetric.priceSide)
             .frame(height: going ? SmallCardMetric.tagHeight : SmallCardMetric.priceHeight)
             .background {
-                if going {
-                    Capsule().fill(Hue.goingTagWash)
-                        .overlay(Capsule().strokeBorder(Hue.surface, lineWidth: SmallCardMetric.tagEdge))
-                } else {
-                    RoundedRectangle(cornerRadius: Radius.priceTag, style: .continuous).fill(Hue.goingTagWash)
-                }
+                Capsule().fill(Hue.goingTagWash)
+                    .overlay { if going { Capsule().strokeBorder(Hue.surface, lineWidth: SmallCardMetric.tagEdge) } }
             }
     }
 }
@@ -216,7 +212,7 @@ struct SmallEventCard: View {
                     HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear,
                                  corner: Radius.hostSquare)
                     Text(host.name)
-                        .font(.sans(14))
+                        .font(.sans(13))
                         .foregroundStyle(Hue.inkSecondary)
                         .lineLimit(1)
                 }
@@ -241,7 +237,7 @@ struct SmallEventCard: View {
                     .stroke(Hue.rowGlyph, lineWidth: 1.3)
                     .frame(width: 11, height: 13.5)
                     .frame(width: SmallCardMetric.face)
-                SmallLine(tries: place).font(.sans(16)).foregroundStyle(Hue.inkSecondary)
+                SmallLine(tries: place).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
             }
             .padding(.top, SmallCardMetric.lineGap)
         }
@@ -264,7 +260,7 @@ struct SmallEventCard: View {
                 glyph(glyphName)
             }
             Text(text)
-                .font(.sans(16))
+                .font(.sans(15))
                 .foregroundStyle(now ? Hue.ink : Hue.inkSecondary)
                 .lineLimit(1)
         }

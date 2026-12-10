@@ -35,12 +35,12 @@ struct GoingSection: View {
     }
 }
 
-/// "Going ›", as Luma sets a section's title: Apple's SF Semibold 20, the chevron in the weekday's grey.
+/// "Going ›", as Luma sets a section's title: Apple's SF Semibold 18 (between text styles, so `appleFont`), the chevron in the weekday's grey.
 private struct GoingTitle: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("Going")
-                .font(.sansSemibold(20))
+                .appleFont(18, weight: .semibold)
                 .foregroundStyle(Hue.ink)
             Image(systemName: "chevron.right")
                 .font(.sans(17))
