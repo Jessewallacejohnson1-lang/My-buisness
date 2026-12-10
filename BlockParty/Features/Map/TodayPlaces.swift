@@ -57,11 +57,18 @@ struct TodayPlaces {
         events.allSatisfy { TodayBubbleRules.phase($0, now: now) == .ended }
     }
 
-    /// Search's map (BP app happening-now 09): today's events while one is on or still to come, else tomorrow's, so
-    /// the map never sits empty after the day's last Event ends. `tomorrow` says which day it is.
+    /// Search's map (BP app happening-now 09): today's events while a timed one is on or still to come, else
+    /// tomorrow's, so the map never sits empty after the day's last Event ends. An untimed one (a week of specials)
+    /// never holds today past it. `tomorrow` says which day it is.
     static func shown(_ cards: [FeedCardItem], now: Date) -> (events: [FeedCardItem], tomorrow: Bool) {
         let today = cards.filter { $0.eventDate == Town.day(now) }
-        if !TodayPlaces(events: today, spots: [:]).dayIsOver(now: now) { return (today, false) }
+        let left = today.contains {
+            switch TodayBubbleRules.phase($0, now: now) {
+            case .live, .upcoming: true
+            case .ended, .untimed: false
+            }
+        }
+        if left { return (today, false) }
         return (cards.filter { $0.eventDate == dayAfter(now) }, true)
     }
 

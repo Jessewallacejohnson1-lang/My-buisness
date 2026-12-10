@@ -69,7 +69,8 @@ struct SearchNowMap: View {
         let cards = townFeed.cards + [Town.day(now), TodayPlaces.dayAfter(now)].flatMap(games)
             .filter { !inFeed.contains($0.id) }
         let shown = TodayPlaces.shown(cards, now: now)
-        if !shown.events.isEmpty {
+        // The map's ground and pill while the Town feed is read, so the rows below don't jump when it lands.
+        if !shown.events.isEmpty || townFeed.entries == nil && !townFeed.failed {
             card(bubbles(shown.events), title: shown.tomorrow ? "Happening tomorrow" : "Happening today")
                 .padding(.horizontal, SearchMetric.side)
                 .padding(.top, NowMapFrame.top)
@@ -117,7 +118,8 @@ struct SearchNowMap: View {
             .contentShape(shape)
         }
         .buttonStyle(.press(.picture(corner: NowMapFrame.corner)))
-        .accessibilityLabel("\(title). Open the map")
+        .accessibilityLabel("\(title), \(bubbles.count == 1 ? "1 place" : "\(bubbles.count) places") on the map")
+        .accessibilityHint("Opens the map")
         .matchedTransitionSource(id: "map", in: zoomSpace)
         // A bubble opens the map on its Event: Apple's 44 pt to the finger.
         .overlay {
@@ -167,6 +169,8 @@ struct SearchNowMap: View {
             SJMapView(onClose: { open = false }, request: door, afterToday: true)
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
+                // The map's ground as it grows, not a white sheet before Mapbox draws.
+                .background(Hue.mapLand)
                 .navigationTransition(.zoom(sourceID: "map", in: zoomSpace))
         }
     }

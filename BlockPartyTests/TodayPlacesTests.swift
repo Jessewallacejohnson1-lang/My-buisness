@@ -117,6 +117,8 @@ final class TodayPlacesTests: XCTestCase {
         XCTAssertEqual(late.events.map(\.id), ["parade"], "tomorrow's, never next week's")
         XCTAssertTrue(late.tomorrow)
         XCTAssertTrue(TodayPlaces.shown([parade], now: at(9)).tomorrow, "nothing today: tomorrow's at once")
+        XCTAssertTrue(TodayPlaces.shown([event("specials", nil), parade], now: at(23.25)).tomorrow,
+                      "a week of specials doesn't hold today")
         XCTAssertEqual(TodayPlaces.dayAfter(Town.midnight("2026-12-31")!.addingTimeInterval(23.9 * 3600)), "2027-01-01")
     }
 
