@@ -43,7 +43,7 @@ test('an anonymous account gets no list and hides nobody', async () => {
   await assert.rejects(as(ANON, 'select public.hide_suggestion($1)', [BEN], { anonymous: true }));
 });
 
-test('a brand-new neighbour with no friends, groups or followers sees nobody', async () => {
+test('a neighbour with no friends, groups, followers or newcomers near sees nobody', async () => {
   await reset();
   assert.deepEqual(await list(ANA), []);
 });
