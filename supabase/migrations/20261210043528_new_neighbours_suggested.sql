@@ -17,6 +17,7 @@ set search_path = ''
 as $$
 declare
   me uuid := private.need_real();
+  adult boolean := not private.chat_minor(me);
 begin
   return query
     with mine as (
@@ -45,8 +46,8 @@ begin
       -- under 18, as private.chat_minor reads it. Nothing they did (a Going, a heart, a view) is a reason.
       select p.user_id as person, p.onboarded_at as joined
       from public.town_profiles p
-      where p.onboarded_at > now() - interval '30 days'
-        and not private.chat_minor(me)
+      where adult
+        and p.onboarded_at > now() - interval '30 days'
         and not private.chat_minor(p.user_id)
     ), candidates as (
       select c.person, sum(c.mutual)::int as mutual, max(c.club) as club, bool_or(c.follows) as follows,
