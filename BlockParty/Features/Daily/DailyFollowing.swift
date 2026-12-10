@@ -319,7 +319,7 @@ private struct FollowingRow: View {
         NavigationLink(value: item.event.item) { face }
             .buttonStyle(.press(.squish))
             .countsSeen(item.event.item.id, .event)
-            .accessibilityLabel("\(item.name) \(item.what) \(item.event.startSpoken(now: now))")
+            .accessibilityLabel("\(item.name) \(item.what) \(item.event.dayLine(now: now).map { _ in Town.format(item.event.starts, "EEEE") + ", " + item.event.startSpoken(now: now) } ?? item.event.startSpoken(now: now))")
     }
 
     private var face: some View {
