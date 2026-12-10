@@ -30,6 +30,9 @@ struct ProfileFace {
     /// The counts' read is out (a real account, no answer yet): their place holds a skeleton.
     var countsLoading = false
     var groups: [TownGroup] = []
+    /// Your own page while you're in no Group: the Friends tab's first two Groups to join, under Start a group, with
+    /// Join (BP app first-look 07). Empty on a neighbour's page.
+    var toJoin: [TownGroup] = []
     /// The Going rows, soonest first; nil leaves the section out (a stranger, and your own page).
     var going: [DailyEvent]?
     /// Your own page with no bio: "+ Add bio" where the bio would be.
@@ -239,6 +242,10 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                             StartGroupRow(tile: Sizes.tile, corner: Sizes.tileCorner, font: .apple(16, weight: .semibold),
                                           action: startGroup)
                                 .padding(.top, Sizes.rowTop)
+                            ForEach(face.toJoin) { group in
+                                GroupJoinRow(group: group)
+                                    .padding(.top, Sizes.rowTop)
+                            }
                         }
                     }
                 }

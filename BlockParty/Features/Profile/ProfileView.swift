@@ -123,6 +123,7 @@ struct ProfileView: View {
     /// bio or "+ Add bio".
     private var face: ProfileFace {
         let bio = model.bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mine = (groups.all ?? []).filter { actions.member($0).isMember }
         return ProfileFace(
             name: model.displayName.isEmpty ? "Add your name" : model.displayName,
             avatarUrl: model.avatarUrl,
@@ -131,8 +132,17 @@ struct ProfileView: View {
             following: model.extras?.following,
             followers: model.extras?.followers,
             countsLoading: model.countsLoading,
-            groups: (groups.all ?? []).filter { actions.member($0).isMember },
+            groups: mine,
+            toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
             addsBio: bio.isEmpty && model.canDescribe)
+    }
+
+    /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest
+    /// get-together), so a new neighbour's Groups is more than Start a group (BP app first-look 07). None once you're in one.
+    static func toJoin(_ all: [TownGroup], mine: [TownGroup], now: Date) -> [TownGroup] {
+        guard mine.isEmpty else { return [] }
+        let ids = Set(mine.map(\.id))
+        return Array(FriendsHomePage.groups(all, member: { ids.contains($0.id) }, now: now).open.prefix(2))
     }
 
     // MARK: - Settings

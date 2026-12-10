@@ -221,6 +221,16 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(split.open.map(\.id), ["Legion", "Lions", "Walkers"])
     }
 
+    /// Your Profile, in no Group yet, offers the Friends tab's first two to join; in one, none (BP app first-look 07).
+    @MainActor
+    func testYourProfileOffersTwoGroupsUntilYoureInOne() {
+        let all = [Self.group("Quilts", "2026-11-04", "09:00"), Self.group("Lions", "2026-11-03", "18:00"),
+                   Self.group("Legion", "2026-11-03", "13:30"), Self.group("Walkers")]
+        let sunday = Self.townDate(2026, 11, 1, hour: 12)
+        XCTAssertEqual(ProfileView.toJoin(all, mine: [], now: sunday).map(\.id), ["Legion", "Lions"])
+        XCTAssertEqual(ProfileView.toJoin(all, mine: [all[0]], now: sunday).map(\.id), [])
+    }
+
     /// A get-together from earlier today is over: the next one counts, and with none the group goes last.
     func testAGetTogetherThatHasStartedIsPassedOver() {
         let monday = Self.townDate(2026, 11, 2, hour: 12)
