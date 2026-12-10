@@ -243,7 +243,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                                           action: startGroup)
                                 .padding(.top, Sizes.rowTop)
                             ForEach(face.toJoin) { group in
-                                GroupJoinRow(group: group)
+                                GroupJoinRow(group: group, tile: Sizes.tile, corner: Sizes.tileCorner,
+                                             font: .apple(16, weight: .semibold), side: 0, height: nil)
                                     .padding(.top, Sizes.rowTop)
                             }
                         }

@@ -68,6 +68,12 @@ struct GroupCircles: View {
 struct GroupJoinRow: View {
     let group: TownGroup
     var joined: (TownGroup) -> Void = { _ in }
+    /// Under your Profile's Start a group (BP app first-look 07): its square, its face, the card's own sides and gaps.
+    var tile = FriendsMetric.groupTile
+    var corner = FriendsMetric.groupTileRadius
+    var font = Font.sansSemibold(17)
+    var side = FriendsMetric.side
+    var height: CGFloat? = FriendsMetric.row
     @Environment(RealLifeActions.self) private var actions
     @Environment(GroupsModel.self) private var townGroups
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,11 +87,11 @@ struct GroupJoinRow: View {
                 HStack(spacing: FriendsMetric.avatarGap) {
                     Hue.fill
                         .overlay { YouGroupPicture(group: group, placePhoto: true) }
-                        .frame(width: FriendsMetric.groupTile, height: FriendsMetric.groupTile)
-                        .clipShape(RoundedRectangle(cornerRadius: FriendsMetric.groupTileRadius, style: .continuous))
+                        .frame(width: tile, height: tile)
+                        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                     VStack(alignment: .leading, spacing: FriendsMetric.lineGap) {
                         Text(group.name)
-                            .font(.sansSemibold(17))
+                            .font(font)
                             .foregroundStyle(Hue.ink)
                         if let line = Self.line(group, members: member.count, now: Date()) {
                             Text(line)
@@ -116,8 +122,8 @@ struct GroupJoinRow: View {
             .accessibilityLabel(member.isMember ? "Joined, \(group.name)" : "Join \(group.name)")
             }
         }
-        .padding(.horizontal, FriendsMetric.side)
-        .frame(height: FriendsMetric.row)
+        .padding(.horizontal, side)
+        .frame(height: height)
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, leave: flip))
     }
 
