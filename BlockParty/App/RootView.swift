@@ -592,15 +592,8 @@ struct MainTabsView: View {
     }
 
     /// The Post button: its circle grows over the screen and New post fades in on it (BP app backlog 45).
-    /// Screenshot runs and UI tests have no account but get past the gate (`RootView.hasAccount`), so DEBUG opens it
-    /// for them too.
+    /// No account check: the tabs, and so the button, are only up with one (`RootView.tabsUp`).
     private func openPost() {
-        #if DEBUG
-        let shooting = LaunchFlags.has(.skipOnboarding) || LaunchFlags.has(.uiTests)
-        #else
-        let shooting = false
-        #endif
-        guard auth.hasAccount || shooting else { return }
         reveal.open(reduceMotion: reduceMotion)
     }
 
@@ -699,7 +692,7 @@ struct MainTabsView: View {
                 .ignoresSafeArea(edges: .bottom)
                 .zIndex(10)
             // The Post button's circle, over the bar, under New post.
-            PostRevealCircle(reveal: reveal)
+            PostRevealCircle(reveal: reveal, compact: tabBarCompact)
                 .zIndex(11)
             // THE `.environment(\.colorScheme, .light)` THAT USED TO BE HERE IS GONE.
             //

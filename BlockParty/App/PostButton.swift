@@ -72,8 +72,6 @@ nonisolated enum PostButtonMetric {
     /// Each open and close counts, so a late step of one that was overtaken does nothing.
     private var turn = 0
 
-    var busy: Bool { drawn }
-
     func open(reduceMotion: Bool) {
         turn += 1
         let mine = turn
@@ -167,7 +165,7 @@ struct PostButton: View {
         .opacity(shown ? 1 : 0)
         .animation(reduceMotion ? nil : TabBarMetric.compaction, value: compact)
         .animation(reduceMotion ? nil : (shown ? TabBarMetric.compaction : PostButtonMetric.leave), value: shown)
-        .allowsHitTesting(shown && !reveal.busy)
+        .allowsHitTesting(shown && !reveal.drawn)
         .accessibilityHidden(!shown)
     }
 }
@@ -197,15 +195,18 @@ private struct PostButtonStyle: ButtonStyle {
 /// The circle: the button's own yellow growing over the screen from its centre and whitening, and back.
 struct PostRevealCircle: View {
     let reveal: PostReveal
+    /// The button rests small with a scrolled feed, so the circle starts and lands at that size.
+    let compact: Bool
 
     var body: some View {
         GeometryReader { screen in
             let centre = PostButtonMetric.centre(in: screen.size)
             let cover = PostButtonMetric.cover(from: centre, in: screen.size)
+            let rest = PostButtonMetric.size * (compact ? TabBarMetric.compactScale : 1)
             Circle()
                 .fill(reveal.white ? Hue.paper : Hue.brandDisc)
                 .frame(width: cover * 2, height: cover * 2)
-                .scaleEffect(reveal.grown ? 1 : PostButtonMetric.size / 2 / cover)
+                .scaleEffect(reveal.grown ? 1 : rest / 2 / cover)
                 .position(centre)
                 .opacity(reveal.drawn ? 1 : 0)
         }
