@@ -167,21 +167,26 @@ struct OnboardingBirthdayWheel: View {
 }
 
 /// "Come back when you're 13" in the Big art look (onboarding 47, mock v2 `young`, Finch's quiet intro
-/// screen): the hourglass, the question and its line, centred between the top row and Close. The flow
-/// draws the grey, the Back chevron and Close (it clears everything and goes back to the Welcome).
+/// screen): Jesse's two traffic cones, one tipped over, the question and its line, centred between the top row and
+/// Close. The flow draws the grey, the Back chevron and Close (it clears everything and goes back to the Welcome).
 struct OnboardingTooYoung: View {
     @AccessibilityFocusState.Binding var focused: Bool
 
-    /// Apple's hourglass stands in until there's a drawing (Jesse, 2026-11-21).
-    static let art = "\u{23F3}"
+    /// Jesse's drawing, cut out of its white, and its width (BP app launch-ready 31's mock: "yes two cones"); it is
+    /// 1123 x 712.
+    static let art = "TooYoungCones"
+    static let artWidth: CGFloat = 232
+    static let artHeight: CGFloat = artWidth * 712 / 1123
 
     var body: some View {
         OnboardingBigArt(question: "Come back when you're 13",
                          line: "BlockParty is for neighbors 13 and up. We didn't save anything you entered.",
+                         row: Self.artHeight + 4,
                          focused: $focused) {
-            Text(Self.art)
-                .font(.glyph(92))   // artwork at the mock's size, not text
-                .accessibilityHidden(true)
+            Image(decorative: Self.art)
+                .resizable()
+                .scaledToFit()
+                .frame(width: Self.artWidth, height: Self.artHeight)
         }
         .padding(.horizontal, FollowGridMetric.gutter)
         // Between the top row (54 + 44 down) and Close with the slot under it.

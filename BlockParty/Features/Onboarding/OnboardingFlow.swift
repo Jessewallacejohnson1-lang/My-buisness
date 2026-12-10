@@ -109,9 +109,9 @@ enum OnboardingScreen: Hashable {
     var profilePart: Bool { step?.profilePart ?? false }
     var dashes: Bool { self == .business || step?.dashed == true }
 
-    /// Hinge's grey fade: Log in, Create account and the like, or the Name and Photo steps (onboarding 57, BP app
-    /// launch-ready 25 and 26).
-    var hingeFade: Bool {
+    /// Plain white: Log in, Create account and the like, the Name and Photo steps and the business page (BP app
+    /// launch-ready 30; Hinge's grey fade before, onboarding 57, launch-ready 25 and 26).
+    var white: Bool {
         if case .account = self { true } else { profilePart || self == .business }
     }
 
@@ -675,8 +675,8 @@ struct OnboardingFlow: View {
         // the chrome rather than off a blank screen, and only the question slides in.
         ZStack {
             questions
-                // Dark words on the account screens' and the Photo step's fade, whatever the phone is set to.
-                .environment(\.colorScheme, screen.hingeFade ? .light : colorScheme)
+                // Dark words on the account screens' and the Photo step's white, whatever the phone is set to.
+                .environment(\.colorScheme, screen.white ? .light : colorScheme)
                 .accessibilityHidden(screen == .step(.welcome) || phone != nil)
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
@@ -703,11 +703,18 @@ struct OnboardingFlow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
-        // The fade is grey under the clock, which iOS 26 would ink white, as on Phone (the Photo step's too).
-        .onChange(of: screen.hingeFade, initial: true) { _, fade in
-            AppearanceStore.shared.holdClock("account", fade)
+        // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
+        .onChange(of: screen.white, initial: true) { _, white in
+            AppearanceStore.shared.holdClock("account", white)
         }
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
+        #if DEBUG
+        .onAppear {
+            guard let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) else { return }
+            form.email = "sam.rivera@example.com"
+            store.open(way)
+        }
+        #endif
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
         .task { await readAlertsAnswered() }
@@ -757,11 +764,11 @@ struct OnboardingFlow: View {
     private var questions: some View {
         ZStack(alignment: .top) {
             // The step's colour glides to the next one's (mock v2); Reduce Motion changes it at once.
-            OnboardingBackdrop(tint: screen.tint, deep: screen.deep, night: screen.night, account: screen.hingeFade)
+            OnboardingBackdrop(tint: screen.tint, deep: screen.deep, night: screen.night, white: screen.white)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.tint)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.deep)
                 .animation(reduceMotion ? nil : BigArt.glide, value: screen.night)
-                .animation(reduceMotion ? nil : BigArt.glide, value: screen.hingeFade)
+                .animation(reduceMotion ? nil : BigArt.glide, value: screen.white)
 
             if screen != .step(.welcome) {
                 question
@@ -818,7 +825,8 @@ struct OnboardingFlow: View {
                     .transition(.move(edge: .bottom))
             }
         }
-        .overlay(alignment: .bottom) { bottom.disabled(form.signingIn) }
+        // The account screens' Next sits under their boxes, as Instagram's (launch-ready 30).
+        .overlay(alignment: .bottom) { if store.account == nil { bottom } }
     }
 
     /// The wheel's date: today until it turns, as Instagram's starts.
@@ -833,16 +841,9 @@ struct OnboardingFlow: View {
     private var short: Bool { screenHeight < BigArt.shortScreen }
 
     /// Where a scrolling step meets the top row: what's behind it there fading out over 16 pt.
-    @ViewBuilder private var scrollEdge: some View {
-        if store.account != nil {
-            // The fade's own strip there, as no one colour matches it.
-            OnboardingHingeFade()
-                .frame(height: screenHeight)
-                .mask(alignment: .top) { OnboardingScrollEdge(color: .black, top: scrollTop) }
-                .allowsHitTesting(false)
-        } else {
-            OnboardingScrollEdge(color: screen.tint ?? Hue.onboardingCanvas, top: scrollTop)
-        }
+    private var scrollEdge: some View {
+        OnboardingScrollEdge(color: store.account != nil ? Hue.bigArtFriends : screen.tint ?? Hue.onboardingCanvas,
+                             top: scrollTop)
     }
 
     /// Where a scrolling step starts, and its heading's spot: Log in's title sits where the icon circle would, so
@@ -968,7 +969,7 @@ struct OnboardingFlow: View {
     /// The icon circle and the question under it (Luma's, onboarding 34).
     private var heading: some View {
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? store.step.symbol,
-                          wordmark: store.account == .create,
+                          wordmark: store.account?.wordmark == true,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
                           focused: $questionFocused)
             .contentTransition(.opacity)
@@ -993,7 +994,7 @@ struct OnboardingFlow: View {
     /// What the step asks for, under its question; nothing yet on the placeholder steps.
     @ViewBuilder private var answer: some View {
         if let way = store.account {
-            AccountFields(form: form, way: way, submit: submitAccount,
+            AccountFields(form: form, way: way, next: store.nextBar(form: form, suggestions: nil), submit: submitAccount,
                           apple: { signIn(.apple) }, google: { signIn(.google) },
                           forgot: go { [store] in store.open(.forgot) },
                           resend: { [store] in Task { await form.resend(store.account ?? .code, auth: .shared) } })
@@ -1015,16 +1016,15 @@ struct OnboardingFlow: View {
 
     /// The Next pill, 84 pt from the bottom with a fixed 44 pt slot under it, or 12 pt above an
     /// open keyboard or the wheel (the slot hides then), 20 pt in from each side (mock v8). On the Name and Photo steps
-    /// it is the Reference's: 16 pt in from each side, 58 pt from the bottom, with no slot, the Code step's black
-    /// faded until it may go on (onboarding 57, launch-ready 25).
+    /// it is the Reference's: 16 pt in from each side, 58 pt from the bottom, with no slot (onboarding 57,
+    /// launch-ready 25). Apple's yellow glass on every step (launch-ready 30).
     private var bottom: some View {
         let next = store.nextBar(form: form, suggestions: suggestions)
         let profilePart = screen.profilePart
         let onWheel = screen == .step(.birthday)
         return VStack(spacing: 6) {
-            OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
-                              busy: form.busy, refused: form.refusals, deep: screen.deep, night: screen.night,
-                              account: screen.hingeFade, wordStays: profilePart, action: act(next.action))
+            OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed, glass: true,
+                              action: act(next.action))
             if !keyboardUp && !onWheel && !profilePart { slot.frame(height: 44) }
         }
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)

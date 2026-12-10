@@ -27,8 +27,7 @@ enum BigArt {
     static let glide: Animation = Motion.outQuint(0.42)
 }
 
-/// Hinge's grey fade, behind Phone and its code (onboarding 44, 45) and Log in, Create account and Forgot password
-/// (onboarding 39; Jesse, 2026-11-25: "the same background").
+/// Hinge's grey fade, behind Phone and its code (onboarding 44, 45).
 struct OnboardingHingeFade: View {
     var body: some View {
         LinearGradient(stops: Hue.hingeFade.map { .init(color: $0.color, location: $0.y / 874) },
@@ -38,7 +37,7 @@ struct OnboardingHingeFade: View {
 }
 
 /// What lies behind every onboarding screen after the Welcome: Luma's pale grey, so white cards stand off it
-/// (mock v8 `--canvas`), or Hinge's fade on the account screens. A step in the Big art look
+/// (mock v8 `--canvas`), or white on the account screens. A step in the Big art look
 /// passes its colour: solid for the top 150 pt, then fading into the near-white canvas by 440 pt.
 struct OnboardingBackdrop: View {
     var tint: Color? = nil
@@ -46,8 +45,9 @@ struct OnboardingBackdrop: View {
     var deep = false
     /// Follow 3's night over that (onboarding 50).
     var night = false
-    /// Log in, Create account and Forgot password, over the rest as they come and go.
-    var account = false
+    /// Plain white over the rest as they come and go: Log in, Create account and Forgot password, the Name and Photo
+    /// steps and the business page (BP app launch-ready 30; Hinge's grey fade before).
+    var white = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -64,7 +64,7 @@ struct OnboardingBackdrop: View {
             // Mock v5: the top colour to 32% down, then into the bottom one.
             sky(Hue.deepTop, Hue.deepBottom).opacity(deep ? 1 : 0)
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
-            OnboardingHingeFade().opacity(account ? 1 : 0)
+            Hue.bigArtFriends.opacity(white ? 1 : 0)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -278,10 +278,12 @@ struct OnboardingQuestion: View {
     }
 }
 
-/// The one primary button, Luma's flat black pill: 48 pt, no raised edge. Pressed, it squishes to
-/// 97% (`Press`, the 5 pt any width loses, 97% at this width) and lifts to `Hue.nextPressed` over 80 ms,
-/// then springs back, with a light haptic on the press-down. Not allowed, it greys and shakes instead of
-/// acting, so it stays tappable: a disabled button could not shake. The same pill on every step.
+/// The one primary button. Onboarding's is Apple's glass button with black words, butter while it can't go on yet and
+/// BlockParty's yellow once it can, pressed as Apple presses its glass (BP app launch-ready 30, Jesse's blue "Get
+/// started": "make it butter color before you can click next then lemon", "yes apples press"). Elsewhere it is Luma's
+/// flat black pill: 48 pt, no raised edge; pressed, it squishes to 97% (`Press`, the 5 pt any width loses, 97% at this
+/// width) and lifts to `Hue.nextPressed` over 80 ms, then springs back, with a light haptic on the press-down. Not
+/// allowed, either shakes instead of acting, so it stays tappable: a disabled button could not shake.
 struct OnboardingNextBar: View {
     let title: String
     /// What's still to pick or follow, so the title's number rolls the way it goes.
@@ -291,16 +293,10 @@ struct OnboardingNextBar: View {
     var busy = false
     /// Bumped when the server said no (a wrong password): the bar shakes as on a tap too early.
     var refused = 0
-    /// White with ink words on Interests' deep backdrop, white at 26% while not allowed (onboarding 48, mock v5 `.btn`).
-    var deep = false
-    /// Its not-allowed fill is solid on Follow 3's night, where places scroll under it (onboarding 50).
-    var night = false
-    /// Phone's not-allowed look on the account screens' fade and the Photo step's, the black pill at 28% (onboarding 39, 57):
-    /// the grey one is lost there.
+    /// Phone's not-allowed look, the black pill at 28% (onboarding 39, 57): the business setup's.
     var account = false
-    /// The Name and Photo steps' off look on that fade: only the fill at 28%, its white word still solid (mock v3,
-    /// onboarding 57; launch-ready 25).
-    var wordStays = false
+    /// Onboarding's yellow glass.
+    var glass = false
     let action: () -> Void
 
     static let height: CGFloat = 48
@@ -308,34 +304,66 @@ struct OnboardingNextBar: View {
     @State private var shakes = 0
 
     var body: some View {
-        Button {
-            if busy { return }
-            if allowed { action() } else { shakes += 1; Haptics.error() }
-        } label: {
-            // One view around the branches: bare, the style's frame and capsule went round each branch, and a
-            // move between steps cross-faded two pills (onboarding 55's frames).
-            ZStack {
-                if busy {
-                    ProgressView().tint(allowed ? Hue.surface : Hue.nextOffWords)
-                } else {
-                    Text(title)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        // "Follow 3 more" rolls to 2, and back up on an unfollow (onboarding 26): Apple's
-                        // number roll, the bar holding still.
-                        .contentTransition(.numericText(value: Double(count)))
-                        .animation(.snappy, value: title)
-                        .font(.apple(17, weight: .semibold))
-                }
+        Group {
+            if glass {
+                button
+                    .buttonStyle(.glassProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(allowed ? Hue.brandDisc : Hue.nextButter)
+                    .animation(.easeOut(duration: 0.2), value: allowed)
+            } else {
+                button.buttonStyle(NextBarStyle(allowed: allowed, account: account, height: Self.height))
             }
         }
-        .buttonStyle(NextBarStyle(allowed: allowed, deep: deep, night: night, account: account, wordStays: wordStays, height: Self.height))
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
         .accessibilityLabel(title)   // the spinner too
         .accessibilityHint(allowed ? "" : "Not yet: answer the question first")
     }
+
+    private var button: some View {
+        Button {
+            if busy { return }
+            if allowed {
+                // Apple's glass gives no press of its own to hang the haptic on.
+                if glass { Haptics.light() }
+                action()
+            } else { shakes += 1; Haptics.error() }
+        } label: {
+            if glass {
+                // The glass draws round its label with its own margins: the label fills the width, and as much of the
+                // 48 pt as those margins leave. Ink on either yellow (white on it is 1.26:1).
+                words
+                    .frame(maxWidth: .infinity, minHeight: Self.height - Self.glassMargins)
+                    .foregroundStyle(Hue.onBrandDisc)
+            } else {
+                words
+            }
+        }
+    }
+
+    /// One view around the branches: bare, the style's frame and capsule went round each branch, and a move between
+    /// steps cross-faded two pills (onboarding 55's frames).
+    private var words: some View {
+        ZStack {
+            if busy {
+                ProgressView().tint(glass ? Hue.onBrandDisc : allowed ? Hue.surface : Hue.nextOffWords)
+            } else {
+                Text(title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    // "Follow 3 more" rolls to 2, and back up on an unfollow (onboarding 26): Apple's
+                    // number roll, the bar holding still.
+                    .contentTransition(.numericText(value: Double(count)))
+                    .animation(.snappy, value: title)
+                    .font(.apple(17, weight: .semibold))
+            }
+        }
+    }
+
+    /// What the glass button adds over and under its label (measured on the BP Build simulator).
+    private static let glassMargins: CGFloat = 14
 }
 
 extension View {
@@ -405,10 +433,7 @@ private struct WhitePillPress: ButtonStyle {
 
 private struct NextBarStyle: ButtonStyle {
     let allowed: Bool
-    let deep: Bool
-    let night: Bool
     let account: Bool
-    let wordStays: Bool
     let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
@@ -423,22 +448,16 @@ private struct NextBarStyle: ButtonStyle {
                     .animation(.easeOut(duration: Press.inSeconds), value: down)
             }
             .contentShape(Capsule())
-            .opacity(account && !allowed && !wordStays ? 0.28 : 1)
+            .opacity(account && !allowed ? 0.28 : 1)
             .press(.squish, down: down)
             .animation(.easeOut(duration: 0.2), value: allowed)
             .onChange(of: down) { _, pressed in if pressed { Haptics.light() } }
-            .animation(.easeOut(duration: 0.2), value: deep)
     }
 
-    private var words: Color {
-        if deep { return allowed ? Hue.deepPillWords : Hue.deepOffWords }
-        return allowed || account ? Hue.surface : Hue.nextOffWords
-    }
+    private var words: Color { allowed || account ? Hue.surface : Hue.nextOffWords }
 
     private func fill(down: Bool) -> Color {
-        if deep { return allowed ? (down ? Hue.deepPressed : Color.white) : night ? Hue.nightOff : Hue.deepOff }
-        if account && !allowed && wordStays { return Hue.ink.opacity(0.28) }
-        return allowed || account ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
+        allowed || account ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
     }
 }
 
@@ -500,22 +519,31 @@ private struct HingePillStyle: ButtonStyle {
 }
 
 /// Luma's field: a soft grey box, 46 pt tall, 12 pt corners, the words 16 pt in. Focused, a 1.5 pt
-/// ink line inside its edge (mock v8 `.field.on`). Grows with the text inside it.
+/// ink line inside its edge (mock v8 `.field.on`). Grows with the text inside it. On a white screen (the account
+/// screens, BP app launch-ready 30) it is white with a thin grey edge till typed in.
 struct OnboardingFieldBox: ViewModifier {
     var focused = false
+    var white = false
     static let height: CGFloat = 46
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
         content
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
-            .background(Hue.onboardingField, in: shape)
-            .overlay(shape.strokeBorder(Hue.ink, lineWidth: focused ? 1.5 : 0))
+            .background(white ? Hue.hingeWhite : Hue.onboardingField, in: shape)
+            .whiteBoxEdge(shape, white: white, focused: focused)
     }
 }
 
 extension View {
-    func onboardingField(focused: Bool = false) -> some View { modifier(OnboardingFieldBox(focused: focused)) }
+    func onboardingField(focused: Bool = false, white: Bool = false) -> some View {
+        modifier(OnboardingFieldBox(focused: focused, white: white))
+    }
+
+    /// A box's edge: 1.5 pt of ink while typed in; on white, else a 1 pt grey line so it shows (launch-ready 30).
+    func whiteBoxEdge(_ shape: some InsettableShape, white: Bool = true, focused: Bool) -> some View {
+        overlay(shape.strokeBorder(focused ? Hue.ink : Hue.whiteBoxEdge, lineWidth: focused ? 1.5 : white ? 1 : 0))
+    }
 
     /// The Big art look's box (BP app onboarding 43, mock v2 `.field`, `.gp`): white with 12 pt corners,
     /// a hair of ink round it and a soft 1 pt shadow under it. Picked (a gender pill), it is flat ink.

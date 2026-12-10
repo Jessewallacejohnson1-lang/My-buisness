@@ -37,10 +37,20 @@ final class OnboardingLookTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bell.size.height * bell.scale, 124 * 3)
     }
 
-    /// Under 13's art is one emoji, drawn by Apple's emoji font.
-    func testUnder13ArtIsOneEmoji() {
-        XCTAssertEqual(OnboardingTooYoung.art.count, 1)
-        XCTAssertTrue(OnboardingTooYoung.art.unicodeScalars.first?.properties.isEmojiPresentation == true)
+    /// Under 13's art is Jesse's two cones (launch-ready 31): in the app, and sharp at their 232 pt on a 3x screen.
+    func testUnder13ConesAreSharp() throws {
+        let cones = try XCTUnwrap(UIImage(named: OnboardingTooYoung.art))
+        XCTAssertGreaterThanOrEqual(cones.size.width * cones.scale, OnboardingTooYoung.artWidth * 3)
+    }
+
+    /// The emailed code wears the BlockParty. name over its title, as Create account does; the other account screens
+    /// keep their circle or none (launch-ready 30). DEBUG `-onboarding-account` names each as it is spelt here.
+    func testTheCodeScreenWearsTheName() {
+        let named: [OnboardingAccount] = [.create, .code, .confirm]
+        for way in [OnboardingAccount.create, .logIn, .forgot, .code, .newPassword, .confirm] {
+            XCTAssertEqual(way.wordmark, named.contains(way), "\(way)")
+            XCTAssertEqual(OnboardingAccount(rawValue: "\(way)"), way)
+        }
     }
 
     /// The Welcome's two photos (onboarding 54): both in the app, the coin picks either, and the

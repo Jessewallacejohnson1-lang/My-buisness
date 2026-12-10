@@ -3,9 +3,9 @@
 //  Block Party — onboarding's Profile as Clubhouse's two steps (BP app onboarding 55, Jesse 2026-11-22: "keep my
 //  words remove the people use real names on bp and and slice the where you type pill by 20 percent i agree").
 //  "What's your name?" over a First name and a Last name box side by side, then "What Mom calls you" over one box,
-//  at Clubhouse's sizes and spots (BP app `references/profile-clubhouse/SPEC.md`), white boxes on the Code step's grey
-//  fade (BP app launch-ready 25, `references/photo-step-fixes/mock.html`). Then "Add a profile pic" (onboarding 57):
-//  the light blue face circle on the same fade, its line under the title as Instagram's (launch-ready 26), at the
+//  at Clubhouse's sizes and spots (BP app `references/profile-clubhouse/SPEC.md`), white boxes with a thin grey edge on
+//  white (BP app launch-ready 25 and 30, `references/code-step-fixes/mock.html`). Then "Add a profile pic" (onboarding 57):
+//  the light blue face circle on the same white, its line under the title as Instagram's (launch-ready 26), at the
 //  spots measured in BP app `references/profile-pic-tip/SPEC.md`. The answers live in `OnboardingStore`;
 //  `OnboardingFlow` owns the backdrop, the back arrow, Skip and the Next pill.
 //  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
@@ -129,7 +129,8 @@ private struct OnboardingNameQuestion<Boxes: View>: View {
     }
 }
 
-/// One white name box, 40 pt tall, its words centred at 22 pt (launch-ready 25's mock).
+/// One white name box, 40 pt tall, its words centred at 22 pt (launch-ready 25's mock), with a thin grey edge on the
+/// white step, ink while typed in (launch-ready 30).
 private struct OnboardingNameBox: View {
     @Binding var text: String
     let prompt: String
@@ -158,6 +159,8 @@ private struct OnboardingNameBox: View {
             .frame(width: width)
             .frame(minHeight: ClubhouseStep.nameBoxHeight)
             .background(Hue.hingeWhite, in: RoundedRectangle(cornerRadius: Radius.nameBox, style: .continuous))
+            .whiteBoxEdge(RoundedRectangle(cornerRadius: Radius.nameBox, style: .continuous),
+                          focused: typing.wrappedValue == box)
             // The whole box takes the tap.
             .contentShape(Rectangle())
             .onTapGesture { typing.wrappedValue = box }
