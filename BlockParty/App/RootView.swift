@@ -485,6 +485,9 @@ struct MainTabsView: View {
         .environment(you)
         // The Town's Groups, for every screen that shows one.
         .environment(session.groups)
+        // The Event of the day's picks, for the You Agenda's empty day (first-look 06).
+        .environment(session.eventOfTheDay)
+        .environment(session.dayPicks)
         // The friend sheet and its refusals (follows 05).
         .friendSurfaces(friendsBook, actions: actions)
         // Each list the Town feed lands, kept or read: Events of what you follow found since the
@@ -759,8 +762,11 @@ struct MainTabsView: View {
                 townFeed: townFeed,
                 eventOfTheDay: eventOfTheDay,
                 places: searchModel.place,
+                going: { [you, actions] in GoingSection.events(model: you, actions: actions, now: $0) ?? [] },
                 tappedAgain: townTappedAgain
             )
+            // The Going section's list is the You tab's: read it here when nothing has yet (town-feed 87).
+            .visitTask { if you.going == nil { await you.refresh() } }
         // Daily shows paper while its first read is out, then its page: the week
         // on top, and under it the picked day, or the named, reserved slot on a
         // day with nothing in it.

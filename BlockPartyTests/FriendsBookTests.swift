@@ -221,6 +221,16 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(split.open.map(\.id), ["Legion", "Lions", "Walkers"])
     }
 
+    /// Your Profile, in no Group yet, offers the Friends tab's first two to join; in one, none (BP app first-look 07).
+    @MainActor
+    func testYourProfileOffersTwoGroupsUntilYoureInOne() {
+        let all = [Self.group("Quilts", "2026-11-04", "09:00"), Self.group("Lions", "2026-11-03", "18:00"),
+                   Self.group("Legion", "2026-11-03", "13:30"), Self.group("Walkers")]
+        let sunday = Self.townDate(2026, 11, 1, hour: 12)
+        XCTAssertEqual(ProfileView.toJoin(all, mine: [], now: sunday).map(\.id), ["Legion", "Lions"])
+        XCTAssertEqual(ProfileView.toJoin(all, mine: [all[0]], now: sunday).map(\.id), [])
+    }
+
     /// A get-together from earlier today is over: the next one counts, and with none the group goes last.
     func testAGetTogetherThatHasStartedIsPassedOver() {
         let monday = Self.townDate(2026, 11, 2, hour: 12)
@@ -240,14 +250,15 @@ final class FriendsBookTests: XCTestCase {
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
     }
 
-    /// "Meets tonight 6 PM", the bell's short words after "Meets", then the members once there are any.
+    /// "Meets tonight 6 PM", the bell's short words after "Meets", then the members from 3 (first-look 04).
     func testAGroupToJoinSaysWhenItMeetsNext() {
         let monday = Self.townDate(2026, 11, 2, hour: 12)
         func line(_ day: String?, _ time: String?, members: Int = 0) -> String? {
             GroupJoinRow.line(Self.group("G", day, time), members: members, now: monday)
         }
         XCTAssertEqual(line("2026-11-02", "18:00"), "Meets tonight 6 PM")
-        XCTAssertEqual(line("2026-11-03", "09:30", members: 1), "Meets tomorrow 9:30 AM · 1 member")
+        XCTAssertEqual(line("2026-11-03", "09:30", members: 1), "Meets tomorrow 9:30 AM")
+        XCTAssertEqual(line("2026-11-03", "09:30", members: 2), "Meets tomorrow 9:30 AM")
         XCTAssertEqual(line("2026-11-05", "13:00", members: 12), "Meets Thu 1 PM · 12 members")
         XCTAssertEqual(line("2026-11-19", "18:00"), "Meets Nov 19")
         XCTAssertNil(line(nil, nil))
@@ -538,6 +549,23 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertEqual(Self.person("A", mutual: 1, group: "Lions Club").suggestLine, "1 mutual friend")
         XCTAssertEqual(Self.person("A", group: "Lions Club").suggestLine, "Both in Lions Club")
         XCTAssertEqual(Self.person("A").suggestLine, "Suggested for you")
+    }
+
+    /// A neighbour who joined lately says so (BP app first-look 03); a shared friend or Group still comes first.
+    func testANewNeighbourSaysNewInTheTown() throws {
+        var new = Self.person("A")
+        new.newNeighbor = true
+        XCTAssertEqual(new.suggestLine, "New in \(Town.everyday)")
+        new.mutualFriends = 1
+        XCTAssertEqual(new.suggestLine, "1 mutual friend")
+        let row = #"[{"user_id":"u1","display_name":"Ana","avatar_url":null,"since":null,"relation":"none","mutual_friends":0,"friends_since":null,"shared_group":null,"new_neighbor":true}]"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let people = try decoder.decode([Neighbor].self, from: Data(row.utf8))
+        XCTAssertEqual(people.first?.suggestLine, "New in \(Town.everyday)")
+        // An older row with no new_neighbor still decodes.
+        let old = row.replacingOccurrences(of: #","new_neighbor":true"#, with: "")
+        XCTAssertNil(try decoder.decode([Neighbor].self, from: Data(old.utf8)).first?.newNeighbor)
     }
 
     func testTheReadFillsTheRowInTheServersOrder() async {

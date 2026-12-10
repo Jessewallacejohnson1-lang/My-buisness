@@ -236,13 +236,15 @@ final class TownFeed {
     /// on or to come that hasn't had its one showing, unless you're Going (town-feed 41), never one you
     /// hid or whose host you muted (ticket 21); then the list.
     /// Past the ranked list, its places as Search holds them (`places`, by `places.id`), town-feed 23.
+    /// Under the poster, the next `GoingSection.shown` of `going` (yours, soonest first) not over and not the poster's.
     func column(eventOfTheDay picks: [DailyEvent], now: Date,
-                places: (String) -> SearchItem? = { _ in nil }) -> [TownFeedItem] {
+                places: (String) -> SearchItem? = { _ in nil }, going: [DailyEvent] = []) -> [TownFeedItem] {
         let top = DailyEvent.showing(picks.filter { !hides.isHidden($0.item) && (!postersGone.contains($0.id) || $0.item.isJoined) },
                                      now: posterClock(at: now), limit: 1).first
         posterOnTop = top?.id
         let ranked = shown
-        return TownFeedItem.town(ranked, eventOfTheDay: top) + past(ranked, places: places)
+        let next = going.filter { $0.id != top?.id && !$0.isOver(posterClock(at: now)) }.prefix(GoingSection.shown)
+        return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item)) + past(ranked, places: places)
     }
 
     // MARK: After the best (town-feed 23)

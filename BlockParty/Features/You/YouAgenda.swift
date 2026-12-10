@@ -32,6 +32,11 @@ enum AgendaMetric {
     /// MEASURED in its render, 24.7pt from the label's ink to the line's and 16 on to the card.
     static let pill: CGFloat = 26
     static let pillSide: CGFloat = 10
+    /// The suggestion's "Tomorrow" after its time: the mock Jesse said yes to (first-look 06), 6 after the time,
+    /// 8 by 2 around the word.
+    static let tagGap: CGFloat = 6
+    static let tagSide: CGFloat = 8
+    static let tagTop: CGFloat = 2
     static let lineAboveNext: CGFloat = 6
     static let lineBelowNext: CGFloat = 3
     /// Room the pager keeps above and below the cards so it doesn't cut off their shadow
@@ -164,6 +169,8 @@ struct AgendaList: View {
     /// An empty today's next plan, under the line with how far off it is; a tap goes to its
     /// day through `pick` (You, ticket 11).
     var next: DailyEvent?
+    /// With no next plan, the day's Event of the day to Attend (first-look 06).
+    var suggestion: (event: DailyEvent, tomorrow: Bool)? = nil
     var pick: (DailyEvent) -> Void = { _ in }
     let retry: () -> Void
     let open: (FeedCardItem) -> Void
@@ -173,13 +180,17 @@ struct AgendaList: View {
     var body: some View {
         if let events {
             if events.isEmpty {
+                let offer = next == nil ? suggestion : nil
                 VStack(spacing: AgendaMetric.rowGap) {
                     Text(empty)
                         .font(.sans(15))
                         .foregroundStyle(Hue.inkSecondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, next == nil ? YouMetric.emptyLine : AgendaMetric.lineAboveNext)
-                        .padding(.bottom, next == nil ? YouMetric.emptyLine : AgendaMetric.lineBelowNext)
+                        .padding(.top, next == nil && offer == nil ? YouMetric.emptyLine : AgendaMetric.lineAboveNext)
+                        .padding(.bottom, next == nil && offer == nil ? YouMetric.emptyLine : AgendaMetric.lineBelowNext)
+                    if let offer {
+                        AgendaSuggestion(event: offer.event, tomorrow: offer.tomorrow, now: now, open: open)
+                    }
                     if let next {
                         Button { pick(next) } label: {
                             AgendaCard(event: next, now: now, withDay: true, friends: [], open: false,
@@ -298,6 +309,9 @@ private struct AgendaCard: View {
     /// How far off it is ("In 2 days"), at the right in place of the faces: the next plan's
     /// card (ticket 11).
     var pill: String?
+    /// A grey pill after the time ("Tomorrow"), and room kept at the right for Attend: the suggestion (first-look 06).
+    var tag: String? = nil
+    var room: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -319,10 +333,21 @@ private struct AgendaCard: View {
                     if started {
                         HappeningNow(onPicture: false, game: event.item.game != nil).transition(.opacity)
                     } else {
-                        Text(when.text)
-                            .font(.sans(13))
-                            .foregroundStyle(Hue.inkSecondary)
-                            .transition(.opacity)
+                        HStack(spacing: AgendaMetric.tagGap) {
+                            Text(when.text)
+                                .font(.sans(13))
+                                .foregroundStyle(Hue.inkSecondary)
+                            if let tag {
+                                Text(tag)
+                                    .font(.sansSemibold(12))
+                                    .foregroundStyle(Hue.inkSecondary)
+                                    .padding(.horizontal, AgendaMetric.tagSide)
+                                    .padding(.vertical, AgendaMetric.tagTop)
+                                    .background(Capsule().fill(Hue.fill))
+                            }
+                        }
+                        .padding(.trailing, room)
+                        .transition(.opacity)
                     }
                 }
                 .animation(reduceMotion ? nil : Motion.smooth, value: started)
@@ -388,7 +413,7 @@ private struct AgendaCard: View {
         .contentShape(card)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AgendaCards.spoken(title: event.item.title,
-                                               when: [when.spoken, pill].compactMap { $0 }.joined(separator: ", "),
+                                               when: [when.spoken, pill, tag].compactMap { $0 }.joined(separator: ", "),
                                                friends: friends.map(\.name), more: more))
     }
 
@@ -396,7 +421,7 @@ private struct AgendaCard: View {
     /// the card's edge. The text already stops the card's inset short of that edge, so that much
     /// is left between the title and the faces.
     private var facesRoom: CGFloat {
-        guard !friends.isEmpty else { return 0 }
+        guard !friends.isEmpty else { return room }
         // `FriendFaces`, set in from the card's edge as far as the arrow, so they sit where it comes in.
         let step = FriendFaces.side - FriendFaces.overlap
         let faces = FriendFaces.side + step * CGFloat(min(friends.count, 3) - 1)
@@ -436,6 +461,34 @@ private struct AgendaCard: View {
                 .frame(height: open ? nil : 0, alignment: .top)
                 .clipped()
                 .opacity(open ? 1 : 0)
+        }
+    }
+}
+
+/// An empty day's one suggestion, under "Nothing planned" when no next plan shows (first-look 06): the day's Event
+/// of the day as an Agenda card, Attend at its right. A tap opens its page; Attend makes it a plan, so the day fills
+/// and the card goes.
+private struct AgendaSuggestion: View {
+    let event: DailyEvent
+    let tomorrow: Bool
+    let now: Date
+    let open: (FeedCardItem) -> Void
+    @Environment(RealLifeActions.self) private var actions
+    @State private var attendWidth: CGFloat = 0
+
+    var body: some View {
+        Button { open(event.item) } label: {
+            AgendaCard(event: event, now: now, withDay: false, friends: [], open: false,
+                       tag: tomorrow ? "Tomorrow" : nil, room: attendWidth + AgendaMetric.textGap)
+        }
+        .buttonStyle(.press(event.photo != nil ? .picture(corner: Radius.tile) : .squish))
+        .overlay(alignment: .trailing) {
+            if let words = actions.rsvp(event.item) {
+                AttendPill(item: event.item, words: words, onInvite: { ShareCenter.shared.present(.event(event.item)) },
+                           white: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { attendWidth = $0 }
+                    .padding(.trailing, AgendaMetric.textGap - AgendaMetric.photoInset)
+            }
         }
     }
 }

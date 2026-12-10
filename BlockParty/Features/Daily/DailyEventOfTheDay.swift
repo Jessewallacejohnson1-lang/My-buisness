@@ -281,12 +281,14 @@ final class EventOfTheDay {
 struct EventOfTheDaySection: View {
     let events: [DailyEvent]
     let now: Date
+    /// Another word for the chip: "Tomorrow" on today's page at night (BP app first-look 01).
+    var chip: String? = nil
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: DailyMetric.eventGap) {
                 ForEach(events) { event in
-                    EventOfTheDayPoster(event: event, now: now)
+                    EventOfTheDayPoster(event: event, now: now, chip: chip)
                         .containerRelativeFrame(.horizontal)
                 }
             }

@@ -649,6 +649,8 @@ struct HostMarkDisc: View {
     var size: CGFloat = HostMarkDisc.side
     /// The ring's colour: the page's, else white where the page behind it isn't (a game page's grey host card).
     var ringColor: Color = Hue.surface
+    /// A rounded square with these corners instead of a circle, no ring (a small card's host, as Luma; town-feed 87).
+    var corner: CGFloat? = nil
 
     /// The photo chip's height and 15% more, room for a square logo inside the circle (Jesse,
     /// 2026-11-10). A mark, not text, so it does not scale.
@@ -663,6 +665,27 @@ struct HostMarkDisc: View {
     private var letterSize: CGFloat { (size * 0.4).rounded() }
 
     var body: some View {
+        if let corner { square(corner) } else { disc }
+    }
+
+    private func square(_ corner: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        return Group {
+            if let picture, picture.kind == .logo {
+                Hue.surface.overlay {
+                    LogoDisc(logo: picture.url, initial: name.initial, logoSide: size,
+                             letter: .sansSemibold(letterSize), fits: true, disc: false)
+                }
+            } else {
+                Avatar(picture?.url, size: size, blank: .initial(name, font: letterSize), corner: corner)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))
+    }
+
+    private var disc: some View {
         Group {
             if let picture, picture.kind == .logo {
                 LogoDisc(logo: picture.url, initial: name.initial,
