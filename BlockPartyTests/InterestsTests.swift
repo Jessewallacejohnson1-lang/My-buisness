@@ -31,20 +31,21 @@ final class InterestsTests: XCTestCase {
     func testTheTwelveRowsSaveOnlyRealInterests() {
         XCTAssertEqual(Interests.rows.map(\.label),
                        ["Schools", "Sports", "Campus life", "Families & kids", "Faith & church", "Arts & music", "Food",
-                        "Shopping", "Fun & games", "Outdoors", "Health & fitness", "City updates"])
+                        "Shopping", "Fun & games", "Outdoors", "Health & fitness", "City updates", "Business & networking"])
         let real = Set(Interests.all.map(\.id))
         for id in Interests.picks.flatMap(\.ids) { XCTAssertTrue(real.contains(id), id) }
         // Nothing saves what another saves.
         let ids = Interests.picks.flatMap(\.ids)
         XCTAssertEqual(ids.count, Set(ids).count)
         // Schools saves nothing: it leads Follow 3 with schools (onboarding 48).
-        for id in ["high_school", "middle_school", "networking"] { XCTAssertFalse(ids.contains(id), id) }
+        for id in ["high_school", "middle_school"] { XCTAssertFalse(ids.contains(id), id) }
     }
 
     func testEachCirclePicksItsWholeRow() {
         // Every row but Schools, which has a step of its own after Follow 3 (onboarding 61).
         XCTAssertEqual(Interests.circles.map(\.label), Array(Interests.rows.map(\.label).dropFirst()))
-        XCTAssertEqual(Interests.circles.count, 11)
+        XCTAssertEqual(Interests.circles.count, 12)
+        XCTAssertEqual(Interests.circles.last?.ids, ["networking"], "asks for LinkedIn (friends 10)")
         let circle = { (label: String) in Interests.circles.first { $0.label == label }! }
         XCTAssertEqual(circle("Sports").ids, ["watch_sports"])
         XCTAssertEqual(circle("Campus life").ids, ["campus", "college"])
