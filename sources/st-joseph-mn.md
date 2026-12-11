@@ -1935,6 +1935,7 @@ tier: listed
 category: leisure=park
 added_by: agent:discover
 address: "28 3rd Ave NW"
+phone: "+13203637201"
 at: [45.56532, -94.32355]
 sources:
   - url: TODO
@@ -2708,6 +2709,7 @@ venues: ["The Bloom Room"]
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+15075306677"
 sources:
   - url: https://sunnymarymeadow.com/events/
     kind: website
@@ -9480,6 +9482,7 @@ tier: listed
 place_type: "Park / historic"
 added_by: agent:town-verify
 address: "800 Able St E"
+phone: "+13203637201"
 at: [45.564391, -94.30518]
 sources:
   - url: https://www.cityofstjoseph.com/Facilities/Facility/Details/2
@@ -9512,6 +9515,7 @@ tier: listed
 category: "park"
 place_type: "Park / historic"
 address: "12857 Co Rd 51"
+phone: "+13202556172"
 at: [45.55721, -94.37513]  # Overture's point; the Census geocoder's is 157 m off (two checks, watch-every-place 53)
 aka: ["Kraemer Lake & Wildwood Park", "Wildwood Park Maple Sugar Shack", "Wildwood park picnic shelter and fishing pier"]
 added_by: agent:town-verify
