@@ -43,7 +43,8 @@ struct SJMapView: View {
 
     /// The zoom the map opens at: downtown and Saint Ben's fill the screen, so their bubbles
     /// don't pile up (Jesse at Check-in 1).
-    static let openZoom: Double = 14.6
+    /// Nonisolated, as `SmallMapShot.make`'s default zoom reads it off the main actor (GitHub's Xcode refused it).
+    nonisolated static let openZoom: Double = 14.6
 
     @State private var viewport: Viewport
     /// The Event whose own page asked for the map: a tap on its card closes the map back onto that page. State,
