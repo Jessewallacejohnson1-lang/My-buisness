@@ -9,10 +9,10 @@ import SwiftUI
 
 /// Mock v1 at 402 pt, measured from the screen's top.
 private enum FacebookMetric {
-    /// Four town photos in a loose ring, Facebook's badge on the last (each: left, top, size).
+    /// Four town photos of people (Jesse: people or action shots) in a loose ring, Facebook's badge on the last (each: left, top, size).
     static let faces: [(x: CGFloat, y: CGFloat, size: CGFloat, photo: String)] = [
-        (42, 220, 118, "interest-arts-music.jpg"), (142, 170, 128, "interest-fun-games.jpg"),
-        (242, 230, 118, "interest-sports.jpg"), (132, 300, 112, "interest-outdoors.jpg"),
+        (42, 220, 118, "interest-arts-music.jpg"), (142, 170, 128, "interest-campus-life.jpg"),
+        (242, 230, 118, "interest-sports.jpg"), (132, 300, 112, "millstream-arts-festival.jpg"),
     ]
     static let ring: CGFloat = 5
     static let badge = (x: CGFloat(226), y: CGFloat(328), size: CGFloat(56))
