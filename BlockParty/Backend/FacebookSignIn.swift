@@ -113,7 +113,7 @@ nonisolated struct FacebookFriend: Decodable, Equatable, Identifiable {
 }
 
 private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
+    nonisolated var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 extension AuthStore {
@@ -149,25 +149,26 @@ extension AuthStore {
 }
 
 /// Graph, read with the session's Facebook token. Each read gives up quietly: a step Facebook can't fill is asked.
-nonisolated enum FacebookGraph {
-    static func profile(token: String, send: Supabase.Send = .live) async -> FacebookProfile? {
+@MainActor enum FacebookGraph {
+
+    static func profile(token: String) async -> FacebookProfile? {
         var page = URLComponents(string: "https://graph.facebook.com/v21.0/me")!
         page.queryItems = [.init(name: "fields", value: FacebookProfile.fields)]
-        guard let data = await get(page.url!, token: token, send: send) else { return nil }
+        guard let data = await get(page.url!, token: token) else { return nil }
         return FacebookProfile(graph: data)
     }
 
     /// The picture as the avatar's JPEG, so it uploads as a picked photo does (no link to Facebook kept).
-    static func photo(_ url: URL, send: Supabase.Send = .live) async -> Data? {
-        guard let data = await get(url, token: nil, send: send), let image = UIImage(data: data) else { return nil }
+    static func photo(_ url: URL) async -> Data? {
+        guard let data = await get(url, token: nil), let image = UIImage(data: data) else { return nil }
         return ProfileModel.avatarJPEG(image)
     }
 
-    private static func get(_ url: URL, token: String?, send: Supabase.Send) async -> Data? {
+    private static func get(_ url: URL, token: String?) async -> Data? {
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        guard let (data, response) = try? await send.run(request), response.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await Supabase.Send.live.run(request), response.statusCode == 200 else { return nil }
         return data
     }
 }
