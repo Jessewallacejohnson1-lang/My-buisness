@@ -187,7 +187,7 @@ struct EventScheduleSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if sun {
                         EventSectionHead(word: "Schedule")
-                            .padding(.bottom, EventLook.scheduleHeadingGap)
+                            .padding(.bottom, EventLook.lumaPartFirst)
                     } else {
                         Text("Schedule")
                             .font(.display(EventLook.aboutHeading))
@@ -330,7 +330,35 @@ struct EventScheduleSection: View {
         }
     }
 
+    @ViewBuilder
     private func row(for row: EventSchedule.Row) -> some View {
+        if sun { lumaRow(row) } else { plainRow(row) }
+    }
+
+    /// The no-photo page's (the mock's Schedule, inside-cards 39): the part's name over its day and time.
+    private func lumaRow(_ row: EventSchedule.Row) -> some View {
+        HStack(spacing: EventLook.scheduleGap) {
+            VStack(alignment: .leading, spacing: EventLook.lumaPartGap) {
+                Text(row.part.title)
+                    .appleFont(EventLook.lumaPartName, weight: .semibold)
+                    .foregroundStyle(ink)
+                    .lineLimit(2)
+                Text(row.time)
+                    .appleFont(EventLook.lumaPartTime, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            mark(row)
+        }
+        .padding(.top, EventLook.lumaPartTop)
+        .opacity(row.past ? EventLook.schedulePast : 1)
+        .animation(reduceMotion ? nil : Motion.smooth, value: row.past)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spoken)
+    }
+
+    private func plainRow(_ row: EventSchedule.Row) -> some View {
         HStack(spacing: EventLook.scheduleGap) {
             Text(row.time)
                 .font(.sans(15))

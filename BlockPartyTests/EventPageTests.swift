@@ -18,11 +18,6 @@ final class EventPageTests: XCTestCase {
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
 
-    /// More this week: the same host, then the same place, then the same kind, each picked in the Town feed's order and
-    /// shown by day, 3 at
-    /// most, within today and the next six days; not the page's own Event, another date of it, one called off or over
-    /// (first-look 08).
-    @MainActor
     /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,
     /// and an empty file stays as it is.
     func testALogoIsCutToWhatsDrawn() throws {
@@ -40,6 +35,11 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(empty.inked.size, CGSize(width: 10, height: 10))
     }
 
+    /// More this week: the same host, then the same place, then the same kind, each picked in the Town feed's order and
+    /// shown by day, 3 at
+    /// most, within today and the next six days; not the page's own Event, another date of it, one called off or over
+    /// (first-look 08).
+    @MainActor
     func testMoreThisWeekFillsByHostThenPlaceThenKind() {
         func card(_ title: String, day: String = "2026-12-10", time: String = "7 PM", host: String = "",
                   place: String? = nil, kind: EventCategory? = nil, off: Bool = false) -> FeedCardItem {
@@ -603,29 +603,6 @@ final class EventPageTests: XCTestCase {
         item.allDay = true
         XCTAssertEqual(EventPage.dayLines(item, now: now), .init(first: "Sunday, November 8", second: "Every Sunday"),
                        "no hours: the repeat alone")
-    }
-
-    /// An Event with no picture and no logo opens on its small map (BP app inside-cards 37; Jesse, 2026-12-01: "have them
-    /// map open"): only with a spot to show, and never on a page with a picture, which keeps its Map closed.
-    func testANoPictureEventOpensOnItsSmallMap() {
-        var item = FeedCardItem(event(imageUrl: nil))
-        item.spot = .at(CLLocationCoordinate2D(latitude: 45.564, longitude: -94.318))
-        XCTAssertTrue(EventPage.opensOnMap(item))
-
-        var photo = FeedCardItem(event(imageUrl: Self.photoURL.absoluteString))
-        photo.spot = item.spot
-        XCTAssertFalse(EventPage.opensOnMap(photo), "a picture's page keeps Map closed")
-
-        var withLogo = event(imageUrl: nil)
-        withLogo.placePicture = PlacePicture(url: Self.url("sals"), kind: .logo, hue: 7)
-        var logo = FeedCardItem(withLogo)
-        logo.spot = item.spot
-        XCTAssertTrue(EventPage.opensOnMap(logo), "a logo is the no-photo page's too, in its circle")
-
-        item.spot = .noPlace
-        XCTAssertFalse(EventPage.opensOnMap(item), "online: no map")
-        item.spot = nil
-        XCTAssertFalse(EventPage.opensOnMap(item), "no spot: Map opens Apple Maps, so nothing opens here")
     }
 
     /// The no-photo page's circle (inside-cards 37): the host's logo, else their photo, else none (just the date tile).

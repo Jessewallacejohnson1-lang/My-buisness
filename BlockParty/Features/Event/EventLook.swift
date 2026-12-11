@@ -36,8 +36,6 @@ enum EventLook {
     static let flyerMax: CGFloat = 420
     static let flyerTop: CGFloat = 62
     static let flyerBottom: CGFloat = 24
-    /// A logo fills this share of its white disc.
-    static let discLogo: CGFloat = 0.76
     /// The round glass back button, measured: 34 pt, 4.5 under the safe area, 19 in.
     static let glass: CGFloat = 34
     static let glassTop: CGFloat = 4.5
@@ -233,6 +231,13 @@ enum EventLook {
     static let lumaHostRowGap: CGFloat = 17.4
     static let lumaFollowCorner: CGFloat = 16
     static let lumaWordsTop: CGFloat = 14.9
+    /// The mock's Schedule: each part's name (17 pt semibold) over its day and time (16 pt semibold, grey), the first
+    /// 16.9 under the head's line, the rest 15.3 under the row above.
+    static let lumaPartName: CGFloat = 17
+    static let lumaPartTime: CGFloat = 16
+    static let lumaPartGap: CGFloat = 1.3
+    static let lumaPartTop: CGFloat = 15.3
+    static let lumaPartFirst: CGFloat = 1.6
     /// White on the page: a button's fill at 10% with a 16% line, dimmed words at 66%, a hairline at 14%.
     static let fill: Double = 0.10
     static let fillLine: Double = 0.16
@@ -747,8 +752,9 @@ struct EventMusicPill: View {
                 .lineLimit(1)
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity)
-        .frame(height: EventLook.musicButton)
+        // Taller only once a large text size needs it.
+        .padding(.vertical, EventLook.musicButtonWord / 2)
+        .frame(maxWidth: .infinity, minHeight: EventLook.musicButton)
         .background(.black.opacity(EventLook.musicButtonFill), in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(EventLook.musicButtonEdge), lineWidth: 0.5) }
         .contentShape(Capsule())

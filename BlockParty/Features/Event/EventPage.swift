@@ -128,7 +128,6 @@ struct EventPage: View {
         self.item = item
         self.goingChat = goingChat && !reviewing
         self.reviewing = reviewing
-        _smallMap = State(initialValue: Self.opensOnMap(item))
         _landAt = State(initialValue: LeftOff.reopening(item.id) ? LeftOff.current?.eventY : nil)
     }
 
@@ -461,7 +460,7 @@ struct EventPage: View {
     /// No photo: Apple Music's page (Jesse, 2026-12-10 and 11, BP app inside-cards 39), a logo too.
     private var sun: Bool { game == nil && Self.noPicture(item, failed: failedPhotos) }
 
-    /// No photo to show and nothing to swipe through: what `sun` and `opensOnMap` both read. A logo goes on the page's
+    /// No photo to show and nothing to swipe through: what `sun` reads. A logo goes on the page's
     /// circle (Jesse, 2026-12-02: yes to "move those Events to this page, with the logo in the circle").
     static func noPicture(_ item: FeedCardItem, failed: Set<URL> = []) -> Bool {
         item.pagePhotos(failed: failed).isEmpty && heroPages(item, failed: failed).isEmpty
@@ -489,13 +488,6 @@ struct EventPage: View {
         if let pageColor { return EventLook.musicGround(pageColor) }
         guard face == nil else { return EventLook.musicGround(EventLook.grey) }
         return EventLook.musicGround(EventLook.fade(for: item.hostName.isEmpty ? item.title : item.hostName))
-    }
-
-    /// A no-photo Event's map is open (Jesse, 2026-12-01: "have them map open"; 2026-12-11, its Map button gone, in Luma's
-    /// Location). Read once, as the page opens.
-    static func opensOnMap(_ item: FeedCardItem) -> Bool {
-        guard item.game == nil, noPicture(item), case .ourMap? = EventMapRoute.route(item) else { return false }
-        return true
     }
 
     /// The no-photo page's date tile, Apple Music's "Dec" over "16"; nil with no day.
@@ -1111,10 +1103,12 @@ struct EventPage: View {
                     .foregroundStyle(.white.opacity(EventLook.musicRowGrey))
             }
         }
-        .lineLimit(1)
+        // A repeat on the hours, or a long price, takes a second line rather than an ellipsis.
+        .lineLimit(2)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, EventLook.musicRowInset)
         .padding(.trailing, EventLook.musicRowInset + EventLook.musicRound + EventLook.musicRowInset / 2)
-        .padding(.top, second == nil ? 0 : EventLook.musicRowTop)
+        .padding(.vertical, second == nil ? 0 : EventLook.musicRowTop)
         .frame(maxWidth: .infinity, minHeight: EventLook.musicRow, alignment: second == nil ? .leading : .topLeading)
     }
 
