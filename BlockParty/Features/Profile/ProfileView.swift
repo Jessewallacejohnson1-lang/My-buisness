@@ -144,7 +144,8 @@ struct ProfileView: View {
             groups: mine,
             toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
             addsBio: bio.isEmpty && model.canDescribe,
-            linkedin: model.linkedin.flatMap(URL.init(string:)))
+            // Only while you picked Business & networking: no one else sees it otherwise, nor can you change it.
+            linkedin: model.interestIds.contains(LinkedIn.interest) ? model.linkedin.flatMap(URL.init(string:)) : nil)
     }
 
     /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest

@@ -390,22 +390,20 @@ struct MainTabsView: View {
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
         // The ask before Apple's, at the first Attend, message or Add friend (notifications 03).
         .sheet(item: Bindable(PushAsk.shared).showing) { PushAskSheet(moment: $0) }
-        // Picked Business & networking before Connect LinkedIn came: asked once, when your row is read (friends 10).
-        .onChange(of: profile.rowRead, initial: true) { _, read in
+        // Picked Business & networking before Connect LinkedIn came: asked once, when your row is read and the launch
+        // and welcome are done (friends 10).
+        .onChange(of: profile.rowRead && codeReady, initial: true) { _, ready in
             let auth = AuthStore.shared
-            guard LaunchFlags.has(.linkedinAsk)
-                    || (read && Supabase.app.mode == .live
+            guard ready, LaunchFlags.has(.linkedinAsk)
+                    || (Supabase.app.mode == .live
                         && LinkedIn.shouldAsk(picked: profile.interestIds, link: profile.linkedin,
                                               realAccount: auth.hasAccount, asked: LinkedIn.asked(auth.userId)))
             else { return }
-            LinkedIn.markAsked(auth.userId)
             askingLinkedIn = true
         }
         .sheet(isPresented: $askingLinkedIn) {
-            LinkedInCard { url in
-                try await ProfileAPI(.app).setLinkedIn(url)
-                profile.linkedin = url.absoluteString
-            }
+            LinkedInCard { profile.linkedin = $0.absoluteString }
+                .onAppear { LinkedIn.markAsked(AuthStore.shared.userId) }
         }
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)

@@ -34,6 +34,8 @@ struct EditProfileView: View {
     /// Connect LinkedIn, opened from its row (BP app friends 10).
     @State private var connectingLinkedIn = false
     @State private var removingLinkedIn = false
+    /// A Remove that didn't land: the row shakes, as a failed commit does (taste/buttons-and-pills.md 2026-09-27).
+    @State private var removeFailures = 0
 
     /// DEBUG-only: `-profile-edit-interests` auto-opens the interest picker so its
     /// (non-onboarding) chrome can be screenshotted headlessly. No effect in release.
@@ -113,10 +115,7 @@ struct EditProfileView: View {
                 .linkedInAsk(picked: interests, link: model.linkedin) { model.linkedin = $0.absoluteString }
         }
         .sheet(isPresented: $connectingLinkedIn) {
-            LinkedInCard { url in
-                try await ProfileAPI(.app).setLinkedIn(url)
-                model.linkedin = url.absoluteString
-            }
+            LinkedInCard { model.linkedin = $0.absoluteString }
         }
     }
 
@@ -316,6 +315,7 @@ struct EditProfileView: View {
             .padding(.horizontal, 14)
             .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radius.button, style: .continuous).stroke(Hue.hairline, lineWidth: 1))
+            .modifier(HingeShake(trigger: removeFailures, way: (-7, 6, -4, 2), seconds: 0.32))
         }
     }
 
@@ -324,7 +324,11 @@ struct EditProfileView: View {
         removingLinkedIn = true
         Task {
             defer { removingLinkedIn = false }
-            guard (try? await ProfileAPI(.app).setLinkedIn(nil)) != nil else { Haptics.error(); return }
+            guard (try? await ProfileAPI(.app).setLinkedIn(nil)) != nil else {
+                Haptics.error()
+                removeFailures += 1
+                return
+            }
             withAnimation(.smooth(duration: 0.25)) { model.linkedin = nil }
         }
     }

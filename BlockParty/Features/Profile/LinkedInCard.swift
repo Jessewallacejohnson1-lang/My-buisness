@@ -32,10 +32,10 @@ private enum Metric {
 }
 
 struct LinkedInCard: View {
-    /// Saves the link on your profile; throws when it didn't land.
-    let save: (URL) async throws -> Void
+    /// The link is on your profile: what the screen under the card shows changes with it.
+    var saved: (URL) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
-    @State private var saved: URL?
+    @State private var connected: URL?
     @State private var saving = false
     @State private var problem: String?
     @State private var wrongs = 0
@@ -70,9 +70,11 @@ struct LinkedInCard: View {
         .padding(.top, Metric.top)
         .padding([.horizontal, .bottom], Metric.side)
         .overlay(alignment: .topTrailing) { close }
+        // Its white box and ink words are drawn for light; dark mode waits for Jesse (MEMORY.md, 2026-09-24).
+        .environment(\.colorScheme, .light)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .presentationDetents([.height(height)])
-        .animation(.smooth(duration: 0.25), value: saved)
+        .animation(.smooth(duration: 0.25), value: connected)
         .animation(.smooth(duration: 0.25), value: problem)
         #if DEBUG
         .task {
@@ -91,7 +93,7 @@ struct LinkedInCard: View {
             UIApplication.shared.open(LinkedIn.ownPage)
         } label: {
             HStack(spacing: 10) {
-                if saved != nil {
+                if connected != nil {
                     Image(systemName: "checkmark")
                         .font(.glyph(12, weight: .bold))
                         .foregroundStyle(.white)
@@ -106,24 +108,24 @@ struct LinkedInCard: View {
             .font(.apple(18, weight: .medium))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: Metric.button)
-            .background(saved == nil ? Hue.linkedIn : Hue.ink,
+            .background(connected == nil ? Hue.linkedIn : Hue.ink,
                         in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
         }
         .buttonStyle(.press(.squish))
-        .disabled(saved != nil)
-        .accessibilityHint(saved == nil ? "Opens your profile in LinkedIn to copy its link" : "")
+        .disabled(connected != nil)
+        .accessibilityHint(connected == nil ? "Opens your profile in LinkedIn to copy its link" : "")
     }
 
-    /// The hint, or what went wrong, or the saved link, with Apple's Paste button at its right.
+    /// The hint, or what went wrong, or the connected link, with Apple's Paste button at its right.
     private var pasteBox: some View {
         HStack(spacing: 10) {
             Text(boxWords)
                 .font(.apple(16))
-                .foregroundStyle(problem != nil ? Hue.hingeError : saved != nil ? Hue.ink : Hue.inkSecondary)
+                .foregroundStyle(problem != nil ? Hue.hingeError : connected != nil ? Hue.ink : Hue.inkSecondary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if saved == nil {
+            if connected == nil {
                 PasteButton(payloadType: String.self) { strings in
                     let text = strings.first ?? ""
                     Task { @MainActor in await pasted(text) }
@@ -143,7 +145,7 @@ struct LinkedInCard: View {
 
     private var boxWords: String {
         if let problem { return problem }
-        if let saved { return saved.absoluteString.replacingOccurrences(of: "https://www.", with: "") }
+        if let connected { return connected.absoluteString.replacingOccurrences(of: "https://www.", with: "") }
         return "In LinkedIn: Share, then Copy link."
     }
 
@@ -176,7 +178,7 @@ struct LinkedInCard: View {
         saving = true
         defer { saving = false }
         do {
-            try await save(link)
+            try await ProfileAPI(.app).setLinkedIn(link)
         } catch {
             problem = "Couldn't save. Try again."
             wrongs += 1
@@ -184,7 +186,8 @@ struct LinkedInCard: View {
             return
         }
         problem = nil
-        saved = link
+        connected = link
+        saved(link)
         Haptics.success()
         try? await Task.sleep(for: .seconds(0.9))
         dismiss()
@@ -211,14 +214,11 @@ private struct LinkedInAsk: ViewModifier {
                 let auth = AuthStore.shared
                 guard !was, now, LinkedIn.shouldAsk(picked: picked, link: link, realAccount: auth.hasAccount,
                                                      asked: LinkedIn.asked(auth.userId)) else { return }
-                LinkedIn.markAsked(auth.userId)
                 showing = true
             }
             .sheet(isPresented: $showing) {
-                LinkedInCard { url in
-                    try await ProfileAPI(.app).setLinkedIn(url)
-                    saved(url)
-                }
+                // Asked once it is on screen, not when it was meant to be.
+                LinkedInCard(saved: saved).onAppear { LinkedIn.markAsked(AuthStore.shared.userId) }
             }
     }
 }
