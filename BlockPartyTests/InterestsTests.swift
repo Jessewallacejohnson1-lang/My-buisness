@@ -92,6 +92,6 @@ final class InterestsTests: XCTestCase {
 
     func testPicksNoLongerOnTheRowsGo() {
         XCTAssertEqual(Interests.onRows(["watch_sports", "coffee", "high_school", "networking", "campus", "college"]),
-                       ["watch_sports", "coffee", "campus", "college"])
+                       ["watch_sports", "coffee", "networking", "campus", "college"])
     }
 }
