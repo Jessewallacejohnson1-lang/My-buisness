@@ -143,7 +143,8 @@ struct ProfileView: View {
             countsLoading: model.countsLoading,
             groups: mine,
             toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
-            addsBio: bio.isEmpty && model.canDescribe)
+            addsBio: bio.isEmpty && model.canDescribe,
+            linkedin: model.linkedin.flatMap(URL.init(string:)))
     }
 
     /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest

@@ -757,6 +757,7 @@ struct NeighborPage: View {
             countsLoading: countsLoading,
             groups: (extras?.groupIds ?? []).compactMap { byId[$0] },
             going: shared.map { ProfileFace.nextPlans($0, now: now) },
+            linkedin: extras?.linkedinUrl.flatMap(URL.init(string:)),
             now: now)
     }
 

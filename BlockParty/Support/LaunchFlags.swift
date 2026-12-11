@@ -373,6 +373,9 @@ nonisolated enum LaunchFlags {
         /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
         /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
+        /// `-linkedin-ask` opens Connect LinkedIn once the tabs are up, as for someone who picked Business & networking
+        /// before it asked (BP app friends 10). Copy a link with `xcrun simctl pbcopy` first: Paste reads it.
+        case linkedinAsk = "-linkedin-ask"
         /// `-profile-moderation` (with `-open-tab you` or `-open-profile`) opens the admin Review queue over your
         /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
         /// `-review-queue-preview` shows the queue with no account.
