@@ -47,6 +47,22 @@ test('a normal morning sends no email', async () => {
   assert.equal((await sent()).length, 0);
 });
 
+// BP app learning-loops 03: a Repeat or a fix undone in the day before is one line; older ones and plain fixes none.
+test('a Learning loop Repeat or undo since yesterday is one line', async () => {
+  await story();
+  const miss = (status, repeats, updated) => db.query(`insert into private.learned (loop, kind, key, status, repeats, updated_at)
+    values ('town_data', 'takeout', 'k', $1, $2, $3)`, [status, repeats, updated]);
+  await miss('fixed', 0, '2026-11-02 10:00:00+00');
+  await miss('undone', 0, '2026-10-31 10:00:00+00');
+  assert.deepEqual(await problems(), []);
+  await miss('fixed', 1, '2026-11-02 08:00:00+00');
+  assert.deepEqual(await problems(), ['Learning loops since yesterday: 1 Repeat. See the Learned block in the morning report.']);
+  await miss('undone', 0, '2026-11-01 15:00:00+00');
+  await miss('undone', 2, '2026-11-02 09:00:00+00');
+  assert.deepEqual(await problems(), ['Learning loops since yesterday: 2 Repeats and 2 fixes undone. See the Learned block in the morning report.']);
+  await db.exec('delete from private.learned');
+});
+
 test('no report today: one email through Composio, to the address, with the headers and account in Vault', async () => {
   await story(null);
   await check();

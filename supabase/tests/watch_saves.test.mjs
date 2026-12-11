@@ -157,6 +157,27 @@ test('finish: the morning report is one row a morning, the last finish kept, and
   }
 });
 
+// BP app learning-loops 03: finish reads the ledger (schema private, which REST can't reach) through learned_since.
+test('finish: the Learned block reads the ledger through learned_since, and no one in the app can', async () => {
+  await db.exec(`
+    insert into private.learned (loop, kind, key, quote, status, repeats, updated_at) values
+      ('town_data', 'takeout', 'sjbp.org|not_event', 'Bingo is not an event', 'fixed', 1, now() - interval '1 hour'),
+      ('town_data', 'takeout', 'old|key', 'Fixed a week ago', 'fixed', 0, now() - interval '7 days');
+    insert into private.learned_runs (loop, started_at, use_before, use_after) values
+      ('town_data', now() - interval '2 hours', 40, 42), ('agents', now() - interval '20 days', 10, 11);`);
+  const [{ l }] = await asJob('finish: learned_since', 'select public.learned_since($1) as l',
+                              [new Date(Date.now() - 6 * 3600e3).toISOString()]);
+  assert.deepEqual(l.misses.map((m) => [m.key, m.status, m.repeats, m.quote]), [['sjbp.org|not_event', 'fixed', 1, 'Bingo is not an event']]);
+  assert.deepEqual(l.runs.map((r) => [r.loop, r.use_before, r.use_after]), [['town_data', 40, 42]]);
+  assert.deepEqual(l.loops, ['agents', 'town_data']);
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query('select public.learned_since(now())'), /permission denied/, role);
+    await db.exec('reset role');
+  }
+  await db.exec('delete from private.learned; delete from private.learned_runs');
+});
+
 test('photos, map spots and hours: the photo, social and accounts routines and the finish', async () => {
   await db.query(`insert into public.places (entry_id, name, lat, lon, family) values ('hayloft', 'Hayloft Farm', 45.56, -94.32, 'food')`);
   const { rows: [{ id }] } = await db.query(`insert into public.club_events (status, title, event_date, location,
