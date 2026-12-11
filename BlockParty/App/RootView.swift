@@ -422,8 +422,9 @@ struct MainTabsView: View {
         // An Owner's bar has Insights, a neighbour's not (five-tabs 17): off a tab the bar no longer has, back to Town.
         .onChange(of: session.owner.business, initial: true) {
             tabs.bar = bar
-            if !bar.contains(tabs.tab) { switchTab(to: .town) }
+            leaveTabNotInBar()
         }
+        .onChange(of: session.owner.read) { leaveTabNotInBar() }
         // Post on your Place's page.
         .onChange(of: session.owner.composing) { _, asked in
             guard asked else { return }
@@ -917,6 +918,12 @@ struct MainTabsView: View {
             if FrameGapLog.enabled { print("FrameGapLog: BUILT \(page)") }
             #endif
         }
+    }
+
+    /// An Owner's Insights is gone once the account's Claim reads as none (or the Claim went): to Town. Before that
+    /// read, a reopened Insights tab stays (`OwnerModel.read`).
+    private func leaveTabNotInBar() {
+        if session.owner.read, !bar.contains(tabs.tab) { switchTab(to: .town) }
     }
 
     /// The tab change itself, with its horizontal page slide. Direction is derived

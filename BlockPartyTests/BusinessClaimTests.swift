@@ -70,6 +70,19 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual((server.lastBody as? [String: String])?["p_page"], "9f0c")
     }
 
+    /// five-tabs 17: an Owner reopened on Insights keeps it until the Claim is read, answered or failed, and an
+    /// account change asks again.
+    func testTheClaimCountsAsReadOnceAsked() async {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(status: 500, body: "")
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        XCTAssertFalse(owner.read)
+        await owner.refresh()
+        XCTAssertTrue(owner.read, "a failed read still counts: no Insights tab waits forever")
+        owner.accountChanged()
+        XCTAssertFalse(owner.read)
+    }
+
     /// business-accounts 15: the Place you run shows its Town card's mark (`place_mark`) in Switch, New post and a post
     /// on its way, not Search's logo, which Holistic Flower Farm lacks; a page shows its photo; no answer, the letter.
     func testThePlaceYouRunShowsItsCardsMark() async {
