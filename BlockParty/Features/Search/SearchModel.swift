@@ -377,6 +377,15 @@ final class SearchModel {
     @ObservationIgnored private var latestCalendar = 0
     /// The rows the calendar on screen was made from; nil after an account change, so the next read always lands.
     @ObservationIgnored private var calendarRows: [UpcomingEvent]?
+    /// When the last calendar read landed, and for whom: the pill skips a read under a minute old (BP app
+    /// launch-ready 32: Search had read it seconds before the pill read it again).
+    @ObservationIgnored private var calendarRead: (at: Date, account: String?)?
+    /// When the reader's order last landed: kept 5 minutes (launch-ready 32), until an account change.
+    @ObservationIgnored private var orderReadAt: Date?
+    /// The pill's window: a read under this old, with no Not interested or Mute since, is the one on screen.
+    nonisolated static let calendarFresh: TimeInterval = 60
+    /// How long the reader's order is kept.
+    nonisolated static let orderKept: TimeInterval = 5 * 60
     /// What the tab was showing, kept across tab switches as Instagram keeps it.
     var chip = SearchChip.all
     var words = ""
@@ -416,10 +425,14 @@ final class SearchModel {
     /// lands after its logo, and the Town's groups and schools beside them; tries again while the tab is open
     /// (2 s, 4 s, … 30 s apart) until all are in: offline, the rows wait as skeletons rather than
     /// vanish, and places read without their photos show their logos until a retry brings the photos.
-    /// Reads the Event calendar on every visit to its pill and each new account, so a Not interested or Mute from
-    /// the Town feed shows on the next visit. The list on screen stays through a read and a failed one. Under DEBUG
+    /// Reads the Event calendar on a visit to its pill and each new account, so a Not interested or Mute from the Town
+    /// feed shows on the next visit; a read under a minute old with none since is the one on screen (`fresh`). The list on screen stays through a read and a failed one. Under DEBUG
     /// `-town-samples` it is You's invented Events, and `-town-offline` fails.
-    func loadCalendar() async {
+    /// `fresh`: the Event calendar's pill skips the read when the last one landed under `fresh` seconds ago for this
+    /// account and nothing was said Not interested or muted since.
+    func loadCalendar(fresh: TimeInterval? = nil, now: Date = .now) async {
+        if let fresh, let last = calendarRead, calendarRows != nil, last.account == supabase.auth.userId,
+           now.timeIntervalSince(last.at) < fresh, last.at > CommunityAPI.lastFeedChoice { return }
         calendarReading = true
         defer { calendarReading = false }
         latestCalendar += 1
@@ -432,6 +445,7 @@ final class SearchModel {
             let order = await readOrder
             guard mine == latestCalendar else { return }
             calendarFailed = false
+            calendarRead = (.now, supabase.auth.userId)
             // Every read's order lands, even when the year's rows match the last read's (a new Interest, a friend's
             // Going), so Live and Over are told by this read's time, never an older one's.
             if let order { calendarOrder = order }
@@ -478,7 +492,10 @@ final class SearchModel {
         #if DEBUG
         if supabase.mode != .live { return nil }
         #endif
-        return try? await api.getCalendarOrder()
+        if let orderReadAt, Date.now.timeIntervalSince(orderReadAt) < Self.orderKept, let calendarOrder { return calendarOrder }
+        let order = try? await api.getCalendarOrder()
+        if order != nil { orderReadAt = .now }
+        return order
     }
 
     /// Typing finds what loads here, so the Event calendar and the Town's pages are read with the rest, before the first
@@ -566,6 +583,8 @@ final class SearchModel {
         calendarRows = nil
         // The last account's order is theirs: time order until this one's lands.
         calendarOrder = nil
+        orderReadAt = nil
+        calendarRead = nil
         guard let calendar else { return }
         show(calendar: calendar.map { var event = $0; event.item.friendsGoing = []; return event })
     }

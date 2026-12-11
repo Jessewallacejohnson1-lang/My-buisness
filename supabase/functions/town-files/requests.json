@@ -1,0 +1,21 @@
+[
+  { "file": "places.json", "method": "GET", "path": "places", "query": "select=*", "everyone": true },
+  { "file": "place-photos.json", "method": "GET", "path": "place_photos",
+    "query": "select=entry_id,url,kind,credit,site:source_url&status=eq.live&kind=eq.photo&order=position.asc",
+    "everyone": true },
+  { "file": "place-names.json", "method": "GET", "path": "place_names", "query": "select=entry_id,url,kind",
+    "everyone": true },
+  { "file": "teams.json", "method": "GET", "path": "teams",
+    "query": "select=id,uuid,name,short_name,school_name,logo_url,nickname,aliases,colors,town&local=eq.true",
+    "everyone": true },
+  { "file": "team-activities.json", "method": "GET", "path": "team_activities",
+    "query": "select=id,team_id,name&order=sort,id&limit=1000&offset=0", "everyone": true },
+  { "file": "calendar.json", "method": "POST", "path": "rpc/get_town_calendar", "query": "limit=1000&offset=0",
+    "body": {}, "everyone": false },
+  { "file": "calendar-order.json", "method": "POST", "path": "rpc/get_calendar_order", "body": {}, "everyone": false },
+  { "file": "town-page.json", "method": "POST", "path": "rpc/town_page",
+    "body": { "p_town": "st-joseph-mn", "p_slug": "town" }, "everyone": false },
+  { "file": "city-page.json", "method": "POST", "path": "rpc/town_page",
+    "body": { "p_town": "st-joseph-mn", "p_slug": "city" }, "everyone": false },
+  { "file": "groups.json", "method": "POST", "path": "rpc/get_groups", "body": {}, "everyone": false }
+]

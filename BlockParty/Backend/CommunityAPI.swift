@@ -644,9 +644,14 @@ struct CommunityAPI {
         try await db.rpc("record_open")
     }
 
+    /// When this run last sent a Not interested, Mute, report or Unmute: the Event calendar's pill reads again after
+    /// one, however recent its last read (`SearchModel.loadCalendar`, BP app launch-ready 32).
+    static var lastFeedChoice = Date.distantPast
+
     /// Not interested, Mute and their undoing (town-feed 21), straight away. A Mute answers with
     /// the host it muted, which Unmute names. Ids that aren't Events (samples) send nothing.
     func feedChoice(_ choice: FeedChoice) async throws -> String? {
+        Self.lastFeedChoice = .now
         switch choice {
         case .notInterested(let id), .undoNotInterested(let id):
             guard UUID(uuidString: id) != nil else { return nil }
@@ -1193,6 +1198,7 @@ struct CommunityAPI {
     /// most `page` rows, so a full page reads on (BP app data-audit 08): past 1,000 the latest dates went missing with
     /// no word. Its order (day, title, id) never changes.
     func getTownCalendar(page: Int = Supabase.pageMax) async throws -> [UpcomingEvent] {
+        if let merged = await mergedCalendar() { return merged }
         var events: [UpcomingEvent] = [], rows = 0, seen = Set<String>()
         while true {
             let next = try await Self.calendarRows(await db.rest("rpc/get_town_calendar", method: "POST",
@@ -1203,6 +1209,40 @@ struct CommunityAPI {
             rows += next.rows
             if next.rows < page { return events }
         }
+    }
+
+    /// Signed in, the calendar from the town's file and this reader's own parts (`get_town_calendar_mine`, BP app
+    /// launch-ready 32): card for card what `get_town_calendar` answers them, read as about 30 KB in place of 1.5 MB.
+    /// nil reads the whole calendar: no file, a copy too old, or a file a build behind (it lacks one of the ids).
+    private func mergedCalendar() async -> [UpcomingEvent]? {
+        guard db.files, db.auth.isSignedIn, let file = await db.townFile("calendar.json"),
+              let parts = try? await db.rpc("get_town_calendar_mine"),
+              let rows = Self.mergedCalendarRows(file: file, parts: parts) else { return nil }
+        return try? await Self.calendarRows(rows).events
+    }
+
+    /// The calendar's rows (`{"card": …}`, as `get_town_calendar` sends them) from the file's cards and a reader's
+    /// parts: each id in order, its whole card when the parts carry it, else the file's card with the reader's own bits
+    /// (Going, hearts, both counts, friends Going) laid over it. nil when the file lacks an id or either doesn't read.
+    nonisolated static func mergedCalendarRows(file: Data, parts: Data) -> Data? {
+        guard let filed = try? JSONSerialization.jsonObject(with: file) as? [[String: Any]],
+              let parts = try? JSONSerialization.jsonObject(with: parts) as? [String: Any],
+              let ids = parts["ids"] as? [String] else { return nil }
+        let cards = parts["cards"] as? [String: [String: Any]] ?? [:]
+        let own = parts["on"] as? [String: [String: Any]] ?? [:]
+        var byID: [String: [String: Any]] = [:]
+        for row in filed {
+            if let card = row["card"] as? [String: Any], let id = card["id"] as? String { byID[id] = card }
+        }
+        var rows: [[String: Any]] = []
+        rows.reserveCapacity(ids.count)
+        for id in ids {
+            if let card = cards[id] { rows.append(["card": card]); continue }
+            guard var card = byID[id] else { return nil }
+            card.merge(own[id] ?? [:]) { _, mine in mine }
+            rows.append(["card": card])
+        }
+        return try? JSONSerialization.data(withJSONObject: rows)
     }
 
     /// Today's games for Search's Sports page (BP app game-card 45): every public game of the Town's today, school games
