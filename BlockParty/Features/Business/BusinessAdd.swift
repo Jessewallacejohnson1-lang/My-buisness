@@ -61,7 +61,7 @@ struct AddQuestion: View {
                     .padding(.bottom, flow.pointsToRequest ? 0 : 12)
                 if flow.pointsToRequest {
                     // Where the first request went: You's Your business row (business-accounts 19).
-                    OnboardingLink(title: "See your request") { Haptics.selection(); seeRequest() }
+                    OnboardingLink(title: "See your request") { seeRequest() }  // the tab change ticks
                         .padding(.leading, -12)
                         .padding(.bottom, 4)
                 }

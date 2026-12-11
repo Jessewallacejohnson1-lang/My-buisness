@@ -961,6 +961,13 @@ struct MainTabsView: View {
         #endif
         tabs.visited.insert(old)
         tabs.going = newTab
+        // Under the business setup's cover nothing would see the slide, which then ran as the cover went down: the
+        // tab changes at once, so the cover goes down onto it (business-accounts 19, See your request).
+        if session.owner.setup != nil {
+            tabs.visited.insert(newTab)
+            tab = newTab
+            return
+        }
         // A tab's first visit is built off to its side first, so it slides in like the rest.
         let slide = {
             guard tabs.going == newTab else { return }
