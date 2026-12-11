@@ -28,11 +28,8 @@ struct YourBusinessRow: View {
                 }
             } label: {
                 HStack(spacing: 12) {
-                    Group {
-                        if let item { PlaceMark(item: item, side: Self.logo) }
-                        else { Avatar(avatarUrl: mine.picture, size: Self.logo, blank: .initial(name, font: Self.logo * 0.4)) }
-                    }
-                    .frame(width: Self.logo, height: Self.logo)
+                    // Its Town card's mark, not Search's logo, which some Places lack (business-accounts 15).
+                    HostMarkDisc(picture: mine.face, name: name, size: Self.logo, ringColor: Hue.paper)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name)
                             .font(.sansSemibold(16))

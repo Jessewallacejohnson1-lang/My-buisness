@@ -907,6 +907,8 @@ nonisolated struct PostingAs: Hashable, Sendable {
     /// `places.entry_id`, or `town_pages.id`.
     let id: String
     let name: String
+    /// Its picture as its Town card's mark shows it (`OwnerModel.mark`, BP app business-accounts 15); nil: its letter.
+    var mark: PlacePicture? = nil
 
     /// The row's column for it.
     var column: String { kind == .place ? "as_place" : "as_page" }

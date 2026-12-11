@@ -121,6 +121,10 @@ struct ClaimAPI {
                 ("select", "name,picture"), ("id", "eq.\(mine.target)")]))
             mine.name = page.first?.name
             mine.picture = page.first?.picture
+        } else {
+            // Its card's mark, not Search's logo, which some Places lack (Holistic Flower Farm showed "H"). Extra: a
+            // failed read keeps the Claim, and the letter shows.
+            mine.mark = try? Supabase.decode(await db.rpc("place_mark", ["p_entry": mine.target]), as: PlacePicture.self)
         }
         return mine
     }
@@ -164,9 +168,17 @@ final class OwnerModel {
         let state: ClaimState
         /// "place" or "page" (an Organizer's, business-accounts 08).
         var kind = "place"
-        /// An Organizer page's name and picture (a Place's come from Search).
+        /// An Organizer page's name and picture (a Place's name comes from Search).
         var name: String? = nil
         var picture: String? = nil
+        /// A Place's picture as its Town card's mark shows it (`place_mark`, BP app business-accounts 15).
+        var mark: PlacePicture? = nil
+
+        /// Its picture wherever it shows as yours (You, Switch, New post, a post on its way): a Place's card mark, a
+        /// page's photo; nil, its letter.
+        var face: PlacePicture? {
+            kind == "page" ? picture.flatMap(URL.init(string:)).map { PlacePicture(url: $0, kind: .photo) } : mark
+        }
     }
 
     /// Where the business setup opens.
@@ -202,10 +214,13 @@ final class OwnerModel {
     /// Who New post posts as: your Place while switched to it (its name from Search's read, `places`), else nil (you).
     func postingAs(places: [SearchItem]) -> PostingAs? {
         guard asPlace, let mine = linked else { return nil }
-        if mine.kind == "page" { return PostingAs(kind: .page, id: mine.target, name: mine.name ?? "") }
+        if mine.kind == "page" { return PostingAs(kind: .page, id: mine.target, name: mine.name ?? "", mark: mark) }
         let name = places.first { $0.entryId == mine.target }?.name ?? mine.name ?? ""
-        return PostingAs(kind: .place, id: mine.target, name: name)
+        return PostingAs(kind: .place, id: mine.target, name: name, mark: mark)
     }
+
+    /// The picture of the Place or Organizer page you run (`Mine.face`).
+    var mark: PlacePicture? { linked?.face }
 
     /// Post on your Place's page or its row on You: New post, as the Place.
     func post() {
