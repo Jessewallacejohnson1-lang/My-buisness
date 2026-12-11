@@ -303,12 +303,12 @@ struct SearchPage: View {
     }
 
     /// The page's ground, from the top of the screen: on Sports its dark warm-grey fade (the mock's); on every other
-    /// pill the Event calendar's light one, the same one, so changing pills never flashes (BP app search-titles 02).
+    /// pill the app's white (BP app backlog 44).
     @ViewBuilder private var ground: some View {
         if sports {
             SportsFade()
         } else {
-            SportsFade.calendar
+            Hue.paper
         }
     }
 

@@ -259,7 +259,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: face.shape)
         }
-        .background(Hue.onboardingCanvas.ignoresSafeArea())
+        .background(Hue.paper.ignoresSafeArea())
         // Outside the scroll, so the buttons stay put; read first by VoiceOver, as they sit. The
         // circles' tops at the safe area's, 16 pt from the sides; their tap boxes reach 1 pt past.
         .overlay(alignment: .top) {

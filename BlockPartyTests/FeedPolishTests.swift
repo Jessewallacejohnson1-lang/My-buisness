@@ -95,7 +95,7 @@ final class HueTokenTests: XCTestCase {
     }
 
     func testThePageAndTheCardAreTheAgreedDarkValues() {
-        XCTAssertEqual(hex(Hue.paper, .light), "#FAFAF7")
+        XCTAssertEqual(hex(Hue.paper, .light), "#FFFFFF")
         XCTAssertEqual(hex(Hue.paper, .dark), "#141412")
         XCTAssertEqual(hex(Hue.surface, .light), "#FFFFFF")
         XCTAssertEqual(hex(Hue.surface, .dark), "#1D1D1A")

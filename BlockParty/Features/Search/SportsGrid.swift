@@ -16,12 +16,10 @@ nonisolated extension SearchMetric {
     // measured at 3x beside Apple Sports (`mobbin/1.jpg`), from a 59 pt safe area: the wordmark 35 pt tall and
     // "Sports" 34 pt, 9 pt apart on one baseline 26 pt down; the field 54-97, the chips 109-143, the first disc 167.
     static let sportsWordmark: CGFloat = 35.2
-    static let sportsWord: CGFloat = 34
-    static let sportsWordGap: CGFloat = 9
-    /// The title's room above the field, and how far its words sit up off that room's foot (tuned on the build so
-    /// the baseline lands 26 pt down).
+    /// The title's room above the field, and how far the wordmark sits up off that room's foot (tuned on the build so
+    /// the baseline lands 26 pt down; 1 pt more once the word beside it went, backlog 44, so the wordmark stays put).
     static let sportsTitle: CGFloat = 37
-    static let sportsTitleLift: CGFloat = 2.3
+    static let sportsTitleLift: CGFloat = 3.3
     static let sportsFieldTop: CGFloat = 17
     static let sportsFieldHeight: CGFloat = 43
     static let sportsFieldIconLead: CGFloat = 14
@@ -37,9 +35,6 @@ nonisolated extension SearchMetric {
     /// The warm-grey fade from the top, to paper by 440 pt, through its middle shade at 240 pt.
     static let sportsFade: CGFloat = 440
     static let sportsFadeMid: CGFloat = 240
-    /// The Event calendar's light fade (BP app five-tabs 10, mock round 4): to paper by 640 pt, past the month.
-    static let calendarFade: CGFloat = 640
-    static let calendarFadeMid: CGFloat = 300
     /// Apple's discs (`mobbin/1.jpg`): 80 pt, three to a row 154 pt apart (a 132 pt cell and 22 under it), the logo
     /// in a 45 pt box, the name 8 pt under the disc. The first sits 24 pt under the chips.
     static let discTop: CGFloat = 24
@@ -113,47 +108,31 @@ struct CarriedHeader<Content: View>: View {
     }
 }
 
-/// "BlockParty. Sports" where Apple Sports has its logo and "Sports" (school-search 04), and every other pill's word
-/// in its place (search-titles 02): the app's wordmark and the word in Inter Tight on one baseline, both in ink. No
-/// yellow on the screen.
+/// "BlockParty." alone at the top left of every pill, where Apple Sports has its logo (school-search 04); the pill's
+/// word after it went (BP app backlog 44, Jesse 2026-12-10: "i want the page words gone"). No yellow on the screen.
 struct SportsTitle: View {
-    /// The pill's word: Search, Calendar, Businesses, Sports or Events.
+    /// The pill's word (Search, Calendar, Businesses, Sports or Events), for VoiceOver only.
     let word: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: SearchMetric.sportsWordGap) {
-            BlockPartyWordmark(height: SearchMetric.sportsWordmark)
-                // The artwork's baseline, measured on `Wordmark.png`: the B's foot, 171 of its 216 rows down.
-                .alignmentGuide(.firstTextBaseline) { $0.height * 171 / 216 }
-            Text(word)
-                .font(.display(SearchMetric.sportsWord))
-                // "Businesses" is the longest word: on a 375 pt phone it shrinks a little rather than wrap. Only for
-                // width: its own height stays, or the 37 pt room above the field shrinks every word.
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(Hue.ink)
-        .padding(.horizontal, SearchMetric.side)
-        .padding(.bottom, SearchMetric.sportsTitleLift)
-        .frame(height: SearchMetric.sportsTitle, alignment: .bottomLeading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Block Party \(word)")
-        .accessibilityAddTraits(.isHeader)
+        BlockPartyWordmark(height: SearchMetric.sportsWordmark)
+            .foregroundStyle(Hue.ink)
+            .padding(.horizontal, SearchMetric.side)
+            .padding(.bottom, SearchMetric.sportsTitleLift)
+            .frame(height: SearchMetric.sportsTitle, alignment: .bottomLeading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Block Party \(word)")
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
 /// The Sports chip's ground: a warm grey at the top of the screen fading to the dark paper by 440 pt, the mock's
 /// "darker fade" (Jesse, 2026-11-11), drawn from the screen's top wherever it shows.
 struct SportsFade: View {
-    var top = Hue.sportsFadeTop
-    var mid = Hue.sportsFadeMid
-    var midAt = SearchMetric.sportsFadeMid
-    var height = SearchMetric.sportsFade
-
-    /// The Event calendar's: the same fade in light greys (BP app five-tabs 10).
-    static let calendar = SportsFade(top: Hue.calendarFadeTop, mid: Hue.calendarFadeMid,
-                                     midAt: SearchMetric.calendarFadeMid, height: SearchMetric.calendarFade)
+    private let top = Hue.sportsFadeTop
+    private let mid = Hue.sportsFadeMid
+    private let midAt = SearchMetric.sportsFadeMid
+    private let height = SearchMetric.sportsFade
 
     var body: some View {
         LinearGradient(stops: [.init(color: top, location: 0),
@@ -165,8 +144,7 @@ struct SportsFade: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background(Hue.paper)
             .clipped()
-            // Only a picture: its 640 pt gradient, clipped to a header's slice, still took every touch below it
-            // (the Event calendar's page, five-tabs 13).
+            // Only a picture: a gradient clipped to a header's slice still took every touch below it (five-tabs 13).
             .allowsHitTesting(false)
     }
 }
