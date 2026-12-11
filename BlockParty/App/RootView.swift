@@ -403,7 +403,13 @@ struct MainTabsView: View {
         // The business setup: from a business sign-up once the app is up, or a Place page's "Is this your business?"
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
         .fullScreenCover(item: Bindable(session.owner).setup) { start in
-            BusinessSetup(api: session.owner.api, start: start) { page in
+            BusinessSetup(api: session.owner.api, start: start, seeRequest: {
+                // You under the cover first, so the cover goes down onto it, not onto the tab it came from; its row,
+                // read at the launch, reads again meanwhile (business-accounts 19).
+                opener.open(.tab(.you))
+                session.owner.setup = nil
+                Task { await session.owner.refresh() }
+            }) { page in
                 session.owner.setup = nil
                 Task {
                     await session.owner.refresh()
@@ -942,6 +948,13 @@ struct MainTabsView: View {
         #endif
         tabs.visited.insert(old)
         tabs.going = newTab
+        // Under the business setup's cover nothing would see the slide, which then ran as the cover went down: the
+        // tab changes at once, so the cover goes down onto it (business-accounts 19, See your request).
+        if session.owner.setup != nil {
+            tabs.visited.insert(newTab)
+            tab = newTab
+            return
+        }
         // A tab's first visit is built off to its side first, so it slides in like the rest.
         let slide = {
             guard tabs.going == newTab else { return }

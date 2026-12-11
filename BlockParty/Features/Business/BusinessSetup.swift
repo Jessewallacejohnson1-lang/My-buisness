@@ -47,6 +47,9 @@ final class ClaimFlow {
     private(set) var busy = false
     /// The server's no, in plain words, on the screen it happened on.
     private(set) var line: String?
+    /// Send was refused for the request already open: "See your request" under the line opens You, where it waits
+    /// (business-accounts 19).
+    private(set) var pointsToRequest = false
     /// Bumped on a wrong code: the pill shakes.
     private(set) var wrongs = 0
     private let api: ClaimAPI
@@ -150,6 +153,7 @@ final class ClaimFlow {
         defer { busy = false }
         let name = addName.trimmingCharacters(in: .whitespaces)
         line = nil
+        pointsToRequest = false
         step = .checking
         do {
             let id = try await api.propose(page: addPage, name: name, address: addPage ? "" : addStreet, website: addWebsite,
@@ -175,6 +179,11 @@ final class ClaimFlow {
                 pick(found)
             } else {
                 line = ClaimAPI.words(error)
+                // One open request an account: name the first, read now (its Send's answer may never have come back).
+                if (error as? SupabaseError)?.message.contains("proposal_open") == true {
+                    pointsToRequest = true
+                    if let first = try? await api.asked() { line = "You already asked us to add \(first)." }
+                }
                 step = .add(.links)
             }
         }
@@ -265,10 +274,13 @@ final class ClaimFlow {
 struct BusinessSetup: View {
     @State private var flow: ClaimFlow
     let done: (_ seePage: PlaceMatch?) -> Void
+    /// "See your request" under a second Send's line: closes the setup and opens You (business-accounts 19).
+    let seeRequest: () -> Void
     @Environment(SearchModel.self) private var search
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(api: ClaimAPI, start: OwnerModel.Setup, done: @escaping (_ seePage: PlaceMatch?) -> Void) {
+    init(api: ClaimAPI, start: OwnerModel.Setup, seeRequest: @escaping () -> Void,
+         done: @escaping (_ seePage: PlaceMatch?) -> Void) {
         let flow = ClaimFlow(api: api, start: start)
         #if DEBUG
         // AXe can't type on the simulator: `-business-find <name>` fills Find's box (business-accounts 03).
@@ -277,6 +289,7 @@ struct BusinessSetup: View {
         #endif
         _flow = State(initialValue: flow)
         self.done = done
+        self.seeRequest = seeRequest
     }
 
     var body: some View {
@@ -291,7 +304,7 @@ struct BusinessSetup: View {
                 case .code: codeStep
                 case .linked: ending(linked: true)
                 case .waiting: ending(linked: false)
-                case .add(let question): AddQuestion(flow: flow, question: question)
+                case .add(let question): AddQuestion(flow: flow, question: question, seeRequest: seeRequest)
                 case .checking: checking
                 case .asked: asked
                 }
