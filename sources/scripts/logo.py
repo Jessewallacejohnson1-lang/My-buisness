@@ -6,7 +6,7 @@ caller hands in the file.
 
     import logo
     got = logo.make(<their file>, <its options>)   # a Logo:
-        got.image   the finished logo, 512 px square, see-through, lit unless thin (what Search shows)
+        got.image   the finished logo, 512 px square, see-through, flat; a school's lit unless thin (what Search shows)
         got.bare    the same before the enamel (the check sheets judge it)
         got.webp    got.image as the WebP that ships
         got.pin     its map pin: the logo on a white square, 256 px PNG
@@ -16,7 +16,9 @@ caller hands in the file.
     logo.VERSION       this file's own hash: a logo made with another version is made again (place_logos.py check)
 
 The steps, in make's order: crop (option `crop`), sharp (Real-ESRGAN under 600 px), cut (`keep`, `keep_box`),
-fine_print (`trim`), fit_image (sized to WALL, then clean), thin_share/`gloss`, enamel. A `photo: true` logo (a
+fine_print (`trim`), fit_image (sized to WALL, then clean), and for a school (`school: true`) thin_share/`gloss`, enamel.
+Only schools and sports teams keep the lit 3D look; every other logo ships flat (Jesse, 2026-12-10, BP app
+references/logos-flat). A `photo: true` logo (a
 picture of their sign, pin only) is kept whole. The options are BP app's flat.json entry for the place, also kept as
 notes.json beside their file in the private place-sources bucket.
 
@@ -38,6 +40,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 VERSION = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:8]
+# A school's place types (its row's primary_type): the logos that keep the lit 3D look, with sports teams (Jesse,
+# 2026-12-10: "I just want it for sports teams and schools"; a college, a preschool or a daycare is not one).
+SCHOOLS = {'school', 'primary_school', 'elementary_school', 'middle_school', 'secondary_school', 'high_school',
+           'school_district', 'place_of_learning'}
 # The ink area every logo is sized to: 0.9 of the median business logo's as first cut (2026-10-02), fixed so a new
 # or swapped logo never resizes the rest.
 WALL = 0.21081772595643997
@@ -471,8 +477,9 @@ def pin_png(im, photo=False):
 
 def make(src, o=None):
     """A logo as Search shows it, from their file at `src` and `o`, its flat.json entry: cropped (`crop`), sharpened,
-    cut (`keep`, `keep_box`), its fine print trimmed (`trim: false` keeps it), sized, cleaned and lit unless its
-    strokes are thin (`gloss` forces either way; Joetown Burgers' crest, Jesse 2026-10-19). A pin-only place gets the
+    cut (`keep`, `keep_box`), its fine print trimmed (`trim: false` keeps it), sized and cleaned. Only a school
+    (`school: true`) is lit, unless its strokes are thin (`gloss` forces either way; Joetown Burgers' crest, Jesse
+    2026-10-19): every other logo ships flat (Jesse, 2026-12-10). A pin-only place gets the
     very same logo for its pin; `photo: true` (a picture of their sign) is kept whole."""
     o = o or {}
     im = Image.open(src).convert('RGBA')
@@ -490,7 +497,7 @@ def make(src, o=None):
         f = scale(out, WALL)
         out = fine_print(out, small=PT5 / f, wide=PT5 * 1.5 / f) or out
     bare = fit_image(out, WALL, keep=o.get('keep', False) or bool(o.get('keep_box')))
-    lit = o.get('gloss', thin_share(bare) < .7)
+    lit = bool(o.get('school')) and o.get('gloss', thin_share(bare) < .7)
     return shipped(enamel(bare) if lit else bare, bare)
 
 
@@ -726,6 +733,7 @@ def _make_checks(tmp):
     live_x4, x4 = x4, lambda im: (drawn.append(im.size), im.resize((im.width * 4, im.height * 4)))[1]
     try:
         got = make(tmp / 'theirs.png', {})
+        school = make(tmp / 'theirs.png', {'school': True})
         kept = make(tmp / 'theirs.png', {'trim': False})
         left = make(tmp / 'theirs.png', {'crop': [0, 0, .58, .8]})
         flat = make(tmp / 'theirs.png', {'gloss': False})
@@ -743,7 +751,8 @@ def _make_checks(tmp):
     assert left.hue in range(0, 11) or left.hue in range(350, 361), 'crop keeps the part of their file named'
     assert (np.asarray(left.bare)[..., 2] > 150).sum() < 50, '... and the blue mark outside it goes'
     assert np.array_equal(np.asarray(flat.image), np.asarray(flat.bare)), 'gloss: false ships it as drawn'
-    assert not np.array_equal(np.asarray(got.image), np.asarray(got.bare)), 'a thick logo gets the enamel'
+    assert np.array_equal(np.asarray(got.image), np.asarray(got.bare)), 'a business ships flat, no enamel'
+    assert not np.array_equal(np.asarray(school.image), np.asarray(school.bare)), "a school's thick logo gets the enamel"
     white = Image.new('RGBA', (300, 200), (0, 0, 0, 0))  # a logo drawn in white, for a dark header
     ImageDraw.Draw(white).rectangle([40, 40, 260, 160], fill=(255, 255, 255, 255))
     white.save(tmp / 'white.png')

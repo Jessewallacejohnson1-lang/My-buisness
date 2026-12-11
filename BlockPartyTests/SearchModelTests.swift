@@ -64,6 +64,18 @@ final class SearchModelTests: XCTestCase {
         XCTAssertNil(items[2].logo)
     }
 
+    /// Only a school's and a team's logo keep the tilt glow; every other logo shows flat (BP app logos-flat,
+    /// Jesse 2026-12-10): a places row asks for it with `lit`, a team's crest always has it.
+    func testOnlySchoolsAndTeamsGlow() throws {
+        let decoder = JSONDecoder()
+        let business = try decoder.decode(SearchLogo.Row.self, from: Data(#"{"url": "https://x.co/a.webp", "hue": 4, "chroma": true}"#.utf8))
+        let school = try decoder.decode(SearchLogo.Row.self, from: Data(#"{"url": "https://x.co/b.webp", "hue": 4, "chroma": true, "lit": true}"#.utf8))
+        XCTAssertFalse(SearchLogo(placeId: "biz", row: business).lit, "a business's logo is flat")
+        XCTAssertTrue(SearchLogo(placeId: "school", row: school).lit, "a school's logo keeps the glow")
+        let team = LocalSchool(id: "apollo", uuid: "a1", name: "Apollo", schoolName: nil, logoUrl: "https://x.co/c.webp")
+        XCTAssertEqual(team.crest?.lit, true, "a team's crest keeps the glow")
+    }
+
     /// Businesses show on the row with their logo, or their letter disc while they have none (place-pages
     /// 01); one whose logo is already on the wall stays off; food splits into coffee and the rest; names
     /// lose what only repeats the kind of place.

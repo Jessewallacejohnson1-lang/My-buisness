@@ -69,7 +69,7 @@ struct ProfileView: View {
 
     var body: some View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
-                    business: owner.mine.map { YourBusinessRow(mine: $0) }, canSwitch: owner.linked != nil) {
+                    business: business, canSwitch: owner.linked != nil) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // A business account's tab bar has Create where Friends was: Messages comes here until Switch
@@ -120,6 +120,12 @@ struct ProfileView: View {
         }
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
+    }
+
+    /// Your Place under your counts: your Claim, else your open Add your business request (business-accounts 19).
+    private var business: YourBusinessRow? {
+        if let mine = owner.mine { return YourBusinessRow(mine: mine) }
+        return owner.asked.map { YourBusinessRow(mine: nil, asked: $0) }
     }
 
     /// Your page: your counts, the groups you're in (this session's joins laid over the read), your

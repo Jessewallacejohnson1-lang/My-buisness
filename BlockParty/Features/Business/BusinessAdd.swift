@@ -12,6 +12,8 @@ import SwiftUI
 struct AddQuestion: View {
     @Bindable var flow: ClaimFlow
     let question: ClaimFlow.AddStep
+    /// "See your request", under a second Send's line.
+    var seeRequest: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -56,7 +58,13 @@ struct AddQuestion: View {
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, flow.pointsToRequest ? 0 : 12)
+                if flow.pointsToRequest {
+                    // Where the first request went: You's Your business row (business-accounts 19).
+                    OnboardingLink(title: "See your request") { seeRequest() }  // the tab change ticks
+                        .padding(.leading, -12)
+                        .padding(.bottom, 4)
+                }
             }
             if question == .links {
                 // Nextdoor's line before its button: the page goes live at once, so the owner says it's theirs.
