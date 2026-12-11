@@ -772,6 +772,8 @@ struct CastLogo: View {
     var shadow: Color? = nil
     var stretch: CGFloat = 1
     var strength: Double = 1
+    /// Cut the file's empty margin first, so `side` is the logo's own size: the Event page's circle (inside-cards 39).
+    var trim = false
 
     @ObservedObject private var cache = POILogoCache.shared
     /// Handed down by a page that follows the phone's tilt; none, or a logo that isn't `lit` (a school's or a
@@ -779,7 +781,7 @@ struct CastLogo: View {
     @Environment(PhoneTilt.self) private var tilt: PhoneTilt?
 
     var body: some View {
-        let image = cache.image(for: logo.url)
+        let image = cache.image(for: logo.url).map { trim ? $0.inked : $0 }
         ZStack {
             if let image {
                 Image(uiImage: image)
@@ -803,6 +805,45 @@ struct CastLogo: View {
         #if DEBUG
         .onAppear { ReadAheadLog.cameOn("logo", ready: cache.image(for: logo.url) != nil, logo.url) }
         #endif
+    }
+}
+
+extension UIImage {
+    private static let inkedCache = NSCache<UIImage, UIImage>()
+
+    /// The image without its empty margin, where nothing is drawn: Search's logo files leave from none of it to a
+    /// third of each side (measured 2026-12-11), so a logo cut this way fills the size it's given. Made once per image.
+    var inked: UIImage {
+        if let done = Self.inkedCache.object(forKey: self) { return done }
+        guard let cg = cgImage, let box = cg.inkBox, box.size != CGSize(width: cg.width, height: cg.height),
+              let cut = cg.cropping(to: box) else { return self }
+        let done = UIImage(cgImage: cut, scale: scale, orientation: imageOrientation)
+        Self.inkedCache.setObject(done, forKey: self)
+        return done
+    }
+}
+
+extension CGImage {
+    /// The smallest box, in pixels from the top left, that holds every pixel drawn at more than 8% opacity.
+    var inkBox: CGRect? {
+        let w = width, h = height
+        var alpha = [UInt8](repeating: 0, count: w * h)
+        let drawn = alpha.withUnsafeMutableBytes { bytes -> Bool in
+            guard let ctx = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(),
+                                      bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+            ctx.draw(self, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return nil }
+        var minX = w, minY = h, maxX = -1, maxY = -1
+        for y in 0..<h {
+            for x in 0..<w where alpha[y * w + x] > 20 {
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= 0 else { return nil }
+        return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
     }
 }
 

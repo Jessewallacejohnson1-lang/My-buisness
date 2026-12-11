@@ -194,7 +194,8 @@ enum EventLook {
     static let musicRowGrey: Double = 0.72
     static let musicRound: CGFloat = 32
     static let musicRoundFill: Double = 0.14
-    static let musicRoundGlyph: CGFloat = 17
+    /// The calendar glyph 16 wide and 14 tall, the mock's.
+    static let musicRoundGlyph: CGFloat = 14
     /// The ground: the host's colour at Apple Music's darkness, its #484848 at the screen's top (28.2% light) lightening
     /// to #616161 600 pt down (38%) and the same under that, the hue kept and its saturation held to the mock's 33% and
     /// 28%. Fixed while the page scrolls over it.
@@ -643,7 +644,7 @@ struct EventFace: View {
             switch picture {
             case .logo(let logo):
                 let image = cache.image(for: logo.url)
-                CastLogo(logo: logo, side: EventLook.musicLogo, strength: 0)
+                CastLogo(logo: logo, side: EventLook.musicLogo, strength: 0, trim: true)
                     .offset(y: -EventLook.musicLogoLift)
                     .onChange(of: image != nil, initial: true) { _, _ in
                         if let cgImage = image?.cgImage { onImage(cgImage) }

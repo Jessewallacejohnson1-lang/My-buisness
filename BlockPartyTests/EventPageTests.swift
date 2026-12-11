@@ -23,6 +23,23 @@ final class EventPageTests: XCTestCase {
     /// most, within today and the next six days; not the page's own Event, another date of it, one called off or over
     /// (first-look 08).
     @MainActor
+    /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,
+    /// and an empty file stays as it is.
+    func testALogoIsCutToWhatsDrawn() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let logo = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10), format: format).image { ctx in
+            UIColor.black.setFill()
+            ctx.fill(CGRect(x: 3, y: 5, width: 4, height: 2))
+        }
+        XCTAssertEqual(logo.cgImage?.inkBox, CGRect(x: 3, y: 5, width: 4, height: 2))
+        XCTAssertEqual(logo.inked.size, CGSize(width: 4, height: 2))
+        let empty = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10), format: format).image { _ in }
+        XCTAssertNil(empty.cgImage?.inkBox)
+        XCTAssertEqual(empty.inked.size, CGSize(width: 10, height: 10))
+    }
+
     func testMoreThisWeekFillsByHostThenPlaceThenKind() {
         func card(_ title: String, day: String = "2026-12-10", time: String = "7 PM", host: String = "",
                   place: String? = nil, kind: EventCategory? = nil, off: Bool = false) -> FeedCardItem {
