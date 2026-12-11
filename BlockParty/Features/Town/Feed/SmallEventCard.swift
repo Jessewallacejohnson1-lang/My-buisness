@@ -251,11 +251,12 @@ struct SmallEventCard: View {
         return town.isEmpty ? [venue] : ["\(venue), \(town)", venue]
     }
 
-    /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08).
+    /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08); a game,
+    /// which reaches a small card only as a Going row, says "Now" (BP app codebase-health-4 11).
     @ViewBuilder
     private func line(_ glyphName: String, _ text: String, now: Bool) -> some View {
         if now {
-            HappeningNow(onPicture: false)
+            HappeningNow(onPicture: false, game: item.game != nil)
         } else {
             HStack(spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)
