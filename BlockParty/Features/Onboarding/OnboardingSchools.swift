@@ -19,9 +19,9 @@ extension FollowSuggestions {
             tile.name = school.name
             tile.photo = nil
             if let white = Town.schoolsStepLogos[school.key].flatMap({ Bundle.main.url(forResource: $0, withExtension: "webp") }) {
-                tile.logo = SearchLogo(placeId: "white-\(school.key)", row: .init(url: white, hue: 0, chroma: false))
+                tile.logo = SearchLogo(placeId: "white-\(school.key)", row: .init(url: white, hue: 0, chroma: false, lit: true))
             } else if tile.target.type == .team, let crest = tile.picture {
-                tile.logo = SearchLogo(placeId: "team-\(tile.target.id)", row: .init(url: crest, hue: 0, chroma: false))
+                tile.logo = SearchLogo(placeId: "team-\(tile.target.id)", row: .init(url: crest, hue: 0, chroma: false, lit: true))
             }
             return tile
         }
