@@ -335,10 +335,11 @@ private struct InterestsSheet: View {
             .padding(.top, 32)
             .padding(.bottom, 8)
             // The rows scroll away under the canvas, as onboarding's do under its Next pill.
-            .background(LinearGradient(colors: [Hue.onboardingCanvas.opacity(0), Hue.onboardingCanvas], startPoint: .top, endPoint: .center)
+            .background(LinearGradient(colors: [Hue.paper.opacity(0), Hue.paper], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea())
         }
-        .background(Hue.onboardingCanvas.ignoresSafeArea())
+        // The app's white, as Edit profile and You (BP app backlog 44), not onboarding's grey.
+        .background(Hue.paper.ignoresSafeArea())
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(count == 0)
     }

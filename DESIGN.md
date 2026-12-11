@@ -15,8 +15,8 @@ Screens here get built in passes, with Jesse directing. A UI request is a step i
 
 **Two colours define the app: white, and the logo's yellow.**
 
-1. **White is the ground.** `Hue.surface` #FFFFFF for cards, `Hue.paper` #FAFAF7 for
-   the page. The app reads as white; everything else sits on it. Two pages are the exception,
+1. **White is the ground.** `Hue.surface` #FFFFFF for cards, `Hue.paper` #FFFFFF (Instagram's
+   white, BP app backlog 44) for the page. The app reads as white; everything else sits on it. Two pages are the exception,
    each by Jesse's pick: a game's Event page is its teams' colours (2026-11-01) and every other
    Event page is its picture's own colour, Apple Invites' melt (2026-11-08, BP app inside-cards
    17, `EventLook`). A business page in Search stays white.
@@ -75,7 +75,7 @@ All values are sRGB hex from `Hue` (`BlockPartyColor.swift`). Six tokens, and no
 | Token | Hex | Role |
 |---|---|---|
 | `Hue.ink` | `#111111` | Primary text, buttons, FABs, active states, pins |
-| `Hue.paper` | `#FAFAF7` | App page background (warm white — matches the icon) |
+| `Hue.paper` | `#FFFFFF` | App page background (Instagram's white, BP app backlog 44) |
 | `Hue.surface` | `#FFFFFF` | Cards |
 | `Hue.inkSecondary` | `#6E6E6E` | Secondary text, captions, inactive states |
 | `Hue.hairline` | `#E7E7E4` | Borders, dividers |

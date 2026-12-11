@@ -103,9 +103,10 @@ extension UIColor {
 nonisolated enum Hue {
     // primary text, buttons, FABs, active states, pins
     static let ink           = Color(light: 0x111111, dark: 0xF2F1EC)
-    // app background (warm white → warm near-black, same warmth)
-    static let paper         = Color(light: 0xFAFAF7, dark: 0x141412)
-    // cards — a step ABOVE the page in both modes, so a card is still an object
+    // app background: Instagram's white (BP app backlog 44, Jesse 2026-12-10: "the same shade meta uses"), warm
+    // near-black in the dark
+    static let paper         = Color(light: 0xFFFFFF, dark: 0x141412)
+    // cards — the page's white in light mode (Instagram's look, backlog 44), a step above it in the dark
     static let surface       = Color(light: 0xFFFFFF, dark: 0x1D1D1A)
     // secondary text, captions, inactive
     static let inkSecondary  = Color(light: 0x6E6E6E, dark: 0x9C9A93)
@@ -483,10 +484,6 @@ nonisolated enum Hue {
     /// shade, to the dark ramp's `paper` (Jesse, 2026-11-11: "i prefer the darker fade", "use more of bps taste").
     static let sportsFadeTop = Color(hex: 0x292823)
     static let sportsFadeMid = Color(hex: 0x1A1A17)
-    /// Search's Event calendar (BP app five-tabs 10): the Sports fade's shape in light greys, to `paper` under the
-    /// month (Jesse, 2026-11-13: "dont make an all white background give it a grey fade for depth").
-    static let calendarFadeTop = Color(hex: 0xE3E3DE)
-    static let calendarFadeMid = Color(hex: 0xEDEDE9)
     /// The warm brown of the floor under a logo: the backdrop darkens toward it at the
     /// bottom (5% to 10%), so the logo stands on something.
     static let searchFloor   = Color(hex: 0x46321E)
