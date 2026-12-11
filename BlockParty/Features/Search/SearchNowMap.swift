@@ -166,7 +166,7 @@ struct SearchNowMap: View {
             POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
-            SJMapView(onClose: { open = false }, request: door, afterToday: true)
+            SJMapView(onClose: { open = false }, request: door, afterToday: true, swipeDown: true)
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
                 // The map's ground as it grows, not a white sheet before Mapbox draws.

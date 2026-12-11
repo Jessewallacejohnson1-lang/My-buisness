@@ -32,6 +32,9 @@ struct SJMapView: View {
     var onClose: (() -> Void)?
     /// The Event an Event page or a held Town card asked for (inside-cards 19 and 24): its bubble's card opens.
     var request: EventMapOpener? = nil
+    /// Search's map (BP app happening-now 10): a grab handle under the clock, and a drag down from the top strip closes
+    /// the map with the zoom transition's own swipe.
+    var swipeDown = false
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -52,9 +55,10 @@ struct SJMapView: View {
     @State private var cameFrom: String?
 
     /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over.
-    init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false) {
+    init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false, swipeDown: Bool = false) {
         self.onClose = onClose
         self.request = request
+        self.swipeDown = swipeDown
         _model = StateObject(wrappedValue: MapModel(now: { TodayBubbleClock.now() }, afterToday: afterToday))
         let ask = request?.ask
         _cameFrom = State(initialValue: ask?.fromPage == true ? ask?.event.id : nil)
@@ -91,6 +95,7 @@ struct SJMapView: View {
             ZStack(alignment: .top) {
                 // Mapbox's map a moment after the screen comes on, on the map's own ground till then (tab-lag 02).
                 MadeAfterOpen(ground: Hue.mapLand) { MapReader { proxy in mapLayer(proxy) } }
+                if swipeDown { swipeStrip }
                 chrome
                 if let bubble = selected {
                     MapEventCard(events: bubble.events, page: $focus.page,
@@ -268,6 +273,29 @@ struct SJMapView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
+        .overlay(alignment: .top) { if swipeDown { handle } }
+    }
+
+    /// The clock's band and the close row, kept from Mapbox: a drag there never reaches the map's pan, so the zoom
+    /// transition's own swipe down takes it and shrinks the map back into Search's. The map keeps every other drag.
+    private var swipeStrip: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .frame(height: 8 + 44)
+            .frame(maxWidth: .infinity)
+            .ignoresSafeArea(edges: .top)
+            .accessibilityHidden(true)
+    }
+
+    /// Apple's sheet handle, 36 x 5 pt, under the clock and 13 pt above the close row.
+    private var handle: some View {
+        Capsule()
+            .fill(Hue.mapHandle)
+            .frame(width: 36, height: 5)
+            // From the chrome's padded top, the clock's band's lower edge: 8 pt over the row, so 13 pt over its circles.
+            .offset(y: -5)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// The one pill: a read failed with nothing to show (tap to try again, as the Town bar's

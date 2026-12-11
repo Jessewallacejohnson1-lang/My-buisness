@@ -501,6 +501,8 @@ nonisolated enum Hue {
     static let mapLand       = Color(hex: 0xECECF4)
     static let mapBuilding   = Color(hex: 0xE0E0E4)
     static let mapPark       = Color(hex: 0xACE0B8)
+    /// The grab handle on Search's full map (BP app happening-now 10): Apple's sheet handle, 30% of its label grey.
+    static let mapHandle     = Color(hex: 0x3C3C43, alpha: 0.3)
     /// The hue the logo wall's cast shadows take, and a grey logo's on a Town card.
     nonisolated static let searchStudioHue: Double = 34
 
