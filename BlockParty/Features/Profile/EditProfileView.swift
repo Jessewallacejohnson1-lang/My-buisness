@@ -304,10 +304,12 @@ struct EditProfileView: View {
                 .buttonStyle(.press(.dim))
                 .accessibilityLabel(model.linkedin == nil ? "Add your LinkedIn" : "Change your LinkedIn")
                 if model.linkedin != nil {
-                    Button("Remove", action: removeLinkedIn)
-                        .font(.sans(15)).foregroundStyle(Hue.inkSecondary)
-                        .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
-                        .buttonStyle(.press(.dim))
+                    Button(action: removeLinkedIn) {
+                        Text("Remove").font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                            .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.dim))
                         .disabled(removingLinkedIn)
                 }
             }
