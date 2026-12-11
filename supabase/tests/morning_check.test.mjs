@@ -50,15 +50,18 @@ test('a normal morning sends no email', async () => {
 // BP app learning-loops 03: a Repeat or a fix undone in the day before is one line; older ones and plain fixes none.
 test('a Learning loop Repeat or undo since yesterday is one line', async () => {
   await story();
-  const miss = (status, repeats, updated) => db.query(`insert into private.learned (loop, kind, key, status, repeats, updated_at)
-    values ('town_data', 'takeout', 'k', $1, $2, $3)`, [status, repeats, updated]);
-  await miss('fixed', 0, '2026-11-02 10:00:00+00');
-  await miss('undone', 0, '2026-10-31 10:00:00+00');
+  let n = 0;
+  const miss = (status, updated, repeated = null) => db.query(`insert into private.learned
+    (loop, kind, key, seen_at, status, repeats, repeated_at, updated_at) values ('town_data', 'takeout', $1, $2, $3, $4, $5, $2)`,
+    [`k${n++}`, updated, status, repeated ? 1 : 0, repeated]);
+  await miss('fixed', '2026-11-02 10:00:00+00');
+  await miss('undone', '2026-10-31 10:00:00+00');
+  await miss('fixed', '2026-11-02 10:00:00+00', '2026-10-30 10:00:00+00'); // a Repeat last week, fixed again today
   assert.deepEqual(await problems(), []);
-  await miss('fixed', 1, '2026-11-02 08:00:00+00');
+  await miss('fixed', '2026-11-02 08:00:00+00', '2026-11-02 08:00:00+00');
   assert.deepEqual(await problems(), ['Learning loops since yesterday: 1 Repeat. See the Learned block in the morning report.']);
-  await miss('undone', 0, '2026-11-01 15:00:00+00');
-  await miss('undone', 2, '2026-11-02 09:00:00+00');
+  await miss('undone', '2026-11-01 15:00:00+00');
+  await miss('undone', '2026-11-02 09:00:00+00', '2026-11-01 20:00:00+00');
   assert.deepEqual(await problems(), ['Learning loops since yesterday: 2 Repeats and 2 fixes undone. See the Learned block in the morning report.']);
   await db.exec('delete from private.learned');
 });

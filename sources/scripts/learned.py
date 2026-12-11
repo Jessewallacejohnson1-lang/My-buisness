@@ -25,7 +25,7 @@ def at(stamp):
 
 def block(got, since, now=None):
     """The block's lines from public.learned_since's answer; none while no loop exists."""
-    misses = got.get("misses") or []
+    misses = got.get("learned") or []
     loops = set(got.get("loops") or []) | {m["loop"] for m in misses}
     if not loops:
         return []
@@ -37,17 +37,17 @@ def block(got, since, now=None):
             continue
         mine = [m for m in misses if m["loop"] == loop and m["status"] != "undone"]  # an undo is last night's fix, counted then
         n = lambda *status: sum(m["status"] in status for m in mine)
-        repeats = sum((m.get("repeats") or 0) > 0 for m in mine)
+        repeats = sum(bool(m.get("repeated_at")) and at(m["repeated_at"]) > since for m in mine)
         lines.append(f"- {LOOPS.get(loop, loop)}: {len(mine)} in, {n('fixed')} fixed, {n('waiting', 'stopped')} waiting, "
                      f"{repeats} {'Repeat' if repeats == 1 else 'Repeats'}")
-    # The ledger keeps no why for an undo (learning-loops 02's columns): the Miss and the fix it undid.
+    # `note`: why it waits, what was tried, why it was undone (learning-loops 02).
     what = lambda m: f"{LOOPS.get(m['loop'], m['loop'])}: {m.get('quote') or m['key']}"
-    fix = lambda m: f"fix {m['fix']}" if m.get("fix") else "its fix"
-    lines += [f"- Waiting for your yes: {what(m)} (came back twice; the loop stopped trying it)" for m in misses
-              if m["status"] == "stopped"]
-    lines += [f"- Waiting for your yes: {what(m)}" + (f" ({fix(m)})" if m.get("fix") else "") for m in misses
+    lines += [f"- Waiting for your yes: {what(m)} (came back twice, so the loop stopped" + (f": {m['note']})" if m.get("note") else ")")
+              for m in misses if m["status"] == "stopped"]
+    lines += [f"- Waiting for your yes: {what(m)}" + (f" ({m['note']})" if m.get("note") else "") for m in misses
               if m["status"] == "waiting"]
-    lines += [f"- Undone: {what(m)} ({fix(m)} made it worse)" for m in misses if m["status"] == "undone"]
+    why = lambda m: m.get("note") or (f"fix {m['fix']}" if m.get("fix") else "its fix") + " made it worse"
+    lines += [f"- Undone: {what(m)} ({why(m)})" for m in misses if m["status"] == "undone"]
     # The week's Claude limit resets Friday 5 AM Central (learning-loops 04); each run keeps the week's use before and after.
     here = (now or datetime.now(timezone.utc)).astimezone(LOCAL)
     reset = (here - timedelta(days=(here.weekday() - 4) % 7)).replace(hour=5, minute=0, second=0, microsecond=0)
@@ -79,14 +79,14 @@ def selftest():
         else:
             failed.append(what)
     since = "2026-12-11T12:05:00+00:00"
-    check(block({"misses": [], "runs": [], "loops": []}, since) == [] and block({}, since) == [], "no loop yet: no block")
+    check(block({"learned": [], "runs": [], "loops": []}, since) == [] and block({}, since) == [], "no loop yet: no block")
     now = datetime.fromisoformat("2026-12-12T13:00:00+00:00")  # Saturday 7 AM in St. Joseph
     run = lambda loop, at="2026-12-12T08:00:00+00:00", before=None, after=None: {
         "loop": loop, "started_at": at, "ended_at": at, "use_before": before, "use_after": after}
-    miss = lambda status, loop="town_data", key="sjbp.org|not_event", quote="Bingo is not an event", repeats=0: {
+    miss = lambda status, loop="town_data", key="sjbp.org|not_event", quote="Bingo is not an event", repeats=0, repeated_at=None, note=None: {
         "loop": loop, "kind": "takeout", "key": key, "quote": quote, "status": status, "fix": "a1b2c3d", "repeats": repeats,
-        "seen_at": "2026-12-12T08:01:00+00:00", "updated_at": "2026-12-12T08:20:00+00:00"}
-    night = {"misses": [miss("fixed")] * 3 + [miss("waiting", key="kpower|hours", quote="Holiday hours posted as an Event")],
+        "repeated_at": repeated_at, "note": note, "seen_at": "2026-12-12T08:01:00+00:00", "updated_at": "2026-12-12T08:20:00+00:00"}
+    night = {"learned": [miss("fixed")] * 3 + [miss("waiting", key="kpower|hours", quote="Holiday hours posted as an Event")],
              "runs": [run("town_data")], "loops": ["town_data"]}
     check(block(night, since, now)[:2] == ["Learned", "- Town data: 4 in, 3 fixed, 1 waiting, 0 Repeats"],
           f"a loop's line counts its Misses in, fixed and waiting ({block(night, since, now)[:2]})")
@@ -94,18 +94,25 @@ def selftest():
              "loops": ["agents", "town_data"]}
     check(block(quiet, since, now)[1:3] == ["- Town data: 4 in, 3 fixed, 1 waiting, 0 Repeats", "- Agents: did not run"],
           f"a loop with no run since the last report: did not run; loops in the nightly job's order ({block(quiet, since, now)[1:3]})")
-    check(block({"misses": [], "runs": [run("town_data")], "loops": ["town_data"]}, since, now)[1]
+    check(block({"learned": [], "runs": [run("town_data")], "loops": ["town_data"]}, since, now)[1]
           == "- Town data: 0 in, 0 fixed, 0 waiting, 0 Repeats", "a loop that ran and found nothing says 0, not did not run")
-    worse = {**night, "misses": [miss("fixed", key="bound|time", quote="Hockey at 7 PM, not 6 PM", repeats=1),
-                                 miss("stopped", key="firecrawl|410", quote="Firecrawl: HTTP Error 410: Gone", repeats=2),
-                                 miss("waiting", key="kpower|hours", quote=""),
-                                 miss("undone", key="sjbp.org|reader", quote="Bingo read as 3 Events")]}
+    last_night = "2026-12-12T08:05:00+00:00"
+    worse = {**night, "learned": [
+        miss("fixed", key="bound|time", quote="Hockey at 7 PM, not 6 PM", repeats=1, repeated_at=last_night),
+        miss("fixed", key="bound|place", quote="Hockey at the wrong rink", repeats=1, repeated_at="2026-12-05T08:05:00+00:00"),
+        miss("stopped", key="firecrawl|410", quote="Firecrawl: HTTP Error 410: Gone", repeats=2, repeated_at=last_night,
+             note="tried a new reader twice"),
+        miss("waiting", key="kpower|hours", quote="", note="the fix deletes neighbours' rows"),
+        miss("undone", key="sjbp.org|reader", quote="Bingo read as 3 Events", note="the next read found 0 Events"),
+        miss("undone", key="sjbp.org|title", quote="Bingo Night!!")]}
     check(block(worse, since, now)[1:] == [
-        "- Town data: 3 in, 1 fixed, 2 waiting, 2 Repeats",
-        "- Waiting for your yes: Town data: Firecrawl: HTTP Error 410: Gone (came back twice; the loop stopped trying it)",
-        "- Waiting for your yes: Town data: kpower|hours (fix a1b2c3d)",
-        "- Undone: Town data: Bingo read as 3 Events (fix a1b2c3d made it worse)"],
-        f"Repeats counted; each Miss waiting for a yes and each undo on its own line ({block(worse, since, now)[1:]})")
+        "- Town data: 4 in, 2 fixed, 2 waiting, 2 Repeats",
+        "- Waiting for your yes: Town data: Firecrawl: HTTP Error 410: Gone (came back twice, so the loop stopped: tried a new reader twice)",
+        "- Waiting for your yes: Town data: kpower|hours (the fix deletes neighbours' rows)",
+        "- Undone: Town data: Bingo read as 3 Events (the next read found 0 Events)",
+        "- Undone: Town data: Bingo Night!! (fix a1b2c3d made it worse)"],
+        f"a Repeat since the last report counted, an older one not; each yes and each undo on its own line, with why "
+        f"({block(worse, since, now)[1:]})")
     week = {**night, "runs": [run("town_data", "2026-12-10T08:00:00+00:00", 30, 35),  # Thursday: last week, the reset is Friday 5 AM
                               run("town_data", "2026-12-12T08:00:00+00:00", 40, 42), run("agents", "2026-12-12T08:40:00+00:00", 42, 43),
                               run("app_health", "2026-12-12T09:10:00+00:00", 43, None)], "loops": ["town_data", "agents"]}

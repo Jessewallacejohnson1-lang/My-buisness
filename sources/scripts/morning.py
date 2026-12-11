@@ -3246,7 +3246,7 @@ def steps_alone():
                          "rpc/apply_judged": added, "rpc/event_picture": {},
                          # One ledger row (learning-loops 03): the Town data loop fixed one Miss in the night.
                          "rpc/learned_since": {"loops": ["town_data"], "runs": [{"loop": "town_data", "started_at": "2026-10-20T07:00:00+00:00"}],
-                                               "misses": [{"loop": "town_data", "key": "k", "status": "fixed", "repeats": 0}]}})
+                                               "learned": [{"loop": "town_data", "key": "k", "status": "fixed", "repeats": 0}]}})
             run = lambda minutes=None: Run(out, day, db, minutes=minutes)
             run().prepared({"today": str(day), "fetched": 2, "changed": 1, "to_read": 1, "failed": [], "readers": []})
             (out / "judged.jsonl").write_text(json.dumps(write_judged.item(title=long_title)) + "\n")

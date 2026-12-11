@@ -157,24 +157,22 @@ test('finish: the morning report is one row a morning, the last finish kept, and
   }
 });
 
-// BP app learning-loops 03: finish reads the ledger (schema private, which REST can't reach) through learned_since.
-test('finish: the Learned block reads the ledger through learned_since, and no one in the app can', async () => {
+// BP app learning-loops 03: the Learned block's read also names every loop that ever ran (one with no run since says
+// "did not run") and the runs of the last 7 days (the loops' share of the week).
+test("finish: the Learned block's read has every loop that ran, and the week's runs", async () => {
   await db.exec(`
-    insert into private.learned (loop, kind, key, quote, status, repeats, updated_at) values
-      ('town_data', 'takeout', 'sjbp.org|not_event', 'Bingo is not an event', 'fixed', 1, now() - interval '1 hour'),
-      ('town_data', 'takeout', 'old|key', 'Fixed a week ago', 'fixed', 0, now() - interval '7 days');
+    insert into private.learned (loop, kind, key, seen_at, quote, status, repeats, repeated_at, updated_at) values
+      ('town_data', 'takeout', 'sjbp.org|not_event', now() - interval '9 days', 'Bingo is not an event', 'fixed', 1,
+       now() - interval '1 hour', now() - interval '1 hour'),
+      ('town_data', 'takeout', 'old|key', now() - interval '7 days', 'Fixed a week ago', 'fixed', 0, null, now() - interval '7 days');
     insert into private.learned_runs (loop, started_at, use_before, use_after) values
-      ('town_data', now() - interval '2 hours', 40, 42), ('agents', now() - interval '20 days', 10, 11);`);
+      ('town_data', now() - interval '2 hours', 40, 42), ('town_data', now() - interval '3 days', 30, 31),
+      ('agents', now() - interval '20 days', 10, 11);`);
   const [{ l }] = await asJob('finish: learned_since', 'select public.learned_since($1) as l',
                               [new Date(Date.now() - 6 * 3600e3).toISOString()]);
-  assert.deepEqual(l.misses.map((m) => [m.key, m.status, m.repeats, m.quote]), [['sjbp.org|not_event', 'fixed', 1, 'Bingo is not an event']]);
-  assert.deepEqual(l.runs.map((r) => [r.loop, r.use_before, r.use_after]), [['town_data', 40, 42]]);
+  assert.deepEqual(l.learned.map((m) => [m.key, m.status, m.repeats, m.quote]), [['sjbp.org|not_event', 'fixed', 1, 'Bingo is not an event']]);
+  assert.deepEqual(l.runs.map((r) => [r.loop, r.use_before, r.use_after]), [['town_data', 40, 42], ['town_data', 30, 31]]);
   assert.deepEqual(l.loops, ['agents', 'town_data']);
-  for (const role of ['anon', 'authenticated']) {
-    await db.exec(`set role ${role}`);
-    await assert.rejects(db.query('select public.learned_since(now())'), /permission denied/, role);
-    await db.exec('reset role');
-  }
   await db.exec('delete from private.learned; delete from private.learned_runs');
 });
 

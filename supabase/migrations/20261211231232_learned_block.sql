@@ -1,35 +1,34 @@
 -- The morning report's Learned block (BP app docs/plans/learning-loops, ticket 03): each Learning loop's Misses in,
--- fixed, waiting for Jesse's yes and Repeats, from the ledger (private.learned, private.learned_runs: ticket 02's
--- migration, which must sort before this one).
+-- fixed, waiting for Jesse's yes and Repeats, from the ledger (private.learned, private.learned_runs:
+-- 20261211231022_learning_ledger.sql, ticket 02).
 --
---   learned_since(p_since)  the ledger rows changed since p_since, the runs since then or in the last 7 days (the week's
---                           Claude use), and every loop that has ever run. The morning run reads it as `watch` over
---                           REST, which shows schema public only; BP app's sheet.py review reads it with the read-only
---                           role. Each row whole (to_jsonb), so a column 02 adds needs no change here.
+--   learned_since(p_since)  02's, plus two things the block needs: `loops`, every loop that has ever run (one with no run
+--                           since the last report says "did not run"), and the runs of the last 7 days too (the loops'
+--                           share of the week's Claude use, which resets Friday 5 AM). BP app's sheet.py review runs it
+--                           with the read-only role.
 --   morning_problems        20261208050807_claims_in_review.sql's line for line, plus one line when the day before had a
 --                           Repeat or a fix undone (the 8 AM email is for what went wrong).
 --
--- Roll back: drop function public.learned_since(timestamptz); put morning_problems back from
+-- Roll back: put learned_since back from 20261211231022_learning_ledger.sql and morning_problems from
 -- 20261208050807_claims_in_review.sql.
 
-create function public.learned_since(p_since timestamptz)
+-- learned_since as 20261211231022_learning_ledger.sql made it, with `loops` and the week's runs. Its grants stay.
+create or replace function public.learned_since(p_since timestamptz)
 returns jsonb
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
   select jsonb_build_object(
-    'misses', coalesce((select jsonb_agg(to_jsonb(l) order by l.updated_at) from private.learned l
-                        where l.updated_at > p_since), '[]'::jsonb),
-    'runs', coalesce((select jsonb_agg(to_jsonb(r) order by r.started_at) from private.learned_runs r
-                      where r.started_at > least(p_since, now() - interval '7 days')), '[]'::jsonb),
-    'loops', coalesce((select jsonb_agg(distinct r.loop) from private.learned_runs r), '[]'::jsonb));
+    'learned', coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from private.learned l
+                         where l.updated_at >= p_since), '[]'),
+    'runs', coalesce((select jsonb_agg(to_jsonb(r) order by r.id) from private.learned_runs r
+                      where r.started_at >= least(p_since, now() - interval '7 days')), '[]'),
+    'loops', coalesce((select jsonb_agg(distinct r.loop) from private.learned_runs r), '[]'))
 $$;
-
-revoke execute on function public.learned_since(timestamptz) from public, anon, authenticated;
-grant execute on function public.learned_since(timestamptz) to watch, service_role;
--- sheet.py review reads it with the read-only role (BP app's bp_db.sql). Live only; the tests have no such role.
+-- sheet.py review reads it with the read-only role (BP app's bp_db.sql), which reads every table already. Live only; the
+-- tests have no such role.
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'supabase_read_only_user') then
     grant execute on function public.learned_since(timestamptz) to supabase_read_only_user;
@@ -267,9 +266,11 @@ begin
 
   -- Learning loops (BP app learning-loops 03): a Miss that came back after its fix (a Repeat) or a fix undone, in the
   -- day before. The Learned block in the morning report names each one.
-  select count(*) filter (where l.repeats > 0)::int, count(*) filter (where l.status = 'undone')::int into v_n, v_undone
+  select count(*) filter (where l.repeated_at > p_now - interval '24 hours')::int,
+         count(*) filter (where l.status = 'undone' and l.updated_at > p_now - interval '24 hours')::int
+    into v_n, v_undone
   from private.learned l
-  where l.updated_at > p_now - interval '24 hours';
+  where l.updated_at > p_now - interval '24 hours' or l.repeated_at > p_now - interval '24 hours';
   if v_n + v_undone > 0 then
     return next 'Learning loops since yesterday: '
       || concat_ws(' and ', case when v_n > 0 then format('%s %s', v_n, case when v_n = 1 then 'Repeat' else 'Repeats' end) end,
