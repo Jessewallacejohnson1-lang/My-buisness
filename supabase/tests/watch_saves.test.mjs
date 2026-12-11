@@ -557,6 +557,39 @@ test('the feed judge: a fix is no move, what a neighbour is Going to is never ta
   await db.exec('reset role');
 });
 
+// BP app learning-loops 02: the nightly job writes the ledger on the Mac as the owner; the morning run's Learned block
+// reads it as watch, through the one function the API can reach (it serves only schema public).
+test("the Learning loops' ledger: the morning run reads it and never writes it; no one in the app sees it", async () => {
+  await db.query(`insert into private.learned (loop, kind, key, seen_at, quote) values
+    ('town_data', 'reader_failed', 'firecrawl: HTTP Error 410', now() - interval '3 hours', 'Firecrawl: HTTP Error 410: Gone')`);
+  await db.query(`insert into private.learned (loop, kind, key, seen_at, updated_at) values
+    ('town_data', 'photo', 'before the last report', now() - interval '3 days', now() - interval '3 days')`);
+  await db.query(`insert into private.learned_runs (loop, use_before, use_after, misses, fixed) values ('town_data', 41, 44, 1, 0)`);
+  // ledger.py's add finds a key's one row by this: a second row for it is refused.
+  await assert.rejects(db.query(`insert into private.learned (loop, kind, key, seen_at) values
+    ('town_data', 'reader_failed', 'firecrawl: HTTP Error 410', now())`), /duplicate key/);
+  // As PostgREST calls POST /rpc/learned_since with the Watch key.
+  const [{ r }] = await asJob('finish: learned_since', 'select public.learned_since($1) as r',
+                              [new Date(Date.now() - 86400e3).toISOString()]);
+  assert.deepEqual(r.learned.map((l) => [l.loop, l.key, l.status, l.repeats, l.quote]),
+                   [['town_data', 'firecrawl: HTTP Error 410', 'new', 0, 'Firecrawl: HTTP Error 410: Gone']]);
+  assert.deepEqual(r.runs.map((x) => [x.loop, x.use_before, x.use_after, x.misses, x.fixed]), [['town_data', 41, 44, 1, 0]]);
+  await db.exec('set role watch');
+  for (const sql of [`insert into private.learned (loop, kind, key, seen_at) values ('agents', 'x', 'y', now())`,
+                     `update private.learned set status = 'fixed'`, 'delete from private.learned',
+                     `insert into private.learned_runs (loop) values ('agents')`, 'update private.learned_runs set note = null']) {
+    await assert.rejects(db.query(sql), /permission denied/, sql);
+  }
+  await db.exec('reset role');
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query('select * from private.learned'), /permission denied/, role);
+    await assert.rejects(db.query('select * from private.learned_runs'), /permission denied/, role);
+    await assert.rejects(db.query('select public.learned_since(now())'), /permission denied/, role);
+    await db.exec('reset role');
+  }
+});
+
 // Ticket 12's proof: a page that talks the job into trying any of these gets a refusal.
 test('the Watch key is refused: deleting an Event, the waitlist, sign-in accounts, stored files, comments', async () => {
   const refused = async (what, sql) => {
