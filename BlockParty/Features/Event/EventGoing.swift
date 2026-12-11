@@ -67,8 +67,8 @@ nonisolated struct GoingWords: Equatable {
     }
 }
 
-/// Luma's "6 Going" under the host: the count, a hairline, the faces and the names. Opens the card. `sun`, the no-picture
-/// page's: the count as Spotify's section header, no hairline, the names at its 17 (inside-cards 37).
+/// Luma's "6 Going" under the host: the count, a hairline, the faces and the names. Opens the card. `sun`, the no-photo
+/// page's: the count as its other Luma heads, Semibold 17 in white at 60% (inside-cards 39).
 struct EventGoingSection: View {
     let item: FeedCardItem
     var sun = false
@@ -126,11 +126,11 @@ struct EventGoingSection: View {
                         .buttonStyle(.press(.squish))
                         .accessibilityLabel([GoingMetric.count(words.total), words.names].compactMap { $0 }.joined(separator: ", "))
                         .accessibilityHint("Shows who's going")
-                        .padding(.top, sun ? EventLook.sunSectionTop : GoingMetric.top)
+                        .padding(.top, sun ? EventLook.lumaHeadTop : GoingMetric.top)
                         .transition(.opacity)
                 } else {
                     count(words)
-                        .padding(.top, sun ? EventLook.sunSectionTop : GoingMetric.top)
+                        .padding(.top, sun ? EventLook.lumaHeadTop : GoingMetric.top)
                         .transition(.opacity)
                 }
             }
@@ -160,8 +160,8 @@ struct EventGoingSection: View {
 
     private func count(_ words: GoingWords) -> some View {
         Text(GoingMetric.count(words.total))
-            .font(sun ? .display(EventLook.aboutHeading) : .displaySemi(GoingMetric.word))
-            .foregroundStyle(sun ? ink : dim)
+            .font(sun ? .apple(EventLook.lumaHead, weight: .semibold) : .displaySemi(GoingMetric.word))
+            .foregroundStyle(sun ? ink.opacity(EventLook.lumaGrey) : dim)
             .monospacedDigit()
             .contentTransition(.numericText())
     }
@@ -169,17 +169,15 @@ struct EventGoingSection: View {
     private func label(_ words: GoingWords) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             count(words)
-            if !sun {
-                ink.opacity(EventLook.hairline)
-                    .frame(height: EventPage.Metric.hairline)
-                    .padding(.top, GoingMetric.lineTop)
-            }
+            ink.opacity(sun ? EventLook.lumaLine : EventLook.hairline)
+                .frame(height: sun ? 0.5 : EventPage.Metric.hairline)
+                .padding(.top, sun ? EventLook.lumaHeadLine : GoingMetric.lineTop)
             faces(words)
-                .padding(.top, sun ? EventLook.sunSectionGap : GoingMetric.facesTop)
+                .padding(.top, GoingMetric.facesTop)
             // Their line is held while the first read is out, so the page doesn't move under it.
             if words.names != nil || readFor == nil {
                 Text(words.names ?? " ")
-                    .font(sun ? .apple(EventLook.aboutWords) : .sansSemibold(GoingMetric.word))
+                    .font(.sansSemibold(GoingMetric.word))
                     .foregroundStyle(ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

@@ -325,7 +325,7 @@ struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
     var top: CGFloat = 0
-    /// The plain row on an Event page's colour, white words; `sun`, Spotify's card on the no-picture page (inside-cards 37).
+    /// The plain row on an Event page's colour, white words; `sun`, Luma's Host row on the no-photo page (inside-cards 39).
     var plain = false
     var sun = false
     @Environment(RealLifeActions.self) private var actions
@@ -340,7 +340,7 @@ struct EventHostRow: View {
     var body: some View {
         let hosts = Self.carried(item)
         if !hosts.isEmpty {
-            VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.pillGap : 0) : Self.gap) {
+            VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.lumaHostRowGap : 0) : Self.gap) {
                 ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
                     EventHostLine(host: host, plain: plain, sun: sun, first: n == 0,
                                   cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
@@ -411,7 +411,7 @@ private struct EventHostLine: View {
             if plain { row(host, opens: opens) } else { card(host, opens: opens) }
         }
         // The Picture press (framed-card 04): the row keeps its size, its picture grows and the rest of the screen dims.
-        .press(.picture(corner: !plain ? Radius.card : sun ? EventLook.hostCorner : 0), down: pressed)
+        .press(.picture(corner: !plain ? Radius.card : 0), down: pressed)
         .animation(Motion.smooth, value: actions.follow(host.target).count)
     }
 
@@ -467,27 +467,27 @@ private struct EventHostLine: View {
     }
 
     /// The plain row on an Event page: a hairline over it, the logo on a 40 pt white circle, the name at 16
-    /// and the kind at 15, Instagram's Follow at the right (the approved mock, `EventLook`). `sun`, Spotify's Tickets row
-    /// on its card instead: a 28 pt picture, the name and kind at 14, Follow with round ends.
+    /// and the kind at 15, Instagram's Follow at the right (the approved mock, `EventLook`). `sun`, Luma's Host row
+    /// instead: no line, a 36 pt picture, the name Bold 19 over the kind Semibold 16 in grey, Follow with round ends.
     private func row(_ host: FollowRow, opens: Bool) -> some View {
         let ink: Color = .white
-        return HStack(spacing: EventLook.hostGap) {
+        return HStack(alignment: sun ? .top : .center, spacing: sun ? EventLook.lumaHostGap : EventLook.hostGap) {
             Group {
                 // Every picture on the plain row is round.
-                hostPicture(host, size: sun ? EventLook.sunHostFace : EventLook.hostLogo)
+                hostPicture(host, size: sun ? EventLook.lumaHostFace : EventLook.hostLogo)
                     .pictureGrows()
                     .clipShape(Circle())
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: sun ? EventLook.lumaHostKindGap : 1) {
                     let name = Text(host.name)
                     let kind = Text([EventHostRow.hostWord(host), FollowWords.count(actions.follow(host.target).count)]
                         .compactMap { $0 }.joined(separator: " · "))
-                    // Spotify's 14s sit between Apple's text styles, so at their exact size.
+                    // Luma's 19 and 16 sit between Apple's text styles, so at their exact size.
                     if sun {
-                        name.appleFont(EventLook.sunHostWords, weight: .semibold)
+                        name.appleFont(EventLook.lumaHostName, weight: .bold)
                             .foregroundStyle(ink)
                             .lineLimit(2)
-                        kind.appleFont(EventLook.sunHostWords)
-                            .foregroundStyle(ink.opacity(EventLook.sunGrey))
+                        kind.appleFont(EventLook.lumaHostKind, weight: .semibold)
+                            .foregroundStyle(ink.opacity(EventLook.lumaGrey))
                             .contentTransition(.numericText())
                     } else {
                         name.font(.sansSemibold(EventLook.hostName))
@@ -498,28 +498,25 @@ private struct EventHostLine: View {
                             .contentTransition(.numericText())
                     }
                 }
+                // Luma's name starts a little above the picture's top.
+                .padding(.top, sun ? -EventLook.lumaHostNameAbove : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(opens ? .isButton : [])
                 .accessibilityAction { if opens { open(host) } }
             }
             .allowsHitTesting(false)
-            // Spotify's card's white button, its words dark; Following is its words, as a game page's.
+            // Luma's white button, its words dark; Following is its words, as a game page's.
             FollowButton(target: host.target, name: host.name, size: .row, minWidth: EventLook.followWidth, ghost: sun ? nil : ink,
-                         corner: sun ? EventLook.sunFollowCorner : nil)
+                         corner: sun ? EventLook.lumaFollowCorner : nil)
+                .padding(.top, sun ? EventLook.lumaFollowTop : 0)
         }
         .padding(.vertical, sun ? 0 : EventLook.hostPad)
-        .frame(minHeight: sun ? EventLook.sunCardHeight : nil)
-        .padding(.horizontal, sun ? EventLook.hostPad : 0)
         .overlay(alignment: .top) {
             if first && !sun { ink.opacity(EventLook.hairline).frame(height: 1) }
         }
         .background {
-            ZStack {
-                // Spotify's grey card (inside-cards 37).
-                if sun { RoundedRectangle(cornerRadius: EventLook.hostCorner, style: .continuous).fill(.white.opacity(EventLook.sunCard)) }
-                if opens { pressButton(host) }
-            }
+            if opens { pressButton(host) }
         }
     }
 

@@ -215,6 +215,15 @@ nonisolated enum Hue {
     /// The 1 pt line of light along the pill's inside top: white at 8%.
     static let pillRim       = Color(hex: 0xFFFFFF, alpha: 0.08)
 
+    // MARK: The no-photo Event page's date tile (BP app inside-cards 39, Apple Music's, made glossy)
+
+    /// Apple Music's near-black tile (#1C1C1C, measured) lit from above: lighter at its top, darker at its foot.
+    static let dateTileTop   = Color(hex: 0x2C2C2F)
+    static let dateTileMid   = Color(hex: 0x1C1C1E)
+    static let dateTileFoot  = Color(hex: 0x141416)
+    /// The month on it, Apple Music's red (measured).
+    static let dateTileMonth = Color(hex: 0xE85E53)
+
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
     /// The near-white a Big art step's colour fades into. In the dark it and the steps' colours are

@@ -346,7 +346,9 @@ struct AttendPill: View {
                     .font(.glyph(size.calendar, weight: .semibold))
                     .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.magic(fallback: .downUp.byLayer)))
                     .accessibilityHidden(true)
-                Text("Attend")
+                // A question on an Event page's bar (Jesse, BP app inside-cards 39: "make the \"attend?\" with a
+                // question mark"); the poster and a game's page keep Attend.
+                Text(white ? "Attend?" : "Attend")
             }
         }
         // Inter Tight, as every button word (Jesse, 2026-11-02; Apple's font from 2026-10-31 before).

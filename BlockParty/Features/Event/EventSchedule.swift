@@ -170,6 +170,8 @@ struct EventScheduleSection: View {
 
     /// The picked day's number on its disc: the page's colour behind the words (BP yellow on the yellow page).
     let picked: Color
+    /// The no-photo page's: Luma's head over it (BP app inside-cards 39).
+    var sun = false
 
     @State private var all = false
     /// The day tapped in the day row; nil until one is, so the row opens on today.
@@ -183,11 +185,16 @@ struct EventScheduleSection: View {
             let rows = EventSchedule.rows(parts, at: context.date)
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Schedule")
-                        .font(.display(EventLook.aboutHeading))
-                        .foregroundStyle(ink)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.bottom, EventLook.scheduleHeadingGap)
+                    if sun {
+                        EventSectionHead(word: "Schedule")
+                            .padding(.bottom, EventLook.scheduleHeadingGap)
+                    } else {
+                        Text("Schedule")
+                            .font(.display(EventLook.aboutHeading))
+                            .foregroundStyle(ink)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.bottom, EventLook.scheduleHeadingGap)
+                    }
                     let days = EventSchedule.days(rows, at: context.date)
                     if let shown = EventSchedule.shown(picked: day, in: days) {
                         dayRow(days, shown: shown)
@@ -204,7 +211,7 @@ struct EventScheduleSection: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, EventLook.scheduleTop)
+                .padding(.top, sun ? 0 : EventLook.scheduleTop)
                 .transition(.opacity)
             }
         }

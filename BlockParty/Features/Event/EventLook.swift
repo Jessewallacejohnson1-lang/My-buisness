@@ -142,69 +142,96 @@ enum EventLook {
     /// Once the page scrolls, the top colour fades in under the clock: whole to 45% of 118 pt, gone at its end.
     static let topFade: CGFloat = 118
     static let topFadeSolid: CGFloat = 0.45
-    /// No photo (inside-cards 37; Jesse, 2026-12-02: "make the bottom half dark like Spotify at the top half that color",
-    /// "make the fade always match the host's logo", "if there is a host but it doesn't have a photo, just don't put the
-    /// circle up there", "our fonts and sizing should match Spotify's except for our title font"): Spotify's event page,
-    /// measured at 393 pt (BP app `references/event-page-no-picture`). Its colour fades in a straight line to the dark
-    /// 450 pt down (450.0 and 449.7 on its two screens) and goes up with the page. The words stand on the foot of a
-    /// 436 pt block, the foot of Spotify's Save row, and never start higher than its highest, 119: the host's picture
-    /// 94 pt; the date tile 48 pt with 5 pt corners, black at 72%, 24 pt in from the picture's right and 3 pt below its
-    /// foot, "Dec" SF Pro Bold 11 over "4" in 17; the title in the app's Font Dubai 20 on 24, its ink 16 under the tile; the date
-    /// SF Pro Semibold 14 and the place Regular with its name Bold, 18 apart, the grey white at 70%; Map and the link as
-    /// 34 pt pills, the heart's 24 pt glyph 25 after them, as Spotify's icons. The small map 24 under the row on Spotify's
-    /// 8 pt card corners, the host's card 24 under that.
-    static let fadeLength: CGFloat = 450
-    static let sunBlock: CGFloat = 436
-    static let sunBlockTop: CGFloat = 119
-    static let sunFace: CGFloat = 94
-    static let tile: CGFloat = 48
-    static let tileCorner: CGFloat = 5
-    static let tileDark: Double = 0.72
-    static let tileOver: CGFloat = 24
-    static let tileBelow: CGFloat = 3
-    static let tileMonth: CGFloat = 11
-    static let tileDay: CGFloat = 17
-    static let sunTitle: CGFloat = 20
-    static let sunTitleLine: CGFloat = 24
-    /// Spotify's 16.3 from the tile's foot to the title's ink: Font Dubai's ink starts 4.8 into its 24 pt line (measured
-    /// at 3x on the simulator).
-    static let sunTitleTop: CGFloat = 11.5
-    static let sunLine: CGFloat = 14
-    /// Between two 14 pt lines' frames, so they sit 18 apart (measured).
-    static let sunLineGap: CGFloat = 1
-    /// Spotify's 31.7 from the title's last line's ink to the date's, and 16.7 from the place's foot to the pills
-    /// (measured on both at 3x).
-    static let sunLinesTop: CGFloat = 9.5
-    static let sunActsTop: CGFloat = 13
-    static let sunGrey: Double = 0.70
-    static let sunIcon: CGFloat = 24
-    static let sunIconGap: CGFloat = 25
-    static let sunMapTop: CGFloat = 24
-    static let sunHostTop: CGFloat = 24
-    static let hostCorner: CGFloat = 8
-    /// The host on Spotify's Tickets row and card: white at 18% (its #363437), 68 pt tall, 12 in, a 28 pt picture, the
-    /// name SF Pro Semibold 14 over the kind Regular 14, Follow 32 pt with round ends.
-    static let sunCard: Double = 0.18
-    static let sunCardHeight: CGFloat = 68
-    static let sunHostFace: CGFloat = 28
-    static let sunHostWords: CGFloat = 14
-    static let sunFollowCorner: CGFloat = 16
-    /// A section on the dark, Spotify's: its header Font Dubai 20, 27 under what's above it (Spotify's ink 32),
-    /// its content 12 under the header.
-    static let sunSectionTop: CGFloat = 27
-    static let sunSectionGap: CGFloat = 12
-    /// Spotify's Save pill: 34 pt with round ends and a 1 pt edge of white at 42%, an 18 pt glyph in its grey 8 from its
-    /// white SF Pro Bold 14 word, 12 in and 12.5 out.
-    static let pill: CGFloat = 34
-    static let pillGap: CGFloat = 8
-    static let pillGlyph: CGFloat = 18
-    static let pillGlyphGap: CGFloat = 8
-    static let pillLead: CGFloat = 12
-    static let pillTrail: CGFloat = 12.5
-    static let pillWord: CGFloat = 14
-    static let pillEdge: Double = 0.42
-    /// With no picture to read, the host's colour: Spotify's own two top colours, measured, the same one for each host.
+    /// No photo (inside-cards 39; Jesse, 2026-12-10 and 11, four rounds of the mock, `references/event-page-apple-music`):
+    /// Apple Music's concert page at the top, measured at 393 pt, then Luma's Location and Host. Positions are the mock's
+    /// and Apple's, turned from their line boxes into SwiftUI's frames (an SF Pro `Text` frame is 1.196 times its size,
+    /// 20.33 at 17, `lineNatural`). 20 pt from the sides. The host's picture in a 192 pt white circle 113 pt from the
+    /// screen's top, with a soft shadow; a logo in it 92 pt wide, lifted 12 so the date tile never covers it.
+    static let musicSide: CGFloat = 20
+    static let musicTop: CGFloat = 113
+    static let musicFace: CGFloat = 192
+    static let musicLogo: CGFloat = 92
+    static let musicLogoLift: CGFloat = 12
+    /// Apple's date tile, measured: 63 pt with 10 pt continuous corners, its corner 3.6 and 3.7 past the circle's box;
+    /// "Dec" SF Pro Semibold 13 in Apple's red, its frame 4.4 from the top (cap top 7.6), over the day Medium 40, its
+    /// frame 14.9 from the top (digits 24.6 down).
+    /// Glossy (round 4, "make the calender card glossy and detailed like apples"): a sheen over its top half, a hairline of
+    /// light round it and a deeper shadow.
+    static let musicTile: CGFloat = 63
+    static let musicTileCorner: CGFloat = 10
+    static let musicTileOver: CGFloat = 3.6
+    static let musicTileBelow: CGFloat = 3.7
+    static let musicMonth: CGFloat = 13
+    static let musicMonthTop: CGFloat = 4.4
+    static let musicDay: CGFloat = 40
+    static let musicDayTop: CGFloat = 14.9
+    /// "Bruno Mars": SF Pro Bold 34, centred, its frame 23.9 under the circle (cap top 337.3).
+    static let musicTitle: CGFloat = 34
+    static let musicTitleTop: CGFloat = 23.9
+    /// Get Tickets and Set List: 47.3 pt pills 20.4 under the title, 16 apart, black at 21% with a white edge at 14%; the
+    /// word SF Pro Semibold 17, its glyph 8 before it, about 15 pt tall.
+    static let musicActsTop: CGFloat = 20.4
+    static let musicButton: CGFloat = 47.33
+    static let musicButtonGap: CGFloat = 16
+    static let musicButtonFill: Double = 0.21
+    static let musicButtonEdge: Double = 0.14
+    static let musicButtonWord: CGFloat = 17
+    static let musicButtonGlyph: CGFloat = 15
+    static let musicButtonGlyphGap: CGFloat = 8
+    /// The card 20.7 under the buttons: 23.5 pt continuous corners, black at 19% with a white rim at 16%, 80.85 pt rows
+    /// split by a hairline 20 in; Semibold 16 over Regular 15 in white at 72%, 20.7 and 40.6 down a row, 20 in; the
+    /// round button 32 pt, white at 14%, 20 from the right.
+    static let musicCardTop: CGFloat = 20.7
+    static let musicCardCorner: CGFloat = 23.5
+    static let musicCardFill: Double = 0.19
+    static let musicCardRim: Double = 0.16
+    static let musicRow: CGFloat = 80.85
+    static let musicRowInset: CGFloat = 20
+    static let musicRowTop: CGFloat = 20.7
+    static let musicRowLine: CGFloat = 16
+    static let musicRowSecond: CGFloat = 15
+    static let musicRowLineGap: CGFloat = 0.7
+    static let musicRowGrey: Double = 0.72
+    static let musicRound: CGFloat = 32
+    static let musicRoundFill: Double = 0.14
+    static let musicRoundGlyph: CGFloat = 17
+    /// The ground: the host's colour at Apple Music's darkness, its #484848 at the screen's top (28.2% light) lightening
+    /// to #616161 600 pt down (38%) and the same under that, the hue kept and its saturation held to the mock's 33% and
+    /// 28%. Fixed while the page scrolls over it.
+    static let musicGroundDepth: CGFloat = 600
+    /// With no picture to read, the host's own of two colours (Spotify's tops, measured on the page before), the same
+    /// one each time.
     static let fades: [UInt32] = [0x618DBE, 0xAD776D]
+    /// Luma's sections (`luma-event-location.jpg`, measured): the head Semibold 17 in white at 60%, 29.2 under what's
+    /// above it and a hairline (white at 16%) 8.8 under its frame; the place Bold 20 11.5 under the line over the address
+    /// Semibold 16 in the head's grey; the map 11.4 under it, 160 pt with 16 pt corners; the next head 23.9 under the
+    /// map. The host: a 36 pt picture 17.8 under the line, the name Bold 19 starting 4 above it, 12.7 to its right,
+    /// over the kind Semibold 16; Follow 70 x 32, 2 under the picture's top. About's words 14.9 under its line.
+    static let lumaHead: CGFloat = 17
+    static let lumaGrey: Double = 0.6
+    static let lumaHeadTop: CGFloat = 29.2
+    static let lumaHeadLine: CGFloat = 8.8
+    static let lumaLine: Double = 0.16
+    static let lumaPlace: CGFloat = 20
+    static let lumaPlaceTop: CGFloat = 11.5
+    static let lumaAddress: CGFloat = 16
+    static let lumaAddressGap: CGFloat = 1
+    static let lumaMapTop: CGFloat = 11.4
+    static let lumaMap: CGFloat = 160
+    static let lumaMapCorner: CGFloat = 16
+    static let lumaMapFoot: CGFloat = 23.9
+    static let lumaHostTop: CGFloat = 17.8
+    static let lumaHostFace: CGFloat = 36
+    static let lumaHostGap: CGFloat = 12.7
+    static let lumaHostName: CGFloat = 19
+    static let lumaHostNameAbove: CGFloat = 4
+    static let lumaHostKind: CGFloat = 16
+    static let lumaHostKindGap: CGFloat = 1.4
+    static let lumaFollowTop: CGFloat = 2
+    /// Luma's hosts sit 56.7 apart, top to top.
+    static let lumaHostRowGap: CGFloat = 17.4
+    static let lumaFollowCorner: CGFloat = 16
+    static let lumaWordsTop: CGFloat = 14.9
     /// White on the page: a button's fill at 10% with a 16% line, dimmed words at 66%, a hairline at 14%.
     static let fill: Double = 0.10
     static let fillLine: Double = 0.16
@@ -254,13 +281,19 @@ enum EventLook {
         }
     }
 
-    /// A picture's colour at Spotify's lightness and softness, from its two top colours (55% and 56% light, 28% and 42%
-    /// saturated): Joetown's orange #E77C3B gives #BC805C. A grey stays grey.
-    static func spotifyTone(_ rgb: UInt32) -> UInt32 {
-        GameMatchup.tone(rgb, lightness: 0.55, saturationFloor: 0, saturationCap: 0.42)
+    /// The no-photo page's ground (`musicGroundDepth`): its top and the colour 600 pt down.
+    struct MusicGround: Equatable {
+        let top: UInt32
+        let low: UInt32
     }
 
-    /// The host's own of Spotify's two colours, by its name, so all its Events have the same one.
+    /// A picture's colour at Apple Music's darkness: a grey gives Apple's own #484848 over #616161.
+    static func musicGround(_ rgb: UInt32) -> MusicGround {
+        MusicGround(top: GameMatchup.tone(rgb, lightness: 0.282, saturationFloor: 0, saturationCap: 0.33),
+                    low: GameMatchup.tone(rgb, lightness: 0.38, saturationFloor: 0, saturationCap: 0.28))
+    }
+
+    /// The host's own of the two colours, by its name, so all its Events have the same one.
     static func fade(for host: String) -> UInt32 {
         fades[host.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % fades.count]
     }
@@ -588,8 +621,8 @@ struct EventFlyerHero: View {
     }
 }
 
-/// The host's picture at the top of the no-picture page, as Spotify's artist photo (inside-cards 37): a logo trimmed on a
-/// white disc, else their photo. The page takes its colour.
+/// The host's picture at the top of the no-photo page, as Apple Music's artist (inside-cards 39): a logo trimmed on the
+/// white circle, else their photo filling it, with Apple's soft shadow under it. The page takes its colour.
 struct EventFace: View {
     enum Picture {
         case logo(SearchLogo)
@@ -605,13 +638,13 @@ struct EventFace: View {
     @ObservedObject private var cache = POILogoCache.shared
 
     var body: some View {
-        Group {
+        ZStack {
+            Circle().fill(.white)
             switch picture {
             case .logo(let logo):
                 let image = cache.image(for: logo.url)
-                Circle()
-                    .fill(.white)
-                    .overlay { CastLogo(logo: logo, side: EventLook.sunFace * EventLook.discLogo, strength: 0) }
+                CastLogo(logo: logo, side: EventLook.musicLogo, strength: 0)
+                    .offset(y: -EventLook.musicLogoLift)
                     .onChange(of: image != nil, initial: true) { _, _ in
                         if let cgImage = image?.cgImage { onImage(cgImage) }
                     }
@@ -622,10 +655,13 @@ struct EventFace: View {
                 FeedCardURLPhoto(url: url, onReady: {
                     if let image = FeedCardImageLoader.shared.largest(for: url) { onImage(image) }
                 }, onFailure: onFailure, loadingFill: Hue.fill)
-                .clipShape(Circle())
             }
         }
-        .frame(width: EventLook.sunFace, height: EventLook.sunFace)
+        .frame(width: EventLook.musicFace, height: EventLook.musicFace)
+        .clipShape(Circle())
+        // Apple's: a wide soft shadow 16 pt down and a tight one under it (the mock's 44 and 10 pt blurs).
+        .shadow(color: .black.opacity(0.40), radius: 22, x: 0, y: 16)
+        .shadow(color: .black.opacity(0.20), radius: 5, x: 0, y: 3)
         .accessibilityHidden(true)
     }
 }
@@ -694,56 +730,87 @@ struct EventBigButton: View {
     }
 }
 
-/// Spotify's Save pill on the no-picture page's dark (inside-cards 37): 34 pt with round ends and a 1 pt edge of white at
-/// 42%, an SF Symbol in Spotify's grey beside a white SF Pro Bold 14 word; lit (Map while its small map is open), white
-/// with ink words. 44 pt to the finger.
-struct EventPill: View {
+/// Apple Music's Get Tickets and Set List on the no-photo page (inside-cards 39): a 47.3 pt pill, black at 21% with a
+/// white edge, its glyph 8 before a white SF Pro Semibold 17 word. Each takes half the row; alone, all of it. The label
+/// only: a `Button` or a `NavigationLink` around it presses it.
+struct EventMusicPill: View {
     let glyph: String
     let word: String
-    var lit = false
-    let action: () -> Void
 
     var body: some View {
-        let ink = Hue.ink.onLightCanvas
-        Button(action: action) {
-            HStack(spacing: EventLook.pillGlyphGap) {
-                Image(systemName: glyph)
-                    .font(.glyph(EventLook.pillGlyph, weight: .semibold))
-                    .foregroundStyle(lit ? ink : .white.opacity(EventLook.sunGrey))
-                Text(word)
-                    .appleFont(EventLook.pillWord, weight: .bold)
-                    .foregroundStyle(lit ? ink : .white)
-                    .lineLimit(1)
-            }
-            .padding(.leading, EventLook.pillLead)
-            .padding(.trailing, EventLook.pillTrail)
-            .frame(height: EventLook.pill)
-            .background(lit ? .white : .clear, in: Capsule())
-            .overlay { Capsule().strokeBorder(.white.opacity(lit ? 0 : EventLook.pillEdge), lineWidth: 1) }
-            // It turns at once, as Instagram's Follow does: a fade passed through a grey that read as switched off.
-            .animation(nil, value: lit)
-            .contentShape(Capsule().inset(by: (EventLook.pill - MeetupPillStyle.minTarget) / 2))
+        HStack(spacing: EventLook.musicButtonGlyphGap) {
+            Image(systemName: glyph)
+                .font(.glyph(EventLook.musicButtonGlyph, weight: .semibold))
+            Text(word)
+                .appleFont(EventLook.musicButtonWord, weight: .semibold)
+                .lineLimit(1)
         }
-        .buttonStyle(.press(.squish))
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: EventLook.musicButton)
+        .background(.black.opacity(EventLook.musicButtonFill), in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(EventLook.musicButtonEdge), lineWidth: 0.5) }
+        .contentShape(Capsule())
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(word)
     }
 }
 
-/// Spotify's date tile over the host's picture (inside-cards 37), measured: black at 72% over a blur, so the picture shows
-/// through, the month over the day in white. A mark, not text, so it does not scale (as `HostMarkDisc`).
+/// Apple Music's date tile on the host's circle (inside-cards 39), glossy as Jesse asked in round 4: Apple's near-black
+/// lit from above, a sheen over its top half, a hairline of light round it, a light line inside its top and a dark one
+/// inside its foot, and two shadows; the month in Apple's red over the day in white. A mark, not text, so it does not
+/// scale (as `HostMarkDisc`).
 struct EventDateTile: View {
     let month: String
     let day: String
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(month).font(.glyph(EventLook.tileMonth, weight: .bold))
-            Text(day).font(.glyph(EventLook.tileDay, weight: .bold))
+        let shape = RoundedRectangle(cornerRadius: EventLook.musicTileCorner, style: .continuous)
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Hue.dateTileTop, Hue.dateTileMid, Hue.dateTileFoot], startPoint: .top, endPoint: .bottom)
+            // The sheen: white at 13% fading to 4% halfway, gone just past it.
+            LinearGradient(stops: [.init(color: .white.opacity(0.13), location: 0), .init(color: .white.opacity(0.04), location: 0.45),
+                                   .init(color: .white.opacity(0), location: 0.52)], startPoint: .top, endPoint: .bottom)
+            Text(month)
+                .font(.glyph(EventLook.musicMonth, weight: .semibold))
+                .foregroundStyle(Hue.dateTileMonth)
+                .shadow(color: .black.opacity(0.4), radius: 0.5, x: 0, y: 0.5)
+                .padding(.top, EventLook.musicMonthTop)
+            Text(day)
+                .font(.glyph(EventLook.musicDay, weight: .medium))
+                .tracking(-0.6)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.5), radius: 0.75, x: 0, y: 1)
+                .padding(.top, EventLook.musicDayTop)
         }
-        .foregroundStyle(.white)
-        .frame(width: EventLook.tile, height: EventLook.tile)
-        .background(.black.opacity(EventLook.tileDark), in: RoundedRectangle(cornerRadius: EventLook.tileCorner, style: .continuous))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: EventLook.tileCorner, style: .continuous))
+        .frame(width: EventLook.musicTile, height: EventLook.musicTile)
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
+            // A line of light inside the top and a dark one inside the foot.
+            shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .clear, location: 0.06),
+                                                      .init(color: .clear, location: 0.94), .init(color: .black.opacity(0.45), location: 1)],
+                                              startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.38), radius: 10, x: 0, y: 8)
+        .shadow(color: .black.opacity(0.30), radius: 2, x: 0, y: 1.5)
+    }
+}
+
+/// A Luma section's head on the no-photo page (inside-cards 39): Semibold 17 in white at 60%, a hairline under it.
+struct EventSectionHead: View {
+    let word: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: EventLook.lumaHeadLine) {
+            Text(word)
+                .appleFont(EventLook.lumaHead, weight: .semibold)
+                .foregroundStyle(.white.opacity(EventLook.lumaGrey))
+                .accessibilityAddTraits(.isHeader)
+            Color.white.opacity(EventLook.lumaLine).frame(height: 0.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, EventLook.lumaHeadTop)
     }
 }
 
@@ -754,8 +821,9 @@ struct EventSmallMap: View {
     let item: FeedCardItem
     /// The still, once made (`SmallMapShot`); the map's ground until then.
     let shot: UIImage?
-    /// Spotify's card corners on the no-picture page.
+    /// Luma's map on the no-photo page: 160 pt with 16 pt corners.
     var corner: CGFloat = EventLook.smallMapCorner
+    var height: CGFloat = EventLook.smallMap
     let action: () -> Void
 
     var body: some View {
@@ -772,7 +840,7 @@ struct EventSmallMap: View {
                 pin
             }
             .frame(maxWidth: .infinity)
-            .frame(height: EventLook.smallMap)
+            .frame(height: height)
             .pictureGrows()
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) }
@@ -953,15 +1021,21 @@ struct EventPageDots: View {
     }
 }
 
-/// "About" over all of its words, Apple's font in white (Jesse: "copy there discription font and color").
+/// "About" over all of its words, Apple's font in white (Jesse: "copy there discription font and color"). `sun`, the
+/// no-photo page's: under Luma's head (inside-cards 39).
 struct EventAbout: View {
     let text: String
+    var sun = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: EventLook.aboutGap) {
-            Text("About")
-                .font(.display(EventLook.aboutHeading))
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: sun ? EventLook.lumaWordsTop : EventLook.aboutGap) {
+            if sun {
+                EventSectionHead(word: "About")
+            } else {
+                Text("About")
+                    .font(.display(EventLook.aboutHeading))
+                    .accessibilityAddTraits(.isHeader)
+            }
             Text(text)
                 .font(.apple(EventLook.aboutWords))
                 .fixedSize(horizontal: false, vertical: true)
@@ -975,13 +1049,19 @@ struct EventAbout: View {
 /// picture, title and "Thu, Dec 10 · 7:30 PM"; a tap opens its Event page.
 struct EventMoreThisWeek: View {
     let events: [DailyEvent]
+    /// The no-photo page's: under Luma's head (inside-cards 39).
+    var sun = false
     private typealias Size = PlaceEventsMetric
 
     var body: some View {
         VStack(alignment: .leading, spacing: Size.listRowTop) {
-            Text("More this week")
-                .font(.display(EventLook.aboutHeading))
-                .accessibilityAddTraits(.isHeader)
+            if sun {
+                EventSectionHead(word: "More this week")
+            } else {
+                Text("More this week")
+                    .font(.display(EventLook.aboutHeading))
+                    .accessibilityAddTraits(.isHeader)
+            }
             ForEach(events) { event in
                 // A Place page row's time ("Still on", "All day", the host's words), the day before it.
                 let time = PlaceEvents.time(event, now: Date())

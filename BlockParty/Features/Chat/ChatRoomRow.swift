@@ -18,6 +18,10 @@ struct ChatRoomRow: View {
     let access: (ChatAPI) async throws -> ChatAccess
     /// Where it opens: whether you're the host is what the read and the list know.
     let route: (_ isHost: Bool) -> ChatRoute
+    /// Apple Music's pill beside Website on the no-photo Event page (BP app inside-cards 39), in place of the row.
+    var pill = false
+    /// Told whether it shows, so the pill beside it gives it half the row.
+    var shown: Binding<Bool>? = nil
 
     @Environment(ChatBook.self) private var chats: ChatBook?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -44,7 +48,20 @@ struct ChatRoomRow: View {
         let m = EventPage.Metric.self
         // A stack, not a Group: a Group with nothing in it runs no `.task`, and the read is what brings the row.
         VStack(spacing: 0) {
-            if shows {
+            if shows, pill {
+                Group {
+                    // No birthday yet: the ask first, as the row's.
+                    if read?.state == .ask {
+                        Button { asking = true } label: { EventMusicPill(glyph: "bubble.left.and.bubble.right", word: title) }
+                    } else {
+                        NavigationLink(value: opens) { EventMusicPill(glyph: "bubble.left.and.bubble.right", word: title) }
+                    }
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityHint("Opens the chat")
+                // It comes in as the mock's did, from 85% and faded.
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+            } else if shows {
                 VStack(spacing: 0) {
                     if ruled {
                         Hue.hairline
@@ -59,8 +76,12 @@ struct ChatRoomRow: View {
             }
         }
         .animation(reduceMotion ? nil : Motion.smooth, value: shows)
+        .onChange(of: shows, initial: true) { _, now in shown?.wrappedValue = now }
         // Again once you're in: a read that failed, or found the chat closed to you, gets another try.
         .task(id: isIn) {
+            #if DEBUG
+            if LaunchFlags.has(.goingChat) { read = ChatAccess(state: .open, isHost: false); return }
+            #endif
             guard let chats else { return }
             for wait in ChatThread.joinRetries {
                 if let new = try? await access(chats.api) { read = new; return }

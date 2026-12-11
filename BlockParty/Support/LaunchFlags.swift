@@ -38,6 +38,9 @@ nonisolated enum LaunchFlags {
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
         /// send that bundled photo, since AXe can't reach Apple's picker.
         case chatDraft = "-chat-draft"
+        /// `-going-chat`: an Event page's Going chat reads as open to you without asking the server, so with
+        /// `-town-samples` its button comes up once you Attend (BP app inside-cards 39); nothing opens it for real.
+        case goingChat = "-going-chat"
         /// `-town-feed-preview` mounts `TownFeedScroll` full-screen over `TownFixtures`, with no top bar, no auth and
         /// no network, so both card shapes and the order can be screenshotted. The order is the fixtures' own:
         /// postings, then the events still on (the finished sample event is absent). Pick what comes first with

@@ -644,11 +644,11 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(still.url, Self.url("bad-habit"), "the host it opens, not the one found by the source's name")
     }
 
-    /// The no-photo page's colour (inside-cards 37): a logo's at Spotify's lightness and softness, else the host's own of
-    /// Spotify's two, the same every time.
-    func testTheNoPhotoPageTakesItsLogosColourAtSpotifysToneElseTheHostsOwn() {
-        XCTAssertEqual(EventLook.spotifyTone(0xE77C3B), 0xBC805C, "Joetown's orange, as the mock")
-        XCTAssertEqual(EventLook.spotifyTone(EventLook.grey), 0x8C8C8C, "a grey stays grey")
+    /// The no-photo page's ground (inside-cards 39): its picture's colour at Apple Music's darkness, a grey giving Apple's
+    /// own #484848 over #616161; with no picture, the host's own of two colours, the same every time.
+    func testTheNoPhotoPageTakesItsHostsColourAtAppleMusicsDarkness() {
+        XCTAssertEqual(EventLook.musicGround(EventLook.grey), .init(top: 0x484848, low: 0x616161), "a grey is Apple Music's")
+        XCTAssertEqual(EventLook.musicGround(0x618DBE), .init(top: 0x304760, low: 0x465F7C), "the blue, as the mock's school")
         let host = EventLook.fade(for: "Lake Wobegon Trailhead")
         XCTAssertTrue(EventLook.fades.contains(host))
         XCTAssertEqual(EventLook.fade(for: "Lake Wobegon Trailhead"), host, "the same host, the same colour")
@@ -656,7 +656,7 @@ final class EventPageTests: XCTestCase {
                        Set(EventLook.fades), "hosts get both colours")
     }
 
-    /// The date on the no-picture page's tile (inside-cards 37), Spotify's "Dec" over "14".
+    /// The date on the no-photo page's tile (inside-cards 39), Apple Music's "Dec" over "16".
     func testTheDateTileIsTheMonthOverTheDay() {
         var item = FeedCardItem(event(imageUrl: nil))
         item.eventDate = "2026-12-04"
@@ -664,15 +664,6 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.dateTile(item)?.day, "4")
         item.eventDate = nil
         XCTAssertNil(EventPage.dateTile(item), "no day: no tile")
-    }
-
-    /// The no-picture page's place line leads with the place's name in ink, as Spotify's venue, the rest after the
-    /// first comma in grey (inside-cards 37).
-    func testThePlaceLineLeadsWithItsName() {
-        XCTAssertEqual(EventPage.placeName("Great River Children's Museum, St. Cloud").name, "Great River Children's Museum")
-        XCTAssertEqual(EventPage.placeName("Great River Children's Museum, St. Cloud").rest, ", St. Cloud")
-        XCTAssertEqual(EventPage.placeName("Downtown").name, "Downtown")
-        XCTAssertEqual(EventPage.placeName("Downtown").rest, "")
     }
 
     /// The Event page's one date line (inside-cards 17): the short day, its hours, then the repeat, as
