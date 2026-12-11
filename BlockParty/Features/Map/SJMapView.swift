@@ -32,9 +32,14 @@ struct SJMapView: View {
     var onClose: (() -> Void)?
     /// The Event an Event page or a held Town card asked for (inside-cards 19 and 24): its bubble's card opens.
     var request: EventMapOpener? = nil
-    /// Search's map (BP app happening-now 10): a grab handle under the clock, and a drag down from the top strip closes
-    /// the map with the zoom transition's own swipe.
-    var swipeDown = false
+    /// Search's map (BP app happening-now 10): where its small map sits on screen. A grab handle shows under the clock,
+    /// and a drag down from the top strip pulls the map down and shrinks it back into there. Nil: neither.
+    var landsIn: CGRect? = nil
+    /// The small map's still, which the map fades into as it lands there.
+    var landsOn: UIImage? = nil
+    /// Closes the map once it has landed in Search's small map, with no zoom of its own.
+    var onLanded: (() -> Void)? = nil
+    private var swipeDown: Bool { landsIn != nil }
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,10 +60,13 @@ struct SJMapView: View {
     @State private var cameFrom: String?
 
     /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over.
-    init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false, swipeDown: Bool = false) {
+    init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false,
+         landsIn: CGRect? = nil, landsOn: UIImage? = nil, onLanded: (() -> Void)? = nil) {
         self.onClose = onClose
         self.request = request
-        self.swipeDown = swipeDown
+        self.landsIn = landsIn
+        self.landsOn = landsOn
+        self.onLanded = onLanded
         _model = StateObject(wrappedValue: MapModel(now: { TodayBubbleClock.now() }, afterToday: afterToday))
         let ask = request?.ask
         _cameFrom = State(initialValue: ask?.fromPage == true ? ask?.event.id : nil)
@@ -87,6 +95,12 @@ struct SJMapView: View {
     /// The Event asked for, whose card opens as the camera flies in once its bubble is drawn: the shell's ask as the
     /// map opens, or an Event page's on the map's own stack.
     @State private var arriving: String?
+    /// How far the top strip has pulled the map down, in points (Search's map only, happening-now 10).
+    @State private var pull: CGFloat = 0
+    /// Let go past the line: the map's window shrinks into Search's small map.
+    @State private var landing = false
+    /// Where the map sits on screen, for the window's shape.
+    @State private var stackFrame: CGRect = .zero
 
     private var selected: TodayBubble? { shown.first { $0.id == focus.selectedID } }
 
@@ -122,6 +136,10 @@ struct SJMapView: View {
                 EventPage(item: $0, goingChat: false).environment(\.viewOnMap, backToMap)
             }
         }
+        // Pulled by its top strip, the map follows the finger down and shrinks over Search, as the approved mock did:
+        // down 1 pt, 1/1800 smaller, its corners 44 pt and 1/8 pt rounder (BP app references/map-swipe-down).
+        .modifier(PullDown(on: swipeDown, pull: pull, window: pullWindow, still: landingStill))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stackFrame = $0 }
         .onAppear {
             if backToMap == nil {
                 backToMap = EventMapOpener(show: { ask in
@@ -276,15 +294,114 @@ struct SJMapView: View {
         .overlay(alignment: .top) { if swipeDown { handle } }
     }
 
-    /// The clock's band and the close row, kept from Mapbox: a drag there never reaches the map's pan, so the zoom
-    /// transition's own swipe down takes it and shrinks the map back into Search's. The map keeps every other drag.
+    /// The clock's band and the close row, kept from Mapbox: a drag down there pulls the map (`pull`); the map keeps
+    /// every other drag.
     private var swipeStrip: some View {
+        // The row's height under the safe area, the view behind it grown up to the screen's top: a fixed height that
+        // ignores the safe area moves up into it instead.
         Color.clear
-            .contentShape(Rectangle())
             .frame(height: 8 + 44)
             .frame(maxWidth: .infinity)
-            .ignoresSafeArea(edges: .top)
+            .background { TouchStop(onPull: { pull = $0 }, onLetGo: letGo).ignoresSafeArea(edges: .top) }
             .accessibilityHidden(true)
+    }
+
+    /// Past 110 pt, or flung down, the map's window shrinks into Search's small map, as the mock's did, and the map
+    /// closes there; short of that it springs back up.
+    private func letGo(_ down: CGFloat, _ speed: CGFloat) {
+        guard down > 110 || speed > 900 else {
+            withAnimation(Motion.sheet) { pull = 0 }
+            return
+        }
+        Haptics.light()
+        withAnimation(Motion.sheet) {
+            landing = true
+            pull = 0
+        } completion: {
+            onLanded?()
+        }
+    }
+
+    /// The shape the map shows through, in its own space: the whole screen, rounder as it is pulled; once let go,
+    /// Search's small map with its corners.
+    private var pullWindow: some View {
+        let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?
+            .screen.bounds ?? stackFrame
+        let to = (landing ? landsIn : nil) ?? screen
+        let local = to.offsetBy(dx: -stackFrame.minX, dy: -stackFrame.minY)
+        return RoundedRectangle(cornerRadius: landing ? NowMapFrame.corner : pull > 0 ? 44 + pull / 8 : 0,
+                                style: .continuous)
+            .frame(width: local.width, height: local.height)
+            .offset(x: local.minX, y: local.minY)
+    }
+
+    /// The small map's still where it sits, faded in as the map lands, so the map hands over to it without a jump.
+    private var landingStill: some View {
+        let local = (landsIn ?? .zero).offsetBy(dx: -stackFrame.minX, dy: -stackFrame.minY)
+        return Group {
+            if let landsOn { Image(uiImage: landsOn).resizable().scaledToFill() } else { Hue.mapLand }
+        }
+        .frame(width: local.width, height: local.height)
+        .clipped()
+        .offset(x: local.minX, y: local.minY)
+        .opacity(landing ? 1 : 0)
+        .allowsHitTesting(false)
+    }
+
+    /// Pulled by its top strip, the map follows the finger down and shrinks over Search, as the approved mock did:
+    /// down 1 pt, 1/1800 smaller, its corners 44 pt and 1/8 pt rounder (BP app references/map-swipe-down).
+    private struct PullDown<Window: View, Still: View>: ViewModifier {
+        let on: Bool
+        let pull: CGFloat
+        let window: Window
+        let still: Still
+
+        func body(content: Content) -> some View {
+            if on {
+                content
+                    .background { Hue.mapLand.ignoresSafeArea() }
+                    .overlay(alignment: .topLeading) { still }
+                    .mask(alignment: .topLeading) { window }
+                    .scaleEffect(1 - pull / 1800)
+                    .offset(y: pull)
+            } else {
+                content
+            }
+        }
+    }
+
+    /// A plain UIKit view over Mapbox's, with its own pan: a touch on it never reaches the map's view under it, which
+    /// a clear SwiftUI shape, gesture or not, passed on; and Apple's own swipe down on the zoom transition never
+    /// started there (iOS 26.5).
+    private struct TouchStop: UIViewRepresentable {
+        var onPull: (CGFloat) -> Void
+        var onLetGo: (_ down: CGFloat, _ speed: CGFloat) -> Void
+
+        func makeCoordinator() -> Coordinator { Coordinator() }
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.addGestureRecognizer(UIPanGestureRecognizer(target: context.coordinator,
+                                                             action: #selector(Coordinator.pan(_:))))
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) { context.coordinator.strip = self }
+
+        final class Coordinator: NSObject {
+            var strip: TouchStop?
+
+            /// Measured in the window, as the strip moves down with the finger.
+            @objc func pan(_ pan: UIPanGestureRecognizer) {
+                let down = max(0, pan.translation(in: pan.view?.window).y)
+                switch pan.state {
+                case .began, .changed: strip?.onPull(down)
+                case .ended: strip?.onLetGo(down, pan.velocity(in: pan.view?.window).y)
+                case .cancelled, .failed: strip?.onLetGo(0, 0)
+                default: break
+                }
+            }
+        }
     }
 
     /// Apple's sheet handle, 36 x 5 pt, under the clock and 13 pt above the close row.

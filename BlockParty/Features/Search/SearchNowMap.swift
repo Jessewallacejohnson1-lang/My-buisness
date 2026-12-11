@@ -51,6 +51,8 @@ struct SearchNowMap: View {
     @State private var width: CGFloat = 0
     @State private var shot: UIImage? = SearchNowMap.lastShot?.image
     @State private var open = false
+    /// Where the small map sits on screen: the full map's swipe down shrinks it back into here.
+    @State private var slot: CGRect = .zero
     /// What the map opens on: a tapped bubble's Event, or nothing.
     @State private var door = EventMapOpener(show: { _ in })
     /// The bubbles at the still's zoom: 36 pt.
@@ -160,17 +162,24 @@ struct SearchNowMap: View {
                 .screen.bounds.width ?? new
             width = min(new, screen - 2 * SearchMetric.side)
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slot = $0 }
         .task(id: width) { await makeShot() }
         // Each bubble's picture, so it comes on with its photo, not the empty glass.
         .task(id: bubbles.map(\.bubble.id)) {
             POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
-            SJMapView(onClose: { open = false }, request: door, afterToday: true, swipeDown: true)
+            SJMapView(onClose: { open = false }, request: door, afterToday: true, landsIn: slot, landsOn: shot, onLanded: {
+                // It has already shrunk into the small map: no zoom on top.
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { open = false }
+            })
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
-                // The map's ground as it grows, not a white sheet before Mapbox draws.
-                .background(Hue.mapLand)
+                // The map's ground (`SJMapView`'s own, which its swipe down moves) as it grows, not a white sheet before
+                // Mapbox draws; Search shows behind it while it is pulled down.
+                .presentationBackground(.clear)
                 .navigationTransition(.zoom(sourceID: "map", in: zoomSpace))
         }
     }
