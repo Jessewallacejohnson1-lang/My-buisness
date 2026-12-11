@@ -13,9 +13,9 @@ builder's resized copy first (`candidates`). Check 1 is here: a picture, not an 
 MIN_PX on its short side. The files go on one sheet for two helpers (sources/models/place-logo.md, check 2).
 
 `keep`, a step of `morning.py finish`: a place whose two helpers picked the same file gets it made by the logo module
-(logo.make: sharpened, cut off its page, fine print trimmed, cleaned, lit), its white inside kept only when both said
-so, and shown flat, not lit, when both call it a picture (a scene, a cartoon, painted art: Jesse, 2026-11-20, BP app
-logo-cutouts 07). The logo and pin are saved once in Storage where BP app's logo-3d keeps them (places/<town>/<key>/), their file
+(logo.make: sharpened, cut off its page, fine print trimmed, cleaned; lit only for a school, logo.SCHOOLS, Jesse
+2026-12-10), its white inside kept only when both said so, and shown flat, not lit, when both call it a picture
+(a scene, a cartoon, painted art: Jesse, 2026-11-20, BP app logo-cutouts 07). The logo and pin are saved once in Storage where BP app's logo-3d keeps them (places/<town>/<key>/), their file
 and its options in the private place-sources bucket (so `check` can make it again), and the place's search_logo
 (`by: morning`, which BP app's publish leaves alone) and logo_url are set. Each place looked at today gets
 logo_looked and one report line: live, with the migration that takes it down, or why not.
@@ -244,7 +244,7 @@ def search_logo(made, stored=None):
     import logo
     stored = stored or {}
     hue = made.hue if made.hue is not None else stored.get("hue", 0)
-    keep = {k: stored[k] for k in ("hue", "chroma", "rank", "wall") if k in stored}
+    keep = {k: stored[k] for k in ("hue", "chroma", "rank", "wall", "lit") if k in stored}
     return {"hue": hue, "chroma": made.hue is not None, **keep, "made": logo.VERSION}
 
 
@@ -308,7 +308,8 @@ def kept_lines(run_, dry_run):
             continue
         white = all(a.get("white_inside") is True for a in said)
         drawn = all(a.get("picture") is True for a in said)  # a picture shows flat, as drawn (Jesse, 2026-11-20)
-        o = {**({"keep": True} if white else {}), **({"gloss": False} if drawn else {})}
+        o = {**({"keep": True} if white else {}), **({"gloss": False} if drawn else {}),
+             **({"school": True} if p.get("primary_type") in logo.SCHOOLS else {})}
         try:
             made = logo.make(c["file"], o)
             if made.bare.getchannel("A").getbbox() is None:
@@ -322,6 +323,8 @@ def kept_lines(run_, dry_run):
         if not dry_run:
             try:
                 row, pin = save(run_.db, place_photos.TOWN, p, made, src, notes, by="morning")
+                if o.get("school"):  # the app's tilt glow, for a school's logo only
+                    row["lit"] = True
                 took = run_.db.rest("PATCH", f"places?{row_filter(p)}&search_logo=is.null&select=entry_id",
                                     {"search_logo": row, "logo_url": pin, "logo_looked": found["today"]},
                                     prefer="return=representation")
@@ -515,6 +518,27 @@ def selftest():
         ok(row["by"] == "morning" and row["made"] == logo.VERSION and row["chroma"] is True and 190 <= row["hue"] <= 230
            and patch[2]["logo_url"].startswith("https://db.test/storage/v1/object/public/places/") and patch[2]["logo_looked"] == "2026-11-22",
            f"the row: the module's version, made by the morning, its main colour: {patch[2]}")
+        ok("lit" not in row, f"a business's logo has no tilt glow: {row}")
+
+        r3 = Run(Path(tmp) / "morning3", today, FakeDb())  # the same place as a school: lit, and the glow
+        r3.db.url = "https://db.test"
+        (r3.folder / "place-logos").mkdir(parents=True)
+        f3 = json.loads((folder / "found.json").read_text())
+        f3["places"][0]["primary_type"] = "school"
+        (r3.folder / "place-logos" / "found.json").write_text(json.dumps(f3))
+        for n in READINGS:
+            (r3.folder / n).write_text('{"place": "p1", "logo": 1}\n')
+        r3.db.storage_put = lambda path, data, kind: None
+        r3.db.answers = {"places?entry_id=eq.never&search_logo=is.null": [{"entry_id": "never"}]}
+        asked = []
+        logo.make = lambda f, o: (asked.append(o), real(f, o))[1]
+        try:
+            keep(r3)
+        finally:
+            logo.make = real
+        p3 = next(c for c in r3.db.calls if c[0] == "PATCH" and "search_logo=is.null" in c[1])
+        ok(asked == [{"school": True}] and p3[2]["search_logo"].get("lit") is True,
+           f"a school's logo is made lit and its row asks for the glow: {asked}, {p3[2]['search_logo']}")
         looked = [c[1] for c in r.db.calls if c[0] == "PATCH" and c[2] == {"logo_looked": "2026-11-22"}]
         ok(looked == ["places?entry_id=eq.never", "places?place_id=eq.stjoe-old", "places?entry_id=eq.empty"],
            f"every place looked at today gets logo_looked: {looked}")

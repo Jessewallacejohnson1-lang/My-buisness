@@ -610,8 +610,11 @@ struct LocalSchool: Decodable, Equatable {
     var town: String? = nil
 
     /// Its crest bare on the page, as a business logo, its shadow a near-neutral shade: schools carry no logo hue.
+    /// A team's crest keeps the tilt glow (`SearchLogo.lit`).
     var crest: SearchLogo? {
-        logoUrl.flatMap(URL.init(string:)).map { SearchLogo(placeId: "team-\(uuid)", row: .init(url: $0, hue: 0, chroma: false)) }
+        logoUrl.flatMap(URL.init(string:)).map {
+            SearchLogo(placeId: "team-\(uuid)", row: .init(url: $0, hue: 0, chroma: false, lit: true))
+        }
     }
 }
 

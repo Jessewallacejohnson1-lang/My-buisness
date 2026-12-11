@@ -35,8 +35,9 @@ sheet under its key (`p1`), its files numbered left to right with their size in 
 4. For a pick, say whether white inside the logo belongs to it (`white_inside`): `true` when the logo draws white
    shapes inside its own outline (white letters on a coloured badge, a badge's white middle); `false` when its white
    is only the page around it and the holes of its letters.
-5. For a pick, say whether it is a **picture** or a **mark** (`picture`). The app lights a mark like an enamel pin
-   and shows a picture flat, as drawn (Jesse, 2026-11-20):
+5. For a pick, say whether it is a **picture** or a **mark** (`picture`). On a school's logo the app lights a mark
+   like an enamel pin and shows a picture flat, as drawn (Jesse, 2026-11-20); every other logo shows flat (Jesse,
+   2026-12-10). Answer it for every pick:
    - a **mark** is something an enamel pin could be made of: bold letters, a monogram, a simple badge or shape in a
      few big flat colours (Saint John's red hexagon and cross, McDonald's arches, Bad Habit's round badge, Kwik
      Trip's red square). A small icon inside a badge keeps it a mark;

@@ -214,6 +214,7 @@ struct SearchLogo: Hashable {
         var d3: Bool? = nil
         var rank: Int? = nil
         var wall: Bool? = nil
+        var lit: Bool? = nil
     }
 
     let placeId: String
@@ -226,6 +227,9 @@ struct SearchLogo: Hashable {
     /// Off the logo wall when another place shows the same logo there (Coborn's Pharmacy
     /// and Coborn's): it still opens from a search.
     let onWall: Bool
+    /// Keeps the 3D look's tilt glow (`LogoShine`): a school's or a sports team's logo. Every other logo shows
+    /// flat (Jesse, 2026-12-10: "I just want it for sports teams and schools"; BP app references/logos-flat).
+    let lit: Bool
 
     init(placeId: String, row: Row) {
         self.placeId = placeId
@@ -235,6 +239,7 @@ struct SearchLogo: Hashable {
         is3D = row.d3 ?? false
         rank = row.rank
         onWall = row.wall ?? true
+        lit = row.lit ?? false
     }
 
     /// The photo-shoot backdrop in the logo's own hue, light at the centre top where

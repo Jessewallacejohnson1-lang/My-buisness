@@ -774,7 +774,8 @@ struct CastLogo: View {
     var strength: Double = 1
 
     @ObservedObject private var cache = POILogoCache.shared
-    /// Handed down by a page that follows the phone's tilt; none, and the logo has no shine.
+    /// Handed down by a page that follows the phone's tilt; none, or a logo that isn't `lit` (a school's or a
+    /// team's), and the logo has no shine.
     @Environment(PhoneTilt.self) private var tilt: PhoneTilt?
 
     var body: some View {
@@ -788,7 +789,7 @@ struct CastLogo: View {
                     .scaledToFit()
                     .castShadow(shadow ?? logo.shadow, side: side, stretch: stretch, strength: strength)
                     // Over the shadows, not under them: a new lean then redraws the light alone.
-                    .overlay { if let tilt { LogoShine(image: image, side: side, tilt: tilt) } }
+                    .overlay { if let tilt, logo.lit { LogoShine(image: image, side: side, tilt: tilt) } }
                     .transition(.opacity)
             }
         }
