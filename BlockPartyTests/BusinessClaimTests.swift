@@ -70,6 +70,37 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual((server.lastBody as? [String: String])?["p_page"], "9f0c")
     }
 
+    /// business-accounts 15: the Place you run shows its Town card's mark (`place_mark`) in Switch, New post and a post
+    /// on its way, not Search's logo, which Holistic Flower Farm lacks; a page shows its photo; no answer, the letter.
+    func testThePlaceYouRunShowsItsCardsMark() async {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(body: #"[{"target":"holistic-flower-farm","state":"linked","kind":"place"}]"#)
+        server.answers["rpc/place_mark"] = .init(body: #"{"url":"https://x/holistic-logo.png","kind":"logo","hue":null}"#)
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        await owner.refresh()
+        let logo = PlacePicture(url: URL(string: "https://x/holistic-logo.png")!, kind: .logo)
+        XCTAssertEqual(owner.mark, logo)
+        XCTAssertEqual((server.lastBody as? [String: String])?["p_entry"], "holistic-flower-farm")
+        owner.asPlace = true
+        defer { owner.asPlace = false }
+        XCTAssertEqual(owner.postingAs(places: [])?.mark, logo, "New post and the post on its way take it")
+
+        server.answers["rpc/place_mark"] = .init(body: "null")
+        await owner.refresh()
+        XCTAssertEqual(owner.linked?.target, "holistic-flower-farm", "no picture keeps the Place")
+        XCTAssertNil(owner.mark, "its letter")
+        server.answers["place_claims"] = .init(body: #"[{"target":"holistic-flower-farm","state":"waiting","kind":"place"}]"#)
+        server.answers["rpc/place_mark"] = .init(body: #"{"url":"https://x/holistic-logo.png","kind":"logo","hue":null}"#)
+        await owner.refresh()
+        XCTAssertNil(owner.mark, "waiting: never posts as it")
+        XCTAssertEqual(owner.mine?.face, logo, "but You shows it while Jesse checks")
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
+        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival","picture":"https://x/fest.jpg"}]"#)
+        await owner.refresh()
+        XCTAssertEqual(owner.mark, PlacePicture(url: URL(string: "https://x/fest.jpg")!, kind: .photo))
+    }
+
     func testAWrongCodeStaysAndShakes() async {
         let server = FakeServer()
         server.answers["rpc/check_claim_code"] = .init(body: #""wrong""#)

@@ -10,7 +10,7 @@ import SwiftUI
 
 struct OwnerSwitchSheet: View {
     let me: ProfileModel
-    /// Search's read, for your Place's name and logo.
+    /// Search's read, for your Place's name.
     let places: [SearchItem]
     @Environment(OwnerModel.self) private var owner
     @Environment(\.dismiss) private var dismiss
@@ -29,8 +29,7 @@ struct OwnerSwitchSheet: View {
             } pick: { owner.asPlace = false }
             if mine != nil {
                 row(placeName, on: owner.asPlace) {
-                    if let item { PlaceMark(item: item, side: Self.picture) }
-                    else { Avatar(avatarUrl: mine?.picture, size: Self.picture, blank: .initial(placeName, font: 22)) }
+                    HostMarkDisc(picture: owner.mark, name: placeName, size: Self.picture, ringColor: Hue.paper)
                 } pick: { owner.asPlace = true }
             }
         }

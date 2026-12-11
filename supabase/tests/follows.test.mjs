@@ -239,6 +239,24 @@ test("an Event page's host shows the logo its Town card shows, even when the pla
   assert.equal(card.url, picture, 'the card and the page show one picture');
 });
 
+// BP app business-accounts 15: Following showed a Place's photo (or its letter) beside a card showing its logo.
+test("the Following list and a Place's mark show the logo its Town card shows, even when the place has a photo", async () => {
+  await reset();
+  await db.exec(`insert into public.place_photos (entry_id, url, source_url, kind, status, position) values
+    ('krewe', 'https://pic/krewe-room', 'https://krewemn.com/', 'photo', 'live', 1)`);
+  await follow(ANA, 'place', KREWE);
+  const [row] = await as(ANA, 'select picture, picture_kind from public.my_follows()');
+  const { picture, picture_kind } = (await cardOf(AT_KREWE)).host;
+  assert.deepEqual(row, { picture, picture_kind });
+  assert.deepEqual(row, { picture: 'https://pic/krewe', picture_kind: 'logo' });
+  const mark = async (entry) => (await db.query('select public.place_mark($1) as m', [entry])).rows[0].m;
+  assert.equal((await mark('krewe')).url, 'https://pic/krewe');
+  await db.exec(`update public.place_photos set status = 'retired' where entry_id = 'krewe' and kind = 'logo'`);
+  assert.deepEqual([(await mark('krewe')).url, (await mark('krewe')).kind], ['https://pic/krewe-room', 'photo'],
+                   'no logo: its photo');
+  assert.equal(await mark('nowhere'), null);
+});
+
 test("the Following list draws a person's photo only from their own folder of our avatars bucket", async () => {
   await reset();
   const own = `https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/avatars/${BEN}/face.jpg`;

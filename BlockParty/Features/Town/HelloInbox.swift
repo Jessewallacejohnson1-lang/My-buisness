@@ -332,6 +332,11 @@ extension HelloItem.Added {
             if let picture = card.hostPicture { return (picture.url, picture.kind == .photo) }
             if let face = card.hostAvatar { return (face, true) }
         }
+        // Posted as a Place (BP app business-accounts 15): no source name, so its card's host row names it, with the
+        // mark the card shows.
+        if let mark = cards.lazy.compactMap({ $0.host?.name == name ? $0.host?.face : nil }).first {
+            return (mark.url, mark.kind == .photo)
+        }
         return nil
     }
 

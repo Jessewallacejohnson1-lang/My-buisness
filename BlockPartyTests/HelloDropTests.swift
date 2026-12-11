@@ -637,6 +637,18 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(none.row(now: now).picture, .logo(nil), "the bell's white disc, with its letter")
     }
 
+    /// A post as a Place (business-accounts 15) carries no source name, only its host row: the Place's own Following
+    /// row shows that row's mark, as its card does, before the follows are read, never its letter.
+    func testAPlacesOwnPostShowsItsCardsMarkBeforeTheFollowsAreRead() {
+        var post = hosted("a", followed: "Holistic Flower Farm", host: "")
+        post.host = FollowRow(targetType: .place, targetId: "h", name: "Holistic Flower Farm", kind: nil,
+                              picture: "https://x/holistic-logo.png", pictureKind: "logo")
+        let picture = HelloItem.Added.picture(of: "Holistic Flower Farm", in: [post], follows: nil)
+        XCTAssertEqual(picture?.url, URL(string: "https://x/holistic-logo.png"))
+        XCTAssertEqual(picture?.photo, false)
+        XCTAssertNil(HelloItem.Added.picture(of: "Bad Habit Brewing", in: [post], follows: nil), "never another Place's")
+    }
+
     /// Your follow's picture is a logo only when the Following list says "logo"; any other kind is a photo, as that
     /// list draws it. The Town's own page ("town", no picture) is the app's own Town logo, read from nowhere
     /// (added-pill review).

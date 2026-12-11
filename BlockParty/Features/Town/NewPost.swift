@@ -616,8 +616,9 @@ final class PostOutbox {
         var picks: [PhotosPickerItem] = []
         let name: String
         let picture: URL?
-        /// Posted as your Place: its initial when it has no picture, not a person.
+        /// Posted as your Place: its card's mark (`PostingAs.mark`), else its initial, not a person.
         var asPlace = false
+        var mark: PlacePicture? = nil
         var state = State.posting
     }
 
@@ -692,7 +693,8 @@ struct PostingPostCard: View {
         Button(action: reopen) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Avatar(sent.picture, size: 40, blank: sent.asPlace ? .initial(sent.name, font: 15) : .figure)
+                    if sent.asPlace { HostMarkDisc(picture: sent.mark, name: sent.name, size: 40) }
+                    else { Avatar(sent.picture, size: 40, blank: .figure) }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(sent.name).font(.sansSemibold(15)).foregroundStyle(Hue.ink)
                         HStack(spacing: 6) {
@@ -780,7 +782,7 @@ struct NewPostSheet: View {
     /// Who it goes up as: your Place while switched to it (business-accounts 09), an edited Place's post's own, else you.
     private var name: String { asPlace?.name ?? model.editing.flatMap { $0.host == nil ? nil : $0.poster.name } ?? me.displayName }
     private var picture: URL? {
-        if asPlace != nil { return placeItem?.logo?.url }
+        if let asPlace { return asPlace.mark?.url }
         if let post = model.editing, post.host != nil { return post.posterPhoto }
         return me.avatarUrl.flatMap(URL.init(string:))
     }
@@ -789,7 +791,6 @@ struct NewPostSheet: View {
     @State private var switching = false
     /// Posting as your Place: a new post or Event only, never an edit or a Group's.
     private var asPlace: PostingAs? { model.editing == nil && group == nil ? owner.postingAs(places: places) : nil }
-    private var placeItem: SearchItem? { asPlace.flatMap { a in places.first { $0.entryId == a.id } } }
     /// Your name opens Switch once a Place is yours.
     private var canSwitch: Bool { model.editing == nil && group == nil && owner.linked != nil }
     @State private var picking = false
@@ -962,8 +963,8 @@ struct NewPostSheet: View {
     private var who: some View {
         HStack(spacing: NewPostMetric.whoGap) {
             Group {
-                if let placeItem { PlaceMark(item: placeItem, side: NewPostMetric.picture) }
-                else { Avatar(picture, size: NewPostMetric.picture, blank: asPlace == nil ? .figure : .initial(name, font: 22)) }
+                if let asPlace { HostMarkDisc(picture: asPlace.mark, name: name, size: NewPostMetric.picture, ringColor: Hue.paper) }
+                else { Avatar(picture, size: NewPostMetric.picture, blank: .figure) }
             }
             .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
             VStack(alignment: .leading, spacing: NewPostMetric.pillTop) {
@@ -1461,7 +1462,7 @@ struct NewPostSheet: View {
                 }
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
-                                         name: name, picture: picture, asPlace: asPlace != nil))
+                                         name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark))
                 leave()
             }
         }
