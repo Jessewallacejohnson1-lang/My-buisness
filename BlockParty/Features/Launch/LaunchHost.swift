@@ -188,23 +188,14 @@ private struct LaunchDrawing: View {
 
     /// The Post button's shadow under the circle, coming in over its last 60 pt of radius, so the landing hands over
     /// to the button's own shadow unseen (review, 2026-12-10).
-    private static func shadow(_ radius: CGFloat) -> Double {
+    private var landing: Double {
+        guard let radius = frame.disc?.radius else { return 0 }
         let rest = PostButtonMetric.size / 2
         return Double(min(1, max(0, (3 * rest - radius) / (2 * rest))))
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let disc = frame.disc {
-                let s = Self.shadow(disc.radius)
-                Circle()
-                    .fill(Hue.brandDisc)
-                    .frame(width: 2 * disc.radius, height: 2 * disc.radius)
-                    .shadow(color: .black.opacity(0.17 * s), radius: 8, x: 0, y: 5)
-                    .shadow(color: .black.opacity(0.10 * s), radius: 1.5, x: 0, y: 1)
-                    .position(disc.centre)
-                    .opacity(s > 0 ? frame.yellowOpacity : 0)
-            }
             ZStack {
                 Rectangle()   // a shape, not `Color`: a Color here reached 120 pt above the screen (measured, 2026-11-08)
                     .fill(Hue.brandDisc)
@@ -226,6 +217,9 @@ private struct LaunchDrawing: View {
                     Rectangle()
                 }
             }
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.17 * landing), radius: 8, x: 0, y: 5)
+            .shadow(color: .black.opacity(0.10 * landing), radius: 1.5, x: 0, y: 1)
             .opacity(frame.yellowOpacity)
             // The wordmark, as one picture, its ink in its middle: the launch
             // screen's own, in its place until it moves, shrinking and clicking together.
