@@ -39,7 +39,7 @@ struct SJMapView: View {
     @Environment(SearchModel.self) private var searchModel
     @Environment(LiveGames.self) private var liveGames
     // The map's clock decides which day is today, so `-map-now` can move it in DEBUG.
-    @StateObject private var model = MapModel(now: { TodayBubbleClock.now() })
+    @StateObject private var model: MapModel
 
     /// The zoom the map opens at: downtown and Saint Ben's fill the screen, so their bubbles
     /// don't pile up (Jesse at Check-in 1).
@@ -50,9 +50,11 @@ struct SJMapView: View {
     /// so it outlives the ask, which the map takes once.
     @State private var cameFrom: String?
 
-    init(onClose: (() -> Void)?, request: EventMapOpener? = nil) {
+    /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over.
+    init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false) {
         self.onClose = onClose
         self.request = request
+        _model = StateObject(wrappedValue: MapModel(now: { TodayBubbleClock.now() }, afterToday: afterToday))
         let ask = request?.ask
         _cameFrom = State(initialValue: ask?.fromPage == true ? ask?.event.id : nil)
         // An Event asked for opens over its spot, a little way out, and flies in (`MapFocus.arrive`).
@@ -127,10 +129,7 @@ struct SJMapView: View {
             }
             // Today's games stay on the map though they left the Town feed (BP app game-card 38); one you hid or whose
             // host you muted stays off it, as on Town.
-            model.games = { [searchModel, townFeed] day in
-                (Town.midnight(day).flatMap { searchModel.calendarDays?[$0] } ?? []).map(\.item)
-                    .filter { $0.game != nil && !townFeed.hides.isHidden($0) }
-            }
+            model.games = Self.games(searchModel, townFeed)
             model.start(feed: townFeed, live: liveGames)
             Haptics.prepare()
         }
@@ -145,6 +144,14 @@ struct SJMapView: View {
         .onChange(of: townFeed.cards) { _, cards in model.show(cards) }
         // Search's calendar read can land after the map opens: its games come on then.
         .onChange(of: searchModel.calendar?.count) { model.show(townFeed.cards) }
+    }
+
+    /// A Town day's games from Search's Event calendar, but one you hid or whose host you muted, as on Town.
+    static func games(_ searchModel: SearchModel, _ townFeed: TownFeed) -> (String) -> [FeedCardItem] {
+        { [searchModel, townFeed] day in
+            (Town.midnight(day).flatMap { searchModel.calendarDays?[$0] } ?? []).map(\.item)
+                .filter { $0.game != nil && !townFeed.hides.isHidden($0) }
+        }
     }
 
     // MARK: Map

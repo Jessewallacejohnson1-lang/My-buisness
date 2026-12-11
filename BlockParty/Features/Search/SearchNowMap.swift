@@ -1,0 +1,195 @@
+//
+//  SearchNowMap.swift
+//  Block Party — the map first on Search's All pill (BP app happening-now 09): a still of the middle of town with
+//  today's Events on it as the map's own bubbles, "Happening today" in New post's Post-button pill at its top left.
+//  Once today's last Event is over it shows tomorrow's and says "Happening tomorrow". A tap grows it into the full
+//  map (Apple's zoom transition); a tap on a bubble opens the map on that Event, its card up.
+//
+//  Reference: the round 6 mock Jesse said yes to (2026-12-10, BP app references/search-now-map,
+//  https://claude.ai/artifact/6k2PeuDSsaegbGRqANpi8k), after Meetup's map under its pills.
+//
+
+import SwiftUI
+import CoreLocation
+
+/// The still's frame: the mock's middle of town at the zoom where it fits 160 pt, so the bubbles are 36 pt.
+nonisolated enum NowMapFrame {
+    static let center = CLLocationCoordinate2D(latitude: 45.56382, longitude: -94.3197)
+    static let zoom = 12.45
+    static let height: CGFloat = 160
+    static let corner: CGFloat = 20
+    /// The pill and the expand button, in from the corners, and their height (the Post button's 38, made smaller).
+    static let inset: CGFloat = 12
+    static let pill: CGFloat = 30
+    static let pillWords: CGFloat = 15
+    static let pillPad: CGFloat = 13
+    static let growGlyph: CGFloat = 13
+    /// Under Search's pills, before the day's row.
+    static let top: CGFloat = 14
+
+    /// Where a spot falls on a still `size` big, in points (Mapbox's Web Mercator, 512 pt tiles, north up).
+    static func point(_ spot: CLLocationCoordinate2D, in size: CGSize) -> CGPoint {
+        let world = 512 * pow(2, zoom)
+        func x(_ lng: Double) -> Double { (lng + 180) / 360 * world }
+        func y(_ lat: Double) -> Double {
+            let s = sin(lat * .pi / 180)
+            return (0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * world
+        }
+        return CGPoint(x: size.width / 2 + x(spot.longitude) - x(center.longitude),
+                       y: size.height / 2 + y(spot.latitude) - y(center.latitude))
+    }
+}
+
+struct SearchNowMap: View {
+    /// The map's clock (`TodayBubbleClock`), from Search's minute tick.
+    let now: Date
+
+    @Environment(TownFeed.self) private var townFeed
+    @Environment(SearchModel.self) private var searchModel
+    @Environment(\.displayScale) private var displayScale
+    @Namespace private var zoomSpace
+    @State private var width: CGFloat = 0
+    @State private var shot: UIImage? = SearchNowMap.lastShot?.image
+    @State private var open = false
+    /// What the map opens on: a tapped bubble's Event, or nothing.
+    @State private var door = EventMapOpener(show: { _ in })
+    /// The bubbles at the still's zoom: 36 pt.
+    @State private var beads: MapZoom = {
+        let zoom = MapZoom()
+        zoom.update(NowMapFrame.zoom)
+        return zoom
+    }()
+
+    /// The still, kept for the next visit to Search.
+    private static var lastShot: (width: CGFloat, image: UIImage)?
+
+    var body: some View {
+        let games = SJMapView.games(searchModel, townFeed)
+        let inFeed = Set(townFeed.cards.map(\.id))
+        let cards = townFeed.cards + [Town.day(now), TodayPlaces.dayAfter(now)].flatMap(games)
+            .filter { !inFeed.contains($0.id) }
+        let shown = TodayPlaces.shown(cards, now: now)
+        // The map's ground and pill while the Town feed is read, so the rows below don't jump when it lands.
+        if !shown.events.isEmpty || townFeed.entries == nil && !townFeed.failed {
+            card(bubbles(shown.events), title: shown.tomorrow ? "Happening tomorrow" : "Happening today")
+                .padding(.horizontal, SearchMetric.side)
+                .padding(.top, NowMapFrame.top)
+        }
+    }
+
+    /// The bubbles on the still: one per spot, merged where they touch (no tags under them here, so a bead apart, as
+    /// the mock), those off its edges left out.
+    private func bubbles(_ events: [FeedCardItem]) -> [(bubble: TodayBubble, point: CGPoint)] {
+        let size = CGSize(width: width, height: NowMapFrame.height)
+        guard width > 0 else { return [] }
+        let spots = Dictionary(events.compactMap { e in e.spot?.coordinate.map { (e.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        let all = TodayPlaces(events: events, spots: spots).bubbles(now: now)
+        let merged = TodayPlaces.merge(all, at: all.map { NowMapFrame.point($0.coordinate, in: size) },
+                                       within: beads.bead, now: now)
+        return merged.map { ($0, NowMapFrame.point($0.coordinate, in: size)) }
+            .filter { CGRect(origin: .zero, size: size).contains($0.point) }
+    }
+
+    private func card(_ bubbles: [(bubble: TodayBubble, point: CGPoint)], title: String) -> some View {
+        let shape = RoundedRectangle(cornerRadius: NowMapFrame.corner, style: .continuous)
+        return Button { show(nil) } label: {
+            // The still and the bubbles over the ground, never sizing it: a still made at a first, too-wide
+            // measure once pushed the whole page wider.
+            Hue.mapLand
+                .frame(maxWidth: .infinity)
+                .frame(height: NowMapFrame.height)
+                .overlay {
+                    if let shot {
+                        Image(uiImage: shot)
+                            .resizable()
+                            .scaledToFill()
+                            .transition(.opacity)
+                    }
+                }
+                .overlay {
+                    ForEach(bubbles, id: \.bubble.id) { b in
+                        TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
+                            .position(b.point)
+                    }
+                }
+            .pictureGrows()
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.press(.picture(corner: NowMapFrame.corner)))
+        .accessibilityLabel("\(title), \(bubbles.count == 1 ? "1 place" : "\(bubbles.count) places") on the map")
+        .accessibilityHint("Opens the map")
+        .matchedTransitionSource(id: "map", in: zoomSpace)
+        // A bubble opens the map on its Event: Apple's 44 pt to the finger.
+        .overlay {
+            ZStack {
+                ForEach(bubbles, id: \.bubble.id) { b in
+                    Circle()
+                        .fill(.clear)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .onTapGesture { show(b.bubble) }
+                        .position(b.point)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            Button { show(nil) } label: {
+                Text(title).font(.displaySemi(NowMapFrame.pillWords))
+            }
+            .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
+            .padding(NowMapFrame.inset)
+            .accessibilityHidden(true)
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { show(nil) } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.glyph(NowMapFrame.growGlyph, weight: .semibold))
+            }
+            .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: NowMapFrame.pill, sidePadding: 0))
+            .padding(NowMapFrame.inset)
+            .accessibilityHidden(true)
+        }
+        .overlay(alignment: .bottomTrailing) { MapCredit() }
+        .animation(Motion.smooth, value: shot != nil)
+        // Never past the screen's: Search's page first measures far wider (SearchAtRest).
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
+            let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?
+                .screen.bounds.width ?? new
+            width = min(new, screen - 2 * SearchMetric.side)
+        }
+        .task(id: width) { await makeShot() }
+        // Each bubble's picture, so it comes on with its photo, not the empty glass.
+        .task(id: bubbles.map(\.bubble.id)) {
+            POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
+        }
+        .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
+            SJMapView(onClose: { open = false }, request: door, afterToday: true)
+                .environment(\.hostOpener, nil)
+                .timesOpen("map")
+                // The map's ground as it grows, not a white sheet before Mapbox draws.
+                .background(Hue.mapLand)
+                .navigationTransition(.zoom(sourceID: "map", in: zoomSpace))
+        }
+    }
+
+    /// The full map, on a bubble's Event with its card up, or as it opens from the Town bar.
+    private func show(_ bubble: TodayBubble?) {
+        door.ask = bubble.map { EventMapOpener.Ask(event: $0.event, spot: $0.coordinate, fromPage: false) }
+        Haptics.light()
+        open = true
+    }
+
+    private func makeShot() async {
+        guard width > 0 else { return }
+        if let last = Self.lastShot, last.width == width { shot = last.image; return }
+        let asked = width
+        let image = await SmallMapShot.make(at: NowMapFrame.center, size: CGSize(width: asked, height: NowMapFrame.height),
+                                            scale: displayScale, zoom: NowMapFrame.zoom)
+        guard let image, asked == width else { return }
+        Self.lastShot = (width, image)
+        shot = image
+    }
+}

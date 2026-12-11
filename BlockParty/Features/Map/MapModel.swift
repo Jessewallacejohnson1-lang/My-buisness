@@ -27,6 +27,8 @@ final class MapModel: ObservableObject {
     @Published private(set) var clockTick = 0
     /// The last read of today's spots failed: the map's pill offers to try again.
     @Published private(set) var spotsFailed = false
+    /// Opened from Search's map (BP app happening-now 09): once today's last Event is over it shows tomorrow's.
+    let afterToday: Bool
 
     /// Where each event is: the account's `CommunityAPI.eventSpots`, from `start`, unless a test
     /// passes its own.
@@ -54,9 +56,10 @@ final class MapModel: ObservableObject {
     private var started = false
 
     init(readSpots: (([String]) async throws -> [String: CLLocationCoordinate2D])? = nil,
-         now: @escaping () -> Date = { Date() }) {
+         now: @escaping () -> Date = { Date() }, afterToday: Bool = false) {
         self.readSpots = readSpots
         self.now = now
+        self.afterToday = afterToday
         currentDate = Town.day(now())
     }
 
@@ -128,9 +131,11 @@ final class MapModel: ObservableObject {
     /// The Town feed's cards, as they change: today's, at the spots read for them. A new
     /// event's spot is read once; a failed read is asked again at the next change.
     func show(_ cards: [FeedCardItem]) {
-        let day = Town.day(now())
+        let now = self.now(), day = Town.day(now)
         let inFeed = Set(cards.map(\.id))
-        let events = (cards + games(day).filter { !inFeed.contains($0.id) }).filter { $0.eventDate == day }
+        let days = afterToday ? [day, TodayPlaces.dayAfter(now)] : [day]
+        let all = cards + days.flatMap(games).filter { !inFeed.contains($0.id) }
+        let events = afterToday ? TodayPlaces.shown(all, now: now).events : all.filter { $0.eventDate == day }
         today = TodayPlaces(events: events, spots: spots, asked: wanted)
         let new = events.map(\.id).filter { !asked.contains($0) }
         guard !new.isEmpty, let readSpots else { return }

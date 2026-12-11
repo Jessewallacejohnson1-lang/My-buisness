@@ -221,6 +221,9 @@ struct TodayEventBubble: View {
     let bubble: TodayBubble
     let zoom: MapZoom
     var selected = false
+    /// On Search's small map (BP app happening-now 09): the bead alone, no tag and no faces, and the map under it
+    /// takes the touch.
+    var still = false
     let onTap: () -> Void
 
     @ObservedObject private var images = POILogoCache.shared
@@ -243,7 +246,7 @@ struct TodayEventBubble: View {
     var body: some View {
         // Drawn at 46 pt and scaled as a whole, so a pinch never redraws the photo.
         let scale = zoom.bead / Self.bead * (selected ? 1.12 : 1)
-        let friends = TodayBubbleRules.friends(bubble.events)
+        let friends = still ? [] : TodayBubbleRules.friends(bubble.events)
         // Where the bubble's rim crosses its top right, at 45 degrees.
         let rim = Self.bead * scale / 2 * 0.7071
         // Room for the shadow bleed to spread (2.1x the bead) and the faces to reach past the rim
@@ -260,8 +263,10 @@ struct TodayEventBubble: View {
                     breathing(phase == .live, gel(phase, scale: scale))
                 }
                 .scaleEffect(scale)
-                tag(phase, day: day)
-                    .offset(y: Self.bead * scale / 2 + 20)
+                if !still {
+                    tag(phase, day: day)
+                        .offset(y: Self.bead * scale / 2 + 20)
+                }
                 if !friends.isEmpty {
                     BubbleFaces(friends: friends)
                         // A touch on a face is a touch on the bubble.
@@ -277,6 +282,8 @@ struct TodayEventBubble: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onTap() }
         }
+        .allowsHitTesting(!still)
+        .accessibilityHidden(still)
         .scaleEffect(shown ? 1 : 0.01)
         .onAppear {
             let pop = reduceMotion ? Motion.smooth : Animation.spring(response: 0.34, dampingFraction: 0.6)

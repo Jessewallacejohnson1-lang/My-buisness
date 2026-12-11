@@ -225,17 +225,17 @@ final class TownBarTests: XCTestCase {
         )
     }
 
-    /// Instagram's + holds the leading corner (BP app references/town-plus): two 19.7 pt strokes of
-    /// 2 pt ink, about 300 pixels at 2x. Gone, or swapped for something heavier, fails here.
-    func testTheLeadingEdgeCarriesInstagramsPlus() throws {
+    /// INVERTED on 2026-12-10. The leading corner used to carry Instagram's + (BP app
+    /// references/town-plus); posting moved to the Post button beside the tab bar (backlog 45),
+    /// so the corner stays empty. A + coming back here would give Town two ways to post.
+    func testTheLeadingEdgeIsEmpty() throws {
         let bitmap = try renderedHeaderBitmap()
         let inkPixelCount = bitmap.countPixels(
             xFraction: 0.00..<0.18,
             yFraction: 0.10..<1.00,
             where: isInk
         )
-        XCTAssertGreaterThan(inkPixelCount, 150, "The + must render at the bar's leading edge")
-        XCTAssertLessThan(inkPixelCount, 600, "The + is two thin strokes, not a filled mark")
+        XCTAssertLessThan(inkPixelCount, 20, "The Town bar's leading corner holds no + since the Post button")
     }
 
     /// INVERTED on 2026-09-19. This used to assert the centre was empty, from the

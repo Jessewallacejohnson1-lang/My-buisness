@@ -104,6 +104,20 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(spotReads, [["bingo"]], "tomorrow's spot isn't read")
     }
 
+    /// Opened from Search's map (happening-now 09): tomorrow's once today's last is over; the Town bar's map stays
+    /// on today.
+    func testFromSearchTheMapTurnsToTomorrowAfterTodaysLast() {
+        clock = Town.midnight("2026-11-07")!.addingTimeInterval(23 * 3600)
+        var bingo = card("bingo")
+        bingo.startTime = "6 PM"
+        let cards = [bingo, card("parade", on: "2026-11-08")]
+        let search = MapModel(readSpots: { _ in [:] }, now: { [unowned self] in self.clock }, afterToday: true)
+        search.show(cards)
+        XCTAssertEqual(search.today.events.map(\.id), ["parade"])
+        model.show(cards)
+        XCTAssertEqual(model.today.events.map(\.id), ["bingo"])
+    }
+
     /// Today's games stay on the map though they left the Town feed (BP app game-card 38): from Search's calendar,
     /// once each when the feed has one too, and never another day's.
     func testTodaysCalendarGamesJoinTheFeedsCards() {

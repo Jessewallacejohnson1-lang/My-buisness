@@ -57,6 +57,26 @@ struct TodayPlaces {
         events.allSatisfy { TodayBubbleRules.phase($0, now: now) == .ended }
     }
 
+    /// Search's map (BP app happening-now 09): today's events while a timed one is on or still to come, else
+    /// tomorrow's, so the map never sits empty after the day's last Event ends. An untimed one (a week of specials)
+    /// never holds today past it. `tomorrow` says which day it is.
+    static func shown(_ cards: [FeedCardItem], now: Date) -> (events: [FeedCardItem], tomorrow: Bool) {
+        let today = cards.filter { $0.eventDate == Town.day(now) }
+        let left = today.contains {
+            switch TodayBubbleRules.phase($0, now: now) {
+            case .live, .upcoming: true
+            case .ended, .untimed: false
+            }
+        }
+        if left { return (today, false) }
+        return (cards.filter { $0.eventDate == dayAfter(now) }, true)
+    }
+
+    /// The Town's day after `now`'s.
+    static func dayAfter(_ now: Date) -> String {
+        Town.day(Town.gregorian.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86_400))
+    }
+
     /// Bubbles whose centres sit closer than `within` points on screen become one, at the
     /// first one's spot (the earliest), its events ordered again, `first` (the asked-for Event)
     /// still leading. `points` are the bubbles' screen centres, in the same order.

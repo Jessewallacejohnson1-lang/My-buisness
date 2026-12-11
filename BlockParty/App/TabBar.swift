@@ -164,6 +164,9 @@ struct BlockPartyTabBar: View {
     /// A business account's bar: Create, Instagram's plus in a square, in Friends' slot; a tap opens New post
     /// (Jesse, 2026-12-06, business-accounts 03).
     var create = false
+    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town and the Block Party tab;
+    /// 0 elsewhere, where the bar stretches back into it (BP app backlog 45).
+    var room: CGFloat = 0
 
     /// The finger while it is down, capsule-local. `@GestureState` resets itself
     /// when the system cancels the touch, so the Lens can never stay stuck up.
@@ -282,7 +285,9 @@ struct BlockPartyTabBar: View {
         // Motion it still shrinks, without the spring.
         .scaleEffect(compact && touch == nil && !landing ? TabBarMetric.compactScale : 1)
         .animation(reduceMotion ? nil : TabBarMetric.compaction, value: compact && touch == nil && !landing)
-        .padding(.horizontal, TabBarMetric.margin)
+        .padding(.leading, TabBarMetric.margin)
+        .padding(.trailing, TabBarMetric.margin + room)
+        .animation(reduceMotion ? nil : PostButtonMetric.widen, value: room)
     }
 
     /// A finger's screen x, in capsule points on the bar at its pressed size (the
