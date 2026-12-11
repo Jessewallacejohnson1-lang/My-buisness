@@ -353,7 +353,7 @@ final class SearchModel {
     private(set) var games: [FeedCardItem]?
     /// Each game's level, by its card's id: 1 college (junior hockey too), 2 high school, 3 middle school.
     private(set) var gameLevels: [String: Int] = [:]
-    /// The same Events by Town day, made once per read: the Block Party tab's week (five-tabs 13).
+    /// The same Events by Town day, made once per read: the Friends tab's week (five-tabs 13).
     private(set) var calendarDays: [Date: [DailyEvent]]?
     /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
     /// lands or when it can't be read, and those days keep the calendar's order.

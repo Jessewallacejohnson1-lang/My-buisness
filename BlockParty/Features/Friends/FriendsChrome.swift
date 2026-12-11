@@ -12,6 +12,8 @@ nonisolated enum FriendsMetric {
     /// The large title's line: 34pt bold with 24pt caps.
     static let titleLine: CGFloat = 41
     static let titleToField: CGFloat = 11
+    /// The clock's frosted edge on the tab comes in over this much scroll, as the Block Party tab's did. Picked there.
+    static let edgeFade: CGFloat = 20
     /// Facebook's friends-list row, 76pt apart.
     static let row: CGFloat = 76
     static let avatarGap: CGFloat = 12

@@ -9,10 +9,12 @@
 //  It holds, then closes as Cash App's opening does (Jesse, 2026-12-02: "make it less bouncy copy
 //  the cashapp opening ref pretty closly change the circle opening to copy it too"; BP app
 //  references/robinhood-opening/cashapp, measured frame by frame): the yellow draws in to a circle
-//  around the word, and the circle carries it down into the tab bar's own Bp!, shrinking to
-//  nothing there as the app shows around it. On the way the word clicks together into Bp!
-//  (2026-12-02: "it just clicks together mid-air"). With no tab bar to go to (signed out, on the
-//  Welcome; a page covering it) the word shoots out at you as the yellow fades and the app settles
+//  around the word, and the circle carries it down into the Post button, shrinking to the button
+//  there as the app shows around it, as Cash App's stops at its $ (Jesse at five-tabs 17's
+//  Check-in 1: "the splash screen yellow goes into and creates the plus sign on the bottom right";
+//  the Bp! tab it ran into until then is gone). On the way the word clicks together into the
+//  button's + (2026-12-02: "it just clicks together mid-air"). With no Post button to go to
+//  (signed out, on the Welcome; a page covering it) the word shoots out at you as the yellow fades and the app settles
 //  from 105%, the 2026-11-14 launch's exactly (Jesse, 2026-12-02: "the one that shoots at you",
 //  "i only want it for when someones logged out"). With Reduce Motion the yellow only fades and
 //  nothing moves.
@@ -41,23 +43,21 @@ nonisolated struct LaunchMotion {
 
     // MARK: The close: Cash App's, fitted to its frames (BP app references/robinhood-opening/cashapp)
 
-    /// The circle's middle travels from the word to the tab's Bp! in 0.35 s on this curve, along a
+    /// The circle's middle travels from the word to the Post button's in 0.35 s on this curve, along a
     /// path whose control point sits 7% back across and 5% down the way (Cash App's: 3 pt off at most).
     static let travel = 0.35
     private static let travelCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.486, y: 0.778), endControlPoint: UnitPoint(x: 0.544, y: 1))
     private static let bend = CGPoint(x: -0.07, y: 0.05)
-    /// The circle starts 3% past the screen's farthest corner and shrinks to nothing in 0.356 s on
-    /// this curve (Cash App's: 1 pt off at most; theirs stops at their 29 pt button, we have none).
+    /// The circle starts 3% past the screen's farthest corner and shrinks to the Post button in 0.356 s
+    /// on this curve (Cash App's, which stops at its own button: 1 pt off at most).
     static let shrink = 0.356
     private static let shrinkCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.448, y: 0.168), endControlPoint: UnitPoint(x: 0.588, y: 1))
     private static let reach: CGFloat = 1.03
-    /// Guessed: the word clicks together into Bp! 0.12 s in, in 0.06 s, faster and faster, about
+    /// Guessed: the word clicks together into the + 0.12 s in, in 0.06 s, faster and faster, about
     /// where Cash App's icon gives way to its $; it shrinks with the circle all the way.
     static let clickAt = 0.12
     static let click = 0.06
-    /// Bp!'s box, the Daily mark's canvas (viewBox 137 302 751 422): the tab bar's Bp! is 39.15 x 22.
-    static let markAspect: CGFloat = 751.0 / 422.0
-    /// When Bp! is in the tab bar and the yellow gone.
+    /// When the circle is the Post button and the rest of the yellow gone.
     static let landsAt = hold + max(travel, shrink)
 
     // MARK: The shoot-out: the 2026-11-14 launch's (iOS main 0463857, `LaunchMotion.worded`)
@@ -71,10 +71,10 @@ nonisolated struct LaunchMotion {
 
     // MARK: Inputs
 
-    /// How the still goes: closing into the tab bar's Bp! (its frame on screen), coming forward
-    /// with no tab bar to go to, or, with Reduce Motion, fading.
+    /// How the still goes: closing into the Post button (its frame on screen), coming forward
+    /// with no button to go to, or, with Reduce Motion, fading.
     enum Ending: Equatable {
-        case tab(CGRect)
+        case button(CGRect)
         case zoom
         case fade
     }
@@ -101,14 +101,14 @@ nonisolated struct LaunchMotion {
         var yellow = 1.0
         /// The circle the yellow has drawn in to, once it closes; nil while it fills the screen.
         var disc: Disc?
-        /// The middle of the word, then Bp!.
+        /// The middle of the word, then the +.
         var centre = CGPoint.zero
-        /// Its ink's height, from the word's down to the tab's Bp!.
+        /// Its ink's height, from the word's down to the button's +.
         var height = LaunchMotion.nameInk.height
-        /// How far the word has clicked together, 0 (BlockParty.) to 1 (Bp!'s width).
+        /// How far the word has clicked together, 0 (BlockParty.) to 1 (the +'s width).
         var squeeze: CGFloat = 0
-        /// Bp! has taken over from the word.
-        var bp = false
+        /// The + has taken over from the word.
+        var plus = false
         /// Jesse's signature, 1 to 0: it goes as the yellow draws in,
         /// so the circle is plain yellow, as Cash App's is plain green.
         var dressing = 1.0
@@ -116,20 +116,20 @@ nonisolated struct LaunchMotion {
         var zoom: CGFloat = 1
         /// The app behind: 105% under the yellow before a shoot-out, settling to full size.
         var backScale: CGFloat = 1
-        /// The word, then Bp!: with the yellow as it fades, on its own as it comes forward, and
-        /// whole as it closes, till the launch ends on the tab's own.
+        /// The word, then the +: with the yellow as it fades, on its own as it comes forward, and
+        /// whole as it closes, till the launch ends on the button's own.
         var markOpacity = 1.0
-        /// Bp! is in the tab bar (one buzz).
+        /// The circle is the Post button (one buzz).
         var landed = false
         var done = false
 
         /// A touch belongs to the launch until its yellow is mostly gone, then goes through to the
         /// app (Jesse, 2026-11-02).
         var takesTaps: Bool { yellow > 0.25 }
-        /// The word's width: BlockParty.'s at this height, squeezing to Bp!'s.
+        /// The word's width: BlockParty.'s at this height, squeezing to the +'s, as wide as it is tall.
         var width: CGFloat {
             let word = height * LaunchMotion.nameInk.width / LaunchMotion.nameInk.height
-            return word + (height * LaunchMotion.markAspect - word) * squeeze
+            return word + (height - word) * squeeze
         }
         /// The yellow fades when it doesn't close; closing, the circle takes it away.
         var yellowOpacity: Double { disc == nil ? yellow : 1 }
@@ -141,7 +141,7 @@ nonisolated struct LaunchMotion {
         if ending == .zoom { f.backScale = Self.backFrom }
         let e = t - Self.hold
         guard e > 0 else { return f }
-        guard case .tab(let target) = ending else {
+        guard case .button(let target) = ending else {
             let v = e / (ending == .zoom ? Self.shootFade : Self.yellowFade)
             f.yellow = v >= 1 ? 0 : 1 - Self.easeOut.value(at: v)
             f.markOpacity = f.yellow
@@ -162,15 +162,18 @@ nonisolated struct LaunchMotion {
                            y: w * w * start.y + 2 * w * s * control.y + s * s * end.y)
         let g = CGFloat(Self.shrinkCurve.value(at: min(1, e / Self.shrink)))
         let full = Self.reach * hypot(max(start.x, screen.width - start.x), max(start.y, screen.height - start.y))
-        let radius = full * (1 - g)
+        // It stops at the button, as Cash App's does at its $: the button's size, compact or not, is the frame's.
+        let rest = target.width / 2
+        let radius = rest + (full - rest) * (1 - g)
         f.disc = Disc(centre: f.centre, radius: radius)
         f.yellow = Double(radius * radius / (full * full))
-        f.height = Self.nameInk.height + (target.height - Self.nameInk.height) * g
+        let plus = target.height * PostButtonMetric.glyph / PostButtonMetric.size
+        f.height = Self.nameInk.height + (plus - Self.nameInk.height) * g
         // Guessed: gone by 15% of the way, about as the circle first shows at the corners.
         f.dressing = Double(max(0, 1 - g / 0.15))
         let c = CGFloat(min(1, max(0, (e - Self.clickAt) / Self.click)))
         f.squeeze = c * c * c
-        f.bp = c >= 1
+        f.plus = c >= 1
         f.landed = e >= max(Self.travel, Self.shrink)
         f.done = f.landed
         return f

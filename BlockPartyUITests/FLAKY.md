@@ -102,7 +102,7 @@ flake moves to Fixed, dated, and stays there.
   under XCUITest's looks; the same spot with Going swapped for an empty block hung too, and with no `-town-news` all 7
   passed on the first try · fix in this commit: no `-town-news`, and the drag test drags down, where there is room ·
   the News card itself is BP app town-feed 88
-- 2026-12-06 · `EventCalendarPageTests.testNextMonthTurnsTheMonthOnTheBlockPartyTabsCalendar` · red in 2 of 3 full runs
+- 2026-12-06 · `EventCalendarPageTests.testNextMonthTurnsTheMonthOnTheWeeksCalendar` · red in 2 of 3 full runs
   on feat/calendar-for-you, and in 1 of 29 runs alone on main (7 more passed in 23 to 37 s, against 8 s) ·
   each photo the Event calendar draws ran Vision's face and saliency look on the simulator's CPU, all at once, and one
   XCUITest look at the screen then took up to 19 s, past the 20 s wait · photos skip that look under `-ui-tests`: 16 of

@@ -1,13 +1,14 @@
 //
 //  DailyEventOfTheDay.swift
-//  Block Party — Daily's first section under the week: the event Daily puts forward for you
-//  today as the Town tab's poster, and on a busy day up to three, morning, afternoon and
-//  evening, side by side (`docs/plans/daily-tab/SPEC.md` §2 and ticket 18 in the BP app folder).
+//  Block Party — Event of the day: the event put forward for you today, the Town feed's poster on top
+//  (`EventOfTheDayPoster`), and `DailyEvent`, the Event with its times every list of the day's Events uses
+//  (BP app docs/plans/daily-tab, tickets 14 and 18). The Block Party tab that showed it too left on 2026-12-10
+//  (five-tabs 17).
 //
 
 import SwiftUI
 
-/// One event on the Daily page, with its times. The event page it opens is the Town feed's
+/// One event of a day, with its times. The event page it opens is the Town feed's
 /// own (`FeedCardItem`).
 struct DailyEvent: Identifiable {
     var item: FeedCardItem
@@ -171,7 +172,7 @@ extension DailyEvent {
     }
 }
 
-/// Daily's Event of the day, and the Town feed's top (event-card 03): the read's picks, kept
+/// Event of the day, the Town feed's top (event-card 03): the read's picks, kept
 /// across tab switches and failed reads, as the You tab keeps its Going, and on disk, so a
 /// relaunch shows today's at once. The database works them out (`get_event_of_the_day`, BP app
 /// daily-tab 14) from the morning's standouts. Each read works out the whole Town feed on the
@@ -179,7 +180,7 @@ extension DailyEvent {
 /// over, when the next one may take its spot.
 @MainActor @Observable
 final class EventOfTheDay {
-    /// nil until the first read lands; Daily shows paper until then.
+    /// nil until the first read lands.
     private(set) var events: [DailyEvent]?
     @ObservationIgnored private var readAt: Date?
     /// Numbers each read, so one an account change overtook never lands.
@@ -193,6 +194,9 @@ final class EventOfTheDay {
     @ObservationIgnored private var keptChecked = false
 
     static let rereadAfter: TimeInterval = 10 * 60
+    /// The hour (Town clock) from which today's empty day on You, its Event of the day over, shows tomorrow's
+    /// (Jesse at first-look 11, "yes it should"; 9 PM before).
+    static let tomorrowFrom = 17
 
     init(read: @escaping () async throws -> [DailyEvent], kept: @escaping () -> [DailyEvent]? = { nil }) {
         self.read = read
@@ -272,32 +276,5 @@ final class EventOfTheDay {
         latestRead += 1
         readAt = nil
         readOut = nil
-    }
-}
-
-/// The section: the Town tab's poster (`EventOfTheDayPoster`), or on a busy day the posters in
-/// a row the finger pages through, one at a time, with the next one's edge showing. No label
-/// over it: the poster's own chip says it (Jesse at daily-tab 18's Check-in 1).
-struct EventOfTheDaySection: View {
-    let events: [DailyEvent]
-    let now: Date
-    /// Another word for the chip: "Tomorrow" on today's page at night (BP app first-look 01).
-    var chip: String? = nil
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DailyMetric.eventGap) {
-                ForEach(events) { event in
-                    EventOfTheDayPoster(event: event, now: now, chip: chip)
-                        .containerRelativeFrame(.horizontal)
-                }
-            }
-            .scrollTargetLayout()
-        }
-        // Town's sides, so the poster is Town's 370 on a 402 pt phone, as on the draft Jesse
-        // picked (picked: Daily's other sections sit at `DailyMetric.side`).
-        .contentMargins(.horizontal, TownFeedMetric.contentInset, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollDisabled(events.count < 2)
     }
 }

@@ -76,7 +76,7 @@ final class EventNowRuleTests: XCTestCase {
 
     private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: "\u{202F}", with: " ") }
 
-    // MARK: The small lists: the Block Party tab, the Event calendar, a place page, the Agenda
+    // MARK: The small lists: the Event calendar, a place page, the Agenda
 
     func testTheSmallListsTime() {
         XCTAssertEqual(plain(event(finishedGame).startTime(now: now)), "7 PM", "flip 1: a finished game isn't Now")
@@ -99,14 +99,6 @@ final class EventNowRuleTests: XCTestCase {
     }
 
     // MARK: What's still to come
-
-    func testTheBlockPartyTabsLists() {
-        let day = "2026-11-15"
-        XCTAssertEqual(DailyEvent.suggestions(from: [finishedGame], day: day, interests: [], now: now, without: [],
-                                              left: { _ in true }).count, 0, "flip 1: For you leaves a finished game")
-        let following = DailyFollowing.today(from: [finishedGame], day: day, now: now)
-        XCTAssertEqual(DailyFollowing.showing(following, now: now, limit: 5).count, 0, "flip 1: Following leaves it")
-    }
 
     func testAPlacePagesList() {
         XCTAssertEqual(PlaceEvents.rows([event(finishedGame), event(calledOff)], now: now).count, 0,

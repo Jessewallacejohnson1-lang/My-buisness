@@ -41,14 +41,15 @@ or its `docs/rules/` file and leaves here.
 - It is NOT a wellness or health app. Diet scores, fitness metrics, health content and progress
   rings are dead code from the Hygge/Korina era: delete them, never extend them, flag them.
   Hygge, Hygge Health, Korina and Grove are retired names.
-- 2026-11-03 — **Five tabs: Town, Block Party, Friends, Search, You** (Jesse, BP app
-  `docs/plans/five-tabs/SPEC.md`). **Town**: everything coming up in the Town, today included.
-  **Block Party** (Daily until five-tabs 04; its code keeps the `Daily` names): your today (Event
-  of the day, Suggestions). **Friends**: neighbours, Groups and People you may know, whose only
+- 2026-11-03 — **Tabs: Town, Friends, Search, You** (Jesse, BP app
+  `docs/plans/five-tabs/SPEC.md`; the Block Party tab left 2026-12-10, five-tabs 17, and an Owner's
+  bar puts **Insights** second). **Town**: everything coming up in the Town, today included, the
+  Event of the day on top. **Friends** (its top: the wordmark, Joetown's logo and the Week; the
+  leftover `Daily` code names stay): neighbours, Groups and People you may know, whose only
   other home is a Profile. **Search**: places, businesses and the Town feed's Events; typing still
   finds Groups and neighbours. **You**: your Profile, with your full Calendar and Agenda seen only
-  by you (five-tabs 03). Ordered per person: the Town feed, friend suggestions, and the Block Party
-  tab's Event of the day and Suggestions, and the Event calendar's day card (BP app feed-learns 24);
+  by you (five-tabs 03). Ordered per person: the Town feed, friend suggestions, the Event of the day
+  and the Event calendar's day card (BP app feed-learns 24);
   every other list keeps a fixed order (BP app town-feed 14). The map is not a tab: it opens
   full-screen from the yellow disc in the Town top bar.
   Business has no tab. **Supersedes** the Town top bar's friends mark and You as "the fourth

@@ -157,7 +157,7 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(FeedCardURLPhoto.flyerTop(image: CGSize(width: 1080, height: 1080), room: room, top: 62), 62)
         XCTAssertEqual(FeedCardURLPhoto.flyerTop(image: CGSize(width: 1600, height: 960), room: room, top: 62), 0)
         XCTAssertEqual(FeedCardURLPhoto.flyerTop(image: CGSize(width: 1254, height: 1568), room: room, top: 0), 0,
-                       "the Block Party tab's cards start at their own top")
+                       "a card with no bar over it starts at its own top")
     }
 
     /// A town card's flyer stops above its words, and they keep the shade today's card gives them.

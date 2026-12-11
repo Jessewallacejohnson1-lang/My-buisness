@@ -65,17 +65,6 @@ struct FeedPictures: Equatable {
     }
 }
 
-extension TownFeedEntry.Item {
-    /// The pictures this card draws as Town draws it, in a column `width` points wide (the Block Party tab's For you).
-    func pictures(width: CGFloat) -> FeedPictures {
-        switch self {
-        case .event(let item): TownFeedItem.event(item).pictures(width: width)
-        case .news(let news): TownFeedItem.news(news).pictures(width: width)
-        case .post(let post): TownFeedItem.post(post).pictures(width: width)
-        }
-    }
-}
-
 extension TownFeedItem {
     /// The pictures this Town card draws in a column `width` points wide, `inset` in from each side.
     func pictures(width: CGFloat, inset side: CGFloat = TownFeedMetric.contentInset) -> FeedPictures {

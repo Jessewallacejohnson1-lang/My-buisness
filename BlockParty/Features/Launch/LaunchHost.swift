@@ -3,8 +3,8 @@
 //  Block Party — the launch (Jesse, 2026-12-01 and 12-02; BP app references/robinhood-opening,
 //  taste's launch lines). Every fresh start shows the BlockParty. still on the yellow and holds
 //  it; then, as Cash App's opening does, the yellow draws in to a circle that carries the word,
-//  clicking together into Bp!, down into the tab bar's own Bp! as the app shows around it; with
-//  no tab bar to go to, it fades. The app loads underneath from the first frame and never waits
+//  clicking together into a +, down into the Post button as the app shows around it (BP app
+//  five-tabs 17); with no button to go to, it shoots out at you, or with Reduce Motion fades. The app loads underneath from the first frame and never waits
 //  on it. A tap does nothing until the yellow is mostly gone.
 //
 //  `LaunchMotion` holds the numbers; this file draws them, one frame at a time, from a
@@ -27,12 +27,12 @@ import SwiftUI
     let reduceMotion: Bool
     /// The launch is over and gone.
     private(set) var finished: Bool
-    /// The tab bar's own Bp! shows: the launch's has landed on it, so two never show.
+    /// The Post button shows: the launch's circle has become it, so two never show.
     private(set) var landed: Bool
-    /// The launch has set off for the tab bar's Bp!.
+    /// The launch has set off for the Post button.
     private(set) var closing = false
-    /// The tab bar's Bp! on screen, while it is there and the launch heads for it.
-    var dailyMark: CGRect?
+    /// The Post button on screen, while it is there and the launch heads for it.
+    var button: CGRect?
 
     private init() {
         frozenAt = LaunchFlags.value(.launchAt).flatMap(Double.init).map { $0 / 1000 }
@@ -43,17 +43,17 @@ import SwiftUI
         landed = !plays || reduceMotion
     }
 
-    /// The hold is over and the launch goes as `ending` says. Fading, the tab bar's own Bp! shows
-    /// at once rather than popping in as the yellow goes.
+    /// The hold is over and the launch goes as `ending` says. Fading, the Post button shows at once
+    /// rather than popping in as the yellow goes.
     func setOff(_ ending: LaunchMotion.Ending) {
-        if case .tab = ending { closing = true } else { landed = true }
+        if case .button = ending { closing = true } else { landed = true }
     }
 
     func finish() {
         withTransaction(Transaction(animation: nil)) {
             landed = true
             finished = true
-            dailyMark = nil
+            button = nil
         }
     }
 }
@@ -65,7 +65,7 @@ struct LaunchHost<Content: View>: View {
 
     private let stage = LaunchStage.shared
     @State private var clock = LaunchClock()
-    /// The launch's own frame on screen, which puts the tab bar's Bp! in its space. The screen
+    /// The launch's own frame on screen, which puts the Post button in its space. The screen
     /// itself for the first frame, before it has measured: it has to land exactly on the launch
     /// screen's still.
     @State private var screen = Self.windowBounds
@@ -91,7 +91,7 @@ struct LaunchHost<Content: View>: View {
                 .ignoresSafeArea(.container, edges: stage.finished ? [] : .all)
             // Paused only once done: a paused timeline doesn't draw again when what it reads
             // changes, so a held DEBUG frame (`-launch-at`) keeps ticking on its one moment, to
-            // pick up the tab bar's Bp! once the bar has measured it.
+            // pick up the Post button once it has measured itself.
             TimelineView(.animation(paused: stage.finished)) { context in
                 let frame = self.frame(at: context.date)
                 LaunchDrawing(frame: frame)
@@ -102,8 +102,8 @@ struct LaunchHost<Content: View>: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
                     .sensoryFeedback(.impact(weight: .light), trigger: frame.landed) { _, landed in landed }
                     .onChange(of: clock.ending) { _, ending in if let ending { stage.setOff(ending) } }
-                    // A held DEBUG frame never ends: its first frames come before the tab bar has
-                    // measured its Bp!, and ending there showed the app in place of the close.
+                    // A held DEBUG frame never ends: its first frames come before the Post button has
+                    // measured itself, and ending there showed the app in place of the close.
                     .onChange(of: frame.backScale, initial: true) { _, scale in backScale = stage.finished ? 1 : scale }
                     .onChange(of: frame.done, initial: true) { _, done in if done, stage.frozenAt == nil { stage.finish() } }
             }
@@ -137,11 +137,11 @@ struct LaunchHost<Content: View>: View {
         let t = stage.frozenAt ?? clock.time(at: date)
         var ending = LaunchMotion.Ending.fade
         if !stage.reduceMotion {
-            ending = stage.dailyMark.map { .tab($0.offsetBy(dx: -screen.minX, dy: -screen.minY)) } ?? .zoom
+            ending = stage.button.map { .button($0.offsetBy(dx: -screen.minX, dy: -screen.minY)) } ?? .zoom
         }
-        // The ending is the one in place as the hold ends: a tab bar measured after that would
-        // turn a fade under way into a close. A held DEBUG frame keeps looking, to pick up the tab
-        // bar's Bp! once the bar has measured it.
+        // The ending is the one in place as the hold ends: a button measured after that would
+        // turn a shoot-out under way into a close. A held DEBUG frame keeps looking, to pick up the
+        // Post button once it has measured itself.
         if let kept = clock.ending {
             ending = kept
         } else if stage.frozenAt == nil, t >= LaunchMotion.hold {
@@ -179,22 +179,19 @@ final class LaunchClock {
 }
 
 /// One frame of the launch: the plain yellow, no glass and no shade (Jesse, 2026-12-08), and
-/// Jesse's signature, drawing in to a circle or fading; over it the wordmark, then Bp!.
+/// Jesse's signature, drawing in to a circle or fading; over it the wordmark, then the +.
 private struct LaunchDrawing: View {
     let frame: LaunchMotion.Frame
-    @Environment(\.colorScheme) private var colorScheme
 
     /// The signature's bottom above the screen's, as on the launch screen.
     private static let footerLift: CGFloat = 64
-    /// The tab bar's own ink for its Bp! (`BlockPartyTabBar.ink`), so in dark mode it doesn't turn
-    /// light only once the launch ends.
-    private var tabInk: Color { colorScheme == .dark ? Hue.ink.onDarkCanvas : Hue.ink.onLightCanvas }
 
-    /// Bp! takes the tab's ink as the circle gets smaller than it, from 28 pt across to 14: blended
-    /// over the whole close, it was dark grey on the dark bar, nearly gone (2026-12-02).
-    private static func inkShift(_ disc: LaunchMotion.Disc?) -> Double {
-        guard let disc else { return 0 }
-        return Double(min(1, max(0, (28 - disc.radius) / 14)))
+    /// The Post button's shadow under the circle, coming in over its last 60 pt of radius, so the landing hands over
+    /// to the button's own shadow unseen (review, 2026-12-10).
+    private var landing: Double {
+        guard let radius = frame.disc?.radius else { return 0 }
+        let rest = PostButtonMetric.size / 2
+        return Double(min(1, max(0, (3 * rest - radius) / (2 * rest))))
     }
 
     var body: some View {
@@ -220,6 +217,9 @@ private struct LaunchDrawing: View {
                     Rectangle()
                 }
             }
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.17 * landing), radius: 8, x: 0, y: 5)
+            .shadow(color: .black.opacity(0.10 * landing), radius: 1.5, x: 0, y: 1)
             .opacity(frame.yellowOpacity)
             // The wordmark, as one picture, its ink in its middle: the launch
             // screen's own, in its place until it moves, shrinking and clicking together.
@@ -227,46 +227,44 @@ private struct LaunchDrawing: View {
                 .scaleEffect(x: frame.width / LaunchMotion.nameInk.width, y: frame.height / LaunchMotion.nameInk.height)
                 .scaleEffect(frame.zoom)
                 .position(frame.centre)
-                .opacity(frame.bp ? 0 : frame.markOpacity)
-            // Bp!, drawn at its size on screen, never drawn large and shrunk: shrunk into the tab
-            // bar, its edges went jagged (recorded 2026-11-07, BP app references/launch-glitch).
-            ZStack {
-                bp.foregroundStyle(Hue.onBrandDisc)
-                bp.foregroundStyle(tabInk).opacity(Self.inkShift(frame.disc))
-            }
-            .frame(width: frame.height * LaunchMotion.markAspect, height: frame.height)
-            .position(frame.centre)
-            .opacity(frame.bp ? frame.markOpacity : 0)
+                .opacity(frame.plus ? 0 : frame.markOpacity)
+            // The +, the Post button's own glyph drawn at its size on screen, never drawn large and shrunk: Bp!
+            // shrunk that way went jagged (recorded 2026-11-07, BP app references/launch-glitch).
+            PlusGlyph(size: frame.height, line: PostButtonMetric.line * frame.height / PostButtonMetric.glyph)
+                .foregroundStyle(Hue.onBrandDisc)
+                .frame(width: frame.height, height: frame.height)
+                .position(frame.centre)
+                .opacity(frame.plus ? frame.markOpacity : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(true)
     }
-
-    private var bp: some View { Image("DailyMark").renderingMode(.template).resizable() }
 }
 
 extension View {
-    /// The tab bar's Daily Bp!: hidden until the launch's lands on it, and telling the launch
-    /// where it sits.
-    func launchLanding() -> some View { modifier(LaunchLanding()) }
+    /// The Post button: hidden until the launch's circle lands on it, and telling the launch where it sits
+    /// while it `shows` (off Town it is shrunk away, and the launch shoots out instead).
+    func launchLanding(shows: Bool) -> some View { modifier(LaunchLanding(shows: shows)) }
 }
 
 private struct LaunchLanding: ViewModifier {
+    let shows: Bool
     private let stage = LaunchStage.shared
 
     func body(content: Content) -> some View {
         content
-            // Its own opacity, not a dimmed glass: the bar is Liquid Glass (swift-traps).
             .opacity(stage.landed ? 1 : 0)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                if !stage.landed { stage.dailyMark = frame }
+                if !stage.landed { stage.button = shows ? frame : nil }
             }
-            // The tab bar went (a page pushed over it): a launch still holding fades instead, and
-            // one already closing ends with the bar, rather than Bp! hanging over the page
-            // (review, 2026-11-07 and 2026-12-02).
-            .onDisappear {
-                guard !stage.landed else { return }
-                if stage.closing { stage.finish() } else { stage.dailyMark = nil }
-            }
+            .onChange(of: shows) { if !stage.landed, !shows { gone() } }
+            // The button went (a page pushed over the bar): a launch still holding shoots out instead, and
+            // one already closing ends with it, rather than the + hanging over the page (review, 2026-11-07
+            // and 2026-12-02).
+            .onDisappear { if !stage.landed { gone() } }
+    }
+
+    private func gone() {
+        if stage.closing { stage.finish() } else { stage.button = nil }
     }
 }

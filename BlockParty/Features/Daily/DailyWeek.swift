@@ -1,14 +1,15 @@
 //
 //  DailyWeek.swift
-//  Block Party — the week at the top of Daily: the Event calendar's button, then today and the six days after it,
-//  each its weekday over the Event calendar's photo circle, with the friends going each day under them. Tap a day and
-//  the page turns to it (BP app docs/plans/daily-tab, ticket 16); the button opens the Event calendar on it (five-tabs
-//  13, the mock Jesse approved: https://claude.ai/artifact/Aa9Yef1yeZnR79iU9GNj9C, option C, round 4).
+//  Block Party — the Week (GLOSSARY), at the top of the Friends tab since the Block Party tab left (BP app five-tabs
+//  17): the Event calendar's button, then today and the six days after it, each its weekday over the Event calendar's
+//  photo circle, with the friends going each day under them (BP app docs/plans/daily-tab, ticket 16). A day, and the
+//  button, open the Event calendar there (five-tabs 13, the mock Jesse approved:
+//  https://claude.ai/artifact/Aa9Yef1yeZnR79iU9GNj9C, option C, round 4).
 //
 
 import SwiftUI
 
-/// One day of Daily's week, in the Town's time.
+/// One day of the Week, in the Town's time.
 nonisolated struct DailyWeekDay: Identifiable, Equatable {
     /// "2026-10-21", the Town day as `club_events.event_date` stores it.
     let id: String
@@ -38,13 +39,6 @@ enum DailyWeek {
                                 spokenWeekday: calendar.weekdaySymbols[weekday],
                                 number: String(calendar.component(.day, from: start)), start: start)
         }
-    }
-
-    /// The day the page shows: the one picked, else today; a picked day that has gone by (the
-    /// week moves on at midnight) gives today too.
-    nonisolated static func shown(picked: String?, today: String) -> String {
-        guard let picked, picked > today else { return today }
-        return picked
     }
 
     /// The friends going each day, from the Town feed's cards: each face once a day, in the
@@ -106,7 +100,7 @@ enum DailyWeek {
     #endif
 }
 
-/// Event of the day for the week's other days (daily-tab 16). No morning picks are written
+/// Event of the day for the next days, for You's empty day (daily-tab 16, first-look 06). No morning picks are written
 /// ahead, so `get_event_of_the_day` asked for a day's midnight gives the Town's top pick there.
 /// Kept across tab switches, and read again at most every `EventOfTheDay.rereadAfter`.
 @MainActor @Observable
@@ -143,7 +137,7 @@ final class DailyDayPicks {
             picks[day.id] = try await read(day)
         } catch {
             readAt[day.id] = nil
-            // Called off (Daily left mid-read): no answer, so the day still reads as loading.
+            // Called off (You left mid-read): no answer, so the day still reads as loading.
             guard !Task.isCancelled else { return }
             // A failed read keeps what the day had, or shows nothing for it, and tries again next time.
             if picks[day.id] == nil { picks[day.id] = [] }
@@ -187,11 +181,11 @@ private nonisolated enum DailyWeekMetric {
 }
 
 /// The week: the calendar button, then the days. A day with Events is its photo circle and their count, one with none
-/// its number alone; the black ring is on the day the page shows and travels to the day you tap, as on the Event
-/// calendar. The faces sit in their own row under the days, column for column.
+/// its number alone; the black ring marks `shown` (today, on Friends: Jesse at five-tabs 17's Check-in 1). The faces
+/// sit in their own row under the days, column for column.
 struct DailyWeekRow: View {
     let days: [DailyWeekDay]
-    /// The day the page shows.
+    /// The day with the black ring.
     let shown: String
     let friends: [String: [FeedFriend]]
     /// Each day's Events, the one whose photo it shows first (`DailyWeek.photoFirst`); nil until the read lands.

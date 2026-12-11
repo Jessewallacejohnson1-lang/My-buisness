@@ -196,6 +196,9 @@ final class OwnerModel {
     /// Post on your Place's page, or Create in the tab bar: New post opens.
     var composing = false
     var business: Bool { mine != nil }
+    /// The account's Claim has been asked for once, answered or not: until then an Owner's Insights tab, opened where
+    /// you left off, waits for it rather than falling back to Town.
+    private(set) var read = false
     /// The Place or Organizer page you run, once linked: a waiting one is locked, so it never posts.
     var linked: Mine? { mine?.state == .linked ? mine : nil }
 
@@ -235,9 +238,10 @@ final class OwnerModel {
     func refresh() async {
         // A Claim turned down or cancelled reads as none; no signal keeps what was there.
         do { mine = try await api.mine() } catch {}
+        read = true
     }
 
-    func accountChanged() { mine = nil }
+    func accountChanged() { mine = nil; read = false }
 
     /// Cancel request on the waiting pill.
     func cancel() async throws {

@@ -37,12 +37,10 @@ final class AppSession {
     let you: YouModel
     /// You's Liked list (inside-cards 16, Saved's before it), kept the same way.
     let likes: YouModel
-    /// Daily's Event of the day (daily-tab 14), and the Town feed's top (event-card 03).
+    /// Event of the day, the Town feed's top (event-card 03; daily-tab 14).
     let eventOfTheDay: EventOfTheDay
-    /// The other days' picks in Daily's week (daily-tab 16).
+    /// Event of the day for the next days, for You's empty day (daily-tab 16, first-look 06).
     let dayPicks: DailyDayPicks
-    /// News from the places you follow, under the Block Party tab's Following (daily-tab 23).
-    let followingNews: FollowingNews
     /// What the bell holds: Events you follow or are Going to that were canceled or moved (BP app
     /// docs/plans/school-activities, ticket 04).
     let notices: Notices
@@ -62,7 +60,7 @@ final class AppSession {
 
     init(actions: RealLifeActions, townFeed: TownFeed, searchModel: SearchModel, friendsBook: FriendsBook,
          you: YouModel, likes: YouModel, eventOfTheDay: EventOfTheDay, dayPicks: DailyDayPicks,
-         followingNews: FollowingNews, notices: Notices, profile: ProfileModel, hello: HelloInbox,
+         notices: Notices, profile: ProfileModel, hello: HelloInbox,
          supabase: Supabase, liveGames: LiveGames? = nil, chats: ChatBook? = nil, groups: GroupsModel? = nil,
          phone: UserDefaults = .standard) {
         let groups = groups ?? GroupsModel(supabase: supabase)
@@ -88,7 +86,6 @@ final class AppSession {
         self.likes = likes
         self.eventOfTheDay = eventOfTheDay
         self.dayPicks = dayPicks
-        self.followingNews = followingNews
         self.notices = notices
         self.profile = profile
         self.hello = hello
@@ -114,7 +111,6 @@ final class AppSession {
                   friendsBook: FriendsBook(supabase: supabase), you: YouModel(supabase: supabase),
                   likes: YouModel.likes(supabase: supabase), eventOfTheDay: EventOfTheDay(supabase: supabase),
                   dayPicks: DailyDayPicks(supabase: supabase),
-                  followingNews: FollowingNews(supabase: supabase, actions: actions),
                   notices: Notices(supabase: supabase, keep: phone ?? .standard),
                   profile: profile,
                   hello: phone.map { HelloInbox(keep: $0) } ?? .shared,
@@ -167,7 +163,6 @@ final class AppSession {
             likes.accountChanged()
             eventOfTheDay.accountChanged()
             dayPicks.accountChanged()
-            followingNews.accountChanged()
             notices.reset()
             owner.accountChanged()
             reads.append(Task { await owner.refresh() })
@@ -182,7 +177,6 @@ final class AppSession {
             // Whether you're in each Group, and your asks, this account's.
             reads.append(Task { await groups.read() })
             reads.append(Task { await eventOfTheDay.refresh() })
-            reads.append(Task { await followingNews.refresh() })
             reads.append(Task { await notices.refresh() })
             // The Event calendar's cards name this account's friends Going (BP app game-card 42) and its own Going.
             reads.append(Task { await searchModel.loadCalendar() })
@@ -209,7 +203,7 @@ final class AppSession {
         Task { await chats.refresh() }
     }
 
-    /// Back to the app: today's open, the friends dot and the bell, and on Daily today's picks.
+    /// Back to the app: today's open, the friends dot and the bell.
     func cameForward(on tab: Tab) {
         LeftOff.clear()
         liveGames.away(false)
@@ -218,11 +212,6 @@ final class AppSession {
         // An alert shown while the app was open set the icon's number itself; back from away, read it again.
         Task { await Push.badge() }
         chats.start()
-        // Back the next morning on Daily: today's picks, not yesterday's, and the followed places' News.
-        if tab == .blockParty {
-            Task { await eventOfTheDay.refresh() }
-            Task { await followingNews.refresh() }
-        }
         // Back the next day on Search: today's Events, not yesterday's (five-tabs 04).
         if tab == .search { Task { await townFeed.refresh() } }
     }
