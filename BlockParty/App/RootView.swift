@@ -404,12 +404,11 @@ struct MainTabsView: View {
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
         .fullScreenCover(item: Bindable(session.owner).setup) { start in
             BusinessSetup(api: session.owner.api, start: start, seeRequest: {
-                // You, once it has read the request, so its row is there when You opens (business-accounts 19).
+                // You under the cover first, so the cover goes down onto it, not onto the tab it came from; its row,
+                // read at the launch, reads again meanwhile (business-accounts 19).
+                opener.open(.tab(.you))
                 session.owner.setup = nil
-                Task {
-                    await session.owner.refresh()
-                    opener.open(.tab(.you))
-                }
+                Task { await session.owner.refresh() }
             }) { page in
                 session.owner.setup = nil
                 Task {
