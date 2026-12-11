@@ -74,8 +74,6 @@ final class TabBarTests: XCTestCase {
                 XCTAssertEqual(centre(.you) + bubble / 2, width - 9, accuracy: 0.001, "last bubble at \(width)")
                 XCTAssertEqual(centre(.friends) - centre(.town), bubble * CGFloat(tabs.firstIndex(of: .friends)!),
                                accuracy: 0.001, "even slots at \(width)")
-                XCTAssertEqual(TabBarMetric.pitch(capsuleWidth: width, tabs: tabs), bubble, accuracy: 0.001,
-                               "neighbouring bubbles touch at \(width)")
             }
         }
         XCTAssertEqual(TabBarMetric.bubbleWidth(capsuleWidth: 351, tabs: bar), (351 - 18) / 4, accuracy: 0.001,

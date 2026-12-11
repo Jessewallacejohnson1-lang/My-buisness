@@ -68,13 +68,8 @@ nonisolated enum TabBarMetric {
         return CGSize(width: rest.width * lensScale.width, height: rest.height * lensScale.height)
     }
 
-    /// The distance between neighbouring tab centres.
-    static func pitch(capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
-        bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs)
-    }
-
     static func magnification(itemX: CGFloat, lensX: CGFloat, capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
-        1 + magnificationPeak * max(0, 1 - abs(lensX - itemX) / pitch(capsuleWidth: capsuleWidth, tabs: tabs))
+        1 + magnificationPeak * max(0, 1 - abs(lensX - itemX) / bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs))
     }
 
     /// The Lens growing on touch-down and the bar's swell: 89% there at 37ms, 96%
@@ -398,7 +393,7 @@ struct BlockPartyTabBar: View {
                 // enlarge it (docs/rules/architecture.md).
                 ForEach(tabs) { tab in
                     Color.clear
-                        .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
+                        .frame(width: TabBarMetric.bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
                         .contentShape(Rectangle())
                         .accessibilityShowsLargeContentViewer {
                             if tab == .friends, create {
@@ -467,7 +462,7 @@ struct BlockPartyTabBar: View {
         private func accessibilityElement(_ tab: Tab) -> some View {
             let selected = selection == tab
             return Color.clear
-                .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
+                .frame(width: TabBarMetric.bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
                 .position(x: centreX(tab), y: TabBarMetric.height / 2)
                 .accessibilityElement(children: .ignore)
                 // The bar shows no words; VoiceOver still names each tab, Friends too (five-tabs 17).

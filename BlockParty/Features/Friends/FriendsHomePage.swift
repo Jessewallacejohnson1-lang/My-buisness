@@ -144,7 +144,7 @@ struct FriendsHomePage: View {
             .scrollDismissesKeyboard(.immediately)
             .scrollRun()
             .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y + geo.contentInsets.top > FriendsMetric.titleLine
+                !tab && geo.contentOffset.y + geo.contentInsets.top > FriendsMetric.titleLine
             } action: { _, under in
                 titleUnder = under
             }

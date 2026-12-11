@@ -782,7 +782,9 @@ struct MainTabsView: View {
             .visitTask { if you.going == nil { await you.refresh() } }
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
-            InsightsTab(places: searchModel.items)
+            // A neighbour put back on tab 1 (the Block Party tab's, before 2026-12-10): nothing until the Claim read
+            // sends them to Town.
+            if session.owner.business { InsightsTab(places: searchModel.items) }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab, the
         // Town feed's cards and the calendar's friends' games for what friends are going to; on top the
         // Block Party tab's old top, the wordmark, Joetown's logo and the Week (five-tabs 17).

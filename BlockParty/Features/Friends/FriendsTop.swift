@@ -41,8 +41,12 @@ struct FriendsMasthead<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: FriendsTopMetric.planeGap) {
+            // VoiceOver's heading for the tab, as the large title was.
             BlockPartyWordmark(height: FriendsTopMetric.wordmark)
                 .foregroundStyle(Hue.ink)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Friends")
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             trailing
             NavigationLink(value: TownPageKind.town) {
