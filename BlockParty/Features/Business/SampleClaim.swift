@@ -11,7 +11,10 @@ enum SampleClaim {
     /// The sample account's Claim: `-claim waiting|linked|turned_down` on Bad Habit Brewing, then whatever the setup
     /// does. Linked or turned down, Jesse decided it two minutes before the launch (business-accounts 04).
     static var mine: (target: String, state: String, kind: String)? =
-        LaunchFlags.value(.claim).map { ("bad-habit-brewing", $0, "place") }
+        LaunchFlags.value(.claim).flatMap { $0 == "asked" ? nil : ("bad-habit-brewing", $0, "place") }
+    /// `-claim asked`: no Claim, but an Add your business request the AI check left open for an agent, Jesse's own
+    /// example's (business-accounts 19), so You shows it and a second Send is refused.
+    private static let asking = LaunchFlags.value(.claim) == "asked"
     private static let decidedAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-120))
     private static let badHabitLogo =
         "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/ChIJIQh2uc9ZtFIRmCpM-CN5dTw/pin-129ddbe9.png"
@@ -25,7 +28,7 @@ enum SampleClaim {
     private static var asked: [String: Any] = [:]
 
     /// The answer for a Claim call, or nil for any other request.
-    static func answer(_ path: String, _ args: [String: Any], query: String = "") -> Data? {
+    static func answer(_ path: String, _ args: [String: Any], query: String = "") throws -> Data? {
         let entry = args["p_entry"] as? String ?? ""
         let value: Any
         switch path {
@@ -39,7 +42,9 @@ enum SampleClaim {
             guard args["p_code"] as? String == code, let target = mine?.target else { value = "wrong"; break }
             mine = (target, "linked", mine?.kind ?? "place"); value = "linked"
         case "rpc/unlink_place": mine = nil; value = NSNull()
+        case "rpc/propose_place" where asking: throw SupabaseError(message: "proposal_open", status: 400)
         case "rpc/propose_place": asked = args; value = "00000000-0000-0000-0000-000000000005"
+        case "place_proposals": value = asking ? [["name": "Joetown Winter Rock Festival"]] : []
         // The AI check's two yeses on the ask (business-accounts 05): its page is live and the owner runs it. The
         // samples have no new page, so it is Bad Habit Brewing's or the festival's.
         case "/functions/v1/moderate-post" where args["ask"] != nil:

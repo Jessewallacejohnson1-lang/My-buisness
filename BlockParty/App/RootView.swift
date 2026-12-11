@@ -403,7 +403,14 @@ struct MainTabsView: View {
         // The business setup: from a business sign-up once the app is up, or a Place page's "Is this your business?"
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
         .fullScreenCover(item: Bindable(session.owner).setup) { start in
-            BusinessSetup(api: session.owner.api, start: start) { page in
+            BusinessSetup(api: session.owner.api, start: start, seeRequest: {
+                // You, once it has read the request, so its row is there when You opens (business-accounts 19).
+                session.owner.setup = nil
+                Task {
+                    await session.owner.refresh()
+                    opener.open(.tab(.you))
+                }
+            }) { page in
                 session.owner.setup = nil
                 Task {
                     await session.owner.refresh()

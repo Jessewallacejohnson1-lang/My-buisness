@@ -129,6 +129,14 @@ struct ClaimAPI {
         return mine
     }
 
+    /// The name of your Add your business request the AI check left open for an agent (one at a time), if any.
+    func asked() async throws -> String? {
+        struct Row: Decodable { let name: String }
+        let rows: [Row] = try Supabase.decode(await db.rest("place_proposals", [
+            ("select", "name"), ("user_id", "eq.\(try db.userID)"), ("state", "eq.open")]))
+        return rows.first?.name
+    }
+
     /// Typed as an owner might type it: the part before any @, no spaces.
     static func local(_ typed: String) -> String {
         String(typed.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
@@ -191,6 +199,9 @@ final class OwnerModel {
     }
 
     private(set) var mine: Mine?
+    /// With no Claim, the name of your Add your business request still open: You shows it waiting (business-accounts
+    /// 19). It makes no business account: nothing runs yet, so the tab bar stays a neighbour's.
+    private(set) var asked: String?
     /// The setup's cover is up.
     var setup: Setup?
     /// Post on your Place's page, or Create in the tab bar: New post opens.
@@ -234,10 +245,15 @@ final class OwnerModel {
 
     func refresh() async {
         // A Claim turned down or cancelled reads as none; no signal keeps what was there.
-        do { mine = try await api.mine() } catch {}
+        do { mine = try await api.mine() } catch { return }
+        // A Claim fills the row, so a request is read only without one; linked or turned down, it reads as none.
+        do { asked = mine == nil ? try await api.asked() : nil } catch {}
     }
 
-    func accountChanged() { mine = nil }
+    func accountChanged() {
+        mine = nil
+        asked = nil
+    }
 
     /// Cancel request on the waiting pill.
     func cancel() async throws {

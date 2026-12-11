@@ -317,16 +317,60 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(flow.line, "It's already in Block Party.")
     }
 
-    func testASecondAskIsRefusedInPlainWords() async {
+    func testASecondSendNamesTheFirstRequestAndPointsToYou() async {
         let server = FakeServer()
         server.answers["rpc/propose_place"] = .init(status: 400, body: #"{"message":"proposal_open"}"#)
+        server.answers["place_proposals"] = .init(body: #"[{"name":"Own Cafe Downtown","kind":"place"}]"#)
         let flow = flow(server, start: .find)
         flow.add()
         flow.addName = "Own Cafe"
         flow.addStreet = "1 Main St"
         await flow.propose()
         XCTAssertEqual(flow.step, .add(.links))
+        XCTAssertEqual(flow.line, "You already asked us to add Own Cafe Downtown.")
+        XCTAssertTrue(flow.pointsToRequest, "See your request, under the line")
+
+        // The first request's read fails: today's words, and the link still goes to You.
+        server.answers["place_proposals"] = .init(status: 500, body: #"{"message":"boom"}"#)
+        await flow.propose()
         XCTAssertEqual(flow.line, "You already asked us to add one.")
+        XCTAssertTrue(flow.pointsToRequest)
+
+        // Any other no has no link.
+        server.answers["rpc/propose_place"] = .init(status: 400, body: #"{"message":"proposal_limit"}"#)
+        await flow.propose()
+        XCTAssertEqual(flow.line, "Too many tries today. Try again tomorrow.")
+        XCTAssertFalse(flow.pointsToRequest)
+    }
+
+    func testAnOpenRequestShowsOnYouUntilAClaimOrAnAnswer() async {
+        let server = FakeServer()
+        server.answers["place_proposals"] = .init(body: #"[{"name":"Joetown Winter Rock Festival","kind":"page"}]"#)
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        await owner.refresh()
+        XCTAssertEqual(owner.asked, "Joetown Winter Rock Festival")
+        XCTAssertFalse(owner.business, "a request alone keeps the tab bar a neighbour's")
+        let read = server.requests.last?.url?.query ?? ""
+        XCTAssertTrue(read.contains("state=eq.open") && read.contains("user_id=eq.me"), "only your own open one: \(read)")
+
+        server.failure = URLError(.notConnectedToInternet)
+        await owner.refresh()
+        XCTAssertNotNil(owner.asked, "no signal keeps it")
+        server.failure = nil
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"waiting","kind":"page"}]"#)
+        await owner.refresh()
+        XCTAssertNil(owner.asked, "an agent's yes made a waiting Claim: the Claim fills the row")
+
+        server.answers["place_claims"] = .init(body: "[]")
+        server.answers["place_proposals"] = .init(body: "[]")
+        await owner.refresh()
+        XCTAssertNil(owner.asked, "turned down: the row goes")
+
+        server.answers["place_proposals"] = .init(body: #"[{"name":"Own Cafe","kind":"place"}]"#)
+        await owner.refresh()
+        owner.accountChanged()
+        XCTAssertNil(owner.asked, "another account never sees it")
     }
 
     func testABusinessAnswersEveryQuestionAndNextWaitsForEach() async {
