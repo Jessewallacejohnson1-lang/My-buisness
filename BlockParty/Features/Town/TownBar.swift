@@ -240,8 +240,6 @@ struct TownBar: View {
     var onOpenMap: () -> Void = {}
     /// The trailing bell → notifications.
     var onOpenNotifications: () -> Void = {}
-    /// The leading + → New post (BP app references/post-screen).
-    var onCreate: () -> Void = {}
     /// The wordmark's menu → the Town's own page or its City's (follows 04).
     var onOpenPage: (TownPageKind) -> Void = { _ in }
     /// True once a downward scroll has sent the chrome off the top of the screen;
@@ -347,14 +345,14 @@ struct TownBar: View {
     ///
     /// It is the real artwork (`BlockPartyWordmark` → the `Wordmark` raster), not the
     /// Jost wordmark it replaced (Jesse, 2026-09-19).
-    /// Three controls now, and the centred mark still has to clear them.
+    /// Two controls now, both trailing, and the centred mark still has to clear them.
     ///
     /// The lockup is 150.8pt wide (`BlockPartyWordmark.aspect` 4.8657 × 31), so it
     /// claims 75.4pt either side of the midline. The trailing side consumes
     /// `rowInset 16 + glyphTap 44 + controlGap 4 + mapSide 44` = 108pt, which leaves
     /// `W/2 − 183.4`: **+4.1pt at 375, +13.1 at 393, +36.6 at 440**. Break-even is
-    /// 366.8pt, below every iPhone that runs this OS. The leading side holds Instagram's +
-    /// (2026-11-01), the bell's mirror: 16 + 44 = 60pt, well inside the lockup's 75.4.
+    /// 366.8pt, below every iPhone that runs this OS. The leading side is empty: Instagram's +
+    /// sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
     ///
     /// The bell is a bare mark at home and only sits in a frosted circle
     /// while the bar floats (`chromeFloating`), as Instagram's do. The map disc is
@@ -363,8 +361,8 @@ struct TownBar: View {
     /// allows under 20 saturated pixels in the leading 18% of the bar against the
     /// roughly 7,800 a yellow disc puts there.)
     private var controls: some View {
+        // The leading side is empty since the Post button beside the tab bar took the + (BP app backlog 45).
         HStack(spacing: 0) {
-            plusButton
             Spacer(minLength: 0)
             mapButton
             Spacer(minLength: 0).frame(width: TownBarMetric.controlGap)
@@ -422,12 +420,6 @@ struct TownBar: View {
     /// A canceled or moved Event you follow or are Going to puts the quiet dot (`UnreadDot`) on the
     /// bell (BP app docs/plans/school-activities, ticket 04), and so does something new the hello
     /// pill hasn't said yet (hello-drop 05): no number, gone once its page opens.
-    /// Instagram's +, the bell's mirror: bare at home, frosted while the bar floats.
-    private var plusButton: some View {
-        glyphButton(label: "New post", hint: "Share with the town", action: onCreate) {
-            PlusGlyph()
-        }
-    }
 
     private var bellButton: some View {
         let dot = notices?.dot == true || HelloInbox.shared.next != nil

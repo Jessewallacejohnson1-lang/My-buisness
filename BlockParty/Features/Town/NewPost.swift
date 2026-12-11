@@ -767,6 +767,9 @@ struct NewPostSheet: View {
     var onEdited: (PostEditInput) -> Void = { _ in }
     /// New event from a Group page's Calendar (start-a-group 05): the Group is its host, and Event stays on.
     var group: TownGroup? = nil
+    /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
+    /// (BP app backlog 45). Else it closes as a sheet does.
+    var close: (() -> Void)? = nil
 
     @State private var model = NewPostModel()
     /// The photo on show of several, which the trash takes out (town-feed 46).
@@ -798,6 +801,11 @@ struct NewPostSheet: View {
     @Environment(FriendsBook.self) private var book
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Close New post: back into the Post button when it came from there, else as a sheet.
+    private func leave() {
+        if let close { close() } else { dismiss() }
+    }
 
     enum Step: Hashable { case tag, place, anotherPlace, filter }
     private enum Field: Hashable { case words, name }
@@ -861,13 +869,13 @@ struct NewPostSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { if model.edited { discarding = true } else { dismiss() } } label: { Image(systemName: "xmark") }
+                    Button { if model.edited { discarding = true } else { leave() } } label: { Image(systemName: "xmark") }
                         .accessibilityLabel("Close")
                         // Mid-save, closing would leave a post going up the X said was gone.
                         .disabled(model.busy)
                         .confirmationDialog(model.editing == nil ? NewPostCopy.discard : PostEditCopy.discard,
                                             isPresented: $discarding, titleVisibility: .visible) {
-                            Button(NewPostCopy.discardButton, role: .destructive) { dismiss() }
+                            Button(NewPostCopy.discardButton, role: .destructive) { leave() }
                             Button(NewPostCopy.keepEditing, role: .cancel) {}
                         } message: { Text(model.editing == nil ? NewPostCopy.discardWhy : PostEditCopy.discardWhy) }
                 }
@@ -1441,7 +1449,7 @@ struct NewPostSheet: View {
             if model.editing != nil {
                 if let edit = await model.saveEdit(api: api) {
                     onEdited(edit)
-                    dismiss()
+                    leave()
                 }
             } else if model.event {
                 guard let check = await model.shareEvent(api: api) else { return }
@@ -1449,12 +1457,12 @@ struct NewPostSheet: View {
                 case .declined: return
                 case .live, .waiting:
                     onShared(model.eventModel.posted(live: check == .live))
-                    dismiss()
+                    leave()
                 }
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
                                          name: name, picture: picture, asPlace: asPlace != nil))
-                dismiss()
+                leave()
             }
         }
     }
