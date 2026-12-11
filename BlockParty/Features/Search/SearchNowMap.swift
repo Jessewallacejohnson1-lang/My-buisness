@@ -51,8 +51,10 @@ struct SearchNowMap: View {
     @State private var width: CGFloat = 0
     @State private var shot: UIImage? = SearchNowMap.lastShot?.image
     @State private var open = false
-    /// Where the small map sits on screen: the full map's swipe down shrinks it back into here.
-    @State private var slot: CGRect = .zero
+    /// Where the small map sits on screen: the full map's swipe down shrinks it back into here. A plain box, so
+    /// Search's scroll moving it never redraws the page; the cover reads it as it opens.
+    @State private var slot = Slot()
+    private final class Slot { var frame: CGRect = .zero }
     /// What the map opens on: a tapped bubble's Event, or nothing.
     @State private var door = EventMapOpener(show: { _ in })
     /// The bubbles at the still's zoom: 36 pt.
@@ -162,14 +164,14 @@ struct SearchNowMap: View {
                 .screen.bounds.width ?? new
             width = min(new, screen - 2 * SearchMetric.side)
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slot = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slot.frame = $0 }
         .task(id: width) { await makeShot() }
         // Each bubble's picture, so it comes on with its photo, not the empty glass.
         .task(id: bubbles.map(\.bubble.id)) {
             POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
-            SJMapView(onClose: { open = false }, request: door, afterToday: true, landsIn: slot, landsOn: shot, onLanded: {
+            SJMapView(onClose: { open = false }, request: door, afterToday: true, landsIn: slot.frame, landsOn: shot, onLanded: {
                 // It has already shrunk into the small map: no zoom on top.
                 var still = Transaction()
                 still.disablesAnimations = true

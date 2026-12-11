@@ -306,14 +306,19 @@ struct SJMapView: View {
             .accessibilityHidden(true)
     }
 
-    /// Past 110 pt, or flung down, the map's window shrinks into Search's small map, as the mock's did, and the map
-    /// closes there; short of that it springs back up.
+    /// Past 110 pt and not flung back up, or flung down, the map's window shrinks into Search's small map, as the
+    /// mock's did, and the map closes there; short of that it springs back up. Under Reduce Motion the map closes
+    /// the plain way, as X does.
     private func letGo(_ down: CGFloat, _ speed: CGFloat) {
-        guard down > 110 || speed > 900 else {
+        guard (down > 110 && speed > -300) || speed > 900 else {
             withAnimation(Motion.sheet) { pull = 0 }
             return
         }
         Haptics.light()
+        if reduceMotion {
+            onClose?()
+            return
+        }
         withAnimation(Motion.sheet) {
             landing = true
             pull = 0
