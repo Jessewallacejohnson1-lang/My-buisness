@@ -131,6 +131,7 @@ final class AppSessionTests: XCTestCase {
         XCTAssertFalse(session.friendsBook.dot, "a's friends dot")
         XCTAssertNil(session.chats.chats, "a's chats")
         XCTAssertNil(session.owner.mine, "a's Place")
+        XCTAssertNil(session.owner.asked, "a's request")
         XCTAssertNil(session.profile.avatarUrl, "a's photo")
         XCTAssertEqual(session.searchModel.calendar?.flatMap(\.item.friendsGoing), [], "a's friends Going (game-card 42)")
         XCTAssertTrue(session.townFeed.views.unsent.isEmpty, "a's views never go up as b")
@@ -145,8 +146,9 @@ final class AppSessionTests: XCTestCase {
                                                     // The Event calendar, for b's friends Going (BP app game-card 42),
                                                     // and its days in b's order (feed-learns 24).
                                                     "get_town_calendar", "get_calendar_order",
-                                                    // b's own Claim, for its tab bar (business-accounts 03).
-                                                    "place_claims"],
+                                                    // b's own Claim, for its tab bar (business-accounts 03), and with
+                                                    // none, b's open Add your business request (business-accounts 19).
+                                                    "place_claims", "place_proposals"],
                        "no profile read: the root view's read is the one for each account")
         XCTAssertEqual(Set(server.requests[sent...].map { $0.value(forHTTPHeaderField: "Authorization") }),
                        ["Bearer token-b"])
@@ -225,14 +227,15 @@ final class AppSessionTests: XCTestCase {
         session.townFeed.views.opened("e1")
 
         let launch = Task { await session.launched(sendEvery: .milliseconds(10)) }
-        // Your own Claim, for the tab bar's Create (business-accounts 03).
+        // Your own Claim, for the tab bar's Create (business-accounts 03); with none, your open Add your business
+        // request (business-accounts 19).
         // The bell's read brings the posts that name you with its changes (BP app town-feed 60), and the comments on
         // yours or naming you (backlog 38); Search reads its
         // activities' next days beside its schools (school-search 06), and what only typing finds: the Event calendar and the
         // Town's two pages (search-helpful 07).
         let jobs = ["places", "place_photos", "place_names", "get_groups", "teams", "team_activities", "activities_next",
                     "friends_dot", "get_my_changes", "get_my_mentions", "get_my_comment_notices", "get_town_calendar",
-                    "get_calendar_order", "town_page", "town_page", "place_claims"]
+                    "get_calendar_order", "town_page", "town_page", "place_claims", "place_proposals"]
         try await waitWhile(!Set(self.functions(from: 0)).isSuperset(of: jobs) || !session.townFeed.views.unsent.isEmpty)
 
         XCTAssertEqual(functions(from: 0).sorted(), jobs.sorted(), "each read once, and nothing else")
@@ -246,11 +249,11 @@ final class AppSessionTests: XCTestCase {
         // Back up with the places in: Search doesn't read them again.
         let sent = server.requests.count
         let again = Task { await session.launched(sendEvery: .seconds(60)) }
-        try await waitWhile(self.server.requests.count < sent + 5)
+        try await waitWhile(self.server.requests.count < sent + 6)
         again.cancel()
         await again.value
         XCTAssertEqual(functions(from: sent).sorted(), ["friends_dot", "get_my_changes", "get_my_comment_notices",
-                                                                  "get_my_mentions", "place_claims"])
+                                                                  "get_my_mentions", "place_claims", "place_proposals"])
     }
 
     /// Onboarding's follows wait through the quiet account and go up once, when a real one arrives.
