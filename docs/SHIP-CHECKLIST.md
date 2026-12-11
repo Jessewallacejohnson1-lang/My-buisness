@@ -134,7 +134,7 @@ command or without a pass condition is a reminder, not a check, and reminders ro
   ```bash
   S=<simulator udid>; AXE=~/.npm-global/lib/node_modules/xcodebuildmcp/bundled/axe
   for args in "-open-tab town -town-samples" "-open-tab town -town-samples -open-event e1" \
-      "-open-tab daily -daily-samples" "-open-tab search" "-open-map" "-open-tab you -town-samples" \
+      "-open-tab friends -daily-samples" "-open-tab search" "-open-map" "-open-tab you -town-samples" \
       "-open-tab you -town-samples -open-profile" "-open-tab town -town-samples -open-friends"; do
     xcrun simctl terminate $S Jesse.BlockParty; xcrun simctl launch $S Jesse.BlockParty $args -skip-onboarding
     sleep 8; echo "== $args"
@@ -161,7 +161,7 @@ command or without a pass condition is a reminder, not a check, and reminders ro
 
   ```bash
   S=<simulator udid>
-  for args in "-open-tab town" "-open-tab daily" "-open-tab search" "-open-tab you" "-open-map"; do
+  for args in "-open-tab town" "-open-tab friends" "-open-tab search" "-open-tab you" "-open-map"; do
     xcrun simctl terminate $S Jesse.BlockParty
     xcrun simctl launch $S Jesse.BlockParty -appearance dark $args
     sleep 4

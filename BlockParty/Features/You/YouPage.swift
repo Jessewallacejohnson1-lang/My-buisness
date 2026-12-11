@@ -376,7 +376,7 @@ struct YouPage: View {
         }
         guard day == today else { return day > today ? top(day, picks[Town.day(day)] ?? []).map { ($0, false) } : nil }
         if let event = top(today, todays) { return (event, false) }
-        guard Town.gregorian.component(.hour, from: now) >= DailyLists.tomorrowFrom,
+        guard Town.gregorian.component(.hour, from: now) >= EventOfTheDay.tomorrowFrom,
               let next = Town.gregorian.date(byAdding: .day, value: 1, to: today) else { return nil }
         return top(next, picks[Town.day(next)] ?? []).map { ($0, true) }
     }
@@ -486,7 +486,7 @@ struct YouGroupPicture: View {
 /// plan with no photo of its own, a light grey circle (picked, 2026-10-11: a Google photo
 /// can't carry its credit in a circle this size); today with nothing planned, a filled ink
 /// disc; any other day, its number in grey, on a grey disc where every day is one (Search's Event calendar,
-/// BP app five-tabs 10), or alone where an empty day is blank (the Block Party tab's week, five-tabs 13).
+/// BP app five-tabs 10), or alone where an empty day is blank (the Friends tab's week, five-tabs 13).
 struct YouDay: View {
     let date: Date
     /// "NOV" on the 1st of a new month, over a smaller number (ticket 10); nil on every other day.
@@ -506,7 +506,7 @@ struct YouDay: View {
     /// Its circle and number: You's and Search's 48.3 and 20; a place's page draws 40 and 16 (place-pages 05).
     var side: CGFloat = YouMetric.day
     var number: CGFloat = 20
-    /// An empty day is its number alone, grey, today's too, ink while it's picked: no disc (the Block Party tab's
+    /// An empty day is its number alone, grey, today's too, ink while it's picked: no disc (the Friends tab's
     /// week, five-tabs 13: Jesse, "i want the dates to be blank").
     var bare = false
     /// The plans count's sizes.
@@ -599,7 +599,7 @@ struct YouDay: View {
     }
 }
 
-/// A day's plans count: the Calendar's 17 pt with 11 pt digits; on the Block Party tab's 40 pt day, 14 and 9, scaled
+/// A day's plans count: the Calendar's 17 pt with 11 pt digits; on the Friends tab's week's 40 pt day, 14 and 9, scaled
 /// down so it leaves the number clear (the mock Jesse approved, BP app five-tabs 13, round 4).
 struct YouDayMarks {
     var count: CGFloat

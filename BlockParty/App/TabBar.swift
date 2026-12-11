@@ -33,9 +33,6 @@ nonisolated enum TabBarMetric {
     /// Search's traced magnifier fills its own box: Instagram's search mark, 22pt
     /// (66px @3x, MEASURED on Mobbin's Instagram tab bar, 2026-09-29).
     static let searchGlyphSize: CGFloat = 22
-    /// Daily's Bp!: letters at the size Jesse picked at Check-in 1 (38pt for Bp.,
-    /// 2026-10-29), 22pt tall, about Instagram's 22pt glyph box. `DailyMark.svg`'s own width.
-    static let dailyMarkWidth: CGFloat = 39.15
     static let iconCentreY: CGFloat = height / 2
     /// The You tab's photo: a 25pt circle (MEASURED on Instagram's profile tab).
     static let avatarSize: CGFloat = 25
@@ -49,9 +46,10 @@ nonisolated enum TabBarMetric {
     /// right end on Apple's bar (§3.5); the left end mirrors it, GUESSED.
     static let lensOvershoot: CGFloat = 9
 
-    /// One tab's share of the capsule, and the bubble's width.
-    static func bubbleWidth(capsuleWidth: CGFloat) -> CGFloat {
-        (capsuleWidth - 2 * sideInset) / CGFloat(Tab.allCases.count)
+    /// One tab's share of the capsule, and the bubble's width: an Owner's five slots, a neighbour's four
+    /// (five-tabs 17), each an even share.
+    static func bubbleWidth(capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
+        (capsuleWidth - 2 * sideInset) / CGFloat(max(1, tabs.count))
     }
 
     /// The Lens while held: 1.20x the bubble's width and 1.30x its height, so it
@@ -64,19 +62,19 @@ nonisolated enum TabBarMetric {
     /// linearly to 1.0 one tab away (GUESSED method: no jump between tabs).
     static let magnificationPeak: CGFloat = 0.2
 
-    static func bubbleSize(capsuleWidth: CGFloat, held: Bool) -> CGSize {
-        let rest = CGSize(width: bubbleWidth(capsuleWidth: capsuleWidth), height: bubbleHeight)
+    static func bubbleSize(capsuleWidth: CGFloat, tabs: [Tab], held: Bool) -> CGSize {
+        let rest = CGSize(width: bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs), height: bubbleHeight)
         guard held else { return rest }
         return CGSize(width: rest.width * lensScale.width, height: rest.height * lensScale.height)
     }
 
     /// The distance between neighbouring tab centres.
-    static func pitch(capsuleWidth: CGFloat) -> CGFloat {
-        centreX(of: .blockParty, capsuleWidth: capsuleWidth) - centreX(of: .town, capsuleWidth: capsuleWidth)
+    static func pitch(capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
+        bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs)
     }
 
-    static func magnification(itemX: CGFloat, lensX: CGFloat, capsuleWidth: CGFloat) -> CGFloat {
-        1 + magnificationPeak * max(0, 1 - abs(lensX - itemX) / pitch(capsuleWidth: capsuleWidth))
+    static func magnification(itemX: CGFloat, lensX: CGFloat, capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
+        1 + magnificationPeak * max(0, 1 - abs(lensX - itemX) / pitch(capsuleWidth: capsuleWidth, tabs: tabs))
     }
 
     /// The Lens growing on touch-down and the bar's swell: 89% there at 37ms, 96%
@@ -116,24 +114,25 @@ nonisolated enum TabBarMetric {
     static let compaction = Animation.spring(response: 0.3, dampingFraction: 1)
 
     /// A tab's centre: the middle of its slot.
-    static func centreX(of tab: Tab, capsuleWidth: CGFloat) -> CGFloat {
-        sideInset + bubbleWidth(capsuleWidth: capsuleWidth) * (CGFloat(tab.rawValue) + 0.5)
+    static func centreX(of tab: Tab, capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
+        sideInset + bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs) * (CGFloat(tabs.firstIndex(of: tab) ?? 0) + 0.5)
     }
 
     /// The tab a release picks: the centre nearest the finger's x. Its height does
     /// not matter — Apple's bar switches on a release 150pt above it (MEASURED on
     /// the Air probe, 2026-09-25), so there is no cancel zone.
-    static func tab(atX x: CGFloat, capsuleWidth: CGFloat) -> Tab {
-        Tab.allCases.min {
-            abs(centreX(of: $0, capsuleWidth: capsuleWidth) - x) < abs(centreX(of: $1, capsuleWidth: capsuleWidth) - x)
+    static func tab(atX x: CGFloat, capsuleWidth: CGFloat, tabs: [Tab]) -> Tab {
+        tabs.min {
+            abs(centreX(of: $0, capsuleWidth: capsuleWidth, tabs: tabs) - x)
+                < abs(centreX(of: $1, capsuleWidth: capsuleWidth, tabs: tabs) - x)
         } ?? .town
     }
 
     /// Where the Lens sits under a finger: on it, clamped `lensOvershoot` past the
     /// end centres.
-    static func lensCentreX(fingerX: CGFloat, capsuleWidth: CGFloat) -> CGFloat {
-        let first = centreX(of: .town, capsuleWidth: capsuleWidth) - lensOvershoot
-        let last = centreX(of: .you, capsuleWidth: capsuleWidth) + lensOvershoot
+    static func lensCentreX(fingerX: CGFloat, capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
+        let first = centreX(of: tabs.first ?? .town, capsuleWidth: capsuleWidth, tabs: tabs) - lensOvershoot
+        let last = centreX(of: tabs.last ?? .you, capsuleWidth: capsuleWidth, tabs: tabs) + lensOvershoot
         return min(max(fingerX, first), last)
     }
 }
@@ -147,6 +146,8 @@ nonisolated enum TabBarMetric {
 /// included), follows the finger, and the tab nearest the finger's x on release is
 /// picked, however far above the bar the finger ends.
 struct BlockPartyTabBar: View {
+    /// The tabs it shows, in order (`Tab.bar(business:)`).
+    let tabs: [Tab]
     let selection: Tab
     /// Tap handler — the parent owns the page slide and the haptic, and ignores a
     /// release on the tab that is already selected.
@@ -164,7 +165,7 @@ struct BlockPartyTabBar: View {
     /// A business account's bar: Create, Instagram's plus in a square, in Friends' slot; a tap opens New post
     /// (Jesse, 2026-12-06, business-accounts 03).
     var create = false
-    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town and the Block Party tab;
+    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town;
     /// 0 elsewhere, where the bar stretches back into it (BP app backlog 45).
     var room: CGFloat = 0
 
@@ -175,8 +176,6 @@ struct BlockPartyTabBar: View {
     /// Apple's does: to the end of a tap's travel, or a short collapse after a drag.
     @State private var landing = false
     @State private var landingTask: Task<Void, Never>?
-    /// Taps on Daily, each one a hop of its ! (`DailyMarkGlyph`).
-    @State private var dailyHops = 0
     /// Taps on Search, each one a swoop of the magnifier's shine (`MagnifierGlyph`).
     @State private var searchSwoops = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -198,10 +197,10 @@ struct BlockPartyTabBar: View {
             // crossfades the bubble (see `BubbleGeometry`).
             let lens = reduceMotion ? nil : touch
             let held = lens != nil || (landing && !reduceMotion)
-            let bubbleX = lens.map { TabBarMetric.lensCentreX(fingerX: $0.x, capsuleWidth: width) }
-                ?? TabBarMetric.centreX(of: selection, capsuleWidth: width)
+            let bubbleX = lens.map { TabBarMetric.lensCentreX(fingerX: $0.x, capsuleWidth: width, tabs: tabs) }
+                ?? TabBarMetric.centreX(of: selection, capsuleWidth: width, tabs: tabs)
             let geometry = BubbleGeometry(x: bubbleX,
-                                          size: TabBarMetric.bubbleSize(capsuleWidth: width, held: held),
+                                          size: TabBarMetric.bubbleSize(capsuleWidth: width, tabs: tabs, held: held),
                                           held: held, following: lens?.moved == true,
                                           selection: selection, reduceMotion: reduceMotion)
             ZStack(alignment: .topLeading) {
@@ -220,8 +219,8 @@ struct BlockPartyTabBar: View {
                            height: lens == nil ? 0 : geometry.size.height)
                     .position(x: bubbleX, y: TabBarMetric.height / 2)
                     .transaction { $0.animation = nil }
-                Items(selection: selection, capsuleWidth: width, onSelect: onSelect,
-                      avatarURL: avatarURL, lensX: lens == nil ? nil : bubbleX, dailyHops: dailyHops,
+                Items(tabs: tabs, selection: selection, capsuleWidth: width, onSelect: onSelect,
+                      avatarURL: avatarURL, lensX: lens == nil ? nil : bubbleX,
                       searchSwoops: searchSwoops, friendsDot: friendsDot, friendsLabel: friendsLabel,
                       create: create, dark: colorScheme == .dark)
             }
@@ -241,10 +240,8 @@ struct BlockPartyTabBar: View {
                         land(after: abs(value.translation.width) > 4
                              ? TabBarMetric.collapseAfterDrag : TabBarMetric.landingAfterTap)
                         let tab = TabBarMetric.tab(atX: pressedX(value.location.x, capsule: capsule),
-                                                   capsuleWidth: width)
-                        // Every tap on Daily hops its !, and every tap on Search swoops
-                        // its shine, already-picked included.
-                        if tab == .blockParty && !reduceMotion { dailyHops += 1 }
+                                                   capsuleWidth: width, tabs: tabs)
+                        // Every tap on Search swoops its shine, already-picked included.
                         if tab == .search && !reduceMotion { searchSwoops += 1 }
                         onSelect(tab)
                     }
@@ -358,9 +355,10 @@ struct BlockPartyTabBar: View {
         }
     }
 
-    /// The five items, placed from `TabBarMetric`. No glass, so a test can render
+    /// The items, placed from `TabBarMetric`. No glass, so a test can render
     /// them alone.
     struct Items: View {
+        let tabs: [Tab]
         let selection: Tab
         let capsuleWidth: CGFloat
         var onSelect: (Tab) -> Void
@@ -368,8 +366,6 @@ struct BlockPartyTabBar: View {
         var avatarURL: String? = nil
         /// The Lens centre while held; icons near it magnify.
         var lensX: CGFloat? = nil
-        /// Taps on Daily so far; each one hops the Bp!'s !.
-        var dailyHops = 0
         /// Taps on Search so far; each one swoops the magnifier's shine.
         var searchSwoops = 0
         /// A new friend request's dot on the Friends icon.
@@ -390,7 +386,7 @@ struct BlockPartyTabBar: View {
         var body: some View {
             ZStack(alignment: .topLeading) {
                 // Instagram's bar: icons only, all one ink (`ink`), the selected one filled.
-                ForEach(Tab.allCases) { tab in
+                ForEach(tabs) { tab in
                     icon(tab)
                         .scaleEffect(magnification(tab))
                         .position(x: centreX(tab), y: TabBarMetric.iconCentreY)
@@ -400,14 +396,12 @@ struct BlockPartyTabBar: View {
                 // Frozen chrome owes the reader another way in: the glyph never
                 // grows, so a long press at an accessibility text size has to
                 // enlarge it (docs/rules/architecture.md).
-                ForEach(Tab.allCases) { tab in
+                ForEach(tabs) { tab in
                     Color.clear
-                        .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth), height: TabBarMetric.height)
+                        .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
                         .contentShape(Rectangle())
                         .accessibilityShowsLargeContentViewer {
-                            if tab == .blockParty {
-                                Label(tab.title, image: tab.symbol)
-                            } else if tab == .friends, create {
+                            if tab == .friends, create {
                                 Label("New post", systemImage: Self.createSymbol)
                             } else {
                                 Label(tab.title, systemImage: selection == tab ? tab.selectedSymbol : tab.symbol)
@@ -417,11 +411,11 @@ struct BlockPartyTabBar: View {
                 }
             }
             .frame(width: capsuleWidth, height: TabBarMetric.height, alignment: .topLeading)
-            // VoiceOver sees exactly five tabs, named, not the drawing: the tab
+            // VoiceOver sees exactly the bar's tabs, named, not the drawing: the tab
             // elements are synthetic children laid over the slots.
             .accessibilityChildren {
                 ZStack(alignment: .topLeading) {
-                    ForEach(Tab.allCases) { tab in
+                    ForEach(tabs) { tab in
                         accessibilityElement(tab)
                     }
                 }
@@ -454,11 +448,6 @@ struct BlockPartyTabBar: View {
                     MagnifierGlyph(size: TabBarMetric.searchGlyphSize, bold: selected, swoops: searchSwoops)
                 } else if tab == .town {
                     HouseGlyph(filled: selected)
-                } else if tab == .blockParty {
-                    DailyMarkGlyph(hops: dailyHops)
-                        .frame(width: TabBarMetric.dailyMarkWidth)
-                        // The launch's Bp! lands here: hidden till it does (`LaunchHost`).
-                        .launchLanding()
                 } else if tab == .friends, create {
                     Image(systemName: Self.createSymbol)
                         .font(.glyph(TabBarMetric.iconSize))
@@ -478,12 +467,11 @@ struct BlockPartyTabBar: View {
         private func accessibilityElement(_ tab: Tab) -> some View {
             let selected = selection == tab
             return Color.clear
-                .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth), height: TabBarMetric.height)
+                .frame(width: TabBarMetric.pitch(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
                 .position(x: centreX(tab), y: TabBarMetric.height / 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(tab == .friends ? create ? "New post" : friendsLabel ?? tab.title
-                                    // A business account's Bp! keeps its icon and opens Insights (business-accounts 11).
-                                    : tab == .blockParty && create ? "Insights" : tab.title)
+                // The bar shows no words; VoiceOver still names each tab, Friends too (five-tabs 17).
+                .accessibilityLabel(tab == .friends ? create ? "New post" : friendsLabel ?? tab.title : tab.title)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { onSelect(tab) }
         }
@@ -492,12 +480,12 @@ struct BlockPartyTabBar: View {
         static let createSymbol = "plus.app"
 
         private func centreX(_ tab: Tab) -> CGFloat {
-            TabBarMetric.centreX(of: tab, capsuleWidth: capsuleWidth)
+            TabBarMetric.centreX(of: tab, capsuleWidth: capsuleWidth, tabs: tabs)
         }
 
         private func magnification(_ tab: Tab) -> CGFloat {
             guard let lensX else { return 1 }
-            return TabBarMetric.magnification(itemX: centreX(tab), lensX: lensX, capsuleWidth: capsuleWidth)
+            return TabBarMetric.magnification(itemX: centreX(tab), lensX: lensX, capsuleWidth: capsuleWidth, tabs: tabs)
         }
     }
 }

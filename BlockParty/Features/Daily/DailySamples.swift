@@ -1,24 +1,13 @@
 //
-//  DailySuggestions.swift
-//  Block Party — Daily's Suggestions and Friends are going: the day's events that match your
-//  interests, and the ones friends are going to, as rows of Town cards (`DailyRows.swift`;
-//  `docs/plans/daily-tab/SPEC.md` §4 and tickets 20 and 21 in the BP app folder).
+//  DailySamples.swift
+//  Block Party — the sample Events for Friends are going under DEBUG `-daily-samples` (BP app daily-tab 21). The
+//  Block Party tab's Suggestions row left with the tab (five-tabs 17).
 //
 
 import SwiftUI
 
 extension DailyEvent {
-    /// DEBUG `-daily-samples`: the sample Suggestions, in place of the Town feed's
-    /// (`suggestions(from:…)`, daily-tab 20). nil otherwise.
-    static func sampleSuggestions(now: Date) -> [DailyEvent]? {
-        #if DEBUG
-        return DailySamples.on ? suggestionSamples(on: now) : nil
-        #else
-        return nil
-        #endif
-    }
-
-    /// DEBUG `-daily-samples`: three of the sample Suggestions with friends going, in place of the
+    /// DEBUG `-daily-samples`: three of the sample Events with friends going, in place of the
     /// Town feed's (`friendsGoing(from:…)`, daily-tab 21). nil otherwise. INVENTED names.
     static func sampleFriendsGoing(now: Date) -> [DailyEvent]? {
         #if DEBUG
@@ -73,27 +62,4 @@ extension DailyEvent {
         ]
     }
     #endif
-}
-
-/// The section: "For you today" over a row of the smaller Town cards (Jesse at daily-tab 20's
-/// Check-in 1; it was Airbnb's "Happening today" row under a "Suggestions" label).
-struct SuggestionsSection: View {
-    let events: [DailyEvent]
-    let now: Date
-
-    var body: some View {
-        DailyCardRow(title: "For you today", events: events, size: DailyRowMetric.suggestionSize,
-                     titleSize: DailyRowMetric.suggestionTitle, showsFriends: false, now: now)
-    }
-}
-
-/// Friends are going: the bigger Town cards, the friends' faces on each (daily-tab 21).
-struct FriendsGoingSection: View {
-    let events: [DailyEvent]
-    let now: Date
-
-    var body: some View {
-        DailyCardRow(title: "Friends are going", events: events, size: DailyRowMetric.friendsSize,
-                     titleSize: DailyRowMetric.friendsTitle, showsFriends: true, now: now)
-    }
 }

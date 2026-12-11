@@ -83,7 +83,7 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: NotificationsRoute.self) { _ in
                 NotificationsPage(pill: session.helloPill).timesOpen("bell").modifier(ShellPage(session: session))
             }
-            // The Event calendar from the Block Party tab's week (five-tabs 13).
+            // The Event calendar from the Friends tab's week (five-tabs 13, 17).
             .navigationDestination(for: CalendarRoute.self) {
                 EventCalendarPage(day: $0.day).timesOpen("calendar").modifier(ShellPage(session: session))
             }

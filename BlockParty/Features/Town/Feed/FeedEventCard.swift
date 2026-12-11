@@ -33,7 +33,7 @@ struct FeedEventCard: View {
     /// Share in the card's hold menu.
     let onShare: (() -> Void)?
     let debugAutoplay: Bool
-    /// Its sides: the Town feed's 8 (`TownFeedMetric.cardInset`), the Block Party tab's 16.
+    /// Its sides: the Town feed's 8 (`TownFeedMetric.cardInset`).
     let inset: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion

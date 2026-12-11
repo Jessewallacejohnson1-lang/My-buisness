@@ -4,8 +4,9 @@
 //  references/robinhood-opening, 2026-12-01: "try 275", "yes today and keep made by jesse"):
 //  BlockParty. standing still where Robinhood's feather stands, held; then (2026-12-02: "copy the
 //  cashapp opening ref pretty closly", BP app references/robinhood-opening/cashapp) the yellow
-//  draws in to a circle that carries it, clicked into Bp!, down into the tab bar's Bp!; or, with
-//  nowhere to go, the yellow fades.
+//  draws in to a circle that carries it, clicked into a +, down into the Post button, where the
+//  circle becomes the button (five-tabs 17: "the splash screen yellow goes into and creates the plus
+//  sign on the bottom right"); or, with nowhere to go, the word shoots out at you or the yellow fades.
 //
 
 import XCTest
@@ -19,16 +20,17 @@ final class LaunchMotionTests: XCTestCase {
         .deletingLastPathComponent()      // repo root
 
     private static let phone = CGSize(width: 402, height: 874)
-    /// The tab bar's Bp! on an iPhone 16 Pro, about where the bar puts it.
-    private static let tab = CGRect(x: 110, y: 815, width: 39.15, height: 22)
-    private let close = LaunchMotion(screen: phone, ending: .tab(tab))
+    /// The Post button on an iPhone 16 Pro, where `PostButtonMetric.centre` puts it.
+    private static let button = CGRect(x: 321, y: 793, width: 60, height: 60)
+    private let close = LaunchMotion(screen: phone, ending: .button(button))
     private let fade = LaunchMotion(screen: phone, ending: .fade)
     private let shoot = LaunchMotion(screen: phone, ending: .zoom)
 
-    /// How far the circle has shrunk toward its end, `e` seconds into the close, 0 to 1.
+    /// How far the circle has shrunk toward its end, the button, `e` seconds into the close, 0 to 1.
     private func shrunk(_ e: Double) throws -> CGFloat {
         let start = try XCTUnwrap(close.frame(at: LaunchMotion.hold + 0.0001).disc).radius
-        return 1 - (try XCTUnwrap(close.frame(at: LaunchMotion.hold + e).disc).radius) / start
+        let end = Self.button.width / 2
+        return (start - (try XCTUnwrap(close.frame(at: LaunchMotion.hold + e).disc).radius)) / (start - end)
     }
 
     /// Its middle 260 pt down an iPhone 16 Pro, as the feather's on Jesse's screenshot.
@@ -59,7 +61,7 @@ final class LaunchMotionTests: XCTestCase {
             XCTAssertEqual(still.centre.y, 260, accuracy: 0.1)
             XCTAssertEqual(still.width, LaunchMotion.nameInk.width, accuracy: 0.01)
             XCTAssertNil(still.disc)
-            XCTAssertFalse(still.bp)
+            XCTAssertFalse(still.plus)
             XCTAssertEqual(motion.frame(at: LaunchMotion.hold), still, "it holds")
         }
     }
@@ -119,37 +121,38 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(start.dressing, 1, accuracy: 0.01, "the still's glass edge and signature")
         XCTAssertEqual(close.frame(at: LaunchMotion.hold + 0.1).dressing, 0, "gone once the circle shows")
         let mid = close.frame(at: LaunchMotion.hold + 0.18)
-        XCTAssertEqual((mid.centre.y - 260) / (Self.tab.midY - 260), 0.65, accuracy: 0.03)
+        XCTAssertEqual((mid.centre.y - 260) / (Self.button.midY - 260), 0.65, accuracy: 0.03)
         XCTAssertEqual(mid.centre, try XCTUnwrap(mid.disc).centre, "the word rides in the circle's middle")
     }
 
-    /// On the way the word clicks together into Bp!, faster and faster, the word's width becoming
-    /// Bp!'s, where Bp! takes over; and Bp! arrives on the tab bar's own, its size, as the yellow goes.
-    func testTheWordClicksIntoBpAndArrivesOnTheTabs() throws {
+    /// On the way the word clicks together into a +, faster and faster, the word's width becoming the +'s, where the +
+    /// takes over; and the circle arrives as the Post button, its + the button's own, as the rest of the yellow goes.
+    func testTheWordClicksIntoThePlusAndTheCircleBecomesThePostButton() throws {
         let clickAt = LaunchMotion.hold + LaunchMotion.clickAt
         XCTAssertEqual(close.frame(at: clickAt).squeeze, 0, accuracy: 0.001)
         XCTAssertLessThan(close.frame(at: clickAt + LaunchMotion.click / 2).squeeze, 0.25, "slow, then snapping shut")
         let clicked = close.frame(at: clickAt + LaunchMotion.click + 0.0001)
-        XCTAssertTrue(clicked.bp)
-        XCTAssertEqual(clicked.width, clicked.height * LaunchMotion.markAspect, accuracy: 0.01)
+        XCTAssertTrue(clicked.plus)
+        XCTAssertEqual(clicked.width, clicked.height, accuracy: 0.01, "the + is as wide as it is tall")
         XCTAssertEqual(close.frame(at: clickAt + LaunchMotion.click - 0.0001).width, clicked.width, accuracy: 1.5,
-                       "the word is Bp!'s width when Bp! takes over")
+                       "the word is the +'s width when the + takes over")
 
-        let tab = Self.tab
+        let button = Self.button
         XCTAssertFalse(close.frame(at: LaunchMotion.landsAt - 0.001).landed)
         let landed = close.frame(at: LaunchMotion.landsAt + 0.0001)
         XCTAssertTrue(landed.landed)
         XCTAssertTrue(landed.done)
-        XCTAssertEqual(landed.centre.x, tab.midX, accuracy: 0.01)
-        XCTAssertEqual(landed.centre.y, tab.midY, accuracy: 0.01)
-        XCTAssertEqual(landed.height, tab.height, accuracy: 0.01)
-        XCTAssertEqual(landed.width, tab.width, accuracy: 0.05)
-        XCTAssertEqual(try XCTUnwrap(landed.disc).radius, 0, accuracy: 0.01)
-        XCTAssertEqual(landed.yellow, 0, accuracy: 0.0001)
+        XCTAssertEqual(landed.centre.x, button.midX, accuracy: 0.01)
+        XCTAssertEqual(landed.centre.y, button.midY, accuracy: 0.01)
+        XCTAssertEqual(landed.height, PostButtonMetric.glyph, accuracy: 0.01, "the button's own +")
+        XCTAssertEqual(landed.width, PostButtonMetric.glyph, accuracy: 0.05)
+        XCTAssertEqual(try XCTUnwrap(landed.disc).radius, PostButtonMetric.size / 2, accuracy: 0.01,
+                       "the circle stops at the button, as Cash App's at its $")
+        XCTAssertLessThan(landed.yellow, 0.01, "only the button's yellow is left")
         XCTAssertLessThan(LaunchMotion.landsAt, 0.75, "it plays in under 0.75 s")
     }
 
-    /// No jumps, no bounce: from the still to the tab the circle only shrinks and the word only
+    /// No jumps, no bounce: from the still to the button the circle only shrinks and the word only
     /// moves a little each frame, never back up.
     func testNothingJumpsOrBounces() {
         var last = close.frame(at: LaunchMotion.hold + 0.0001)

@@ -436,17 +436,6 @@ struct CommunityAPI {
         return rows
     }
 
-    /// News from the places you follow (BP app daily-tab 23): every live story of theirs, newest first, 10 at
-    /// most, in the Town feed's own rows, worked out by `get_following_news`. A real account's: signed out
-    /// there are none.
-    func getFollowingNews() async throws -> [TownNews] {
-        let data = try await db.rpc("get_following_news")
-        return try Self.townFeedLines(from: data).compactMap { line -> TownNews? in
-            if case .news(let news) = line { return news }
-            return nil
-        }
-    }
-
     /// Each News's post's own words, by id (BP app town-feed 65): `board_items.post_words`, which the public key reads
     /// on a published News, and its place's `places.id`, so the page's logo opens the place's page. A News with no
     /// words of its own isn't in the answer.

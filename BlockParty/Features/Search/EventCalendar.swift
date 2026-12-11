@@ -194,7 +194,7 @@ enum EventCalendar {
     /// Each day's Events with the one whose photo its circle shows first: the week's rule (`DailyWeek.photoFirst`),
     /// a month at a time, so a photo repeats only on a day of that month with no other (Jesse, five-tabs 15: "i dont
     /// want reapeting photos on calender unless its our only option"). A month walks from today, then its earlier
-    /// days, so the Block Party tab's week and the calendar show the same photo on the same day.
+    /// days, so the Friends tab's week and the calendar show the same photo on the same day.
     static func photoFirst(_ byDay: [Date: [DailyEvent]], today: Date) -> [Date: [DailyEvent]] {
         var months: [Date: [Date]] = [:]
         for day in byDay.keys { months[month(of: day), default: []].append(day) }
@@ -233,7 +233,7 @@ enum EventCalendar {
     }
 }
 
-/// The Event calendar on its own page from the Block Party tab's week (five-tabs 13): over the tab bar as every page
+/// The Event calendar on its own page from the Friends tab's week (five-tabs 13): over the tab bar as every page
 /// the app opens, its back chevron on the page's white, no search field or pills, open on the week's day.
 struct EventCalendarPage: View {
     let day: Date
@@ -283,7 +283,7 @@ struct EventCalendarView: View {
     @State private var step = 0
     @Namespace private var ring
 
-    /// `start`: the day it opens on, the one the Block Party tab's week shows (five-tabs 13); nil is today.
+    /// `start`: the day it opens on, the one the Friends tab's week shows (five-tabs 13); nil is today.
     @MainActor init(start: Date? = nil) {
         _shown = State(initialValue: start.map(EventCalendar.month(of:)))
         _picked = State(initialValue: start)

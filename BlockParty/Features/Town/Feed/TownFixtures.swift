@@ -543,7 +543,7 @@ enum TownFixtures {
     ]
 
     /// `-whole-flyer <url>#<width over height>`: the first card wears that flyer whole (BP app town-feed 57), as
-    /// the Block Party tab's samples do; square with no shape after the #.
+    /// the Event of the day samples do; square with no shape after the #.
     static var wholeFlyer: FeedCardImageSource? {
         LaunchFlags.value(.wholeFlyer).flatMap { URL(string: $0) }
             .map { .placePhoto($0, credit: nil, aspect: $0.fragment.flatMap(Double.init)) }

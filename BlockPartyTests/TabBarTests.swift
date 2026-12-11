@@ -1,12 +1,14 @@
 //
 //  TabBarTests.swift
-//  Block Party — pins the tab bar: five destinations, Instagram's measured
-//  geometry, and the one ink it draws, with BP yellow only in the Friends dot.
+//  Block Party — pins the tab bar: a neighbour's four destinations and an Owner's five,
+//  Instagram's measured geometry, and the one ink it draws, with BP yellow only in the
+//  Friends dot.
 //
-//  The first two tests keep the bar at five: `Tab` names the five destinations in
-//  order, and the bar draws one slot per `Tab` case and nothing else. (It carried a
-//  fifth, non-tab Create slot from 2026-09-21 until posting was paused 2026-09-24;
-//  Friends took the middle on 2026-11-01, BP app docs/plans/five-tabs.)
+//  The first two tests keep the bar to its tabs: `Tab.bar` names each account's in order,
+//  and the bar draws one slot per tab it is handed and nothing else. (It carried a
+//  non-tab Create slot from 2026-09-21 until posting was paused 2026-09-24; Friends took
+//  the middle on 2026-11-01, BP app docs/plans/five-tabs; the Block Party tab left on
+//  2026-12-10, five-tabs 17, and an Owner's Insights took its slot.)
 //
 //  The geometry tests pin `TabBarMetric` to Instagram's bar (2026-09-27,
 //  `references/instagram-tab-bar/MEASURED.md`): equal slots inside a 9pt side
@@ -31,8 +33,9 @@ private typealias Tab = BlockParty.Tab
 @MainActor
 final class TabBarTests: XCTestCase {
 
-    func testTheBarHasExactlyFiveDestinationsInOrder() {
-        XCTAssertEqual(Tab.allCases, [.town, .blockParty, .friends, .search, .you])
+    func testEachBarHasItsDestinationsInOrder() {
+        XCTAssertEqual(Tab.bar(business: false), [.town, .friends, .search, .you])
+        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .friends, .search, .you])
     }
 
     func testTheBarDrawsOneSlotPerTab() throws {
@@ -50,8 +53,8 @@ final class TabBarTests: XCTestCase {
         let bar = source[start.lowerBound..<end]
 
         XCTAssertTrue(
-            bar.contains("ForEach(Tab.allCases"),
-            "The tab bar must build its slots with ForEach(Tab.allCases), one per destination and nothing else."
+            bar.contains("ForEach(tabs)") && !bar.contains("Tab.allCases"),
+            "The tab bar must build its slots with ForEach(tabs), one per destination it is handed and nothing else."
         )
     }
 
@@ -63,32 +66,39 @@ final class TabBarTests: XCTestCase {
     func testSlotsSplitTheCapsuleEvenlyInsideInstagramsInset() {
         XCTAssertEqual(TabBarMetric.height, 60)
         XCTAssertEqual((TabBarMetric.height - TabBarMetric.bubbleHeight) / 2, 5)
-        for width: CGFloat in [351, 378] {
-            let bubble = TabBarMetric.bubbleWidth(capsuleWidth: width)
-            let centre = { (tab: Tab) in TabBarMetric.centreX(of: tab, capsuleWidth: width) }
-            XCTAssertEqual(centre(.town) - bubble / 2, 9, accuracy: 0.001, "first bubble at \(width)")
-            XCTAssertEqual(centre(.you) + bubble / 2, width - 9, accuracy: 0.001, "last bubble at \(width)")
-            XCTAssertEqual(TabBarMetric.pitch(capsuleWidth: width), bubble, accuracy: 0.001,
-                           "neighbouring bubbles touch at \(width)")
+        for tabs in [bar, Tab.bar(business: true)] {
+            for width: CGFloat in [351, 378] {
+                let bubble = TabBarMetric.bubbleWidth(capsuleWidth: width, tabs: tabs)
+                let centre = { (tab: Tab) in TabBarMetric.centreX(of: tab, capsuleWidth: width, tabs: tabs) }
+                XCTAssertEqual(centre(.town) - bubble / 2, 9, accuracy: 0.001, "first bubble at \(width)")
+                XCTAssertEqual(centre(.you) + bubble / 2, width - 9, accuracy: 0.001, "last bubble at \(width)")
+                XCTAssertEqual(centre(.friends) - centre(.town), bubble * CGFloat(tabs.firstIndex(of: .friends)!),
+                               accuracy: 0.001, "even slots at \(width)")
+                XCTAssertEqual(TabBarMetric.pitch(capsuleWidth: width, tabs: tabs), bubble, accuracy: 0.001,
+                               "neighbouring bubbles touch at \(width)")
+            }
         }
+        XCTAssertEqual(TabBarMetric.bubbleWidth(capsuleWidth: 351, tabs: bar), (351 - 18) / 4, accuracy: 0.001,
+                       "a neighbour's four tabs share the same bar evenly")
     }
 
     /// Picks by x alone. Apple's bar switches on a release 150pt ABOVE it (Air
     /// pre-step (c)), so there is no cancel zone and no nil.
     func testReleasePointPicksTheTabUnderTheFinger() {
         let width: CGFloat = 351
-        let centre = { (tab: Tab) in TabBarMetric.centreX(of: tab, capsuleWidth: width) }
-
-        for tab in Tab.allCases {
-            XCTAssertEqual(TabBarMetric.tab(atX: centre(tab), capsuleWidth: width), tab)
+        for tabs in [bar, Tab.bar(business: true)] {
+            let centre = { (tab: Tab) in TabBarMetric.centreX(of: tab, capsuleWidth: width, tabs: tabs) }
+            for tab in tabs {
+                XCTAssertEqual(TabBarMetric.tab(atX: centre(tab), capsuleWidth: width, tabs: tabs), tab)
+            }
+            for (left, right) in zip(tabs, tabs.dropFirst()) {
+                let midpoint = (centre(left) + centre(right)) / 2
+                XCTAssertEqual(TabBarMetric.tab(atX: midpoint - 1, capsuleWidth: width, tabs: tabs), left)
+                XCTAssertEqual(TabBarMetric.tab(atX: midpoint + 1, capsuleWidth: width, tabs: tabs), right)
+            }
+            XCTAssertEqual(TabBarMetric.tab(atX: -60, capsuleWidth: width, tabs: tabs), .town)
+            XCTAssertEqual(TabBarMetric.tab(atX: width + 60, capsuleWidth: width, tabs: tabs), .you)
         }
-        for (left, right) in zip(Tab.allCases, Tab.allCases.dropFirst()) {
-            let midpoint = (centre(left) + centre(right)) / 2
-            XCTAssertEqual(TabBarMetric.tab(atX: midpoint - 1, capsuleWidth: width), left)
-            XCTAssertEqual(TabBarMetric.tab(atX: midpoint + 1, capsuleWidth: width), right)
-        }
-        XCTAssertEqual(TabBarMetric.tab(atX: -60, capsuleWidth: width), .town)
-        XCTAssertEqual(TabBarMetric.tab(atX: width + 60, capsuleWidth: width), .you)
     }
 
     /// Between the stops the Lens sits under the finger; past them it parks 9pt
@@ -96,16 +106,16 @@ final class TabBarTests: XCTestCase {
     /// MEASURED.md` §3.5; the left end mirrors it).
     func testLensCentreFollowsFingerAndClampsAtTheEnds() {
         let width: CGFloat = 351
-        let first = TabBarMetric.centreX(of: .town, capsuleWidth: width) - 9
-        let last = TabBarMetric.centreX(of: .you, capsuleWidth: width) + 9
-        for finger in stride(from: CGFloat(50), through: 300, by: 25) {
-            XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width), finger, accuracy: 0.001)
+        let first = TabBarMetric.centreX(of: .town, capsuleWidth: width, tabs: bar) - 9
+        let last = TabBarMetric.centreX(of: .you, capsuleWidth: width, tabs: bar) + 9
+        for finger in stride(from: CGFloat(75), through: 275, by: 25) {
+            XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width, tabs: bar), finger, accuracy: 0.001)
         }
         for finger: CGFloat in [-80, 0, 30] {
-            XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width), first, accuracy: 0.001)
+            XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width, tabs: bar), first, accuracy: 0.001)
         }
-        for finger: CGFloat in [320, width, width + 80] {
-            XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width), last, accuracy: 0.001)
+        for finger: CGFloat in [325, width, width + 80] {
+            XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width, tabs: bar), last, accuracy: 0.001)
         }
     }
 
@@ -115,7 +125,7 @@ final class TabBarTests: XCTestCase {
     /// filled house covers far more of its box than the outline does.
     func testSelectedIconIsFilledInTheSameInk() throws {
         let selected = try renderedItems(selected: .town)
-        let unselected = try renderedItems(selected: .blockParty)
+        let unselected = try renderedItems(selected: .friends)
         let inkPixels = { (bitmap: TabBarBitmap) in
             bitmap.pixels(in: self.iconBox(.town)).filter { self.isInkDark($0.0, $0.1, $0.2, $0.3) }.count
         }
@@ -123,22 +133,22 @@ final class TabBarTests: XCTestCase {
                              "the selected house is not filled")
     }
 
-    /// Daily's Bp! is a logo, not a symbol: it has no outline form, so it draws the same
-    /// picked or not and only the grey bubble (not in this render) marks it (Jesse,
-    /// 2026-10-29). Equal ink both ways fails if an outlined Bp! ever comes back.
-    func testDailyMarkIsSolidPickedOrNot() throws {
+    /// An Owner's Insights is Apple's bar chart, outline at rest and filled when picked, like the other symbols
+    /// (five-tabs 17: the Bp! it replaced stayed solid both ways).
+    func testInsightsIsFilledWhenPicked() throws {
         let inkPixels = { (bitmap: TabBarBitmap) in
-            bitmap.pixels(in: self.iconBox(.blockParty)).filter { self.isInkDark($0.0, $0.1, $0.2, $0.3) }.count
+            bitmap.pixels(in: self.iconBox(.insights, tabs: self.owner)).filter { self.isInkDark($0.0, $0.1, $0.2, $0.3) }.count
         }
-        let picked = inkPixels(try renderedItems(selected: .blockParty))
-        XCTAssertGreaterThan(picked, 0, "Daily's Bp! is not drawn")
-        XCTAssertEqual(picked, inkPixels(try renderedItems(selected: .town)), "Daily's Bp! changes when picked")
+        let picked = inkPixels(try renderedItems(selected: .insights, tabs: owner))
+        let resting = inkPixels(try renderedItems(selected: .town, tabs: owner))
+        XCTAssertGreaterThan(resting, 0, "Insights is not drawn")
+        XCTAssertGreaterThan(picked, resting, "Insights is not filled when picked")
     }
 
     func testEveryIconIsInkAndNothingIsYellow() throws {
         let bitmap = try renderedItems(selected: .town)
 
-        for tab in Tab.allCases {
+        for tab in bar {
             let darkest = try XCTUnwrap(bitmap.pixels(in: iconBox(tab)).filter { $0.3 > 200 }
                 .min { Int($0.0) + Int($0.1) + Int($0.2) < Int($1.0) + Int($1.1) + Int($1.2) },
                 "\(tab) icon: nothing drawn")
@@ -161,13 +171,13 @@ final class TabBarTests: XCTestCase {
     /// Instagram's dark bar draws white icons (BP app backlog 36). Black there read 1.6:1.
     func testInDarkModeEveryIconIsLightInk() throws {
         let renderer = ImageRenderer(
-            content: BlockPartyTabBar.Items(selection: .town, capsuleWidth: width, onSelect: { _ in }, dark: true)
+            content: BlockPartyTabBar.Items(tabs: bar, selection: .town, capsuleWidth: width, onSelect: { _ in }, dark: true)
                 .frame(width: width, height: TabBarMetric.height)
                 .background(Hue.paper.onDarkCanvas)
         )
         renderer.scale = scale
         let bitmap = try TabBarBitmap(cgImage: XCTUnwrap(renderer.cgImage))
-        for tab in Tab.allCases {
+        for tab in bar {
             let lightest = try XCTUnwrap(bitmap.pixels(in: iconBox(tab)).filter { $0.3 > 200 }
                 .max { Int($0.0) + Int($0.1) + Int($0.2) < Int($1.0) + Int($1.1) + Int($1.2) },
                 "\(tab) icon: nothing drawn")
@@ -202,10 +212,13 @@ final class TabBarTests: XCTestCase {
 
     private let scale: CGFloat = 3
     private let width: CGFloat = 351
+    /// A neighbour's bar, and an Owner's.
+    private let bar = Tab.bar(business: false)
+    private let owner = Tab.bar(business: true)
 
-    private func renderedItems(selected: Tab, friendsDot: Bool = false) throws -> TabBarBitmap {
+    private func renderedItems(selected: Tab, friendsDot: Bool = false, tabs: [Tab]? = nil) throws -> TabBarBitmap {
         let renderer = ImageRenderer(
-            content: BlockPartyTabBar.Items(selection: selected, capsuleWidth: width, onSelect: { _ in },
+            content: BlockPartyTabBar.Items(tabs: tabs ?? bar, selection: selected, capsuleWidth: width, onSelect: { _ in },
                                             friendsDot: friendsDot)
                 .frame(width: width, height: TabBarMetric.height)
                 .background(Hue.paper)
@@ -215,8 +228,8 @@ final class TabBarTests: XCTestCase {
     }
 
     /// A 30pt square around the icon's centre.
-    private func iconBox(_ tab: Tab) -> CGRect {
-        let x = TabBarMetric.centreX(of: tab, capsuleWidth: width)
+    private func iconBox(_ tab: Tab, tabs: [Tab]? = nil) -> CGRect {
+        let x = TabBarMetric.centreX(of: tab, capsuleWidth: width, tabs: tabs ?? bar)
         return pixelRect(x: x - 15, y: TabBarMetric.iconCentreY - 15, width: 30, height: 30)
     }
 

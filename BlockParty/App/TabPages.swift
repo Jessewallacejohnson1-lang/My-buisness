@@ -83,7 +83,7 @@ private struct OnScreen: ViewModifier {
 
 /// A kept tab that the shell's own changes (the tab switch above all) leave alone: it is drawn again
 /// only when `key` changes, or when a model its page reads changes (Observation tracks those reads
-/// here). Without it every switch drew all five tabs again, since each page is made with new closures.
+/// here). Without it every switch drew every tab again, since each page is made with new closures.
 struct KeptTab<Content: View>: View, Equatable {
     let page: Tab
     /// The shell's own state the page is made from; the models it reads need no entry.
@@ -102,6 +102,8 @@ final class TabSelection {
     var visited: Set<Tab> = []
     /// The tab sliding off during a switch, shown until its slide ends.
     var leaving: Tab?
+    /// The tabs this account's bar shows (`Tab.bar(business:)`): an Owner's has Insights, a neighbour's not.
+    @ObservationIgnored var bar: [Tab] = Tab.bar(business: false)
     /// The tab on screen, or the one a tap went to while its first page is drawn: a later tap or route takes its
     /// place, and a slide still waiting for a page gives way.
     @ObservationIgnored var going: Tab
@@ -112,13 +114,13 @@ final class TabSelection {
     }
 
     /// Every tab's page is made: visited, or the one on screen.
-    var allBuilt: Bool { Tab.allCases.allSatisfy { visited.contains($0) || $0 == tab } }
+    var allBuilt: Bool { bar.allSatisfy { visited.contains($0) || $0 == tab } }
 
     /// The next page to make before its first tap, in the bar's order (BP app tab-lag 05): none while a tab
     /// slides or waits for its page, since making one then would stall that slide.
     func nextEarly() -> Tab? {
         guard leaving == nil, going == tab else { return nil }
-        return Tab.allCases.first { !visited.contains($0) && $0 != tab }
+        return bar.first { !visited.contains($0) && $0 != tab }
     }
 }
 

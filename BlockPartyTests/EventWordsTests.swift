@@ -2,7 +2,7 @@
 //  EventWordsTests.swift
 //  BlockPartyTests — an Event's when in words, from the event-time module's named forms (BP app codebase-health-3
 //  09): every screen that shows the same form says the same words for the same Event at the same minute. Takes over
-//  SmallListsCountdownTests (happening-now 07): the Block Party tab, Following, the Agenda and Liked, the Event
+//  SmallListsCountdownTests (happening-now 07): the Agenda and Liked, the Event
 //  calendar, Search's tiles and part of the day row, a Profile's Going rows and the Town card count down alike.
 //
 
@@ -43,16 +43,13 @@ final class EventWordsTests: XCTestCase {
     /// The agreement: at each minute from an hour out to on, every screen with the countdown form says one thing.
     func testEveryScreenSaysTheSameWhen() {
         let item = card(), music = event(item)
-        let following = DailyFollowing(id: "f", name: "St. Joseph Parks & Rec", what: "Music in Millstream Park.",
-                                       event: music)
         let model = search()
         model.show(events: [item], now: at(12))
         let row = model.row(.event).first
         for (moment, words) in [(at(17, 59), "7 PM"), (at(18), "In 60 min"), (at(18, 40), "In 20 min"),
                                 (at(18, 59), "In 1 min"), (at(19), "Now"), (at(19, 30), "Now")] {
             let said: [String: String?] = [
-                "Block Party tab, Event calendar, place page": music.startTime(now: moment),
-                "Following": following.time(now: moment),
+                "Event calendar, place page": music.startTime(now: moment),
                 "Agenda": AgendaCards.when(music, now: moment, withDay: false, pill: nil).text,
                 "Search tile": SearchModel.events(from: [item], now: moment).first?.sub,
                 "Search's part of the day": model.happening(at: moment).first?.sub,

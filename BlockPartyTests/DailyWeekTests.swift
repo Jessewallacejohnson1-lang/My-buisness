@@ -40,15 +40,6 @@ final class DailyWeekTests: XCTestCase {
         XCTAssertEqual(days[3].start.timeIntervalSince(days[2].start), 25 * 3600, "Nov 1 is 25 hours long")
     }
 
-    /// The page shows the picked day, or today with none picked or once the picked day has gone by.
-    func testThePageShowsThePickedDayUntilItGoesBy() {
-        XCTAssertEqual(DailyWeek.shown(picked: nil, today: "2026-10-21"), "2026-10-21")
-        XCTAssertEqual(DailyWeek.shown(picked: "2026-10-24", today: "2026-10-21"), "2026-10-24")
-        XCTAssertEqual(DailyWeek.shown(picked: "2026-10-21", today: "2026-10-21"), "2026-10-21")
-        XCTAssertEqual(DailyWeek.shown(picked: "2026-10-20", today: "2026-10-21"), "2026-10-21",
-                       "past midnight, yesterday's pick gives way to today")
-    }
-
     /// The week's photo circles (five-tabs 13): each day's first Event with a photo no day before it shows comes first,
     /// so a photo repeats only on a day with no other, one photo in two folders counting once; every Event stays, for
     /// the count; a day with none is empty; and before the calendar's read there is nothing.

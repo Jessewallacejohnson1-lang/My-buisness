@@ -23,7 +23,7 @@ nonisolated enum TownFeedMetric {
 
     /// In the Town feed itself, a card's sides and the room between two cards: Nextdoor's 8
     /// (Jesse, 2026-12-07, BP app references/card-spacing). The lines between cards keep to the
-    /// same edge. The Block Party tab draws the same cards at `contentInset`.
+    /// same edge.
     static let cardInset: CGFloat = 8
     static let cardGap: CGFloat = 8
 

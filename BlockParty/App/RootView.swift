@@ -5,17 +5,19 @@
 
 import SwiftUI
 
-/// The five destinations, in bar order (2026-09-18; Search took Business's slot on
-/// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs).
+/// The destinations, in bar order (2026-09-18; Search took Business's slot on
+/// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
+/// the Block Party tab left on 2026-12-10, five-tabs 17: a neighbour's bar is four tabs, an
+/// Owner's keeps Insights in its place, `bar(business:)`).
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
 enum Tab: Int, CaseIterable, Identifiable {
     /// The town feed — everything happening on the block, for everyone.
     case town
-    /// The Block Party tab (Daily until five-tabs 04): the neighbour's own paper, the town feed
-    /// crossed with what they follow.
-    case blockParty
+    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in the slot the Block Party tab
+    /// had (five-tabs 17: "it turns into an Insights tab"). A neighbour's bar has no such tab.
+    case insights
     /// Friends, in the middle: neighbours, requests, what friends are going to, and Groups.
     /// It was a page pushed from the Town bar's friends mark until 2026-11-01.
     case friends
@@ -29,7 +31,7 @@ enum Tab: Int, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .town:     return "Town"
-        case .blockParty:    return "Block Party"
+        case .insights: return "Insights"
         case .friends:  return "Friends"
         case .search:   return "Search"
         case .you:      return "You"
@@ -40,13 +42,12 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// `selectedSymbol` in the same ink, as Instagram's bar does. Search draws BP's own
     /// traced magnifier instead (`MagnifierGlyph`), and Town BP's own rounder house
     /// (`HouseGlyph`, 2026-10-30); their names are only large-content stand-ins.
-    /// Daily's is not an SF Symbol: it names the `DailyMark` asset, the app
-    /// icon's own Bp! letters (Jesse, 2026-10-29). Friends is Apple's two people, the mark that
+    /// Insights is Apple's bar chart (five-tabs 17). Friends is Apple's two people, the mark that
     /// led the Town bar, as Facebook's Friends tab draws them.
     var symbol: String {
         switch self {
         case .town:     return "house"
-        case .blockParty:    return "DailyMark"
+        case .insights: return "chart.bar"
         case .friends:  return "person.2"
         case .search:   return "magnifyingglass"
         case .you:      return "person"
@@ -54,9 +55,13 @@ enum Tab: Int, CaseIterable, Identifiable {
     }
 
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
-    /// Daily's Bp! is a logo with no outline form, so it stays solid and the grey
-    /// bubble alone shows it's picked (Jesse, 2026-10-29).
-    var selectedSymbol: String { self == .search || self == .blockParty ? symbol : symbol + ".fill" }
+    var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
+
+    /// The tabs a bar shows, in order: an Owner's has Insights second (and Create in Friends' slot); a
+    /// neighbour's is Town, Friends, Search and You (five-tabs 17).
+    static func bar(business: Bool) -> [Tab] {
+        business ? allCases : allCases.filter { $0 != .insights }
+    }
 }
 
 struct RootView: View {
@@ -107,7 +112,7 @@ struct RootView: View {
         // silently do nothing on exactly the screens used to verify it.
         //
         // `.system` resolves to no request, so the app keeps following the phone —
-        // except while the Town feed or the Block Party tab holds the clock (`AppearanceStore.holdsClock`),
+        // except while the Town feed holds the clock (`AppearanceStore.holdsClock`),
         // when it requests the phone's own scheme: with no request iOS 26 inks the
         // clock from whatever scrolls under it, white over every dark photo.
         // `.light` / `.dark` turn the hosting window's interface style over, which is
@@ -290,7 +295,7 @@ struct MainTabsView: View {
         if ProfileView.debugSettings() { session.opener.push(SettingsRoute()) }
     }
 
-    /// DEBUG-only: `-open-tab town|daily|friends|search|you` launch argument selects
+    /// DEBUG-only: `-open-tab town|insights|friends|search|you` launch argument selects
     /// the starting tab, so simulator verification can screenshot any tab
     /// without UI driving. No effect in release builds or without the flag.
     private static func initialTab() -> Tab {
@@ -300,7 +305,7 @@ struct MainTabsView: View {
         if let tab = LaunchFlags.value(.openTab) {
             switch tab {
             case "town":     return .town
-            case "daily", "blockparty": return .blockParty
+            case "insights": return .insights
             case "friends":  return .friends
             case "search":   return .search
             case "you":      return .you
@@ -322,13 +327,8 @@ struct MainTabsView: View {
     private var you: YouModel { session.you }
     private var likes: YouModel { session.likes }
     private var eventOfTheDay: EventOfTheDay { session.eventOfTheDay }
-    private var dayPicks: DailyDayPicks { session.dayPicks }
-    private var followingNews: FollowingNews { session.followingNews }
     private var notices: Notices { session.notices }
     private var opener: Opener { session.opener }
-    /// The day picked in Daily's week (daily-tab 16), nil for today: kept here so it stays while
-    /// you switch tabs, and a new launch opens on today.
-    @State private var dailyDay: String?
     /// Your Going in your iPhone Calendar, kept up to date from here while its switch in
     /// Profile is on (BP app docs/plans/you-tab, ticket 05).
     @State private var calendarSync = CalendarSync()
@@ -419,6 +419,11 @@ struct MainTabsView: View {
             .environment(searchModel)
         }
         .onChange(of: codeReady, initial: true) { if codeReady { session.owner.openSetupIfAsked() } }
+        // An Owner's bar has Insights, a neighbour's not (five-tabs 17): off a tab the bar no longer has, back to Town.
+        .onChange(of: session.owner.business, initial: true) {
+            tabs.bar = bar
+            if !bar.contains(tabs.tab) { switchTab(to: .town) }
+        }
         // Post on your Place's page.
         .onChange(of: session.owner.composing) { _, asked in
             guard asked else { return }
@@ -569,9 +574,18 @@ struct MainTabsView: View {
         #endif
     }
 
-    /// The friends going each day under Daily's week: the Town feed's, or under DEBUG
-    /// `-daily-samples` the sample faces.
-    private var dailyFriends: [String: [FeedFriend]] {
+    /// The tabs this account's bar shows (five-tabs 17).
+    private var bar: [Tab] { Tab.bar(business: session.owner.business) }
+
+    /// What the Week at the top of Friends shows (five-tabs 17): each day's Events from the Event calendar's read,
+    /// the friends going, and a day's tap opening the Event calendar on it.
+    private var weekTop: FriendsWeekTop {
+        FriendsWeekTop(friends: weekFriends, calendar: searchModel.calendarDays, open: { opener.open(.calendar($0)) })
+    }
+
+    /// The friends going each day under the Week, at the top of Friends (five-tabs 17): the Town feed's, or under
+    /// DEBUG `-daily-samples` the sample faces.
+    private var weekFriends: [String: [FeedFriend]] {
         #if DEBUG
         if DailySamples.on { return DailyWeek.sampleFriends(from: DailyClock.now(Date())) }
         #endif
@@ -579,7 +593,7 @@ struct MainTabsView: View {
     }
 
     /// The Event calendar's games a friend is Going to that the Town feed leaves out (BP app game-card 42): Friends are
-    /// going reads them after the feed's cards, on the Friends tab and the Block Party tab.
+    /// going reads them after the feed's cards, on the Friends tab.
     private var friendGames: [FeedCardItem] {
         DailyEvent.friendGames(searchModel.calendar ?? [], feed: townFeed.cards, now: Date(),
                                hidden: { townFeed.hides.isHidden($0) })
@@ -647,10 +661,9 @@ struct MainTabsView: View {
                     // slide as before without building the page again.
                     ReadTab(tabs) { tabs in
                         ZStack {
-                            ForEach(Tab.allCases.filter { tabs.visited.contains($0) || $0 == tabs.tab }) { page in
-                                // Each page's own: a Town re-tap or a picked day draws only its tab again.
-                                let key: [AnyHashable?] = page == .town ? [townTappedAgain]
-                                    : page == .blockParty ? [dailyDay] : []
+                            ForEach(bar.filter { tabs.visited.contains($0) || $0 == tabs.tab }) { page in
+                                // Each page's own: a Town re-tap draws only its tab again.
+                                let key: [AnyHashable?] = page == .town ? [townTappedAgain] : []
                                 KeptTab(page: page, key: key) { tabContent(page) }
                                     .equatable()
                                     .tabPage(page, current: tabs.tab, leaving: tabs.leaving, reduceMotion: reduceMotion)
@@ -668,11 +681,11 @@ struct MainTabsView: View {
             .onPreferenceChange(TabBarCompactKey.self) { tabBarCompact = $0 }
 
             ReadTab(tabs) { tabs in
-                // The Post button beside the bar on Town and a neighbour's Block Party tab (an Owner's is Insights);
-                // elsewhere it shrinks away and the bar takes its room (BP app backlog 45).
-                let posting = tabs.tab == .town || (tabs.tab == .blockParty && !session.owner.business)
+                // The Post button beside the bar on Town; elsewhere it shrinks away and the bar takes its room (BP app
+                // backlog 45). The launch's yellow lands on it (five-tabs 17).
+                let posting = tabs.tab == .town
                 ZStack(alignment: .bottomTrailing) {
-                    BlockPartyTabBar(selection: tabs.tab, onSelect: select,
+                    BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select,
                                      avatarURL: profile.avatarUrl, compact: tabBarCompact,
                                      friendsDot: friendsBook.dot || chats.unread,
                                      friendsLabel: friendsBook.dot ? "Friends, new friend request"
@@ -749,35 +762,6 @@ struct MainTabsView: View {
         #endif
     }
 
-    /// The Block Party tab's Daily page.
-    @ViewBuilder private var daily: some View {
-        Group {
-            if eventOfTheDay.events != nil {
-                // The Town feed's list, worked out once for the page (daily-tab 25).
-                let feed = townFeed.shown
-                DailyPage(events: eventOfTheDay.events ?? [],
-                          picked: $dailyDay, dayPicks: dayPicks, friends: dailyFriends,
-                          cards: feed.compactMap(\.card), posts: feed.compactMap(\.post),
-                          // A story you hid or whose place you muted goes here too.
-                          news: followingNews.items.filter { !townFeed.hides.isHidden(id: $0.id, host: $0.place) },
-                          feed: feed, friendGames: friendGames, calendar: searchModel.calendarDays,
-                          openCalendar: { opener.open(.calendar($0)) },
-                          refresh: {
-                              await eventOfTheDay.refresh(force: true)
-                              await followingNews.refresh()
-                          })
-                    // Following's post and News cards (daily-tab 23): the •••'s Delete and
-                    // the hold's Not interested and Mute.
-                    .environment(townFeed)
-            } else {
-                Hue.paper.ignoresSafeArea()
-            }
-        }
-        // Read on every visit, as when the tab was built each time.
-        .visitTask { await eventOfTheDay.refresh() }
-        .visitTask { await followingNews.refresh() }
-    }
-
     /// One tab's page, built on its first visit and kept (`TabSelection.visited`).
     @ViewBuilder private func tabContent(_ page: Tab) -> some View {
         switch page {
@@ -795,20 +779,14 @@ struct MainTabsView: View {
             )
             // The Going section's list is the You tab's: read it here when nothing has yet (town-feed 87).
             .visitTask { if you.going == nil { await you.refresh() } }
-        // Daily shows paper while its first read is out, then its page: the week
-        // on top, and under it the picked day, or the named, reserved slot on a
-        // day with nothing in it.
-        case .blockParty:
-            // A business account's Bp! tab is its Insights (Jesse, 2026-12-06; BP app business-accounts 11).
-            if session.owner.business {
-                InsightsTab(places: searchModel.items)
-            } else {
-                daily
-            }
+        // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
+        case .insights:
+            InsightsTab(places: searchModel.items)
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab, the
-        // Town feed's cards and the calendar's friends' games for what friends are going to.
+        // Town feed's cards and the calendar's friends' games for what friends are going to; on top the
+        // Block Party tab's old top, the wordmark, Joetown's logo and the Week (five-tabs 17).
         case .friends:
-            FriendsHomePage(tab: true, cards: townFeed.cards + friendGames)
+            FriendsHomePage(tab: true, cards: townFeed.cards + friendGames, week: weekTop)
                 // Start a group's sheet: a Group page's New event and When you meet there.
                 .environment(searchModel)
                 // The Town tab reads the feed; a launch straight onto Friends reads it here.
@@ -841,7 +819,7 @@ struct MainTabsView: View {
     private func cycleTabs(from index: Int, after wait: Double = 1.4) {
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
             if index == 1, FrameGapLog.enabled { print("FrameGapLog: cycle starts, \(FrameGapLog.memoryMB) MB") }
-            let all = Tab.allCases
+            let all = bar
             switchTab(to: all[index % all.count])
             cycleTabs(from: index + 1)
         }

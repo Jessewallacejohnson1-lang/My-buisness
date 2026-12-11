@@ -335,10 +335,6 @@ final class TownFeed {
     /// The News still on, in the database's order: what Search's typing finds (search-helpful 07).
     var news: [TownNews] { shown.compactMap(\.news) }
 
-    /// The neighbours' posts still on, in the database's order, for the Block Party tab's Following
-    /// (daily-tab 23).
-    var posts: [TownPost] { shown.compactMap(\.post) }
-
     /// When the next card leaves: the feed reads again then.
     var nextLeave: Date? {
         entries?.lazy.map(\.leavesAt).filter { $0 > self.clock }.min()

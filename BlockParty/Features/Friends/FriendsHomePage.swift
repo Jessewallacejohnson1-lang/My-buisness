@@ -1,10 +1,11 @@
 //
 //  FriendsHomePage.swift
 //  Block Party — the Friends page and a neighbour's page (BP app docs/plans/friends, tickets
-//  02, 03 and 04). Since 2026-11-01 the Friends page is the middle tab (BP app
-//  docs/plans/five-tabs, ticket 02; mock https://claude.ai/artifact/29BVrCrrQ3WeWhS3egMozR): a
-//  large title and Search's field, the ways-in card, then the accepted lines, Requests, Friends
-//  are going (Daily's cards), Groups (yours as You's highlights, then Groups to join with their
+//  02, 03 and 04). Since 2026-11-01 the Friends page is a tab (BP app
+//  docs/plans/five-tabs, ticket 02; mock https://claude.ai/artifact/29BVrCrrQ3WeWhS3egMozR): on
+//  top the wordmark, Messages' plane and the Town's logo over the Week, which came from the
+//  Block Party tab when it left (five-tabs 17, `FriendsTop.swift`), then Search's field, the
+//  ways-in card, the accepted lines, Requests, Friends are going (Daily's cards), Groups (yours as You's highlights, then Groups to join with their
 //  next get-together and Join), Suggested for you (Daily's cards) and Your friends.
 //  Typing finds neighbours by name; a name opens their page; one button on every row and
 //  page follows where the two of you stand (`FriendsBook`).
@@ -75,6 +76,8 @@ struct FriendsHomePage: View {
     var tab = false
     /// The Town feed's cards, for Friends are going.
     var cards: [FeedCardItem] = []
+    /// The Week at the tab's top (five-tabs 17).
+    var week = FriendsWeekTop()
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
     @Environment(ChatBook.self) private var chats
@@ -89,6 +92,8 @@ struct FriendsHomePage: View {
     @State private var words = Self.debugWords
     /// The large title has gone under the bar: the bar shows the small one.
     @State private var titleUnder = false
+    /// How far the tab has scrolled, held only up to `FriendsMetric.edgeFade`: the clock's frosted edge comes in over it.
+    @State private var scrolled: CGFloat = 0
     /// Groups just joined, still in Groups to join showing Joined until `joinedHold` is up.
     @State private var holding: Set<String> = []
     /// Start a group's sheet (BP app start-a-group 02).
@@ -107,12 +112,22 @@ struct FriendsHomePage: View {
             Hue.paper.ignoresSafeArea()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Text("Friends")
-                        .font(.display(34))
-                        .foregroundStyle(Hue.ink)
-                        .frame(height: FriendsMetric.titleLine)
-                        .padding(.horizontal, FriendsMetric.side)
-                        .accessibilityAddTraits(.isHeader)
+                    if tab {
+                        // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name").
+                        FriendsMasthead {
+                            // The way into Messages, once there's someone to write to or a chat (five-tabs 05).
+                            if !book.friends.isEmpty || !(chats.chats ?? []).isEmpty { MessagesPlane() }
+                        }
+                        FriendsWeek(top: week)
+                            .padding(.top, FriendsTopMetric.toWeek)
+                    } else {
+                        Text("Friends")
+                            .font(.display(34))
+                            .foregroundStyle(Hue.ink)
+                            .frame(height: FriendsMetric.titleLine)
+                            .padding(.horizontal, FriendsMetric.side)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                     FriendsSearchField(words: $words)
                         .padding(.horizontal, FriendsMetric.side)
                         .padding(.top, FriendsMetric.titleToField)
@@ -120,7 +135,7 @@ struct FriendsHomePage: View {
                     if typing { results } else { home(groups: groups, going: going) }
                     if tab { Color.clear.frame(height: DailyMetric.tabBarClearance) }
                 }
-                .padding(.top, PageMetric.bar)
+                .padding(.top, tab ? 0 : PageMetric.bar)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 // A Group joined leaves Groups to join for your own row.
                 .animation(reduceMotion ? nil : Motion.smooth,
@@ -133,13 +148,18 @@ struct FriendsHomePage: View {
             } action: { _, under in
                 titleUnder = under
             }
-            // Drawn last so it sits over the rows, read first so Back comes first.
-            FriendsTitleBar(title: "Friends", titleUnder: titleUnder, back: !tab) {
-                // The way into Messages, once there's someone to write to or a chat (five-tabs 05).
-                if tab, !book.friends.isEmpty || !(chats.chats ?? []).isEmpty { MessagesPlane() }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), FriendsMetric.edgeFade)
+            } action: { _, offset in scrolled = offset }
+            // Drawn last so it sits over the rows, read first so Back comes first. The tab has its masthead instead,
+            // which scrolls away with the page, as the Block Party tab's did.
+            if !tab {
+                FriendsTitleBar(title: "Friends", titleUnder: titleUnder, back: true)
+                    .accessibilitySortPriority(1)
             }
-            .accessibilitySortPriority(1)
         }
+        // The Town feed's frosted band behind the clock on the tab, coming in with the first bit of scroll.
+        .statusEdge(opacity: tab ? scrolled / FriendsMetric.edgeFade : 0)
         // Nobody found: Apple's empty page, in the middle of the screen.
         .overlay {
             if typing, found == .none {
@@ -318,7 +338,7 @@ struct FriendsHomePage: View {
         let days = Set((0..<FriendsMetric.goingDays).compactMap {
             Town.gregorian.date(byAdding: .day, value: $0, to: now).map(Town.day)
         })
-        return DailyEvent.friendsGoing(from: cards, days: days, now: now, without: [], soonestFirst: true)
+        return DailyEvent.friendsGoing(from: cards, days: days, now: now)
     }
 
     /// Your groups, in Search's order, and the rest, invited first, then soonest get-together; one just joined
