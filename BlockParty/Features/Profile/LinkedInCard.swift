@@ -74,6 +74,13 @@ struct LinkedInCard: View {
         .presentationDetents([.height(height)])
         .animation(.smooth(duration: 0.25), value: saved)
         .animation(.smooth(duration: 0.25), value: problem)
+        #if DEBUG
+        .task {
+            guard let text = LaunchFlags.value(.linkedinPaste) else { return }
+            try? await Task.sleep(for: .seconds(2))
+            await pasted(text)
+        }
+        #endif
     }
 
     /// Opens your own page in LinkedIn's app, or Safari where you're signed in; never the in-app browser,

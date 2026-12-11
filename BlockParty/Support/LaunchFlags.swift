@@ -374,8 +374,11 @@ nonisolated enum LaunchFlags {
         /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
         /// `-linkedin-ask` opens Connect LinkedIn once the tabs are up, as for someone who picked Business & networking
-        /// before it asked (BP app friends 10). Copy a link with `xcrun simctl pbcopy` first: Paste reads it.
+        /// before it asked (BP app friends 10).
         case linkedinAsk = "-linkedin-ask"
+        /// `-linkedin-paste <text>` pastes those words 2 s after any Connect LinkedIn card opens, as its Paste would:
+        /// Apple's Paste button takes no simulated tap (friends 10).
+        case linkedinPaste = "-linkedin-paste"
         /// `-profile-moderation` (with `-open-tab you` or `-open-profile`) opens the admin Review queue over your
         /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
         /// `-review-queue-preview` shows the queue with no account.
