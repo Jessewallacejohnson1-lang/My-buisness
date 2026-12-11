@@ -21,9 +21,9 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.step, .welcome)
         XCTAssertEqual(store.barIndex, 0)
         var indexes: [Int] = []
-        for _ in 1..<OnboardingStep.allCases.count { store.next(); indexes.append(store.barIndex) }
+        while store.step != .alerts { store.next(); indexes.append(store.barIndex) }
         XCTAssertEqual(indexes, [0, 0, 0, 1, 2, 3, 4, 5, 6, 7], "the Name steps and Photo have no dashes (onboarding 55)")
-        XCTAssertEqual(OnboardingStep.barTotal, 7, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55); Schools after Follow 3 (61); the alerts ask last (notifications 05)")
+        XCTAssertEqual(store.barTotal, 7, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Birthday (55); Schools after Follow 3 (61); the alerts ask last (notifications 05)")
         XCTAssertEqual(store.step, .alerts)
         XCTAssertFalse(store.finished)
         store.answeredAlerts()
@@ -950,7 +950,7 @@ final class OnboardingStoreTests: XCTestCase {
         while notNow.step != .friends { notNow.next() }
         notNow.skipFriends()
         XCTAssertEqual(notNow.step, .alerts)
-        XCTAssertEqual(notNow.barIndex, OnboardingStep.barTotal, "its dash is the last")
+        XCTAssertEqual(notNow.barIndex, notNow.barTotal, "its dash is the last")
         XCTAssertFalse(notNow.finished)
         notNow.back()
         XCTAssertEqual(notNow.step, .alerts, "no back on the ask")
@@ -1002,6 +1002,7 @@ final class OnboardingStoreTests: XCTestCase {
         let form = AccountForm()
         let expected: [(OnboardingStep, String, Bool, Int, OnboardingNext.Action)] = [
             (.welcome, "Next", true, 0, .next),
+            (.facebook, "Continue with Facebook", true, 0, .linkFacebook),
             (.profile, "Next", false, 0, .next),
             (.called, "Next", false, 0, .next),
             (.photo, "Next", false, 0, .next),
@@ -1009,6 +1010,7 @@ final class OnboardingStoreTests: XCTestCase {
             (.interests, "Pick 3 more", false, 3, .burst),
             (.follow, "Next", true, 0, .next),
             (.schools, "Skip", true, 0, .next),
+            (.facebookFriends, "Next", true, 0, .next),
             (.friends, "Next", true, 0, .askContacts),
             (.contacts, "Next", true, 0, .next),
             (.alerts, "Next", true, 0, .askAlerts),

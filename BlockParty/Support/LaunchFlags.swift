@@ -351,6 +351,9 @@ nonisolated enum LaunchFlags {
         /// an email and no number in Settings. Its codes come from the live server, so only a number Supabase is told
         /// to expect gets past Phone.
         case phoneSignIn = "-phone-sign-in"
+        /// `-facebook-sign-in` shows Continue with Facebook (the Welcome, Log in, and the Facebook step after another
+        /// sign-up) before Meta approves the app (BP app friends 09). Only the Meta app's testers get past Facebook.
+        case facebookSignIn = "-facebook-sign-in"
         /// `-pill-cycle` (with `-open-tab search`) taps Search's pills in turn every 2.5 s, from the second pill and
         /// wrapping, so the phone can be measured with no hand on it (BP app tab-lag 02). Each is timed as
         /// `-frame-gap-log` times a finger's tap, with the screen held at 120 Hz: a `FrameGapLog: TAP pill-<pill>

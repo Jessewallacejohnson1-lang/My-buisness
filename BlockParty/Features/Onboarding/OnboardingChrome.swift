@@ -385,8 +385,10 @@ extension View {
 /// A white 48 pt pill, the Welcome's and Log in's Google one: sinks to 97% and greys a touch under the finger.
 struct OnboardingWhitePill: View {
     let title: String
-    /// An SF Symbol; nil for Google's four-colour G (onboarding 39).
+    /// An SF Symbol; nil for a logo: Google's four-colour G (onboarding 39), or `logo`.
     var symbol: String? = nil
+    /// The logo in place of Google's G: Facebook's (BP app friends 09).
+    var logo: ImageResource? = nil
     /// A spinner in the icon's place, taps ignored.
     var busy = false
     /// Bumped on a no: it shakes as the Next pill does.
@@ -419,7 +421,7 @@ struct OnboardingWhitePill: View {
             Image(systemName: symbol).font(.glyph(19, weight: .medium))
         } else {
             // 22 pt, 1.5 past the icon's spot on each side, so the words keep their place.
-            Image(.googleG).resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true)
+            Image(logo ?? .googleG).resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true)
         }
     }
 }

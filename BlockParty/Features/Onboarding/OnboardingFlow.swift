@@ -19,13 +19,15 @@ import SwiftUI
 /// steps: the first and last name (`profile`, its saved name), what Mom calls you (`called`, the name shown), then the
 /// photo (onboarding 55; BP app launch-ready 25).
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, profile, called, photo, birthday, interests, follow, schools, friends, contacts
+    /// `facebook`: after an Apple, Google or email sign-up, the offer to link Facebook, which fills the steps after it;
+    /// `facebookFriends`: the Facebook friends already here. Either is skipped when it has nothing to do (BP app friends
+    /// 09, `OnboardingStore.skips`).
+    case welcome, facebook, profile, called, photo, birthday, interests, follow, schools, facebookFriends, friends, contacts
     /// The ask before Apple's alerts question, the last step on every way to Done (BP app notifications 05).
     case alerts
 
     /// The dashes start at Birthday: the Name and Photo steps have none, as Clubhouse's (onboarding 55).
     static let firstDashed: OnboardingStep = .birthday
-    static let barTotal = allCases.count - firstDashed.rawValue
 
     /// The dashes show on this step.
     var dashed: Bool { rawValue >= Self.firstDashed.rawValue }
@@ -37,6 +39,8 @@ enum OnboardingStep: Int, CaseIterable {
     var question: String {
         switch self {
         case .welcome:   "Love where\nyou live."
+        case .facebook:  "Find your Facebook friends"
+        case .facebookFriends: "Facebook friends here"
         case .profile:   "What's your name?"
         case .called:    "What Mom calls you"
         case .photo:     "Add a profile pic"
@@ -54,7 +58,8 @@ enum OnboardingStep: Int, CaseIterable {
     /// Welcome draws no circle, nor do the Name and Photo steps, Birthday (its art is the cake) or Follow 3.
     var symbol: String {
         switch self {
-        case .welcome, .profile, .called, .photo: "person"
+        case .welcome, .facebook, .profile, .called, .photo: "person"
+        case .facebookFriends: "person.2"
         case .birthday:  "birthday.cake"
         case .interests: "heart"
         case .follow:    "mappin.and.ellipse"
@@ -69,7 +74,7 @@ enum OnboardingStep: Int, CaseIterable {
     /// step keeps Luma's grey.
     var tint: Color? {
         switch self {
-        case .profile, .called, .photo, .friends, .alerts: Hue.bigArtFriends
+        case .facebook, .profile, .called, .photo, .facebookFriends, .friends, .alerts: Hue.bigArtFriends
         case .birthday: Hue.bigArtBirthday
         default:        nil
         }
@@ -82,7 +87,7 @@ enum OnboardingStep: Int, CaseIterable {
 
     /// The link in the slot under the Next bar, where the step has one.
     var slot: String? {
-        self == .friends ? "Not now" : nil
+        self == .friends || self == .facebook ? "Not now" : nil
     }
 }
 
@@ -137,6 +142,8 @@ struct OnboardingNext: Equatable {
         case business
         /// Find your friends: Apple's contacts prompt.
         case askContacts
+        /// The Facebook step: Facebook's page, to link it to this account.
+        case linkFacebook
         /// The ask's Next: Apple's alerts question, then Done (BP app notifications 05).
         case askAlerts
         /// Interests' circles burst, then the step moves on; at once under Reduce Motion.
@@ -219,6 +226,14 @@ final class OnboardingStore {
     private(set) var requests: [String] {
         didSet { defaults.set(requests, forKey: Self.requestsKey) }
     }
+    /// Facebook is linked to this account (signed in with it, or on the Facebook step): that step is skipped. Kept, so
+    /// a relaunch doesn't offer it again (BP app friends 09).
+    var facebookLinked: Bool { didSet { defaults.set(facebookLinked, forKey: Self.facebookKey) } }
+    /// The Facebook friends already here, read once Facebook is linked; none skips their step. Not kept: Facebook's
+    /// token lives in memory only, so a relaunch finds none.
+    var facebookFriends: [FacebookFriend] = []
+    /// Continue with Facebook is offered (Meta approved, or DEBUG `-facebook-sign-in`).
+    var facebookOffered = FacebookSignIn.isOn
     /// An answer changed since the last save reached the server.
     private(set) var answersPending: Bool
     /// A save is out, so a second caller doesn't upload the photo again.
@@ -237,6 +252,7 @@ final class OnboardingStore {
     private static let genderKey = "onboarding.gender"
     private static let followsKey = "onboarding.follows"
     private static let requestsKey = "onboarding.requests"
+    private static let facebookKey = "onboarding.facebook"
     static let interestsKey = "onboarding.interests"
     /// The business setup waits for the app to come up (`takeSetup`).
     private static let setupKey = "onboarding.businessSetup"
@@ -260,11 +276,20 @@ final class OnboardingStore {
         answersPending = defaults.bool(forKey: Self.pendingKey)
         birthday = defaults.string(forKey: Self.birthdayKey).flatMap { try? OnboardingAge.day.parse($0) }
         gender = defaults.string(forKey: Self.genderKey)
+        facebookLinked = defaults.bool(forKey: Self.facebookKey)
         // A flow begun before the picks had a key of their own kept them in the phone's copy.
         interests = defaults.stringArray(forKey: Self.interestsKey) ?? Interests.get(defaults)
         follows = Self.savedFollows(defaults)
         requests = defaults.stringArray(forKey: Self.requestsKey) ?? []
         arrivedBefore = before
+        #if DEBUG
+        // `-facebook-sign-in -town-samples`: the sample neighbours stand in for Facebook friends here.
+        if LaunchFlags.has(.facebookSignIn), Supabase.app.mode.samples {
+            facebookFriends = Neighbor.samples.prefix(4).map {
+                FacebookFriend(id: $0.userId, name: $0.displayName, avatarUrl: $0.avatarUrl, town: nil)
+            }
+        }
+        #endif
     }
 
     /// Follow or unfollow on Follow 3, on the phone only; `twin` goes with it, as a school that is a place too.
@@ -311,8 +336,24 @@ final class OnboardingStore {
         defaults.data(forKey: followsKey).flatMap { try? JSONDecoder().decode([FollowTarget].self, from: $0) } ?? []
     }
 
+    /// A step with nothing to do: the Facebook step once Facebook is linked (or while Meta hasn't approved), the
+    /// Facebook friends with none found (friends 09).
+    func skips(_ step: OnboardingStep) -> Bool {
+        switch step {
+        case .facebook: facebookLinked || !facebookOffered
+        case .facebookFriends: facebookFriends.isEmpty
+        default: false
+        }
+    }
+
+    /// The first question after the Welcome: its Back signs out, as Instagram's does (launch-ready 25).
+    var firstQuestion: OnboardingStep { OnboardingStep.allCases.first { $0 != .welcome && !skips($0) } ?? .profile }
+
+    /// The dashed steps this person will see, one dash each (a skipped one has none).
+    private var dashedSteps: [OnboardingStep] { OnboardingStep.allCases.filter { $0.dashed && !skips($0) } }
+    var barTotal: Int { dashedSteps.count }
     /// 1 to `barTotal` from Birthday on; 0 before it, where no dashes show.
-    var barIndex: Int { max(0, step.rawValue - OnboardingStep.firstDashed.rawValue + 1) }
+    var barIndex: Int { dashedSteps.filter { $0.rawValue <= step.rawValue }.count }
 
     /// The name shown, as typed on "What Mom calls you", trimmed; nil while it holds nothing but spaces.
     var displayName: String? { Self.trimmed(name) }
@@ -364,6 +405,8 @@ final class OnboardingStore {
     private func stepNext(_ step: OnboardingStep, suggestions: [FollowSuggestion]?) -> OnboardingNext {
         switch step {
         case .welcome: return OnboardingNext(title: "Next", allowed: true)
+        case .facebook: return OnboardingNext(title: "Continue with Facebook", allowed: true, action: .linkFacebook)
+        case .facebookFriends: return OnboardingNext(title: "Next", allowed: true)
         case .profile: return OnboardingNext(title: "Next", allowed: namesDone)
         case .called: return OnboardingNext(title: "Next", allowed: profileDone)
         case .photo: return OnboardingNext(title: "Next", allowed: photo != nil)
@@ -429,7 +472,8 @@ final class OnboardingStore {
             askingBusiness = true
             return
         }
-        guard let after = OnboardingStep(rawValue: step.rawValue + 1), after != .alerts else { return toDone() }
+        guard let after = OnboardingStep.allCases.first(where: { $0.rawValue > step.rawValue && !skips($0) }),
+              after != .alerts else { return toDone() }
         // "What Mom calls you" starts on the first name (launch-ready 25).
         if after == .called, displayName == nil, let first { name = first }
         move(to: after, forward: true)
@@ -438,7 +482,8 @@ final class OnboardingStore {
     /// Back a step. On the first question it is the flow's sign-out instead (launch-ready 25): the account stays, and
     /// Log in brings it back here. None on the ask: Apple's question is its only way on (notifications 05).
     func back() {
-        guard step != .profile, step != .alerts, let before = OnboardingStep(rawValue: step.rawValue - 1) else { return }
+        guard step != firstQuestion, step != .alerts,
+              let before = OnboardingStep.allCases.last(where: { $0.rawValue < step.rawValue && !skips($0) }) else { return }
         move(to: before, forward: false)
     }
 
@@ -517,6 +562,8 @@ final class OnboardingStore {
         photo = nil
         birthday = nil
         gender = nil
+        facebookLinked = false
+        facebookFriends = []
         follows = []
         requests = []
         interests = []
@@ -541,8 +588,22 @@ final class OnboardingStore {
     /// "Not now" on Find your friends skips Contacts too (SPEC step 9), and sends nobody ticked there
     /// before going back.
     func skipFriends() {
-        requests = []
+        // The Facebook friends picked a step before still go.
+        let facebook = Set(facebookFriends.map(\.id))
+        requests.removeAll { !facebook.contains($0) }
         toDone()
+    }
+
+    /// Facebook linked (signed in with it, or on its step): what it gave fills every step still empty, the names, what
+    /// Mom calls you, the photo, the birthday and gender; each stays on screen to change or go on (Jesse, friends 09).
+    /// Interests are always asked.
+    func fill(from facebook: FacebookProfile, photo picture: Data?) {
+        facebookLinked = true
+        if first == nil, let name = facebook.first { firstName = name }
+        if last == nil, let name = facebook.last { lastName = name }
+        if photo == nil, let picture { photo = picture }
+        if birthday == nil, let day = facebook.birthday { birthday = day }
+        if gender == nil, let sex = facebook.gender { gender = sex }
     }
 
     /// Apple's contacts prompt answered on Find your friends: allowed goes on to Contacts, refused ends
@@ -680,6 +741,7 @@ struct OnboardingFlow: View {
                 .accessibilityHidden(screen == .step(.welcome) || phone != nil)
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
+                                  facebook: { signIn(.facebook) },
                                   start: go { [store] in
                                       if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
                                   },
@@ -783,8 +845,8 @@ struct OnboardingFlow: View {
                     // The code signed the phone in for its new password, and the first question's account is made
                     // (Instagram's back, launch-ready 25): back out of either is a sign-out, the account kept for
                     // Log in. The Welcome comes at once, before the sign-out lands (`RootView` resets again then).
-                    if store.account == .newPassword || store.screen == .step(.profile) { Task { await AuthStore.shared.signOut() } }
-                    if store.screen == .step(.profile) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
+                    if store.account == .newPassword || store.screen == .step(store.firstQuestion) { Task { await AuthStore.shared.signOut() } }
+                    if store.screen == .step(store.firstQuestion) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn || screen == .step(.alerts))
@@ -792,8 +854,8 @@ struct OnboardingFlow: View {
                     .opacity(screen == .step(.alerts) ? 0 : 1)
                     .accessibilityHidden(screen == .step(.alerts))
                     // On the first Name step it signs out, so VoiceOver says so.
-                    .accessibilityLabel(screen == .step(.profile) ? "Log out" : "Back")
-                OnboardingProgressBar(index: store.barIndex, total: OnboardingStep.barTotal, deep: screen.deep)
+                    .accessibilityLabel(screen == .step(store.firstQuestion) ? "Log out" : "Back")
+                OnboardingProgressBar(index: store.barIndex, total: store.barTotal, deep: screen.deep)
                     .opacity(screen.dashes ? 1 : 0)
                     .accessibilityHidden(!screen.dashes)
             }
@@ -907,6 +969,14 @@ struct OnboardingFlow: View {
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
                                 focused: $questionFocused)
+            case .step(.facebook):
+                // Friends' faces with Facebook's badge over the ask (friends 09, mock v1); Next links Facebook.
+                OnboardingFacebookAsk(focused: $questionFocused)
+            case .step(.facebookFriends):
+                OnboardingFacebookFriends(friends: store.facebookFriends, requests: store.requests,
+                                          toggle: { [store] in store.toggleRequest($0) }) { heading }
+                    .padding(.top, FollowGridMetric.scrollTop)
+                    .ignoresSafeArea(.container)
             case .step(.friends):
                 // Jesse's market drawing over the ask (onboarding 51), no icon circle.
                 OnboardingFriendsAsk(focused: $questionFocused)
@@ -995,7 +1065,7 @@ struct OnboardingFlow: View {
     @ViewBuilder private var answer: some View {
         if let way = store.account {
             AccountFields(form: form, way: way, next: store.nextBar(form: form, suggestions: nil), submit: submitAccount,
-                          apple: { signIn(.apple) }, google: { signIn(.google) },
+                          apple: { signIn(.apple) }, google: { signIn(.google) }, facebook: { signIn(.facebook) },
                           forgot: go { [store] in store.open(.forgot) },
                           resend: { [store] in Task { await form.resend(store.account ?? .code, auth: .shared) } })
         } else {
@@ -1041,7 +1111,7 @@ struct OnboardingFlow: View {
             OnboardingLink(title: "No thanks", action: go { [store] in store.answerBusiness(false) })
         } else if let title = screen.step?.slot {
             OnboardingLink(title: title, action: go { [store] in
-                store.skipFriends()
+                if store.step == .facebook { store.next() } else { store.skipFriends() }
             })
         } else {
             Color.clear
@@ -1060,6 +1130,7 @@ struct OnboardingFlow: View {
             }
         case .business: return go { [store] in store.answerBusiness(true) }
         case .askContacts: return askContacts
+        case .linkFacebook: return linkFacebook
         case .askAlerts: return askAlerts
         // Interests' circles burst first, and move on when it's done; Reduce Motion goes at once.
         case .burst where !reduceMotion: return { bursting = true }
@@ -1135,12 +1206,53 @@ struct OnboardingFlow: View {
                         return try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
                                                                 additionalHeaderFields: [:])
                     }
+                case .facebook:
+                    let answer = await AuthStore.shared.signInWithFacebook { page in
+                        try await webSignIn.authenticate(using: page, callback: .customScheme(FacebookSignIn.scheme),
+                                                         additionalHeaderFields: [:])
+                    }
+                    if case .signedIn = answer { await fillFromFacebook() }
+                    return answer
                 }
             } then: { name in
                 let stuck = await loggedIn(name: name)
                 if stuck != nil { Task { await AuthStore.shared.signOut() } }
                 return stuck
             }
+        }
+    }
+
+    /// The Facebook step's Continue with Facebook: Facebook's page in Apple's sheet adds Facebook to this account, then
+    /// fills the steps and reads the friends. Cancel or a no stays on the step, Not now under it going on.
+    private func linkFacebook() {
+        Task {
+            await form.signIn(.facebook) {
+                if await GoogleSignIn.noSignal() { return .refused(AuthStore.Words.offline) }
+                let answer = await AuthStore.shared.linkFacebook { page in
+                    try await webSignIn.authenticate(using: page, callback: .customScheme(FacebookSignIn.scheme),
+                                                     additionalHeaderFields: [:])
+                }
+                if case .signedIn = answer { await fillFromFacebook() }
+                return answer
+            } then: { _ in
+                go { [store] in store.next() }()
+                return nil
+            }
+        }
+    }
+
+    /// What Facebook gave fills the empty steps, and the friends already here are read for their step. Each read
+    /// gives up quietly (no signal, a refusal): that step is asked, or skipped (friends 09).
+    private func fillFromFacebook() async {
+        guard let token = AuthStore.shared.facebookToken else { store.facebookLinked = true; return }
+        let profile = await FacebookGraph.profile(token: token) ?? FacebookProfile()
+        var picture: Data?
+        if let url = profile.picture { picture = await FacebookGraph.photo(url) }
+        store.fill(from: profile, photo: picture)
+        Task { [store] in
+            guard let data = try? await Supabase.app.invoke("facebook-friends", ["facebook_token": token]) else { return }
+            struct Answer: Decodable { let friends: [FacebookFriend] }
+            store.facebookFriends = (try? JSONDecoder().decode(Answer.self, from: data).friends) ?? []
         }
     }
 
@@ -1190,6 +1302,7 @@ struct OnboardingWelcome: View {
     let form: AccountForm
     let apple: () -> Void
     let google: () -> Void
+    let facebook: () -> Void
     let start: () -> Void
     let logIn: () -> Void
 
@@ -1283,10 +1396,16 @@ struct OnboardingWelcome: View {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
                                     refused: form.appleRefusals, action: apple)
-                    .disabled(form.asking == .google)
+                    .disabled(form.asking.map { $0 != .apple } ?? false)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
                                     refused: form.googleRefusals, action: google)
-                    .disabled(form.asking == .apple)
+                    .disabled(form.asking.map { $0 != .google } ?? false)
+                // Third, under Apple and Google (Jesse, friends 09 mock v1); only once Meta approves, Debug aside.
+                if FacebookSignIn.isOn {
+                    OnboardingWhitePill(title: "Continue with Facebook", logo: .facebookF, busy: form.asking == .facebook,
+                                        refused: form.facebookRefusals, action: facebook)
+                        .disabled(form.asking.map { $0 != .facebook } ?? false)
+                }
                 OnboardingWhitePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
                                     symbol: PhoneSignIn.isOn ? "phone" : "envelope", action: start)
                     .disabled(form.signingIn)

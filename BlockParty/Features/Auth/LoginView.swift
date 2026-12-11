@@ -71,7 +71,7 @@ enum OnboardingAccount: String {
 }
 
 /// The pills that sign in with someone else's account.
-enum SignInWay { case apple, google }
+enum SignInWay { case apple, google, facebook }
 
 /// What's typed into Log in or Create account, and the server's answer.
 @MainActor @Observable
@@ -105,6 +105,7 @@ final class AccountForm {
     /// Bumped on each of those, for the pressed pill's shake.
     private(set) var appleRefusals = 0
     private(set) var googleRefusals = 0
+    private(set) var facebookRefusals = 0
     /// Apple sends the name only on an Apple ID's first sign-in here, so it is kept for a retry this launch.
     private var appleName: String?
 
@@ -251,7 +252,11 @@ final class AccountForm {
 
     private func refuse(_ way: SignInWay, _ line: String) {
         signInLine = line
-        if way == .apple { appleRefusals += 1 } else { googleRefusals += 1 }
+        switch way {
+        case .apple: appleRefusals += 1
+        case .google: googleRefusals += 1
+        case .facebook: facebookRefusals += 1
+        }
         AccessibilityNotification.Announcement(line).post()
     }
 }
@@ -280,6 +285,8 @@ struct AccountFields: View {
     /// Log in's Continue with Apple and Continue with Google (onboardings 25, 39).
     var apple: () -> Void = {}
     var google: () -> Void = {}
+    /// Log in's Continue with Facebook (BP app friends 09).
+    var facebook: () -> Void = {}
     /// Log in's "Forgot password?".
     var forgot: () -> Void = {}
     /// The code screen's "Send code again".
@@ -381,10 +388,15 @@ struct AccountFields: View {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
                                     refused: form.appleRefusals, edge: true) { focus = nil; apple() }
-                    .disabled(form.asking == .google)
+                    .disabled(form.asking.map { $0 != .apple } ?? false)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
                                     refused: form.googleRefusals, edge: true) { focus = nil; google() }
-                    .disabled(form.asking == .apple)
+                    .disabled(form.asking.map { $0 != .google } ?? false)
+                if FacebookSignIn.isOn {
+                    OnboardingWhitePill(title: "Continue with Facebook", logo: .facebookF, busy: form.asking == .facebook,
+                                        refused: form.facebookRefusals, edge: true) { focus = nil; facebook() }
+                        .disabled(form.asking.map { $0 != .facebook } ?? false)
+                }
             }
             .disabled(form.busy)
             HStack(spacing: 12) {

@@ -31,6 +31,10 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// Apple's user id for this account, when it signs in with Apple (BP app onboarding 59).
     var appleID: String? { session?.user.appleID }
 
+    /// Facebook's access token from this launch's Facebook sign-in or link (BP app friends 09): it fills the steps and
+    /// finds Facebook friends here. In memory only, never kept on the phone.
+    private(set) var facebookToken: String?
+
     private var refreshTask: Task<Void, Error>?
     /// Bumped whenever the signed-in identity intentionally changes (sign-out). An
     /// in-flight refresh captures this at start and refuses to write a session whose
@@ -304,6 +308,16 @@ final class AuthStore: ObservableObject, TokenProviding {
         }
     }
 
+    /// The fake server a test gave, for `FacebookSignIn`'s calls.
+    var facebookSend: Supabase.Send? { send }
+
+    /// A Facebook sign-in's or link's session, and the Facebook token that rides in it (friends 09).
+    func takeFacebookSession(_ data: Data) throws {
+        try setSession(from: data)
+        facebookToken = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["provider_token"] as? String
+        Task { await markIfMadeHere(data) }
+    }
+
     /// Hands Apple's or Google's ID token to GoTrue, with the nonce whose hash is inside it.
     func signIn(provider: String, token: String, nonce: String) async throws {
         let data = try await gotrue("token?grant_type=id_token",
@@ -493,6 +507,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// Onboarding starts over on the Welcome (`RootView`).
     private func clear() {
         session = nil
+        facebookToken = nil
         // A test's fake server kept nothing on the phone.
         guard send == nil else { return }
         Keychain.clear()

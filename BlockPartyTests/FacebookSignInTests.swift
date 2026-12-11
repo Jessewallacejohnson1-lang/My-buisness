@@ -1,0 +1,126 @@
+//
+//  FacebookSignInTests.swift
+//  BlockPartyTests — Facebook sign-in and onboarding's two Facebook steps (BP app friends 09).
+//
+
+import XCTest
+@testable import BlockParty
+
+@MainActor
+final class FacebookSignInTests: XCTestCase {
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        defaults = UserDefaults(suiteName: "FacebookSignInTests")!
+        defaults.removePersistentDomain(forName: "FacebookSignInTests")
+    }
+
+    private func store(offered: Bool = true) -> OnboardingStore {
+        let store = OnboardingStore(defaults: defaults)
+        store.facebookOffered = offered
+        return store
+    }
+
+    // MARK: Supabase's page
+
+    func testThePageAsksFacebookForTheFourPermissionsWithPKCE() {
+        let ask = FacebookSignIn()
+        let items = URLComponents(url: ask.url, resolvingAgainstBaseURL: false)!.queryItems!
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        XCTAssertEqual(value("provider"), "facebook")
+        XCTAssertEqual(value("redirect_to"), "blockparty://auth-callback")
+        XCTAssertEqual(value("code_challenge_method"), "s256")
+        XCTAssertNotNil(value("code_challenge"))
+        XCTAssertNotEqual(value("code_challenge"), ask.verifier, "the verifier itself never leaves the phone")
+        XCTAssertEqual(value("scopes"), "email user_friends user_birthday user_gender")
+        XCTAssertTrue(ask.linkPath.hasPrefix("user/identities/authorize?"))
+        XCTAssertTrue(ask.linkPath.contains("skip_http_redirect=true"))
+    }
+
+    func testACodeComesBackAndNoIsACancel() throws {
+        let ask = FacebookSignIn()
+        XCTAssertEqual(try ask.code(in: URL(string: "blockparty://auth-callback?code=abc")!), "abc")
+        XCTAssertNil(try ask.code(in: URL(string: "blockparty://auth-callback?error=access_denied&error_description=no")!))
+        XCTAssertThrowsError(try ask.code(in: URL(string: "blockparty://auth-callback?error=server_error")!))
+    }
+
+    // MARK: Graph's answer
+
+    func testTheProfileKeepsAFullBirthdayARealPhotoAndTwoGenders() throws {
+        let graph = #"{"first_name":" Jesse ","last_name":"Johnson","birthday":"04/09/1998","gender":"male","picture":{"data":{"url":"https://x/p.jpg","is_silhouette":false}}}"#
+        let me = FacebookProfile(graph: Data(graph.utf8))
+        XCTAssertEqual(me.first, "Jesse")
+        XCTAssertEqual(me.last, "Johnson")
+        XCTAssertEqual(me.gender, "male")
+        XCTAssertEqual(me.picture, URL(string: "https://x/p.jpg"))
+        let day = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: try XCTUnwrap(me.birthday))
+        XCTAssertEqual([day.year, day.month, day.day], [1998, 4, 9])
+
+        let thin = FacebookProfile(graph: Data(#"{"birthday":"04/09","gender":"custom","picture":{"data":{"url":"https://x/s.jpg","is_silhouette":true}}}"#.utf8))
+        XCTAssertNil(thin.birthday, "no year: Block Party asks")
+        XCTAssertNil(thin.gender, "the Birthday step's pick is Female or Male")
+        XCTAssertNil(thin.picture, "Facebook's grey stand-in is no photo")
+        XCTAssertNil(FacebookProfile.fullDate("1998"))
+        XCTAssertNil(FacebookProfile.fullDate("13/40/1998"))
+    }
+
+    // MARK: Onboarding
+
+    func testTheFacebookStepComesRightAfterSignUpAndIsTheFirstQuestion() {
+        let store = store()
+        store.next()
+        XCTAssertEqual(store.step, .facebook)
+        XCTAssertEqual(store.firstQuestion, .facebook)
+        store.back()
+        XCTAssertEqual(store.step, .facebook, "its back is the sign-out")
+        store.next()
+        XCTAssertEqual(store.step, .profile, "Not now goes on to the name")
+        store.back()
+        XCTAssertEqual(store.step, .facebook)
+    }
+
+    func testLinkedOrNotOfferedTheFacebookStepIsSkipped() {
+        let off = store(offered: false)
+        off.next()
+        XCTAssertEqual(off.step, .profile)
+        XCTAssertEqual(off.firstQuestion, .profile)
+
+        defaults.removePersistentDomain(forName: "FacebookSignInTests")
+        let linked = store()
+        linked.fill(from: FacebookProfile(first: "Jesse"), photo: nil)
+        linked.next()
+        XCTAssertEqual(linked.step, .profile, "signed up with Facebook: no offer")
+        XCTAssertTrue(OnboardingStore(defaults: defaults).facebookLinked, "kept over a relaunch")
+    }
+
+    func testFacebookFillsOnlyWhatIsStillEmpty() throws {
+        let store = store()
+        store.firstName = "Jess"
+        let day = try XCTUnwrap(FacebookProfile.fullDate("04/09/1998"))
+        store.fill(from: FacebookProfile(first: "Jesse", last: "Johnson", birthday: day, gender: "male"), photo: Data([1]))
+        XCTAssertEqual(store.first, "Jess", "what was typed stays")
+        XCTAssertEqual(store.last, "Johnson")
+        XCTAssertEqual(store.photo, Data([1]))
+        XCTAssertEqual(store.birthday, day)
+        XCTAssertEqual(store.gender, "male")
+        XCTAssertTrue(store.interests.isEmpty, "interests are always asked")
+    }
+
+    func testTheFacebookFriendsStepShowsOnlyWithFriendsAndAddsADash() {
+        let store = store(offered: false)
+        let without = store.barTotal
+        while store.step != .schools { store.next() }
+        store.next()
+        XCTAssertEqual(store.step, .friends, "none found: straight to Find your friends")
+
+        store.facebookFriends = [FacebookFriend(id: "u1", name: "Ann Lee", avatarUrl: nil, town: nil)]
+        XCTAssertEqual(store.barTotal, without + 1)
+        store.back()
+        XCTAssertEqual(store.step, .facebookFriends)
+        store.toggleRequest("u1")
+        store.next()
+        XCTAssertEqual(store.step, .friends)
+        store.skipFriends()
+        XCTAssertEqual(store.requests, ["u1"], "Not now on Contacts keeps the Facebook picks")
+    }
+}
