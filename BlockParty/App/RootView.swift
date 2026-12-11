@@ -393,8 +393,8 @@ struct MainTabsView: View {
         // Picked Business & networking before Connect LinkedIn came: asked once, when your row is read (friends 10).
         .onChange(of: profile.rowRead, initial: true) { _, read in
             let auth = AuthStore.shared
-            guard read, LaunchFlags.has(.linkedinAsk)
-                    || (Supabase.app.mode == .live
+            guard LaunchFlags.has(.linkedinAsk)
+                    || (read && Supabase.app.mode == .live
                         && LinkedIn.shouldAsk(picked: profile.interestIds, link: profile.linkedin,
                                               realAccount: auth.hasAccount, asked: LinkedIn.asked(auth.userId)))
             else { return }
