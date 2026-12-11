@@ -392,7 +392,7 @@ struct MainTabsView: View {
         .sheet(item: Bindable(PushAsk.shared).showing) { PushAskSheet(moment: $0) }
         // Picked Business & networking before Connect LinkedIn came: asked once, when your row is read and the launch
         // and welcome are done (friends 10).
-        .onChange(of: profile.rowRead && codeReady, initial: true) { _, ready in
+        .onChange(of: codeReady && (profile.rowRead || LaunchFlags.has(.linkedinAsk)), initial: true) { _, ready in
             let auth = AuthStore.shared
             guard ready, LaunchFlags.has(.linkedinAsk)
                     || (Supabase.app.mode == .live
