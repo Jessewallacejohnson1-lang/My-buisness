@@ -106,7 +106,7 @@ final class AppearanceStore: ObservableObject {
     @Published private(set) var phoneScheme: ColorScheme = AppearanceStore.scheme(of: UITraitCollection.current)
     private var phoneWatch: AnyCancellable?
 
-    /// The pages on screen holding the clock black: the Town feed and the Block Party tab.
+    /// The pages on screen holding the clock black: the Town feed (and onboarding's own pages).
     /// Their photos scroll under the clock, and with no scheme requested iOS 26 inks the
     /// clock to match them: white over every dark photo (recorded 2026-09-27; Instagram's
     /// stays black). An event page's hero photo still gets the white clock it had.

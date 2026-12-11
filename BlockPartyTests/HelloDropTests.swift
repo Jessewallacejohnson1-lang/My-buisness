@@ -583,20 +583,6 @@ final class HelloDropTests: XCTestCase {
                        URL(string: "https://x/rocori-crest.png"), "its own school's Event: your follow's picture")
     }
 
-    /// Daily's Following picks by the same rule, with the follows the pill read: ROCORI's own concert, hosted as
-    /// "ROCORI High School", shows your follow's logo; before the read, nothing of another name's.
-    func testDailysFollowingTakesTheFollowsThePillRead() {
-        let now = town("2026-10-23 09:00")
-        let own = PlacePicture(url: URL(string: "https://x/rocori-high.png")!, kind: .logo)
-        let concert = hosted("concert", followed: "ROCORI", host: "ROCORI High School", picture: own)
-        let crest = FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
-                              picture: "https://x/rocori-crest.png", pictureKind: "logo")
-        let read = DailyFollowing.today(from: [concert], day: "2026-10-23", now: now, follows: [crest])
-        XCTAssertEqual(read.first?.avatar, URL(string: "https://x/rocori-crest.png"))
-        XCTAssertEqual(read.first?.logo, true)
-        XCTAssertNil(DailyFollowing.today(from: [concert], day: "2026-10-23", now: now, follows: nil).first?.avatar)
-    }
-
     /// A followed Place's, person's and Town page's Events show its own picture; with none known, the name's first
     /// letter on the white disc, never another host's or Place's picture.
     func testWhatYouFollowShowsItsOwnPictureElseItsLetter() {

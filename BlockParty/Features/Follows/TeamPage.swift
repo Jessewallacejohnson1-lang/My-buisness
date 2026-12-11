@@ -119,7 +119,7 @@ struct TeamPage: View {
         .task { await model.load(actions) }
         // The clock goes white over the school's colour, as iOS inks it over any dark page (Jesse,
         // 2026-10-25: this page only). Every hold on a black clock (`holdsClock`) is let go
-        // here; the Town feed and the Block Party tab take it back when they show again.
+        // here; the Town feed takes it back when they show again.
         .onAppear { AppearanceStore.shared.releaseClock() }
     }
 

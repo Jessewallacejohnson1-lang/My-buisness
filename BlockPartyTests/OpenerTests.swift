@@ -506,7 +506,7 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(feed.views.unsent.filter { $0.kind == .open }, [])
         opener.eventPageAppeared("e1")
         XCTAssertEqual(feed.views.unsent.filter { $0.kind == .open }, [FeedAction(itemID: "e1", kind: .open)])
-        box.tab = .blockParty
+        box.tab = .friends
         opener.eventPageAppeared("e2")
         XCTAssertEqual(feed.views.unsent.filter { $0.kind == .open }.count, 1)
     }

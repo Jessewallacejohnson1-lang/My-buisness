@@ -36,8 +36,8 @@ final class LaunchBallTests: XCTestCase {
     }
 
     /// Once the yellow is mostly gone, a tap goes through to Town; before that the launch takes it
-    /// and does nothing (Jesse, 2026-11-02 and 2026-11-18). Held moments (`-launch-at`): 1500 is Bp!
-    /// in the tab bar with the yellow gone, 300 is the still on full yellow (LaunchMotionTests
+    /// and does nothing (Jesse, 2026-11-02 and 2026-11-18). Held moments (`-launch-at`): 1500 is the
+    /// circle become the Post button with the rest of the yellow gone, 300 is the still on full yellow (LaunchMotionTests
     /// checks both).
     func testATapOnceTheYellowIsGoneReachesTown() {
         continueAfterFailure = false

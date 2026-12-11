@@ -45,27 +45,31 @@ final class TabSelectionTests: XCTestCase {
             made.append(page)
             tabs.visited.insert(page)
         }
-        XCTAssertEqual(made, [.blockParty, .friends, .search, .you])
+        XCTAssertEqual(made, [.friends, .search, .you], "a neighbour's bar has no Insights (five-tabs 17)")
         XCTAssertTrue(tabs.allBuilt)
 
+        let owner = TabSelection(.town)
+        owner.bar = Tab.bar(business: true)
+        XCTAssertEqual(owner.nextEarly(), .insights, "an Owner's bar makes Insights second")
+
         let onSearch = TabSelection(.search)
-        onSearch.visited = [.blockParty]
+        onSearch.visited = [.friends]
         XCTAssertEqual(onSearch.nextEarly(), .town, "a launch onto another tab makes Town first")
         onSearch.visited.insert(.town)
-        XCTAssertEqual(onSearch.nextEarly(), .friends)
+        XCTAssertEqual(onSearch.nextEarly(), .you)
         XCTAssertFalse(onSearch.allBuilt)
     }
 
     /// No page is made while a tab slides or waits for its page: that would stall the slide.
     func testNoEarlyPageDuringASwitch() {
         let tabs = TabSelection(.town)
-        tabs.leaving = .blockParty
+        tabs.leaving = .friends
         XCTAssertNil(tabs.nextEarly())
         tabs.leaving = nil
         tabs.going = .you
         XCTAssertNil(tabs.nextEarly())
         XCTAssertFalse(tabs.allBuilt, "still to make, once the switch is over")
         tabs.going = .town
-        XCTAssertEqual(tabs.nextEarly(), .blockParty)
+        XCTAssertEqual(tabs.nextEarly(), .friends)
     }
 }

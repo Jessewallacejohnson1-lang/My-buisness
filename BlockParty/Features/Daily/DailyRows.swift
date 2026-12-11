@@ -1,8 +1,8 @@
 //
 //  DailyRows.swift
-//  Block Party — Daily's sideways rows of Town cards: Friends are going and Suggestions
-//  ("For you today"), in the Town tab's look, the words over the photo (BP app docs/plans/daily-tab,
-//  tickets 20 and 21; Check-in 1 https://claude.ai/artifact/3xQgvR2fLR2bKTp6ErQhwv).
+//  Block Party — the sideways row of Town cards Friends are going shows on the Friends tab, in the Town tab's
+//  look, the words over the photo (BP app docs/plans/daily-tab, ticket 21; Check-in 1
+//  https://claude.ai/artifact/3xQgvR2fLR2bKTp6ErQhwv). It was the Block Party tab's until that tab left (five-tabs 17).
 //
 
 import SwiftUI
@@ -10,9 +10,8 @@ import SwiftUI
 /// Sizes from the Check-in 1 page Jesse said yes to (BP app `references/daily-rows/mock.html`),
 /// drawn after the Daily inspo board's Town cards.
 nonisolated enum DailyRowMetric {
-    /// Friends are going's cards, and Suggestions' smaller ones.
+    /// Friends are going's cards.
     static let friendsSize = CGSize(width: 280, height: 300)
-    static let suggestionSize = CGSize(width: 200, height: 250)
     static let gap: CGFloat = 12
     /// The page's own margin, so the cards line up with the titles.
     static let side = DailyMetric.side
@@ -31,7 +30,6 @@ nonisolated enum DailyRowMetric {
     /// From the friends' faces to their words, as on the Town card.
     static let facesGap: CGFloat = 7
     static let friendsTitle: CGFloat = 21
-    static let suggestionTitle: CGFloat = 18
     /// The row's title, Font Dubai, 18 in and 10 over the cards.
     static let titleSize: CGFloat = 24
     static let titleInset = DailyMetric.side
@@ -41,38 +39,15 @@ nonisolated enum DailyRowMetric {
 }
 
 extension DailyEvent {
-    /// The shown day's events that match your interests, from the Town feed's cards, in the feed
-    /// recipe's order (Town feed ticket 14). With no interests (signed out, or none picked), the
-    /// day's top. Never what's over or called off, your Event of the day, or what you're Going to or hearted:
-    /// `without` and `left` say which.
-    static func suggestions(from cards: [FeedCardItem], day: String, interests: [String], now: Date,
-                            without shown: [DailyEvent], left: (FeedCardItem) -> Bool) -> [DailyEvent] {
-        let shownIDs = Set(shown.map(\.id))
-        let mine = cards.filter { card in
-            card.eventDate == day && left(card) && !shownIDs.contains(card.id)
-                && (interests.isEmpty || interests.contains { DailyTopic.matches(card, $0) })
-        }
-        return Array(mine.compactMap { YouCalendar.event(from: $0) }.filter { !$0.isOver(now) }
-            .prefix(DailyRowMetric.limit))
-    }
-
-    /// Events with friends Going on `days` (today: the next seven; a day picked in the week: that
-    /// day), most friends first, then soonest (Jesse at daily-tab 21's Check-in 1). Event-centred:
-    /// never one friend's list of plans; a friend's "Show my plans to friends" off already keeps
+    /// Events with friends Going on `days` (the Friends tab's next three weeks, five-tabs 02), soonest first.
+    /// Event-centred: never one friend's list of plans; a friend's "Show my plans to friends" off already keeps
     /// them out of the Town feed's `friends_going`.
-    /// `soonestFirst`: by start alone, for the Friends tab's three weeks (five-tabs 02).
-    static func friendsGoing(from cards: [FeedCardItem], days: Set<String>, now: Date,
-                             without shown: [DailyEvent], soonestFirst: Bool = false) -> [DailyEvent] {
-        let shownIDs = Set(shown.map(\.id))
-        return Array(cards.filter { card in
-            !card.friendsGoing.isEmpty && card.eventDate.map(days.contains) == true
-                && !shownIDs.contains(card.id)
-        }
-        .compactMap { YouCalendar.event(from: $0) }
-        .filter { !$0.isOver(now) }
-        .sorted { soonestFirst ? $0.starts < $1.starts
-                               : ($0.item.friendsGoing.count, $1.starts) > ($1.item.friendsGoing.count, $0.starts) }
-        .prefix(DailyRowMetric.limit))
+    static func friendsGoing(from cards: [FeedCardItem], days: Set<String>, now: Date) -> [DailyEvent] {
+        Array(cards.filter { !$0.friendsGoing.isEmpty && $0.eventDate.map(days.contains) == true }
+            .compactMap { YouCalendar.event(from: $0) }
+            .filter { !$0.isOver(now) }
+            .sorted { $0.starts < $1.starts }
+            .prefix(DailyRowMetric.limit))
     }
 
     /// The Event calendar's games a friend is Going to that the Town feed leaves out (BP app game-card 42): since 38 a

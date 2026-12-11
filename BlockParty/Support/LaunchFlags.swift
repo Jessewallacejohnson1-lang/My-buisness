@@ -50,18 +50,14 @@ nonisolated enum LaunchFlags {
         /// convenience: nothing here can scroll, so without it only what comes first can be screenshotted.
         case townFeedState = "-town-feed-state"
         /// `-daily-hour <h>` holds the Town clock at that hour of today (a decimal such as 19.5 works), so morning and
-        /// evening can be shot at any time. The Block Party tab's low sun and Event of the day run on it, and so does
-        /// the Town feed's Event of the day poster. With `-daily-samples` the samples follow it: Event of the day 8 to
-        /// 12, 16 to 17 and 19 to 21, and at 21 or later the section is gone; Suggestions, seven from 7:30 to 20:30;
-        /// Following, events at 9 to 13, 15 to 16 and 17:30 to 18:30, three schools' games with their logos from 19,
-        /// 19:30 and 20, two hours each, then the Town feed's two sample posts and two of its sample News as cards.
+        /// evening can be shot at any time. The Town feed's Event of the day poster runs on it. With `-daily-samples`
+        /// the samples follow it: Event of the day 8 to 12, 16 to 17 and 19 to 21, and at 21 or later it is gone.
         case dailyHour = "-daily-hour"
-        /// `-daily-samples` puts the Block Party tab's samples in place of its live reads, for design work: three
-        /// sample Events of the day (each day of the week gets them), seven Suggestions, Friends are going (three of
-        /// those Suggestions with invented friends), Following (rows, posts and News cards, no News read) and the
-        /// friends' faces under the week. Without it the tab shows only what is real, as the App Store build does:
-        /// today's real Event of the day (`get_event_of_the_day`, from the morning job's standouts), or the placeholder
-        /// when there is nothing today (daily-tab 14). `-daily-hour`, `-whole-flyer` and `-town-photo` work on these
+        /// `-daily-samples` puts samples in place of the day's live reads, for design work: three sample Events of the
+        /// day (each day of the week gets them, for the Town poster and the You Agenda), the Friends tab's Friends are
+        /// going (three Events with invented friends) and the friends' faces under its week. Without it only what is
+        /// real shows, as the App Store build does: today's real Event of the day (`get_event_of_the_day`, from the
+        /// morning job's standouts, daily-tab 14). `-daily-hour`, `-whole-flyer` and `-town-photo` work on these
         /// samples. It shows samples as `-town-samples` does, so every other screen shows its own and nothing leaves the
         /// phone (codebase-health-3 26).
         case dailySamples = "-daily-samples"
@@ -78,8 +74,8 @@ nonisolated enum LaunchFlags {
         case feedRenderLog = "-feed-render-log"
         /// `-feed-scroll-run` scrolls the Town feed down 700 pt every second, 30 times, from 5 s after launch, as a
         /// brisk thumb does, then back up two of those steps (BP app tab-lag 03), printing `ReadAhead: scroll down` and
-        /// `ReadAhead: scroll back` as each part starts and `ReadAhead: run done` at the end. With `-open-tab daily`,
-        /// `search` or `friends` it scrolls that tab's page instead (`scrollRun()`), only the tab on screen. Pair with
+        /// `ReadAhead: scroll back` as each part starts and `ReadAhead: run done` at the end. With `-open-tab friends`,
+        /// or `search` it scrolls that tab's page instead (`scrollRun()`), only the tab on screen. Pair with
         /// `-read-ahead-log` (and `-forget-photos` for a cold start) to count a scroll's blank photos.
         case feedScrollRun = "-feed-scroll-run"
         /// `-feed-scroll-sweep` animates one linear 4-second scroll of the Town feed to 200 pt, 0.6 s after it appears.
@@ -330,15 +326,11 @@ nonisolated enum LaunchFlags {
         /// Town's first two groups, and a sample friend (Marlene Ostendorf) the choir concert and the market under
         /// Going; under `-town-offline` the plans without the counts. A Profile has no cover.
         case openProfile = "-open-profile"
-        /// `-open-tab town|blockparty|friends|search|you` opens the app on that tab (`daily` also opens the Block Party
-        /// tab; any other value, or no flag, opens Town; `-open-profile` wins and opens You). `town` is the Town feed
+        /// `-open-tab town|insights|friends|search|you` opens the app on that tab (`insights` only on an Owner's bar;
+        /// any other value, or no flag, opens Town; `-open-profile` wins and opens You). `town` is the Town feed
         /// inside `TownView`'s scroll under `TownBar`: it reads `get_town_feed` (the Town's approved Events, found ones
         /// included, in the database's order) in DEBUG as in release, so with none to show it shows the empty state.
-        /// `blockparty` shows the Block Party tab as the App Store build does, real data only: today's real Event of
-        /// the day (`get_event_of_the_day`, from the morning job's standouts, daily-tab 14), or the placeholder when
-        /// there's nothing today; Suggestions (the day's Town feed Events that match your interests) and Friends are
-        /// going, from the Town feed's cards; and Following, from what you follow (followed cards and posts, and your
-        /// followed places' News); `-daily-samples` swaps in the samples. `search` opens Search, whose places load
+        /// `friends` opens the Friends tab, its week on top (five-tabs 17). `search` opens Search, whose places load
         /// signed out too, with the public key: with nothing typed under All it shows the day's row, the Schools'
         /// crests (school-search 01, read signed out too), New in St. Joseph and Around town (five-tabs 04), from the
         /// Town feed's real Events (read there when Search opens first) and the places; groups are the Town's real ones
@@ -388,7 +380,7 @@ nonisolated enum LaunchFlags {
         /// `-read-ahead-log` prints one line each time a photo or logo comes on screen, with its address: `ReadAhead:
         /// READY <kind> <url>` when it is drawn in its first frame, `ReadAhead: BLANK <kind> <url>` when it still has
         /// to load, so a scroll's blanks can be counted (BP app tab-lag 03). `<kind>` is `photo` for every picture the
-        /// app's card photo view draws (Town's cards, the Block Party tab, Search, Profiles and chats, faces included)
+        /// app's card photo view draws (Town's cards, Search, Profiles and chats, faces included)
         /// or `logo` for game cards' school logos and the place logos on Search, Groups and the other screens that show
         /// them. Pair it with `-feed-scroll-run`, whose `ReadAhead: scroll down`, `scroll back` and `run done` lines
         /// mark the run's parts, and add `-forget-photos` to start the count cold on a phone that can't be wiped.
@@ -547,9 +539,9 @@ nonisolated enum LaunchFlags {
         /// page.
         case townPartDay = "-town-part-day"
         /// `-town-photo <url>` (with `-town-samples` or `-daily-samples`) dresses the first sample card (`e1`) and the
-        /// Block Party tab's samples, the Event of the day poster's too, in that photo as the Event's own (not shown
+        /// Event of the day samples, the poster's too, in that photo as the Event's own (not shown
         /// whole), for a pale or busy photo no sample has, such as checking the time under the title on a pale gallery
-        /// photo (inside-cards 26). `-whole-flyer` wins over it on the first card and on the Block Party tab's samples.
+        /// photo (inside-cards 26). `-whole-flyer` wins over it on the first card and on the Event of the day samples.
         case townPhoto = "-town-photo"
         /// `-town-game-photo <url>` (with `-town-games`) gives every sample game that photo as its team's action photo,
         /// credited "Saint John's Athletics": the card fills with it and the game's page opens with it (game-card 41).
@@ -646,7 +638,7 @@ nonisolated enum LaunchFlags {
         case youFreeToday = "-you-free-today"
         /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
         /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without
-        /// one. With `-daily-samples`, every Block Party tab sample and the Event page it opens wear it (event-photos
+        /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos
         /// 16); with `-town-samples`, the first Town card (`e1`) wears it whole (town-feed 57); it wins over
         /// `-town-photo` in both places. The bell's sample Bad Habit Brewing added-Event row (`-notice-samples`) then
         /// opens that first sample with the flyer as its thumbnail (event-photos 18).

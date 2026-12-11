@@ -40,7 +40,7 @@ final class Opener {
         case friends(FriendsRoute)
         case following
         case notifications
-        /// The Event calendar, open on a day: the Block Party tab's week's button (five-tabs 13).
+        /// The Event calendar, open on a day: the Friends tab's week, a day or its button (five-tabs 13, 17).
         case calendar(Date)
         /// Its News page when its post's words are read (town-feed 65), else its post.
         case news(TownNews)

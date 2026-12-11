@@ -81,7 +81,7 @@ struct FeedCardItem: Identifiable, Hashable {
     /// its Event of the day is passed over; its page and every other screen still show the cover
     /// (Jesse, 2026-11-04, BP app town-feed 40).
     var coverOnly: Bool { placeCover && image == place }
-    /// `image` is a flyer: the Event page and the Block Party tab's cards show it whole, over a blurred copy
+    /// `image` is a flyer: the Event page shows it whole, over a blurred copy
     /// of itself (Jesse, 2026-11-05, BP app event-photos 16).
     var whole = false
     /// The Event's other own photos after `image`, in order: an exhibit's other pieces of its show, which its page swipes
@@ -223,7 +223,7 @@ struct FeedCardItem: Identifiable, Hashable {
         return FeedWhenLine.countdown(to: part.start, at: now, named: part.title)
     }
 
-    /// The countdown to its own start alone, never a part's: what the small lists say (the Block Party tab, You's
+    /// The countdown to its own start alone, never a part's: what the small lists say (You's
     /// Agenda, Search, a Profile's Going rows), where a part's name has no room (Jesse at happening-now 07's Check-in 1).
     func startsIn(at now: Date) -> FeedWhenLine? {
         guard !cancelled, game?.final == nil, liveKind, let when, when.timed else { return nil }
