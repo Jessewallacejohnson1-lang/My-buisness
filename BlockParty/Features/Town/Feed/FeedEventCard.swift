@@ -732,19 +732,19 @@ struct TownCardHeart: View {
     }
     private let target: Target
     let onWhite: Bool
-    /// Its glass circle: Town's 38, or the no-photo Event page's 34 beside its back button (BP app inside-cards 39).
-    private var circle = TownCardHeart.side
+    /// The no-photo Event page's: its own short pill beside the page's buttons (Jesse, 2026-12-11: "move the heart down in
+    /// its own pill next to instagram", BP app inside-cards 39).
+    private var pill = false
 
     init(item: FeedCardItem, onWhite: Bool = false) {
         target = .event(item)
         self.onWhite = onWhite
     }
 
-    /// In the round glass at `side`.
-    init(item: FeedCardItem, side: CGFloat) {
+    init(item: FeedCardItem, pill: Bool) {
         target = .event(item)
         onWhite = false
-        circle = side
+        self.pill = pill
     }
 
     /// On the white card, or over its post's own photo (town-feed 53).
@@ -793,27 +793,38 @@ struct TownCardHeart: View {
                 toggle()
             }
         } label: {
-            HeartPumpGlyph(hearted: hearted, size: Self.glyph, tint: onWhite ? Hue.ink.onLightCanvas : .white)
-                .frame(width: circle, height: circle)
-                // Grey glass: the photo blurred through a dark tint, a line of light inside the top.
-                .background {
-                    if !onWhite {
-                        Circle()
-                            .fill(.black.opacity(0.22))
-                            .background(.ultraThinMaterial, in: Circle())
-                            .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
-                            .environment(\.colorScheme, .dark)
-                    }
-                }
-                .frame(width: MeetupPillStyle.minTarget, height: MeetupPillStyle.minTarget)
-                .contentShape(Circle())
-                .padding(-(MeetupPillStyle.minTarget - circle) / 2)
+            if pill {
+                HeartPumpGlyph(hearted: hearted, size: EventLook.musicHeartGlyph, tint: .white)
+                    .frame(width: EventLook.musicHeart)
+                    .frame(minHeight: EventLook.musicButton, maxHeight: .infinity)
+                    .eventPill()
+            } else {
+                glass(hearted: hearted)
+            }
         }
         .buttonStyle(MenuPressStyle())
         .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
         .accessibilityLabel("Like, \(heart.count) likes")
         .accessibilityValue(hearted ? "Liked" : "Not liked")
         .accessibilityAddTraits(hearted ? .isSelected : [])
+    }
+
+    private func glass(hearted: Bool) -> some View {
+        HeartPumpGlyph(hearted: hearted, size: Self.glyph, tint: onWhite ? Hue.ink.onLightCanvas : .white)
+            .frame(width: Self.side, height: Self.side)
+            // Grey glass: the photo blurred through a dark tint, a line of light inside the top.
+            .background {
+                if !onWhite {
+                    Circle()
+                        .fill(.black.opacity(0.22))
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
+                        .environment(\.colorScheme, .dark)
+                }
+            }
+            .frame(width: MeetupPillStyle.minTarget, height: MeetupPillStyle.minTarget)
+            .contentShape(Circle())
+            .padding(-(MeetupPillStyle.minTarget - Self.side) / 2)
     }
 }
 

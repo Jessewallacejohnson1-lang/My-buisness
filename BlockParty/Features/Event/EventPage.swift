@@ -111,6 +111,9 @@ struct EventPage: View {
     @State private var room: CGFloat = 0
     /// The no-photo page's Going chat button is up (`ChatRoomRow`'s pill): Website gives it half the row.
     @State private var chatShown = false
+    /// The last time the circle opened its host, so a quick second tap doesn't push the page twice.
+    @State private var hostOpenedAt = Date.distantPast
+    @Environment(\.hostOpener) private var opener
     @Environment(\.displayScale) private var displayScale
     /// What raises Block Party's map on this Event: the shell's, or the map's own when the page is on it.
     @Environment(\.viewOnMap) private var viewOnMap
@@ -983,11 +986,19 @@ struct EventPage: View {
         return VStack(spacing: 0) {
             Group {
                 if let face {
-                    EventFace(picture: face, onImage: { takeColor(from: $0) },
-                              onFailure: { withAnimation(reduceMotion ? nil : Motion.smooth) { faceFailed = true } })
+                    let circle = EventFace(picture: face, onImage: { takeColor(from: $0) },
+                                           onFailure: { withAnimation(reduceMotion ? nil : Motion.smooth) { faceFailed = true } })
                         .overlay(alignment: .bottomTrailing) {
                             if let tile { tile.offset(x: EventLook.musicTileOver, y: EventLook.musicTileBelow) }
                         }
+                    // A tap opens the host, as Apple Music's circle opens the artist (Jesse, 2026-12-11: yes). VoiceOver
+                    // has the Host row below for it.
+                    if let host = EventHostRow.carried(item).first, opener?.opens(host) == true {
+                        Button { openHost(host) } label: { circle }
+                            .buttonStyle(.press(.squish))
+                    } else {
+                        circle
+                    }
                 } else if let tile {
                     tile
                 }
@@ -1009,13 +1020,24 @@ struct EventPage: View {
         }
     }
 
-    /// Apple Music's two pills (round 3: "if there are tickets, keep the get tickets exactly where it is", "Event group
-    /// chat"): the page it was found on at the left, the Going chat at its right for the host and the people Going; either
-    /// alone takes the row. Get Tickets takes the left once ticket links exist (watch-every-place 66).
+    private func openHost(_ host: FollowRow) {
+        guard Date().timeIntervalSince(hostOpenedAt) > HostOpener.again else { return }
+        hostOpenedAt = Date()
+        tapped(.place)
+        opener?.open(host)
+    }
+
+    /// Apple Music's pills (round 3: "if there are tickets, keep the get tickets exactly where it is", "Event group
+    /// chat"): the page it was found on at the left, the Going chat at its right for the host and the people Going, sharing
+    /// the row; then the heart in its own short pill at the end (Jesse, 2026-12-11). Get Tickets takes the left once
+    /// ticket links exist (watch-every-place 66).
     private var musicButtons: some View {
         let link = self.link
         let both = link != nil && chatShown
-        return HStack(spacing: both ? EventLook.musicButtonGap : 0) {
+        let wide = link != nil || chatShown
+        let heart = !reviewing
+        return HStack(spacing: 0) {
+            HStack(spacing: both ? EventLook.musicButtonGap : 0) {
             if let link {
                 Button {
                     tapped(.link)
@@ -1032,8 +1054,18 @@ struct EventPage: View {
                             route: { [current] in .going(current, isHost: $0) },
                             pill: true, shown: $chatShown)
             }
+            }
+            if heart {
+                // Alone, it sits in the middle, under the title.
+                if !wide { Spacer(minLength: 0) }
+                TownCardHeart(item: item, pill: true)
+                    .padding(.leading, wide ? EventLook.musicButtonGap : 0)
+                if !wide { Spacer(minLength: 0) }
+            }
         }
-        .padding(.top, link != nil || chatShown ? EventLook.musicActsTop : 0)
+        // Each pill as tall as the tallest, once a large text size grows one.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, wide || heart ? EventLook.musicActsTop : 0)
         .animation(reduceMotion ? nil : Motion.smooth, value: chatShown)
     }
 
@@ -1212,19 +1244,12 @@ struct EventPage: View {
     }
 
     /// Back, in Apple Invites' round glass over the picture. No calendar button (Jesse, 2026-11-15: "remove calender
-    /// in top right corner"). With no photo, Town's heart in the same glass at the top right, where Apple Music has its
-    /// share (inside-cards 39).
+    /// in top right corner").
     private var lookButtons: some View {
-        HStack(spacing: 0) {
-            EventGlassButton(glyph: "arrow.left", label: "Back") { dismiss() }
-                .padding(.leading, EventLook.backInset - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
-            Spacer(minLength: 0)
-            if sun, !reviewing {
-                TownCardHeart(item: item, side: EventLook.glass)
-                    .padding(.trailing, EventLook.backInset)
-            }
-        }
-        .padding(.top, EventLook.glassTop - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
+        EventGlassButton(glyph: "arrow.left", label: "Back") { dismiss() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, EventLook.backInset - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
+            .padding(.top, EventLook.glassTop - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
     }
 
     // MARK: Buttons

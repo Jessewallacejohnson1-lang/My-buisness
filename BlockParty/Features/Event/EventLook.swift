@@ -176,6 +176,10 @@ enum EventLook {
     static let musicButtonWord: CGFloat = 17
     static let musicButtonGlyph: CGFloat = 15
     static let musicButtonGlyphGap: CGFloat = 8
+    /// The heart's own pill at the row's end (Jesse, 2026-12-11), short as Instagram's icon button beside Follow and
+    /// Message (picked: 64 wide, its heart 20 as on Town's glass).
+    static let musicHeart: CGFloat = 64
+    static let musicHeartGlyph: CGFloat = 20
     /// The card 20.7 under the buttons: 23.5 pt continuous corners, black at 19% with a white rim at 16%, 80.85 pt rows
     /// split by a hairline 20 in; Semibold 16 over Regular 15 in white at 72%, 20.7 and 40.6 down a row, 20 in; the
     /// round button 32 pt, white at 14%, 20 from the right.
@@ -754,12 +758,19 @@ struct EventMusicPill: View {
         .foregroundStyle(.white)
         // Taller only once a large text size needs it.
         .padding(.vertical, EventLook.musicButtonWord / 2)
-        .frame(maxWidth: .infinity, minHeight: EventLook.musicButton)
-        .background(.black.opacity(EventLook.musicButtonFill), in: Capsule())
-        .overlay { Capsule().strokeBorder(.white.opacity(EventLook.musicButtonEdge), lineWidth: 0.5) }
-        .contentShape(Capsule())
+        .frame(maxWidth: .infinity, minHeight: EventLook.musicButton, maxHeight: .infinity)
+        .eventPill()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(word)
+    }
+}
+
+extension View {
+    /// Apple Music's pill: black at 21% with a faint light edge.
+    func eventPill() -> some View {
+        background(.black.opacity(EventLook.musicButtonFill), in: Capsule())
+            .overlay { Capsule().strokeBorder(.white.opacity(EventLook.musicButtonEdge), lineWidth: 0.5) }
+            .contentShape(Capsule())
     }
 }
 
