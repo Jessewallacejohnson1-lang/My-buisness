@@ -23,15 +23,20 @@ final class TeamPageModel {
         api = CommunityAPI(supabase ?? .app)
     }
 
-    /// Reads the page, its events with it. A failed read keeps what the page showed.
+    /// Reads the page, its events with it, and beside it whether you follow the school (`follow_card`, BP app
+    /// added-pill 08): a follow made where this page never saw it shows Following. A failed read keeps what the page
+    /// showed.
     func load(_ actions: RealLifeActions) async {
         guard let id = team.id else { return }
+        // Awaited below: a child task not awaited is cancelled when load returns, and the follow read with it.
+        async let follow: Void = actions.refreshFollow(FollowTarget(type: .team, id: id))
         if let read = try? await api.teamPage(id) {
             profile = read
             events = Self.events(read)
             actions.read(activities: read.activities)
         }
         failed = profile == nil
+        await follow
     }
 
     /// The page's events, each with its activity's icon and no middle-school tag, soonest first.

@@ -92,6 +92,22 @@ final class TeamPageModelTests: XCTestCase {
         XCTAssertEqual(model.events, [])
     }
 
+    /// A school followed where this page never saw it (before sign-in, another phone) reads as Following once the page
+    /// loads (BP app added-pill 08). The follow read answers after `team_page`, so a read the load doesn't wait for is
+    /// cancelled and fails this.
+    func testTheSchoolsFollowIsReadOnLoad() async {
+        let school = FollowTarget(type: .team, id: "u-kennedy")
+        let actions = RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
+                                      setGoing: { _, _ in }, setHeart: { _, _ in },
+                                      readFollow: { _ in
+                                          try await Task.sleep(for: .milliseconds(50))
+                                          return FollowCard(following: true, followers: 40, friends: [], friendsCount: 0)
+                                      })
+        XCTAssertFalse(actions.follow(school).isFollowing, "nothing known before the page")
+        await model(Server()).load(actions)
+        XCTAssertTrue(actions.follow(school).isFollowing)
+    }
+
     /// A refresh that fails keeps the page and its events on screen.
     func testAFailedRefreshKeepsThePage() async throws {
         let server = Server()
