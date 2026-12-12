@@ -209,11 +209,11 @@ struct FriendsHomePage: View {
             StartGroupSheet(groups: townGroups.all ?? []) { group in opener?.push(group) }
         }
         .onChange(of: words, initial: true) { search.search(words) }
-        // Another account asks again, as itself.
         // Opens on Chats once you have a chat, else on the Friends page (Jesse, 2026-12-11), decided once they're read.
         .onChange(of: chats.chats == nil, initial: true) { _, reading in
             if pill == nil, !reading { pill = shownPill }
         }
+        // Another account asks again, as itself.
         .onChange(of: auth.accountKey) {
             pill = nil
             search.search(words)
