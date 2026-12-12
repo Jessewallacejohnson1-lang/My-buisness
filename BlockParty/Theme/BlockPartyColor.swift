@@ -474,15 +474,15 @@ nonisolated enum Hue {
     static let chatHoldEdge   = Color.black.opacity(0.06)
 
     // MARK: A Group page's cards (BP app start-a-group 10, Figma frames 4 and 5: Clubhouse's cards)
-    // The mock is the light look only; the dark partner is the app's own dark grey, guessed.
+    // The mock is the light look only; each dark partner is the app's dark grey tinted toward its colour, guessed.
 
     /// The Admin's six card colours, the mock's swatches in order.
     static let groupCream    = Color(light: 0xF6F5EE, dark: 0x23231F)
-    static let groupGreen    = Color(light: 0xE4EFDF, dark: 0x23231F)
-    static let groupBlue     = Color(light: 0xE3ECF6, dark: 0x23231F)
-    static let groupPink     = Color(light: 0xF4E4E1, dark: 0x23231F)
-    static let groupLilac    = Color(light: 0xECE5F4, dark: 0x23231F)
-    static let groupSand     = Color(light: 0xF6EDD5, dark: 0x23231F)
+    static let groupGreen    = Color(light: 0xE4EFDF, dark: 0x222B22)
+    static let groupBlue     = Color(light: 0xE3ECF6, dark: 0x1F2630)
+    static let groupPink     = Color(light: 0xF4E4E1, dark: 0x2E2224)
+    static let groupLilac    = Color(light: 0xECE5F4, dark: 0x28232F)
+    static let groupSand     = Color(light: 0xF6EDD5, dark: 0x2D2A1E)
     /// A card's label ("Next", "Members") and the members' +36.
     static let groupLabel    = Color(light: 0x55544F, dark: 0x9C9A93)
     /// A card's small line under its title ("Millstream Park", "2m").

@@ -108,6 +108,12 @@ final class GroupAgenda {
         }
     }
 
+    /// The Next card seen as added by the toast's whole-Group Add, which told the server only the get-together next
+    /// then: the server hears this one too, so your face stays on others' Next card week after week.
+    func shown(_ group: TownGroup, _ meeting: TownGroup.Meeting) {
+        if state(group, meeting) == .group { tell(group, meeting, on: true) }
+    }
+
     /// The long press's "Remove from Agenda".
     func remove(_ group: TownGroup, _ meeting: TownGroup.Meeting) {
         if state(group, meeting) != .off { toggle(group, meeting) }

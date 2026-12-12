@@ -70,19 +70,23 @@ nonisolated struct GroupFaces: Equatable, Decodable, Sendable {
     /// Up to 4 who added the next get-together, and how many did.
     var next: [GroupFace] = []
     var nextCount = 0
+    /// Your friends already in the Group, whom Invite friends leaves out.
+    var friendsIn: [String] = []
 
-    init(members: [GroupFace] = [], chat: [GroupFace] = [], next: [GroupFace] = [], nextCount: Int = 0) {
+    init(members: [GroupFace] = [], chat: [GroupFace] = [], next: [GroupFace] = [], nextCount: Int = 0,
+         friendsIn: [String] = []) {
         self.members = members
         self.chat = chat
         self.next = next
         self.nextCount = nextCount
+        self.friendsIn = friendsIn
     }
 
     private struct Lenient<T: Decodable>: Decodable {
         let value: T?
         init(from decoder: Decoder) { value = try? T(from: decoder) }
     }
-    private enum Keys: String, CodingKey { case members, chat, next, nextCount }
+    private enum Keys: String, CodingKey { case members, chat, next, nextCount, friendsIn }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -93,6 +97,7 @@ nonisolated struct GroupFaces: Equatable, Decodable, Sendable {
         chat = faces(.chat)
         next = faces(.next)
         nextCount = (try? c.decodeIfPresent(Int.self, forKey: .nextCount)) ?? 0
+        friendsIn = ((try? c.decodeIfPresent([String].self, forKey: .friendsIn)) ?? []).map { $0.lowercased() }
     }
 }
 
@@ -120,11 +125,6 @@ enum GroupCards {
     static func tile(_ day: Date) -> (weekday: String, day: String) {
         (Town.format(day, "EEE"), Town.format(day, "d"))
     }
-
-    static func nonempty(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-        return trimmed
-    }
 }
 
 /// Figma frame 4's sizes, 1 pt to the mock's pixel.
@@ -148,6 +148,8 @@ enum GroupCardMetric {
     static let quietTop: CGFloat = 4
     /// Next's Add: a 32 pt pill, 10 pt under the place.
     static let add: CGFloat = 32
+    /// Grows the Add pill's touch to 44 pt without moving it.
+    static let tapGrow: CGFloat = (44 - add) / 2
     static let addTop: CGFloat = 10
     static let addSide: CGFloat = 14
     /// The kind line's gap to the first card.
@@ -244,6 +246,8 @@ struct FaceHeap: View {
     let faces: [GroupFace]
     var more: Int?
     let ring: Color
+    /// What VoiceOver says for the heap ("8 added"); nil hides it.
+    var spoken: String? = nil
 
     private typealias M = GroupCardMetric
 
@@ -268,7 +272,9 @@ struct FaceHeap: View {
             }
         }
         .frame(width: M.heap.width, height: M.heap.height, alignment: .topLeading)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken ?? "")
+        .accessibilityHidden(spoken == nil)
     }
 }
 
@@ -330,6 +336,8 @@ struct GroupDateTile: View {
 struct GroupInviteSheet: View {
     let group: TownGroup
     let members: Int
+    /// Friends already in the Group: not offered Invite.
+    var inGroup: Set<String> = []
 
     @Environment(FriendsBook.self) private var book
     @Environment(\.dismiss) private var dismiss
@@ -355,13 +363,14 @@ struct GroupInviteSheet: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     head
-                    if !book.friends.isEmpty {
+                    let friends = book.friends.filter { !inGroup.contains($0.id.lowercased()) }
+                    if !friends.isEmpty {
                         Text("Friends")
                             .font(.sansBold(15))
                             .foregroundStyle(Hue.ink)
                             .accessibilityAddTraits(.isHeader)
                             .padding(.bottom, 4)
-                        ForEach(book.friends) { row($0) }
+                        ForEach(friends) { row($0) }
                     }
                     Hue.hairline.frame(height: 1).padding(.top, Metric.lineTop)
                     GroupInviteWays(group: group, centered: true)
@@ -390,7 +399,7 @@ struct GroupInviteSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: Metric.pictureCorner, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name).font(.sansSemibold(17)).foregroundStyle(Hue.ink).lineLimit(1)
-                Text([GroupCards.nonempty(group.kind), GroupPage.membersText(members)].compactMap { $0 }
+                Text([GroupPage.nonempty(group.kind), GroupPage.membersText(members)].compactMap { $0 }
                         .joined(separator: " · "))
                     .font(.sans(14))
                     .foregroundStyle(Hue.groupQuiet)
@@ -419,6 +428,7 @@ struct GroupInviteSheet: View {
                 .font(.displaySemi(15))
             }
             .buttonStyle(MeetupPillStyle(height: Metric.pill, minWidth: 0, grey: on, sidePadding: Metric.pillSide))
+            .padding(.vertical, (44 - Metric.pill) / 2).contentShape(Rectangle()).padding(.vertical, -(44 - Metric.pill) / 2)
             .allowsHitTesting(!on)
             .turnBackShake(failures: failures[person.id] ?? 0, shakes: !reduceMotion)
             .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: on)

@@ -155,11 +155,8 @@ struct GroupPage: View {
         }
         .navigationDestination(isPresented: $showingCalendar) { calendarPage }
         .sheet(isPresented: $inviting) {
-            GroupInviteSheet(group: group, members: actions.member(group).count)
+            GroupInviteSheet(group: group, members: actions.member(group).count, inGroup: Set(faces.friendsIn.map { $0.lowercased() }))
                 .presentationDragIndicator(.visible)
-        }
-        .confirmationDialog("", isPresented: $memberMenu) {
-            Button("Leave group", role: .destructive) { toggle() }
         }
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
         // Left while still waiting on its checks, and the Groups were read again without it.
@@ -215,11 +212,13 @@ struct GroupPage: View {
             let people = Neighbor.samples.filter { $0.relation != .blocked }
                 .map { GroupFace(userId: $0.id, displayName: $0.displayName, avatarUrl: $0.avatarUrl) }
             faces = GroupFaces(members: Array(people.prefix(6)), chat: Array(people.dropFirst(1).prefix(3)),
-                               next: Array(people.dropFirst(3).prefix(3)), nextCount: 8)
+                               next: Array(people.dropFirst(2).prefix(4)), nextCount: 8,
+                               friendsIn: ["sample:Dale Brunner"])  // Edit group's sample members are Junie and Dale
             return
         }
         #endif
         guard inside else { faces = GroupFaces(); return }
+        if let next { GroupAgenda.shared.shown(group, next) }
         if let read = await groups.faces(group.id, next: next) { faces = read }
     }
 
@@ -330,6 +329,10 @@ struct GroupPage: View {
                 EventPage.circleButton(glyph: Image(systemName: "ellipsis"), label: "Edit group") { editing = true }
             } else if actions.member(group).isMember, group.status != .rejected {
                 EventPage.circleButton(glyph: Image(systemName: "ellipsis"), label: "More") { memberMenu = true }
+                    // On the button, so iOS opens it beside the •••, not mid-page.
+                    .confirmationDialog("", isPresented: $memberMenu) {
+                        Button("Leave group", role: .destructive) { toggle() }
+                    }
             }
             EventPage.circleButton(
                 glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share"
@@ -418,7 +421,7 @@ struct GroupPage: View {
             if group.isPrivate, let count = waiting ?? group.requests {
                 Button { showingRequests = true } label: {
                     GroupCard(label: "Requests", fill: fill) {
-                        GroupCardTitle(text: count > 0 ? "\(count) waiting" : "None waiting")
+                        if count > 0 { GroupCardTitle(text: "\(count) waiting") }
                     }
                 }
                 .buttonStyle(.press(.squish))
@@ -474,7 +477,7 @@ struct GroupPage: View {
         let shown = min(who.faces.count, 4)
         return GroupCard(label: "Next", fill: fill) {
             GroupCardTitle(text: FeedWhenLine(eventDate: next.day, startTime: next.time)?.text ?? next.what)
-            if let place = GroupCards.nonempty(next.place) ?? GroupCards.nonempty(group.location) {
+            if let place = Self.nonempty(next.place) ?? Self.nonempty(group.location) {
                 Text(place)
                     .font(.sans(GroupCardMetric.quiet))
                     .foregroundStyle(Hue.groupQuiet)
@@ -496,12 +499,13 @@ struct GroupPage: View {
                                              sidePadding: GroupCardMetric.addSide))
                 .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: added)
                 .accessibilityLabel(added ? "Added to your Calendar" : "Add to your Calendar")
+                .padding(.vertical, GroupCardMetric.tapGrow).contentShape(Rectangle()).padding(.vertical, -GroupCardMetric.tapGrow)
                 .padding(.top, GroupCardMetric.addTop)
             }
         } side: {
             if !who.faces.isEmpty {
                 FaceHeap(faces: Array(who.faces.prefix(shown)), more: GroupCards.more(total: who.count, shown: shown),
-                         ring: fill)
+                         ring: fill, spoken: "\(who.count) added")
                     .transition(.opacity)
             }
         }
@@ -759,7 +763,7 @@ struct GroupPage: View {
         return (Town.format(date, "MMM").uppercased(), Town.format(date, "d"))
     }
 
-    private static func nonempty(_ value: String?) -> String? {
+    static func nonempty(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed
     }

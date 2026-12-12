@@ -73,6 +73,7 @@ test('faces: members friends first, the chat\'s last writers, who added the next
   assert.deepEqual(f.members.map((m) => m.display_name), ['Bo Dale', 'Sam Rivera', 'Stan Ger'],
                    'never yourself; a friend first, then longest in');
   assert.deepEqual([f.next, f.next_count, f.chat], [[], 0, []], 'nobody added it, nobody wrote');
+  assert.deepEqual(f.friends_in, [BO], 'only a friend in the Group, for Invite friends to leave out');
 
   await as(STAN, 'select public.set_group_add($1, $2, $3, true)', [club, '2026-12-17', '18:00']);
   await as(BO, 'select public.set_group_add($1, $2, $3, true)', [club, '2026-12-17', '18:00']);

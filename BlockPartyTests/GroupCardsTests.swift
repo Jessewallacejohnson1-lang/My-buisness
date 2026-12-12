@@ -22,11 +22,12 @@ final class GroupCardsTests: XCTestCase {
 
     func testFacesSkipAFaceThatWontDecode() throws {
         let json = #"{"members": [{"user_id": "a", "display_name": "Ana", "avatar_url": null}, {"display_name": "no id"}],"#
-            + #" "chat": [], "next": [{"user_id": "b"}], "next_count": 7}"#
+            + #" "chat": [], "next": [{"user_id": "b"}], "next_count": 7, "friends_in": ["C9"]}"#
         let faces = try XCTUnwrap(try Supabase.decode(Data(json.utf8), as: GroupFaces?.self))
         XCTAssertEqual(faces.members.map(\.id), ["a"])
         XCTAssertEqual(faces.next.map(\.id), ["b"])
         XCTAssertEqual(faces.nextCount, 7)
+        XCTAssertEqual(faces.friendsIn, ["c9"], "friends in the Group, as the app's ids are written")
     }
 
     func testMoreIsTheRestAndNeverZero() {
