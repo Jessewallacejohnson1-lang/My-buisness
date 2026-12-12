@@ -270,7 +270,7 @@ struct InsightsAudience: View {
                 }
             }
             InsightsCard(title: "Follower active times") {
-                if let audience, let busiest = InsightsWords.busiest(audience.activeTimes) {
+                if let audience, let busiest = InsightsWords.busiest(audience.activeTimes, days: audience.activeDays) {
                     Text(busiest).font(.inter(15, .semibold)).foregroundStyle(Hue.insightsInk).padding(.top, 8)
                     let most = Double(audience.activeTimes.max() ?? 1)
                     HStack(alignment: .bottom, spacing: 6) {
@@ -407,8 +407,8 @@ struct InsightsStrip: View {
         .buttonStyle(.press(.squish))
         .accessibilityHint("Opens your Insights")
         .task {
-            let read = try? await InsightsAPI(db: owner.api.db).read(mine, days: 30)
-            withAnimation(Motion.smooth) { people = read?.now.people }
+            let reach = try? await InsightsAPI(db: owner.api.db).reach(mine)
+            withAnimation(Motion.smooth) { people = reach }
         }
     }
 }
