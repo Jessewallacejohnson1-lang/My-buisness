@@ -80,6 +80,7 @@ enum SampleClaim {
         // Its Town card's mark, as the live `place_mark` answers it: Switch, You and the tab bar show it (14).
         case "rpc/place_mark" where entry == "bad-habit-brewing":
             value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
+        case "rpc/insights_reach": value = (insights(days: 30)?["now"] as? [String: Any])?["people"] ?? NSNull()
         case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
             value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
         default: return nil
@@ -108,7 +109,8 @@ enum SampleClaim {
         if var now = read["now"] as? [String: Any] { now["net_followers"] = 18; read["now"] = now }
         read["audience"] = ["follows": 22, "unfollows": 4, "women": 56, "men": 44,
                             "follows_by_day": (0..<byDay).map { $0 % 3 == 0 ? 1 : 0 },
-                            "ages": [4, 31, 22, 17, 12, 9, 5], "active_times": [2, 1, 1, 3, 6, 8, 9, 7]]
+                            "ages": [4, 31, 22, 17, 12, 9, 5], "active_times": [2, 1, 1, 3, 6, 8, 9, 7],
+                            "active_days": [5, 2, 3, 3, 4, 8, 9]]
         return read
     }
 

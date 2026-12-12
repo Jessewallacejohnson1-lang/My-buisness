@@ -111,5 +111,20 @@ test('the audience waits for 100 followers', async () => {
   assert.equal(j.audience.ages.reduce((a, b) => a + Number(b), 0) >= 99, true);
   assert.equal(j.audience.women, null, 'gender waits for 100 who gave one');
   assert.equal(j.audience.active_times.length, 8);
+  // Anna follows and saw the Event yesterday: her views land on yesterday's weekday, Sunday first (ticket 20).
+  const [{ dow }] = await db.query(`select extract(dow from ${Y} at time zone 'America/Chicago')::int as dow`).then((r) => r.rows);
+  assert.equal(j.audience.active_days.length, 7);
+  assert.equal(j.audience.active_days.reduce((a, b) => a + b, 0), j.audience.active_times.reduce((a, b) => a + b, 0));
+  assert.ok(j.audience.active_days[dow] > 0, "yesterday's weekday holds them");
   assert.equal(j.audience.follows_by_day.length, 30);
+});
+
+test("the strip's one number is the 30-day read's people reached, for the same account only", async () => {
+  const reach = async (who, args = { p_place: ENTRY }) => (await as(who,
+    'select public.insights_reach($1, $2) as n', [args.p_place ?? null, args.p_page ?? null]))[0].n;
+  assert.equal(await reach(OWNER), (await read(OWNER)).now.people);
+  assert.equal(await reach(OWNER), 2);
+  await assert.rejects(reach(STRANGER), /insights_not_yours/);
+  await assert.rejects(reach(null), /permission denied/);
+  await assert.rejects(reach(OWNER, {}), /insights_bad_ask/);
 });
