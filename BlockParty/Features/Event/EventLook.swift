@@ -848,6 +848,8 @@ struct EventSmallMap: View {
     let item: FeedCardItem
     /// The still, once made (`SmallMapShot`); the map's ground until then.
     let shot: UIImage?
+    /// The still came back, made or not, so the no-picture pin lands even with none.
+    var tried = false
     /// Luma's map on the no-photo page: 160 pt with 16 pt corners.
     var corner: CGFloat = EventLook.smallMapCorner
     var height: CGFloat = EventLook.smallMap
@@ -892,7 +894,7 @@ struct EventSmallMap: View {
     @ViewBuilder private var pin: some View {
         let source = item.photos().first
         if source?.url == nil, source?.logo == nil {
-            MapPinDrop(shown: shot != nil)
+            MapPinDrop(shown: shot != nil || tried)
         } else {
             ZStack {
                 if let url = source?.url {
@@ -912,7 +914,8 @@ struct EventSmallMap: View {
 
 /// The small map's pin for an Event with no picture (inside-cards 41; Jesse: "can we just do like a pin instead? No
 /// circle", then "I like the red"): Apple Maps' balloon in the date tile's month red, lit from the top, its point on the
-/// spot at the map's middle. It drops in once the still is there to land on; with Reduce Motion it just shows.
+/// spot at the map's middle. It drops in once the still is there to land on (or failed); with Reduce Motion it fades in
+/// with the still, as the mock's pin just shows with its map.
 struct MapPinDrop: View {
     let shown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -933,13 +936,15 @@ struct MapPinDrop: View {
         // One shadow for the whole pin: without the group, the edge's and the dot's shadows fall on the red.
         .compositingGroup()
         .shadow(color: .black.opacity(0.32), radius: 2.6, x: 0, y: 3)
-        .scaleEffect(landed ? 1 : 0.9, anchor: point)
-        .offset(y: landed ? 0 : -EventLook.mapPinDrop)
+        // With Reduce Motion it only fades.
+        .scaleEffect(landed || reduceMotion ? 1 : 0.9, anchor: point)
+        .offset(y: landed || reduceMotion ? 0 : -EventLook.mapPinDrop)
         .opacity(landed ? 1 : 0)
         // Lift it so its point, not its middle, is on the spot.
         .offset(y: -(EventLook.mapPinHeight / 2 - 1))
         .onChange(of: shown, initial: true) { _, now in
-            withAnimation(now && !reduceMotion ? .timingCurve(0.3, 1.35, 0.5, 1, duration: EventLook.mapPinDropSeconds) : nil) {
+            let drop = Animation.timingCurve(0.3, 1.35, 0.5, 1, duration: EventLook.mapPinDropSeconds)
+            withAnimation(now ? (reduceMotion ? Motion.smooth : drop) : nil) {
                 landed = now
             }
         }

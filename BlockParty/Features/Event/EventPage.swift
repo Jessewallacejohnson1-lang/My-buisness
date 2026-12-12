@@ -93,6 +93,8 @@ struct EventPage: View {
     @State private var smallMap = false
     /// The small map's still, made the first time it opens: a page whose Map is never tapped makes none.
     @State private var mapShot: UIImage?
+    /// The still was asked for and came back, made or not: with none (offline, no style), the pin lands on the plain ground.
+    @State private var mapTried = false
     /// A neighbour's Event's places after the first (BP app town-feed 54), read as the page opens.
     @State private var morePlaces: [String] = []
     /// A long Event's parts (BP app happening-now 06), read as the page opens: its Schedule under Map.
@@ -298,6 +300,8 @@ struct EventPage: View {
             let size = sun ? CGSize(width: width - 2 * EventLook.musicSide, height: EventLook.lumaMap)
                            : CGSize(width: width - 2 * EventLook.side, height: EventLook.smallMap)
             mapShot = await SmallMapShot.make(at: at, size: size, scale: displayScale)
+            // A width not laid out yet makes no still and tries nothing.
+            mapTried = size.width > 0
         }
         // The picture runs up under the status bar, and the white page lays out from the screen's top too; a
         // game's page starts below it.
@@ -807,7 +811,7 @@ struct EventPage: View {
 
             // The small map, right below the buttons, opening and closing in place.
             if case .ourMap(let at)? = map {
-                EventSmallMap(item: item, shot: mapShot) { openFullMap(at) }
+                EventSmallMap(item: item, shot: mapShot, tried: mapTried) { openFullMap(at) }
                     .padding(.top, EventLook.smallMapTop)
                     .frame(height: smallMap ? EventLook.smallMapTop + EventLook.smallMap : 0, alignment: .top)
                     .clipped()
@@ -1179,7 +1183,7 @@ struct EventPage: View {
             }
         }
         if case .ourMap(let at)? = map {
-            EventSmallMap(item: item, shot: mapShot, corner: EventLook.lumaMapCorner, height: EventLook.lumaMap) { openFullMap(at) }
+            EventSmallMap(item: item, shot: mapShot, tried: mapTried, corner: EventLook.lumaMapCorner, height: EventLook.lumaMap) { openFullMap(at) }
                 .padding(.top, place == nil ? EventLook.lumaPlaceTop : EventLook.lumaMapTop)
                 .padding(.bottom, EventLook.lumaMapFoot - EventLook.lumaHeadTop)
         }
