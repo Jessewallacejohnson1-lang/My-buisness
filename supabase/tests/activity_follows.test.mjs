@@ -161,6 +161,15 @@ test("Search's next days are a copy built every 5 minutes, what a build gives (B
     const { rows: [{ b }] } = await db.query('select private.activities_next_build($1) b', [teams]);
     assert.deepEqual(sorted(n), sorted(b), teams.join());
   }
+  // No teams named: every local team's, the town's one file (launch-ready 32); each asked list's rows are in it as they are.
+  const [{ n: all }] = await as(null, 'select public.activities_next(null) n');
+  const { rows: [{ b: built }] } = await db.query('select private.activities_next_build(array(select id from public.teams where local)) b');
+  assert.ok(all.length > 1, 'more than one team has a game ahead');
+  assert.deepEqual(sorted(all), sorted(built));
+  for (const teams of [['apollo', 'tech'], ['cathedral', 'kennedy']]) {
+    const [{ n }] = await as(null, 'select public.activities_next($1) n', [teams]);
+    for (const row of n) assert.deepEqual(all.find((r) => r.id === row.id), row, teams.join());
+  }
   await db.query(`insert into public.club_events (status, title, sport, team_ids, activity_team, event_date, start_time)
                   values ('approved', 'Tech Boys Soccer vs Sartell', 'Soccer, Boys', array['tech', 'sartell'], 'tech', $1, '4 PM')`,
                  [soon(1)]);

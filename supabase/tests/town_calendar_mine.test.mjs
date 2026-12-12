@@ -97,3 +97,14 @@ test('signed out may not ask; a copy too old to read answers null', async () => 
   await assert.rejects(as(null, 'select public.get_town_calendar_mine() as m'), /permission denied/);
   assert.equal((await as(YOU, `select public.get_town_calendar_mine(now() + interval '1 hour') as m`))[0].m, null);
 });
+
+test("asked with p_order, the parts carry the reader's order too, row for row get_calendar_order's", async () => {
+  const byId = (rows) => [...rows].sort((a, b) => a.id.localeCompare(b.id));
+  for (const who of [YOU, PAL, TEEN, NEW]) {
+    const [{ m }] = await as(who, 'select public.get_town_calendar_mine(now(), true) as m');
+    const order = await as(who, 'select id, points, fits from public.get_calendar_order()');
+    assert.deepEqual(byId(m.order), byId(order), who);
+    assert.deepEqual(merge(await file(), m), await full(who), `${who}: the cards the same with the order beside them`);
+  }
+  assert.ok(!('order' in await mine(YOU)), 'not asked: no order, as before');
+});

@@ -78,3 +78,12 @@ test('only a table read whose read rule is the same signed in and signed out ans
     }
   }
 });
+
+test("the next days' file is read signed in too (Search, by name): activities_next never asks who is reading", async () => {
+  assert.ok(requests.some((r) => r.file === 'activities-next.json' && r.body.p_teams === null));
+  const db = await realDatabase();
+  const { rows } = await db.query(
+    `select proname, prosrc from pg_proc where proname in ('activities_next', 'activities_next_build', 'activity_has_event')`);
+  assert.equal(rows.length, 3);
+  for (const r of rows) assert.ok(!/auth\.|current_user|request\.jwt/.test(r.prosrc), `${r.proname} answers by who reads`);
+});

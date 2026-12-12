@@ -31,6 +31,7 @@ final class TownFilesTests: XCTestCase {
         var db: [String: String] = [:]
         var fileFails = false
         private(set) var dbReads: [String] = []
+        private(set) var dbBodies: [String] = []
         private(set) var fileReads: [String] = []
 
         init(_ named: [[String: Any]]) { self.named = named }
@@ -53,6 +54,7 @@ final class TownFilesTests: XCTestCase {
                 }
                 let path = url.path.components(separatedBy: "/rest/v1/").last ?? ""
                 dbReads.append(path)
+                dbBodies.append(request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? "")
                 return ok(db[path] ?? "[]", 200)
             }
         }
@@ -157,12 +159,45 @@ final class TownFilesTests: XCTestCase {
         _ = try? await app.townPage(.city)
         _ = try? await app.getGroups()
         let sent = server.requests.compactMap(TownFiles.key)
-        for row in wanted {
+        // Read by its name (`activitiesNext`): one file of every local team's for the lists Search asks.
+        for row in wanted where row["file"] as? String != "activities-next.json" {
             let entry = TownFiles.Entry(file: row["file"] as? String ?? "", method: row["method"] as? String ?? "",
                                         path: row["path"] as? String ?? "", query: row["query"] as? String,
                                         body: row["body"] as? NSObject, everyone: row["everyone"] as? Bool ?? false)
             XCTAssertTrue(sent.contains { TownFiles.matches(entry, $0) }, "\(entry.file): the app never sends this read")
         }
+    }
+
+    // MARK: - Files Search reads by name, signed in too
+
+    /// A file files.json names, for a read matched by hand.
+    private static func named(_ file: String, _ path: String) -> [String: Any] {
+        ["file": file, "method": "POST", "path": path, "body": [String: Any](), "everyone": false]
+    }
+
+    func testSearchsTownAndCityTilesComeFromTheirFilesSignedInButNotThePage() async throws {
+        let town = Town([Self.named("town-page.json", "rpc/town_page"), Self.named("city-page.json", "rpc/town_page")])
+        town.files = ["town-page.json": #"{"id":"t","name":"St. Joseph","kind":"Town","events":[],"boards":[]}"#,
+                      "city-page.json": #"{"id":"c","name":"City of St. Joseph","kind":"City","events":[],"boards":[]}"#]
+        let reader = api(town, signedIn: true)
+        let city = try await reader.searchPage(.city)
+        XCTAssertEqual(city?.name, "City of St. Joseph")
+        _ = try await reader.searchPage(.town)
+        XCTAssertEqual(town.dbReads, [], "Search's tiles are the same for everyone")
+        _ = try await reader.townPage(.town)
+        XCTAssertEqual(town.dbReads, ["rpc/town_page"], "the page's own Events and follows are the reader's")
+    }
+
+    func testTheNextDaysComeFromTheirFileSignedInElseTheRead() async throws {
+        let town = Town([Self.named("activities-next.json", "rpc/activities_next")])
+        town.files = ["activities-next.json": #"[{"id":"hockey","date":"2026-12-15","time":"7 PM"},{"id":"coop","date":"2026-12-16"}]"#]
+        let next = try await api(town, signedIn: true).activitiesNext(teams: ["tech"])
+        XCTAssertEqual(next.map(\.id), ["hockey", "coop"], "every local team's: Search looks up the ones it shows")
+        XCTAssertEqual(town.dbReads, [])
+        town.files = [:]
+        TownFiles.shared.forget()
+        _ = try await api(town, signedIn: true).activitiesNext(teams: ["tech"])
+        XCTAssertEqual(town.dbReads, ["rpc/activities_next"], "no file: the read, as before")
     }
 
     // MARK: - A signed-in reader's calendar: the file and their own parts
@@ -231,6 +266,26 @@ final class TownFilesTests: XCTestCase {
         model.accountChanged()
         await model.loadCalendar(fresh: SearchModel.calendarFresh)
         XCTAssertEqual(reads(), 4, "another account: read again")
+    }
+
+    func testSignedInTheOrderComesInTheCalendarsOwnReadUnlessItIsKept() async throws {
+        let town = Town([Self.calendar])
+        town.files = ["calendar.json": "[" + #"{"card":\#(card("a", "Bingo night"))}"# + "]"]
+        town.db["rpc/get_town_calendar_mine"] = #"{"ids":["a"],"cards":{},"on":{},"order":[{"id":"a","points":3.5,"fits":true}]}"#
+        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send, files: true), defaults: defaults)
+        await model.loadCalendar()
+        XCTAssertEqual(model.calendarOrder?.ranks["a"]?.points, 3.5)
+        XCTAssertEqual(town.dbReads, ["rpc/get_town_calendar_mine"], "one read: the order rides along")
+        XCTAssertTrue(town.dbBodies[0].contains(#""p_order":true"#))
+        await model.loadCalendar()
+        XCTAssertEqual(town.dbReads.count, 2)
+        XCTAssertFalse(town.dbBodies[1].contains("p_order"), "an order under 5 minutes old isn't asked again")
+
+        town.db["rpc/get_town_calendar_mine"] = "null"
+        model.accountChanged()
+        await model.loadCalendar()
+        XCTAssertEqual(Array(town.dbReads.suffix(3)), ["rpc/get_town_calendar_mine", "rpc/get_town_calendar",
+                                                       "rpc/get_calendar_order"], "parts that came apart: both alone")
     }
 
     func testTheReadersOrderIsKeptFiveMinutesAndGoesWithTheAccount() async {

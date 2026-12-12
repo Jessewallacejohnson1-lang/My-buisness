@@ -911,7 +911,12 @@ struct CommunityAPI {
     /// Each activity's next event from today, of the given teams (`activities_next`, school-search 06): the day under a
     /// typed activity or a town team's sport. Only the activities with one. Read with the public key.
     func activitiesNext(teams: [String]) async throws -> [ActivityNext] {
-        try Supabase.decode(await db.rpc("activities_next", ["p_teams": teams], anon: true))
+        // Every local team's next days are the same for everyone: the town's file when there (BP app launch-ready 32).
+        // It holds teams `teams` leaves out; their rows match no activity Search shows.
+        if let file = await db.townFile("activities-next.json"), let all = try? Supabase.decode(file, as: [ActivityNext].self) {
+            return all
+        }
+        return try Supabase.decode(await db.rpc("activities_next", ["p_teams": teams], anon: true))
     }
 
     /// The activities you follow, by id: your own `town_follows` rows, which no one else can read. The stars on
@@ -1043,6 +1048,18 @@ struct CommunityAPI {
             try await db.rpc("town_page_by_id", ["p_id": id], anon: true)
         }
         return try? Supabase.decode(data)
+    }
+
+    /// Search's Town and City tiles (`SearchModel.show(town:city:)`): a name, a kind, a picture and the City's boards, the
+    /// same for everyone, so the town's file when there (BP app launch-ready 32), signed in too; else `townPage`. The
+    /// page itself reads `townPage`: its Events and follows are the reader's.
+    func searchPage(_ kind: TownPageKind) async throws -> TownPageInfo? {
+        if case .page = kind { return try await townPage(kind) }
+        if let file = await db.townFile(kind == .town ? "town-page.json" : "city-page.json"),
+           let page = try? Supabase.decode(file, as: TownPageInfo.self) {
+            return page
+        }
+        return try await townPage(kind)
     }
 
     /// One board's coming meetings, soonest first: its row on the City's page.
@@ -1186,10 +1203,14 @@ struct CommunityAPI {
     /// points from the Town feed's recipe and whether it fits them, by id (`get_calendar_order`). Signed out, the
     /// public key's: importance and in town only.
     func getCalendarOrder() async throws -> CalendarOrder {
-        struct Row: Decodable { let id: String; let points: Double; let fits: Bool }
-        let rows: [Row] = try Supabase.decode(await db.rpc("get_calendar_order", anon: true))
-        return CalendarOrder(ranks: Dictionary(rows.map { ($0.id, CalendarOrder.Rank(points: $0.points, fits: $0.fits)) },
-                                               uniquingKeysWith: { first, _ in first }))
+        Self.calendarOrder(try Supabase.decode(await db.rpc("get_calendar_order", anon: true)))
+    }
+
+    nonisolated struct OrderRow: Decodable { let id: String; let points: Double; let fits: Bool }
+
+    static func calendarOrder(_ rows: [OrderRow]) -> CalendarOrder {
+        CalendarOrder(ranks: Dictionary(rows.map { ($0.id, CalendarOrder.Rank(points: $0.points, fits: $0.fits)) },
+                                        uniquingKeysWith: { first, _ in first }))
     }
 
     /// Search's Event calendar (BP app five-tabs 10): a year of the Town's public Events from the 1st of this month,
@@ -1198,7 +1219,17 @@ struct CommunityAPI {
     /// most `page` rows, so a full page reads on (BP app data-audit 08): past 1,000 the latest dates went missing with
     /// no word. Its order (day, title, id) never changes.
     func getTownCalendar(page: Int = Supabase.pageMax) async throws -> [UpcomingEvent] {
-        if let merged = await mergedCalendar() { return merged }
+        try await townCalendar(withOrder: false, page: page).events
+    }
+
+    /// Whether the calendar comes as the town's file and the reader's parts (signed in), so its read can carry the
+    /// reader's order (`townCalendar(withOrder:)`).
+    var calendarInParts: Bool { db.files && db.auth.isSignedIn }
+
+    /// `getTownCalendar`, and asked `withOrder` while it comes in parts, the reader's order from the same read: one read
+    /// to the database, not two (BP app launch-ready 32). `order` nil: read it alone (`getCalendarOrder`).
+    func townCalendar(withOrder: Bool, page: Int = Supabase.pageMax) async throws -> (events: [UpcomingEvent], order: CalendarOrder?) {
+        if let merged = await mergedCalendar(withOrder: withOrder) { return merged }
         var events: [UpcomingEvent] = [], rows = 0, seen = Set<String>()
         while true {
             let next = try await Self.calendarRows(await db.rest("rpc/get_town_calendar", method: "POST",
@@ -1207,18 +1238,21 @@ struct CommunityAPI {
             // An Event added between two pages moves the rest along one: its neighbour comes again, once is enough.
             events += next.events.filter { seen.insert($0.id).inserted }
             rows += next.rows
-            if next.rows < page { return events }
+            if next.rows < page { return (events, nil) }
         }
     }
 
     /// Signed in, the calendar from the town's file and this reader's own parts (`get_town_calendar_mine`, BP app
     /// launch-ready 32): card for card what `get_town_calendar` answers them, read as about 30 KB in place of 1.5 MB.
     /// nil reads the whole calendar: no file, a copy too old, or a file a build behind (it lacks one of the ids).
-    private func mergedCalendar() async -> [UpcomingEvent]? {
-        guard db.files, db.auth.isSignedIn, let file = await db.townFile("calendar.json"),
-              let parts = try? await db.rpc("get_town_calendar_mine"),
-              let rows = Self.mergedCalendarRows(file: file, parts: parts) else { return nil }
-        return try? await Self.calendarRows(rows).events
+    private func mergedCalendar(withOrder: Bool) async -> (events: [UpcomingEvent], order: CalendarOrder?)? {
+        guard calendarInParts, let file = await db.townFile("calendar.json"),
+              let parts = try? await db.rpc("get_town_calendar_mine", withOrder ? ["p_order": true] : [:]),
+              let rows = Self.mergedCalendarRows(file: file, parts: parts),
+              let events = try? await Self.calendarRows(rows).events else { return nil }
+        struct Ordered: Decodable { let order: [OrderRow]? }
+        let order = withOrder ? (try? Supabase.decode(parts, as: Ordered.self))?.order.map(Self.calendarOrder) : nil
+        return (events, order)
     }
 
     /// The calendar's rows (`{"card": …}`, as `get_town_calendar` sends them) from the file's cards and a reader's

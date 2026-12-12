@@ -17,5 +17,7 @@
     "body": { "p_town": "st-joseph-mn", "p_slug": "town" }, "everyone": false },
   { "file": "city-page.json", "method": "POST", "path": "rpc/town_page",
     "body": { "p_town": "st-joseph-mn", "p_slug": "city" }, "everyone": false },
-  { "file": "groups.json", "method": "POST", "path": "rpc/get_groups", "body": {}, "everyone": false }
+  { "file": "groups.json", "method": "POST", "path": "rpc/get_groups", "body": {}, "everyone": false },
+  { "file": "activities-next.json", "method": "POST", "path": "rpc/activities_next", "body": { "p_teams": null },
+    "everyone": false }
 ]

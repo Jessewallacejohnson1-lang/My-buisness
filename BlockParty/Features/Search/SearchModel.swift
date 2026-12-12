@@ -444,10 +444,15 @@ final class SearchModel {
         let mine = latestCalendar
         if calendar == nil { calendarFailed = false }
         do {
-            // The order beside the year, a small read that lands first, so a day's rows come in already in it.
-            async let readOrder = readCalendarOrder()
-            let rows = try await api.getTownCalendar()
-            let order = await readOrder
+            // The order beside the year, so a day's rows come in already in it: in the year's own read when that comes in
+            // parts and the order is over 5 minutes old (BP app launch-ready 32), else a small read beside it.
+            let together = api.calendarInParts && keptOrder == nil
+            async let alone = together ? nil : readCalendarOrder()
+            let read = try await api.townCalendar(withOrder: together)
+            var order = await alone
+            if let ordered = read.order { order = ordered; orderReadAt = .now }
+            else if together { order = await readCalendarOrder() }
+            let rows = read.events
             guard mine == latestCalendar else { return }
             calendarFailed = false
             calendarRead = (.now, supabase.auth.userId)
@@ -491,13 +496,19 @@ final class SearchModel {
         if let ids { placeEventIDs[entry] = ids }
     }
 
+    /// The order on screen while it is under 5 minutes old (`orderKept`).
+    private var keptOrder: CalendarOrder? {
+        guard let orderReadAt, Date.now.timeIntervalSince(orderReadAt) < Self.orderKept else { return nil }
+        return calendarOrder
+    }
+
     /// The reader's day order (`calendarOrder`); nil when it can't be read. Under DEBUG's samples, none: their days keep
     /// the calendar's order.
     private func readCalendarOrder() async -> CalendarOrder? {
         #if DEBUG
         if supabase.mode != .live { return nil }
         #endif
-        if let orderReadAt, Date.now.timeIntervalSince(orderReadAt) < Self.orderKept, let calendarOrder { return calendarOrder }
+        if let keptOrder { return keptOrder }
         let order = try? await api.getCalendarOrder()
         if order != nil { orderReadAt = .now }
         return order
@@ -512,8 +523,8 @@ final class SearchModel {
             let needPlaces = !placesLoaded, needPhotos = !photosLoaded, needGroups = !groupsLoaded
             let needSchools = !schoolsLoaded, needNext = !nextLoaded, needPages = !pagesLoaded, needCalendar = calendar == nil
             async let readCalendar: Void = needCalendar ? await loadCalendar() : ()
-            async let readTown = needPages ? try? await api.townPage(.town) : nil
-            async let readCity = needPages ? try? await api.townPage(.city) : nil
+            async let readTown = needPages ? try? await api.searchPage(.town) : nil
+            async let readCity = needPages ? try? await api.searchPage(.city) : nil
             async let readPlaces = needPlaces ? try? await api.getPlaces() : nil
             async let readPhotos = needPhotos ? try? await api.getPlacePhotos() : nil
             async let groupsRead: Void = needGroups ? await readGroups() : ()
