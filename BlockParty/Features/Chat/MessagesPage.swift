@@ -259,13 +259,15 @@ enum ChatRoute: Hashable {
 struct MessagesPlane: View {
     /// On You (a business account): in the same white circle as Share and Settings beside it.
     var circled = false
+    /// Circled on a page with no photo under it (your Profile); a Place's cover takes its glass (business-accounts 14).
+    var flat = true
     @Environment(ChatBook.self) private var chats
 
     var body: some View {
         NavigationLink(value: ChatRoute.messages) {
             Group {
                 if circled {
-                    ProfileGlassCircle(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.circledPlaneGlyph), flat: true)
+                    ProfileGlassCircle(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.circledPlaneGlyph), flat: flat)
                 } else {
                     FeedActionGlyphView(glyph: .send, size: ChatMetric.planeGlyph)
                         .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)

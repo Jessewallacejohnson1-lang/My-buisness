@@ -114,6 +114,35 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(owner.mark, PlacePicture(url: URL(string: "https://x/fest.jpg")!, kind: .photo))
     }
 
+    /// business-accounts 14: switched to your Place, You is its page; switched back or waiting, your Profile; a Place
+    /// Search hasn't read waits while Search reads, then falls back to your Profile; an Organizer's is its page.
+    func testSwitchedToYourPlaceYouShowsItsPage() async {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#)
+        server.answers["rpc/place_mark"] = .init(body: "null")
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        await owner.refresh()
+        var place = SearchItem(id: "p:1", kind: .business, name: "Bad Habit Brewing")
+        place.entryId = "bad-habit-brewing"
+
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile, "not switched: your Profile")
+        owner.asPlace = true
+        defer { owner.asPlace = false }
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .place(place))
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: false), .loading, "Search still reading")
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .profile, "Search has no page for it")
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"waiting","kind":"place"}]"#)
+        await owner.refresh()
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile, "waiting: never switched")
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
+        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival","picture":null}]"#)
+        await owner.refresh()
+        owner.asPlace = true
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .page(id: "9f0c", name: "Millstream Arts Festival"))
+    }
+
     func testAWrongCodeStaysAndShakes() async {
         let server = FakeServer()
         server.answers["rpc/check_claim_code"] = .init(body: #""wrong""#)

@@ -233,6 +233,26 @@ final class OwnerModel {
         return PostingAs(kind: .place, id: mine.target, name: name, mark: mark)
     }
 
+    /// What the You tab shows (business-accounts 14, 07's screen 6): switched to your Place, its page as Search opens it;
+    /// your Organizer page, that page; else your own Profile. A Place Search hasn't read yet is `.loading` while Search
+    /// still reads, and your Profile once it has, so You is never blank for good.
+    enum YouShows: Equatable {
+        case profile
+        case loading
+        case place(SearchItem)
+        case page(id: String, name: String)
+    }
+
+    func youShows(places: [SearchItem], placesLoaded: Bool) -> YouShows {
+        guard asPlace, let mine = linked else { return .profile }
+        if mine.kind == "page" { return .page(id: mine.target, name: mine.name ?? "") }
+        if let item = places.first(where: { $0.entryId == mine.target && $0.opens }) { return .place(item) }
+        return placesLoaded ? .profile : .loading
+    }
+
+    /// Switch is up from your Place's name on the You tab (business-accounts 14).
+    var switching = false
+
     /// The picture of the Place or Organizer page you run (`Mine.face`).
     var mark: PlacePicture? { linked?.face }
 

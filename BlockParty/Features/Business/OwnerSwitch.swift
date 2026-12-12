@@ -87,3 +87,72 @@ struct SwitchArrow: View {
             .accessibilityHidden(true)
     }
 }
+
+extension EnvironmentValues {
+    /// The page is the You tab, switched to your Place (business-accounts 14): no Back, Messages at the top, and a tap on
+    /// its name opens Switch. A page pushed from it reads the shell's stack, so it never has this.
+    @Entry var ownerYou = false
+}
+
+/// The You tab while you're switched to your Place (BP app business-accounts 14, Jesse's yes to 07's screen 6): the
+/// Place's page as Search opens it, or your Organizer page, with Post; your own Profile otherwise.
+struct OwnerYou<Profile: View>: View {
+    let me: ProfileModel
+    @ViewBuilder let profile: Profile
+    @Environment(OwnerModel.self) private var owner
+    @Environment(SearchModel.self) private var search
+
+    var body: some View {
+        @Bindable var bound = owner
+        let shows = owner.youShows(places: search.items, placesLoaded: search.placesLoaded)
+        Group {
+            switch shows {
+            case .profile: profile
+            case .loading: Hue.paper.ignoresSafeArea()
+            case .place(let item): BusinessPage(item: item)
+            case .page(let id, let name): TownPageView(shown: .page(id: id, name: name))
+            }
+        }
+        .environment(\.ownerYou, shows != .profile)
+        // Switching swaps the page under the sheet as it goes, as Instagram's switch accounts does (picked).
+        .animation(Motion.smooth, value: shows)
+        .sheet(isPresented: $bound.switching) { OwnerSwitchSheet(me: me, places: search.items) }
+    }
+}
+
+/// A Place or Organizer page's name: on You, switched to it, with Switch's arrow, opening Switch as your name on your
+/// Profile does (business-accounts 14); anywhere else the name alone.
+struct SwitchName: View {
+    let name: String
+    @Environment(\.ownerYou) private var ownerYou
+    @Environment(OwnerModel.self) private var owner
+
+    var body: some View {
+        if ownerYou {
+            Button {
+                Haptics.selection()
+                owner.switching = true
+            } label: {
+                HStack(spacing: 6) {
+                    text
+                    SwitchArrow()
+                }
+                .frame(minHeight: PageMetric.tapMin)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityHint("Switch accounts")
+        } else {
+            text
+        }
+    }
+
+    private var text: some View {
+        Text(name)
+            .font(.displaySemi(26))
+            .tracking(ProfileMetric.nameTracking)
+            .foregroundStyle(Hue.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

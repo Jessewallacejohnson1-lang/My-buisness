@@ -149,6 +149,8 @@ struct BlockPartyTabBar: View {
     var onSelect: (Tab) -> Void
     /// The signed-in neighbour's photo for the You tab; nil draws the person icon.
     var avatarURL: String? = nil
+    /// Switched to your Place: its logo (or letter) on the You tab in place of your photo (business-accounts 14).
+    var place: YouPlace? = nil
     /// The feed is reading down (its top bar is away): the bar rests small. A touch
     /// brings it back to full size while the finger is down.
     var compact = false
@@ -215,7 +217,7 @@ struct BlockPartyTabBar: View {
                     .position(x: bubbleX, y: TabBarMetric.height / 2)
                     .transaction { $0.animation = nil }
                 Items(tabs: tabs, selection: selection, capsuleWidth: width, onSelect: onSelect,
-                      avatarURL: avatarURL, lensX: lens == nil ? nil : bubbleX,
+                      avatarURL: avatarURL, place: place, lensX: lens == nil ? nil : bubbleX,
                       searchSwoops: searchSwoops, friendsDot: friendsDot, friendsLabel: friendsLabel,
                       create: create, dark: colorScheme == .dark)
             }
@@ -359,6 +361,8 @@ struct BlockPartyTabBar: View {
         var onSelect: (Tab) -> Void
         /// The signed-in neighbour's photo, drawn on the You tab in place of its icon.
         var avatarURL: String? = nil
+        /// Your Place, switched to it: drawn there before your photo.
+        var place: YouPlace? = nil
         /// The Lens centre while held; icons near it magnify.
         var lensX: CGFloat? = nil
         /// Taps on Search so far; each one swoops the magnifier's shine.
@@ -422,7 +426,9 @@ struct BlockPartyTabBar: View {
         @ViewBuilder
         private func icon(_ tab: Tab) -> some View {
             let selected = selection == tab
-            if tab == .you, let avatarURL {
+            if tab == .you, let place {
+                TabPlace(place: place, selected: selected, ink: ink)
+            } else if tab == .you, let avatarURL {
                 TabAvatar(url: avatarURL, selected: selected, ink: ink)
             } else {
                 symbol(tab, selected: selected)
@@ -495,6 +501,30 @@ private struct TabAvatar: View {
 
     var body: some View {
         Avatar(avatarUrl: url, size: TabBarMetric.avatarSize)
+            .padding(3)
+            .overlay {
+                if selected {
+                    FaceShape().strokeBorder(ink, lineWidth: 1.5)
+                }
+            }
+    }
+}
+
+/// The Place you're switched to, as the You tab draws it (business-accounts 14).
+struct YouPlace: Equatable {
+    let picture: PlacePicture?
+    let name: String
+}
+
+/// Your Place on the You tab: its Town card's mark on white (`HostMarkDisc`), else its letter, at your photo's size and
+/// with its ring when picked, as 07's screen 6 draws it.
+private struct TabPlace: View {
+    let place: YouPlace
+    let selected: Bool
+    let ink: Color
+
+    var body: some View {
+        HostMarkDisc(picture: place.picture, name: place.name, size: TabBarMetric.avatarSize, ringColor: .clear)
             .padding(3)
             .overlay {
                 if selected {
