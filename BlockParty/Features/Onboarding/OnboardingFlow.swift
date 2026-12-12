@@ -1225,6 +1225,10 @@ struct OnboardingWelcome: View {
     /// and pills riding with it, as Ellie's opening does (Jesse, 2026-12-11, BP app onboarding 64). Once the launch
     /// is gone (Back from Log in, a sign-out) it is simply there.
     @State private var down = Self.slidesIn
+    /// The launch's still under the page while it slides, kept for this Welcome: it hands the still over as it goes.
+    @State private var still = Self.slidesIn
+    /// The page's height, measured under the launch's still, which the slide starts from.
+    @State private var height: CGFloat = 0
     private static var slidesIn: Bool {
         let stage = LaunchStage.shared
         return stage.plays && !stage.landed && !stage.finished && !stage.reduceMotion && stage.frozenAt == nil
@@ -1232,14 +1236,10 @@ struct OnboardingWelcome: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            photo
-            header
-            actions
+        ZStack {
+            if still { LaunchStill() }
+            page
         }
-        .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
-        .visualEffect { [down] content, proxy in content.offset(y: down ? proxy.size.height : 0) }
         .onAppear { if down { LaunchStage.shared.welcomeWaits = true } }
         .onDisappear { LaunchStage.shared.welcomeWaits = false }
         .onChange(of: LaunchStage.shared.landed, initial: true) { _, landed in
@@ -1248,6 +1248,21 @@ struct OnboardingWelcome: View {
         }
         // Large text grows the headline and pills, never into each other.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// The page: photo, words and pills, one piece.
+    private var page: some View {
+        ZStack(alignment: .topLeading) {
+            photo
+            header
+            actions
+        }
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
+        // A plain offset: one in `visualEffect` held the page where the slide began laid out, 68 pt low, and
+        // jumped as it ended (onboarding 64).
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .offset(y: down ? height : 0)
     }
 
     /// The white wordmark over the headline, 24 pt from the left. Nothing on the page moves on its own

@@ -91,12 +91,12 @@ struct LaunchHost<Content: View>: View {
                 // laid out in the safe area, the whole app stopped at the safe area and its tab bar
                 // sat 34 pt high till the launch ended (measured, 2026-11-01). So while the launch
                 // plays, the scaled layer fills the screen and the app inside it gets the window's
-                // safe area back as padding.
-                .safeAreaPadding(stage.finished ? EdgeInsets() : insets)
+                // safe area back as padding. With the Welcome under the launch the app is laid out as when done,
+                // from the Welcome's first frame: it slides up while the launch plays, and laid out for the launch
+                // it sat 88 pt low; set as the slide began, the change reached it 0.15 s late, a jump (onboarding 64).
+                .safeAreaPadding(stage.finished || stage.welcomeWaits ? EdgeInsets() : insets)
                 .scaleEffect(backScale)
-                .ignoresSafeArea(.container, edges: stage.finished ? [] : .all)
-                // The Welcome slides up over the still (onboarding 64).
-                .zIndex(stage.under ? 1 : 0)
+                .ignoresSafeArea(.container, edges: stage.finished || stage.welcomeWaits ? [] : .all)
             // Paused only once done: a paused timeline doesn't draw again when what it reads
             // changes, so a held DEBUG frame (`-launch-at`) keeps ticking on its one moment, to
             // pick up the Post button once it has measured itself.
@@ -117,8 +117,9 @@ struct LaunchHost<Content: View>: View {
             }
             // Done, it goes, from here. It stays in the tree: taken out when done, SwiftUI kept it
             // on screen and ticking, an invisible layer over the app taking every tap (traced,
-            // and caught by `LaunchBallTests`, 2026-11-01).
-            .opacity(stage.finished ? 0 : 1)
+            // and caught by `LaunchBallTests`, 2026-11-01). Under the Welcome's slide the Welcome draws the
+            // still itself, under its page (`LaunchStill`): a zIndex over this layer never took (onboarding 64).
+            .opacity(stage.finished || stage.under ? 0 : 1)
             .allowsHitTesting(!stage.finished)
             // VoiceOver hears "Block Party" once, and its focus stays in the app.
             .accessibilityElement(children: .ignore)
@@ -184,6 +185,18 @@ final class LaunchClock {
         }
         if lastDate.map({ date > $0 }) ?? true { lastDate = date }
         return t
+    }
+}
+
+/// The launch's still as it holds, for the Welcome to draw under its page while it slides up over it (BP app
+/// onboarding 64): the same drawing, so the hand-over from the launch's own layer can't be seen.
+struct LaunchStill: View {
+    var body: some View {
+        GeometryReader { proxy in
+            LaunchDrawing(frame: LaunchMotion(screen: proxy.size, ending: .under).frame(at: 0))
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }
 
