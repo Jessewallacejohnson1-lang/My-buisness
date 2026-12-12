@@ -135,6 +135,8 @@ struct FriendsPills: View {
 /// of faces at the right. Read, it is white with a thin line.
 struct FriendsCard<Label: View, Content: View, Crowd: View>: View {
     var unread = true
+    /// The blue dot; a Friends are going card is cream with no dot.
+    var dot: Bool?
     @ViewBuilder var label: Label
     @ViewBuilder var content: Content
     @ViewBuilder var crowd: Crowd
@@ -146,7 +148,7 @@ struct FriendsCard<Label: View, Content: View, Crowd: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: m.labelGap) {
                     label
-                    if unread {
+                    if dot ?? unread {
                         Circle().fill(Hue.chatDot).frame(width: m.dot, height: m.dot)
                             .accessibilityHidden(true)
                     }
@@ -560,7 +562,7 @@ struct FriendsGoingCard: View {
         let people = FriendsGoingMatch.friends(event.item.friendsGoing, in: book.friends)
         let place = event.item.location ?? event.item.hostName
         NavigationLink(value: event.item) {
-            FriendsCard {
+            FriendsCard(dot: false) {
                 ChatEventFace(card: event.item, size: m.labelPicture)
                 Text(place)
             } content: {

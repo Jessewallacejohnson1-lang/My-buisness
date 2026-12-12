@@ -190,6 +190,7 @@ struct FriendsHomePage: View {
             if tab, shownPill == .chats, book.hasAccount() {
                 FriendsNewChatPill { newChat = true }
                     .padding(.bottom, FriendsCardMetric.fabBottom)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(edges: .bottom)
                     .transition(.opacity)
             }
