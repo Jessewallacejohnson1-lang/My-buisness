@@ -223,6 +223,10 @@ nonisolated enum Hue {
     static let dateTileFoot  = Color(hex: 0x141416)
     /// The month on it, Apple Music's red (measured).
     static let dateTileMonth = Color(hex: 0xE85E53)
+    /// The small map's pin with no picture (BP app inside-cards 41), `dateTileMonth` lit from the top: lighter at its
+    /// head, darker at its point (the mock's pin A in red).
+    static let mapPinTop     = Color(hex: 0xF2786E)
+    static let mapPinFoot    = Color(hex: 0xC9443A)
 
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
@@ -362,6 +366,10 @@ nonisolated enum Hue {
     /// The Welcome's white pills, and pressed (ticket 25 mock).
     static let welcomePill = Color(hex: 0xFFFFFF)
     static let welcomePillDown = Color(hex: 0xECECEA)
+    /// The Welcome's glass pills: Apple's glass tinted dark grey, white words (Jesse, 2026-12-11, BP app onboarding 64;
+    /// the shade and its 62% are the mock's, the agent's pick).
+    static let welcomeGlass = Color(hex: 0x2C2C2E, alpha: 0.62)
+    static let welcomeGlassInk = Color(hex: 0xFFFFFF)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
     /// The Done island's black (onboarding 24): the Dynamic Island's own, so the pill grows out of it unseen.
