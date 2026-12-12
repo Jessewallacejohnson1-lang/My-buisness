@@ -48,7 +48,9 @@ nonisolated struct GroupLook: Equatable, Decodable, Sendable {
         pinned = (try? c.decodeIfPresent(String.self, forKey: .pinned))
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
     }
+}
 
+extension GroupLook {
     var fill: Color { (colour ?? .cream).fill }
 }
 

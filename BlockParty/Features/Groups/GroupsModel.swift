@@ -156,7 +156,7 @@ final class GroupsModel {
 
     /// A Group's look, read again. A failed read keeps the last one.
     func readLook(_ id: String) async {
-        guard let read = try? await api.groupLook(id) else { return }
+        guard let read = try? await api.groupLook(id) as GroupLook?? else { return }
         looks[id] = read ?? GroupLook()
     }
 
