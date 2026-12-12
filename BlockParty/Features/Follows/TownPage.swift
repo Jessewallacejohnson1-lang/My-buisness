@@ -469,10 +469,22 @@ private struct PageHead: View {
                 disc(page)
                 Spacer(minLength: 0)
                 if let page {
-                    FollowButton(target: page.target, name: page.name, size: .side)
-                        .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2, coverFoot: 0)
-                                 - ProfileMetric.side / 2)
-                        .transition(.opacity)
+                    Group {
+                        // Your own Organizer page: Post in Follow's place, as your Place page's (BP app
+                        // business-accounts 16); it opens New post as the page.
+                        if let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+                            Button { owner.post() } label: {
+                                SideCapsule { Image(systemName: "plus"); Text("Post") }
+                            }
+                            .buttonStyle(.press(.squish))
+                            .accessibilityLabel("Post")
+                        } else {
+                            FollowButton(target: page.target, name: page.name, size: .side)
+                        }
+                    }
+                    .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2, coverFoot: 0)
+                             - ProfileMetric.side / 2)
+                    .transition(.opacity)
                 }
             }
 
