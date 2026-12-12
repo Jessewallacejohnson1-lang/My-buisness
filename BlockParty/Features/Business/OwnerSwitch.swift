@@ -108,14 +108,14 @@ struct OwnerYou<Profile: View>: View {
         Group {
             switch shows {
             case .profile: profile
-            case .loading: Hue.paper.ignoresSafeArea()
+            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Hue.paper)
             case .place(let item): BusinessPage(item: item)
             case .page(let id, let name): TownPageView(shown: .page(id: id, name: name))
             }
         }
         .environment(\.ownerYou, shows != .profile)
         // Switching swaps the page under the sheet as it goes, as Instagram's switch accounts does (picked).
-        .animation(Motion.smooth, value: shows)
+        .animation(Motion.smooth, value: shows.key)
         .sheet(isPresented: $bound.switching) { OwnerSwitchSheet(me: me, places: search.items) }
     }
 }

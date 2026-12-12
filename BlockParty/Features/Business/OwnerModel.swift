@@ -234,16 +234,28 @@ final class OwnerModel {
     }
 
     /// What the You tab shows (business-accounts 14, 07's screen 6): switched to your Place, its page as Search opens it;
-    /// your Organizer page, that page; else your own Profile. A Place Search hasn't read yet is `.loading` while Search
-    /// still reads, and your Profile once it has, so You is never blank for good.
+    /// your Organizer page, that page; else your own Profile. Switched on this phone but your Claim not read yet (a cold
+    /// start), or a Place Search hasn't read yet, is `.loading`, so you never see yourself first and then the Place;
+    /// your Profile once both are read and it isn't yours, or Search has no page for it.
     enum YouShows: Equatable {
         case profile
         case loading
         case place(SearchItem)
         case page(id: String, name: String)
+
+        /// Which page it is, for the swap's fade: a Place read again (its photos, its count) is the same page.
+        var key: String {
+            switch self {
+            case .profile: "profile"
+            case .loading: "loading"
+            case .place(let item): "place:\(item.id)"
+            case .page(let id, _): "page:\(id)"
+            }
+        }
     }
 
     func youShows(places: [SearchItem], placesLoaded: Bool) -> YouShows {
+        if !read, switchedTo != nil { return .loading }
         guard asPlace, let mine = linked else { return .profile }
         if mine.kind == "page" { return .page(id: mine.target, name: mine.name ?? "") }
         if let item = places.first(where: { $0.entryId == mine.target && $0.opens }) { return .place(item) }

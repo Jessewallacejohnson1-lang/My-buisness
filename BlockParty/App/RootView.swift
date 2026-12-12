@@ -329,11 +329,10 @@ struct MainTabsView: View {
     private var chats: ChatBook { session.chats }
     private var you: YouModel { session.you }
     /// Switched to your Place and You shows it: the tab bar's You is its logo (business-accounts 14).
-    private var youPlace: YouPlace? {
+    private var youPlace: PostingAs? {
         let owner = session.owner
-        guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile,
-              let posting = owner.postingAs(places: searchModel.items) else { return nil }
-        return YouPlace(picture: posting.mark, name: posting.name)
+        guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile else { return nil }
+        return owner.postingAs(places: searchModel.items)
     }
     private var likes: YouModel { session.likes }
     private var eventOfTheDay: EventOfTheDay { session.eventOfTheDay }

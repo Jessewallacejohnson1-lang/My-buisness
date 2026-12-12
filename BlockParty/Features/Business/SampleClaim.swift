@@ -11,7 +11,14 @@ enum SampleClaim {
     /// The sample account's Claim: `-claim waiting|linked|turned_down` on Bad Habit Brewing, then whatever the setup
     /// does. Linked or turned down, Jesse decided it two minutes before the launch (business-accounts 04).
     static var mine: (target: String, state: String, kind: String)? =
-        LaunchFlags.value(.claim).flatMap { $0 == "asked" ? nil : ("bad-habit-brewing", $0, "place") }
+        LaunchFlags.value(.claim).flatMap { flag in
+            switch flag {
+            case "asked": nil
+            // `-claim page`: you run the sample Organizer page, linked (business-accounts 14).
+            case "page": (festival, "linked", "page")
+            default: ("bad-habit-brewing", flag, "place")
+            }
+        }
     /// `-claim asked`: no Claim, but an Add your business request the AI check left open for an agent, Jesse's own
     /// example's (business-accounts 19), so You shows it and a second Send is refused.
     private static let asking = LaunchFlags.value(.claim) == "asked"

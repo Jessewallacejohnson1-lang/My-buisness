@@ -150,7 +150,7 @@ struct BlockPartyTabBar: View {
     /// The signed-in neighbour's photo for the You tab; nil draws the person icon.
     var avatarURL: String? = nil
     /// Switched to your Place: its logo (or letter) on the You tab in place of your photo (business-accounts 14).
-    var place: YouPlace? = nil
+    var place: PostingAs? = nil
     /// The feed is reading down (its top bar is away): the bar rests small. A touch
     /// brings it back to full size while the finger is down.
     var compact = false
@@ -362,7 +362,7 @@ struct BlockPartyTabBar: View {
         /// The signed-in neighbour's photo, drawn on the You tab in place of its icon.
         var avatarURL: String? = nil
         /// Your Place, switched to it: drawn there before your photo.
-        var place: YouPlace? = nil
+        var place: PostingAs? = nil
         /// The Lens centre while held; icons near it magnify.
         var lensX: CGFloat? = nil
         /// Taps on Search so far; each one swoops the magnifier's shine.
@@ -510,21 +510,15 @@ private struct TabAvatar: View {
     }
 }
 
-/// The Place you're switched to, as the You tab draws it (business-accounts 14).
-struct YouPlace: Equatable {
-    let picture: PlacePicture?
-    let name: String
-}
-
 /// Your Place on the You tab: its Town card's mark on white (`HostMarkDisc`), else its letter, at your photo's size and
 /// with its ring when picked, as 07's screen 6 draws it.
 private struct TabPlace: View {
-    let place: YouPlace
+    let place: PostingAs
     let selected: Bool
     let ink: Color
 
     var body: some View {
-        HostMarkDisc(picture: place.picture, name: place.name, size: TabBarMetric.avatarSize, ringColor: .clear)
+        HostMarkDisc(picture: place.mark, name: place.name, size: TabBarMetric.avatarSize, ringColor: .clear)
             .padding(3)
             .overlay {
                 if selected {
