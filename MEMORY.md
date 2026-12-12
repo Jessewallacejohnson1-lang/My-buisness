@@ -31,9 +31,11 @@ or its `docs/rules/` file and leaves here.
   learning-loops map): a data fix, reader, writer or judge code, brief or registry text, a database
   function, or a live database change that only adds, once its check is green and a second agent
   agrees, is applied and pushed to `main` with no yes, an exception to `AGENTS.md` rule 7; Jesse reads
-  it in the morning report's Learned block. Still asks: a change that removes a column or neighbours'
-  rows, a paid Apify run, and app code before the first update after Launch. How: the BP app
-  `town-data-loop` skill.
+  it in the morning report's Learned block. Waits for his yes: a change that removes a column or
+  deletes neighbours' rows. App code waits for the first update after Launch: the loop writes a
+  ticket. Never by a loop: a message to a person, an App Store release, a glass, chrome or design
+  change, deleting a neighbour's post, comment or account, spending past the caps (no paid Apify
+  run). How: the BP app `town-data-loop` skill.
 
 ## What this product is
 

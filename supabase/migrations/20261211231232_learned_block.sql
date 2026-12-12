@@ -2,38 +2,12 @@
 -- fixed, waiting for Jesse's yes and Repeats, from the ledger (private.learned, private.learned_runs:
 -- 20261211231022_learning_ledger.sql, ticket 02).
 --
---   learned_since(p_since)  02's, plus two things the block needs: `loops`, every loop that has ever run (one with no run
---                           since the last report says "did not run"), and the runs of the last 7 days too (the loops'
---                           share of the week's Claude use, which resets Friday 5 AM). BP app's sheet.py review runs it
---                           with the read-only role.
 --   morning_problems        20261208050807_claims_in_review.sql's line for line, plus one line when the day before had a
 --                           Repeat or a fix undone (the 8 AM email is for what went wrong).
 --
--- Roll back: put learned_since back from 20261211231022_learning_ledger.sql and morning_problems from
--- 20261208050807_claims_in_review.sql.
-
--- learned_since as 20261211231022_learning_ledger.sql made it, with `loops` and the week's runs. Its grants stay.
-create or replace function public.learned_since(p_since timestamptz)
-returns jsonb
-language sql
-stable
-security invoker
-set search_path = ''
-as $$
-  select jsonb_build_object(
-    'learned', coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from private.learned l
-                         where l.updated_at >= p_since), '[]'),
-    'runs', coalesce((select jsonb_agg(to_jsonb(r) order by r.id) from private.learned_runs r
-                      where r.started_at >= least(p_since, now() - interval '7 days')), '[]'),
-    'loops', coalesce((select jsonb_agg(distinct r.loop) from private.learned_runs r), '[]'))
-$$;
--- sheet.py review reads it with the read-only role (BP app's bp_db.sql), which reads every table already. Live only; the
--- tests have no such role.
-do $$ begin
-  if exists (select 1 from pg_roles where rolname = 'supabase_read_only_user') then
-    grant execute on function public.learned_since(timestamptz) to supabase_read_only_user;
-  end if;
-end $$;
+-- The block's read, public.learned_since, is 20261211231022_learning_ledger.sql's.
+--
+-- Roll back: put morning_problems back from 20261208050807_claims_in_review.sql.
 
 -- morning_problems as 20261208050807_claims_in_review.sql made it, with the Learning loops line last.
 create or replace function private.morning_problems(p_now timestamptz default now())
