@@ -930,6 +930,8 @@ struct MapPinDrop: View {
                 .position(x: EventLook.mapPinWidth / 2, y: EventLook.mapPinWidth / 2)
         }
         .frame(width: EventLook.mapPinWidth, height: EventLook.mapPinHeight)
+        // One shadow for the whole pin: without the group, the edge's and the dot's shadows fall on the red.
+        .compositingGroup()
         .shadow(color: .black.opacity(0.32), radius: 2.6, x: 0, y: 3)
         .scaleEffect(landed ? 1 : 0.9, anchor: point)
         .offset(y: landed ? 0 : -EventLook.mapPinDrop)
