@@ -595,6 +595,35 @@ test("the Learning loops' ledger: the morning run reads it and never writes it; 
   }
 });
 
+// BP app learning-loops 27: the Game watch's day job on the Mac writes a record per game and slot as the owner (BP app
+// game_day.py, its SQL as here); the database's own warning (ticket 28) reads it; the morning run may read it as watch.
+test("the Game watch's day records: one per game and slot, run again it updates; watch reads, the app doesn't", async () => {
+  const id = '27a00000-0000-4000-8000-000000000027';
+  await db.query(`insert into public.club_events (id, status, title, event_date, start_time)
+                  values ($1, 'approved', 'SJU Football vs Trine', current_date + 1, '12 PM')`, [id]);
+  const save = (fixed, left, capped) => db.query(`insert into private.game_day_runs (event_id, slot, fixed, left_why, capped)
+    select v.e::uuid, v.s, v.f, v.l, v.c from (values ('${id}', 'two_hours', ${fixed}, ${left}, ${capped})) as v(e, s, f, l, c)
+    on conflict (event_id, slot) do update set ran_at = now(), fixed = excluded.fixed, left_why = excluded.left_why,
+    capped = excluded.capped`);
+  await save(0, `'logo: the fix failed: Trine has no logo'`, false);
+  await save(1, 'null', false);
+  const { rows } = await db.query('select event_id, slot, fixed, left_why, capped from private.game_day_runs');
+  assert.deepEqual(rows, [{ event_id: id, slot: 'two_hours', fixed: 1, left_why: null, capped: false }]);
+  await assert.rejects(db.query(`insert into private.game_day_runs (event_id, slot) values ($1, 'noon')`, [id]),
+                       /check constraint/);
+  await db.exec('set role watch');
+  assert.equal((await db.query('select count(*)::int as n from private.game_day_runs')).rows[0].n, 1);
+  await assert.rejects(db.query('delete from private.game_day_runs'), /permission denied/);
+  await db.exec('reset role');
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query('select * from private.game_day_runs'), /permission denied/, role);
+    await db.exec('reset role');
+  }
+  await db.query('delete from public.club_events where id = $1', [id]);
+  assert.equal((await db.query('select count(*)::int as n from private.game_day_runs')).rows[0].n, 0);
+});
+
 // Ticket 12's proof: a page that talks the job into trying any of these gets a refusal.
 test('the Watch key is refused: deleting an Event, the waitlist, sign-in accounts, stored files, comments', async () => {
   const refused = async (what, sql) => {
