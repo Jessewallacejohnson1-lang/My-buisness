@@ -3,6 +3,10 @@
 won't show in the Town feed or won't go live is named, with why, before game day.
 
     python3 sources/scripts/game_watch.py              one Miss per failure, a JSON line each, in the ledger's shape
+    python3 sources/scripts/game_watch.py --event ID [--reread items.jsonl]
+                                                       one game's Misses read now, each with its fix (SQL) or none, and
+                                                       a stats file to save; exits 1 while a Miss is left (the night's
+                                                       red, then green; read_events.py --items writes the re-read)
     python3 sources/scripts/game_watch.py --selftest   the 5 evals (spec 24) and the checks, no network
 """
 import json, re, sys
@@ -72,6 +76,47 @@ def check(rows, teams, now, listed=None, robots_ok=lambda url: True):
     return out
 
 
+def fixes(event, rows, teams, now, listed=None, reread=None, robots_ok=lambda url: True):
+    """[(check, why, the SQL that fixes it or None)] for one game's Misses, read now: what the Town data loop's night
+    lands as a `_loop_` data migration (learning-loops 26). A sport with a ranking read into it is set back; a game
+    written twice loses its copy (the school's own calendar's is kept: live scores follow it); a start time is set
+    when the school's calendar read again (`reread`: {source_uid: its start}) gives a clock time that SIDEARM, when it
+    lists the game, agrees with. A stats file SIDEARM lists now is saved ahead, as live-scores' save_live_feed would.
+    A logo is team_logos.py's; anything else waits for Jesse (None)."""
+    q = lambda v: "'" + str(v).replace("'", "''") + "'"
+    found = [(c, r, why) for c, _, r, why in check(rows, teams, now, listed, robots_ok) if r["id"] == event and c != "unread"]
+    out = []
+    for c, r, why in found:
+        sql = None
+        if c == "sport":
+            clean = re.sub(r"^\s*\d+\s+|#\d+\s*", "", r["sport"] or "").strip()
+            sql = clean and f"update public.club_events set sport = {q(clean)} where id = {q(r['id'])} and sport = {q(r['sport'])};"
+        elif c == "doubled":
+            plain = lambda x: re.sub(r"#\d+\s*", "", x.get("sport") or "").strip().lower()
+            twins = [o for o in kept(rows) if o.get("status") == "approved" and o["event_date"] == r["event_date"]
+                     and teams_of(o) == teams_of(r) and plain(o) == plain(r)]
+            keep = min(twins, key=lambda o: (f"{o['source_name']}/{o.get('sport')}" not in LIVE_SPORTS, not starts(o), o["id"]))
+            sql = len(twins) > 1 and keep is not r and (
+                f"update public.club_events set status = 'rejected', review_reason = 'other' where id = {q(r['id'])} and "
+                f"status = 'approved'; -- {r['title']}, {day_of(r)}. Kept {keep['id'][:8]}.") or None
+        elif c == "start":
+            said = (reread or {}).get(r.get("source_uid"))
+            got = (listed or {}).get(r["id"])
+            times = {clock(listed_at(x)) for x in got if listed_at(x)} if isinstance(got, list) else set()
+            if said and CLOCK_START.match(said.lower()) and said != r.get("start_time") and (not times or said in times):
+                was = f"= {q(r['start_time'])}" if r.get("start_time") else "is null"
+                sql = ("do $$ begin alter table public.club_events disable trigger club_events_moved; update "
+                       f"public.club_events set start_time = {q(said)} where id = {q(r['id'])} and start_time {was}; "
+                       "alter table public.club_events enable trigger club_events_moved; end $$;")
+        out.append((c, why, sql))
+    r = next((r for r in rows if r["id"] == event), None)
+    got = (listed or {}).get(event)
+    url = next((f for f in map(stat_file, got) if f and f != "later"), None) if isinstance(got, list) else None
+    if r and url and followed(r) and not any(c == "stats" for c, _, _ in out):
+        out.append(("save", "SIDEARM lists its stats file now", f"select public.save_live_feed({q(event)}, {q(url)});"))
+    return out
+
+
 def teams_of(r):
     return frozenset(r.get("team_ids") or [])
 
@@ -107,7 +152,7 @@ def day_of(r):
 def load(db, today):
     """The next 7 days' games (rows) and every team ({id: {name, logo, local}}), read live."""
     from db import every_row
-    rows = every_row(db, "club_events?select=id,title,event_date,start_time,status,source_name,sport,team_ids"
+    rows = every_row(db, "club_events?select=id,title,event_date,start_time,status,source_name,sport,team_ids,source_uid"
                          f"&team_ids=not.is.null&cancelled_at=is.null&final_score=is.null&status=neq.rejected"
                          f"&event_date=gte.{today}&event_date=lte.{today + timedelta(days=7)}&order=event_date,id")
     teams = {t["id"]: {"name": t["name"], "logo": bool(t.get("logo_url")), "local": bool(t.get("local"))}
@@ -136,6 +181,25 @@ def sidearm(rows, today, get):
                                                                   for t in ("home_team", "away_team")]
                         and listed_at(x) and listed_at(x).date() == start.date()]
     return out
+
+
+def event_main(event, items=None):
+    """--event: one game's fixes as JSON lines; exit 1 while it has a Miss ("save" is none)."""
+    import run
+    from db import Db
+    now = datetime.now(LOCAL)
+    rows, teams = load(Db(), now.date())
+    reread = {}
+    for line in open(items) if items else ():
+        it = json.loads(line)
+        if it.get("source_uid") and "T" in (it.get("start") or "") and not it.get("all_day"):
+            reread[it["source_uid"]] = clock(datetime.fromisoformat(it["start"]).astimezone(LOCAL))
+    found = fixes(event, rows, teams, now, sidearm(rows, now.date(), run.fetch), reread, run.robots_ok)
+    for c, why, sql in found:
+        print(json.dumps({"event": event, "check": c, "why": why, "fix": sql}))
+    left = [c for c, _, _ in found if c != "save"]
+    print(f"game_watch.py: {len(left)} Misses left on {event}" + (f" ({', '.join(left)})" if left else ""), file=sys.stderr)
+    sys.exit(1 if left else 0)
 
 
 def main():
@@ -278,7 +342,7 @@ def checks():
     two = [game("a", "SJU Hockey vs St. Olaf", "2026-12-10", "7 PM", "SJU Athletics", "Hockey", ["saint-johns", "st-olaf"]),
            game("b", "SJU Hockey vs St. Olaf", "2026-12-10", "7 PM", "SJU Athletic Activities", "Hockey",
                 ["st-olaf", "saint-johns"])]
-    return [(flags(two) == [("doubled", "a"), ("doubled", "b"), ("stats", "b")],
+    return night_fixes() + [(flags(two) == [("doubled", "a"), ("doubled", "b"), ("stats", "b")],
              f"one game written twice the same day is doubled, whatever the source: {flags(two)}"),
             (flags([two[0], {**two[1], "sport": "#15 Hockey", "status": "pending"}]) == [],
              "a copy waiting beside its shown game is no Miss: the game shows"),
@@ -301,6 +365,51 @@ def checks():
              "a high school game waiting beside its shown copy (both schools list it) is no Miss"),
             (flags([two[0]], listed={"a": RuntimeError("HTTP Error 503")}) == [("unread", "a")],
              "SIDEARM's list not read is said, not counted against the game")] + ledger_lines() + sidearm_read()
+
+
+def night_fixes():
+    """The Town data loop's fixes for one game (learning-loops 26), on the evals' real rows."""
+    out = []
+
+    def fixed(n, event, reread=None, rows=None):
+        case = {**EVALS[n][3], **({"rows": rows} if rows else {})}
+        return fixes(event, **case, reread=reread or {})
+    sport = fixed(1, EVALS[1][1])
+    out.append((sport == [("sport", "its sport reads '#15 Hockey': not followed live",
+                           "update public.club_events set sport = 'Hockey' where id = '60d83048-0000-0000-0000-000000000000'"
+                           " and sport = '#15 Hockey';")],
+                f"a ranking read into the sport: set back to the sport, only while it still reads so: {sport}"))
+    two = [game("a1b2c3d4-0", "SJU Hockey vs St. Olaf", "2026-12-10", "7 PM", "SJU Athletic Activities", "Hockey",
+                ["st-olaf", "saint-johns"]),
+           game("e5f6a7b8-0", "SJU Hockey vs St. Olaf", "2026-12-10", "7 PM", "SJU Athletics", "Hockey",
+                ["saint-johns", "st-olaf"])]
+    copy = [f for c, _, f in fixed(0, "a1b2c3d4-0", rows=two) if c == "doubled"]
+    kept = [f for c, _, f in fixed(0, "e5f6a7b8-0", rows=two) if c == "doubled"]
+    out.append((copy == ["update public.club_events set status = 'rejected', review_reason = 'other' where id = "
+                         "'a1b2c3d4-0' and status = 'approved'; -- SJU Hockey vs St. Olaf, Thu Dec 10. Kept e5f6a7b8."]
+                and kept == [None],
+                f"one game twice: the copy taken out, the school's own calendar's kept (live scores follow it): {copy} {kept}"))
+    bus = [game("b", "SJU Hockey vs St. Olaf", "2026-12-10", "7 PM", "SJU Athletics", "Hockey", ["saint-johns", "st-olaf"]),
+           game("c", "SJU Hockey vs Augsburg", "2026-12-10", "1 PM", "SJU Athletics", "Hockey", ["saint-johns", "augsburg"])]
+    out.append(([f for c, _, f in fixed(0, "b", rows=bus) if c == "doubled"] == [None],
+                "two games of one school's sport the same day are not a copy: Jesse's yes list"))
+    late = [f for c, _, f in fixed(3, CSB_OLAF, reread={"csb:21234": "3 PM"},
+                                   rows=[{**r, "source_uid": "csb:21234"} for r in DEC_5]) if c == "start"]
+    moved = [f for c, _, f in fixed(3, CSB_OLAF, reread={"csb:21234": "1 PM"},
+                                    rows=[{**r, "source_uid": "csb:21234"} for r in DEC_5]) if c == "start"]
+    out.append((late == [None] and moved == [
+        "do $$ begin alter table public.club_events disable trigger club_events_moved; update public.club_events set "
+        f"start_time = '1 PM' where id = '{CSB_OLAF}' and start_time = '3 PM'; alter table public.club_events enable "
+        "trigger club_events_moved; end $$;"],
+        f"a start time is set only when the school's calendar read again and SIDEARM agree on it: {late} {moved}"))
+    good = fixed(4, SJU_OLAF)
+    out.append((good == [("save", "SIDEARM lists its stats file now",
+                          f"select public.save_live_feed('{SJU_OLAF}', 'https://gojohnnies.com/api/livestats?game_id=9435');")],
+                f"SIDEARM's list read again with the file in it: saved ahead, no Miss left: {good}"))
+    out.append(([(c, f) for c, _, f in fixed(2, CSB_OLAF)] == [("stats", None)]
+                and [(c, f) for c, _, f in fixed(0, EVALS[0][1])] == [("logo", None), ("status", None)],
+                "no game id yet, a logo (team_logos.py's) and a status: no SQL here"))
+    return out
 
 
 def ledger_lines():
@@ -353,4 +462,9 @@ def selftest():
 
 
 if __name__ == "__main__":
-    selftest() if sys.argv[1:] == ["--selftest"] else main()
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    elif sys.argv[1:2] == ["--event"]:
+        event_main(sys.argv[2], sys.argv[sys.argv.index("--reread") + 1] if "--reread" in sys.argv else None)
+    else:
+        main()

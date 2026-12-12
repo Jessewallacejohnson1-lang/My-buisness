@@ -21,6 +21,7 @@ waiting is one saying why.
 
   python3 sources/scripts/team_logos.py prepare
   python3 sources/scripts/team_logos.py keep --dry-run
+  python3 sources/scripts/team_logos.py prepare --runs night --teams uw-whitewater,wooster   (the night's, then keep --runs night)
   python3 sources/scripts/team_logos.py --selftest
 """
 
@@ -33,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
+from game_watch import COLLEGE  # noqa: E402  (an SJU or CSB source: its opponents are colleges)
 
 MAX = 6        # teams looked up a morning: about 5 league reads each, a second apart
 SIDE = 512     # the card draws 64 pt, 192 px on a 3x phone; 512 leaves room (game-card 17's first pass)
@@ -67,6 +69,14 @@ def names(title, name, town=""):
     return bool(want) and want <= words(title) | words(town) and words(title) - GENERIC <= want
 
 
+def athletics(title, name):
+    """A college's athletics article names the school and adds only its nickname: "Wisconsin–Stevens Point Pointers" is
+    UW-Stevens Point's, "Wooster Fighting Scots" Wooster's. The university's own article (nothing added), another school
+    ("Wooster School") and a town ("Wooster, Ohio") are not."""
+    want, extra = words(name) - GENERIC, words(title) - words(name)
+    return "," not in title and bool(want) and want <= words(title) and bool(extra) and not extra & GENERIC
+
+
 def first_school(name):
     """A co-op's first school: "Becker-Big Lake" is Becker's. One name with no hyphen is its own."""
     first = re.split(r"\s*-\s*", name)[0].strip()
@@ -75,17 +85,20 @@ def first_school(name):
 
 # --- Which teams ----------------------------------------------------------------------------------------------------
 
-def todo(db, today, most=MAX):
-    """The teams with no logo and a game waiting, rotated by the day; each with its waiting games' sports."""
+def todo(db, today, most=MAX, only=None):
+    """The teams with no logo and a game waiting, rotated by the day; each with its waiting games' sports, and whether
+    it plays SJU or CSB (a college). `only`: just these team ids (the night's logo Misses, learning-loops 26)."""
     # A game already played waits for no one: its team would take a morning's lookup for nothing (game-card 31).
-    games = db.rest("GET", "club_events?select=team_ids,sport,source_url&status=eq.waiting_logo&kind=eq.event&cancelled_at=is.null"
+    games = db.rest("GET", "club_events?select=team_ids,sport,source_url,source_name&status=eq.waiting_logo&kind=eq.event&cancelled_at=is.null"
                     f"&event_date=gte.{today.isoformat()}") or []
     rows = db.rest("GET", "teams?select=id,name,logo_refused&logo_url=is.null") or []
     bare, refused = {t["id"]: t["name"] for t in rows}, {t["id"]: t.get("logo_refused") or [] for t in rows}
-    sports, games_at = {}, {}
+    sports, games_at, college = {}, {}, set()
     for g in games:
         for t in g.get("team_ids") or []:
-            if t in bare:
+            if t in bare and (only is None or t in only):
+                if COLLEGE.match(g.get("source_name") or ""):
+                    college.add(t)
                 sports.setdefault(t, Counter())[re.sub(r"\s*·.*$", "", g.get("sport") or "")] += 1
                 if BOUND_GAME.match(g.get("source_url") or ""):
                     games_at.setdefault(t, []).append(g["source_url"])
@@ -93,7 +106,7 @@ def todo(db, today, most=MAX):
     start = today.toordinal() % len(ids) if ids else 0
     picked = (ids[start:] + ids[:start])[:most]
     return [{"id": t, "name": bare[t], "refused": refused[t], "sports": [s for s, _ in sports[t].most_common() if s],
-             "games_at": sorted(set(games_at.get(t, [])))}
+             "games_at": sorted(set(games_at.get(t, []))), "college": t in college}
             for t in picked], len(ids) - len(picked)
 
 
@@ -210,8 +223,9 @@ def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep):
 def from_wikipedia(team, ask=wiki):
     """The team's school's article on Wikipedia, when its title passes check 1, and its first image named like a
     logo; None when there is none."""
-    hits = ask({"action": "query", "list": "search", "srsearch": f"{team['name']} school", "srlimit": 3})["query"]["search"]
-    title = next((h["title"] for h in hits if names(h["title"], team["name"])), None)
+    fits, said = (athletics, "athletics") if team.get("college") else (names, "school")
+    hits = ask({"action": "query", "list": "search", "srsearch": f"{team['name']} {said}", "srlimit": 5})["query"]["search"]
+    title = next((h["title"] for h in hits if fits(h["title"], team["name"])), None)
     if not title:
         return None
     files = [f for f in ask({"action": "parse", "page": title, "prop": "images", "redirects": 1}).get("parse", {}).get("images", [])
@@ -307,7 +321,7 @@ def sheet(teams, folder, name="sheet"):
 # --- The two steps --------------------------------------------------------------------------------------------------
 
 def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bound=from_bound, game=from_bound_game,
-            grab=None):
+            grab=None, only=None):
     """Looks up today's teams, keeps each logo that passes check 1 (trimmed) and lays them out for the helper.
     Writes folder/found.json: the teams to check, and the ones not found with why."""
     from PIL import Image
@@ -319,7 +333,7 @@ def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bou
         for f in folder.iterdir():
             f.unlink()
     folder.mkdir(parents=True, exist_ok=True)
-    teams, later = todo(db, today)
+    teams, later = todo(db, today, only=only)
     found, missed = [], []
     for t in teams:
         try:
@@ -489,7 +503,8 @@ def selftest():
         "teams?": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}, {"id": "d", "name": "D"}]})
     got, later = todo(db, date.fromordinal(5), most=2)
     ok([t["id"] for t in got] == ["b", "c"] and later == 2, "the day picks where the rotation starts")
-    ok(todo(db, date.fromordinal(4))[0][0] == {"id": "a", "name": "A", "refused": [], "sports": ["Girls Hockey"], "games_at": []},
+    ok(todo(db, date.fromordinal(4))[0][0] == {"id": "a", "name": "A", "refused": [], "sports": ["Girls Hockey"], "games_at": [],
+                                                 "college": False},
        "a team's sports are its waiting games', level aside")
     ok(all("event_date=gte.0001-01-0" in p for _, p, _ in db.calls if p.startswith("club_events?")), "a game already played is not waited on")
 
@@ -646,6 +661,36 @@ def selftest():
     ok(not names("La Crosse, Wisconsin", "UW-La Crosse") and not names("Whitewater, Wisconsin", "UW-Whitewater"),
        "a UW campus is not its town")
 
+    # A college opponent's logo is its athletics article's: the university's own article shows a seal or a wordmark
+    # (UW-Stevens Point's seal, Trine's and Transylvania's text), and "Wooster school" finds Wooster School, not the
+    # College of Wooster (learning-loops 26, 2026-12-12).
+    def college_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": t} for t in {
+                "UW-Stevens Point athletics": ["University of Wisconsin–Stevens Point", "Wisconsin–Stevens Point Pointers"],
+                "Wooster athletics": ["Wooster School", "Wooster, Ohio", "Wooster Fighting Scots"],
+                "Trine athletics": ["Trine University"]}[params["srsearch"]]]}}
+        if params["action"] == "parse":
+            return {"parse": {"images": [f"{params['page']} logo.svg"]}}
+        return {"query": {"pages": {"1": {"imageinfo": [{"url": "u"}]}}}}
+    ok((from_wikipedia({"name": "UW-Stevens Point", "college": True}, college_ask) or {}).get("title")
+       == "Wisconsin–Stevens Point Pointers"
+       and (from_wikipedia({"name": "Wooster", "college": True}, college_ask) or {}).get("title") == "Wooster Fighting Scots",
+       "a college team: its athletics article, not the university's, another school's or its town's")
+    ok(from_wikipedia({"name": "Trine", "college": True}, college_ask) is None,
+       "a college with no athletics article: nothing, never the university's seal")
+    db = FakeDb(answers={"club_events?": [{"team_ids": ["saint-johns", "wooster"], "sport": "Basketball",
+                                           "source_name": "SJU Athletics"},
+                                          {"team_ids": ["becker", "sartell"], "sport": "Boys Hockey",
+                                           "source_name": "Sartell High School"}],
+                         "teams?": [{"id": "wooster", "name": "Wooster"}, {"id": "becker", "name": "Becker"}]})
+    got = {t["id"]: t["college"] for t in todo(db, date(2026, 12, 12))[0]}
+    ok(got == {"wooster": True, "becker": False} and all("source_name" in p for _, p, _ in db.calls
+                                                          if p.startswith("club_events?")),
+       f"a team waiting on an SJU or CSB game is a college: {got}")
+    only = todo(db, date(2026, 12, 12), only=["becker"])[0]
+    ok([t["id"] for t in only] == ["becker"], "the night looks up only the teams its Misses name")
+
     failed = [why for good, why in checks if not good]
     for why in failed:
         print(f"FAIL {why}")
@@ -657,6 +702,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("step", nargs="?", choices=["prepare", "keep"])
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--teams", help="prepare only these team ids, comma-separated (the night's logo Misses)")
+    ap.add_argument("--runs", default="morning", help="the run folder under .runs: the Town data loop's night uses "
+                                                       "night, so the morning's logos stay its own")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -664,9 +712,9 @@ def main():
     from registry import find_root
     from morning_run import Run
     from read_events import LOCAL
-    r = Run(find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
+    r = Run(find_root() / ".runs" / a.runs, datetime.now(LOCAL).date(), run.Supabase())
     if a.step == "prepare":
-        prepare(r.folder / "logos", r.db, r.today)
+        prepare(r.folder / "logos", r.db, r.today, only=a.teams.split(",") if a.teams else None)
     elif a.step == "keep":
         print("\n".join(keep(r, a.dry_run)))
     else:
