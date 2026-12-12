@@ -349,7 +349,7 @@ struct GroupPage: View {
     private var look: GroupLook { groups.looks[group.id] ?? GroupLook() }
 
     /// The Next card's get-together.
-    private var next: TownGroup.Meeting? { locked ? nil : GroupCards.next(group.meetings, now: .now) }
+    private var next: TownGroup.Meeting? { locked ? nil : GroupCards.next(calendarRead ? calendar.meetings : group.meetings, now: .now) }
 
     private var sheet: some View {
         VStack(alignment: .leading, spacing: 0) {
