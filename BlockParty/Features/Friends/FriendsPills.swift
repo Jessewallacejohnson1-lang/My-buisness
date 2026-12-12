@@ -115,7 +115,8 @@ struct FriendsPills: View {
                         .frame(height: m.pill)
                         .background(on ? Hue.onboardingCream : Hue.paper, in: Capsule())
                         .overlay(Capsule().strokeBorder(on ? Hue.ink : Hue.onboardingCreamRing, lineWidth: m.pillRing))
-                        .contentShape(Capsule())
+                        // 38 pt as drawn, touched to 44.
+                        .contentShape(Capsule().inset(by: -(PageMetric.tapMin - m.pill) / 2))
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -471,8 +472,8 @@ struct GoingChatEntry: Identifiable, Equatable {
 /// Going chats: one card for each Event you're Going to, unread first. An Event whose chat nobody has written in yet
 /// shows once the server says it's yours to open (under 18 it never is).
 struct GoingChatsList: View {
-    /// Your Going still to come (`GoingSection.events`).
-    let going: [DailyEvent]
+    /// Your Going still to come (`GoingSection.events`); nil while it's read.
+    let going: [DailyEvent]?
     /// Find Events opens the Event calendar on today.
     let findEvents: () -> Void
     @Environment(ChatBook.self) private var chats
@@ -480,14 +481,19 @@ struct GoingChatsList: View {
     @State private var open: [String: Bool] = [:]
 
     private var unlisted: [String] {
-        going.map(\.id).filter { chats.chat(forEvent: $0) == nil }
+        (going ?? []).map(\.id).filter { chats.chat(forEvent: $0) == nil }
     }
 
     var body: some View {
         let m = FriendsCardMetric.self
-        let entries = GoingChatEntry.entries(listed: chats.messages, going: going, open: open)
+        let entries = GoingChatEntry.entries(listed: chats.messages, going: going ?? [], open: open)
         VStack(spacing: m.cardGap) {
-            if entries.isEmpty {
+            if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
+                ForEach(0..<m.skeletons, id: \.self) { _ in
+                    SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                }
+                .shimmering()
+            } else if entries.isEmpty {
                 FriendsEmptyLine(words: "Going to an Event opens its chat here.") {
                     Hue.fill
                         .frame(width: m.emptyPhoto, height: m.emptyPhoto)
@@ -588,6 +594,8 @@ struct FriendsGoingCard: View {
                         .lineLimit(1)
                 }
                 .buttonStyle(MeetupPillStyle(height: m.message, minWidth: 0, sidePadding: m.messageSide))
+                // 32 pt as drawn, touched to 44, so a near miss doesn't open the Event.
+                .contentShape(Capsule().inset(by: -(PageMetric.tapMin - m.message) / 2))
                 .disabled(starting)
                 .turnBackShake(failures: failures, shakes: !reduceMotion)
                 .padding(.leading, m.cardLead)
@@ -608,10 +616,16 @@ struct FriendsGoingCard: View {
             chats.push?(.chat(had))
             return
         }
+        // Started here but not written in yet, so not on your list: the same group, not one more empty one.
+        if let id = chats.startedGroups[ids] {
+            chats.push?(.group(id: id, others: people, name: nil))
+            return
+        }
         starting = true
         Task {
             do {
                 let id = try await chats.api.startGroup(people.map(\.id), name: nil)
+                chats.startedGroups[ids] = id
                 chats.push?(.group(id: id, others: people, name: nil))
             } catch {
                 Log.network("FriendsGoingCard: \(error)")

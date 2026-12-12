@@ -14,6 +14,8 @@ final class ChatBook {
     private(set) var chats: [Chat]?
     /// The last read failed.
     private(set) var failed = false
+    /// Groups started from a Friends are going card, by who's in them, until a first message puts them on your list.
+    var startedGroups: [Set<String>: String] = [:]
 
     let api: ChatAPI
     private let live: Bool

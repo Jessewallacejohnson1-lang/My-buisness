@@ -92,6 +92,8 @@ struct FriendsHomePage: View {
     @State private var search = NeighborSearch()
     /// The pill tapped, or the one the tab opened on once your chats were read; nil until then (`shownPill`).
     @State private var pill: FriendsPill?
+    /// Whether the last read of your chats found one (`shownPill`).
+    @AppStorage("friends.hadChats") private var hadChats = false
     /// + New chat's sheet.
     @State private var newChat = false
     /// The list's width, for the faces and photos it reads ahead.
@@ -113,7 +115,8 @@ struct FriendsHomePage: View {
     private var shownPill: FriendsPill {
         if let pill { return pill }
         guard book.hasAccount() else { return .friends }
-        guard chats.chats != nil else { return .chats }
+        // While they're read, the page the last read opened on, so a neighbour with no chats isn't moved off Chats.
+        guard chats.chats != nil else { return hadChats ? .chats : .friends }
         return chats.messages.isEmpty ? .friends : .chats
     }
 
@@ -137,7 +140,7 @@ struct FriendsHomePage: View {
                         case .chats: ChatsList()
                         case .going:
                             TimelineView(.everyMinute) { context in
-                                GoingChatsList(going: GoingSection.events(model: you, actions: actions, now: context.date) ?? []) {
+                                GoingChatsList(going: GoingSection.events(model: you, actions: actions, now: context.date)) {
                                     week.open(DailyWeek.days(from: DailyClock.now(Date()))[0].start)
                                 }
                             }
@@ -213,6 +216,7 @@ struct FriendsHomePage: View {
         // Opens on Chats once you have a chat, else on the Friends page (Jesse, 2026-12-11), decided once they're read.
         .onChange(of: chats.chats == nil, initial: true) { _, reading in
             if pill == nil, !reading { pill = shownPill }
+            if !reading { hadChats = !chats.messages.isEmpty }
         }
         // Another account asks again, as itself.
         .onChange(of: auth.accountKey) {
