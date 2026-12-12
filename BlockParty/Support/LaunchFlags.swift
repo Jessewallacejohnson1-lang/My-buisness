@@ -269,9 +269,6 @@ nonisolated enum LaunchFlags {
         /// town's first neighbours would, so only the Invite list shows under "You're one of the first here"
         /// (onboarding 37).
         case onboardingFirstHere = "-onboarding-first-here"
-        /// `-onboarding-no-island` makes onboarding's Done welcome drop from the top, 8 pt under the status bar, as on
-        /// a phone without a Dynamic Island, instead of growing from the island.
-        case onboardingNoIsland = "-onboarding-no-island"
         /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"
         /// `-onboarding-account create|logIn|forgot|code|confirm|newPassword` (with `-onboarding`) opens that account
