@@ -30,6 +30,8 @@ enum SampleClaim {
     static let domains = ["bad-habit-brewing": "badhabitbeer.com", festival: "millstreamartsfestival.org"]
     /// The one sample Organizer page (business-accounts 08), with its live photo for its picture.
     static let festival = "00000000-0000-0000-0000-00000000f357"
+    private static let festivalPhoto =
+        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/photo-f47a61e3ef.webp"
     static let code = "123456"
     /// The last "Add your business" Send's arguments.
     private static var asked: [String: Any] = [:]
@@ -72,6 +74,9 @@ enum SampleClaim {
                                                                                 "kind": $0.kind]] : nil } ?? []
         // Bad Habit Brewing's real Insights, read on Dec 8, 2026 (business-accounts 11), for 7, 30 or 90 days.
         case "rpc/insights": value = insights(days: args["p_days"] as? Int ?? 30) ?? NSNull()
+        // The sample Organizer page you run (`-claim page`): its name and photo, as `ClaimAPI.mine` reads them (14).
+        case "town_pages" where query.contains(festival):
+            value = [["name": "Millstream Arts Festival", "picture": festivalPhoto]]
         // Its Town card's mark, as the live `place_mark` answers it: Switch, You and the tab bar show it (14).
         case "rpc/place_mark" where entry == "bad-habit-brewing":
             value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
@@ -138,7 +143,7 @@ enum SampleClaim {
         let words = typed.lowercased().split(separator: " ")
         guard !words.isEmpty, words.allSatisfy({ name.lowercased().contains($0) }) else { return [] }
         return [["entry_id": festival, "name": name, "address": "Arts festival", "email_domain": domains[festival] ?? "",
-                 "logo_url": "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/photo-f47a61e3ef.webp",
+                 "logo_url": festivalPhoto,
                  "phone_match": false, "page": true]]
     }
 
