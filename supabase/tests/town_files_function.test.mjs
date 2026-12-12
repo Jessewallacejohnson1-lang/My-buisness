@@ -24,8 +24,26 @@ test('every read is sent as someone signed out would send it, kept whole, then n
   assert.deepEqual(sent, requests);
   for (const r of requests) assert.equal(saved.get(r.file), answer(r));
   const manifest = JSON.parse(saved.get('files.json'));
-  assert.deepEqual(manifest, { built_at: NOW.toISOString(), files: requests });
+  assert.deepEqual(manifest, { built_at: NOW.toISOString(), files: requests.map(({ chain, ...r }) => r) });
   assert.equal([...saved.keys()].at(-1), 'files.json', 'files.json is saved last, once every file it names is in');
+});
+
+test("the Town feed's 12 rolls: each sent with the roll before it's first four cards, named without them", async () => {
+  const rolls = requests.filter((r) => r.chain);
+  assert.deepEqual(rolls.map((r) => r.body), [...Array(12)].map((_, i) => ({ p_news: true, p_top_seed: i + 1 })));
+  assert.ok(rolls.every((r) => r.path === 'rpc/get_town_feed' && !r.everyone));
+  const sent = [];
+  const { saved, put } = saving();
+  const ids = (r) => [...Array(6)].map((_, i) => ({ id: `${r.file}-${i}` }));
+  await build(requests, async (r) => { sent.push(r); return new Response(JSON.stringify(ids(r))); }, put, null, NOW);
+  const sentRolls = sent.filter((r) => r.chain);
+  assert.equal(sentRolls[0].body.p_last_top, undefined, 'the first roll follows none');
+  for (let i = 1; i < 12; i += 1) {
+    assert.deepEqual(sentRolls[i].body.p_last_top, ids(rolls[i - 1]).slice(0, 4).map((x) => x.id));
+  }
+  assert.equal(sent.find((r) => r.file === 'feed-later.json').body.p_last_top, undefined, 'only the rolls chain');
+  const named = JSON.parse(saved.get('files.json')).files.filter((r) => r.path === 'rpc/get_town_feed');
+  assert.ok(named.every((r) => !('chain' in r) && !('p_last_top' in r.body)), 'files.json names the read the app sends');
 });
 
 test('a read that fails or answers no JSON is left out of files.json, so the app reads it from the database', async (t) => {

@@ -416,7 +416,10 @@ struct CommunityAPI {
     /// `getPlaces` does. It asks for town news too (town-feed 35); an app that doesn't
     /// gets the events alone. `top`: the top five's roll (`TownTop.args`, town-feed 73).
     func getTownFeed(top: [String: Any] = [:]) async throws -> [TownFeedLine] {
-        let data = try await db.rpc("get_town_feed", top.merging(["p_news": true]) { _, news in news }, anon: true)
+        var args = top.merging(["p_news": true]) { _, news in news }
+        // Signed out, the roll's file answers (launch-ready 35): it was built not to lead with the roll before it.
+        if !db.auth.isSignedIn { args["p_last_top"] = nil }
+        let data = try await db.rpc("get_town_feed", args, anon: true)
         return try await Self.unpackTownFeed(data, keep: db.mode == .live)
     }
 

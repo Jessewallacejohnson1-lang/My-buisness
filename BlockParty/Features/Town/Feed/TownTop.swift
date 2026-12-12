@@ -32,11 +32,16 @@ final class TownTop {
         set { keep.set(newValue, forKey: "townTop.leftAt") }
     }
 
-    /// A new roll. Its first card is the next read's first.
+    /// How many rolls there are: the town-files job keeps the signed-out feed of each as a file, each built not to
+    /// lead with the one before it (BP app launch-ready 35).
+    static let rolls = 12
+
+    /// A new roll: the next of the `rolls`, after the last one (a first roll picks any). Its first card is the next
+    /// read's first.
     func roll() {
         if let first { keep.set(first, forKey: "townTop.previous") }
         keep.removeObject(forKey: "townTop.first")
-        keep.set(Int.random(in: 1...Int(Int32.max)), forKey: "townTop.seed")
+        keep.set((seed.map { $0 % Self.rolls } ?? Int.random(in: 0..<Self.rolls)) + 1, forKey: "townTop.seed")
     }
 
     /// A read landed under this roll: its first cards, kept once.
