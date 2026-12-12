@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo("America/Chicago")
 CAP = 25  # all loops together, % of the week's Claude limit (learning-loops map, Q4)
-LOOPS ={"town_data": "Town data", "agents": "Agents", "app_health": "App health", "feedback": "Neighbour feedback",
+LOOPS = {"town_data": "Town data", "agents": "Agents", "app_health": "App health", "feedback": "Neighbour feedback",
          "search": "Search"}  # the nightly job's order (learning-loops 04)
 
 
