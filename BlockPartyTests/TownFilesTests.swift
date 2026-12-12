@@ -175,6 +175,13 @@ final class TownFilesTests: XCTestCase {
         _ = try? await app.townPage(.town)
         _ = try? await app.townPage(.city)
         _ = try? await app.getGroups()
+        _ = try? await app.getTownFeedLater()
+        let top = TownTop(keep: defaults)
+        for _ in 1...TownTop.rolls {
+            top.roll()
+            top.landed(["4FF6AD8A-14BC-4BB5-A8D9-52CE03DFD811"])
+            _ = try? await app.getTownFeed(top: top.args)
+        }
         let sent = server.requests.compactMap(TownFiles.key)
         // Read by its name (`activitiesNext`): one file of every local team's for the lists Search asks.
         for row in wanted where row["file"] as? String != "activities-next.json" {
