@@ -77,6 +77,23 @@ final class TownFilesTests: XCTestCase {
 
     // MARK: - Which reads a file answers
 
+    /// The Town feed under a roll (launch-ready 35): signed out, its roll's file answers, as the last roll's firsts
+    /// stay off the read (the file was built not to lead with the roll before it); signed in, the database, with them.
+    func testTheTownFeedsRollIsAnsweredFromItsFileSignedOut() async throws {
+        let feed: [String: Any] = ["file": "feed-3.json", "method": "POST", "path": "rpc/get_town_feed",
+                                   "body": ["p_news": true, "p_top_seed": 3], "everyone": false]
+        let top: [String: Any] = ["p_top_seed": 3, "p_last_top": ["4FF6AD8A-14BC-4BB5-A8D9-52CE03DFD811"]]
+        let town = Town([feed])
+        town.files = ["feed-3.json": "[]"]
+        _ = try await api(town).getTownFeed(top: top)
+        XCTAssertEqual(town.fileReads, ["files.json", "feed-3.json"])
+        XCTAssertTrue(town.dbReads.isEmpty)
+
+        _ = try await api(town, signedIn: true).getTownFeed(top: top)
+        XCTAssertEqual(town.dbReads, ["rpc/get_town_feed"])
+        XCTAssertTrue(town.dbBodies[0].contains("p_last_top"), "signed in, the database avoids the last top itself")
+    }
+
     func testAReadFilesJSONNamesIsAnsweredFromItsFileSignedOut() async throws {
         let town = Town([Self.places, Self.groups])
         town.files = ["places.json": #"[{"id":"p1","entry_id":"krewe","name":"Krewe"}]"#,
@@ -158,6 +175,13 @@ final class TownFilesTests: XCTestCase {
         _ = try? await app.townPage(.town)
         _ = try? await app.townPage(.city)
         _ = try? await app.getGroups()
+        _ = try? await app.getTownFeedLater()
+        let top = TownTop(keep: defaults)
+        for _ in 1...TownTop.rolls {
+            top.roll()
+            top.landed(["4FF6AD8A-14BC-4BB5-A8D9-52CE03DFD811"])
+            _ = try? await app.getTownFeed(top: top.args)
+        }
         let sent = server.requests.compactMap(TownFiles.key)
         // Read by its name (`activitiesNext`): one file of every local team's for the lists Search asks.
         for row in wanted where row["file"] as? String != "activities-next.json" {

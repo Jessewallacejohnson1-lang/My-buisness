@@ -16,7 +16,10 @@
 // supabase/config.toml.
 import requests from "./requests.json" with { type: "json" }
 
-export type Request = { file: string; method: string; path: string; query?: string; body?: unknown; everyone: boolean }
+// `chain` (launch-ready 35, the Town feed's rolls): sent with the first cards of the chain's answer before it as
+// p_last_top, as the app sends its last roll's, so no roll leads with the one before it. files.json names it without them.
+export type Request = { file: string; method: string; path: string; query?: string; body?: unknown; everyone: boolean;
+                        chain?: boolean }
 export type Manifest = { built_at: string; files: Request[] }
 // ponytail: one town; a second town's files go under its own folder, with its own requests.
 export const TOWN = "st-joseph-mn"
@@ -35,14 +38,19 @@ export async function build(
 ): Promise<{ kept: string[]; failed: string[] } | { paced: string }> {
   if (last && now.getTime() - Date.parse(last.built_at) < PACE) return { paced: last.built_at }
   const kept: Request[] = [], failed: string[] = []
+  let lastTop: string[] = []
   for (const r of list) {
     try {
-      const res = await get(r)
+      const sent = r.chain && lastTop.length ? { ...r, body: { ...(r.body as object), p_last_top: lastTop } } : r
+      const res = await get(sent)
       const bytes = new Uint8Array(await res.arrayBuffer())
       if (!res.ok) throw new Error(`${res.status} ${new TextDecoder().decode(bytes).slice(0, 200)}`)
-      JSON.parse(new TextDecoder().decode(bytes))
+      const rows = JSON.parse(new TextDecoder().decode(bytes))
+      // The app's TownTop.landed keeps a roll's first four rows: up to 3 live ones, then the top's first.
+      if (r.chain) lastTop = (rows as { id: string }[]).slice(0, 4).map((x) => x.id).filter(Boolean)
       await put(r.file, bytes)
-      kept.push(r)
+      const { chain: _, ...named } = r
+      kept.push(named)
     } catch (e) {
       console.error("[town-files]", r.file, e instanceof Error ? e.message : String(e))
       failed.push(r.file)
