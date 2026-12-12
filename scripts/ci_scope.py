@@ -20,7 +20,9 @@ import sys
 SAFE_FOLDERS = ("supabase/", "sources/", "rules/", "scripts/", "refs/", ".claude/", ".agents/", "docs/")
 SAFE_FILES = {"AGENTS.md", "CLAUDE.md", "MEMORY.md", "DECISIONS.md", "DESIGN.md", "PRODUCT.md",
               "REVIEW.md", "ONBOARDING.md", "BlockPartyUITests/FLAKY.md"}
-TESTS_READ = set()  # docs files a test reads, lower case, as a Mac ignores case (none since codebase-health-3 17)
+# Files under a safe folder that a test reads, lower case, as a Mac ignores case. TownFilesTests checks the app's reads
+# against the town-files function's list (launch-ready 32).
+TESTS_READ = {"supabase/functions/town-files/requests.json"}
 
 
 def safe(path):

@@ -300,6 +300,17 @@ nonisolated enum Hue {
     /// The glass behind a pale logo that vanishes on the milky one: the night's own colour, so it shows dark.
     static let followGlassDark = Color(hex: 0x171B30, alpha: 0.8)
 
+    // MARK: Connect LinkedIn (BP app friends 10, `references/linkedin-networking/`, mock v3)
+
+    /// LinkedIn's own blue (brand.linkedin.com), on Open LinkedIn.
+    static let linkedIn      = Color(hex: 0x0A66C2)
+    /// The card's close: Apple's grey at 22% (mock v3 `.x`).
+    static let linkedInClose = Color(hex: 0x78787F, alpha: 0.22)
+    /// The paste box on the glass: white at 80% (mock v3 `.cbox`).
+    static let linkedInBox   = Color(hex: 0xFFFFFF, alpha: 0.8)
+    /// The profile's LinkedIn pill (mock v3 `.lpill`).
+    static let linkedInPill  = Color(hex: 0xEFEFED)
+
     // MARK: Insights in Shopify's analytics look (BP app business-accounts 11, `references/insights/shopify.html`)
 
     /// Sampled from Shopify's Mobbin frames (`references/insights/SOURCES.md`); light only, as Shopify draws them.

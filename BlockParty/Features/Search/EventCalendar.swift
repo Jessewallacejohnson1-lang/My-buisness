@@ -337,8 +337,9 @@ struct EventCalendarView: View {
             if let day { furthestDay = max(furthestDay ?? day, day) }
             step = 4
         }
-        // On every visit and a new account; the list on screen stays meanwhile.
-        .task(id: auth.accountKey) { await model.loadCalendar() }
+        // On a visit and a new account; the list on screen stays meanwhile. A read Search made under a minute ago is the
+        // one on screen (BP app launch-ready 32).
+        .task(id: auth.accountKey) { await model.loadCalendar(fresh: SearchModel.calendarFresh) }
         .task {
             for next in 1...4 {
                 guard (try? await Task.sleep(for: .milliseconds(next == 1 ? 350 : 100))) != nil else { return }

@@ -113,6 +113,9 @@ struct Supabase {
     let auth: any TokenProviding
     var send: Send = .live
     var mode: Mode = .live
+    /// Reads the town's shared files can answer are answered from them (`TownFiles`, BP app launch-ready 32): the
+    /// app's own client, never a test's unless it asks.
+    var files = false
 
     /// How the DEBUG launch flags stage the network (`LaunchFlags.mode`); a Release build is always live.
     nonisolated enum Mode: Equatable, Sendable {
@@ -252,6 +255,12 @@ struct Supabase {
         try await perform(request, type: "application/json")
     }
 
+    /// The town's shared file `name` (`TownFiles`), when the client reads them and files.json is fresh and names it.
+    func townFile(_ name: String) async -> Data? {
+        guard files, mode == .live else { return nil }
+        return await TownFiles.shared.file(name, send: send)
+    }
+
     /// An edge function (`functions/v1/<function>`) given `body`, and its answer.
     @discardableResult
     func invoke(_ function: String, _ body: [String: Any]) async throws -> Data {
@@ -286,6 +295,8 @@ struct Supabase {
         }
         let token: String? = mode != .live ? nil
             : anon ? (try? await auth.validAccessToken()) : try await auth.validAccessToken()
+        // A read everyone may make, answered from the town's file when it names this read (launch-ready 32).
+        if files, anon, let data = await TownFiles.shared.answer(request, signedIn: token != nil, send: send) { return data }
         var request = request
         request.setValue(SupabaseConfig.publishableKey, forHTTPHeaderField: "apikey")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -329,5 +340,5 @@ extension Supabase {
     /// The app's one client: the signed-in account's token, over the network, staged as the launch's flags say.
     /// `AppSession` hands it to every model it holds (BP app codebase-health 22), so a test can hand them all a
     /// fake instead; a screen outside them reads through it too, never a client of its own (codebase-health-3 07).
-    @MainActor static let app = Supabase(auth: AuthStore.shared, mode: LaunchFlags.mode)
+    @MainActor static let app = Supabase(auth: AuthStore.shared, mode: LaunchFlags.mode, files: true)
 }
