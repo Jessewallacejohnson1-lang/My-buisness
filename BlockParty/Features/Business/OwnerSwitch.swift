@@ -108,7 +108,7 @@ struct OwnerYou<Profile: View>: View {
         Group {
             switch shows {
             case .profile: profile
-            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Hue.paper)
+            case .loading: PlacePageSkeleton()
             case .place(let item): BusinessPage(item: item)
             case .page(let id, let name): TownPageView(shown: .page(id: id, name: name))
             }
@@ -154,5 +154,32 @@ struct SwitchName: View {
             .foregroundStyle(Hue.ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Your Place's page while your Claim or Search's places are still read: its cover, logo disc, name and kind line as
+/// shapes, so the page comes in where they stand (the app's loading rule, `Skeleton.swift`).
+private struct PlacePageSkeleton: View {
+    var body: some View {
+        GeometryReader { geo in
+            let cover = geo.size.width / BusinessPage.heroAspect
+            VStack(alignment: .leading, spacing: 0) {
+                SkeletonBlock(cornerRadius: 0).frame(height: cover)
+                SkeletonCircle(diameter: ProfileMetric.picture)
+                    .overlay(Circle().stroke(Hue.paper, lineWidth: 4))
+                    .padding(.top, -ProfileMetric.picture / 2)
+                    .padding(.leading, ProfileMetric.pictureSide)
+                VStack(alignment: .leading, spacing: 12) {
+                    SkeletonLine(widthFraction: 0.6, height: 26)
+                    SkeletonLine(widthFraction: 0.35, height: 14)
+                }
+                .padding(.horizontal, ProfileMetric.pictureSide)
+                .padding(.top, ProfileMetric.nameUnder)
+            }
+            .shimmering()
+        }
+        .ignoresSafeArea(edges: .top)
+        .background(Hue.paper.ignoresSafeArea())
+        .accessibilityHidden(true)
     }
 }
