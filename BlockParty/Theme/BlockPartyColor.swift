@@ -223,6 +223,10 @@ nonisolated enum Hue {
     static let dateTileFoot  = Color(hex: 0x141416)
     /// The month on it, Apple Music's red (measured).
     static let dateTileMonth = Color(hex: 0xE85E53)
+    /// The small map's pin with no picture (BP app inside-cards 41), `dateTileMonth` lit from the top: lighter at its
+    /// head, darker at its point (the mock's pin A in red).
+    static let mapPinTop     = Color(hex: 0xF2786E)
+    static let mapPinFoot    = Color(hex: 0xC9443A)
 
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
