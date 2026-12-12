@@ -53,8 +53,8 @@ GENERIC = {"high", "school", "schools", "secondary", "university", "college", "s
 
 
 def words(text):
-    """"Saint Cloud" and "St. Cloud" are the same words, "H.S." is one, and "UW-Whitewater" is Wisconsin–Whitewater."""
-    text = re.sub(r"\bh\.\s*s\.", "hs", re.sub(r"\bsaint\b", "st", re.sub(r"\buw\b", "wisconsin", str(text or "").lower())))
+    """"Saint Cloud" and "St. Cloud" are the same words, "H.S." is one, and "UW-" is the University of Wisconsin."""
+    text = re.sub(r"\bh\.\s*s\.", "hs", re.sub(r"\bsaint\b", "st", re.sub(r"\buw\b", "university wisconsin", str(text or "").lower())))
     return set(re.findall(r"[a-z0-9]+", text)) - {"the", "of"}
 
 
@@ -643,6 +643,8 @@ def selftest():
        and names("University of Wisconsin–Oshkosh", "UW–Oshkosh"), "UW is the University of Wisconsin (game-card 47)")
     ok(not names("University of Wisconsin–Oshkosh", "UW-Whitewater") and not names("Universities of Wisconsin", "UW-Whitewater")
        and not names("University of Wisconsin–Whitewater", "Whitewater"), "another campus, or the system, is not that UW")
+    ok(not names("La Crosse, Wisconsin", "UW-La Crosse") and not names("Whitewater, Wisconsin", "UW-Whitewater"),
+       "a UW campus is not its town")
 
     failed = [why for good, why in checks if not good]
     for why in failed:
