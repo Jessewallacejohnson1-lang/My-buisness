@@ -362,6 +362,10 @@ nonisolated enum Hue {
     /// The Welcome's white pills, and pressed (ticket 25 mock).
     static let welcomePill = Color(hex: 0xFFFFFF)
     static let welcomePillDown = Color(hex: 0xECECEA)
+    /// The Welcome's glass pills: Apple's glass tinted dark grey, white words (Jesse, 2026-12-11, BP app onboarding 64;
+    /// the shade and its 62% are the mock's, the agent's pick).
+    static let welcomeGlass = Color(hex: 0x2C2C2E, alpha: 0.62)
+    static let welcomeGlassInk = Color(hex: 0xFFFFFF)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
     /// The Done island's black (onboarding 24): the Dynamic Island's own, so the pill grows out of it unseen.

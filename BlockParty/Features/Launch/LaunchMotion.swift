@@ -69,13 +69,22 @@ nonisolated struct LaunchMotion {
     private static let shootFade = 0.18
     private static let backFrom: CGFloat = 1.05
 
+    // MARK: The Welcome's slide (BP app onboarding 64, references/opening-slide)
+
+    /// With the Welcome under it, the still stays whole while the Welcome slides up over it in this long, on
+    /// `slideCurve`: Ellie's opening, which covers the screen in about 0.25 s and then settles (measured on Jesse's
+    /// recording, 2026-12-11), drawn as the mock Jesse approved.
+    static let welcomeSlide = 0.5
+    static let slideCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.16, y: 1), endControlPoint: UnitPoint(x: 0.3, y: 1))
+
     // MARK: Inputs
 
     /// How the still goes: closing into the Post button (its frame on screen), coming forward
-    /// with no button to go to, or, with Reduce Motion, fading.
+    /// with no button to go to, staying put while the Welcome slides up over it, or, with Reduce Motion, fading.
     enum Ending: Equatable {
         case button(CGRect)
         case zoom
+        case under
         case fade
     }
 
@@ -141,6 +150,10 @@ nonisolated struct LaunchMotion {
         if ending == .zoom { f.backScale = Self.backFrom }
         let e = t - Self.hold
         guard e > 0 else { return f }
+        if ending == .under {
+            f.done = e >= Self.welcomeSlide
+            return f
+        }
         guard case .button(let target) = ending else {
             let v = e / (ending == .zoom ? Self.shootFade : Self.yellowFade)
             f.yellow = v >= 1 ? 0 : 1 - Self.easeOut.value(at: v)

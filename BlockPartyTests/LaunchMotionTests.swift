@@ -25,6 +25,7 @@ final class LaunchMotionTests: XCTestCase {
     private let close = LaunchMotion(screen: phone, ending: .button(button))
     private let fade = LaunchMotion(screen: phone, ending: .fade)
     private let shoot = LaunchMotion(screen: phone, ending: .zoom)
+    private let under = LaunchMotion(screen: phone, ending: .under)
 
     /// How far the circle has shrunk toward its end, the button, `e` seconds into the close, 0 to 1.
     private func shrunk(_ e: Double) throws -> CGFloat {
@@ -104,6 +105,23 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertTrue(faded.done)
         XCTAssertFalse(shoot.frame(at: LaunchMotion.hold + 0.1).done)
         XCTAssertEqual(close.frame(at: 0).backScale, 1, "onto the tabs the app holds still")
+    }
+
+    /// With the Welcome under it (BP app onboarding 64), the still stays whole, word in its place, while the
+    /// Welcome slides up over it, and the launch ends once the slide has: Ellie's opening.
+    func testUnderTheWelcomeTheStillStaysWhileItSlidesUp() {
+        let still = under.frame(at: 0)
+        XCTAssertEqual(still.backScale, 1, "the Welcome is not scaled")
+        for ms in stride(from: 0, through: 840, by: 5) {
+            let now = under.frame(at: Double(ms) / 1000)
+            XCTAssertEqual(now.yellow, 1, "at \(ms) ms")
+            XCTAssertEqual(now.centre, still.centre, "at \(ms) ms")
+            XCTAssertEqual(now.zoom, 1, "at \(ms) ms")
+            XCTAssertEqual(now.markOpacity, 1, "at \(ms) ms")
+            XCTAssertFalse(now.done, "at \(ms) ms")
+        }
+        XCTAssertTrue(under.frame(at: LaunchMotion.hold + LaunchMotion.welcomeSlide).done)
+        XCTAssertEqual(LaunchMotion.slideCurve.value(at: 0.5), 0.95, accuracy: 0.04, "most of the way by half time, as Ellie's")
     }
 
     /// The yellow draws in to a circle around the word that covers the screen as it starts, and

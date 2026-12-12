@@ -31,6 +31,11 @@ import SwiftUI
     private(set) var landed: Bool
     /// The launch has set off for the Post button.
     private(set) var closing = false
+    /// The Welcome is under the launch and slides up over its still (BP app onboarding 64), set by the Welcome
+    /// as it shows; read as the hold ends.
+    var welcomeWaits = false
+    /// The still stays and the Welcome slides up over it: the launch draws under the app till it ends.
+    private(set) var under = false
     /// The Post button on screen, while it is there and the launch heads for it.
     var button: CGRect?
 
@@ -47,6 +52,7 @@ import SwiftUI
     /// rather than popping in as the yellow goes.
     func setOff(_ ending: LaunchMotion.Ending) {
         if case .button = ending { closing = true } else { landed = true }
+        if ending == .under { under = true }
     }
 
     func finish() {
@@ -89,6 +95,8 @@ struct LaunchHost<Content: View>: View {
                 .safeAreaPadding(stage.finished ? EdgeInsets() : insets)
                 .scaleEffect(backScale)
                 .ignoresSafeArea(.container, edges: stage.finished ? [] : .all)
+                // The Welcome slides up over the still (onboarding 64).
+                .zIndex(stage.under ? 1 : 0)
             // Paused only once done: a paused timeline doesn't draw again when what it reads
             // changes, so a held DEBUG frame (`-launch-at`) keeps ticking on its one moment, to
             // pick up the Post button once it has measured itself.
@@ -137,7 +145,8 @@ struct LaunchHost<Content: View>: View {
         let t = stage.frozenAt ?? clock.time(at: date)
         var ending = LaunchMotion.Ending.fade
         if !stage.reduceMotion {
-            ending = stage.button.map { .button($0.offsetBy(dx: -screen.minX, dy: -screen.minY)) } ?? .zoom
+            ending = stage.button.map { .button($0.offsetBy(dx: -screen.minX, dy: -screen.minY)) }
+                ?? (stage.welcomeWaits ? .under : .zoom)
         }
         // The ending is the one in place as the hold ends: a button measured after that would
         // turn a shoot-out under way into a close. A held DEBUG frame keeps looking, to pick up the

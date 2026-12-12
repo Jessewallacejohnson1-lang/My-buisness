@@ -1221,7 +1221,14 @@ struct OnboardingWelcome: View {
     /// Picked once a launch: Back from Create account or Log in makes a new Welcome, and it keeps the photo.
     private static let photoName = pickPhoto(flag: LaunchFlags.value(.welcomePhoto), coin: .random())
 
-    @State private var shown = false
+    /// Under the launch, the Welcome waits below the screen and slides up over the launch's still as one page, words
+    /// and pills riding with it, as Ellie's opening does (Jesse, 2026-12-11, BP app onboarding 64). Once the launch
+    /// is gone (Back from Log in, a sign-out) it is simply there.
+    @State private var down = Self.slidesIn
+    private static var slidesIn: Bool {
+        let stage = LaunchStage.shared
+        return stage.plays && !stage.landed && !stage.finished && !stage.reduceMotion && stage.frozenAt == nil
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1232,13 +1239,19 @@ struct OnboardingWelcome: View {
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
-        .onAppear { shown = true }
+        .visualEffect { [down] content, proxy in content.offset(y: down ? proxy.size.height : 0) }
+        .onAppear { if down { LaunchStage.shared.welcomeWaits = true } }
+        .onDisappear { LaunchStage.shared.welcomeWaits = false }
+        .onChange(of: LaunchStage.shared.landed, initial: true) { _, landed in
+            guard landed, down else { return }
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: LaunchMotion.welcomeSlide)) { down = false }
+        }
         // Large text grows the headline and pills, never into each other.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// The white wordmark over the headline, 24 pt from the left. Both show at once, with no rise
-    /// (Jesse, ui-review 01 point 8: "no animations for now for headline").
+    /// The white wordmark over the headline, 24 pt from the left. Nothing on the page moves on its own
+    /// (Jesse, ui-review 01 point 8: "no animations for now for headline"; onboarding 64).
     private var header: some View {
         let mark = 180 / BlockPartyWordmark.aspect
         return VStack(alignment: .leading, spacing: 0) {
@@ -1284,16 +1297,15 @@ struct OnboardingWelcome: View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
-                                    refused: form.appleRefusals, action: apple)
+                                    refused: form.appleRefusals, glass: true, action: apple)
                     .disabled(form.asking == .google)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
-                                    refused: form.googleRefusals, action: google)
+                                    refused: form.googleRefusals, glass: true, action: google)
                     .disabled(form.asking == .apple)
                 OnboardingWhitePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
-                                    symbol: PhoneSignIn.isOn ? "phone" : "envelope", action: start)
+                                    symbol: PhoneSignIn.isOn ? "phone" : "envelope", glass: true, action: start)
                     .disabled(form.signingIn)
             }
-            .rise(shown, delay: 0.16)
             .padding(.horizontal, 24)
             terms
                 .opacity(form.signInLine == nil ? 1 : 0)
@@ -1316,12 +1328,10 @@ struct OnboardingWelcome: View {
                 .padding(.horizontal, 32)
                 .padding(.top, 18)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.signInLine)
-                .rise(shown, delay: 0.22)
             Button(action: logIn) { logInLine }
                 .buttonStyle(.press(.dim))
                 .disabled(form.signingIn)
                 .padding(.top, 10)
-                .rise(shown, delay: 0.22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 61)
