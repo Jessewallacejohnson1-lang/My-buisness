@@ -131,6 +131,9 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .place(place))
         XCTAssertEqual(owner.youShows(places: [], placesLoaded: false), .loading, "Search still reading")
         XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .profile, "Search has no page for it")
+        let coldStart = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        XCTAssertEqual(coldStart.youShows(places: [place], placesLoaded: true), .loading,
+                       "switched on this phone, Claim not read yet: never your Profile first")
 
         server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"waiting","kind":"place"}]"#)
         await owner.refresh()
