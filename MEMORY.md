@@ -27,6 +27,13 @@ or its `docs/rules/` file and leaves here.
   chrome change, a live database change that was not on Check-in 1's list, a value picked after
   his yes or any guessed value, and a `/implement-spec` run still ask. Tell Jesse after, with the
   proof page. The test: the BP app `bp-build` skill, step 6.
+- 2026-12-11 — **A Learning loop lands its own fix without asking** (Jesse, 2026-12-11; BP app
+  learning-loops map): a data fix, reader, writer or judge code, brief or registry text, a database
+  function, or a live database change that only adds, once its check is green and a second agent
+  agrees, is applied and pushed to `main` with no yes, an exception to `AGENTS.md` rule 7; Jesse reads
+  it in the morning report's Learned block. Still asks: a change that removes a column or neighbours'
+  rows, a paid Apify run, and app code before the first update after Launch. How: the BP app
+  `town-data-loop` skill.
 
 ## What this product is
 
