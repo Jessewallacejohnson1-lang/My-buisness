@@ -357,6 +357,31 @@ struct CommunityAPI {
         _ = try await db.rpc("invite_to_group", ["p_club": id, "p_users": friends])
     }
 
+    /// A Group's card colour and Pinned (`get_group_look`, start-a-group 10); Pinned only to its members and Admin.
+    /// nil for a Group you may not see. Signed out, with the public key.
+    func groupLook(_ id: String) async throws -> GroupLook? {
+        try Supabase.decode(await db.rpc("get_group_look", ["p_club": id], anon: true), as: GroupLook?.self)
+    }
+
+    /// The Admin's card colour and Pinned (`set_group_look`): both each time, nil clearing it.
+    func setGroupLook(_ id: String, _ look: GroupLook) async throws {
+        _ = try await db.rpc("set_group_look", ["p_club": id, "p_colour": look.colour?.rawValue ?? NSNull(),
+                                                "p_pinned": look.pinned ?? NSNull()])
+    }
+
+    /// The faces on a Group page's cards (`get_group_faces`), the next get-together's adds for `next`; nil to anyone
+    /// not inside the Group.
+    func groupFaces(_ id: String, next: TownGroup.Meeting?) async throws -> GroupFaces? {
+        try Supabase.decode(await db.rpc("get_group_faces", ["p_club": id, "p_day": next?.day ?? NSNull(),
+                                                             "p_time": next?.time ?? NSNull()]), as: GroupFaces?.self)
+    }
+
+    /// A member's Add on one get-together, or taking it back (`set_group_add`): who added it shows on the Next card.
+    func setGroupAdd(_ id: String, _ meeting: TownGroup.Meeting, on: Bool) async throws {
+        _ = try await db.rpc("set_group_add", ["p_club": id, "p_day": meeting.day, "p_time": meeting.time ?? NSNull(),
+                                               "p_on": on])
+    }
+
     func leaveClub(_ clubId: String) async throws {
         let uid = try db.userID
         try await db.rest("club_members", method: "DELETE", [("club_id", "eq.\(clubId)"), ("user_id", "eq.\(uid)")])

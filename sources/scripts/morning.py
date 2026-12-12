@@ -106,6 +106,7 @@ import card_tags
 import importance
 import event_parts
 import feed_judge
+import learned
 import main_source
 import signups
 import nothing_scheduled
@@ -1549,6 +1550,7 @@ def finish(run, dry_run):
                        ("event photos", lambda: photo_lines(db, today)),
                        ("photo judge", lambda: judged_lines(run.folder)),
                        ("feed judge", lambda: feed_judge.report_lines(db, today)),
+                       ("learned", lambda: learned.report_lines(db, today)),
                        ("map spots", lambda: map_spots(run, dry_run)),
                        ("places", lambda: place_lines(db)),
                        ("owners' asks", lambda: ask_lines(db)),
@@ -3241,7 +3243,10 @@ def steps_alone():
             out.mkdir()
             db = FakeDb({"milk|https://m/events": {"last_hash": "old", "last_checked_at": "2026-10-19"}},
                         {"club_events?select=team_ids": lambda *a: [], "club_events?select=title&": lambda *a: [], "club_events?select=": lambda *a: [dict(r) for r in rows],
-                         "rpc/apply_judged": added, "rpc/event_picture": {}})
+                         "rpc/apply_judged": added, "rpc/event_picture": {},
+                         # One ledger row (learning-loops 03): the Town data loop fixed one Miss in the night.
+                         "rpc/learned_since": {"loops": ["town_data"], "runs": [{"loop": "town_data", "started_at": "2026-10-20T07:00:00+00:00", "misses": 1, "fixed": 1}],
+                                               "learned": [{"loop": "town_data", "key": "k", "status": "fixed", "repeats": 0}]}})
             run = lambda minutes=None: Run(out, day, db, minutes=minutes)
             run().prepared({"today": str(day), "fetched": 2, "changed": 1, "to_read": 1, "failed": [], "readers": []})
             (out / "judged.jsonl").write_text(json.dumps(write_judged.item(title=long_title)) + "\n")
@@ -3327,6 +3332,8 @@ def steps_alone():
          and report.rstrip().endswith("[ready] no line from this morning's Ready step: ready.py morning didn't run, or stopped before its line"),
          f"finish run again sends only what was left (the stopped write again), then the Abouts, standouts and report, which "
          f"says when no Ready line was kept: {finished}"),
+        ("\nLearned\n- Town data: 1 in, 1 fixed, 0 waiting, 0 Repeats\n" in report,
+         f"the report row has the Learned block from the ledger (learning-loops 03): {report[report.find('[feed judge]'):][:300]!r}"),
         ([c[1] for c in finished_again] == ["morning_reports?on_conflict=day"] and again == report,
          f"finish once more writes nothing new but the report's one row, and says the same: {finished_again}"
          + ("" if again == report else f"\n--- first report:\n{report}\n--- again:\n{again}")),

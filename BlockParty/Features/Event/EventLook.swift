@@ -80,6 +80,15 @@ enum EventLook {
     static let smallMapCorner: CGFloat = 20
     static let smallMapPin: CGFloat = 46
     static let smallMapRing: CGFloat = 2.5
+    /// With no picture, Apple Maps' balloon pin (inside-cards 41, the mock's pin A): 32 by 42 pt, its point 1 pt above
+    /// its foot on the Event's spot, a 1.5 pt white edge and a 9 pt white dot. It drops 14 pt from 90% as the still
+    /// shows, over 0.4 s with a small bounce (the mock's `cubic-bezier(.3,1.35,.5,1)`).
+    static let mapPinWidth: CGFloat = 32
+    static let mapPinHeight: CGFloat = 42
+    static let mapPinEdge: CGFloat = 1.5
+    static let mapPinDot: CGFloat = 9
+    static let mapPinDrop: CGFloat = 14
+    static let mapPinDropSeconds: Double = 0.4
     static let smallMapGrow: CGFloat = 30
     static let smallMapGrowInset: CGFloat = 10
     static let smallMapGrowGlyph: CGFloat = 15
@@ -839,6 +848,8 @@ struct EventSmallMap: View {
     let item: FeedCardItem
     /// The still, once made (`SmallMapShot`); the map's ground until then.
     let shot: UIImage?
+    /// The still came back, made or not, so the no-picture pin lands even with none.
+    var tried = false
     /// Luma's map on the no-photo page: 160 pt with 16 pt corners.
     var corner: CGFloat = EventLook.smallMapCorner
     var height: CGFloat = EventLook.smallMap
@@ -879,23 +890,79 @@ struct EventSmallMap: View {
         .overlay(alignment: .bottomTrailing) { MapCredit() }
     }
 
-    /// The Event's photo, else its place's, else its logo, as its bubble on the map; the yellow with none.
-    private var pin: some View {
+    /// The Event's photo, else its place's, else its logo, as its bubble on the map; with none, the red map pin.
+    @ViewBuilder private var pin: some View {
         let source = item.photos().first
-        return ZStack {
-            if let url = source?.url {
-                FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
-            } else if let logo = source?.logo {
-                FeedCardPlaceLogo(logo: logo)
-            } else {
-                Hue.brandDisc
+        if source?.url == nil, source?.logo == nil {
+            MapPinDrop(shown: shot != nil || tried)
+        } else {
+            ZStack {
+                if let url = source?.url {
+                    FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
+                } else if let logo = source?.logo {
+                    FeedCardPlaceLogo(logo: logo)
+                }
+            }
+            .frame(width: EventLook.smallMapPin, height: EventLook.smallMapPin)
+            .clipShape(Circle())
+            .background { Circle().fill(.white).padding(-EventLook.smallMapRing) }
+            .shadow(color: .black.opacity(0.3), radius: 7, x: 0, y: 6)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The small map's pin for an Event with no picture (inside-cards 41; Jesse: "can we just do like a pin instead? No
+/// circle", then "I like the red"): Apple Maps' balloon in the date tile's month red, lit from the top, its point on the
+/// spot at the map's middle. It drops in once the still is there to land on (or failed); with Reduce Motion it fades in
+/// with the still, as the mock's pin just shows with its map.
+struct MapPinDrop: View {
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var landed = false
+
+    var body: some View {
+        // The point sits 1 pt above the frame's foot.
+        let point = UnitPoint(x: 0.5, y: (EventLook.mapPinHeight - 1) / EventLook.mapPinHeight)
+        let shape = BalloonPinShape()
+        ZStack {
+            shape.fill(LinearGradient(colors: [Hue.mapPinTop, Hue.dateTileMonth, Hue.mapPinFoot], startPoint: .top, endPoint: .bottom))
+            shape.stroke(.white, lineWidth: EventLook.mapPinEdge)
+            Circle().fill(.white)
+                .frame(width: EventLook.mapPinDot, height: EventLook.mapPinDot)
+                .position(x: EventLook.mapPinWidth / 2, y: EventLook.mapPinWidth / 2)
+        }
+        .frame(width: EventLook.mapPinWidth, height: EventLook.mapPinHeight)
+        // One shadow for the whole pin: without the group, the edge's and the dot's shadows fall on the red.
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.32), radius: 2.6, x: 0, y: 3)
+        // With Reduce Motion it only fades.
+        .scaleEffect(landed || reduceMotion ? 1 : 0.9, anchor: point)
+        .offset(y: landed || reduceMotion ? 0 : -EventLook.mapPinDrop)
+        .opacity(landed ? 1 : 0)
+        // Lift it so its point, not its middle, is on the spot.
+        .offset(y: -(EventLook.mapPinHeight / 2 - 1))
+        .onChange(of: shown, initial: true) { _, now in
+            let drop = Animation.timingCurve(0.3, 1.35, 0.5, 1, duration: EventLook.mapPinDropSeconds)
+            withAnimation(now ? (reduceMotion ? Motion.smooth : drop) : nil) {
+                landed = now
             }
         }
-        .frame(width: EventLook.smallMapPin, height: EventLook.smallMapPin)
-        .clipShape(Circle())
-        .background { Circle().fill(.white).padding(-EventLook.smallMapRing) }
-        .shadow(color: .black.opacity(0.3), radius: 7, x: 0, y: 6)
         .accessibilityHidden(true)
+    }
+}
+
+/// Apple Maps' balloon marker (not the Town bar's outlined `MapPinShape`), drawn on the mock's 32 by 42 grid: a 15 pt
+/// round head over a point at the foot.
+struct BalloonPinShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 16, y: 41))
+        path.addCurve(to: CGPoint(x: 1, y: 16), control1: CGPoint(x: 11, y: 34), control2: CGPoint(x: 1, y: 26))
+        path.addArc(center: CGPoint(x: 16, y: 16), radius: 15, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+        path.addCurve(to: CGPoint(x: 16, y: 41), control1: CGPoint(x: 31, y: 26), control2: CGPoint(x: 21, y: 34))
+        path.closeSubpath()
+        return path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 32, y: rect.height / 42))
     }
 }
 

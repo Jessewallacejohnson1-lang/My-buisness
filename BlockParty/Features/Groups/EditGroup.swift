@@ -5,6 +5,8 @@
 //  grouped form: photo and name, Kind, About, Private; Who can add events (Only me, Members I pick, All members); the
 //  Admin row, which hands the Group to a member; and Close group. A new name, kind, About or photo goes through the
 //  same two checks as a new Group before anyone sees it (`edit_group`, then moderate-post's `group` mode).
+//  Since start-a-group 10 (Figma frame 5) it opens on the cover with Change cover, then the Card colour (six) and
+//  Pinned, one message for the members (`set_group_look`), which land at once.
 //
 
 import SwiftUI
@@ -34,8 +36,13 @@ nonisolated struct EditGroupDraft: Equatable {
     var editors: Set<String>
     /// A new photo was picked.
     var newPhoto = false
+    /// The cards' colour and Pinned (start-a-group 10).
+    var colour: GroupCardColour
+    var pinned: String
 
-    init(_ group: TownGroup, editors: Set<String>) {
+    init(_ group: TownGroup, editors: Set<String>, look: GroupLook = GroupLook()) {
+        colour = look.colour ?? .cream
+        pinned = look.pinned ?? ""
         name = group.name
         kind = group.kind
         about = group.about ?? ""
@@ -48,6 +55,18 @@ nonisolated struct EditGroupDraft: Equatable {
     var cleanName: String { StartGroupDraft(name: name).cleanName }
     var ready: Bool { StartGroupDraft(name: name).ready }
     var cleanAbout: String { about.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var cleanPinned: String { pinned.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// As `set_group_look` saves it: a blank Pinned is none.
+    var look: GroupLook { GroupLook(colour: colour, pinned: cleanPinned.isEmpty ? nil : cleanPinned) }
+
+    /// The colour or Pinned changed: they land at once, with no check (only members see Pinned).
+    func lookChanged(from start: EditGroupDraft) -> Bool { look != start.look }
+
+    /// Anything `edit_group` saves changed.
+    func groupChanged(from start: EditGroupDraft) -> Bool {
+        needsCheck(from: start) || isPrivate != start.isPrivate || eventsBy != start.eventsBy || editors != start.editors
+    }
 
     /// A change everyone would see: it waits on the two checks before it shows.
     func needsCheck(from start: EditGroupDraft) -> Bool {
@@ -56,8 +75,7 @@ nonisolated struct EditGroupDraft: Equatable {
 
     /// Save: something changed, and the name is one the server takes.
     func canSave(from start: EditGroupDraft) -> Bool {
-        ready && (needsCheck(from: start) || isPrivate != start.isPrivate || eventsBy != start.eventsBy
-                  || editors != start.editors)
+        ready && (groupChanged(from: start) || lookChanged(from: start))
     }
 
     /// "Junie, Dale", "Junie, Dale and 2 more": the first names of the members picked; nil for none.
@@ -95,6 +113,8 @@ struct GroupMember: Identifiable, Hashable {
 
 struct EditGroupSheet: View {
     let group: TownGroup
+    /// The cards' colour and Pinned as the page has them.
+    var look = GroupLook()
     /// The Group as saved: the page shows it at once.
     let saved: (TownGroup) -> Void
     /// Handed to a member: you're no longer its Admin.
@@ -104,6 +124,7 @@ struct EditGroupSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(GroupsModel.self) private var groups
 
     @State private var start: EditGroupDraft
     @State private var draft: EditGroupDraft
@@ -119,25 +140,34 @@ struct EditGroupSheet: View {
     @State private var closing = false
     @State private var path = NavigationPath()
 
-    init(group: TownGroup, saved: @escaping (TownGroup) -> Void, handedOver: @escaping () -> Void,
-         closed: @escaping () -> Void) {
+    init(group: TownGroup, look: GroupLook = GroupLook(), saved: @escaping (TownGroup) -> Void,
+         handedOver: @escaping () -> Void, closed: @escaping () -> Void) {
         self.group = group
+        self.look = look
         self.saved = saved
         self.handedOver = handedOver
         self.closed = closed
-        let draft = EditGroupDraft(group, editors: [])
+        let draft = EditGroupDraft(group, editors: [], look: look)
         _start = State(initialValue: draft)
         _draft = State(initialValue: draft)
     }
 
     enum Metric {
-        /// Mock frame 8: the photo beside the name, 36 pt with 9 pt corners; the picked members' faces, 26 pt, 8 pt
-        /// over each other, under Members I pick, 28 pt further in.
-        static let photo: CGFloat = 36
-        static let photoCorner: CGFloat = 9
+        /// Mock frame 8: the picked members' faces, 26 pt, 8 pt over each other, under Members I pick, 28 pt further in.
         static let face: CGFloat = 26
         static let faceOverlap: CGFloat = 8
         static let subIndent: CGFloat = 28
+        /// Frame 5: the cover 150 pt tall with 20 pt corners, Change cover a 32 pt pill 12 pt over its foot; the
+        /// swatches 44 pt, 12 pt apart, the picked one ringed 3 pt in ink.
+        static let cover: CGFloat = 150
+        static let coverCorner: CGFloat = 20
+        static let change: CGFloat = 32
+        static let changeSide: CGFloat = 14
+        static let changeBottom: CGFloat = 12
+        static let swatch: CGFloat = 44
+        static let swatchGap: CGFloat = 12
+        static let swatchRing: CGFloat = 3
+        static let pinnedMost = 280
     }
 
     /// Fixed on by who started the Group, never by who runs it now (`group_held`).
@@ -192,10 +222,27 @@ struct EditGroupSheet: View {
     private var form: some View {
         Form {
             Section {
+                PhotosPicker(selection: $pick, matching: .images, photoLibrary: .shared()) { cover }
+                    .buttonStyle(.press(.squish))
+                    .accessibilityLabel("Change cover")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+
+            Section("Card colour") {
+                swatches
+            }
+
+            Section("Pinned") {
+                TextField("A message for the members", text: $draft.pinned, axis: .vertical)
+                    .lineLimit(1...4)
+                    .onChange(of: draft.pinned) { _, text in
+                        if text.count > Metric.pinnedMost { draft.pinned = String(text.prefix(Metric.pinnedMost)) }
+                    }
+            }
+
+            Section {
                 HStack(spacing: 12) {
-                    PhotosPicker(selection: $pick, matching: .images, photoLibrary: .shared()) { photo }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Change photo")
                     TextField("Group name", text: $draft.name)
                         .textInputAutocapitalization(.words)
                         .onChange(of: draft.name) { _, name in
@@ -294,19 +341,55 @@ struct EditGroupSheet: View {
         .disabled(members == nil)
     }
 
-    private var photo: some View {
+    /// Frame 5's cover: the Group's photo, wide, with Change cover over its foot.
+    private var cover: some View {
         Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if let url = group.imageUrl ?? group.photos.first?.url {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
             } else {
-                Image(systemName: "photo").foregroundStyle(Hue.inkSecondary)
+                Image(systemName: "photo").font(.glyph(28)).foregroundStyle(Hue.inkSecondary)
             }
         }
-        .frame(width: Metric.photo, height: Metric.photo)
+        .frame(maxWidth: .infinity)
+        .frame(height: Metric.cover)
         .background(Hue.fill)
-        .clipShape(RoundedRectangle(cornerRadius: Metric.photoCorner, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Metric.coverCorner, style: .continuous))
+        .overlay(alignment: .bottom) {
+            Text("Change cover")
+                .font(.sansSemibold(14))
+                .foregroundStyle(.white)
+                .padding(.horizontal, Metric.changeSide)
+                .frame(height: Metric.change)
+                .background(.black.opacity(0.55), in: Capsule())
+                .padding(.bottom, Metric.changeBottom)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: Metric.coverCorner, style: .continuous))
+    }
+
+    /// The six card colours; a tap picks one.
+    private var swatches: some View {
+        HStack(spacing: Metric.swatchGap) {
+            ForEach(GroupCardColour.allCases) { colour in
+                let on = draft.colour == colour
+                Button {
+                    Haptics.selection()
+                    draft.colour = colour
+                } label: {
+                    Circle()
+                        .fill(colour.fill)
+                        .overlay {
+                            Circle().strokeBorder(on ? Hue.ink : Hue.groupSwatchEdge, lineWidth: on ? Metric.swatchRing : 1)
+                        }
+                        .frame(width: Metric.swatch, height: Metric.swatch)
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel(colour.name)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .animation(reduceMotion ? nil : Motion.snappy, value: draft.colour)
     }
 
     /// New group's eight, and the Group's own kind when it isn't one of them.
@@ -347,6 +430,17 @@ struct EditGroupSheet: View {
         defer { saving = false }
         let api = CommunityAPI(.app)
         do {
+            // The colour and Pinned land at once, with no check (start-a-group 10).
+            if draft.lookChanged(from: start) {
+                try await groups.saveLook(group.id, draft.look)
+                start.colour = draft.colour
+                start.pinned = draft.pinned
+            }
+            guard draft.groupChanged(from: start) else {
+                Haptics.success()
+                dismiss()
+                return
+            }
             var photo: URL?
             if draft.newPhoto, let image, let jpeg = ProfileModel.coverJPEG(image) {
                 photo = try await api.uploadGroupEditPhoto(jpeg, id: group.id)
