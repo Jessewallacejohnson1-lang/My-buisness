@@ -145,7 +145,7 @@ enum SampleAnswers {
             as? [[String: Any]] ?? []).prefix(2).compactMap { $0["id"] }
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
-                "following": 6, "followers": 4]
+                "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/"]
     }
 
     /// A friend tap's answer: where the two of you now stand.

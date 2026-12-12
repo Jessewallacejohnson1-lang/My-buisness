@@ -215,6 +215,15 @@ nonisolated enum Hue {
     /// The 1 pt line of light along the pill's inside top: white at 8%.
     static let pillRim       = Color(hex: 0xFFFFFF, alpha: 0.08)
 
+    // MARK: The no-photo Event page's date tile (BP app inside-cards 39, Apple Music's, made glossy)
+
+    /// Apple Music's near-black tile (#1C1C1C, measured) lit from above: lighter at its top, darker at its foot.
+    static let dateTileTop   = Color(hex: 0x2C2C2F)
+    static let dateTileMid   = Color(hex: 0x1C1C1E)
+    static let dateTileFoot  = Color(hex: 0x141416)
+    /// The month on it, Apple Music's red (measured).
+    static let dateTileMonth = Color(hex: 0xE85E53)
+
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
     /// The near-white a Big art step's colour fades into. In the dark it and the steps' colours are
@@ -290,6 +299,17 @@ nonisolated enum Hue {
     static let followGlassSeen = Color(hex: 0xD3D4E0)
     /// The glass behind a pale logo that vanishes on the milky one: the night's own colour, so it shows dark.
     static let followGlassDark = Color(hex: 0x171B30, alpha: 0.8)
+
+    // MARK: Connect LinkedIn (BP app friends 10, `references/linkedin-networking/`, mock v3)
+
+    /// LinkedIn's own blue (brand.linkedin.com), on Open LinkedIn.
+    static let linkedIn      = Color(hex: 0x0A66C2)
+    /// The card's close: Apple's grey at 22% (mock v3 `.x`).
+    static let linkedInClose = Color(hex: 0x78787F, alpha: 0.22)
+    /// The paste box on the glass: white at 80% (mock v3 `.cbox`).
+    static let linkedInBox   = Color(hex: 0xFFFFFF, alpha: 0.8)
+    /// The profile's LinkedIn pill (mock v3 `.lpill`).
+    static let linkedInPill  = Color(hex: 0xEFEFED)
 
     // MARK: Insights in Shopify's analytics look (BP app business-accounts 11, `references/insights/shopify.html`)
 

@@ -901,12 +901,14 @@ struct OnboardingFlow: View {
                 OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
                                       focused: $questionFocused, toggle: { toggleFollow($0) })
             case .step(.interests):
-                // 11 photo circles on the deep backdrop (onboarding 48, 61).
+                // 12 photo circles on the deep backdrop (onboarding 48, 61; friends 10).
                 InterestCircles(picked: Binding(get: { store.interests }, set: { store.interests = $0 }),
                                 bursting: bursting,
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
                                 focused: $questionFocused)
+                    // Business & networking picked: Connect LinkedIn, once (friends 10).
+                    .linkedInAsk(picked: store.interests, link: nil)
             case .step(.friends):
                 // Jesse's market drawing over the ask (onboarding 51), no icon circle.
                 OnboardingFriendsAsk(focused: $questionFocused)

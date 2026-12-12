@@ -38,6 +38,9 @@ nonisolated enum LaunchFlags {
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
         /// send that bundled photo, since AXe can't reach Apple's picker.
         case chatDraft = "-chat-draft"
+        /// `-going-chat`: an Event page's Going chat reads as open to you without asking the server, so with
+        /// `-town-samples` its button comes up once you Attend (BP app inside-cards 39); nothing opens it for real.
+        case goingChat = "-going-chat"
         /// `-town-feed-preview` mounts `TownFeedScroll` full-screen over `TownFixtures`, with no top bar, no auth and
         /// no network, so both card shapes and the order can be screenshotted. The order is the fixtures' own:
         /// postings, then the events still on (the finished sample event is absent). Pick what comes first with
@@ -370,6 +373,12 @@ nonisolated enum LaunchFlags {
         /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
         /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
+        /// `-linkedin-ask` opens Connect LinkedIn once the tabs are up, as for someone who picked Business & networking
+        /// before it asked (BP app friends 10).
+        case linkedinAsk = "-linkedin-ask"
+        /// `-linkedin-paste <text>` pastes those words 2 s after any Connect LinkedIn card opens, as its Paste would:
+        /// Apple's Paste button takes no simulated tap (friends 10).
+        case linkedinPaste = "-linkedin-paste"
         /// `-profile-moderation` (with `-open-tab you` or `-open-profile`) opens the admin Review queue over your
         /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
         /// `-review-queue-preview` shows the queue with no account.

@@ -170,6 +170,8 @@ struct EventScheduleSection: View {
 
     /// The picked day's number on its disc: the page's colour behind the words (BP yellow on the yellow page).
     let picked: Color
+    /// The no-photo page's: Luma's head over it (BP app inside-cards 39).
+    var sun = false
 
     @State private var all = false
     /// The day tapped in the day row; nil until one is, so the row opens on today.
@@ -183,11 +185,16 @@ struct EventScheduleSection: View {
             let rows = EventSchedule.rows(parts, at: context.date)
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Schedule")
-                        .font(.display(EventLook.aboutHeading))
-                        .foregroundStyle(ink)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.bottom, EventLook.scheduleHeadingGap)
+                    if sun {
+                        EventSectionHead(word: "Schedule")
+                            .padding(.bottom, EventLook.lumaPartFirst)
+                    } else {
+                        Text("Schedule")
+                            .font(.display(EventLook.aboutHeading))
+                            .foregroundStyle(ink)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.bottom, EventLook.scheduleHeadingGap)
+                    }
                     let days = EventSchedule.days(rows, at: context.date)
                     if let shown = EventSchedule.shown(picked: day, in: days) {
                         dayRow(days, shown: shown)
@@ -204,7 +211,7 @@ struct EventScheduleSection: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, EventLook.scheduleTop)
+                .padding(.top, sun ? 0 : EventLook.scheduleTop)
                 .transition(.opacity)
             }
         }
@@ -323,7 +330,35 @@ struct EventScheduleSection: View {
         }
     }
 
+    @ViewBuilder
     private func row(for row: EventSchedule.Row) -> some View {
+        if sun { lumaRow(row) } else { plainRow(row) }
+    }
+
+    /// The no-photo page's (the mock's Schedule, inside-cards 39): the part's name over its day and time.
+    private func lumaRow(_ row: EventSchedule.Row) -> some View {
+        HStack(spacing: EventLook.scheduleGap) {
+            VStack(alignment: .leading, spacing: EventLook.lumaPartGap) {
+                Text(row.part.title)
+                    .appleFont(EventLook.lumaPartName, weight: .semibold)
+                    .foregroundStyle(ink)
+                    .lineLimit(2)
+                Text(row.time)
+                    .appleFont(EventLook.lumaPartTime, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            mark(row)
+        }
+        .padding(.top, EventLook.lumaPartTop)
+        .opacity(row.past ? EventLook.schedulePast : 1)
+        .animation(reduceMotion ? nil : Motion.smooth, value: row.past)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spoken)
+    }
+
+    private func plainRow(_ row: EventSchedule.Row) -> some View {
         HStack(spacing: EventLook.scheduleGap) {
             Text(row.time)
                 .font(.sans(15))

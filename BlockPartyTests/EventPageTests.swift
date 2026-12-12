@@ -18,6 +18,23 @@ final class EventPageTests: XCTestCase {
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
 
+    /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,
+    /// and an empty file stays as it is.
+    func testALogoIsCutToWhatsDrawn() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let logo = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10), format: format).image { ctx in
+            UIColor.black.setFill()
+            ctx.fill(CGRect(x: 3, y: 5, width: 4, height: 2))
+        }
+        XCTAssertEqual(logo.cgImage?.inkBox, CGRect(x: 3, y: 5, width: 4, height: 2))
+        XCTAssertEqual(logo.inked.size, CGSize(width: 4, height: 2))
+        let empty = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10), format: format).image { _ in }
+        XCTAssertNil(empty.cgImage?.inkBox)
+        XCTAssertEqual(empty.inked.size, CGSize(width: 10, height: 10))
+    }
+
     /// More this week: the same host, then the same place, then the same kind, each picked in the Town feed's order and
     /// shown by day, 3 at
     /// most, within today and the next six days; not the page's own Event, another date of it, one called off or over
@@ -588,29 +605,6 @@ final class EventPageTests: XCTestCase {
                        "no hours: the repeat alone")
     }
 
-    /// An Event with no picture and no logo opens on its small map (BP app inside-cards 37; Jesse, 2026-12-01: "have them
-    /// map open"): only with a spot to show, and never on a page with a picture, which keeps its Map closed.
-    func testANoPictureEventOpensOnItsSmallMap() {
-        var item = FeedCardItem(event(imageUrl: nil))
-        item.spot = .at(CLLocationCoordinate2D(latitude: 45.564, longitude: -94.318))
-        XCTAssertTrue(EventPage.opensOnMap(item))
-
-        var photo = FeedCardItem(event(imageUrl: Self.photoURL.absoluteString))
-        photo.spot = item.spot
-        XCTAssertFalse(EventPage.opensOnMap(photo), "a picture's page keeps Map closed")
-
-        var withLogo = event(imageUrl: nil)
-        withLogo.placePicture = PlacePicture(url: Self.url("sals"), kind: .logo, hue: 7)
-        var logo = FeedCardItem(withLogo)
-        logo.spot = item.spot
-        XCTAssertTrue(EventPage.opensOnMap(logo), "a logo is the no-photo page's too, in its circle")
-
-        item.spot = .noPlace
-        XCTAssertFalse(EventPage.opensOnMap(item), "online: no map")
-        item.spot = nil
-        XCTAssertFalse(EventPage.opensOnMap(item), "no spot: Map opens Apple Maps, so nothing opens here")
-    }
-
     /// The no-photo page's circle (inside-cards 37): the host's logo, else their photo, else none (just the date tile).
     func testTheNoPhotoPageShowsTheHostsLogoElseTheirPhotoElseNoCircle() {
         var withLogo = event(imageUrl: nil)
@@ -644,11 +638,11 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(still.url, Self.url("bad-habit"), "the host it opens, not the one found by the source's name")
     }
 
-    /// The no-photo page's colour (inside-cards 37): a logo's at Spotify's lightness and softness, else the host's own of
-    /// Spotify's two, the same every time.
-    func testTheNoPhotoPageTakesItsLogosColourAtSpotifysToneElseTheHostsOwn() {
-        XCTAssertEqual(EventLook.spotifyTone(0xE77C3B), 0xBC805C, "Joetown's orange, as the mock")
-        XCTAssertEqual(EventLook.spotifyTone(EventLook.grey), 0x8C8C8C, "a grey stays grey")
+    /// The no-photo page's ground (inside-cards 39): its picture's colour at Apple Music's darkness, a grey giving Apple's
+    /// own #484848 over #616161; with no picture, the host's own of two colours, the same every time.
+    func testTheNoPhotoPageTakesItsHostsColourAtAppleMusicsDarkness() {
+        XCTAssertEqual(EventLook.musicGround(EventLook.grey), .init(top: 0x484848, low: 0x616161), "a grey is Apple Music's")
+        XCTAssertEqual(EventLook.musicGround(0x618DBE), .init(top: 0x304760, low: 0x465F7C), "the blue, as the mock's school")
         let host = EventLook.fade(for: "Lake Wobegon Trailhead")
         XCTAssertTrue(EventLook.fades.contains(host))
         XCTAssertEqual(EventLook.fade(for: "Lake Wobegon Trailhead"), host, "the same host, the same colour")
@@ -656,7 +650,7 @@ final class EventPageTests: XCTestCase {
                        Set(EventLook.fades), "hosts get both colours")
     }
 
-    /// The date on the no-picture page's tile (inside-cards 37), Spotify's "Dec" over "14".
+    /// The date on the no-photo page's tile (inside-cards 39), Apple Music's "Dec" over "16".
     func testTheDateTileIsTheMonthOverTheDay() {
         var item = FeedCardItem(event(imageUrl: nil))
         item.eventDate = "2026-12-04"
@@ -664,15 +658,6 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.dateTile(item)?.day, "4")
         item.eventDate = nil
         XCTAssertNil(EventPage.dateTile(item), "no day: no tile")
-    }
-
-    /// The no-picture page's place line leads with the place's name in ink, as Spotify's venue, the rest after the
-    /// first comma in grey (inside-cards 37).
-    func testThePlaceLineLeadsWithItsName() {
-        XCTAssertEqual(EventPage.placeName("Great River Children's Museum, St. Cloud").name, "Great River Children's Museum")
-        XCTAssertEqual(EventPage.placeName("Great River Children's Museum, St. Cloud").rest, ", St. Cloud")
-        XCTAssertEqual(EventPage.placeName("Downtown").name, "Downtown")
-        XCTAssertEqual(EventPage.placeName("Downtown").rest, "")
     }
 
     /// The Event page's one date line (inside-cards 17): the short day, its hours, then the repeat, as

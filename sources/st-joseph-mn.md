@@ -43,6 +43,7 @@ status: active
 tier: watched
 category: restaurant
 added_by: agent:claude
+phone: "+13205570083"
 sources:
   - url: https://krewemn.com/
     kind: website
@@ -73,6 +74,7 @@ status: active
 tier: watched
 category: coffee
 added_by: agent:claude
+phone: "+13203631011"
 sources:
   - url: https://thelocalblend.net/
     kind: website
@@ -95,6 +97,7 @@ status: active
 tier: watched
 category: brewery
 added_by: agent:claude
+phone: "+13202713108"
 sources:
   - url: https://www.badhabitbeer.com/events
     kind: website
@@ -115,6 +118,7 @@ hours_from: website
 tier: watched
 category: cidery
 added_by: agent:claude
+phone: "+13202713111"
 sources:
   - url: https://www.milkandhoneyciders.com/events
     kind: website
@@ -137,6 +141,7 @@ status: active
 tier: watched
 category: dessert
 added_by: agent:claude
+phone: "+13205570141"
 sources:
   - url: https://www.jupitermoonicecream.com/events
     kind: website
@@ -156,6 +161,7 @@ tier: submitted
 category: bakery
 partner: true
 added_by: agent:claude
+phone: "+13205570170"
 sources:
   - url: TODO
     kind: website
@@ -182,6 +188,7 @@ aka:
 category: school
 added_by: agent:claude
 address: "1300 Jade Rd"
+phone: "+13203707430"
 clubs_page: https://kennedy.isd742.org/activities/athletics
 sources:
   - url: https://www.gobound.com/mn/schools/kennedyisd742/calendar/ical
@@ -237,6 +244,7 @@ tier: watched
 category: college
 added_by: agent:claude
 address: "37 College Ave S"
+phone: "+13203635011"
 sources:
   - url: https://www.csbsju.edu/calendar/
     kind: website
@@ -333,6 +341,7 @@ place_type: School / college
 added_by: agent:claude
 aka: ["SJU", "Saint John's Campus", "Saint John's School of Theology"]
 address: 2850 Abbey Plaza
+phone: "+13203632011"
 venues: ["Sexton Arena", "Clemens Stadium", "Warner Palaestra", "Warner Palaestra Pool", "Great Hall",
   "Alcuin Library", "Learning Commons", "Alcuin Learning Commons", "Saint John's Abbey Arboretum",
   "Outdoor U", "Haws Field", "Stephen B. Humphrey Theater", "New Science Center", "Alice R. Rogers and Target Gallery",
@@ -390,6 +399,7 @@ place_type: Church
 added_by: agent:claude
 venues: ["Saint John's Abbey Church", "Abbey Church", "Saint John's Pottery Studio", "Liturgical Press"]
 address: 2850 Abbey Plaza
+phone: "+13203632011"
 sources:
   - url: https://saintjohnsabbey.org/
     kind: website
@@ -1095,6 +1105,7 @@ status: active
 tier: listed
 category: banking-finance
 added_by: agent:discover
+phone: "+13205570047"
 sources:
   - url: TODO
     kind: website
@@ -1148,6 +1159,7 @@ status: active
 tier: listed
 category: insurance
 added_by: agent:discover
+phone: "+13204334011"
 sources:
   - url: TODO
     kind: website
@@ -1195,6 +1207,7 @@ status: active
 tier: watched
 category: amenity=arts_centre
 added_by: agent:discover
+phone: "+13203635777"
 sources:
   - url: https://www.csbsju.edu/fine-arts/performances/
     kind: website
@@ -1215,6 +1228,7 @@ status: active
 tier: watched
 category: amenity=fast_food
 added_by: agent:discover
+phone: "+13203637200"
 sources:
   - url: https://www.bodiddleysdeli.com/
     kind: website
@@ -1230,6 +1244,7 @@ status: active
 tier: watched
 category: transportation-logistics
 added_by: agent:discover
+phone: "+13203636999"
 sources:
   - url: https://brennytransportation.com/feed/
     kind: rss
@@ -1310,6 +1325,7 @@ tier: listed
 category: leisure=park
 added_by: agent:discover
 address: "205 Birch St W"
+phone: "+13203637201"
 at: [45.56699, -94.32363]
 sources:
   - url: TODO
@@ -1325,6 +1341,7 @@ id: central-mn-realty
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+13203634363"
 sources:
   - url: https://www.centralmnrealty.com/
     kind: website
@@ -1340,6 +1357,7 @@ status: active
 tier: listed
 category: amenity=restaurant
 added_by: agent:discover
+phone: "+13205570388"
 sources:
   - url: http://www.saintjosephchinaone.com
     kind: website
@@ -1388,6 +1406,7 @@ category: amenity=library
 inside: csb
 added_by: agent:discover
 address: "37 College Ave S"
+phone: "+13203635611"
 sources:
   - url: http://www.csbsju.edu/library
     kind: website
@@ -1407,6 +1426,7 @@ status: active
 tier: listed
 category: shop=supermarket
 added_by: agent:discover
+phone: "+13202711135"
 sources:
   - url: https://www.coborns.com/cob-home
     kind: website
@@ -1437,6 +1457,7 @@ status: active
 tier: watched
 added_by: agent:discover
 address: "1140 Elm St E Ste A"
+phone: "+18664001017"
 at: [45.56918, -94.30228]  # Overture's point; the state's address point is 21 m off (two checks, watch-every-place 60)
 sources:
   - url: https://consumerdirections.info/
@@ -1453,6 +1474,7 @@ status: active
 tier: listed
 category: shop=florist
 added_by: agent:discover
+phone: "+13203630306"
 sources:
   - url: http://www.daisyadayfloral.com
     kind: website
@@ -1469,6 +1491,7 @@ tier: listed
 category: shop=variety_store
 added_by: agent:discover
 address: "604 Elm Ct E"
+phone: "+13204330336"
 at: [45.56875, -94.30891]  # Overture's point; the Census geocoder's is 58 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.dollargeneral.com/store-directory/mn/saint-joseph/25416
@@ -1486,6 +1509,7 @@ tier: listed
 category: office=financial_advisor
 added_by: agent:discover
 address: "24 W Birch Street"
+phone: "+13203630294"
 at: [45.56705, -94.3194]  # Overture's point; the Census geocoder's is 52 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.edwardjones.com/us-en/financial-advisor/beau-hanowski?y_source=1_MjU1MTUxOC00ODMtbG9jYXRpb24ud2Vic2l0ZQ%3D%3D
@@ -1516,6 +1540,7 @@ id: ceiling-floor-to
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+13202711632"
 sources:
   - url: https://www.floortoceilingmn.com/
     kind: website
@@ -1531,6 +1556,7 @@ status: active
 tier: listed
 category: arts-entertainment
 added_by: agent:discover
+phone: "+13203637705"
 sources:
   - url: https://floralartsmn.com/?srsltid=AfmBOoq5tXNFg4SB4RQvVAGiwVCr3qyx_jk1bQcqOcP1_G_oD-z7RDIT
     kind: website
@@ -1546,6 +1572,7 @@ status: active
 tier: listed
 category: amenity=fast_food
 added_by: agent:discover
+phone: "+13203637261"
 sources:
   - url: http://www.garyspizza.com/
     kind: website
@@ -1562,6 +1589,7 @@ status: active
 tier: watched
 category: hospitality-tourism
 address: "109 W Ash St, Suite B"
+phone: "+17632919719"
 at: [45.56567, -94.32055]  # OpenStreetMap's 109 W Ash St; the Census geocoder's is 7 m off (two checks, watch-every-place 60)
 added_by: agent:discover
 sources:
@@ -1579,6 +1607,7 @@ status: active
 tier: listed
 category: construction-contractors
 added_by: agent:discover
+phone: "+13202457485"
 sources:
   - url: TODO
     kind: website
@@ -1593,6 +1622,7 @@ id: hansen-woodworks
 status: active
 tier: listed
 added_by: agent:discover
+phone: "+13203630051"
 sources:
   - url: https://hcowoodworks.com/
     kind: website
@@ -1637,6 +1667,7 @@ status: active
 tier: listed
 category: home-services
 added_by: agent:discover
+phone: "+13202711111"
 sources:
   - url: http://www.httitle.com/
     kind: website
@@ -1684,6 +1715,7 @@ tier: listed
 category: shop=massage
 added_by: agent:discover
 address: "33 W Minnesota St"
+phone: "+13204926035"
 at: [45.56453, -94.31959]  # Overture's point; the Census geocoder's is 45 m off (two checks, watch-every-place 60)
 sources:
   - url: https://youniquewellnessllc.massagetherapy.com/
@@ -1700,6 +1732,7 @@ id: kpower-yoga
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+13207741828"
 sources:
   - url: https://kpoweryogastudio.com/feed/
     kind: rss
@@ -1740,6 +1773,7 @@ status: active
 tier: listed
 category: banking-finance
 added_by: agent:discover
+phone: "+13204335817"
 sources:
   - url: https://www.kensington.bank/
     kind: website
@@ -1773,6 +1807,7 @@ tier: watched
 category: amenity=fuel
 added_by: agent:discover
 address: "200 2nd Ave NW"
+phone: "+13203634951"
 at: [45.56691, -94.32188]  # Overture's point; the Census geocoder's is 61 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.kwiktrip.com/savings/daily-deals
@@ -1803,6 +1838,7 @@ status: active
 tier: listed
 category: shop=hardware
 added_by: agent:discover
+phone: "+13203634281"
 sources:
   - url: http://www.acehardware.com/store-details/07221?utm_source=bing&utm_medium=local&utm_campaign=localmaps&utm_content=07221
     kind: website
@@ -1833,6 +1869,7 @@ status: active
 tier: listed
 category: education-training
 added_by: agent:discover
+phone: "+13205570123"
 sources:
   - url: http://www.littlesaintsacademy.com/
     kind: website
@@ -1848,6 +1885,7 @@ status: active
 tier: listed
 category: amenity=bank
 added_by: agent:discover
+phone: "+18883308482"
 sources:
   - url: https://mymagnifi.org/
     kind: website
@@ -1879,6 +1917,7 @@ tier: listed
 category: amenity=fast_food
 added_by: agent:discover
 address: "1180 Elm St E"
+phone: "+13203634223"
 at: [45.56804, -94.30105]  # Overture's point; the state's address point is 42 m off (two checks, watch-every-place 60)
 sources:
   - url: https://www.mcdonalds.com/us/en-us/location/mn/st-joseph/1180-e-elm-street/35317.html
@@ -1896,6 +1935,7 @@ tier: listed
 category: leisure=park
 added_by: agent:discover
 address: "28 3rd Ave NW"
+phone: "+13203637201"
 at: [45.56532, -94.32355]
 sources:
   - url: TODO
@@ -1927,6 +1967,7 @@ status: active
 tier: listed
 added_by: agent:discover
 address: "725 County Rd 75 W"
+phone: "+13203637201"
 at: [45.57007, -94.32874]
 sources:
   - url: https://www.cityofstjoseph.com/Facilities/Facility/Details/6
@@ -1944,6 +1985,7 @@ status: active
 tier: watched
 category: shop=greengrocer
 added_by: agent:discover
+phone: "+13203637733"
 sources:
   - url: https://mnstreetmarket.com/feed/
     kind: rss
@@ -1960,6 +2002,7 @@ status: active
 tier: watched
 category: newspaper
 added_by: agent:discover
+phone: "+13203637741"
 sources:
   - url: https://thenewsleaders.com/category/news/st-joseph/feed/
     kind: rss
@@ -2013,6 +2056,7 @@ tier: watched
 category: shop=car_parts
 added_by: agent:discover
 address: "1160 Elm Street East"
+phone: "+13204333010"
 at: [45.56892, -94.3011]  # Overture's point; the state's address point is 17 m off (two checks, watch-every-place 60)
 sources:
   - url: https://locations.oreillyauto.com/en-us/mn/saintjoseph/autoparts-5771.html
@@ -2062,6 +2106,7 @@ status: active
 tier: listed
 category: business-services
 added_by: agent:discover
+phone: "+13203637233"
 sources:
   - url: TODO
     kind: website
@@ -2106,6 +2151,7 @@ id: insurance-pierce
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+13205579202"
 sources:
   - url: https://www.pierceinsurance.com/
     kind: website
@@ -2122,6 +2168,7 @@ tier: listed
 category: church
 added_by: agent:discover
 address: "1300 Jade Rd"
+phone: "+13203522315"
 at: [45.54218, -94.305]  # Overture's point; the Census geocoder's is 273 m off (two checks, watch-every-place 60)
 sources:
   - url: https://rlcmn.church/st-joseph
@@ -2249,6 +2296,7 @@ status: active
 tier: watched
 category: shop=butcher
 added_by: agent:discover
+phone: "+13203634913"
 sources:
   - url: https://stjosephmeatmarket.com/specials
     kind: website
@@ -2284,6 +2332,7 @@ category: amenity=police
 added_by: agent:discover
 # No address: it sits inside the Government Center, 75 Callaway St E (the City's page), whose entry owns that address; 25 N College Ave was its old home (watch-every-place 60).
 at: [45.56173, -94.31605]  # OpenStreetMap's station; the Census geocoder's 75 Callaway St E is 150 m off (two checks, watch-every-place 60)
+phone: "+13203638250"
 sources:
   - url: TODO
     kind: website
@@ -2316,6 +2365,7 @@ status: active
 tier: watched
 category: amenity=bar
 added_by: agent:discover
+phone: "+13203638273"
 sources:
   - url: https://salsbarstjoe.com/events/?ical=1
     kind: ical
@@ -2340,6 +2390,7 @@ status: active
 tier: watched
 category: nonprofits-charities
 added_by: agent:discover
+phone: "+13203637100"
 sources:
   - url: https://sbm.osb.org/events/list/?ical=1
     kind: ical
@@ -2434,6 +2485,7 @@ id: health-joseph-st-wellness
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+13208287788"
 sources:
   - url: https://stjoewellness.com/
     kind: website
@@ -2589,6 +2641,7 @@ status: active
 tier: listed
 category: amenity=veterinary
 added_by: agent:discover
+phone: "+13203637756"
 sources:
   - url: http://www.cssjpvets.com
     kind: website
@@ -2605,6 +2658,7 @@ tier: listed
 category: professional-services
 added_by: agent:discover
 address: "29643 Frontage Rd"
+phone: "+18009620655"
 at: [45.55165, -94.33514]  # Overture's point; the Census geocoder's is 280 m off (two checks, watch-every-place 60)
 sources:
   - url: http://www.stearnselectric.org/
@@ -2638,6 +2692,7 @@ tier: watched
 category: amenity=fast_food
 added_by: agent:discover
 address: "217 NW County Rd"
+phone: "+13203637777"
 at: [45.56811, -94.32049]  # Overture's point; OpenStreetMap's 'Subway' is 0 m off (two checks, watch-every-place 60)
 sources:
   - url: https://restaurants.subway.com/united-states/mn/st-joseph/217-nw-county-rd
@@ -2654,6 +2709,7 @@ venues: ["The Bloom Room"]
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+15075306677"
 sources:
   - url: https://sunnymarymeadow.com/events/
     kind: website
@@ -2673,6 +2729,7 @@ tier: listed
 category: amenity=fast_food
 added_by: agent:discover
 address: "211 County Road 75"
+phone: "+13205570557"
 at: [45.56811, -94.32009]  # Overture's point; the Census geocoder's is 40 m off (two checks, watch-every-place 60)
 sources:
   - url: https://locations.tacojohns.com/mn/st-joseph/211-county-rd-75-w/
@@ -2689,6 +2746,7 @@ status: active
 tier: watched
 category: tourism=guest_house
 added_by: agent:discover
+phone: "+13205570300"
 sources:
   - url: https://www.estatesbedandbreakfast.com/
     kind: website
@@ -2721,6 +2779,7 @@ aka: ["The House Food and Tap"]
 status: active
 tier: watched
 address: "13 2nd Ave NW"
+phone: "+13202713133"
 at: [45.56413, -94.32193]  # Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 added_by: agent:discover
 sources:
@@ -2738,6 +2797,7 @@ status: active
 tier: watched
 aka: ["The La", "La Playette Bar"]
 added_by: agent:discover
+phone: "+13203637747"
 sources:
   - url: https://laplayette.com/api/trpc/events.list
     page: https://laplayette.com/  # the page a person opens; the url is its data
@@ -2771,6 +2831,7 @@ hours_from: website
 tier: watched
 category: amenity=ice_cream
 added_by: agent:discover
+phone: "+13209802695"
 sources:
   - url: https://wanderingcowmn.com/feed/
     kind: rss
@@ -2786,6 +2847,7 @@ status: active
 tier: watched
 category: agriculture-farming
 added_by: agent:discover
+phone: "+13203637375"
 sources:
   - url: https://www.thomsensgardencenter.com/
     kind: website
@@ -2805,6 +2867,7 @@ status: active
 tier: listed
 category: automotive
 added_by: agent:discover
+phone: "+13203637246"
 sources:
   - url: http://www.tiremaxx.com/
     kind: website
@@ -2819,6 +2882,7 @@ id: bus-service-trobecs
 status: active
 tier: watched
 address: "618 21st Ave NE"
+phone: "+13202511202"
 at: [45.57096, -94.28781]  # Overture's point; its own ticket page says the bus departs 618 21st Ave NE, St. Joseph, and the state's address points along 21st Ave NE (623 and 943) put 618 148 m off (two checks, watch-every-place 60)
 added_by: agent:discover
 sources:
@@ -2837,6 +2901,7 @@ status: active
 tier: listed
 category: shop=hairdresser
 added_by: agent:discover
+phone: "+13203634535"
 sources:
   - url: TODO
     kind: website
@@ -2880,6 +2945,7 @@ id: well
 status: active
 tier: watched
 added_by: agent:discover
+phone: "+13202881403"
 sources:
   - url: https://wellandcomn.com/feed/
     kind: rss
@@ -2932,6 +2998,7 @@ status: active
 tier: watched
 category: healthcare-medical
 added_by: agent:discover
+phone: "+13202711200"
 sources:
   - url: https://www.woodcrestofcountrymanor.org/
     kind: website
@@ -2945,6 +3012,7 @@ Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown
 id: home-r-w
 aka: ["W|R Home Co.", "WR Home"]
 address: "25 1st Ave NW, Ste 100"
+phone: "+13205570200"
 status: active
 tier: watched
 added_by: agent:discover
@@ -5289,6 +5357,7 @@ place_type: "Business"
 aka: ["Dan DeMark Realtor"]
 added_by: agent:town-verify
 address: "38 E Birch St"
+phone: "+13204283124"
 at: [45.56728, -94.31695]  # Overture's point; the Census geocoder's is 86 m off (two checks, watch-every-place 60)
 sources:
   - url: https://goldenrulerealestateservices.com/feed/
@@ -9316,6 +9385,7 @@ Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submi
 id: st-joseph-government-center
 aka: ["City Hall", "St. Joseph City Hall"]
 address: 75 Callaway St E
+phone: "+13203637201"
 status: proposed
 tier: listed
 place_type: "Government"
@@ -9412,6 +9482,7 @@ tier: listed
 place_type: "Park / historic"
 added_by: agent:town-verify
 address: "800 Able St E"
+phone: "+13203637201"
 at: [45.564391, -94.30518]
 sources:
   - url: https://www.cityofstjoseph.com/Facilities/Facility/Details/2
@@ -9444,6 +9515,7 @@ tier: listed
 category: "park"
 place_type: "Park / historic"
 address: "12857 Co Rd 51"
+phone: "+13202556172"
 at: [45.55721, -94.37513]  # Overture's point; the Census geocoder's is 157 m off (two checks, watch-every-place 53)
 aka: ["Kraemer Lake & Wildwood Park", "Wildwood Park Maple Sugar Shack", "Wildwood park picnic shelter and fishing pier"]
 added_by: agent:town-verify
@@ -9629,6 +9701,7 @@ tier: listed
 category: "religious_organization"
 place_type: "Church"
 address: "14215 Fruit Farm Road"
+phone: "+13203633293"
 added_by: agent:place-photos
 sources:
   - url: http://ehouseofprayer.org/
@@ -9649,6 +9722,7 @@ tier: listed
 category: "gov"
 place_type: "School / college"
 address: "1201 2nd St S"
+phone: "+13203708000"
 aka: ["ISD 742", "District Administration Office"]
 added_by: agent:place-photos
 sources:
@@ -9676,6 +9750,7 @@ tier: listed
 category: "sports_complex"
 place_type: "Park / historic"
 address: "1109 1st St S"
+phone: "+13202409233"
 added_by: agent:place-photos
 sources:
   - url: https://scheels-ac.com/
@@ -9697,6 +9772,7 @@ tier: listed
 category: "sports_complex"
 place_type: "Park / historic"
 address: "5001 Veterans Dr"
+phone: "+13202557223"
 added_by: agent:place-photos
 sources:
   - url: http://www.stcloudmac.com/
@@ -9719,6 +9795,7 @@ tier: listed
 category: "zoo"
 place_type: "Park / historic"
 address: "26715 County Road 39"
+phone: "+13208362426"
 added_by: agent:place-photos
 sources:
   - url: http://www.hemkerzoo.com/
@@ -9754,6 +9831,7 @@ tier: listed
 category: "restaurant"
 place_type: "Business"
 address: "13 2nd Ave NW"
+phone: "+13202713133"
 at: [45.56413, -94.32193]  # The House's: Overture's point; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
 aka: ["Joetown Smashburger"]
 inside: food-house-tap
