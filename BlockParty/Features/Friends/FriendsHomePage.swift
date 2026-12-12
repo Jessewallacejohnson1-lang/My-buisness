@@ -135,7 +135,7 @@ struct FriendsHomePage: View {
                         // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name"). The paper
                         // plane went: Chats is the first pill (friends 11).
                         FriendsMasthead { EmptyView() }
-                        FriendsPills(shown: Binding { shownPill } set: { pill = $0 })
+                        FriendsPills(shown: Binding { shownPill } set: { pill = $0 }, chatsUnread: chats.unread)
                         switch shownPill {
                         case .chats: ChatsList()
                         case .going:

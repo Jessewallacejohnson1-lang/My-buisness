@@ -35,6 +35,9 @@ nonisolated enum FriendsCardMetric {
     static let labelBottom: CGFloat = 6
     static let labelPicture: CGFloat = 22
     static let dot: CGFloat = 9
+    /// Chats' pill dot, a size under the card's so it sits with 16 pt words (picked, friends 11 Check-in 2).
+    static let pillDot: CGFloat = 7
+    static let pillDotGap: CGFloat = 6
     static let whenTop: CGFloat = 4
     static let skeletons = 3
     // The heap of faces (`.cl`, `.more`): each face's side and where it sits in the 132 by 112 box.
@@ -96,21 +99,29 @@ enum FriendsPill: String, CaseIterable, Identifiable {
 /// Clubhouse's pills under the Friends top: the one shown cream with an ink ring and bold words.
 struct FriendsPills: View {
     @Binding var shown: FriendsPill
+    /// A chat waits unread: Chats' pill carries the blue dot while another pill is shown (Jesse, friends 11 Check-in 2).
+    var chatsUnread = false
 
     var body: some View {
         let m = FriendsCardMetric.self
         HStack(spacing: m.pillGap) {
             ForEach(FriendsPill.allCases) { pill in
                 let on = pill == shown
+                let dot = pill == .chats && chatsUnread && !on
                 Button {
                     guard !on else { return }
                     Haptics.selection()
                     shown = pill
                 } label: {
-                    Text(pill.rawValue)
-                        .appleFont(16, weight: on ? .bold : .medium)
-                        .foregroundStyle(Hue.ink)
-                        .lineLimit(1)
+                    HStack(spacing: m.pillDotGap) {
+                        Text(pill.rawValue)
+                            .appleFont(16, weight: on ? .bold : .medium)
+                            .foregroundStyle(Hue.ink)
+                            .lineLimit(1)
+                        if dot {
+                            Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
+                        }
+                    }
                         .padding(.horizontal, m.pillSide)
                         .frame(height: m.pill)
                         .background(on ? Hue.onboardingCream : Hue.paper, in: Capsule())
@@ -120,6 +131,7 @@ struct FriendsPills: View {
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityValue(dot ? Text("Unread") : Text(""))
             }
         }
         .padding(.leading, m.pillsLead)
