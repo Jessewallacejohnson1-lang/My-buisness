@@ -1,18 +1,20 @@
 -- Jesse's phone buzzes only when a game will still fail (BP app docs/plans/learning-loops/issues/28-game-watch-phone.md,
--- spec 24 Solution 4). The Mac's day run writes private.game_day_runs (20261212220124_game_day_runs.sql): a row with
--- left_why says what the run could not fix and why; capped, that the day's 3 fixes were used before it. The database
--- also sends "the Mac was asleep" when a game is 1 hour 45 minutes from its start with no two_hours row, so a sleeping
--- Mac still warns. A fix that worked sends nothing (it shows in the morning report's Learned block).
+-- spec 24 Solution 4). The Mac's day run writes private.game_day_runs (20261212220124_game_day_runs.sql): a two_hours
+-- row with left_why ([{check, why, miss}]) says what the run could not fix and why; capped, that the day's 3 tries were
+-- used before it. A day_before row never buzzes: the night still has its chance. The database also sends "the Mac was
+-- asleep" when a game is 1 hour 45 minutes from its start with no two_hours row (a started one is the Mac awake), so a
+-- sleeping Mac still warns. A fix that worked sends nothing (it shows in the morning report's Learned block).
 --
--- One push per game and slot, never a second; one push for all the games capped at once. The push goes through the
--- same ntfy topic as private.live_dark_alarm (Vault secret 'live_alarm'), which stays as it is. Every minute, as
--- live-dark.
+-- One push per game and slot, never a second; one cap push a day at most, for all the games capped then. The push goes
+-- through the same ntfy topic as private.live_dark_alarm (Vault secret 'live_alarm'), which stays as it is. Every
+-- minute, as live-dark.
 
 create table private.game_alerts (
   event_id uuid not null references public.club_events (id) on delete cascade,
   slot     text not null check (slot in ('day_before', 'two_hours')),
   sent_at  timestamptz,  -- null: the send failed (why says how) and the next minute tries again
   why      text,
+  capped   boolean not null default false,  -- sent as the day's cap push
   primary key (event_id, slot)
 );
 alter table private.game_alerts enable row level security;
@@ -22,7 +24,7 @@ revoke all on private.game_alerts from anon, authenticated;
 -- characters. Games are the Game watch's own (game_watch.py load and kept): the next 7 days', not taken out, not
 -- cancelled, no final, and no copy not shown beside its shown game.
 create or replace function private.game_watch_pushes(p_now timestamptz default now())
-returns table (ids uuid[], slots text[], message text)
+returns table (ids uuid[], slots text[], message text, capped boolean)
 language sql
 stable
 set search_path = ''
@@ -43,7 +45,7 @@ as $$
   failed as (
     select g.id, r.slot, r.capped, g.head, g.starts_at, r.left_why
     from private.game_day_runs r join ahead g on g.id = r.event_id
-    where r.left_why is not null or r.capped
+    where r.slot = 'two_hours' and (r.left_why is not null or r.capped)
   ),
   -- The day job works 6 AM to 8 PM: a game whose check could only fall outside that (before 6:30 AM, or from 8 PM) is
   -- not a sleeping Mac.
@@ -66,26 +68,28 @@ as $$
   capped as (
     select array_agg(u.id order by u.starts_at, u.id) as ids, array_agg(u.slot order by u.starts_at, u.id) as slots
     from unsent u where u.capped
+      and not exists (select 1 from private.game_alerts a where a.capped and a.sent_at is not null
+                        and (a.sent_at at time zone 'America/Chicago')::date = (p_now at time zone 'America/Chicago')::date)
   )
   select array[u.id], array[u.slot],
-         left(u.head || ': ' || coalesce(w.m[2], p.first) || ', '
-              || case when w.m[1] like 'no unattended sign-in%' then 'the Mac has no Claude sign-in'
-                      else coalesce(w.m[1], 'not fixed') end || '.'
-              || case n when 1 then '' when 2 then ' 1 more problem.' else format(' %s more problems.', n - 1) end, 119)
+         left(u.head || ': ' || coalesce(u.left_why -> 0 ->> 'miss', 'a problem') || ', '
+              || case when u.left_why -> 0 ->> 'why' like 'no unattended sign-in%' then 'the Mac has no Claude sign-in'
+                      else coalesce(u.left_why -> 0 ->> 'why', 'not fixed') end || '.'
+              || case n when 1 then '' when 2 then ' 1 more problem.' else format(' %s more problems.', n - 1) end, 119),
+         false
   from unsent u
-  cross join lateral (select split_part(u.left_why, '; ', 1) as first,
-                             cardinality(string_to_array(u.left_why, '; ')) as n) p
-  cross join lateral (select regexp_match(p.first, '^[^:]+: ([^:]+): (.*)$') as m) w
+  cross join lateral (select jsonb_array_length(u.left_why) as n) p
   where not u.capped
   union all
   select c.ids, c.slots,
          left((select u.head from unsent u where u.id = c.ids[1] and u.slot = c.slots[1])
               || ': today''s 3 fixes are used.'
               || case cardinality(c.ids) when 1 then '' when 2 then ' 1 more game waits too.'
-                   else format(' %s more games wait too.', cardinality(c.ids) - 1) end, 119)
+                   else format(' %s more games wait too.', cardinality(c.ids) - 1) end, 119),
+         true
   from capped c where c.ids is not null
   union all
-  select array[s.id], array[s.slot], left(s.head || ': the Mac was asleep, so no check 2 hours before.', 119)
+  select array[s.id], array[s.slot], left(s.head || ': the Mac was asleep, so no check 2 hours before.', 119), false
   from asleep s
   where not exists (select 1 from private.game_alerts a where a.event_id = s.id and a.slot = s.slot and a.sent_at is not null)
 $$;
@@ -119,10 +123,10 @@ begin
     exception when others then
       v_why := left(sqlerrm, 200);
     end;
-    insert into private.game_alerts as a (event_id, slot, sent_at, why)
-    select g.id, g.slot, case when v_why is null then p_now end, v_why
+    insert into private.game_alerts as a (event_id, slot, sent_at, why, capped)
+    select g.id, g.slot, case when v_why is null then p_now end, v_why, d.capped
     from unnest(d.ids, d.slots) as g (id, slot)
-    on conflict (event_id, slot) do update set sent_at = excluded.sent_at, why = excluded.why;
+    on conflict (event_id, slot) do update set sent_at = excluded.sent_at, why = excluded.why, capped = excluded.capped;
   end loop;
 end;
 $$;

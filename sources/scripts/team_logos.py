@@ -203,14 +203,18 @@ def from_bound_game(team, read=lambda url: run.firecrawl(url, fmt="rawHtml")):
     return None
 
 
-def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep):
-    """Wikipedia's API, 4 s apart. Its robots.txt is for crawlers; the API is how it asks to be read. A "slow down"
+def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep, get=None):
+    """Wikipedia's API, 4 s apart. Its robots.txt is for crawlers; the API is how it asks to be read. Wikidata's API goes
+    through run.py's polite fetch: its robots.txt disallows /w/ for every agent (measured 2026-12-12), so the fetch
+    refuses it (RuntimeError) and official_site finds none. A "slow down"
     (429 or 503) waits as long as it asks, up to a minute, then tries once more: from the cloud routine
     every lookup was answered 429 and skipped, and no logo went live from 2026-11-15 (BP app game-card 30)."""
     api = WIKIDATA if params.get("_api") == "wikidata" else WIKI
     params = {k: v for k, v in params.items() if k != "_api"}
-    req = urllib.request.Request(f"{api}?{urllib.parse.urlencode({**params, 'format': 'json', 'maxlag': 5})}",
-                                 headers={"User-Agent": run.UA})
+    url = f"{api}?{urllib.parse.urlencode({**params, 'format': 'json', 'maxlag': 5})}"
+    if api == WIKIDATA:
+        return json.loads((get or run.fetch)(url)[1])
+    req = urllib.request.Request(url, headers={"User-Agent": run.UA})
     for attempt in range(WIKI_TRIES):
         sleep(WIKI_GAP)
         try:
@@ -232,7 +236,10 @@ def official_site(title, ask=wiki):
     item = next(iter(pages.values()), {}).get("pageprops", {}).get("wikibase_item")
     if not item:
         return None
-    claims = ask({"_api": "wikidata", "action": "wbgetclaims", "entity": item, "property": "P856"}).get("claims", {})
+    try:
+        claims = ask({"_api": "wikidata", "action": "wbgetclaims", "entity": item, "property": "P856"}).get("claims", {})
+    except RuntimeError:  # the polite fetch's robots refusal
+        return None
     site = next((c["mainsnak"].get("datavalue", {}).get("value") for c in claims.get("P856", [])), None)
     return site if isinstance(site, str) and site.startswith("http") else None
 
@@ -703,6 +710,20 @@ def selftest():
         ok(False, "a second 429 gives up")
     except urllib.error.HTTPError as e:
         ok(e.code == 429, "a second 429 gives up, and the team waits for another morning")
+    # Wikidata's robots.txt disallows /w/ (its api.php included) for every agent (measured 2026-12-12): its lookups go
+    # through run.py's polite fetch, which honours it, and a refusal is no official website.
+    asked = []
+    def refused(url):
+        asked.append(url)
+        raise RuntimeError("robots.txt disallows -> switch method to search_snippet")
+    try:
+        wiki({"_api": "wikidata", "action": "wbgetclaims"}, slow, slow.slept.append, get=refused)
+        ok(False, "a Wikidata lookup goes through the polite fetch")
+    except RuntimeError:
+        ok(asked and asked[0].startswith(WIKIDATA), f"a Wikidata lookup goes through the polite fetch: {asked}")
+    page = lambda p: ({"query": {"pages": {"7": {"pageprops": {"wikibase_item": "Q7"}}}}} if p.get("prop") == "pageprops"
+                      else refused(WIKIDATA))
+    ok(official_site("Trine Thunder", page) is None, "Wikidata refused by its robots.txt: no official website, no crash")
     w = from_wikipedia({"name": "Shanley"}, ask)
     ok(w and w["title"] == "Shanley High School" and w["logo"] == "thumb", "Wikipedia: the article whose title names it, its logo file")
 

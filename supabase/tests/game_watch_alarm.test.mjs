@@ -16,10 +16,15 @@ const game = async (title, day = '2026-12-12', time = '12 PM', more = {}) => (aw
   (title, status, team_ids, source_name, sport, event_date, start_time)
   values ($1, $2, $3, $4, 'Football', $5, $6) returning id`,
   [title, more.status ?? 'approved', more.teams ?? '{saint-johns,uw-whitewater}', more.source ?? 'SJU Athletics', day, time])).rows[0].id;
-const ran = (id, slot, left = null, capped = false, fixed = 0) => db.query(`insert into private.game_day_runs
-  (event_id, slot, fixed, left_why, capped) values ($1, $2, $3, $4, $5)
-  on conflict (event_id, slot) do update set fixed = excluded.fixed, left_why = excluded.left_why, capped = excluded.capped`,
-  [id, slot, fixed, left, capped]);
+// left: "check: why: the Miss" per Miss, '; ' between, turned into game_day.py's [{check, why, miss}] here.
+const ran = (id, slot, left = null, capped = false, fixed = 0, state = 'done') => db.query(`insert into private.game_day_runs
+  (event_id, slot, state, fixed, left_why, capped) values ($1, $2, $6, $3, $4, $5)
+  on conflict (event_id, slot) do update set state = excluded.state, fixed = excluded.fixed, left_why = excluded.left_why,
+  capped = excluded.capped`,
+  [id, slot, fixed, left && JSON.stringify(Array.isArray(left) ? left : left.split('; ').map((x) => {
+    const [check, why, ...miss] = x.split(': ');
+    return { check, why, miss: miss.join(': ') };
+  })), capped, state]);
 const alarm = (local) => db.query('select private.game_watch_alarm($1)', [at(local)]);
 const pushes = async () => (await db.query('select uri, content from fake.calls')).rows
   .map((c) => ({ uri: c.uri, ...JSON.parse(c.content) }));
@@ -38,28 +43,35 @@ test('a fix that worked, and a game with nothing left, send nothing', async () =
 test('the fix failed: one push, the game and its time first, then why', async () => {
   await story();
   const a = await game('UW-Whitewater vs SJU');
-  await ran(a, 'day_before', 'logo: the fix failed: UW-Whitewater has no logo; '
+  await ran(a, 'two_hours', 'logo: the fix failed: UW-Whitewater has no logo; '
     + 'status: the fix failed: waiting_logo: not in the Town feed, not followed live');
-  await alarm('2026-12-11 15:00');
-  await alarm('2026-12-11 15:01');
+  await alarm('2026-12-12 10:00');
+  await alarm('2026-12-12 10:01');
   assert.deepEqual(await pushes(), [{ uri: 'https://ntfy.sh/', topic: 'bp-test-topic', title: 'Game watch',
     message: 'UW-Whitewater vs SJU, Sat 12 PM: UW-Whitewater has no logo, the fix failed. 1 more problem.',
     priority: 4, tags: ['warning'] }]);
 });
 
-test('the same slot run again: no second push; the 2-hour slot still failing: its own push', async () => {
+test('the day before never buzzes (the night still has its chance); the 2-hour slot once, run again or not', async () => {
   await story();
   const a = await game('UW-Whitewater vs SJU');
-  await ran(a, 'day_before', 'logo: the fix failed: UW-Whitewater has no logo');
+  await ran(a, 'day_before', 'logo: the fix failed: UW-Whitewater has no logo', true);
   await alarm('2026-12-11 15:00');
-  await ran(a, 'day_before', 'logo: the fix failed: UW-Whitewater has no logo');
-  await alarm('2026-12-11 15:16');
-  assert.equal((await pushes()).length, 1);
+  assert.deepEqual(await pushes(), [], 'a failed or capped day_before run sends nothing');
   await ran(a, 'two_hours', 'logo: not fixed in the day: UW-Whitewater has no logo');
   await alarm('2026-12-12 10:00');
-  await alarm('2026-12-12 10:01');
-  assert.deepEqual((await said()).slice(1),
-    ['UW-Whitewater vs SJU, Sat 12 PM: UW-Whitewater has no logo, not fixed in the day.']);
+  await ran(a, 'two_hours', 'logo: not fixed in the day: UW-Whitewater has no logo');
+  await alarm('2026-12-12 10:16');
+  assert.deepEqual(await said(), ['UW-Whitewater vs SJU, Sat 12 PM: UW-Whitewater has no logo, not fixed in the day.']);
+});
+
+test('a title or a Miss with ": " in it reads whole', async () => {
+  await story();
+  const a = await game('Homecoming: UW-Whitewater vs SJU');
+  await ran(a, 'two_hours', [{ check: 'sport', why: 'the fix failed', miss: "its sport reads '#15 Hockey': not followed live" }]);
+  await alarm('2026-12-12 10:00');
+  assert.deepEqual(await said(),
+    ["Homecoming: UW-Whitewater vs SJU, Sat 12 PM: its sport reads '#15 Hockey': not followed live, the fix failed."]);
 });
 
 test('each reason in plain words', async () => {
@@ -71,8 +83,8 @@ test('each reason in plain words', async () => {
       "its sport reads '#15 Hockey': not followed live, the loops' weekly Claude cap is reached."],
     ['start: no unattended sign-in (learning-loops 23 step 1): no start time',
       'no start time, the Mac has no Claude sign-in.']];
-  for (const [i, [left]] of kinds.entries()) await ran(await game(`Game ${i}`), 'day_before', left);
-  await alarm('2026-12-11 15:00');
+  for (const [i, [left]] of kinds.entries()) await ran(await game(`Game ${i}`), 'two_hours', left);
+  await alarm('2026-12-12 10:00');
   assert.deepEqual((await said()).sort(), kinds.map(([, words], i) => `Game ${i}, Sat 12 PM: ${words}`).sort());
 });
 
@@ -85,8 +97,11 @@ test("the day's 3 fixes used: one push for every capped game", async () => {
   await alarm('2026-12-12 11:01');
   assert.deepEqual(await said(), ["SJU vs Trine, Sat 1 PM: today's 3 fixes are used. 2 more games wait too."]);
   await ran(await game('CSB vs Gustavus', '2026-12-12', '6 PM'), 'two_hours', "logo: the day's 3 fixes are used: y", true);
-  await alarm('2026-12-12 11:30');
-  assert.equal((await said()).length, 2, 'a game capped later: one more push, for it');
+  await alarm('2026-12-12 16:00');
+  assert.equal((await said()).length, 1, 'a game capped later the same day: no second cap push');
+  await ran(await game('SJU vs Bethel', '2026-12-13', '1 PM'), 'two_hours', "logo: the day's 3 fixes are used: z", true);
+  await alarm('2026-12-13 11:00');
+  assert.deepEqual((await said()).slice(1), ["SJU vs Bethel, Sun 1 PM: today's 3 fixes are used."], 'the next day: its own');
 });
 
 test('the Mac was asleep: no 2-hour run by 1 hour 45 minutes before the start, one push', async () => {
@@ -100,6 +115,13 @@ test('the Mac was asleep: no 2-hour run by 1 hour 45 minutes before the start, o
   await ran(a, 'two_hours', 'logo: the fix failed: x has no logo');
   await alarm('2026-12-12 10:30');
   assert.equal((await pushes()).length, 1, 'the late run is the same slot: no second push');
+});
+
+test('a slot the day job has started (busy on another game) is the Mac awake', async () => {
+  await story();
+  await ran(await game('SJU vs St. Olaf', '2026-12-12', '12 PM'), 'two_hours', null, false, 0, 'started');
+  await alarm('2026-12-12 10:20');
+  assert.deepEqual(await pushes(), []);
 });
 
 test('the Mac ran in time, or could not have run: no asleep push', async () => {
@@ -131,21 +153,21 @@ test('a game already started or cancelled, or a high school game: same rule, not
 
 test('under 120 characters, however long the title', async () => {
   await story();
-  await ran(await game('A'.repeat(150)), 'day_before', 'logo: the fix failed: x has no logo');
-  await alarm('2026-12-11 15:00');
+  await ran(await game('A'.repeat(150)), 'two_hours', 'logo: the fix failed: x has no logo');
+  await alarm('2026-12-12 10:00');
   const [m] = await said();
   assert.ok(m.length < 120 && m.startsWith('AAAA'), m);
 });
 
 test('ntfy down: kept unsent with why, and the next minute tries again', async () => {
   await story();
-  await ran(await game('UW-Whitewater vs SJU'), 'day_before', 'logo: the fix failed: UW-Whitewater has no logo');
+  await ran(await game('UW-Whitewater vs SJU'), 'two_hours', 'logo: the fix failed: UW-Whitewater has no logo');
   await db.exec(`update fake.answer set status = 502, content = 'bad gateway'`);
-  await alarm('2026-12-11 15:00');
+  await alarm('2026-12-12 10:00');
   assert.match((await db.query('select why from private.game_alerts where sent_at is null')).rows[0].why, /502/);
   await db.exec(`update fake.answer set status = 200`);
-  await alarm('2026-12-11 15:01');
-  await alarm('2026-12-11 15:02');
+  await alarm('2026-12-12 10:01');
+  await alarm('2026-12-12 10:02');
   assert.equal((await pushes()).length, 1, 'one sent (a failed try leaves no call: its block rolls back)');
 });
 

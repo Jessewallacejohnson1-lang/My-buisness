@@ -29,16 +29,30 @@ CLOCK_START = re.compile(r"^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$")
 COLLEGE = re.compile(r"^(SJU|CSB) ")  # SJU's and CSB's sources: a college game, the only kind with a live source
 NO_ID_BY = timedelta(hours=3)  # CSB's feed gets its game id on game day; still none this close to the start is a Miss
 RANKED = re.compile(r"#|^\s*\d+\s")  # a ranking read into the sport ("#15 Hockey", CSB's, 2026-12-04); "7th Grade" is not
+CONTROL = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]")  # a newline in scraped text would end an SQL comment
+
+
+def unranked(sport):
+    """The sport with a "#15" ranking taken out, as live_games would read it."""
+    return re.sub(r"#\d+\s*", "", sport or "").strip()
+
+
+def sql_text(v):
+    """A scraped value as an SQL literal on one line: each control char spelled chr(n), so the value stays exact."""
+    return "'" + CONTROL.sub(lambda m: f"' || chr({ord(m[0])}) || '", str(v).replace("'", "''")) + "'"
+
+
+def one_line(v):
+    """Scraped text for an SQL comment: control chars and newlines become spaces."""
+    return " ".join(CONTROL.sub(" ", str(v)).split())
 
 
 def check(rows, teams, now, listed=None, robots_ok=lambda url: True):
     """[(check, team id, row, why)] for each failure. rows: club_events with team_ids; teams: {id: {"logo", "local"}}."""
     rows = kept(rows)
     shown = [r for r in rows if r.get("status") == "approved"]
-    plain = lambda r: re.sub(r"#\d+\s*", "", r.get("sport") or "").strip().lower()
-    same = lambda r: [o for o in shown if o["event_date"] == r["event_date"] and (
-        (teams_of(o) == teams_of(r) and plain(o) == plain(r))  # one game twice; JV and varsity are two
-        or f"{o['source_name']}/{o.get('sport')}" == f"{r['source_name']}/{r.get('sport')}" in LIVE_SPORTS)]  # live_games: one a day
+    same = lambda r: [o for o in shown if o["event_date"] == r["event_date"] and teams_of(o) == teams_of(r)
+                      and unranked(o.get("sport")).lower() == unranked(r.get("sport")).lower()]  # JV and varsity are two
     out = []
     for r in rows:
         ids = r.get("team_ids") or []
@@ -60,8 +74,7 @@ def check(rows, teams, now, listed=None, robots_ok=lambda url: True):
             out.append(("start", ours, r, "no start time" + (": not followed live" if live else "")))
         if not followed(r):
             continue  # live checks are for the sports the live scores follow, at the colleges (spec 24)
-        clean = re.sub(r"#\d+\s*", "", r.get("sport") or "").strip()
-        if f"{r['source_name']}/{clean}" not in LIVE_SPORTS:
+        if f"{r['source_name']}/{unranked(r.get('sport'))}" not in LIVE_SPORTS:
             if not ranked:
                 out.append(("stats", ours, r, f"{r['source_name']} is not a source the live scores follow"))
             continue
@@ -83,22 +96,21 @@ def fixes(event, rows, teams, now, listed=None, reread=None, robots_ok=lambda ur
     when the school's calendar read again (`reread`: {source_uid: its start}) gives a clock time that SIDEARM, when it
     lists the game, agrees with. A stats file SIDEARM lists now is saved ahead, as live-scores' save_live_feed would.
     A logo is team_logos.py's; anything else waits for Jesse (None)."""
-    q = lambda v: "'" + str(v).replace("'", "''") + "'"
+    q = sql_text
     found = [(c, r, why) for c, _, r, why in check(rows, teams, now, listed, robots_ok) if r["id"] == event and c != "unread"]
     out = []
     for c, r, why in found:
         sql = None
         if c == "sport":
-            clean = re.sub(r"^\s*\d+\s+|#\d+\s*", "", r["sport"] or "").strip()
+            clean = unranked(re.sub(r"^\s*\d+\s+", "", r["sport"] or ""))
             sql = clean and f"update public.club_events set sport = {q(clean)} where id = {q(r['id'])} and sport = {q(r['sport'])};"
         elif c == "doubled":
-            plain = lambda x: re.sub(r"#\d+\s*", "", x.get("sport") or "").strip().lower()
             twins = [o for o in kept(rows) if o.get("status") == "approved" and o["event_date"] == r["event_date"]
-                     and teams_of(o) == teams_of(r) and plain(o) == plain(r)]
+                     and teams_of(o) == teams_of(r) and unranked(o.get("sport")).lower() == unranked(r.get("sport")).lower()]
             keep = min(twins, key=lambda o: (f"{o['source_name']}/{o.get('sport')}" not in LIVE_SPORTS, not starts(o), o["id"]))
             sql = len(twins) > 1 and keep is not r and (
                 f"update public.club_events set status = 'rejected', review_reason = 'other' where id = {q(r['id'])} and "
-                f"status = 'approved'; -- {r['title']}, {day_of(r)}. Kept {keep['id'][:8]}.") or None
+                f"status = 'approved'; -- {one_line(r['title'])}, {day_of(r)}. Kept {one_line(keep['id'][:8])}.") or None
         elif c == "start":
             said = (reread or {}).get(r.get("source_uid"))
             got = (listed or {}).get(r["id"])
@@ -132,15 +144,16 @@ def kept(rows):
 
 def followed(r):
     """A college game of a sport the live scores follow, under whatever name its source gave it."""
-    clean = re.sub(r"#\d+\s*", "", r.get("sport") or "").strip()
-    return bool(COLLEGE.match(r.get("source_name") or "")) and any(k.endswith(f"/{clean}") for k in LIVE_SPORTS)
+    return bool(COLLEGE.match(r.get("source_name") or "")) and any(k.endswith(f"/{unranked(r.get('sport'))}")
+                                                                   for k in LIVE_SPORTS)
 
 
 def misses(found, now):
     """check()'s failures as Miss lines in the ledger's shape (learning-loops 02), kind `game`, key the check and the team,
     so the same team missing its logo twice is a Repeat. A list SIDEARM didn't answer is no Miss of the game."""
     return [{"loop": "town_data", "kind": "game", "key": f"game|{c}|{t}", "at": now.astimezone(timezone.utc).isoformat(),
-             "event": r["id"], "quote": f"{r['title']}, {day_of(r)} {r.get('start_time') or 'no time'}: {why}"}
+             "event": r["id"], "why": why,
+             "quote": f"{r['title']}, {day_of(r)} {r.get('start_time') or 'no time'}: {why}"}
             for c, t, r, why in found if c != "unread"]
 
 
@@ -391,8 +404,17 @@ def night_fixes():
                 f"one game twice: the copy taken out, the school's own calendar's kept (live scores follow it): {copy} {kept}"))
     bus = [game("b", "SJU Hockey vs St. Olaf", "2026-12-10", "7 PM", "SJU Athletics", "Hockey", ["saint-johns", "st-olaf"]),
            game("c", "SJU Hockey vs Augsburg", "2026-12-10", "1 PM", "SJU Athletics", "Hockey", ["saint-johns", "augsburg"])]
-    out.append(([f for c, _, f in fixed(0, "b", rows=bus) if c == "doubled"] == [None],
-                "two games of one school's sport the same day are not a copy: Jesse's yes list"))
+    out.append(([c for c, _, _ in fixed(0, "b", rows=bus)] == [],
+                "two games of one school's sport the same day, other teams, are not doubled: no Miss (spec 24: the same "
+                "teams that day)"))
+    evil = [{**r, "title": "SJU Hockey\n; drop table public.club_events; --\r\x0bvs St. Olaf "} for r in two]
+    sqls = [f for c, _, f in fixed(0, "a1b2c3d4-0", rows=evil) if f]
+    out.append((sqls and all(not re.search(r"[\x00-\x1f\x7f\x85  ]", f) for f in sqls)
+                and "-- SJU Hockey ; drop table public.club_events; -- vs St. Olaf" in sqls[0],
+                f"a scraped title's newline or control char never reaches the SQL (it would end the comment): {sqls}"))
+    odd = {**two[0], "sport": "#15 Hockey\n'; drop table x; --", "status": "approved"}
+    sqls = [f for c, _, f in fixes(odd["id"], [odd], TEAMS, at("2026-12-04T09:00")) if f]
+    out.append((len(sqls) == 1 and all("\n" not in f for f in sqls), f"no scraped value puts a newline in the SQL: {sqls}"))
     late = [f for c, _, f in fixed(3, CSB_OLAF, reread={"csb:21234": "3 PM"},
                                    rows=[{**r, "source_uid": "csb:21234"} for r in DEC_5]) if c == "start"]
     moved = [f for c, _, f in fixed(3, CSB_OLAF, reread={"csb:21234": "1 PM"},
@@ -416,10 +438,14 @@ def ledger_lines():
     case = EVALS[0][3]
     got = misses(check(**case) + [("unread", "saint-johns", case["rows"][0], "SIDEARM's list not read: 503")], case["now"])
     want = {"loop": "town_data", "kind": "game", "key": "game|logo|uw-whitewater", "at": "2026-12-12T16:00:00+00:00",
-            "event": "22b0456f-0000-0000-0000-000000000000",
+            "event": "22b0456f-0000-0000-0000-000000000000", "why": "uw-whitewater has no logo",
             "quote": "UW-Whitewater Football vs SJU, Sat Dec 12 12 PM: uw-whitewater has no logo"}
+    colon = misses(check(**{**case, "rows": [{**case["rows"][0], "title": "Homecoming: UW-Whitewater vs SJU"}]}),
+                   case["now"])
     return [(len(got) == 2 and got[0] == want and got[1]["key"] == "game|status|saint-johns",
-             f"one ledger line per Miss, key the check and the team, the Event id beside it: {got}")]
+             f"one ledger line per Miss, key the check and the team, the Event id beside it: {got}"),
+            ([m.get("why") for m in colon] == ["uw-whitewater has no logo", "waiting_logo: not in the Town feed, not followed live"],
+             f"each line carries its why apart, a title with ': ' or not: {colon}")]
 
 
 def sidearm_read():
