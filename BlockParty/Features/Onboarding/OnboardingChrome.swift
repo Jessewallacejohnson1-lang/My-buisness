@@ -393,7 +393,11 @@ struct OnboardingWhitePill: View {
     var refused = 0
     /// The white boxes' thin grey edge, so it shows on Log in's white (BP app launch-ready 30).
     var edge = false
+    /// The Welcome's: Apple's glass tinted dark grey, white words, Apple's own press (Jesse, 2026-12-11, onboarding 64).
+    var glass = false
     let action: () -> Void
+
+    private var ink: Color { glass ? Hue.welcomeGlassInk : Hue.onBrandDisc }
 
     var body: some View {
         Button { if !busy { action() } } label: {
@@ -401,12 +405,13 @@ struct OnboardingWhitePill: View {
                 icon.frame(width: 19, height: 19)
                 Text(title).font(.apple(17, weight: .semibold))
             }
-            .foregroundStyle(Hue.onBrandDisc)
+            .foregroundStyle(ink)
             .frame(maxWidth: .infinity, minHeight: 48)
             .overlay(Capsule().strokeBorder(Hue.whiteBoxEdge, lineWidth: edge ? 1 : 0))
             .contentShape(Capsule())
+            .glassEffect(glass ? .regular.tint(Hue.welcomeGlass).interactive() : .identity, in: Capsule())
         }
-        .buttonStyle(WhitePillPress())
+        .buttonStyle(WhitePillPress(white: !glass))
         .noShake(refused)
         .onChange(of: refused) { Haptics.error() }
         .accessibilityLabel(title)   // the spinner too
@@ -414,7 +419,7 @@ struct OnboardingWhitePill: View {
 
     @ViewBuilder private var icon: some View {
         if busy {
-            ProgressView().tint(Hue.onBrandDisc)
+            ProgressView().tint(ink)
         } else if let symbol {
             Image(systemName: symbol).font(.glyph(19, weight: .medium))
         } else {
@@ -424,14 +429,20 @@ struct OnboardingWhitePill: View {
     }
 }
 
-/// The squish, on a white pill that greys under the finger.
+/// The squish, on a white pill that greys under the finger; a glass one leaves the press to Apple's glass.
 private struct WhitePillPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .animation(.easeOut(duration: Press.inSeconds)) {
-                $0.background(configuration.isPressed ? Hue.welcomePillDown : Hue.welcomePill, in: Capsule())
-            }
-            .press(.squish, down: configuration.isPressed)
+    var white = true
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if white {
+            configuration.label
+                .animation(.easeOut(duration: Press.inSeconds)) {
+                    $0.background(configuration.isPressed ? Hue.welcomePillDown : Hue.welcomePill, in: Capsule())
+                }
+                .press(.squish, down: configuration.isPressed)
+        } else {
+            configuration.label
+        }
     }
 }
 
