@@ -65,6 +65,9 @@ enum SampleClaim {
                                                                                 "kind": $0.kind]] : nil } ?? []
         // Bad Habit Brewing's real Insights, read on Dec 8, 2026 (business-accounts 11), for 7, 30 or 90 days.
         case "rpc/insights": value = insights(days: args["p_days"] as? Int ?? 30) ?? NSNull()
+        // Its Town card's mark, as the live `place_mark` answers it: Switch, You and the tab bar show it (14).
+        case "rpc/place_mark" where entry == "bad-habit-brewing":
+            value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
         case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
             value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
         default: return nil
