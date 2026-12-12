@@ -62,6 +62,8 @@ struct Insights: Decodable, Equatable {
         let men: Double?
         /// Followers' views in eight three-hour parts of the Town day, from midnight.
         let activeTimes: [Int]
+        /// The same views by day of the week, Sunday first (business-accounts 20).
+        let activeDays: [Int]
     }
 }
 
@@ -82,6 +84,12 @@ struct InsightsAPI {
         let args: [String: Any] = mine.kind == "page"
             ? ["p_page": mine.target, "p_days": days] : ["p_place": mine.target, "p_days": days]
         return try Supabase.decode(await db.rpc("insights", args))
+    }
+
+    /// Only the people reached in the last 30 days, for the strip on your own page (business-accounts 20).
+    func reach(_ mine: OwnerModel.Mine) async throws -> Int {
+        let args: [String: Any] = mine.kind == "page" ? ["p_page": mine.target] : ["p_place": mine.target]
+        return try Supabase.decode(await db.rpc("insights_reach", args))
     }
 
     /// The server said this account doesn't run it (its Claim dropped): the tab goes back to Daily.
@@ -135,12 +143,20 @@ enum InsightsWords {
     /// "+1", "0", "-2": a follower count that moved.
     static func signed(_ n: Int) -> String { n > 0 ? "+\(n)" : "\(n)" }
 
-    /// The busiest three-hour part, "6 to 9 PM"; nil when nobody looked.
-    static func busiest(_ parts: [Int]) -> String? {
+    /// The busiest days and three-hour part, Instagram's "Fri and Sat, 6 to 9 PM"; nil when nobody looked. Days come
+    /// Sunday first from the server and read Monday first, so a weekend is "Sat and Sun"; a lone day with views is
+    /// named alone, and a tie keeps the earlier day.
+    static func busiest(_ parts: [Int], days: [Int] = []) -> String? {
         guard let top = parts.indices.max(by: { parts[$0] < parts[$1] }), parts[top] > 0 else { return nil }
         func hour(_ h: Int) -> (Int, String) { (h % 12 == 0 ? 12 : h % 12, h < 12 || h == 24 ? "AM" : "PM") }
         let (a, am) = hour(top * 3), (b, bm) = hour(top * 3 + 3)
-        return am == bm ? "\(a) to \(b) \(bm)" : "\(a) \(am) to \(b) \(bm)"
+        let hours = am == bm ? "\(a) to \(b) \(bm)" : "\(a) \(am) to \(b) \(bm)"
+        let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        let week = days.count == 7 ? Array(days[1...] + days[..<1]) : []
+        let picked = week.indices.filter { week[$0] > 0 }
+            .sorted { (week[$0], -$0) > (week[$1], -$1) }.prefix(2).sorted()
+        guard !picked.isEmpty else { return hours }
+        return "\(picked.map { names[$0] }.joined(separator: " and ")), \(hours)"
     }
 
     /// A running total of follows less unfollows, from the followers before the period, for the growth line.
