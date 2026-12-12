@@ -7,7 +7,9 @@ asking (Jesse, 2026-11-09: "i dont have to accept rather it has evals to make su
 
 `prepare` takes the teams with no logo that have a game waiting, at most MAX, rotated by the day so a team never
 found doesn't block the rest, and looks each one up: the state league's school page first (free, and its robots.txt
-allows it), then Wikipedia for a team the league doesn't list (out of state, a college). A co-op with no page of its
+allows it), then Wikipedia for a team the league doesn't list (out of state, a college). A college
+opponent (a team waiting on an SJU or CSB game) is looked up by its athletics article: its athletics site's logo first
+(SIDEARM's CDN, the file its home page names), else the article's (learning-loops 26). A co-op with no page of its
 own takes its first school's logo, and the report says so (the agent's default, 2026-11-09). Check 1 is here: the
 page's title names the team's school, word for word both ways. The logos go on one sheet for a helper on the cheap
 model, who answers yes, no or unsure for each (sources/models/team-logo.md, check 2; its eval is
@@ -45,6 +47,7 @@ BOUND = "https://www.gobound.com/mn/schools/"
 BOUND_GAME = re.compile(r"https?://(?:www\.)?gobound\.com/direct/comps/[a-z0-9]+/show$")  # a game's own page on Bound
 BOUND_BRAND = "/brand/"  # Bound's own picture, on a page for a school it doesn't have
 WIKI = "https://en.wikipedia.org/w/api.php"
+WIKIDATA = "https://www.wikidata.org/w/api.php"  # an article's official website (P856)
 WIKI_GAP = 4   # Wikipedia answered 429 after five quick lookups (find_wiki.py, 2026-10-20)
 WIKI_TRIES = 2    # a lookup Wikipedia tells to slow down is tried once more
 WIKI_BACKOFF = 15  # seconds to wait when its 429 names no Retry-After
@@ -203,7 +206,9 @@ def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep):
     """Wikipedia's API, 4 s apart. Its robots.txt is for crawlers; the API is how it asks to be read. A "slow down"
     (429 or 503) waits as long as it asks, up to a minute, then tries once more: from the cloud routine
     every lookup was answered 429 and skipped, and no logo went live from 2026-11-15 (BP app game-card 30)."""
-    req = urllib.request.Request(f"{WIKI}?{urllib.parse.urlencode({**params, 'format': 'json', 'maxlag': 5})}",
+    api = WIKIDATA if params.get("_api") == "wikidata" else WIKI
+    params = {k: v for k, v in params.items() if k != "_api"}
+    req = urllib.request.Request(f"{api}?{urllib.parse.urlencode({**params, 'format': 'json', 'maxlag': 5})}",
                                  headers={"User-Agent": run.UA})
     for attempt in range(WIKI_TRIES):
         sleep(WIKI_GAP)
@@ -220,14 +225,68 @@ def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep):
             sleep(min(max(wait, WIKI_BACKOFF * (attempt + 1)), 60))
 
 
-def from_wikipedia(team, ask=wiki):
+def official_site(title, ask=wiki):
+    """An article's official website, from its Wikidata item (P856), or None."""
+    pages = ask({"action": "query", "prop": "pageprops", "titles": title, "redirects": 1}).get("query", {}).get("pages", {})
+    item = next(iter(pages.values()), {}).get("pageprops", {}).get("wikibase_item")
+    if not item:
+        return None
+    claims = ask({"_api": "wikidata", "action": "wbgetclaims", "entity": item, "property": "P856"}).get("claims", {})
+    site = next((c["mainsnak"].get("datavalue", {}).get("value") for c in claims.get("P856", [])), None)
+    return site if isinstance(site, str) and site.startswith("http") else None
+
+
+SIDEARM_LOGO = re.compile(r"https://[a-z0-9]+\.cloudfront\.net/sidearm\.(?:nextgen\.)?sites/[a-z0-9.-]+/images/logos/site/site\.png")
+
+
+def from_sidearm_site(site, get=run.fetch):
+    """A SIDEARM athletics site's team logo: the file its home page names in og:image, on SIDEARM's CDN
+    (images.sidearmdev.com/convert?url=<the cloudfront file>). The site's own /images/ is robots-disallowed, so only the
+    CDN's copy is read. None for a site that isn't SIDEARM's."""
+    _, page = get(site)
+    og = (re.search(r'property="og:image"\s+content="([^"]+)"', page) or re.search(r'content="([^"]+)"\s+property="og:image"', page))
+    wrapped = re.match(r"https://images\.sidearmdev\.com/convert\?url=([^&]+)", htmllib.unescape(og.group(1))) if og else None
+    url = urllib.parse.unquote(wrapped.group(1)) if wrapped else ""
+    return url if SIDEARM_LOGO.fullmatch(url) else None
+
+
+def from_infobox(name, university, ask=wiki):
+    """The athletics article a university's infobox names as its nickname: its link ("[[Transylvania Pioneers|Pioneers]]"),
+    or the school and the nickname for one with no link ("Thunder": "Trine Thunder"); None when that is no athletics
+    title of this school."""
+    if not university:
+        return None
+    text = ask({"action": "parse", "page": university, "prop": "wikitext", "section": 0, "redirects": 1}
+               ).get("parse", {}).get("wikitext", {}).get("*", "")
+    said = re.search(r"^\s*\|\s*(?:sports_)?nickname\s*=\s*(.+)$", text, re.M)
+    if not said:
+        return None
+    link = re.match(r"\[\[([^|\]]+)", said.group(1).strip())
+    plain = re.sub(r"<ref.*|\{\{.*|\[\[|\]\]", "", said.group(1)).strip()
+    title = link.group(1).strip() if link else f"{name} {plain}"
+    return title if athletics(title, name) else None
+
+
+def from_wikipedia(team, ask=wiki, get=run.fetch):
     """The team's school's article on Wikipedia, when its title passes check 1, and its first image named like a
-    logo; None when there is none."""
+    logo; None when there is none. A college team's is its athletics article, and its athletics site's logo comes
+    first (learning-loops 26: a university's article shows a seal)."""
     fits, said = (athletics, "athletics") if team.get("college") else (names, "school")
     hits = ask({"action": "query", "list": "search", "srsearch": f"{team['name']} {said}", "srlimit": 5})["query"]["search"]
     title = next((h["title"] for h in hits if fits(h["title"], team["name"])), None)
+    if not title and team.get("college"):
+        title = from_infobox(team["name"], next((h["title"] for h in hits if names(h["title"], team["name"])), None), ask)
     if not title:
         return None
+    site = official_site(title, ask) if team.get("college") else None
+    try:
+        logo = site and from_sidearm_site(site, get)
+    except Exception as e:  # a site that won't answer: the article's logo
+        print(f"[logos] {site} not read: {' '.join(str(e).split())[:100]}")
+        logo = None
+    if logo:
+        return {"title": title, "logo": logo, "nickname": "", "colors": "", "town": "", "page": site,
+                "source": "its athletics site", "coop": None}
     files = [f for f in ask({"action": "parse", "page": title, "prop": "images", "redirects": 1}).get("parse", {}).get("images", [])
              if WIKI_LOGO.search(f) and "commons-logo" not in f.lower()]
     if not files:
@@ -677,7 +736,49 @@ def selftest():
        == "Wisconsin–Stevens Point Pointers"
        and (from_wikipedia({"name": "Wooster", "college": True}, college_ask) or {}).get("title") == "Wooster Fighting Scots",
        "a college team: its athletics article, not the university's, another school's or its town's")
-    ok(from_wikipedia({"name": "Trine", "college": True}, college_ask) is None,
+    # Every SIDEARM athletics site shows its team logo at /images/logos/site/site.png, under a robots.txt that refuses
+    # /images/; its home page names the same file on SIDEARM's CDN in og:image (Jesse, 2026-12-12: "one easy search
+    # found it https://trinethunder.com/sports/mens-basketball"). The site is the athletics article's official website.
+    def site_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "Trine University"}, {"title": "Trine Thunder"}]}}
+        if params.get("prop") == "pageprops":
+            return {"query": {"pages": {"7": {"title": "Trine Thunder", "pageprops": {"wikibase_item": "Q7842147"}}}}}
+        if params.get("action") == "wbgetclaims":
+            assert params["_api"] == "wikidata" and params["entity"] == "Q7842147" and params["property"] == "P856"
+            return {"claims": {"P856": [{"mainsnak": {"datavalue": {"value": "https://trinethunder.com/"}}}]}}
+        raise AssertionError(f"Wikipedia's logo file asked for: {params}")
+    cdn = "https://dbukjj6eu5tsf.cloudfront.net/sidearm.sites/trine.sidearmsports.com/images/logos/site/site.png"
+    home = (f'<meta property="og:image" content="https://images.sidearmdev.com/convert?url={urllib.parse.quote(cdn, safe="")}'
+            '&amp;type=jpeg&amp;width=1200">')
+    read = []
+    got = from_wikipedia({"name": "Trine", "college": True}, site_ask, get=lambda u: read.append(u) or (200, home))
+    ok(got and got["logo"] == cdn and got["page"] == "https://trinethunder.com/" and got["source"] == "its athletics site"
+       and got["title"] == "Trine Thunder" and read == ["https://trinethunder.com/"],
+       f"a college team: its athletics site's logo first, from SIDEARM's CDN as its home page names it: {got}")
+    plain = from_wikipedia({"name": "Trine", "college": True},
+                           lambda p: college_ask(p) if p.get("action") == "parse" or "titles" in p and "File:" in p["titles"]
+                           else site_ask(p), get=lambda u: (200, '<meta property="og:image" content="https://x/hero.jpg">'))
+    ok(plain and plain["source"] == "Wikipedia" and plain["title"] == "Trine Thunder",
+       f"a site that isn't SIDEARM's: the athletics article's logo: {plain}")
+    # Wikipedia's search often misses the athletics article ("Transylvania athletics" finds only the university):
+    # the university's infobox names it, linked or as the nickname alone (Trine's "Thunder").
+    def infobox_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "Transylvania University"}, {"title": "Andy Samberg"}]}}
+        if params.get("prop") == "wikitext":
+            assert params["page"] == "Transylvania University", params
+            return {"parse": {"wikitext": {"*": "{{Infobox university\n | sports_nickname       = [[Transylvania Pioneers|Pioneers]]\n"
+                                                 "| mascot = Raf, [[Rafinesque's big-eared bat]]\n}}"}}}
+        return college_ask(params)
+    ok((from_wikipedia({"name": "Transylvania", "college": True}, infobox_ask) or {}).get("title") == "Transylvania Pioneers",
+       "the athletics article the university's infobox links as its nickname")
+    trine = lambda p: ({"parse": {"wikitext": {"*": "| nickname = Thunder\n| mascot = Storm, a white tiger\n"}}}
+                       if p.get("prop") == "wikitext" else college_ask(p))
+    ok((from_wikipedia({"name": "Trine", "college": True}, trine) or {}).get("title") == "Trine Thunder",
+       "a nickname with no link: the school and its nickname, as athletics articles are named")
+    ok(from_wikipedia({"name": "Trine", "college": True},
+                      lambda p: {"parse": {}} if p.get("prop") == "wikitext" else college_ask(p)) is None,
        "a college with no athletics article: nothing, never the university's seal")
     db = FakeDb(answers={"club_events?": [{"team_ids": ["saint-johns", "wooster"], "sport": "Basketball",
                                            "source_name": "SJU Athletics"},
