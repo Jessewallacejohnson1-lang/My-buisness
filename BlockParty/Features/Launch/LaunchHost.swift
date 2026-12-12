@@ -120,7 +120,8 @@ struct LaunchHost<Content: View>: View {
             // and caught by `LaunchBallTests`, 2026-11-01). Under the Welcome's slide the Welcome draws the
             // still itself, under its page (`LaunchStill`): a zIndex over this layer never took (onboarding 64).
             .opacity(stage.finished || stage.under ? 0 : 1)
-            .allowsHitTesting(!stage.finished)
+            // Under the Welcome's slide its pills answer at once (onboarding 64 review).
+            .allowsHitTesting(!stage.finished && !stage.under)
             // VoiceOver hears "Block Party" once, and its focus stays in the app.
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("launch")

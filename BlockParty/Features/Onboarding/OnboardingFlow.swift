@@ -1244,7 +1244,9 @@ struct OnboardingWelcome: View {
         .onDisappear { LaunchStage.shared.welcomeWaits = false }
         .onChange(of: LaunchStage.shared.landed, initial: true) { _, landed in
             guard landed, down else { return }
-            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: LaunchMotion.welcomeSlide)) { down = false }
+            withAnimation(.timingCurve(LaunchMotion.slideCurve, duration: LaunchMotion.welcomeSlide)) { down = false } completion: {
+                still = false   // under the page, so it goes unseen; left in, it tinted the Welcome's fade to Log in
+            }
         }
         // Large text grows the headline and pills, never into each other.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
