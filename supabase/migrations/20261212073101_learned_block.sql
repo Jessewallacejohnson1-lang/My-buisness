@@ -1,11 +1,11 @@
 -- The morning report's Learned block (BP app docs/plans/learning-loops, ticket 03): each Learning loop's Misses in,
 -- fixed, waiting for Jesse's yes and Repeats, from the ledger (private.learned, private.learned_runs:
--- 20261211231022_learning_ledger.sql, ticket 02).
+-- 20261212073059_learning_ledger.sql, ticket 02).
 --
 --   morning_problems        20261208050807_claims_in_review.sql's line for line, plus one line when the day before had a
 --                           Repeat or a fix undone (the 8 AM email is for what went wrong).
 --
--- The block's read, public.learned_since, is 20261211231022_learning_ledger.sql's.
+-- The block's read, public.learned_since, is 20261212073059_learning_ledger.sql's.
 --
 -- Roll back: put morning_problems back from 20261208050807_claims_in_review.sql.
 
