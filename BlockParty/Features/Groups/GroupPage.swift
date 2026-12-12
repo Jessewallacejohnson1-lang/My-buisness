@@ -7,7 +7,9 @@
 //  Event page's round back and share buttons; a sheet over their bottom edge with the name, what
 //  kind of group and the town, when and where it meets, its members (from one up), About, its
 //  next get-togethers and its own website; and Meetup's charcoal Join group pill floating at the
-//  bottom, which joins in one tap (ticket 06, `RealLifeActions`).
+//  bottom, which joins in one tap (ticket 06, `RealLifeActions`). Since start-a-group 10 (Figma frames 4 and 7, Jesse's
+//  yes 2026-12-11) the sheet's rows are Clubhouse's cards in the Admin's colour (`GroupCards`): Pinned, Next, Group
+//  chat, Calendar, Members; and for a member the pill is "+ Invite", which opens Invite friends.
 //
 //  PRODUCT RULE: never a zero count or a placeholder. Every row is absent when its data is.
 //
@@ -58,6 +60,14 @@ struct GroupPage: View {
     @State private var editing = false
     /// Leave group? on a Group that asks first (`TownGroup.asksToLeave`).
     @State private var leaving = false
+    /// A member's •••: Leave group (start-a-group 10: the pill is Invite now).
+    @State private var memberMenu = false
+    /// Invite friends, the members' pill's sheet (start-a-group 10, frame 7).
+    @State private var inviting = false
+    /// The Calendar card's page.
+    @State private var showingCalendar = false
+    /// The faces on the cards (`get_group_faces`): none until read, and none for anyone not inside the Group.
+    @State private var faces = GroupFaces()
 
     /// A private Group you aren't in: Ask to join, and none of its time, place, members or chat.
     private var locked: Bool { group.locked(member: actions.member(group).isMember) }
@@ -74,7 +84,6 @@ struct GroupPage: View {
         static let heroAspect: CGFloat = 420.0 / 256.0
         static let kindTop: CGFloat = 6
         static let whenTop: CGFloat = 2
-        static let membersTop: CGFloat = 16
         static let sectionTop: CGFloat = 24
         static let sectionBodyTop: CGFloat = 6
         /// The old Coming up's rows, kept by You's Coming up: a 64 pt date tile with 12 pt corners, the words 12 pt
@@ -134,7 +143,7 @@ struct GroupPage: View {
             JoinRequestsPage(group: group, waiting: Binding { waiting ?? 0 } set: { waiting = $0 })
         }
         .sheet(isPresented: $editing) {
-            EditGroupSheet(group: group) { groups.saved($0) } handedOver: {
+            EditGroupSheet(group: group, look: look) { groups.saved($0) } handedOver: {
                 var handed = group
                 handed.requests = nil
                 groups.saved(handed)
@@ -144,21 +153,13 @@ struct GroupPage: View {
                 dismiss()
             }
         }
-        .sheet(isPresented: $newEvent) {
-            NewPostSheet(places: places, me: profile, onShared: {
-                HelloInbox.shared.add(.posted($0))
-                Task { await loadCalendar() }
-            }, group: group)
-            .presentationDragIndicator(.visible)
+        .navigationDestination(isPresented: $showingCalendar) { calendarPage }
+        .sheet(isPresented: $inviting) {
+            GroupInviteSheet(group: group, members: actions.member(group).count)
+                .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $settingMeets) {
-            GroupMeetsSheet(group: group, rule: calendar.rule, places: places) { schedule, place in
-                var met = group
-                met.schedule = schedule
-                met.location = place
-                groups.saved(met)
-                Task { await loadCalendar() }
-            }
+        .confirmationDialog("", isPresented: $memberMenu) {
+            Button("Leave group", role: .destructive) { toggle() }
         }
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
         // Left while still waiting on its checks, and the Groups were read again without it.
@@ -168,11 +169,14 @@ struct GroupPage: View {
         #if DEBUG
         // `-group-admin edit|hand|close`: Edit group open at launch.
         .task { if ["edit", "hand", "close"].contains(LaunchFlags.value(.groupAdmin) ?? "") { editing = true } }
-        // `-group-admin event|meets`: New event with the Group as host, or Add when you meet, open at launch.
+        // `-group-admin event|meets`: the Calendar's page with New event (the Group as host) or Add when you meet open
+        // over it at launch; `calendar` the page alone; `invite` Invite friends open.
         .task {
             switch LaunchFlags.value(.groupAdmin) {
-            case "event": newEvent = true
-            case "meets": setMeets()
+            case "event": showingCalendar = true; newEvent = true
+            case "meets": showingCalendar = true; setMeets()
+            case "calendar": showingCalendar = true
+            case "invite": inviting = true
             default: break
             }
         }
@@ -202,6 +206,33 @@ struct GroupPage: View {
             calendar = read
             calendarRead = true
         }
+    }
+
+    /// The cards' look and faces. Only those inside the Group are sent faces; a failed read keeps what's shown.
+    private func loadFaces() async {
+        #if DEBUG
+        if group.id == "sample-group" {
+            let people = Neighbor.samples.filter { $0.relation != .blocked }
+                .map { GroupFace(userId: $0.id, displayName: $0.displayName, avatarUrl: $0.avatarUrl) }
+            faces = GroupFaces(members: Array(people.prefix(6)), chat: Array(people.dropFirst(1).prefix(3)),
+                               next: Array(people.dropFirst(3).prefix(3)), nextCount: 8)
+            return
+        }
+        #endif
+        guard inside else { faces = GroupFaces(); return }
+        if let read = await groups.faces(group.id, next: next) { faces = read }
+    }
+
+    private func loadLook() async {
+        #if DEBUG
+        if group.id == "sample-group" {
+            if groups.looks[group.id] == nil {
+                groups.showLook(group.id, GroupLook(colour: .green, pinned: "Bring what you're working on. Thread and tea are on us."))
+            }
+            return
+        }
+        #endif
+        await groups.readLook(group.id)
     }
 
     /// When you meet opens on the rule the Calendar read: a tap before the read answers reads it first, as Save
@@ -293,9 +324,12 @@ struct GroupPage: View {
         HStack(spacing: 0) {
             EventPage.circleButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
             Spacer(minLength: 0)
-            // The Admin's alone (start-a-group 04), beside Share as the Event page's heart is.
+            // The Admin's opens Edit group (start-a-group 04), beside Share as the Event page's heart is; a member's,
+            // Leave group, which the pill said before it turned into Invite (start-a-group 10).
             if group.isAdmin {
                 EventPage.circleButton(glyph: Image(systemName: "ellipsis"), label: "Edit group") { editing = true }
+            } else if actions.member(group).isMember, group.status != .rejected {
+                EventPage.circleButton(glyph: Image(systemName: "ellipsis"), label: "More") { memberMenu = true }
             }
             EventPage.circleButton(
                 glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share"
@@ -309,107 +343,260 @@ struct GroupPage: View {
 
     // MARK: The sheet
 
+    /// In it, or running it: the cards that are only for those inside (Pinned, Add, the faces).
+    private var inside: Bool { (actions.member(group).isMember || group.isAdmin) && group.status != .rejected }
+
+    private var look: GroupLook { groups.looks[group.id] ?? GroupLook() }
+
+    /// The Next card's get-together.
+    private var next: TownGroup.Meeting? { locked ? nil : GroupCards.next(group.meetings, now: .now) }
+
     private var sheet: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(group.name)
-                .font(.display(28))
-                .lineSpacing(Event.nameLineSpacing)
-                .foregroundStyle(Hue.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Event.titleTop)
-
-            if locked {
-                // Mock frame 7: the lock and the count on one line, in the kind line's place.
-                Label(Self.privateLine(actions.member(group).count), systemImage: "lock")
-                    .labelStyle(PrivateLineStyle())
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.inkSecondary)
-                    .padding(.top, Metric.kindTop)
-            } else {
-                Text(Self.kindLine(group))
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.inkSecondary)
-                    .padding(.top, Metric.kindTop)
-            }
-
-            // Both checks said no (start-a-group 02): only its starter sees it, and this.
-            if group.status == .rejected {
-                Label("Couldn't start this group", systemImage: "exclamationmark.circle")
-                    .font(.sansSemibold(15))
-                    .foregroundStyle(Hue.ink)
-                    .padding(.top, Metric.whenTop)
-            }
-
-            if !locked, let when = Self.whenLine(group) {
-                Text(when)
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Metric.whenTop)
-            }
-
-            // Counts you the instant you join: the line fades in and the number rolls.
-            if !locked, let members = Self.membersText(actions.member(group).count) {
-                Text(members)
-                    .font(.sansSemibold(15))
-                    .foregroundStyle(Hue.ink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .padding(.top, Metric.membersTop)
-                    .transition(.opacity)
-            }
-
-            // The Admin's asks waiting on a private Group (start-a-group 03).
-            if group.isPrivate, let count = waiting ?? group.requests {
-                requestsRow(count)
-            }
-
-            // Once you're in. The count is right above, so with nothing said it has no second line.
-            if groupChat, !locked {
-            ChatRoomRow(title: "Group chat", isIn: actions.member(group).isMember && group.status != .rejected,
-                        listed: { [id = group.id] in $0.chat(forGroup: id) },
-                        ruled: false, access: { [id = group.id] in try await $0.groupAccess(id) },
-                        route: { [group] _ in .groupChat(group) })
-            }
-
-            if let about = Self.nonempty(group.about) {
-                section("About")
-                Text(about)
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Metric.sectionBodyTop)
-            }
-
-            if locked {
-                MembersOnlyBox().padding(.top, Metric.sectionTop)
-            }
-
-            // The Calendar, in Coming up's place (start-a-group 05): with something on it, or for whoever adds to it.
-            let plans = locked ? [] : GroupCalendar.plans(group, meetings: calendar.meetings, events: events)
-            if !locked, !plans.isEmpty || calendar.adds || group.isAdmin {
-                GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
-                                  meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,
-                                  add: { newEvent = true }, setMeets: setMeets,
-                                  open: { opener?.push($0) }, takeOff: takeOff)
-            }
-
-            if let page = group.pageUrl, let row = BusinessPage.rows([PlaceLink(kind: "website", url: page)]).first {
-                InfoPill(glyph: row.glyph, text: row.text, url: row.url, hint: "Opens the link",
-                         glyphBox: SearchMetric.bizGlyphBox)
-                    .padding(.top, Metric.linkTop)
-            }
+            head.padding(.horizontal, Event.inset)
+            cards
+                .padding(.horizontal, GroupCardMetric.side)
+                .padding(.top, GroupCardMetric.firstCard)
+            tail.padding(.horizontal, Event.inset)
         }
-        .padding(.horizontal, Event.inset)
         .padding(.bottom, Event.contentBottom)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: actions.member(group).count)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: events)
+        .animation(reduceMotion ? nil : Motion.smooth, value: look)
+        .animation(reduceMotion ? nil : Motion.smooth, value: faces)
         .task(id: group.id) { await loadCalendar() }
+        .task(id: group.id) { await loadLook() }
+        .task(id: "\(group.id)|\(inside)|\(next?.day ?? "")|\(next?.time ?? "")") { await loadFaces() }
         .background(Hue.paper, in: UnevenRoundedRectangle(topLeadingRadius: Event.sheetCorner,
                                                          topTrailingRadius: Event.sheetCorner, style: .continuous))
         .padding(.top, hasHero ? 0 : Event.buttonTop + Event.button + Event.noPhotoGap)
+    }
+
+    /// The name, then what kind of Group, the town and its members on one line (frame 4).
+    @ViewBuilder private var head: some View {
+        Text(group.name)
+            .font(.display(28))
+            .lineSpacing(Event.nameLineSpacing)
+            .foregroundStyle(Hue.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, Event.titleTop)
+
+        if locked {
+            // Mock frame 7: the lock and the count on one line, in the kind line's place.
+            Label(Self.privateLine(actions.member(group).count), systemImage: "lock")
+                .labelStyle(PrivateLineStyle())
+                .font(.sans(15))
+                .foregroundStyle(Hue.inkSecondary)
+                .padding(.top, Metric.kindTop)
+        } else {
+            // Counts you the instant you join: the number rolls.
+            Text(Self.headLine(group, members: actions.member(group).count))
+                .font(.sans(15))
+                .foregroundStyle(Hue.inkSecondary)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .padding(.top, Metric.kindTop)
+        }
+
+        // Both checks said no (start-a-group 02): only its starter sees it, and this.
+        if group.status == .rejected {
+            Label("Couldn't start this group", systemImage: "exclamationmark.circle")
+                .font(.sansSemibold(15))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, Metric.whenTop)
+        }
+    }
+
+    /// Frame 4's cards, 10 pt apart, each only with something to say.
+    private var cards: some View {
+        let fill = look.fill
+        let plans = locked ? [] : GroupCalendar.plans(group, meetings: calendar.meetings, events: events)
+        return VStack(spacing: GroupCardMetric.gap) {
+            // The Admin's asks waiting on a private Group (start-a-group 03).
+            if group.isPrivate, let count = waiting ?? group.requests {
+                Button { showingRequests = true } label: {
+                    GroupCard(label: "Requests", fill: fill) {
+                        GroupCardTitle(text: count > 0 ? "\(count) waiting" : "None waiting")
+                    }
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityHint("Opens the requests")
+            }
+
+            if inside, let pinned = look.pinned {
+                GroupCard(label: "Pinned", fill: fill) {
+                    Text(pinned)
+                        .font(.sansSemibold(GroupCardMetric.pinned))
+                        .foregroundStyle(Hue.ink)
+                        .lineSpacing(GroupCardMetric.pinned * 0.3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .transition(.opacity)
+            }
+
+            if let next { nextCard(next, fill: fill) }
+
+            // Once you're in (the chat's own read says).
+            if groupChat, !locked {
+                ChatRoomRow(title: "Group chat", isIn: actions.member(group).isMember && group.status != .rejected,
+                            listed: { [id = group.id] in $0.chat(forGroup: id) ?? Self.sampleChat(id) },
+                            ruled: false, access: { [id = group.id] in try await $0.groupAccess(id) },
+                            route: { [group] _ in .groupChat(group) }, card: fill, faces: faces.chat)
+            }
+
+            // The Calendar (start-a-group 05): with something on it, or for whoever adds to it. Its page has the month.
+            if !locked, !plans.isEmpty || calendar.adds || group.isAdmin {
+                calendarCard(plans, fill: fill)
+            }
+
+            if inside, !faces.members.isEmpty {
+                let others = max(actions.member(group).count - (actions.member(group).isMember ? 1 : 0), faces.members.count)
+                GroupCard(label: "Members", fill: fill) {
+                    MemberFaces(faces: faces.members,
+                                more: GroupCards.more(total: others, shown: min(faces.members.count, GroupCardMetric.members)),
+                                ring: fill)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Self.membersText(actions.member(group).count) ?? "Members")
+                .transition(.opacity)
+            }
+        }
+    }
+
+    /// Next (frame 4): the get-together's day and time, where, Add for a member, and the faces of who added it.
+    private func nextCard(_ next: TownGroup.Meeting, fill: Color) -> some View {
+        let added = GroupAgenda.shared.state(group, next) != .off
+        let me = added && inside ? GroupFace(userId: "me", displayName: profile.displayName, avatarUrl: profile.avatarUrl) : nil
+        let who = GroupCards.nextFaces(others: faces.next, othersCount: faces.nextCount, me: me)
+        let shown = min(who.faces.count, 4)
+        return GroupCard(label: "Next", fill: fill) {
+            GroupCardTitle(text: FeedWhenLine(eventDate: next.day, startTime: next.time)?.text ?? next.what)
+            if let place = GroupCards.nonempty(next.place) ?? GroupCards.nonempty(group.location) {
+                Text(place)
+                    .font(.sans(GroupCardMetric.quiet))
+                    .foregroundStyle(Hue.groupQuiet)
+                    .lineLimit(2)
+                    .padding(.top, GroupCardMetric.quietTop)
+            }
+            if inside {
+                Button {
+                    Haptics.light()
+                    GroupAgenda.shared.toggle(group, next)
+                } label: {
+                    ZStack {
+                        Text("Add").opacity(added ? 0 : 1)
+                        Text("Added").opacity(added ? 1 : 0)
+                    }
+                    .font(.displaySemi(15))
+                }
+                .buttonStyle(MeetupPillStyle(height: GroupCardMetric.add, minWidth: 0, grey: added,
+                                             sidePadding: GroupCardMetric.addSide))
+                .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: added)
+                .accessibilityLabel(added ? "Added to your Calendar" : "Add to your Calendar")
+                .padding(.top, GroupCardMetric.addTop)
+            }
+        } side: {
+            if !who.faces.isEmpty {
+                FaceHeap(faces: Array(who.faces.prefix(shown)), more: GroupCards.more(total: who.count, shown: shown),
+                         ring: fill)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : Motion.smooth, value: who.count)
+    }
+
+    /// Calendar (frame 4): the next four days with something on, as date tiles; a tap opens the month on its page.
+    private func calendarCard(_ plans: [DailyEvent], fill: Color) -> some View {
+        let today = YouCalendar.calendar.startOfDay(for: .now)
+        let days = Array(Set(plans.map { YouCalendar.calendar.startOfDay(for: $0.starts) }).filter { $0 >= today }
+            .sorted().prefix(GroupCardMetric.tiles))
+        return Button { showingCalendar = true } label: {
+            GroupCard(label: "Calendar", fill: fill) {
+                if days.isEmpty {
+                    Text("Nothing planned yet")
+                        .font(.sans(GroupCardMetric.quiet))
+                        .foregroundStyle(Hue.groupQuiet)
+                } else {
+                    HStack(spacing: GroupCardMetric.tileGap) {
+                        ForEach(days, id: \.self) { GroupDateTile(day: $0) }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityHint("Opens the calendar")
+    }
+
+    /// About and the Group's own website, under the cards as before.
+    @ViewBuilder private var tail: some View {
+        if let about = Self.nonempty(group.about) {
+            section("About")
+            Text(about)
+                .font(.sans(15))
+                .foregroundStyle(Hue.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Metric.sectionBodyTop)
+        }
+
+        if locked {
+            MembersOnlyBox().padding(.top, Metric.sectionTop)
+        }
+
+        if let page = group.pageUrl, let row = BusinessPage.rows([PlaceLink(kind: "website", url: page)]).first {
+            InfoPill(glyph: row.glyph, text: row.text, url: row.url, hint: "Opens the link",
+                     glyphBox: SearchMetric.bizGlyphBox)
+                .padding(.top, Metric.linkTop)
+        }
+    }
+
+    /// The Calendar card's page: the month, its days' lists, the + and Add when you meet (start-a-group 05).
+    private var calendarPage: some View {
+        let plans = GroupCalendar.plans(group, meetings: calendar.meetings, events: events)
+        return ScrollView(showsIndicators: false) {
+            GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
+                              meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,
+                              add: { newEvent = true }, setMeets: setMeets,
+                              open: { opener?.push($0) }, takeOff: takeOff)
+                .padding(.horizontal, Event.inset)
+                .padding(.bottom, Event.contentBottom)
+        }
+        .background(Hue.paper.ignoresSafeArea())
+        .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: events)
+        .sheet(isPresented: $newEvent) {
+            NewPostSheet(places: places, me: profile, onShared: {
+                HelloInbox.shared.add(.posted($0))
+                Task { await loadCalendar() }
+            }, group: group)
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $settingMeets) {
+            GroupMeetsSheet(group: group, rule: calendar.rule, places: places) { schedule, place in
+                var met = group
+                met.schedule = schedule
+                met.location = place
+                groups.saved(met)
+                Task { await loadCalendar() }
+            }
+        }
+    }
+
+    /// The sample Group's chat (`-group-admin`), so its card shows a last word; nil for any other.
+    private static func sampleChat(_ id: String) -> Chat? {
+        #if DEBUG
+        guard id == "sample-group" else { return nil }
+        return Chat(chatId: "sample-chat", kind: .club, name: nil, others: [], lastKind: "text",
+                    lastBody: "Who's bringing the good scissors Tuesday?", lastMine: false, lastSender: "Marlene Ostendorf",
+                    lastAt: ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(-120)), unread: true,
+                    request: false, waiting: false, event: nil, lastHost: nil, isHost: nil, lights: nil, clubId: id)
+        #else
+        return nil
+        #endif
     }
 
     private func section(_ title: String) -> some View {
@@ -460,70 +647,38 @@ struct GroupPage: View {
         }
     }
 
-    /// Requests, the Group chat row's own look (`FactRow`): how many wait, and it opens them.
-    private func requestsRow(_ count: Int) -> some View {
-        FactRow(glyph: "person.badge.plus",
-                lines: EventPage.FactLines(first: "Requests", second: count > 0 ? "\(count) waiting" : nil),
-                end: .opens, hint: "Opens the requests") { showingRequests = true }
-            .padding(.top, Metric.membersTop)
-    }
-
+    /// Join group, full width; once you're in, "+ Invite" in the middle (frame 4), which opens Invite friends. It
+    /// stays one button whose pill shrinks into the other over the RSVP pill's 0.18 s, both ways, so VoiceOver keeps
+    /// its place. Leaving is the •••'s.
     private var memberBar: some View {
         let isMember = actions.member(group).isMember
         let failures = actions.memberFailureCount(group.id)
         let size = RSVPArea.Size.page
-        return HStack(spacing: 0) {
-            if isMember {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("You're in!")
-                        .font(.displaySemi(size.top))
-                        .foregroundStyle(Hue.ink)
-                    RSVPArea.leave("Leave group?", size: size, hint: "Takes you out of the group",
-                                   action: toggle)
+        return Button {
+            if isMember { inviting = true } else { toggle() }
+        } label: {
+            // Both faces stay inside the pill and cross-fade as it shrinks.
+            ZStack {
+                Text("Join group")
+                    .opacity(isMember ? 0 : 1)
+                HStack(spacing: GroupCardMetric.invitePlus) {
+                    Image(systemName: "plus").font(.glyph(size.top + 1, weight: .semibold))
+                    Text("Invite")
                 }
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .layoutPriority(1)
-                .transition(.opacity)
-                Spacer(minLength: 12)
+                .opacity(isMember ? 1 : 0)
             }
-            Button {
-                if isMember { ShareCenter.shared.present(.group(group)) } else { toggle() }
-            } label: {
-                // Both faces stay inside the pill and cross-fade as it shrinks; a face swapped
-                // out stayed where the wide pill had been, outside the small one.
-                ZStack {
-                    Text("Join group")
-                        .opacity(isMember ? 0 : 1)
-                    HStack(spacing: RSVPArea.glyphGap) { RSVPArea.invite(size) }
-                        .opacity(isMember ? 1 : 0)
-                }
-                .font(.displaySemi(size.top))
-                .frame(maxWidth: isMember ? nil : .infinity)
-            }
-            .buttonStyle(MeetupPillStyle(height: isMember ? size.pillHeight : Metric.pillHeight,
-                                         minWidth: size.pillMinWidth))
-            .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
-            .accessibilityLabel(isMember ? "Invite" : "Join group")
-            .accessibilityValue(isMember ? "Joined" : "")
+            .font(.displaySemi(size.top))
+            .frame(maxWidth: isMember ? nil : .infinity)
         }
-        // In the group: the Event page's capsule (`EventPage.rsvpBar`), the words 24 pt
-        // in, the pill 5.5 pt from its end, 57 pt tall, a little glass over a white layer.
-        .padding(.leading, isMember ? Event.barWordsInset : 0)
-        .padding(.trailing, isMember ? Event.barPillInset : 0)
-        .padding(.vertical, isMember ? Event.barPillInset : 0)
-        .frame(minHeight: isMember ? Event.barHeight : nil)
-        // The whole capsule takes a touch: a tap between the words and the pill once opened the
-        // group's website, under the bar.
-        .contentShape(Capsule())
-        .glassEffect(isMember ? .regular : .identity, in: Capsule())
-        .background {
-            Capsule()
-                .fill(Hue.surface.opacity(isMember ? Event.barWhite : 0))
-                .allowsHitTesting(false)
-        }
-        .padding(.horizontal, isMember ? Event.inset : Metric.pillSide)
-        // Reduce Motion: shorter, as the RSVP pill (`RSVPArea`); swapping the bar for a cross-fade
-        // would rebuild the button and lose VoiceOver's place.
+        .buttonStyle(MeetupPillStyle(height: Metric.pillHeight, minWidth: 0,
+                                     sidePadding: isMember ? GroupCardMetric.invitePad : 20))
+        .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
+        .accessibilityLabel(isMember ? "Invite" : "Join group")
+        .accessibilityValue(isMember ? "Joined" : "")
+        .accessibilityHint(isMember ? "Invite friends to the group" : "")
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Metric.pillSide)
+        // Reduce Motion: shorter, as the RSVP pill (`RSVPArea`).
         .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: isMember)
         .padding(.bottom, Metric.pillBottom)
         .background {
@@ -565,6 +720,11 @@ struct GroupPage: View {
     /// "Private group · 12 members", mock frame 7; "Private group" before anyone is in it.
     static func privateLine(_ members: Int) -> String {
         ["Private group", membersText(members)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "Running · St. Joseph · 42 members", frame 4: the kind line and the members, never "0 members".
+    static func headLine(_ group: TownGroup, members: Int) -> String {
+        [kindLine(group), membersText(members)].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// "Book club · St. Joseph": the town alone when the group doesn't say what kind it is.

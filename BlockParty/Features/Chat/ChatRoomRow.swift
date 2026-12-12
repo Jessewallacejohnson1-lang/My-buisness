@@ -22,6 +22,10 @@ struct ChatRoomRow: View {
     var pill = false
     /// Told whether it shows, so the pill beside it gives it half the row.
     var shown: Binding<Bool>? = nil
+    /// A Group page's card in this colour (BP app start-a-group 10), in place of the row: the last word, when, and the
+    /// faces of who wrote last.
+    var card: Color? = nil
+    var faces: [GroupFace] = []
 
     @Environment(ChatBook.self) private var chats: ChatBook?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -61,6 +65,17 @@ struct ChatRoomRow: View {
                 .accessibilityHint("Opens the chat")
                 // It comes in as the mock's did, from 85% and faded.
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+            } else if shows, let card {
+                Group {
+                    if read?.state == .ask {
+                        Button { asking = true } label: { chatCard(card) }
+                    } else {
+                        NavigationLink(value: opens) { chatCard(card) }
+                    }
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityHint("Opens the chat")
+                .transition(.opacity)
             } else if shows {
                 VStack(spacing: 0) {
                     if ruled {
@@ -101,6 +116,29 @@ struct ChatRoomRow: View {
                 }
             }
         }
+    }
+}
+
+extension ChatRoomRow {
+    /// The Group chat card (frame 4): "Group chat" with the unread dot, the last word in the title's type, how long
+    /// ago, and the faces of the last three who wrote. Nothing said yet: one quiet line.
+    fileprivate func chatCard(_ fill: Color) -> some View {
+        GroupCard(label: title, dot: chat?.unread == true, fill: fill) {
+            if let chat {
+                GroupCardTitle(text: ChatWords.preview(chat))
+                Text(DateHelpers.ago(chat.lastDate))
+                    .font(.sans(GroupCardMetric.quiet))
+                    .foregroundStyle(Hue.groupQuiet)
+                    .padding(.top, GroupCardMetric.quietTop)
+            } else {
+                Text("No messages yet")
+                    .font(.sans(GroupCardMetric.quiet))
+                    .foregroundStyle(Hue.groupQuiet)
+            }
+        } side: {
+            if !faces.isEmpty { FaceHeap(faces: faces, ring: fill) }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

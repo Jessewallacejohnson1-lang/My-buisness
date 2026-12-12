@@ -13,7 +13,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class GroupAgenda {
-    static let shared = GroupAgenda()
+    static let shared = GroupAgenda(sync: true)
 
     /// How a get-together sits: on with its whole Group (the toast's Add), on by itself (a green
     /// Add), or off.
@@ -33,13 +33,17 @@ final class GroupAgenda {
     private let defaults: UserDefaults
     /// Now, for what's over; the tests hold it still.
     private let clock: () -> Date
+    /// Tells the server each get-together's Add (`set_group_add`, start-a-group 10), for the Next card's faces: the
+    /// app's own does, a test's never. The phone's choice stays the one that counts here.
+    private let sync: Bool
     private static let groupsKey = "groupAgenda.groups"
     private static let addedKey = "groupAgenda.added"
     private static let removedKey = "groupAgenda.removed"
 
-    init(defaults: UserDefaults = .standard, clock: @escaping () -> Date = { Date() }) {
+    init(defaults: UserDefaults = .standard, clock: @escaping () -> Date = { Date() }, sync: Bool = false) {
         self.defaults = defaults
         self.clock = clock
+        self.sync = sync
         groups = Set(defaults.stringArray(forKey: Self.groupsKey) ?? [])
         added = Set(defaults.stringArray(forKey: Self.addedKey) ?? [])
         removed = Set(defaults.stringArray(forKey: Self.removedKey) ?? [])
@@ -73,6 +77,8 @@ final class GroupAgenda {
         groups.insert(group.id)
         if asking?.id == group.id { asking = nil }
         save()
+        // The Next card's get-together (start-a-group 10): the rest stay on this phone.
+        if let next = GroupCards.next(group.meetings, now: clock()) { tell(group, next, on: true) }
     }
 
     /// A green Add, or its Added tapped again.
@@ -86,6 +92,20 @@ final class GroupAgenda {
             if !groups.contains(group.id) { added.insert(key) }
         }
         save()
+        tell(group, meeting, on: state(group, meeting) != .off)
+    }
+
+    /// The server hears it without waiting; a lost write only leaves your face off others' Next card.
+    private func tell(_ group: TownGroup, _ meeting: TownGroup.Meeting, on: Bool) {
+        guard sync else { return }
+        #if DEBUG
+        if group.id == "sample-group" { return }
+        #endif
+        Task {
+            do { try await CommunityAPI(.app).setGroupAdd(group.id, meeting, on: on) } catch {
+                Log.network("GroupAgenda: couldn't tell \(group.id) \(meeting.day) \(on): \(error)")
+            }
+        }
     }
 
     /// The long press's "Remove from Agenda".

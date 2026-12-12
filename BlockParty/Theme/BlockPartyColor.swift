@@ -473,6 +473,26 @@ nonisolated enum Hue {
     static let chatHoldShadow = Color.black.opacity(0.14)
     static let chatHoldEdge   = Color.black.opacity(0.06)
 
+    // MARK: A Group page's cards (BP app start-a-group 10, Figma frames 4 and 5: Clubhouse's cards)
+    // The mock is the light look only; the dark partner is the app's own dark grey, guessed.
+
+    /// The Admin's six card colours, the mock's swatches in order.
+    static let groupCream    = Color(light: 0xF6F5EE, dark: 0x23231F)
+    static let groupGreen    = Color(light: 0xE4EFDF, dark: 0x23231F)
+    static let groupBlue     = Color(light: 0xE3ECF6, dark: 0x23231F)
+    static let groupPink     = Color(light: 0xF4E4E1, dark: 0x23231F)
+    static let groupLilac    = Color(light: 0xECE5F4, dark: 0x23231F)
+    static let groupSand     = Color(light: 0xF6EDD5, dark: 0x23231F)
+    /// A card's label ("Next", "Members") and the members' +36.
+    static let groupLabel    = Color(light: 0x55544F, dark: 0x9C9A93)
+    /// A card's small line under its title ("Millstream Park", "2m").
+    static let groupQuiet    = Color(light: 0x8A8984, dark: 0x9C9A93)
+    /// The +9 at the end of a heap of faces, and its words.
+    static let groupMore     = Color(light: 0xEDEBE3, dark: 0x33332E)
+    static let groupMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
+    /// A swatch's edge in Edit group, and the picked one's ring.
+    static let groupSwatchEdge = Color(light: 0xDAD9D3, dark: 0x45443D)
+
     /// Your bubble's colour at a height on Instagram's 852 pt screen: violet at the top to blue at the bottom.
     /// Measured at 338, 586, 714 and 790; the two ends are guessed.
     static let chatMineScreen: CGFloat = 852

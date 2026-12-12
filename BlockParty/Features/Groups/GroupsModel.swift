@@ -18,6 +18,8 @@ final class GroupsModel {
     private(set) var askFailures: [String: Int] = [:]
     /// An Admin's change to a Group the list doesn't hold (not read yet, or a DEBUG sample), kept until a read has it.
     private var kept: [String: TownGroup] = [:]
+    /// Each Group's card colour and Pinned as last read or saved (start-a-group 10), so a page opens in its colour.
+    private(set) var looks: [String: GroupLook] = [:]
 
     /// Told each fresh read, so `RealLifeActions` knows who's in what (the session sets it).
     @ObservationIgnored var onRead: (([TownGroup]) -> Void)?
@@ -84,6 +86,7 @@ final class GroupsModel {
         kept = [:]
         asked = []
         askFailures = [:]
+        looks = [:]
     }
 
     // MARK: Writes
@@ -150,6 +153,31 @@ final class GroupsModel {
         async let read = api.groupCalendar(id)
         return (try? await found, try? await read)
     }
+
+    /// A Group's look, read again. A failed read keeps the last one.
+    func readLook(_ id: String) async {
+        guard let read = try? await api.groupLook(id) else { return }
+        looks[id] = read ?? GroupLook()
+    }
+
+    /// The Admin's card colour and Pinned: on the page at once once the server has it.
+    func saveLook(_ id: String, _ look: GroupLook) async throws {
+        #if DEBUG
+        if id == "sample-group" { looks[id] = look; return }
+        #endif
+        try await api.setGroupLook(id, look)
+        looks[id] = look
+    }
+
+    /// The faces on a Group page's cards, nil when the read failed or you're not inside the Group.
+    func faces(_ id: String, next: TownGroup.Meeting?) async -> GroupFaces? {
+        (try? await api.groupFaces(id, next: next)) ?? nil
+    }
+
+    #if DEBUG
+    /// A sample Group's look, with no read.
+    func showLook(_ id: String, _ look: GroupLook) { looks[id] = look }
+    #endif
 
     /// The Admin takes one of the Group's own Events off its Calendar.
     func takeOff(_ eventID: String) async throws { try await api.takeOffGroupEvent(eventID) }
