@@ -29,7 +29,7 @@ const PACE = 60_000
 export async function build(
   list: Request[],
   get: (r: Request) => Promise<Response>,
-  put: (file: string, bytes: Uint8Array) => Promise<void>,
+  put: (file: string, bytes: Uint8Array<ArrayBuffer>) => Promise<void>,
   last: Manifest | null,
   now = new Date(),
 ): Promise<{ kept: string[]; failed: string[] } | { paced: string }> {
@@ -64,7 +64,7 @@ if (typeof Deno !== "undefined") Deno.serve(async () => {
     headers: { apikey: publishable, "Content-Type": "application/json" },
     body: r.method === "GET" ? undefined : JSON.stringify(r.body ?? {}),
   })
-  const put = async (file: string, bytes: Uint8Array) => {
+  const put = async (file: string, bytes: Uint8Array<ArrayBuffer>) => {
     const res = await fetch(`${url}/storage/v1/object/${BUCKET}/${TOWN}/${file}`, {
       method: "POST",
       headers: { apikey: secret, Authorization: `Bearer ${secret}`, "Content-Type": "application/json",
