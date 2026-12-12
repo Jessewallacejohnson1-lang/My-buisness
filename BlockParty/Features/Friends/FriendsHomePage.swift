@@ -4,9 +4,10 @@
 //  02, 03 and 04). Since 2026-11-01 the Friends page is a tab (BP app
 //  docs/plans/five-tabs, ticket 02; mock https://claude.ai/artifact/29BVrCrrQ3WeWhS3egMozR): on
 //  top the wordmark, Messages' plane and the Town's logo over the Week, which came from the
-//  Block Party tab when it left (five-tabs 17, `FriendsTop.swift`), then Search's field, the
-//  ways-in card, the accepted lines, Requests, Friends are going (Daily's cards), Groups (yours as You's highlights, then Groups to join with their
-//  next get-together and Join), Suggested for you (Daily's cards) and Your friends.
+//  Block Party tab when it left (five-tabs 17, `FriendsTop.swift`). Since friends 11 the tab is three pills under its
+//  top (`FriendsPills.swift`): Chats, the Friends page and Going chats. The Friends page: the Week, Friends are going
+//  as cards with Message, the friend requests line, Your friends with Message, Groups (yours, then Groups to join),
+//  Suggested for you and the ways-in card. The page Search's People title pushed keeps Search's field and the rows.
 //  Typing finds neighbours by name; a name opens their page; one button on every row and
 //  page follows where the two of you stand (`FriendsBook`).
 //
@@ -84,9 +85,15 @@ struct FriendsHomePage: View {
     /// The Town's Groups, each saying whether you're in it (`get_groups`).
     @Environment(GroupsModel.self) private var townGroups
     @Environment(RealLifeActions.self) private var actions
+    /// Your Going, for Going chats (`RootView`'s).
+    @Environment(YouModel.self) private var you
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @State private var search = NeighborSearch()
+    /// The pill tapped, or the one the tab opened on once your chats were read; nil until then (`shownPill`).
+    @State private var pill: FriendsPill?
+    /// + New chat's sheet.
+    @State private var newChat = false
     /// The list's width, for the faces and photos it reads ahead.
     @State private var width: CGFloat = 0
     @State private var words = Self.debugWords
@@ -101,6 +108,15 @@ struct FriendsHomePage: View {
     /// Opens the new Group's page on the shell's stack once the sheet is down.
     @Environment(\.hostOpener) private var opener
 
+    /// The pill on screen: the one tapped; before that, Chats while your chats are read and once there's one, else the
+    /// Friends page (no account, or no chats).
+    private var shownPill: FriendsPill {
+        if let pill { return pill }
+        guard book.hasAccount() else { return .friends }
+        guard chats.chats != nil else { return .chats }
+        return chats.messages.isEmpty ? .friends : .chats
+    }
+
     private var typing: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// What the search found, less anyone you just blocked.
     private var found: NeighborSearch.State { book.visible(search.state) }
@@ -113,13 +129,25 @@ struct FriendsHomePage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if tab {
-                        // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name").
-                        FriendsMasthead {
-                            // The way into Messages, once there's someone to write to or a chat (five-tabs 05).
-                            if !book.friends.isEmpty || !(chats.chats ?? []).isEmpty { MessagesPlane() }
+                        // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name"). The paper
+                        // plane went: Chats is the first pill (friends 11).
+                        FriendsMasthead { EmptyView() }
+                        FriendsPills(shown: Binding { shownPill } set: { pill = $0 })
+                        switch shownPill {
+                        case .chats: ChatsList()
+                        case .going:
+                            TimelineView(.everyMinute) { context in
+                                GoingChatsList(going: GoingSection.events(model: you, actions: actions, now: context.date) ?? []) {
+                                    week.open(DailyWeek.days(from: DailyClock.now(Date()))[0].start)
+                                }
+                            }
+                        case .friends:
+                            FriendsWeek(top: week)
+                            home(groups: groups, going: going)
                         }
-                        FriendsWeek(top: week)
-                            .padding(.top, FriendsTopMetric.toWeek)
+                        // Clear of the tab bar, and on Chats of + New chat too.
+                        Color.clear.frame(height: DailyMetric.tabBarClearance
+                                          + (shownPill == .chats ? FriendsCardMetric.fab : 0))
                     } else {
                         Text("Friends")
                             .font(.display(34))
@@ -127,13 +155,12 @@ struct FriendsHomePage: View {
                             .frame(height: FriendsMetric.titleLine)
                             .padding(.horizontal, FriendsMetric.side)
                             .accessibilityAddTraits(.isHeader)
+                        FriendsSearchField(words: $words)
+                            .padding(.horizontal, FriendsMetric.side)
+                            .padding(.top, FriendsMetric.titleToField)
+                            .padding(.bottom, FriendsMetric.resultsTop)
+                        if typing { results } else { home(groups: groups, going: going) }
                     }
-                    FriendsSearchField(words: $words)
-                        .padding(.horizontal, FriendsMetric.side)
-                        .padding(.top, FriendsMetric.titleToField)
-                        .padding(.bottom, FriendsMetric.resultsTop)
-                    if typing { results } else { home(groups: groups, going: going) }
-                    if tab { Color.clear.frame(height: DailyMetric.tabBarClearance) }
                 }
                 .padding(.top, tab ? 0 : PageMetric.bar)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -158,6 +185,15 @@ struct FriendsHomePage: View {
                     .accessibilitySortPriority(1)
             }
         }
+        // + New chat floats over Chats, Clubhouse's host a room (mock frame 1).
+        .overlay(alignment: .bottom) {
+            if tab, shownPill == .chats, book.hasAccount() {
+                FriendsNewChatPill { newChat = true }
+                    .padding(.bottom, FriendsCardMetric.fabBottom)
+                    .ignoresSafeArea(edges: .bottom)
+                    .transition(.opacity)
+            }
+        }
         // The Town feed's frosted band behind the clock on the tab, coming in with the first bit of scroll.
         .statusEdge(opacity: tab ? scrolled / FriendsMetric.edgeFade : 0)
         // Nobody found: Apple's empty page, in the middle of the screen.
@@ -168,12 +204,18 @@ struct FriendsHomePage: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $newChat) { NewMessagePage() }
         .sheet(isPresented: $starting) {
             StartGroupSheet(groups: townGroups.all ?? []) { group in opener?.push(group) }
         }
         .onChange(of: words, initial: true) { search.search(words) }
         // Another account asks again, as itself.
+        // Opens on Chats once you have a chat, else on the Friends page (Jesse, 2026-12-11), decided once they're read.
+        .onChange(of: chats.chats == nil, initial: true) { _, reading in
+            if pill == nil, !reading { pill = shownPill }
+        }
         .onChange(of: auth.accountKey) {
+            pill = nil
             search.search(words)
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
@@ -186,6 +228,8 @@ struct FriendsHomePage: View {
         }
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
+        .visitTask { if tab { await chats.refresh() } }
+        .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
 
@@ -200,11 +244,11 @@ struct FriendsHomePage: View {
                 groupsBlock(groups)
             }
         } else {
-            // Ways in under the search, for a real account (friends 05).
-            FriendsWaysCard()
+            // Ways in under the search, for a real account (friends 05); on the tab, at the page's foot (friends 11).
+            if !tab { FriendsWaysCard() }
             if !book.loaded {
                 if book.failed { FailedLine() } else { LoadingRows() }
-            } else if book.isEmpty, townGroups.all != nil, groups.mine.isEmpty, groups.open.isEmpty, book.suggested.isEmpty {
+            } else if !tab, book.isEmpty, townGroups.all != nil, groups.mine.isEmpty, groups.open.isEmpty, book.suggested.isEmpty {
                 // Nothing at all to show once the groups have been read: the page that invites, in
                 // place of Apple's empty page. A new neighbour otherwise gets Groups to join and
                 // Suggested for you (Jesse, five-tabs mock round 1).
@@ -237,7 +281,26 @@ struct FriendsHomePage: View {
             }
         case .groups: groupsBlock(groups)
         case .suggested: PeopleYouMayKnowSection(people: book.suggested, title: nil, side: FriendsMetric.side)
+        case .goingCard(let event):
+            // Each minute, so "In 20 min" counts down and turns Now.
+            TimelineView(.everyMinute) { context in FriendsGoingCard(event: event, now: context.date) }
+                .padding(.horizontal, FriendsCardMetric.listSide)
+                .padding(.bottom, FriendsCardMetric.cardGap)
+        case .requests:
+            RequestsLine(people: book.requests,
+                         words: book.requests.count == 1 ? "1 friend request" : "\(book.requests.count) friend requests",
+                         route: FriendsRoute.requests)
+                .padding(.horizontal, FriendsCardMetric.listSide)
+        case .friend(let person): FriendMessageRow(person: person, line: goingLine(person, going: going))
+        case .invite: FriendsEmptyInviteLine()
+        case .ways: FriendsWaysCard().padding(.top, FriendsMetric.sectionTop)
         }
+    }
+
+    /// "Going to Trivia Night": the first Event on the page a friend is going to.
+    private func goingLine(_ person: Neighbor, going: [DailyEvent]) -> String? {
+        going.first { FriendsGoingMatch.friends($0.item.friendsGoing, in: [person]).isEmpty == false }
+            .map { "Going to \($0.item.title)" }
     }
 
     /// What a row draws from the network, and about how tall it stands: a face at its own size, the first two
@@ -267,6 +330,16 @@ struct FriendsHomePage: View {
                                 height: CGFloat(shown.count + 1) * FriendsMetric.row)
         case .suggested:
             return faces(Array(book.suggested.prefix(3)), side: DailyPeopleMetric.face, height: DailyPeopleMetric.card.height)
+        case .goingCard(let event):
+            var pictures = FeedPictures(faces: event.item.friendsGoing.compactMap(\.photo),
+                                        height: FriendsCardMetric.cardMin + FriendsCardMetric.cardGap)
+            if let url = event.photo { pictures.photos.append(.init(url: url, box: CGSize(width: FriendsCardMetric.labelPicture, height: FriendsCardMetric.labelPicture), fit: false)) }
+            return pictures
+        case .requests:
+            return faces(Array(book.requests.prefix(2)), side: FriendsCardMetric.requestFace, height: FriendsMetric.row)
+        case .friend(let person):
+            return faces([person], side: FriendsCardMetric.friendFace, height: FriendsMetric.row)
+        case .invite, .ways: return FeedPictures(height: FriendsMetric.row)
         }
     }
 
@@ -277,6 +350,9 @@ struct FriendsHomePage: View {
         case accepted(Neighbor), title(String, more: FriendsRoute?), person(Neighbor, waiting: Bool)
         /// The sideways rows and the Groups block, one row each.
         case going, groups, suggested
+        /// The tab's Friends page (friends 11): a Friends are going card, the friend requests line, a friend with
+        /// Message, the page with nobody yet, the ways-in card at the foot.
+        case goingCard(DailyEvent), requests, friend(Neighbor), invite, ways
 
         var id: String {
             switch self {
@@ -286,6 +362,11 @@ struct FriendsHomePage: View {
             case .going: "going"
             case .groups: "groups"
             case .suggested: "suggested"
+            case .goingCard(let event): "going:" + event.id
+            case .requests: "requests"
+            case .friend(let person): "friend:" + person.id
+            case .invite: "invite"
+            case .ways: "ways"
             }
         }
     }
@@ -306,6 +387,29 @@ struct FriendsHomePage: View {
     }
 
     private func rows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {
+        tab ? pageRows(groups: groups, going: going) : pushedRows(groups: groups, going: going)
+    }
+
+    /// The tab's Friends page, in the mock's order (friends 11, frame 2): who's going where, the friend requests line,
+    /// nobody yet, your friends, then what was there before, Groups and Suggested for you, and the ways-in card.
+    private func pageRows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {
+        var rows = book.accepted.map(Row.accepted)
+        let requests = book.requests, friends = book.friends
+        rows += going.prefix(FriendsCardMetric.goingShown).map(Row.goingCard)
+        if !requests.isEmpty { rows.append(.requests) }
+        if friends.isEmpty, requests.isEmpty, going.isEmpty { rows.append(.invite) }
+        if !friends.isEmpty {
+            let shown = Self.shown(friends, first: book.justConfirmed, limit: FriendsMetric.friendsShown)
+            rows += [.title("Your friends", more: shown.count < friends.count ? .allFriends : nil)] + shown.map(Row.friend)
+        }
+        // Always, for its Start a group row (start-a-group 02).
+        rows += [.title("Groups", more: groups.open.count > FriendsMetric.groupsShown ? .groups : nil), .groups]
+        if !book.suggested.isEmpty { rows += [.title("Suggested for you", more: nil), .suggested] }
+        rows.append(.ways)
+        return rows
+    }
+
+    private func pushedRows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {
         // `friends-sections`, in the mock's order (five-tabs 02).
         var rows = book.accepted.map(Row.accepted)
         let requests = book.requests, friends = book.friends

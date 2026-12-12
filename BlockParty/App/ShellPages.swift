@@ -42,6 +42,7 @@ struct ShellPages: ViewModifier {
                     case .contacts: FriendsContactsPage()
                     case .allFriends: FriendsAllPage(groups: false)
                     case .groups: FriendsAllPage(groups: true)
+                    case .requests: FriendsAllPage(groups: false, requests: true)
                     case .followers: FollowersPage()
                     }
                 }

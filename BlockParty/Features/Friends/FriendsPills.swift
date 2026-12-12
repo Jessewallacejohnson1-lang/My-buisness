@@ -1,0 +1,766 @@
+//
+//  FriendsPills.swift
+//  Block Party — the Friends tab's three pills (BP app friends 11): Chats, where it opens once you have a chat, the
+//  Friends page and Going chats, in Clubhouse's cream cards with a heap of faces (Reference
+//  `references/group-inside/clubhouse-home.png`; mock frames 1 to 3 and 6 to 10, `mock.html`, `mock2.html`, Jesse's
+//  yes 2026-12-11). Chats is every chat, unread first; Going chats one card for each Event you're Going to; the Friends
+//  page's own cards (Friends are going, with Message) are here too. An empty pill shows one line and one button.
+//
+
+import SwiftUI
+
+/// Sizes from the mock Jesse said yes to, drawn at 1 CSS px = 1 pt (`references/group-inside/mock.css`, `mock2.css`).
+nonisolated enum FriendsCardMetric {
+    // The pills (`.chips`, `.chip`).
+    static let pill: CGFloat = 38
+    static let pillSide: CGFloat = 16
+    static let pillGap: CGFloat = 8
+    static let pillRing: CGFloat = 1.5
+    static let pillsTop: CGFloat = 10
+    static let pillsLead: CGFloat = 14
+    static let pillsTrail: CGFloat = 12
+    static let pillsBottom: CGFloat = 12
+    // The cards (`.list`, `.card`, `.lab`, `.t`, `.s`).
+    static let listSide: CGFloat = 10
+    static let corner: CGFloat = 28
+    static let cardY: CGFloat = 16
+    static let cardLead: CGFloat = 18
+    static let cardTrail: CGFloat = 12
+    static let cardGap: CGFloat = 10
+    static let cardMin: CGFloat = 132
+    static let readRing: CGFloat = 1
+    static let textTrail: CGFloat = 6
+    static let label: CGFloat = 22
+    static let labelGap: CGFloat = 8
+    static let labelBottom: CGFloat = 6
+    static let labelPicture: CGFloat = 22
+    static let dot: CGFloat = 9
+    static let whenTop: CGFloat = 4
+    static let skeletons = 3
+    // The heap of faces (`.cl`, `.more`): each face's side and where it sits in the 132 by 112 box.
+    static let crowd = CGSize(width: 132, height: 112)
+    static let crowdRing: CGFloat = 3
+    static let crowdSpots: [(side: CGFloat, x: CGFloat, y: CGFloat)] =
+        [(64, 30, 26), (46, 0, 4), (46, 78, 0), (44, 4, 64), (44, 84, 54)]
+    static let more: CGFloat = 52
+    static let moreX: CGFloat = 80
+    static let moreY: CGFloat = 58
+    /// A chat with one friend: one big face (`.cl.one`).
+    static let oneFace: CGFloat = 72
+    static let oneX: CGFloat = 30
+    static let oneY: CGFloat = 18
+    // Message on a Friends are going card (`.msg`), and how many of those cards show (picked).
+    static let message: CGFloat = 32
+    static let messageSide: CGFloat = 14
+    static let messageTop: CGFloat = 10
+    static let goingShown = 5
+    // + New chat (`.fab`): its bottom 100 pt over the screen's.
+    static let fab: CGFloat = 54
+    static let fabSide: CGFloat = 26
+    static let fabGap: CGFloat = 10
+    static let fabBottom: CGFloat = 100
+    static let fabPlus: CGFloat = 26
+    // A friend's row (`.fr-row`, `.mbtn`) and the friend requests row (`.req`).
+    static let friendFace: CGFloat = 52
+    static let friendGap: CGFloat = 12
+    static let friendPad: CGFloat = 8
+    static let friendButton: CGFloat = 34
+    static let friendButtonSide: CGFloat = 16
+    static let friendButtonCorner: CGFloat = 10
+    static let requestFace: CGFloat = 36
+    static let requestOverlap: CGFloat = 14
+    static let requestRing: CGFloat = 2
+    static let requestGap: CGFloat = 10
+    static let requestTop: CGFloat = 8
+    static let requestBottom: CGFloat = 12
+    // An empty pill (`.empty`, `.g3`, `.eimg`, `.eline`, `.cbtn`).
+    static let emptyTop: CGFloat = 70
+    static let emptySide: CGFloat = 40
+    static let ghost: CGFloat = 56
+    static let ghostMid: CGFloat = 72
+    static let ghostOverlap: CGFloat = 8
+    static let ghostRing: CGFloat = 3
+    static let emptyPhoto: CGFloat = 120
+    static let emptyPhotoCorner: CGFloat = 28
+    static let emptyLine: CGFloat = 18
+    static let emptyButton: CGFloat = 46
+    static let emptyButtonSide: CGFloat = 22
+}
+
+/// The tab's three pills, in the GLOSSARY's words.
+enum FriendsPill: String, CaseIterable, Identifiable {
+    case chats = "Chats", friends = "Friends", going = "Going chats"
+    var id: Self { self }
+}
+
+/// Clubhouse's pills under the Friends top: the one shown cream with an ink ring and bold words.
+struct FriendsPills: View {
+    @Binding var shown: FriendsPill
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        HStack(spacing: m.pillGap) {
+            ForEach(FriendsPill.allCases) { pill in
+                let on = pill == shown
+                Button {
+                    guard !on else { return }
+                    Haptics.selection()
+                    shown = pill
+                } label: {
+                    Text(pill.rawValue)
+                        .appleFont(16, weight: on ? .bold : .medium)
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, m.pillSide)
+                        .frame(height: m.pill)
+                        .background(on ? Hue.onboardingCream : Hue.paper, in: Capsule())
+                        .overlay(Capsule().strokeBorder(on ? Hue.ink : Hue.onboardingCreamRing, lineWidth: m.pillRing))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.leading, m.pillsLead)
+        .padding(.trailing, m.pillsTrail)
+        .padding(.top, m.pillsTop)
+        .padding(.bottom, m.pillsBottom)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - The card
+
+/// One cream card: the label line (a small picture, words, the blue dot when unread), what goes under it, and a heap
+/// of faces at the right. Read, it is white with a thin line.
+struct FriendsCard<Label: View, Content: View, Crowd: View>: View {
+    var unread = true
+    @ViewBuilder var label: Label
+    @ViewBuilder var content: Content
+    @ViewBuilder var crowd: Crowd
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        let shape = RoundedRectangle(cornerRadius: m.corner, style: .continuous)
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: m.labelGap) {
+                    label
+                    if unread {
+                        Circle().fill(Hue.chatDot).frame(width: m.dot, height: m.dot)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .appleFont(14)
+                .foregroundStyle(Hue.cardLabel)
+                .lineLimit(1)
+                .frame(height: m.label)
+                .padding(.bottom, m.labelBottom)
+                content
+            }
+            .padding(.trailing, m.textTrail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            crowd
+        }
+        .padding(.vertical, m.cardY)
+        .padding(.leading, m.cardLead)
+        .padding(.trailing, m.cardTrail)
+        .frame(minHeight: m.cardMin, alignment: .top)
+        .background(unread ? Hue.onboardingCream : Hue.paper, in: shape)
+        .overlay { if !unread { shape.strokeBorder(Hue.onboardingCreamRing, lineWidth: m.readRing) } }
+        .contentShape(shape)
+    }
+}
+
+/// A card's words under its label line.
+enum FriendsCardText {
+    /// The card's title: heavy while unread (`.t`).
+    static func title(_ text: String, unread: Bool) -> some View {
+        Text(text)
+            .appleFont(19, weight: unread ? .heavy : .semibold)
+            .foregroundStyle(Hue.ink)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The grey line under a title: a time or a day (`.s`).
+    static func when(_ text: String) -> some View {
+        Text(text)
+            .appleFont(14)
+            .foregroundStyle(Hue.cardWhen)
+            .lineLimit(1)
+            .padding(.top, FriendsCardMetric.whenTop)
+    }
+}
+
+/// Clubhouse's heap of faces: up to five, the first big in the middle, each in a ring of the card's colour, and a +N
+/// blob for the rest.
+struct FaceCrowd: View {
+    let faces: [URL?]
+    var more = 0
+    let ring: Color
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(faces.prefix(m.crowdSpots.count).enumerated()), id: \.offset) { index, url in
+                let spot = m.crowdSpots[index]
+                Avatar(url, size: spot.side)
+                    .overlay(FaceShape().strokeBorder(ring, lineWidth: m.crowdRing))
+                    .offset(x: spot.x, y: spot.y)
+            }
+            if more > 0 {
+                Text("+\(more)")
+                    .appleFont(15, weight: .bold)
+                    .foregroundStyle(Hue.crowdMoreWords)
+                    .frame(width: m.more, height: m.more)
+                    .background(Circle().fill(Hue.crowdMore))
+                    .overlay(Circle().strokeBorder(ring, lineWidth: m.crowdRing))
+                    .offset(x: m.moreX, y: m.moreY)
+            }
+        }
+        .frame(width: m.crowd.width, height: m.crowd.height, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One big picture in the heap's place: a friend's face, or a Group's or an Event's square.
+struct OneFace<Face: View>: View {
+    @ViewBuilder var face: Face
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        face
+            .offset(x: m.oneX, y: m.oneY)
+            .frame(width: m.crowd.width, height: m.crowd.height, alignment: .topLeading)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Chats
+
+/// What a card says of a chat: its words and its faces, worked out once so both pills and VoiceOver read the same.
+enum FriendsChatWords {
+    /// An Event's day and time as the cards say it: "Today 7 PM", "Sat 7 PM", a week or more away "Dec 20", "Now"
+    /// while it's on.
+    static func when(_ event: DailyEvent, now: Date) -> String {
+        if event.isNow(now) { return event.startTime(now: now) }
+        let days = Town.days(from: now, to: event.starts)
+        if days >= 7 { return Town.format(event.starts, "MMM d") }
+        let day = days <= 0 ? "Today" : Town.format(event.starts, "EEE")
+        guard event.timed else { return day }
+        // Within the hour, "In 20 min" says it whole.
+        if days <= 0, event.item.startsIn(at: now) != nil { return event.startTime(now: now) }
+        return "\(day) \(Town.clock(event.starts))"
+    }
+
+    /// An Event's going faces, friends first, each once, and how many more are going than the heap shows.
+    static func goingFaces(_ card: FeedCardItem) -> (faces: [URL?], more: Int) {
+        var seen = Set<URL>()
+        let faces = (card.friendsGoing.compactMap(\.photo) + card.goingAvatars).filter { seen.insert($0).inserted }
+        let shown = Array(faces.prefix(FriendsCardMetric.crowdSpots.count))
+        return (shown, max(max(card.goingCount, faces.count) - shown.count, 0))
+    }
+}
+
+/// A chat as a card. In Chats: its name over the last word, and when. In Going chats: the Event's day and place over
+/// its title, the last word under it. A Going chat nobody has written in yet (`chat` nil) opens it all the same.
+struct ChatCard: View {
+    let card: FeedCardItem?
+    let chat: Chat?
+    /// Going chats' look: the Event leads.
+    var going = false
+    var isHost = false
+    var now = Date()
+    @Environment(GroupsModel.self) private var townGroups: GroupsModel?
+
+    private var unread: Bool { chat?.unread ?? false }
+
+    var body: some View {
+        NavigationLink(value: route) {
+            FriendsCard(unread: unread) {
+                labelPicture
+                Text(labelWords)
+            } content: {
+                if going, let card {
+                    FriendsCardText.title(card.title, unread: unread)
+                    if let chat {
+                        Text(ChatWords.preview(chat))
+                            .appleFont(15)
+                            .foregroundStyle(Hue.cardLabel)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .padding(.top, FriendsCardMetric.whenTop)
+                    }
+                } else if let chat {
+                    FriendsCardText.title(ChatWords.preview(chat), unread: unread)
+                    FriendsCardText.when(DateHelpers.ago(chat.lastDate, now: now))
+                }
+            } crowd: {
+                crowd
+            }
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var route: ChatRoute {
+        if let chat { return .chat(chat) }
+        if let card { return .going(card, isHost: isHost) }
+        return .messages
+    }
+
+    private var ring: Color { unread ? Hue.onboardingCream : Hue.paper }
+
+    @ViewBuilder private var labelPicture: some View {
+        let side = FriendsCardMetric.labelPicture
+        if let card {
+            ChatEventFace(card: card, size: side)
+        } else if let club = chat?.clubId {
+            ChatGroupFace(group: townGroups?.group(club), size: side)
+        }
+    }
+
+    private var labelWords: String {
+        guard going, let card else { return chat?.title ?? card?.title ?? "" }
+        let place = card.location ?? card.hostName
+        let when = YouCalendar.event(from: card).map { FriendsChatWords.when($0, now: now) }
+        return [when, place.isEmpty ? nil : place].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    @ViewBuilder private var crowd: some View {
+        let m = FriendsCardMetric.self
+        if let card {
+            let going = FriendsChatWords.goingFaces(card)
+            if going.faces.isEmpty {
+                OneFace { ChatEventFace(card: card, size: m.oneFace) }
+            } else {
+                FaceCrowd(faces: going.faces, more: going.more, ring: ring)
+            }
+        } else if let chat, let club = chat.clubId {
+            OneFace { ChatGroupFace(group: townGroups?.group(club), size: m.oneFace) }
+        } else if let chat, chat.kind == .direct || chat.others.count < 2 {
+            OneFace {
+                Avatar(avatarUrl: chat.others.first?.avatarUrl, size: m.oneFace)
+                    .overlay(FaceShape().strokeBorder(ring, lineWidth: m.crowdRing))
+            }
+        } else if let chat {
+            let faces = chat.others.map { $0.avatarUrl.flatMap(URL.init(string:)) }
+            FaceCrowd(faces: faces, more: max(faces.count - m.crowdSpots.count, 0), ring: ring)
+        }
+    }
+
+    private var spoken: String {
+        let tag: String? = switch chat?.kind {
+        case .going?: "Going chat"
+        case .club?: "Group"
+        default: card == nil ? nil : "Going chat"
+        }
+        let said = chat.map { ChatWords.preview($0) }
+        let when = chat.map { ChatWords.agoSpoken($0.lastDate) }
+        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, said, when]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// Chats: every chat you're in, unread on top, then newest; message requests behind one line; + New chat floats over
+/// the list (`FriendsNewChatPill`).
+struct ChatsList: View {
+    @Environment(ChatBook.self) private var chats
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        VStack(spacing: m.cardGap) {
+            if !chats.requests.isEmpty {
+                RequestsLine(people: chats.requests.flatMap(\.others),
+                             words: chats.requests.count == 1 ? "1 message request" : "\(chats.requests.count) message requests",
+                             route: ChatRoute.requests)
+            }
+            if chats.chats == nil {
+                if chats.failed {
+                    ChatFailedLine { await chats.refresh() }
+                } else {
+                    ForEach(0..<m.skeletons, id: \.self) { _ in
+                        SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                    }
+                    .shimmering()
+                    .accessibilityHidden(true)
+                }
+            } else if chats.messages.isEmpty {
+                FriendsEmptyLine(words: "Your chats show here.") { GhostFaces() }
+            } else {
+                TimelineView(.everyMinute) { context in
+                    VStack(spacing: m.cardGap) {
+                        ForEach(Self.ordered(chats.messages)) { chat in
+                            ChatCard(card: chat.card, chat: chat, now: context.date)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, m.listSide)
+    }
+
+    /// Unread first, then newest.
+    static func ordered(_ chats: [Chat]) -> [Chat] {
+        chats.enumerated().sorted { a, b in
+            a.element.unread != b.element.unread ? a.element.unread : a.element.lastDate != b.element.lastDate
+                ? a.element.lastDate > b.element.lastDate : a.offset < b.offset
+        }.map(\.element)
+    }
+}
+
+/// + New chat, Clubhouse's floating pill in Meetup's charcoal: today's New message sheet, retitled (mock frame 6).
+struct FriendsNewChatPill: View {
+    let action: () -> Void
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        Button(action: action) {
+            HStack(spacing: m.fabGap) {
+                Image(systemName: "plus").font(.glyph(20, weight: .semibold))
+                Text("New chat").font(.displaySemi(18))
+            }
+        }
+        .buttonStyle(MeetupPillStyle(height: m.fab, minWidth: 0, sidePadding: m.fabSide))
+        .accessibilityLabel("New chat")
+    }
+}
+
+// MARK: - Going chats
+
+/// One Going chats card: an Event you're Going to, with its chat once anyone has written.
+struct GoingChatEntry: Identifiable, Equatable {
+    let card: FeedCardItem
+    let chat: Chat?
+    let starts: Date?
+    var isHost = false
+    var id: String { card.id }
+    var unread: Bool { chat?.unread ?? false }
+
+    /// Your listed Going chats, then each Event you're Going to with none yet that the server says you may open
+    /// (`open`, its id to whether you host it): unread first, then soonest, then by title.
+    static func entries(listed: [Chat], going: [DailyEvent], open: [String: Bool]) -> [GoingChatEntry] {
+        var entries = listed.compactMap { chat -> GoingChatEntry? in
+            guard chat.kind == .going, let card = chat.card else { return nil }
+            return GoingChatEntry(card: card, chat: chat, starts: YouCalendar.event(from: card)?.starts,
+                                  isHost: chat.isHost == true)
+        }
+        let have = Set(entries.map(\.id))
+        entries += going.compactMap { event in
+            guard !have.contains(event.id), let host = open[event.id] else { return nil }
+            return GoingChatEntry(card: event.item, chat: nil, starts: event.starts, isHost: host)
+        }
+        return entries.sorted { a, b in
+            if a.unread != b.unread { return a.unread }
+            switch (a.starts, b.starts) {
+            case let (x?, y?) where x != y: return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return a.card.title < b.card.title
+            }
+        }
+    }
+}
+
+/// Going chats: one card for each Event you're Going to, unread first. An Event whose chat nobody has written in yet
+/// shows once the server says it's yours to open (under 18 it never is).
+struct GoingChatsList: View {
+    /// Your Going still to come (`GoingSection.events`).
+    let going: [DailyEvent]
+    /// Find Events opens the Event calendar on today.
+    let findEvents: () -> Void
+    @Environment(ChatBook.self) private var chats
+    /// The Events with no chat on your list that the server opened to you, by id, to whether you host them.
+    @State private var open: [String: Bool] = [:]
+
+    private var unlisted: [String] {
+        going.map(\.id).filter { chats.chat(forEvent: $0) == nil }
+    }
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        let entries = GoingChatEntry.entries(listed: chats.messages, going: going, open: open)
+        VStack(spacing: m.cardGap) {
+            if entries.isEmpty {
+                FriendsEmptyLine(words: "Going to an Event opens its chat here.") {
+                    Hue.fill
+                        .frame(width: m.emptyPhoto, height: m.emptyPhoto)
+                        .overlay {
+                            if let url = Bundle.main.url(forResource: "rocktoberfest", withExtension: "jpg") {
+                                FeedCardURLPhoto(url: url)
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: m.emptyPhotoCorner, style: .continuous))
+                        .accessibilityHidden(true)
+                } button: {
+                    Button("Find Events", action: findEvents)
+                        .font(.displaySemi(16))
+                        .buttonStyle(MeetupPillStyle(height: m.emptyButton, minWidth: 0, sidePadding: m.emptyButtonSide))
+                }
+            } else {
+                TimelineView(.everyMinute) { context in
+                    VStack(spacing: m.cardGap) {
+                        ForEach(entries) { entry in
+                            ChatCard(card: entry.card, chat: entry.chat, going: true, isHost: entry.isHost, now: context.date)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, m.listSide)
+        .animation(Motion.smooth, value: entries.map(\.id))
+        // Ask once for each Event with no chat yet: the same read its page's Going chat row makes.
+        .task(id: unlisted) {
+            for id in unlisted where open[id] == nil {
+                #if DEBUG
+                if LaunchFlags.has(.goingChat) { open[id] = false; continue }
+                #endif
+                guard let access = try? await chats.api.goingAccess(id), !Task.isCancelled else { continue }
+                if access.state == .open { open[id] = access.isHost }
+            }
+        }
+    }
+}
+
+// MARK: - The Friends page's cards
+
+/// Which of your friends a card's friends Going are: by their photo, else by a first name only one friend has. The
+/// card names at most three, by first name, so a friend with neither stays off Message.
+enum FriendsGoingMatch {
+    static func friends(_ going: [FeedFriend], in friends: [Neighbor]) -> [Neighbor] {
+        var seen = Set<String>()
+        return going.compactMap { friend -> Neighbor? in
+            if let photo = friend.photo?.absoluteString, let hit = friends.first(where: { $0.avatarUrl == photo }) {
+                return hit
+            }
+            let named = friends.filter { $0.firstName == friend.name }
+            return named.count == 1 ? named[0] : nil
+        }
+        .filter { seen.insert($0.id).inserted }
+    }
+}
+
+/// Friends are going, as a card: the place, the Event, its day, Message to the friends going, and their faces. The
+/// card opens the Event; Message opens one chat with them, the one you already have if it exists.
+struct FriendsGoingCard: View {
+    let event: DailyEvent
+    let now: Date
+    @Environment(FriendsBook.self) private var book
+    @Environment(ChatBook.self) private var chats
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var starting = false
+    @State private var failures = 0
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        let people = FriendsGoingMatch.friends(event.item.friendsGoing, in: book.friends)
+        let place = event.item.location ?? event.item.hostName
+        NavigationLink(value: event.item) {
+            FriendsCard {
+                ChatEventFace(card: event.item, size: m.labelPicture)
+                Text(place)
+            } content: {
+                FriendsCardText.title(event.item.title, unread: true)
+                FriendsCardText.when(FriendsChatWords.when(event, now: now))
+                // Where Message sits, laid over the link below so its tap is its own.
+                if !people.isEmpty { Color.clear.frame(height: m.message).padding(.top, m.messageTop) }
+            } crowd: {
+                FaceCrowd(faces: event.item.friendsGoing.map(\.photo), ring: Hue.onboardingCream)
+            }
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([place, event.item.title, FriendsChatWords.when(event, now: now),
+                             RSVPWords.friendsLine(event.item.friendsGoing.map(\.name), bar: false)]
+            .compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .overlay(alignment: .bottomLeading) {
+            if !people.isEmpty {
+                Button { message(people) } label: {
+                    Text(people.count == 1 ? "Message \(people[0].firstName)" : "Message \(people.count)")
+                        .font(.displaySemi(14))
+                        .lineLimit(1)
+                }
+                .buttonStyle(MeetupPillStyle(height: m.message, minWidth: 0, sidePadding: m.messageSide))
+                .disabled(starting)
+                .turnBackShake(failures: failures, shakes: !reduceMotion)
+                .padding(.leading, m.cardLead)
+                .padding(.bottom, m.cardY)
+            }
+        }
+    }
+
+    /// One friend: your chat with them. Several: the group of just them you already have, else a new one, which
+    /// reaches them with its first message.
+    private func message(_ people: [Neighbor]) {
+        if people.count == 1 {
+            chats.push?(.person(people[0]))
+            return
+        }
+        let ids = Set(people.map(\.id))
+        if let had = chats.messages.first(where: { $0.kind == .group && Set($0.others.map(\.id)) == ids }) {
+            chats.push?(.chat(had))
+            return
+        }
+        starting = true
+        Task {
+            do {
+                let id = try await chats.api.startGroup(people.map(\.id), name: nil)
+                chats.push?(.group(id: id, others: people, name: nil))
+            } catch {
+                Log.network("FriendsGoingCard: \(error)")
+                failures += 1
+                Haptics.error()
+            }
+            starting = false
+        }
+    }
+}
+
+/// A friend on the Friends page: their face and name open their page, the line under says where they're going, and
+/// Message opens your chat with them.
+struct FriendMessageRow: View {
+    let person: Neighbor
+    /// "Going to Trivia Night", the first Event on the page they're going to.
+    var line: String?
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        HStack(spacing: m.friendGap) {
+            NavigationLink(value: person) {
+                HStack(spacing: m.friendGap) {
+                    Avatar(avatarUrl: person.avatarUrl, size: m.friendFace)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(person.displayName)
+                            .appleFont(16, weight: .semibold)
+                            .foregroundStyle(Hue.ink)
+                            .lineLimit(1)
+                        if let line {
+                            Text(line)
+                                .appleFont(14)
+                                .foregroundStyle(Hue.cardWhen)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.dim))
+            NavigationLink(value: ChatRoute.person(person)) {
+                Text("Message")
+                    .appleFont(15, weight: .semibold)
+                    .foregroundStyle(Hue.ink)
+                    .padding(.horizontal, m.friendButtonSide)
+                    .frame(height: m.friendButton)
+                    .background(Hue.actionPill, in: RoundedRectangle(cornerRadius: m.friendButtonCorner, style: .continuous))
+                    .contentShape(Rectangle().inset(by: (m.friendButton - PageMetric.tapMin) / 2))
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel("Message \(person.displayName)")
+        }
+        .padding(m.friendPad)
+        .padding(.horizontal, m.listSide)
+    }
+}
+
+/// "2 friend requests" with their faces, and the chevron: the list behind it has Confirm and Delete.
+struct RequestsLine<Route: Hashable>: View {
+    let people: [Neighbor]
+    let words: String
+    let route: Route
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        NavigationLink(value: route) {
+            HStack(spacing: m.requestGap) {
+                HStack(spacing: -m.requestOverlap) {
+                    ForEach(Array(people.prefix(2))) { person in
+                        Avatar(avatarUrl: person.avatarUrl, size: m.requestFace)
+                            .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: m.requestRing))
+                    }
+                }
+                .accessibilityHidden(true)
+                Text(words)
+                    .appleFont(16, weight: .semibold)
+                    .foregroundStyle(Hue.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.glyph(15, weight: .semibold))
+                    .foregroundStyle(Hue.rowGlyph)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, m.friendPad)
+            .padding(.top, m.requestTop)
+            .padding(.bottom, m.requestBottom)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.row))
+    }
+}
+
+// MARK: - Empty pills
+
+/// Three grey faces, the middle one bigger and darker (`.g3`).
+struct GhostFaces: View {
+    var body: some View {
+        let m = FriendsCardMetric.self
+        HStack(alignment: .bottom, spacing: -2 * m.ghostOverlap) {
+            Circle().fill(Hue.ghostFace).frame(width: m.ghost, height: m.ghost)
+                .overlay(Circle().strokeBorder(Hue.paper, lineWidth: m.ghostRing))
+            Circle().fill(Hue.ghostFaceMid).frame(width: m.ghostMid, height: m.ghostMid)
+                .overlay(Circle().strokeBorder(Hue.paper, lineWidth: m.ghostRing))
+                .zIndex(1)
+            Circle().fill(Hue.ghostFace).frame(width: m.ghost, height: m.ghost)
+                .overlay(Circle().strokeBorder(Hue.paper, lineWidth: m.ghostRing))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// An empty pill: a picture, one line and, when there's one, one button (mock frames 8 to 10).
+struct FriendsEmptyLine<Art: View, Action: View>: View {
+    let words: String
+    @ViewBuilder var art: Art
+    @ViewBuilder var button: Action
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        VStack(spacing: 0) {
+            art
+            Text(words)
+                .appleFont(17)
+                .foregroundStyle(Hue.cardLabel)
+                .multilineTextAlignment(.center)
+                .padding(.vertical, m.emptyLine)
+            button
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, m.emptySide - m.listSide)
+        .padding(.top, m.emptyTop)
+    }
+}
+
+extension FriendsEmptyLine where Action == EmptyView {
+    init(words: String, @ViewBuilder art: () -> Art) {
+        self.init(words: words, art: art) { EmptyView() }
+    }
+}
+
+/// The Friends page with no friends, no requests and nobody going: Invite friends, Apple's share sheet.
+struct FriendsEmptyInviteLine: View {
+    var body: some View {
+        let m = FriendsCardMetric.self
+        FriendsEmptyLine(words: "Add friends to see where they're going.") { GhostFaces() } button: {
+            ShareLink(item: FriendsInvite.link, message: Text(FriendsInvite.words)) {
+                Text("Invite friends").font(.displaySemi(16))
+            }
+            .buttonStyle(MeetupPillStyle(height: m.emptyButton, minWidth: 0, sidePadding: m.emptyButtonSide))
+        }
+        .padding(.horizontal, m.listSide)
+    }
+}

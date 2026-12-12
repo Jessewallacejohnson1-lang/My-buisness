@@ -403,7 +403,7 @@ struct MessagesPage: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.press(.squish))
-                    .accessibilityLabel("New message")
+                    .accessibilityLabel("New chat")
                 }
                 ChatSearchBar(words: $words)
             }

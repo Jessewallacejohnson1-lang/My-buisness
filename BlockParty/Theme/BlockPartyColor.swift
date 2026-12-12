@@ -458,6 +458,20 @@ nonisolated enum Hue {
     /// Block, Delete and "View profile".
     static let chatButton    = Color(light: 0xF1F2F6, dark: 0x2A2A27)
     static let chatViewProfile = Color(light: 0xEEF2F5, dark: 0x2A2A27)
+
+    // MARK: The Friends tab's cards, Clubhouse's (BP app friends 11, `references/group-inside/mock.css`). An unread
+    // card is `onboardingCream`, a read one white with `onboardingCreamRing`. The dark partners are guessed.
+
+    /// The line over a card's title: its name, or its day and place (`.lab`).
+    static let cardLabel     = Color(light: 0x55544F, dark: 0x9C9A93)
+    /// A card's time and day under its title (`.s`).
+    static let cardWhen      = Color(light: 0x8A8984, dark: 0x77756F)
+    /// The +14 at the end of a heap of faces, and its words (`.more`).
+    static let crowdMore     = Color(light: 0xEDEBE3, dark: 0x2E2E2A)
+    static let crowdMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
+    /// An empty pill's three grey faces, the middle one darker (`.g3`).
+    static let ghostFace     = Color(light: 0xE5E5E2, dark: 0x2E2E2A)
+    static let ghostFaceMid  = Color(light: 0xD6D6D2, dark: 0x3A3A35)
     static let chatBlock     = Color(hex: 0xED4956)
     /// The line under a chat's bar and over a request's buttons.
     static let chatLine      = Color(light: 0xEDEDED, dark: 0x33332E)

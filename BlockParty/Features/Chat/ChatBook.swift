@@ -42,6 +42,9 @@ final class ChatBook {
         live = supabase.mode == .live
         self.sockets = sockets
         if !live { chats = [] }
+        #if DEBUG
+        if !live, LaunchFlags.has(.chatSamples) { chats = Chat.samples(now: Date()) }
+        #endif
     }
 
     /// The chats themselves, less your Requests.
@@ -599,3 +602,41 @@ enum ChatWords {
         }
     }
 }
+
+#if DEBUG
+extension Chat {
+    /// INVENTED, for `-chat-samples`: six chats with the sample neighbours and the Daily samples' Events, newest first,
+    /// three unread, as the Friends tab's Chats and Going chats show them (BP app friends 11).
+    static func samples(now: Date) -> [Chat] {
+        let friends = Neighbor.samples.filter { $0.relation == .friends }
+        let events = DailyEvent.suggestionSamples(on: now).map(\.item)
+        func card(_ id: String) -> FeedCardItem? {
+            guard var item = events.first(where: { $0.id == id }) else { return nil }
+            item.friendsGoing = friends.map { FeedFriend(name: $0.firstName, photo: $0.avatarUrl.flatMap(URL.init(string:))) }
+            return item
+        }
+        func ago(_ minutes: Double) -> String { DateHelpers.timestampString(now.addingTimeInterval(-minutes * 60)) }
+        func chat(_ id: String, _ kind: Kind, name: String? = nil, others: [Neighbor] = [], body: String,
+                  sender: String? = nil, mine: Bool = false, minutes: Double, unread: Bool,
+                  event: String? = nil, club: String? = nil) -> Chat {
+            Chat(chatId: "sample-chat-\(id)", kind: kind, name: name, others: others, lastKind: "text", lastBody: body,
+                 lastMine: mine, lastSender: sender, lastAt: ago(minutes), unread: unread, request: false, waiting: false,
+                 event: event.map { ChatEvent(card: card($0)) }, lastHost: false, isHost: false, lights: unread,
+                 clubId: club)
+        }
+        return [
+            chat("run", .club, name: "St. Joe Run Club", body: "Who's in for Thursday?", sender: "Maya Lind", minutes: 2,
+                 unread: true, club: "sample-club-run"),
+            chat("trivia", .going, body: "Saving a table by the window", sender: "Sam Rivera", minutes: 14, unread: true,
+                 event: "daily-s6"),
+            chat("marlene", .direct, others: [friends[1]], body: "are you going saturday?", sender: "Marlene Ostendorf",
+                 minutes: 60, unread: true),
+            chat("three", .group, others: friends, body: "ok see you there", sender: "Dale Brunner", minutes: 60 * 26,
+                 unread: false),
+            chat("art", .going, body: "they have donuts again", sender: "Dale Brunner", minutes: 60 * 50, unread: false,
+                 event: "daily-s5"),
+            chat("sam", .direct, others: [friends[0]], body: "thanks!", mine: true, minutes: 60 * 74, unread: false),
+        ]
+    }
+}
+#endif

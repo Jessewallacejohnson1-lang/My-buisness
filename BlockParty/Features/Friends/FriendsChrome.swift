@@ -28,6 +28,8 @@ enum FriendsRoute: Hashable {
     case contacts
     /// See all on the Friends tab (five-tabs 02): every friend, or every Group with its Join.
     case allFriends, groups
+    /// The friend requests line on the Friends page: everyone asking you, with Confirm and Delete (friends 11).
+    case requests
     /// Your Profile's followers count: the people who follow you (BP app backlog 34).
     case followers
 }

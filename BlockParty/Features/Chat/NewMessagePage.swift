@@ -1,6 +1,7 @@
 //
 //  NewMessagePage.swift
-//  Block Party — New message (BP app messages 02): the pencil in Messages. Instagram's people picker, measured (BP app
+//  Block Party — New chat (BP app messages 02; retitled from New message, friends 11): the pencil in Messages and
+//  Chats' + New chat. Instagram's people picker, measured (BP app
 //  `references/messages-instagram/SPEC.md`): search, your friends with a round tick each, and the button at the foot.
 //  One friend opens that chat; two or more start a group of friends, with a name if you like. Apple's sheet: it
 //  follows a drag down, and the X closes it.
@@ -59,7 +60,8 @@ struct NewMessagePage: View {
     private var top: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                Text("New message")
+                // "New chat" since the Friends tab's Chats (BP app friends 11, mock frame 6).
+                Text("New chat")
                     .appleFont(16, weight: .bold)
                     .foregroundStyle(Hue.ink)
                     .frame(height: ChatMetric.pickTitleLine)

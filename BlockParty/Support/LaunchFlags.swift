@@ -41,6 +41,10 @@ nonisolated enum LaunchFlags {
         /// `-going-chat`: an Event page's Going chat reads as open to you without asking the server, so with
         /// `-town-samples` its button comes up once you Attend (BP app inside-cards 39); nothing opens it for real.
         case goingChat = "-going-chat"
+        /// `-chat-samples` (with `-town-samples` or `-daily-samples`) gives the Friends tab's Chats and Going chats six
+        /// invented chats with the sample neighbours and the Daily samples' Events: a Group chat, two Going chats, two
+        /// with one friend and a group of friends, three of them unread (BP app friends 11). Nothing writes.
+        case chatSamples = "-chat-samples"
         /// `-town-feed-preview` mounts `TownFeedScroll` full-screen over `TownFixtures`, with no top bar, no auth and
         /// no network, so both card shapes and the order can be screenshotted. The order is the fixtures' own:
         /// postings, then the events still on (the finished sample event is absent). Pick what comes first with
