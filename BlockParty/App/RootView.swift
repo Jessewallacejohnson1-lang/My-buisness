@@ -167,14 +167,14 @@ struct RootView: View {
     /// The tabs come up only with an account and with onboarding done.
     nonisolated static func tabsUp(hasAccount: Bool, onboardingUp: Bool) -> Bool { hasAccount && !onboardingUp }
 
-    /// A link or an alert tap waiting for the tabs (`Opener.Hold`), caught here, above the gate; the tabs open it.
-    @State private var hold = Opener.Hold()
+    /// Links and alert taps waiting for the tabs (`Opener.Waiting`), caught here, above the gate; the tabs open them.
+    @State private var waiting = Opener.Waiting()
 
     /// A tap on an alert (notifications 02) waits like a link, once the launch has found the account; with none it's
     /// let go, so an alert never sends a friend request as a scanned code would.
     private func openTap() {
         guard !auth.booting, Push.taps.waiting != nil, let tap = Push.taps.take(), hasAccount else { return }
-        hold.tapped(tap)
+        waiting.tapped(tap)
     }
 
     /// Onboarding's steps and answers on the phone; its finish hands them to Your profile, which
@@ -203,12 +203,12 @@ struct RootView: View {
                     .allowsHitTesting(!onboarding.finished || !hasAccount)
                     .transition(.opacity)
             } else {
-                MainTabsView(profile: profile, hold: $hold, welcoming: onboarding.welcoming).transition(.opacity)
+                MainTabsView(profile: profile, waiting: $waiting, welcoming: onboarding.welcoming).transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.35), value: flowUp)
         // The launch plays on over whatever a link opened.
-        .onOpenURL { url in hold.opened(url, signedOut: signedOut) }
+        .onOpenURL { url in waiting.opened(url, signedOut: signedOut) }
         .onChange(of: Push.taps.waiting, initial: true) { openTap() }
         .onChange(of: auth.booting) { openTap() }
         .overlay {
@@ -225,11 +225,11 @@ struct RootView: View {
             guard out else { return }
             onboarding.reset()
             profile.forgetOnboarding()
-            hold.foundNoAccount()
+            waiting.foundNoAccount()
         }
         // An account ended (under-13's Close, a token the server turned down): a code still waiting
         // isn't the next person's. Not on `signedOut`, which fires as the launch finishes looking.
-        .onChange(of: auth.userId) { old, new in if old != nil, new == nil { hold.forget() } }
+        .onChange(of: auth.userId) { old, new in if old != nil, new == nil { waiting.forget() } }
         .onChange(of: onboarding.finished) { _, done in
             guard done, onboarding.finishedHere else { return }
             // Here, before the tabs come up, so the hello pill doesn't say a second welcome.
@@ -264,8 +264,8 @@ struct MainTabsView: View {
     }
     @EnvironmentObject private var auth: AuthStore
     @Environment(\.scenePhase) private var scenePhase
-    /// A link or an alert tap waiting for these tabs (`RootView`).
-    @Binding private var hold: Opener.Hold
+    /// Links and alert taps waiting for these tabs (`RootView`).
+    @Binding private var waiting: Opener.Waiting
     /// Onboarding's Done island is up.
     private let welcoming: Bool
     private let launch = LaunchStage.shared
@@ -273,8 +273,8 @@ struct MainTabsView: View {
     /// Connect LinkedIn for someone who picked Business & networking before it asked (BP app friends 10).
     @State private var askingLinkedIn = false
 
-    init(profile: ProfileModel, hold: Binding<Opener.Hold>, welcoming: Bool) {
-        _hold = hold
+    init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool) {
+        _waiting = waiting
         self.welcoming = welcoming
         // Town, or a DEBUG `-open-tab` override.
         _tabs = State(initialValue: TabSelection(MainTabsView.initialTab()))
@@ -380,10 +380,10 @@ struct MainTabsView: View {
                 .environment(session.liveGames)
                 .timesOpen("map")
         }
-        // A link or an alert tap: its page once the launch and the Done island are over, so it opens where it can be
+        // Links and alert taps: their pages once the launch and the Done island are over, so it opens where it can be
         // seen (Jesse, 2026-11-06).
-        .onChange(of: hold.waiting, initial: true) { opener.openWaiting(&hold, ready: codeReady) }
-        .onChange(of: codeReady) { opener.openWaiting(&hold, ready: codeReady) }
+        .onChange(of: waiting.kinds, initial: true) { opener.openWaiting(&waiting, ready: codeReady) }
+        .onChange(of: codeReady) { opener.openWaiting(&waiting, ready: codeReady) }
         // A Group's link the Town can't see yet (start-a-group 07).
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
         // The ask before Apple's, at the first Attend, message or Add friend (notifications 03).

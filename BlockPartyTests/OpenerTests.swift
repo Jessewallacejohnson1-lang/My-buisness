@@ -427,15 +427,15 @@ final class OpenerTests: XCTestCase {
     /// A neighbour's code waits for the app to be ready, then opens their page once, over the map.
     func testACodeWaitsThenOpensOnce() async {
         let (opener, _, _, _, _) = await made()
-        var hold = Opener.Hold()
-        hold.opened(YourCode.link(for: sam.userId), signedOut: false)
-        XCTAssertNil(opener.openWaiting(&hold, ready: false))
+        var waiting = Opener.Waiting()
+        waiting.opened(YourCode.link(for: sam.userId), signedOut: false)
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
         XCTAssertEqual(opener.path.count, 0)
         opener.showMap = true
-        await opener.openWaiting(&hold, ready: true)?.value
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(opener.last, .push(sam))
         XCTAssertFalse(opener.showMap)
-        XCTAssertNil(opener.openWaiting(&hold, ready: true))
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty)
         XCTAssertEqual(opener.path.count, 1)
     }
 
@@ -444,82 +444,98 @@ final class OpenerTests: XCTestCase {
     /// Opened with no account, the request goes by itself; nothing shows it was caught, so scanning again with an
     /// account still sends it; opened with one, Add friend is theirs to tap.
     func testACodeOpenedWithNoAccountSendsTheRequest() {
-        var hold = Opener.Hold()
-        XCTAssertTrue(hold.opened(codeLink, signedOut: true))
-        XCTAssertTrue(hold.opened(codeLink, signedOut: false))
-        XCTAssertFalse(hold.opened(URL(string: "https://example.com/nothing")!, signedOut: false), "not a code")
-        XCTAssertEqual(hold.take(ready: true), .code(sam.userId, addFriend: true))
+        var waiting = Opener.Waiting()
+        XCTAssertTrue(waiting.opened(codeLink, signedOut: true))
+        XCTAssertTrue(waiting.opened(codeLink, signedOut: false))
+        XCTAssertFalse(waiting.opened(URL(string: "https://example.com/nothing")!, signedOut: false), "not a code")
+        XCTAssertEqual(waiting.take(ready: true), [.code(sam.userId, addFriend: true)])
 
-        hold.opened(codeLink, signedOut: false)
-        XCTAssertEqual(hold.take(ready: true), .code(sam.userId, addFriend: false))
+        waiting.opened(codeLink, signedOut: false)
+        XCTAssertEqual(waiting.take(ready: true), [.code(sam.userId, addFriend: false)])
     }
 
     /// With the app closed, the code can land before the launch has looked for a kept account.
     func testACodeOpenedWhileTheLaunchLooksSendsTheRequestOnlyIfItFindsNoAccount() {
-        var none = Opener.Hold()
+        var none = Opener.Waiting()
         none.opened(codeLink, signedOut: false)
         none.foundNoAccount()
-        XCTAssertEqual(none.take(ready: true), .code(sam.userId, addFriend: true))
+        XCTAssertEqual(none.take(ready: true), [.code(sam.userId, addFriend: true)])
 
-        var nothing = Opener.Hold()
+        var nothing = Opener.Waiting()
         nothing.foundNoAccount()
-        XCTAssertNil(nothing.take(ready: true), "no code, nothing to open")
+        XCTAssertEqual(nothing.take(ready: true), [], "no code, nothing to open")
         nothing.tapped(.bell)
         nothing.foundNoAccount()
-        XCTAssertEqual(nothing.take(ready: true), .bell, "only a code changes")
+        XCTAssertEqual(nothing.take(ready: true), [.tap(.bell)], "only a code changes")
     }
 
     /// A link that isn't ours, or a code with no real id, leaves what waits alone.
     func testAnythingElseOpenedLeavesWhatWaits() {
-        var hold = Opener.Hold()
-        hold.opened(URL(string: "https://example.com/n/\(sam.userId)")!, signedOut: true)
-        XCTAssertNil(hold.waiting)
-        hold.opened(codeLink, signedOut: true)
-        hold.opened(URL(string: "blockparty://neighbor/not-an-id")!, signedOut: true)
-        XCTAssertEqual(hold.waiting, .code(sam.userId, addFriend: true))
+        var waiting = Opener.Waiting()
+        waiting.opened(URL(string: "https://example.com/n/\(sam.userId)")!, signedOut: true)
+        XCTAssertEqual(waiting.kinds, [])
+        waiting.opened(codeLink, signedOut: true)
+        waiting.opened(URL(string: "blockparty://neighbor/not-an-id")!, signedOut: true)
+        XCTAssertEqual(waiting.kinds, [.code(sam.userId, addFriend: true)])
     }
 
     /// Signing out, or any account ending, drops what waits: it isn't the next person's.
     func testAnAccountThatEndsDropsAWaitingTap() async {
         let (opener, _, _, _, box) = await made(tab: .search)
-        var hold = Opener.Hold()
-        hold.tapped(.town)
-        hold.forget()
-        XCTAssertNil(opener.openWaiting(&hold, ready: true))
-        hold.opened(codeLink, signedOut: true)
-        hold.forget()
-        XCTAssertNil(opener.openWaiting(&hold, ready: true))
+        var waiting = Opener.Waiting()
+        waiting.tapped(.town)
+        waiting.forget()
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty)
+        waiting.opened(codeLink, signedOut: true)
+        waiting.forget()
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty)
         XCTAssertEqual(opener.last, .nothing)
         XCTAssertEqual(box.selected, [])
+    }
+
+    /// One of each kind waits at once, a newer one of a kind in its place, and they open together; a code opened
+    /// with no account keeps sending the request when another link comes.
+    func testOneOfEachKindWaits() {
+        let group = "4c2d8e1f-6a3b-4f5c-9d7e-8b1a2c3d4e5f", event = "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+        var waiting = Opener.Waiting()
+        waiting.tapped(.chat("c1"))
+        waiting.opened(codeLink, signedOut: true)
+        waiting.opened(EventLink.link(for: event)!, signedOut: false)
+        waiting.opened(GroupLink.link(for: group)!, signedOut: false)
+        waiting.tapped(.bell)
+        waiting.tapped(.town)
+        waiting.opened(codeLink, signedOut: false)
+        XCTAssertEqual(waiting.take(ready: true), [.code(sam.userId, addFriend: true), .groupLink(group),
+                                                   .eventLink(event), .tap(.town), .tap(.chat("c1"))])
     }
 
     /// An alert's bell, Town or You waits for the app to be ready, then opens once.
     func testAnAlertsPageWaitsThenOpensOnce() async {
         let (opener, _, _, _, box) = await made(tab: .search)
-        var hold = Opener.Hold()
-        hold.tapped(.bell)
-        XCTAssertNil(opener.openWaiting(&hold, ready: false))
+        var waiting = Opener.Waiting()
+        waiting.tapped(.bell)
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
         XCTAssertEqual(opener.path.count, 0, "the launch or the Done island is still up")
-        opener.openWaiting(&hold, ready: true)
+        opener.openWaiting(&waiting, ready: true)
         XCTAssertEqual(opener.last, .push(AnyHashable(NotificationsRoute())))
-        opener.openWaiting(&hold, ready: true)
+        opener.openWaiting(&waiting, ready: true)
         XCTAssertEqual(opener.path.count, 1, "once")
 
-        hold.tapped(.town)
-        opener.openWaiting(&hold, ready: true)
+        waiting.tapped(.town)
+        opener.openWaiting(&waiting, ready: true)
         XCTAssertEqual(opener.last, .tab(.town))
-        hold.tapped(.you)
-        opener.openWaiting(&hold, ready: true)
+        waiting.tapped(.you)
+        opener.openWaiting(&waiting, ready: true)
         XCTAssertEqual(box.selected, [.town, .you])
     }
 
     /// An alert's link opens as the same link from anywhere: its Event's page.
     func testAnAlertsLinkWaitsLikeAnyLink() async {
         let (opener, _, _, _, _) = await made()
-        var hold = Opener.Hold()
-        hold.tapped(.link(YourCode.link(for: sam.userId)))
-        XCTAssertEqual(hold.waiting, .code(sam.userId, addFriend: false), "an alert never sends a friend request")
-        await opener.openWaiting(&hold, ready: true)?.value
+        var waiting = Opener.Waiting()
+        waiting.tapped(.link(YourCode.link(for: sam.userId)))
+        XCTAssertEqual(waiting.kinds, [.code(sam.userId, addFriend: false)], "an alert never sends a friend request")
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(opener.last, .push(sam))
     }
 
@@ -531,17 +547,17 @@ final class OpenerTests: XCTestCase {
                         event: nil, lastHost: false, isHost: false, lights: true, clubId: nil)
         var reads = 0
         opener.readChats = { reads += 1; return [chat] }
-        var hold = Opener.Hold()
-        hold.tapped(.chat("c1"))
-        XCTAssertNil(opener.openWaiting(&hold, ready: false))
+        var waiting = Opener.Waiting()
+        waiting.tapped(.chat("c1"))
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
         XCTAssertEqual(reads, 0)
-        await opener.openWaiting(&hold, ready: true)?.value
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(opener.last, .push(ChatRoute.chat(chat)))
-        XCTAssertNil(opener.openWaiting(&hold, ready: true), "once")
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "once")
         XCTAssertEqual(reads, 1)
 
-        hold.tapped(.chat("gone"))
-        await opener.openWaiting(&hold, ready: true)?.value
+        waiting.tapped(.chat("gone"))
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(opener.last, .push(ChatRoute.messages))
     }
 
@@ -549,12 +565,12 @@ final class OpenerTests: XCTestCase {
     func testAGroupsLinkWaitsThenOpensOnce() async {
         let runners = TownGroup(id: "4c2d8e1f-6a3b-4f5c-9d7e-8b1a2c3d4e5f", name: "River Runners", photos: [])
         let (opener, _, _, _, _) = await made(groups: [runners])
-        var hold = Opener.Hold()
-        XCTAssertTrue(hold.opened(GroupLink.link(for: runners.id)!, signedOut: false))
-        XCTAssertNil(opener.openWaiting(&hold, ready: false))
-        await opener.openWaiting(&hold, ready: true)?.value
+        var waiting = Opener.Waiting()
+        XCTAssertTrue(waiting.opened(GroupLink.link(for: runners.id)!, signedOut: false))
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(opener.last, .push(runners))
-        XCTAssertNil(opener.openWaiting(&hold, ready: true), "once")
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "once")
     }
 
     /// Your own code opens your Profile, the You tab, over anything pushed; with no signal nothing opens.
@@ -586,15 +602,15 @@ final class OpenerTests: XCTestCase {
     /// else Town.
     func testAnEventsLinkWaitsThenOpensItsPageOrTown() async {
         let (opener, _, _, _, box) = await made(tab: .search)
-        var hold = Opener.Hold()
-        XCTAssertFalse(hold.opened(URL(string: "https://blockpartymn.com/e/e2")!, signedOut: false), "not an id: let go")
+        var waiting = Opener.Waiting()
+        XCTAssertFalse(waiting.opened(URL(string: "https://blockpartymn.com/e/e2")!, signedOut: false), "not an id: let go")
         let id = "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
-        XCTAssertTrue(hold.opened(EventLink.link(for: id.uppercased())!, signedOut: false))
-        XCTAssertNil(opener.openWaiting(&hold, ready: false))
+        XCTAssertTrue(waiting.opened(EventLink.link(for: id.uppercased())!, signedOut: false))
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
         XCTAssertEqual(opener.path.count, 0)
-        await opener.openWaiting(&hold, ready: true)?.value
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(box.selected, [.town], "the feed doesn't have it")
-        XCTAssertNil(opener.openWaiting(&hold, ready: true), "once")
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "once")
         XCTAssertNil(opener.open(.eventLink("e2")), "the feed has it: no read")
         XCTAssertEqual(opener.last, .push(card("e2")))
         XCTAssertEqual(opener.path.count, 1)
