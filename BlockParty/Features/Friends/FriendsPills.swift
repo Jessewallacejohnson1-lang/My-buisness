@@ -260,13 +260,16 @@ enum FriendsChatWords {
     /// An Event's day and time as the cards say it: "Today 7 PM", "Sat 7 PM", a week or more away "Dec 20", "Now"
     /// while it's on.
     static func when(_ event: DailyEvent, now: Date) -> String {
-        if event.isNow(now) { return event.startTime(now: now) }
+        switch event.row(now) {
+        case .on: return FeedWhenLine.now.text
+        // Within the hour, "In 20 min" says it whole.
+        case .soon(let soon): return soon.text
+        case .stillOn, .later: break
+        }
         let days = Town.days(from: now, to: event.starts)
         if days >= 7 { return Town.format(event.starts, "MMM d") }
         let day = days <= 0 ? "Today" : Town.format(event.starts, "EEE")
         guard event.timed else { return day }
-        // Within the hour, "In 20 min" says it whole.
-        if days <= 0, event.item.startsIn(at: now) != nil { return event.startTime(now: now) }
         return "\(day) \(Town.clock(event.starts))"
     }
 

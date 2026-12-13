@@ -93,10 +93,11 @@ enum PlaceEvents {
     }
 
     /// A row's time, shown and spoken: "Still on" for an Event that began on an earlier day and sits under Today, the
-    /// Event calendar's word for it (Jesse, 2026-12-06, data-audit 10), else when it starts.
-    static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String) {
+    /// Event calendar's word for it (Jesse, 2026-12-06, data-audit 10), else when it starts. `still` says which.
+    static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String, still: Bool) {
+        // Under Today because it began earlier and the list keeps it to its own `ends`, which can outrun its row's end.
         calendar.startOfDay(for: event.starts) < calendar.startOfDay(for: now)
-            ? ("Still on", "Still on") : (event.startTime(now: now), event.startSpoken(now: now))
+            ? ("Still on", "Still on", true) : (event.startTime(now: now), event.startSpoken(now: now), false)
     }
 
     /// More rows than `shown`: the list ends on "See all".

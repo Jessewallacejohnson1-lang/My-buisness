@@ -279,7 +279,7 @@ struct EventOfTheDayPoster: View {
         let text = moment?.text ?? (chip != nil ? event.startTime(now: now) : event.dayLine(now: now)) ?? item.whenLine?.text
         if on || text != nil {
             CardTime(text: text ?? "", spoken: moment?.spoken, now: on, part: item.partOn(at: now)?.title, color: Hue.brandDisc,
-                     game: item.game != nil)
+                     item: item)
         }
     }
 

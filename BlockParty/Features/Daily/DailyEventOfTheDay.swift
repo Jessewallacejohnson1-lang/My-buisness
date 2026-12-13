@@ -37,24 +37,36 @@ struct DailyEvent: Identifiable {
     /// the Town's time. An untimed Event shows the organizer's own words, or "All day".
     /// Working words; Jesse writes the final ones.
     func startTime(now: Date) -> String {
-        if isNow(now) { return FeedWhenLine.now.text }
-        if let soon = item.startsIn(at: now) { return soon.text }
-        return timed ? Town.clock(starts) : item.startTime ?? "All day"
+        switch row(now) {
+        case .on: FeedWhenLine.now.text
+        case .soon(let soon): soon.text
+        default: timed ? Town.clock(starts) : item.startTime ?? "All day"
+        }
     }
 
     /// `startTime` as VoiceOver reads it: "Starts in 20 minutes" for "In 20 min", "Happening now" for "Now".
     func startSpoken(now: Date) -> String {
-        isNow(now) ? FeedWhenLine.now.spoken : item.startsIn(at: now)?.spoken ?? startTime(now: now)
+        switch row(now) {
+        case .on: FeedWhenLine.now.spoken
+        case .soon(let soon): soon.spoken
+        default: startTime(now: now)
+        }
     }
 
-    /// Started and not yet over (`EventWhen.isOn`, the Town card's rule).
-    func isOn(_ now: Date) -> Bool {
-        (when ?? EventWhen(start: starts, end: ends, timed: timed)).isOn(now)
+    /// What its list row says at `now`, on its own hours (`FeedCardItem.row`).
+    func row(_ now: Date) -> EventWhen.Row {
+        item.row(at: now, when: ownWhen) ?? .later(ownWhen)
     }
+
+    /// The `when` of its row, else its own `starts` to `ends`.
+    private var ownWhen: EventWhen { when ?? EventWhen(start: starts, end: ends, timed: timed) }
+
+    /// Started and not yet over (`EventWhen.isOn`, the Town card's rule).
+    func isOn(_ now: Date) -> Bool { ownWhen.isOn(now) }
 
     /// On now: the Town card's one rule (`FeedCardItem.isNow`), on its own hours (BP app codebase-health-3 09).
     func isNow(_ now: Date) -> Bool {
-        item.isNow(at: now, when: when ?? EventWhen(start: starts, end: ends, timed: timed))
+        item.isNow(at: now, when: ownWhen)
     }
 
     /// Called off, its final in, or past `ends`: what every list of what's still to come leaves out. Event of the

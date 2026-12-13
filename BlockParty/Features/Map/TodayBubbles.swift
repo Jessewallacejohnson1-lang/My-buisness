@@ -118,8 +118,8 @@ enum TodayBubbleRules {
     /// while one that began before today is still on; never a countdown. nil for today's, which count down.
     static func dayTag(_ event: FeedCardItem, now: Date) -> String? {
         guard let when = event.when, Town.days(from: now, to: when.start) != 0 else { return nil }
-        if when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
-        return when.dayWord(now) ?? Town.format(when.start, "EEEMMMd")
+        if let until = event.row(at: now)?.until { return "Until \(until)" }
+        return when.dayWord(now) ?? EventWhen.date(when.start, now: now)
     }
 
     /// Everyone Going to any of a spot's events, each once, in the card's order. The Town feed

@@ -102,6 +102,26 @@ final class EventWordsTests: XCTestCase {
         XCTAssertEqual(GroupPage.meetingLine(TownGroup.Meeting(what: "", day: "2026-10-28")), "Wed, Oct 28")
     }
 
+    /// A game on now says "Now" on every list, from its one row answer (BP app codebase-health-4 08; Jesse: "unless
+    /// it's a sports game"): no list passes the game flag by hand.
+    func testAGameOnNowSaysNowOnEveryList() {
+        var item = card("SJU vs Gustavus")
+        item.game = try! JSONDecoder().decode(Game.self, from: Data("""
+        {"sport": "Football", "occasion": null, "final": null,
+         "teams": [{"name": "SJU", "short": "SJU"}, {"name": "Gustavus", "short": "Gustavus"}]}
+        """.utf8))
+        let game = event(item), moment = at(19, 30)
+        XCTAssertEqual(game.row(moment), .on(game: true, until: nil))
+        for (list, text) in [("Event calendar, place page", game.startTime(now: moment)),
+                             ("Agenda", AgendaCards.when(game, now: moment, withDay: false, pill: nil).text),
+                             ("Search row", SearchItem.when(item, now: moment)),
+                             ("Friends chat card", FriendsChatWords.when(game, now: moment)),
+                             ("Search tile", SearchModel.events(from: [item], now: moment).first?.sub)] {
+            XCTAssertEqual(text, "Now", list)
+        }
+        XCTAssertEqual(event(card()).row(moment), .on(game: false, until: nil), "an Event that isn't a game")
+    }
+
     /// "N going": the Town card, the Event page, Chat and the map say it alike.
     func testGoingIsOne() {
         XCTAssertEqual(GoingMetric.count(6), "6 going")

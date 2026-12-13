@@ -236,7 +236,7 @@ struct MapEventCard: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if live {
-                HappeningNow(onPicture: false, game: item.game != nil)
+                HappeningNow(item: item, onPicture: false)
                     .layoutPriority(1)
                     .transition(.opacity)
             }
@@ -299,8 +299,8 @@ struct MapEventCard: View {
     /// today and is still on, "Until Dec 15", as its bubble's tag (inside-cards 19).
     static func timeLine(_ item: FeedCardItem, now: Date) -> String {
         guard let when = item.when else { return item.shareTime ?? "Today" }
-        if when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
-        let day = when.dayWord(now) ?? Town.format(when.start, "EEEMMMd")
+        if let until = item.row(at: now)?.until { return "Until \(until)" }
+        let day = when.dayWord(now) ?? EventWhen.date(when.start, now: now)
         guard when.timed else { return "\(day), all day" }
         let start = Town.clock(when.start)
         guard let endAt = item.endAt, endAt > when.start else { return "\(day), \(start)" }

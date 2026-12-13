@@ -122,13 +122,16 @@ struct SearchItem: Identifiable, Hashable {
     /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time. One that began before today and isn't a
     /// real happening says how long it runs, "Until Sat", as the map's bubble (Jesse, 2026-12-01, codebase-health-3 09).
     static func when(_ card: FeedCardItem, now: Date) -> String? {
-        guard let when = card.when else { return nil }
-        if card.isNow(at: now) { return FeedWhenLine.now.text }
-        if when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
-        if let soon = card.startsIn(at: now) { return soon.text }
-        guard let day = day(when, now: now) else { return nil }
-        guard when.timed else { return day }
-        return day + (day.contains(where: \.isNumber) ? ", " : " ") + Town.clock(when.start)
+        switch card.row(at: now) {
+        case nil: return nil
+        case .on: return FeedWhenLine.now.text
+        case .stillOn(let until): return "Until \(until)"
+        case .soon(let soon): return soon.text
+        case .later(let when):
+            guard let day = day(when, now: now) else { return nil }
+            guard when.timed else { return day }
+            return day + (day.contains(where: \.isNumber) ? ", " : " ") + Town.clock(when.start)
+        }
     }
 
     /// A place's hours on its row, Google Maps' words: "Open till 11 AM", "Closes soon · 9 PM", "Open 24 hours",
@@ -1031,7 +1034,7 @@ final class SearchModel {
     /// "2 PM" (first-look 05), as the results rows (`when`).
     static func eventLine(now: Date) -> (DailyEvent) -> String {
         { event in
-            if !event.isNow(now), let when = event.when, when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
+            if case .stillOn(let until) = event.row(now) { return "Until \(until)" }
             return event.dayLine(now: now) ?? event.startTime(now: now)
         }
     }

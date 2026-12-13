@@ -1619,9 +1619,8 @@ struct EventPage: View {
     /// "Sign-up closed", in the same grey (no countdown, no red). The year past six months off, as the date line's.
     static func signupLine(_ signupBy: String?, now: Date = .now) -> String? {
         guard let by = DateHelpers.townDay(signupBy) else { return nil }
-        let days = Town.days(from: now, to: by)
-        if days < 0 { return "Sign-up closed" }
-        return "Sign up by " + Town.format(by, abs(days) > 183 ? "EEEMMMdyyyy" : "EEEMMMd")
+        if Town.days(from: now, to: by) < 0 { return "Sign-up closed" }
+        return "Sign up by " + EventWhen.date(by, now: now)
     }
 
     /// A game's Tickets row (watch-every-place 51): "Tickets from $7" from the ticket site's "From $7", "Tickets free to $10"
@@ -1669,10 +1668,7 @@ struct EventPage: View {
     /// 9 AM · Every Sunday", "Mon, Nov 16, until Wednesday, November 25". The year past six months off.
     static func dateLine(_ item: FeedCardItem, now: Date = .now) -> FactLines? {
         guard let lines = dayAndHours(item, now: now) else { return nil }
-        let day = item.when.map { when in
-            let withYear = abs(Town.days(from: now, to: when.start)) > 183
-            return Town.format(when.start, withYear ? "EEEMMMdyyyy" : "EEEMMMd")
-        } ?? lines.first
+        let day = item.when.map { EventWhen.date($0.start, now: now) } ?? lines.first
         var rest = lines.second
         if rest?.hasPrefix("Until ") == true { rest = "until " + rest!.dropFirst(6) }
         guard let repeats = nonempty(item.recurrence) else { return FactLines(first: day, second: rest) }
@@ -1703,9 +1699,7 @@ struct EventPage: View {
     /// `short`: "Thu, Nov 19" for "Thursday, November 19".
     private static func dayAndHours(_ item: FeedCardItem, now: Date, short: Bool = false) -> FactLines? {
         guard let when = item.when else { return item.whenLine.map { FactLines(first: $0.text) } }
-        let withYear = abs(Town.days(from: now, to: when.start)) > 183
-        let format = short ? (withYear ? "EEEMMMdyyyy" : "EEEMMMd") : withYear ? "EEEEMMMMdyyyy" : "EEEEMMMMd"
-        let day = { (date: Date) in Town.format(date, format) }
+        let day = { (date: Date) in EventWhen.date(date, now: now, long: !short) }
         // A game whose final is in shows its day alone, as its card (game-card 02).
         if item.game?.final != nil { return FactLines(first: day(when.start)) }
         guard when.timed else {
