@@ -120,6 +120,10 @@ final class EventWordsTests: XCTestCase {
             XCTAssertEqual(text, "Now", list)
         }
         XCTAssertEqual(event(card()).row(moment), .on(game: false, until: nil), "an Event that isn't a game")
+        var late = card("Late show", time: "12:15 AM")
+        late.eventDate = "2026-11-16"
+        XCTAssertEqual(plain(FriendsChatWords.when(event(late), now: at(23, 30))), "Mon 12:15 AM",
+                       "a chat card never counts down past midnight")
     }
 
     /// "N going": the Town card, the Event page, Chat and the map say it alike.

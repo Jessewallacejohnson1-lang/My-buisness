@@ -55,7 +55,7 @@ struct DailyEvent: Identifiable {
 
     /// What its list row says at `now`, on its own hours (`FeedCardItem.row`).
     func row(_ now: Date) -> EventWhen.Row {
-        item.row(at: now, when: ownWhen) ?? .later(ownWhen)
+        item.row(at: now, when: ownWhen)
     }
 
     /// The `when` of its row, else its own `starts` to `ends`.

@@ -81,12 +81,23 @@ extension EventWhen {
         /// Still to come, or today's that isn't on: the list says its day and time.
         case later(EventWhen)
 
-        /// Began on an earlier day and still runs, on or not: "Until …".
+        /// Began on an earlier day and still runs, on or not: "Until Sat", as the map says it.
         var until: String? {
             switch self {
-            case .on(_, let until): until
-            case .stillOn(let until): until
+            case .on(_, let until): until.map { "Until \($0)" }
+            case .stillOn(let until): "Until \(until)"
             default: nil
+            }
+        }
+
+        /// A text row's words, shown and spoken: "Now", "Until Sat", "In 20 min"; nil when it is `later`, where each
+        /// list says its own day and time in its own room.
+        var words: FeedWhenLine? {
+            switch self {
+            case .on: FeedWhenLine.now
+            case .stillOn(let until): FeedWhenLine(text: "Until \(until)", spoken: "Until \(until)")
+            case .soon(let soon): soon
+            case .later: nil
             }
         }
     }

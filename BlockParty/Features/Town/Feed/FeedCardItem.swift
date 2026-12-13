@@ -182,7 +182,11 @@ struct FeedCardItem: Identifiable, Hashable {
     /// What a list row says of it at `now` (`EventWhen.Row`): on (a game or not), still on from an earlier day,
     /// counting down, else later. `known` as `isNow`'s. nil with no day to read.
     func row(at now: Date, when known: EventWhen? = nil) -> EventWhen.Row? {
-        guard let when = known ?? when else { return nil }
+        (known ?? when).map { row(at: now, when: $0) }
+    }
+
+    /// `row(at:)` on hours a list already holds.
+    func row(at now: Date, when: EventWhen) -> EventWhen.Row {
         let until = when.stillOnFromBefore(now) ? when.until(now) : nil
         if isNow(at: now, when: when) { return .on(game: game != nil, until: until) }
         if let until { return .stillOn(until: until) }

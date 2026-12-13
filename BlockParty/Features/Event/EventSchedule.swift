@@ -326,7 +326,7 @@ struct EventScheduleSection: View {
     private func mark(_ row: EventSchedule.Row) -> some View {
         if let mark = row.mark {
             let soon: FeedWhenLine? = if case .soon(let line) = mark { line } else { nil }
-            CardTime(text: soon?.text ?? "", now: mark == .now, color: soon == nil ? ink : tint)
+            CardTime(text: soon?.text ?? "", now: mark == .now, item: nil, color: soon == nil ? ink : tint)
         }
     }
 

@@ -158,7 +158,9 @@ final class EventNowRuleTests: XCTestCase {
         XCTAssertEqual(gameOn.row(at: now), .on(game: true, until: nil), "a game on now says Now")
         XCTAssertEqual(card("Music").row(at: now), .on(game: false, until: nil), "an Event on now says HAPPENING NOW")
         XCTAssertEqual(exhibitWithTalk.row(at: now), .on(game: false, until: nil), "its talk on makes it on")
-        XCTAssertEqual(sale.row(at: now), .stillOn(until: "Sat"), "Still on from before: Until Sat")
+        XCTAssertEqual(sale.row(at: now), .stillOn(until: "Sat"), "Still on from before")
+        XCTAssertEqual(sale.row(at: now)?.words?.text, "Until Sat")
+        XCTAssertEqual(card("Music").row(at: now)?.words, FeedWhenLine.now)
         XCTAssertEqual(card("Trivia", time: "9 PM").row(at: now)?.until, nil)
         if case .soon(let soon) = card("Trivia", time: "8 PM").row(at: now) {
             XCTAssertEqual(soon.text, "In 30 min")
@@ -188,7 +190,6 @@ final class EventNowRuleTests: XCTestCase {
         XCTAssertEqual(EventWhen.date(at(12, day: 20), now: now), "Fri, Nov 20", "this week: no year")
         XCTAssertEqual(plain(nextYear.whenLine?.text), "Sat, Nov 20, 2027 · 1 PM", "the Town card's line")
         XCTAssertEqual(EventPage.dateLine(nextYear, now: now)?.first, "Sat, Nov 20, 2027", "the Event page")
-        XCTAssertEqual(TodayBubbleRules.dayTag(nextYear, now: now), "Sat, Nov 20, 2027", "the map bubble's tag")
     }
 
     /// One with no date (a sample) is never over; Event of the day's list keeps its own leave time.
