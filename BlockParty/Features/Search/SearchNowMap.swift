@@ -45,7 +45,7 @@ struct SearchNowMap: View {
     let now: Date
 
     @Environment(TownFeed.self) private var townFeed
-    @Environment(SearchModel.self) private var searchModel
+    @Environment(EventCalendarModel.self) private var calendar
     @Environment(\.displayScale) private var displayScale
     @Namespace private var zoomSpace
     @State private var width: CGFloat = 0
@@ -68,10 +68,8 @@ struct SearchNowMap: View {
     private static var lastShot: (width: CGFloat, image: UIImage)?
 
     var body: some View {
-        let games = SJMapView.games(searchModel, townFeed)
-        let inFeed = Set(townFeed.cards.map(\.id))
-        let cards = townFeed.cards + [Town.day(now), TodayPlaces.dayAfter(now)].flatMap(games)
-            .filter { !inFeed.contains($0.id) }
+        let cards = townFeed.cards + [Town.day(now), TodayPlaces.dayAfter(now)]
+            .flatMap { calendar.games(on: $0, without: townFeed.cards, hides: townFeed.hides).map(\.item) }
         let shown = TodayPlaces.shown(cards, now: now)
         // The map's ground and pill while the Town feed is read, so the rows below don't jump when it lands.
         if !shown.events.isEmpty || townFeed.entries == nil && !townFeed.failed {

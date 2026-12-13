@@ -106,7 +106,7 @@ final class AppSessionTests: XCTestCase {
         session.profile.avatarUrl = "photo-a"   // a's read: the root view's, not the session's
         var game = FeedCardItem(event("g1"))
         game.friendsGoing = [FeedFriend(name: "Avery", photo: nil)]
-        session.searchModel.show(calendar: [try XCTUnwrap(YouCalendar.event(from: game))])  // a's friend's game
+        session.calendar.show([try XCTUnwrap(YouCalendar.event(from: game))])  // a's friend's game
 
         signIn("b")
         let sent = server.requests.count
@@ -126,7 +126,7 @@ final class AppSessionTests: XCTestCase {
         XCTAssertNil(session.owner.mine, "a's Place")
         XCTAssertNil(session.owner.asked, "a's request")
         XCTAssertNil(session.profile.avatarUrl, "a's photo")
-        XCTAssertEqual(session.searchModel.calendar?.flatMap(\.item.friendsGoing), [], "a's friends Going (game-card 42)")
+        XCTAssertEqual(session.calendar.events?.flatMap(\.item.friendsGoing), [], "a's friends Going (game-card 42)")
         XCTAssertTrue(session.townFeed.views.unsent.isEmpty, "a's views never go up as b")
         XCTAssertTrue(session.townFeed.hides.hiddenIDs.isEmpty, "a's hidden cards")
         XCTAssertNil(phone.object(forKey: HelloInbox.seenKey), "a's hello look")

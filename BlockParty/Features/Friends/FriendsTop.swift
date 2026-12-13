@@ -28,7 +28,7 @@ nonisolated enum FriendsTopMetric {
 struct FriendsWeekTop {
     /// The friends going each day (`DailyWeek.friendsGoing`).
     var friends: [String: [FeedFriend]] = [:]
-    /// The Event calendar's Events by day (`SearchModel.calendarDays`); nil until read.
+    /// The Event calendar's Events by day (`EventCalendarModel.days`); nil until read.
     var calendar: [Date: [DailyEvent]]? = nil
     /// The Event calendar on its own page, on a day.
     var open: (Date) -> Void = { _ in }

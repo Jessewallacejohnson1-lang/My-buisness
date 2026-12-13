@@ -371,6 +371,8 @@ struct MainTabsView: View {
         .environment(\.openNews, opener.newsDoor)
         .environment(\.viewOnMap, opener.mapDoor)
         .environment(opener)
+        // The Event calendar, for Search's pill and small map, the Week, Place pages and the map (codebase-health-4 03).
+        .environment(session.calendar)
         // The map is a destination, not a tab: full screen, with its own close, and its card opens the Event page on
         // the map's own stack (BP app references/map-reset). Out here, not on the stack's root, so it rises over a
         // pushed Event page too (inside-cards 19), and closing it lands back on that page where it was.
@@ -381,6 +383,7 @@ struct MainTabsView: View {
                 .environment(friendsBook)
                 .environment(townFeed)
                 .environment(searchModel)
+                .environment(session.calendar)
                 .environment(session.liveGames)
                 .timesOpen("map")
         }
@@ -447,6 +450,7 @@ struct MainTabsView: View {
                 }
             }
             .environment(searchModel)
+            .environment(session.calendar)
         }
         .onChange(of: codeReady, initial: true) { if codeReady { session.owner.openSetupIfAsked() } }
         // An Owner's bar has Insights, a neighbour's not (five-tabs 17): off a tab the bar no longer has, back to Town.
@@ -611,7 +615,7 @@ struct MainTabsView: View {
     /// What the Week at the top of Friends shows (five-tabs 17): each day's Events from the Event calendar's read,
     /// the friends going, and a day's tap opening the Event calendar on it.
     private var weekTop: FriendsWeekTop {
-        FriendsWeekTop(friends: weekFriends, calendar: searchModel.calendarDays, open: { opener.open(.calendar($0)) })
+        FriendsWeekTop(friends: weekFriends, calendar: session.calendar.days, open: { opener.open(.calendar($0)) })
     }
 
     /// The friends going each day under the Week, at the top of Friends (five-tabs 17): the Town feed's, or under
@@ -626,8 +630,7 @@ struct MainTabsView: View {
     /// The Event calendar's games a friend is Going to that the Town feed leaves out (BP app game-card 42): Friends are
     /// going reads them after the feed's cards, on the Friends tab.
     private var friendGames: [FeedCardItem] {
-        DailyEvent.friendGames(searchModel.calendar ?? [], feed: townFeed.cards, now: Date(),
-                               hidden: { townFeed.hides.isHidden($0) })
+        session.calendar.friendGames(without: townFeed.cards, hides: townFeed.hides, now: Date())
     }
 
     /// New post as a sheet, for a real account (Jesse, 2026-11-01: "anyone signed in").

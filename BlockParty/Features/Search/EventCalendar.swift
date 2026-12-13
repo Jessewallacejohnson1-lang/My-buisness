@@ -265,7 +265,7 @@ struct EventCalendarPage: View {
 
 /// The Event calendar's page, under Search's header, or on its own (`EventCalendarPage`).
 struct EventCalendarView: View {
-    @Environment(SearchModel.self) private var model
+    @Environment(EventCalendarModel.self) private var model
     @Environment(RealLifeActions.self) private var actions
     @EnvironmentObject private var auth: AuthStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -296,9 +296,9 @@ struct EventCalendarView: View {
             let today = EventCalendar.calendar.startOfDay(for: now)
             let months = EventCalendar.months(now: now)
             let month = shown.flatMap { months.contains($0) ? $0 : nil } ?? months[0]
-            let events = model.calendar
-            // By day once per read (`SearchModel.calendarDays`), not on every redraw (the run's review).
-            let byDay = model.calendarDays ?? [:]
+            let events = model.events
+            // By day once per read (`EventCalendarModel.days`), not on every redraw (the run's review).
+            let byDay = model.days ?? [:]
             let planned = byDay.keys.sorted()
             let day = picked.flatMap { EventCalendar.days(months).contains($0) ? $0 : nil } ?? today
             let reach = EventCalendar.reach(step)
@@ -316,7 +316,7 @@ struct EventCalendarView: View {
                         let near = EventCalendar.near(page, month, in: months, reach: reach.months)
                         // Each circle's photo without repeats (five-tabs 15), from the read's order; the day card is
                         // the reader's (`forYou`).
-                        grid(page, byDay: near ? model.calendarPhotos ?? byDay : [:], today: today, day: day,
+                        grid(page, byDay: near ? model.photos ?? byDay : [:], today: today, day: day,
                              loaded: events != nil)
                             .padding(.horizontal, CalendarMetric.gridInset)
                     } else {
@@ -339,7 +339,7 @@ struct EventCalendarView: View {
         }
         // On a visit and a new account; the list on screen stays meanwhile. A read Search made under a minute ago is the
         // one on screen (BP app launch-ready 32).
-        .task(id: auth.accountKey) { await model.loadCalendar(fresh: SearchModel.calendarFresh) }
+        .task(id: auth.accountKey) { await model.load(fresh: EventCalendarModel.fresh) }
         .task {
             for next in 1...4 {
                 guard (try? await Task.sleep(for: .milliseconds(next == 1 ? 350 : 100))) != nil else { return }
@@ -461,9 +461,9 @@ struct EventCalendarView: View {
             AgendaPager(pages: pages, day: day, pick: { pick($0, from: day) }) { page in
                 // The picked day with the tap, the two each side a part at a time after (`reach`), as the months.
                 if EventCalendar.near(page, day, in: pages, reach: reach) {
-                    let order = model.calendarOrder
+                    let order = model.order
                     dayCard(page, events: EventCalendar.forYou(byDay[page] ?? [], order: order, now: order?.at ?? now),
-                            still: model.calendarStillOn[page] ?? [], today: today, now: now, planned: planned,
+                            still: model.stillOn[page] ?? [], today: today, now: now, planned: planned,
                             first: step == 0)
                 } else {
                     Color.clear.frame(height: 0)
@@ -545,10 +545,10 @@ struct EventCalendarView: View {
                     }
                 }
                 // A newer order (an Event gone Over, a friend's Going) slides the rows to their places, never a snap.
-                .animation(reduceMotion ? nil : Motion.smooth, value: model.calendarOrder?.at)
+                .animation(reduceMotion ? nil : Motion.smooth, value: model.order?.at)
             }
-        } else if model.calendarFailed {
-            FeedRetryButton { Task { await model.loadCalendar() } }
+        } else if model.failed {
+            FeedRetryButton { Task { await model.load() } }
                 .padding(.vertical, YouMetric.emptyLine)
         } else {
             VStack(spacing: 0) {

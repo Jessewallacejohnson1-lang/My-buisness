@@ -276,19 +276,19 @@ final class TownFilesTests: XCTestCase {
 
     func testThePillReusesARecentReadUntilANotInterestedOrAMinutePasses() async {
         let town = Town([])
-        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send), defaults: defaults)
-        await model.loadCalendar()
+        let model = EventCalendarModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send))
+        await model.load()
         let reads = { town.dbReads.filter { $0 == "rpc/get_town_calendar" }.count }
         XCTAssertEqual(reads(), 1)
-        await model.loadCalendar(fresh: SearchModel.calendarFresh)
+        await model.load(fresh: EventCalendarModel.fresh)
         XCTAssertEqual(reads(), 1, "Search read it seconds ago")
-        await model.loadCalendar(fresh: SearchModel.calendarFresh, now: .now.addingTimeInterval(SearchModel.calendarFresh))
+        await model.load(fresh: EventCalendarModel.fresh, now: .now.addingTimeInterval(EventCalendarModel.fresh))
         XCTAssertEqual(reads(), 2, "a minute on, the pill reads again")
         CommunityAPI.lastFeedChoice = .now.addingTimeInterval(1)
-        await model.loadCalendar(fresh: SearchModel.calendarFresh)
+        await model.load(fresh: EventCalendarModel.fresh)
         XCTAssertEqual(reads(), 3, "a Not interested since: read again")
         model.accountChanged()
-        await model.loadCalendar(fresh: SearchModel.calendarFresh)
+        await model.load(fresh: EventCalendarModel.fresh)
         XCTAssertEqual(reads(), 4, "another account: read again")
     }
 
@@ -296,18 +296,18 @@ final class TownFilesTests: XCTestCase {
         let town = Town([Self.calendar])
         town.files = ["calendar.json": "[" + #"{"card":\#(card("a", "Bingo night"))}"# + "]"]
         town.db["rpc/get_town_calendar_mine"] = #"{"ids":["a"],"cards":{},"on":{},"order":[{"id":"a","points":3.5,"fits":true}]}"#
-        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send, files: true), defaults: defaults)
-        await model.loadCalendar()
-        XCTAssertEqual(model.calendarOrder?.ranks["a"]?.points, 3.5)
+        let model = EventCalendarModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send, files: true))
+        await model.load()
+        XCTAssertEqual(model.order?.ranks["a"]?.points, 3.5)
         XCTAssertEqual(town.dbReads, ["rpc/get_town_calendar_mine"], "one read: the order rides along")
         XCTAssertTrue(town.dbBodies[0].contains(#""p_order":true"#))
-        await model.loadCalendar()
+        await model.load()
         XCTAssertEqual(town.dbReads.count, 2)
         XCTAssertFalse(town.dbBodies[1].contains("p_order"), "an order under 5 minutes old isn't asked again")
 
         town.db["rpc/get_town_calendar_mine"] = "null"
         model.accountChanged()
-        await model.loadCalendar()
+        await model.load()
         XCTAssertEqual(Array(town.dbReads.suffix(3)), ["rpc/get_town_calendar_mine", "rpc/get_town_calendar",
                                                        "rpc/get_calendar_order"], "parts that came apart: both alone")
     }
@@ -315,14 +315,14 @@ final class TownFilesTests: XCTestCase {
     func testTheReadersOrderIsKeptFiveMinutesAndGoesWithTheAccount() async {
         let town = Town([])
         town.db["rpc/get_calendar_order"] = #"[{"id":"a","points":2.5,"fits":true}]"#
-        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send), defaults: defaults)
+        let model = EventCalendarModel(supabase: Supabase(auth: FakeTokenProvider(), send: town.send))
         let orders = { town.dbReads.filter { $0 == "rpc/get_calendar_order" }.count }
-        await model.loadCalendar()
-        await model.loadCalendar()
+        await model.load()
+        await model.load()
         XCTAssertEqual(orders(), 1, "kept")
-        XCTAssertEqual(model.calendarOrder?.ranks["a"]?.points, 2.5)
+        XCTAssertEqual(model.order?.ranks["a"]?.points, 2.5)
         model.accountChanged()
-        await model.loadCalendar()
+        await model.load()
         XCTAssertEqual(orders(), 2, "another account's order is its own")
     }
 }

@@ -673,7 +673,7 @@ struct CommunityAPI {
     }
 
     /// When this run last sent a Not interested, Mute, report or Unmute: the Event calendar's pill reads again after
-    /// one, however recent its last read (`SearchModel.loadCalendar`, BP app launch-ready 32).
+    /// one, however recent its last read (`EventCalendarModel.load`, BP app launch-ready 32).
     static var lastFeedChoice = Date.distantPast
 
     /// Not interested, Mute and their undoing (town-feed 21), straight away. A Mute answers with

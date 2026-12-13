@@ -108,6 +108,7 @@ final class Opener {
     @ObservationIgnored private var placeOpening: String?
 
     @ObservationIgnored private let search: SearchModel
+    @ObservationIgnored private let calendar: EventCalendarModel
     @ObservationIgnored private let feed: TownFeed
     @ObservationIgnored private let actions: RealLifeActions
     @ObservationIgnored private let groups: GroupsModel
@@ -120,6 +121,7 @@ final class Opener {
 
     init(search: SearchModel, feed: TownFeed, actions: RealLifeActions, groups: GroupsModel, friends: FriendsBook) {
         self.search = search
+        calendar = search.calendar
         self.feed = feed
         self.actions = actions
         self.groups = groups
@@ -257,14 +259,14 @@ final class Opener {
 
     private func placeIsDrawn(_ item: SearchItem) -> Bool {
         let photo = item.photos.first.map { FeedCardImageLoader.shared.largest(for: $0.url) != nil } ?? true
-        let events = item.entryId.map { search.placeEventIDs[$0] != nil } ?? true
+        let events = item.entryId.map { calendar.placeEventIDs[$0] != nil } ?? true
         return photo && events
     }
 
     private func readPlaceAhead(_ item: SearchItem) async {
         // Both at once.
         let photo = Task { if let url = item.photos.first?.url { await FeedCardImageLoader.shared.ready(url, box: Self.coverBox, scale: 3) } }
-        if let entry = item.entryId { await search.loadPlaceEvents(entry) }
+        if let entry = item.entryId { await calendar.loadPlace(entry) }
         await photo.value
     }
 

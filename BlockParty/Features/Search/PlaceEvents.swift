@@ -206,7 +206,7 @@ struct PlaceEventsSection: View {
     /// The place: its Events are the ones found at it (`club_events.place_entry_id`), so a row never names a place.
     let entryId: String
 
-    @Environment(SearchModel.self) private var model: SearchModel?
+    @Environment(EventCalendarModel.self) private var model: EventCalendarModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var all = false
     /// The repeats whose more dates are open, by row id.
@@ -223,7 +223,7 @@ struct PlaceEventsSection: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let events = model.flatMap { model in
-                model.placeEventIDs[entryId].map { PlaceEvents.events(model.calendar ?? [], ids: $0) }
+                model.placeEventIDs[entryId].map { PlaceEvents.events(model.events ?? [], ids: $0) }
             } ?? []
             let rows = PlaceEvents.rows(events, now: now)
             if !rows.isEmpty {
@@ -246,7 +246,7 @@ struct PlaceEventsSection: View {
             }
         }
         .animation(reduceMotion ? nil : Motion.smooth, value: model?.placeEventIDs[entryId] != nil)
-        .task(id: entryId) { await model?.loadPlaceEvents(entryId) }
+        .task(id: entryId) { await model?.loadPlace(entryId) }
     }
 
     /// "Events" and the calendar button, 20 pt under a hairline.

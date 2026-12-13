@@ -44,8 +44,9 @@ final class MapModel: ObservableObject {
     private var asked: Set<String> = []
     /// The Event an Event page or a held card asked for, whatever its day.
     private var wanted: FeedCardItem?
-    /// A Town day's games from Search's Event calendar (BP app game-card 38): a game left the Town feed for whoever
-    /// follows neither team, and stays on the map (Jesse, 2026-11-30: "they stay"). Asked at each `show`; none in a test.
+    /// A Town day's games from the Event calendar (`EventCalendarModel.games`, BP app game-card 38): a game left the
+    /// Town feed for whoever follows neither team, and stays on the map (Jesse, 2026-11-30: "they stay"). Asked at each
+    /// `show`; none in a test.
     var games: (String) -> [FeedCardItem] = { _ in [] }
 
     private var currentDate: String
