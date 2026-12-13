@@ -49,6 +49,19 @@ final class AgendaGameCardTests: XCTestCase {
         XCTAssertFalse(AgendaGameCard.faded(g, 1))
     }
 
+    func testATieWonOnPenaltiesFadesTheLoser() {
+        let json = """
+        {"sport": "Soccer", "occasion": null, "final": [1, 1],
+         "live": {"score": [1, 1], "period": "OT", "complete": true, "shootout": {"score": [5, 4], "who": "CSB"}},
+         "teams": [{"name": "Saint Benedict", "short": "Saint Ben's"}, {"name": "Macalester", "short": "Macalester"}]}
+        """
+        let g = try! JSONDecoder().decode(Game.self, from: Data(json.utf8))
+        XCTAssertEqual(AgendaGameCard.top(g, on: false, at: now), .final)
+        XCTAssertEqual(g.shootout?.wins, "CSB wins 5–4")
+        XCTAssertFalse(AgendaGameCard.faded(g, 0))
+        XCTAssertTrue(AgendaGameCard.faded(g, 1))
+    }
+
     func testATieFadesNeither() {
         let g = game(final: [2, 2])
         XCTAssertEqual(AgendaGameCard.top(g, on: false, at: now), .final)

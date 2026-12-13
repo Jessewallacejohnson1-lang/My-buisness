@@ -234,6 +234,10 @@ struct AgendaCards: View {
     /// A Group Calendar's day list for its Admin: a long press on one of the Group's own Events takes it off.
     var takeOff: TakeOff? = nil
     @State private var openID: String?
+    /// Each game's newest score while this list shows it, as the Town card and the Event page have it (`LiveGames`), so
+    /// a game's Agenda card and its page never disagree (backlog 47).
+    @Environment(LiveGames.self) private var live: LiveGames?
+    @State private var holder = "agenda-" + UUID().uuidString
 
     struct TakeOff {
         let ids: Set<String>
@@ -244,7 +248,7 @@ struct AgendaCards: View {
 
     var body: some View {
         VStack(spacing: AgendaMetric.rowGap) {
-            ForEach(events) { event in
+            ForEach(events.map(newest)) { event in
                 Button { tap(event) } label: {
                     AgendaCard(event: event, now: now, withDay: withDay,
                                friends: faces ? event.item.friendsGoing : [], open: openID == event.id)
@@ -253,6 +257,17 @@ struct AgendaCards: View {
                 .modifier(GroupCardMenu(event: event, takeOff: takeOff))
             }
         }
+        .onAppear { live?.hold(holder, events.map(\.item)) }
+        .onChange(of: events.map(\.item)) { _, items in live?.hold(holder, items) }
+        .onDisappear { live?.hold(holder, []) }
+    }
+
+    /// The event with its game's newest score.
+    private func newest(_ event: DailyEvent) -> DailyEvent {
+        guard let game = live?.game(event.item) else { return event }
+        var event = event
+        event.item.game = game
+        return event
     }
 
     /// A card's time: "Now" while it's on, "In 20 min" within the hour before (spoken "Starts in 20 minutes",

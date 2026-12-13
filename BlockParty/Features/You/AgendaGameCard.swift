@@ -126,10 +126,7 @@ struct AgendaGameCard: View {
             switch Self.top(game, on: event.isNow(now), at: now) {
             case .time:
                 Text(when.text)
-                if let tag {
-                    Text(tag).padding(.horizontal, Metric.tagSide)
-                        .background(.white.opacity(Metric.tag), in: RoundedRectangle(cornerRadius: Metric.tagCorner))
-                }
+                if let tag { tagged(tag) }
             case .now:
                 dot
                 Text(FeedWhenLine.now.text)
@@ -137,8 +134,9 @@ struct AgendaGameCard: View {
                 dot
                 Text("Live")
             case .final:
-                Text("Final").padding(.horizontal, Metric.tagSide)
-                    .background(.white.opacity(Metric.tag), in: RoundedRectangle(cornerRadius: Metric.tagCorner))
+                // A tie won on penalties says who won, so a level score with one side faded never looks like a bug
+                // (the split card's words, BP app taste/town.md 2026-11-04).
+                tagged(game.shootout.map { "\($0.wins) on penalties" } ?? "Final")
             }
             Spacer(minLength: Metric.logoGap)
             ZStack(alignment: .trailing) {
@@ -163,6 +161,12 @@ struct AgendaGameCard: View {
         .animation(reduceMotion ? nil : Motion.smooth, value: friends)
     }
 
+    /// Final's light tag, and the suggestion's "Tomorrow".
+    private func tagged(_ text: String) -> some View {
+        Text(text).padding(.horizontal, Metric.tagSide)
+            .background(.white.opacity(Metric.tag), in: RoundedRectangle(cornerRadius: Metric.tagCorner))
+    }
+
     /// Apple's green dot, as the Agenda's Now has it, in a thin white ring so it reads on red.
     private var dot: some View {
         Circle().fill(Hue.now)
@@ -182,7 +186,6 @@ struct AgendaGameCard: View {
                 .font(.sansBold(15))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.trailing, score == nil ? room : 0)
             Spacer(minLength: 0)
             if let score {
                 Text("\(score[side])")
@@ -192,6 +195,8 @@ struct AgendaGameCard: View {
                     .transition(.opacity)
             }
         }
+        // The suggestion's Attend sits over the card's right side: nothing of the line goes under it.
+        .padding(.trailing, room)
         .foregroundStyle(.white)
         .frame(height: Metric.teamLine)
         .opacity(Self.faded(game, side) ? GameMatchup.Metric.faded : 1)
