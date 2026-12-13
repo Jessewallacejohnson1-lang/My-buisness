@@ -819,7 +819,8 @@ def short_titles(out):
 def made_with(items, folder):
     """Each item from an Instagram collab post carries the places it was made with (`collabs`, social.post_pages),
     found by its link, the post's own (BP app town-feed 58). Each Event from a Facebook event's page carries what that
-    page said (`source_words`, social.listing), found by the event's number (BP app watch-every-place 24)."""
+    page said (`source_words`, social.listing), found by the event's number (BP app watch-every-place 24), and each Event
+    read from a social page its host's own words (`words`, host_words)."""
     path = folder / "pages.json"
     pages = json.loads(path.read_text()) if path.exists() else []
     by_url = {str(p.get("url") or "").rstrip("/").lower(): p["collabs"] for p in pages if p.get("collabs")}
@@ -829,6 +830,11 @@ def made_with(items, folder):
             it["collabs"] = by_url[str(it["source_url"]).rstrip("/").lower()]
         if isinstance(it, dict) and it.get("kind") == "event" and said.get(write_judged.facebook_event(it.get("source_url"))):
             it["source_words"] = said[write_judged.facebook_event(it["source_url"])]
+    # The host's own words, so a move to a place they don't name is held (write_judged.unsaid_move, BP app backlog 52).
+    for url, w in host_words(folder, items).items():
+        for it in items:
+            if isinstance(it, dict) and it.get("kind") == "event" and str(it.get("source_url") or "").strip() == url:
+                it["words"] = w
     return items
 
 
@@ -862,7 +868,10 @@ def write(run, dry_run):
         if not dry_run and not any(m.startswith("[morning]") for m in marks):
             save_fingerprints(run)
         # A social check's summary leaves the games to the morning's.
-        lines = summary_lines(prep, result, written) + marks + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
+        # A move its source's words don't name (write_judged.unsaid_move): the host's own listing answers it, else Jesse.
+        lines = summary_lines(prep, result, written) + [f"[check] {settled_check(db, i, c, dry_run, moved_to=to)}"
+                                                        for i, c, to in result.get("checks", [])] \
+            + marks + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
             + save_host_words(run, items, dry_run) + save_hours(run, hours, dry_run) \
             + ([] if prep.get("run") else waiting_lines(db)) + ([] if prep.get("run") else live_lines(db, today - timedelta(days=1)))
         print("\n".join(lines))
@@ -907,14 +916,10 @@ def _keep_from_post(run, items, dry_run, key, column, what):
     return [f"- Kept {what} for {kept} News"] if kept else []
 
 
-def save_host_words(run, items, dry_run):
-    """Each Event read from a social page keeps the host's own words on its mention (event_mentions.host_words; BP app
-    event-schedule 01): a Facebook event's About or a post's text, the page's `words` in pages.json (social.post_pages),
-    found by the Event's link, a Facebook event by its number. Newest words win, so the Monday and Saturday reads again
-    bring a schedule the host added later. The time-slot step (event_parts.py) reads them in place of the page it never
-    fetches. One line when any were kept, or when the database refused them (the column not live yet): the Events are
-    saved either way."""
-    path = run.folder / "pages.json"
+def host_words(folder, items):
+    """{an Event's link: its host's own words}: the page's `words` in pages.json (social.post_pages), found by the Event's
+    link, a Facebook event by its number."""
+    path = folder / "pages.json"
     pages = json.loads(path.read_text()) if path.exists() else []
     said = [(p["url"], p["words"]) for p in pages if isinstance(p, dict) and p.get("url") and p.get("words")]
     number = write_judged.facebook_event
@@ -925,6 +930,17 @@ def save_host_words(run, items, dry_run):
             w = next((w for u, w in said if number(url) and number(u) == number(url) or write_judged.same_link(u, url)), None)
             if w:
                 found[url] = w
+    return found
+
+
+def save_host_words(run, items, dry_run):
+    """Each Event read from a social page keeps the host's own words on its mention (event_mentions.host_words; BP app
+    event-schedule 01): a Facebook event's About or a post's text, the page's `words` in pages.json (social.post_pages),
+    found by the Event's link, a Facebook event by its number. Newest words win, so the Monday and Saturday reads again
+    bring a schedule the host added later. The time-slot step (event_parts.py) reads them in place of the page it never
+    fetches. One line when any were kept, or when the database refused them (the column not live yet): the Events are
+    saved either way."""
+    found = host_words(run.folder, items)
     if not found or dry_run:
         return [f"- Would keep the host's words with the mentions of {len(found)} Events"] if found else []
     kept = 0
@@ -1292,14 +1308,15 @@ def describe(run, dry_run):
 LISTED = "title,event_date,start_time,end_at,location,all_day,source_url,source_uid,source_name"
 
 
-def settled_check(db, event_id, line, dry_run, settle=main_source.settle):
+def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_to=None):
     """A helper's [check] line with what the Event's own listing on its host's page says (watch-every-place 65; Jesse,
     2026-12-09: "go closest to main source"): its day, start, end and a missing place are written from it, live, and
-    the line names the page. No listing we can read: the line as it was, for Jesse."""
+    the line names the page. The writer's held move (`moved_to`, BP app backlog 52): the place the listing names wins.
+    No listing we can read: the line as it was, for Jesse."""
     try:
         row = (db.rest("GET", f"club_events?select={LISTED}&id=eq.{quote(event_id)}") or [None])[0]
         feeds = main_source.bound_feeds(db) if row and str(row.get("source_uid") or "").startswith("bound:") else ()
-        got = row and settle(row, None, feeds=feeds)
+        got = row and settle(row, None, feeds=feeds, **({"moved_to": moved_to} if moved_to else {}))
         if not got:
             return line
         change, page = got
@@ -2408,6 +2425,9 @@ def selftest():
     checks.append((settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: ({}, feed)).endswith("agrees with the card "
                    f"({feed}).") and settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: None) == ask,
                    "the listing says the card's: settled; no listing: the line as it was, for Jesse"))
+    seen = []
+    settled_check(CheckDb(), "e1", ask, True, settle=lambda *a, **k: seen.append(k.get("moved_to")), moved_to="Great Hall, Collegeville")
+    checks.append((seen == ["Great Hall, Collegeville"], "the writer's held move goes to the host's listing with its new place"))
     checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + missed_mornings_described() + live_games_told() + live_ahead_told() + photos_told() + credits_told()
     asked = []
 
