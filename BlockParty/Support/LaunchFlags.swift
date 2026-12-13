@@ -509,6 +509,10 @@ nonisolated enum LaunchFlags {
         /// (codebase-health-2 08). With `-town-volleyball`, `-town-soccer`, `-town-basketball`, `-town-hockey` or
         /// `-town-shootout` it replays that game instead.
         case townLive = "-town-live"
+        /// `-agenda-games` (with `-town-samples`) puts four sample games on You's Agenda today (BP app backlog 47): CSB v
+        /// Simpson's final, an hour and a half ago, SJU v Augsburg live with two friends going, Sartell v Anoka's 2–2
+        /// final (Anoka has no logo) and SJU v Gustavus later tonight, so one still shows every state of the game card.
+        case agendaGames = "-agenda-games"
         /// `-town-menu-open` (with `-town-samples`) opens the first sample card's Report sheet a second after launch,
         /// what Report in a held card's menu opens (inside-cards 24), for a screenshot on the phone, which nothing here
         /// can tap or hold.
