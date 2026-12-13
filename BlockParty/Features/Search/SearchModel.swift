@@ -375,8 +375,8 @@ final class SearchModel {
     @ObservationIgnored var readGroups: () async -> Void = {}
     /// Every read goes through the session's one client (`AppSession`).
     private let api: CommunityAPI
-    /// The Event calendar (`EventCalendarModel`), made here and held by the session (`AppSession.calendar`) for every
-    /// screen: typing finds its Events (search-helpful 07).
+    /// The session's Event calendar (`AppSession.calendar`, `EventCalendarModel`): typing finds its Events
+    /// (search-helpful 07). A test's Search makes its own.
     let calendar: EventCalendarModel
     private var fixed = SearchModel.parks()
     static let recentsKey = "search.recents"

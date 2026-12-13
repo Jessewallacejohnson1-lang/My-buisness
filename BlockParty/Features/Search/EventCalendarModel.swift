@@ -157,7 +157,10 @@ final class EventCalendarModel {
     /// followers or as a Big game): never one in `feed`, nor one you hid or whose host you muted (`hides`), so a game
     /// you hid stays off every screen alike. `day` (a Town day, "2026-12-13") keeps that day's alone: the map's.
     func games(on day: String? = nil, without feed: [FeedCardItem], hides: FeedHides) -> [DailyEvent] {
-        let pool = day.map { Town.midnight($0).flatMap { days?[$0] } ?? [] } ?? events ?? []
+        Self.games(day.map { Town.midnight($0).flatMap { days?[$0] } ?? [] } ?? events ?? [], without: feed, hides: hides)
+    }
+
+    private static func games(_ pool: [DailyEvent], without feed: [FeedCardItem], hides: FeedHides) -> [DailyEvent] {
         let inFeed = Set(feed.map(\.id))
         return pool.filter { $0.item.game != nil && !inFeed.contains($0.id) && !hides.isHidden($0.item) }
     }
@@ -165,6 +168,8 @@ final class EventCalendarModel {
     /// Those games a friend is Going to that aren't over (BP app game-card 42): Friends are going reads them after the
     /// feed's cards. Friends are going is about friends, not new things.
     func friendGames(without feed: [FeedCardItem], hides: FeedHides, now: Date) -> [FeedCardItem] {
-        games(without: feed, hides: hides).filter { !$0.item.friendsGoing.isEmpty && !$0.isOver(now) }.map(\.item)
+        // The friends first: a year of the calendar is read here on each redraw, and few have any.
+        Self.games((events ?? []).filter { !$0.item.friendsGoing.isEmpty }, without: feed, hides: hides)
+            .filter { !$0.isOver(now) }.map(\.item)
     }
 }

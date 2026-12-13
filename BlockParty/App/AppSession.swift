@@ -110,8 +110,11 @@ final class AppSession {
         let supabase = supabase ?? .app
         let actions = RealLifeActions(supabase: supabase)
         let live = LiveGames(supabase: supabase)
+        // The Event calendar is the session's; Search's typing reads it.
+        let calendar = EventCalendarModel(supabase: supabase)
         self.init(actions: actions, townFeed: TownFeed(supabase: supabase, actions: actions, live: live),
-                  searchModel: SearchModel(supabase: supabase, defaults: phone ?? .standard, actions: actions),
+                  searchModel: SearchModel(supabase: supabase, defaults: phone ?? .standard, actions: actions,
+                                           calendar: calendar),
                   friendsBook: FriendsBook(supabase: supabase), you: YouModel(supabase: supabase),
                   likes: YouModel.likes(supabase: supabase), eventOfTheDay: EventOfTheDay(supabase: supabase),
                   dayPicks: DailyDayPicks(supabase: supabase),
