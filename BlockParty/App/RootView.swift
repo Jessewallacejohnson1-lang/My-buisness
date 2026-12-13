@@ -167,21 +167,14 @@ struct RootView: View {
     /// The tabs come up only with an account and with onboarding done.
     nonisolated static func tabsUp(hasAccount: Bool, onboardingUp: Bool) -> Bool { hasAccount && !onboardingUp }
 
-    /// A neighbour's code from the iPhone camera (friends 07), or a Group's link (start-a-group 07). The tabs open it (`Opener.openWaiting`)
-    /// but it's caught here, above the gate, so it's known whether it came with no account and it's
-    /// let go when an account ends. Left to SwiftUI, a link opened behind the Welcome waits for the
-    /// next `onOpenURL` to appear, whoever's account that is.
-    @State private var code = WaitingCode()
+    /// A link or an alert tap waiting for the tabs (`Opener.Hold`), caught here, above the gate; the tabs open it.
+    @State private var hold = Opener.Hold()
 
     /// A tap on an alert (notifications 02) waits like a link, once the launch has found the account; with none it's
     /// let go, so an alert never sends a friend request as a scanned code would.
     private func openTap() {
         guard !auth.booting, Push.taps.waiting != nil, let tap = Push.taps.take(), hasAccount else { return }
-        switch tap {
-        case .link(let url): code.opened(url, signedOut: false)
-        case .chat(let id): code.openChat(id)
-        case .bell, .town, .you: code.openPage(tap)
-        }
+        hold.tapped(tap)
     }
 
     /// Onboarding's steps and answers on the phone; its finish hands them to Your profile, which
@@ -210,12 +203,12 @@ struct RootView: View {
                     .allowsHitTesting(!onboarding.finished || !hasAccount)
                     .transition(.opacity)
             } else {
-                MainTabsView(profile: profile, code: $code, welcoming: onboarding.welcoming).transition(.opacity)
+                MainTabsView(profile: profile, hold: $hold, welcoming: onboarding.welcoming).transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.35), value: flowUp)
         // The launch plays on over whatever a link opened.
-        .onOpenURL { url in code.opened(url, signedOut: signedOut) }
+        .onOpenURL { url in hold.opened(url, signedOut: signedOut) }
         .onChange(of: Push.taps.waiting, initial: true) { openTap() }
         .onChange(of: auth.booting) { openTap() }
         .overlay {
@@ -232,11 +225,11 @@ struct RootView: View {
             guard out else { return }
             onboarding.reset()
             profile.forgetOnboarding()
-            code.foundNoAccount()
+            hold.foundNoAccount()
         }
         // An account ended (under-13's Close, a token the server turned down): a code still waiting
         // isn't the next person's. Not on `signedOut`, which fires as the launch finishes looking.
-        .onChange(of: auth.userId) { old, new in if old != nil, new == nil { code.forget() } }
+        .onChange(of: auth.userId) { old, new in if old != nil, new == nil { hold.forget() } }
         .onChange(of: onboarding.finished) { _, done in
             guard done, onboarding.finishedHere else { return }
             // Here, before the tabs come up, so the hello pill doesn't say a second welcome.
@@ -271,8 +264,8 @@ struct MainTabsView: View {
     }
     @EnvironmentObject private var auth: AuthStore
     @Environment(\.scenePhase) private var scenePhase
-    /// A neighbour's code waiting for these tabs (`RootView`).
-    @Binding private var code: WaitingCode
+    /// A link or an alert tap waiting for these tabs (`RootView`).
+    @Binding private var hold: Opener.Hold
     /// Onboarding's Done island is up.
     private let welcoming: Bool
     private let launch = LaunchStage.shared
@@ -280,8 +273,8 @@ struct MainTabsView: View {
     /// Connect LinkedIn for someone who picked Business & networking before it asked (BP app friends 10).
     @State private var askingLinkedIn = false
 
-    init(profile: ProfileModel, code: Binding<WaitingCode>, welcoming: Bool) {
-        _code = code
+    init(profile: ProfileModel, hold: Binding<Opener.Hold>, welcoming: Bool) {
+        _hold = hold
         self.welcoming = welcoming
         // Town, or a DEBUG `-open-tab` override.
         _tabs = State(initialValue: TabSelection(MainTabsView.initialTab()))
@@ -387,14 +380,10 @@ struct MainTabsView: View {
                 .environment(session.liveGames)
                 .timesOpen("map")
         }
-        // A neighbour's code from the iPhone camera (friends 07): their page once the launch and the
-        // Done island are over, so it opens where it can be seen (Jesse, 2026-11-06).
-        .onChange(of: code.id, initial: true) { openWaitingCode() }
-        .onChange(of: code.group, initial: true) { openWaitingCode() }
-        .onChange(of: code.event, initial: true) { openWaitingCode() }
-        .onChange(of: code.chat, initial: true) { openWaitingCode() }
-        .onChange(of: code.page, initial: true) { openWaitingCode() }
-        .onChange(of: codeReady) { openWaitingCode() }
+        // A link or an alert tap: its page once the launch and the Done island are over, so it opens where it can be
+        // seen (Jesse, 2026-11-06).
+        .onChange(of: hold.waiting, initial: true) { opener.openWaiting(&hold, ready: codeReady) }
+        .onChange(of: codeReady) { opener.openWaiting(&hold, ready: codeReady) }
         // A Group's link the Town can't see yet (start-a-group 07).
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
         // The ask before Apple's, at the first Attend, message or Add friend (notifications 03).
@@ -657,25 +646,6 @@ struct MainTabsView: View {
     }
 
     private var codeReady: Bool { launch.finished && !welcoming }
-
-    private func openWaitingCode() {
-        opener.openWaiting(&code, ready: codeReady)
-        // A comment's alert opens the bell, a post review's the Town feed (notifications 03).
-        switch code.takePage(ready: codeReady) {
-        case .bell?: opener.open(.notifications)
-        case .town?: opener.open(.tab(.town))
-        case .you?: opener.open(.tab(.you))
-        default: break
-        }
-        // An alert's chat (notifications 02): read the chats first, since a new one may not be on the list yet; one
-        // that still isn't (left, or blocked since) opens Messages.
-        guard let id = code.takeChat(ready: codeReady) else { return }
-        Task {
-            await chats.refresh()
-            let chat = chats.chats?.first { $0.chatId.lowercased() == id }
-            opener.open(.chat(chat.map(ChatRoute.chat) ?? .messages))
-        }
-    }
 
     private var shell: some View {
         ZStack(alignment: .bottom) {

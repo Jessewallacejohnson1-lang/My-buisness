@@ -100,6 +100,10 @@ final class AppSession {
         self.phone = phone
         owner = OwnerModel(supabase: supabase)
         opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
+        opener.readChats = { [weak chats] in
+            await chats?.refresh()
+            return chats?.chats
+        }
     }
 
     /// The live models, or the DEBUG samples each one's launch flags pick. Every one reads and
