@@ -45,11 +45,16 @@ struct ShareSheet: View {
     @State private var saved = false
 
     @State private var searchOpen = false
+    @State private var pickerDetent: PresentationDetent = .large
 
     init(payload: SharePayload, height room: CGFloat) {
         let center = ShareCenter.shared
-        let people = payload.card != nil && center.chats != nil && center.friends != nil
-            && AuthStore.shared.isSignedIn && !AuthStore.shared.isAnonymous
+        var account = AuthStore.shared.isSignedIn && !AuthStore.shared.isAnonymous
+        #if DEBUG
+        // The sample screens' people, so Send to can be photographed with no account (`-town-samples -chat-samples`).
+        account = account || (Supabase.app.mode.samples && LaunchFlags.has(.chatSamples))
+        #endif
+        let people = payload.card != nil && center.chats != nil && center.friends != nil && account
         let height = people ? room : min(room, ShareMetric.peopleTop + ShareMetric.rowFoot)
         self.payload = payload
         self.withPeople = people
@@ -62,29 +67,31 @@ struct ShareSheet: View {
     private var looks: [ShareLook] { payload.story.bare ? [.colour(colour)] : [.colour(colour), .pale(colour)] }
 
     var body: some View {
-        Group {
-            if searchOpen, let list {
-                ChatPicker(list: list) { closeSearch() }
-            } else {
-                sheet
+        sheet
+            .presentationDetents(withPeople ? [.height(height), .large] : [.height(height)], selection: $detent)
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Hue.surface)
+            .task { await loadPhoto() }
+            .task { await loadPeople() }
+            // Search opens Send to on its own sheet over this one, as Instagram's share sheet stands (backlog 48):
+            // swipe it down and the Share sheet is back.
+            .sheet(isPresented: $searchOpen) {
+                if let list {
+                    ChatPicker(list: list) {
+                        center.showing = false
+                        center.sentDrops += 1
+                    } grow: {
+                        withAnimation(reduceMotion ? nil : Motion.sheet) { pickerDetent = .large }
+                    }
+                    .presentationDetents([.height(pickerHeight), .large], selection: $pickerDetent)
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(Hue.surface)
+                }
             }
-        }
-        .presentationDetents(withPeople ? [.height(height), .large] : [.height(height)], selection: $detent)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Hue.surface)
-        .onChange(of: detent) { _, now in
-            if now != .large, searchOpen { searchOpen = false }
-        }
-        .task { await loadPhoto() }
-        .task { await loadPeople() }
     }
 
-    private func closeSearch() {
-        withAnimation(reduceMotion ? nil : Motion.sheet) {
-            searchOpen = false
-            detent = .height(height)
-        }
-    }
+    /// Send to's height: its top `ShareMetric.pickerTop` down the screen, Instagram's, on this phone.
+    private var pickerHeight: CGFloat { max(0, height + ShareMetric.sheetTop - ShareMetric.pickerTop) }
 
     /// On a phone too short for Hypelist's layout (an iPhone SE, a mini), how far the rows move up: first out of
     /// the space under the card, then out of the card's own size, so the apps still fit.
@@ -173,10 +180,8 @@ struct ShareSheet: View {
                 ShareRound(word: "Search", fill: Hue.fill) {
                     Image(systemName: "magnifyingglass").font(.glyph(ShareMetric.glyph, weight: .medium)).foregroundStyle(Hue.ink)
                 } action: {
-                    withAnimation(reduceMotion ? nil : Motion.sheet) {
-                        searchOpen = true
-                        detent = .large
-                    }
+                    pickerDetent = .height(pickerHeight)
+                    searchOpen = true
                 }
                 if let list, let targets = list.targets {
                     ForEach(targets) { target in

@@ -65,6 +65,8 @@ final class ShareCenter: ObservableObject {
     @Published private(set) var payload: SharePayload?
     /// The sheet is up; false lets it go down, and its going tears the window down.
     @Published var showing = false
+    /// Each Send to that went, so the Sent pill drops (`SentPill`).
+    @Published var sentDrops = 0
 
     private var window: UIWindow?
     /// The sheet's height: Hypelist's, its top 88 pt down the screen.
