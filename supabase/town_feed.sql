@@ -271,14 +271,34 @@ as $$
   cities as (
     select lower(pg.source_name) as source from public.town_pages pg where pg.slug = 'city'
   ),
+  -- The teams whose games the caller follows, as `real_events` matches them: each activity's own or co-op team, and each
+  -- school followed. A game can be the caller's (`school_followed`) only when it names one of these.
+  my_teams as materialized (
+    select array(select m.fielder from my_activities m
+                 union select m.coop from my_activities m where m.coop is not null
+                 union select s.id from my_schools s) as ids
+  ),
   -- Who may see it (codebase-health-3 01): one rule the Event calendar and the Town pages ask too. Its time window,
   -- order and score stay the feed's own. A series' first date stands for the series, as before: its date is picked
   -- from the Events in the window that pass sign-ups closed, college and a City meeting (`series_ok`), and only then
   -- does the picked date meet the age, middle school, Mute and Not interested rules (`allowed`).
+  -- Only what can still be on the feed (a final stays a day past its end: from two days back, or still running a day
+  -- ago), and only what can pass `real_events`' game and Varsity rules: a game the caller follows must name one of
+  -- `my_teams`. The same Events come out as before, worked out for half as many (launch-ready 35: the 100-person test).
   window_ids as materialized (
     select array(select e.id from public.club_events e, town
                  where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
-                   and (e.event_date >= town.today - 60 or e.end_at > p_now)
+                   and (e.event_date >= town.today - 2 or e.end_at > p_now - interval '1 day')
+                   and ((case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+                                   and not (coalesce('middle_school' = any(e.interests), false)
+                                            or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
+                              then coalesce(e.importance, 0) >= 4
+                              else not e.followers_only end)
+                        or array_append(coalesce(e.team_ids, '{}'), e.activity_team) && (select mt.ids from my_teams mt))
+                   and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+                                    and coalesce(e.importance, 0) < 4
+                                    and ('middle_school' = any(e.interests)
+                                         or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'), false)
                    and (p_only is null
                         or case when 'campus' = any(case when e.interests_tagged_at is not null then e.interests
                                                          else array[e.category] end) then 'campus'
@@ -359,8 +379,8 @@ as $$
               = any((select h.hosts from only_hosts h)::text[]))
       and e.event_date is not null
       and (e.submitted_by is not null or e.source_name is not null)
-      -- The window a series' wording reads, plus anything still running.
-      and (e.event_date >= town.today - 60 or e.end_at > p_now)
+      -- What can still be on the feed, as `window_ids`. A series' wording reads its 60 days from `labels`.
+      and (e.event_date >= town.today - 2 or e.end_at > p_now - interval '1 day')
       -- Called off: out of the feed, Hearted or not. Whoever Hearted it or is Going hears it in the bell
       -- (BP app inside-cards 16; until then a Heart kept it here).
       and e.cancelled_at is null
@@ -406,12 +426,10 @@ as $$
                     case when r.team_ids is not null then interval '3 hours' else interval '2 hours' end) as runs_for
     from real_events r, town
   ),
+  -- Each series' wording and first date over its last 60 days, the same for everyone (launch-ready 35): from the
+  -- 5-minute copy (`private.feed_series`).
   labels as (
-    select t.series, public.town_feed_series_label(array_agg(t.event_date)) as recurrence,
-           min(t.event_date) as first_date
-    from timed t, town
-    where t.event_date >= town.today - 60
-    group by t.series
+    select l.series, l.recurrence, l.first_date from private.feed_series(p_now) l
   ),
   next_up as (
     select t.*,
