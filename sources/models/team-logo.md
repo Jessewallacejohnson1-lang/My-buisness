@@ -29,7 +29,9 @@ colors), then answer:
     SSP; "MBA" can be Morris-Benson Area, an A for Area). A letter alone that isn't the first letter of the school,
     its town or its nickname. A logo that is a letter, alone or dressed with flames, a bolt or a swoosh, is judged
     on its letter and its colors only, never on the `nickname`.
-  - a mascot that isn't its `nickname`, when the page gives one: a tiger for the Eagles, a bear for the Bombers, an
+  - a mascot that isn't its `nickname`, when the page gives one, unless the logo's own words name `logo_of` (or its
+    town) and its `nickname`: then the figure is that school's own mascot, whatever it is ("TRANSYLVANIA PIONEERS"
+    under a bat is Transylvania's: its mascot is a bat). Otherwise: a tiger for the Eagles, a bear for the Bombers, an
     eagle for the Warriors, a lion for the Stars, an anchor for the Eagles. A figure fits when it is the nickname or
     its plain symbol: an anchor or a wave for Lakers, a pitchfork or a devil for Blue Devils, a bolt or a T for
     Thunder, a jackrabbit for Blackjacks, a crown or a lion for Royals, a bull for Packers, a helmet for Spartans,

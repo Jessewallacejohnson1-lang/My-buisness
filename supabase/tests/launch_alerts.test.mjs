@@ -233,6 +233,37 @@ test('a comment, once shown, tells the poster and whoever it names, with the bel
     'nobody across a block');
 });
 
+test('a comment on a post as a Place or page tells whoever runs it now, and a mute on it stops a reply', async () => {
+  await reset();
+  const PAGE = id(950);
+  await db.query(`insert into public.town_pages (id, town, slug, name, kind, source_name)
+                  values ($1, 'st-joseph-mn', 'river-chorale', 'River Chorale', 'Choir', 'River Chorale')`, [PAGE]);
+  // Hal posted it as the page; Sarah runs it now, Hal no longer does.
+  await db.query(`insert into public.place_claims (user_id, kind, target, state, proof) values ($1, 'page', $2, 'linked', 'jesse')`,
+    [SARAH, PAGE]);
+  await db.query(`insert into public.club_events (id, title, status, kind, category, submitted_by, as_page)
+    values ($1, 'Concert Sunday', 'approved', 'post', 'other', $2, $3)`, [POST, HAL, PAGE]);
+  const comment = async (who, body, names = null) => {
+    const cid = client();
+    await as(who, 'insert into public.event_comments (id, event_id, user_id, body, at_names) values ($1, $2, $3, $4, $5)',
+      [cid, POST, who, body, names && JSON.stringify(names)]);
+    await as('service', 'select public.claim_comment($1, $2)', [cid, who]);
+    await as('service', 'update public.event_comments set status = $2 where id = $1', [cid, 'shown']);
+    return sent();
+  };
+  const to = (people, body) => ({ user_ids: people, kind: 'comment', body, post: POST, thread: POST });
+  assert.deepEqual(await comment(ANA, 'Lovely!'), [to([SARAH], 'Ana Ruiz commented: "Lovely!"')],
+    'whoever runs the page, not who posted it');
+  assert.deepEqual(await comment(BEN, '@Sarah Lindgren bravo', [{ kind: 'user', id: SARAH, name: 'Sarah Lindgren' }]),
+    [to([SARAH], 'Ben Ortiz commented: "@Sarah Lindgren bravo"')], 'its runner hears once, as commented');
+  await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, $2, 'River Chorale')`, [ANA, PAGE]);
+  assert.deepEqual(await comment(CAL, '@Ana Ruiz you too?', [{ kind: 'user', id: ANA, name: 'Ana Ruiz' }]),
+    [to([SARAH], 'Cal Lund commented: "@Ana Ruiz you too?"')], 'Ana muted the page: no reply push');
+  await db.query(`update public.place_claims set state = 'removed' where user_id = $1`, [SARAH]);
+  assert.deepEqual(await comment(BEN, 'Anyone?'), [], 'nobody runs it now');
+  await db.exec(`delete from public.place_claims; delete from public.town_pages where id = '${PAGE}'`);
+});
+
 test('the switches: each kind off and on, only the eight, only your own, and send-push skips who turned it off', async () => {
   await reset();
   const set = (who, kind, off) => as(who, 'select public.set_push_off($1, $2) as k', [kind, off]).then((r) => r[0].k);

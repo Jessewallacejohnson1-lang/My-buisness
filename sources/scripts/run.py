@@ -372,7 +372,7 @@ def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
 # cloud routine from 2026-10-16 while answering the Mac) or builds its text in JavaScript.
 # Jesse, 2026-10-22: "use for blocked and java", and later that day dropped the robots.txt and
 # feed limits: a page our own fetch must stay out of by robots.txt goes through Firecrawl too.
-FIRECRAWL = "https://api.firecrawl.dev/v1/scrape"
+FIRECRAWL = "https://api.firecrawl.dev/v2/scrape"  # v1 answers 410 Gone since Dec 11, 2026
 FIRECRAWL_CREDITS = "https://api.firecrawl.dev/v2/team/credit-usage"
 FIRECRAWL_CAP = 30    # ponytail: credits per run (1 a page); the plan has 1,000 a month
 JS_TEXT = 200         # fewer characters than this from a plain fetch = built by JavaScript
@@ -542,6 +542,30 @@ def firecrawl_once():
         os.environ.update(saved[3])
 
 
+def firecrawl_v2():
+    """Firecrawl retired its v1 scrape (HTTP 410 Gone from Dec 11, 2026): a page read through it asks v2."""
+    import io, urllib.error
+    global _credits, _firecrawl_used
+    saved = (urllib.request.urlopen, _credits, _firecrawl_used, dict(os.environ))
+
+    def answer(req, timeout=None):
+        if "/v1/" in req.full_url:
+            raise urllib.error.HTTPError(req.full_url, 410, "Gone", {}, None)
+        return io.BytesIO(json.dumps({"data": {"markdown": "Open house", "metadata": {"statusCode": 200}}}).encode())
+    try:
+        urllib.request.urlopen, _credits, _firecrawl_used = answer, False, 0
+        os.environ.pop("PAGE_CACHE", None)
+        os.environ["FIRECRAWL_API_KEY"] = "k"
+        try:
+            return firecrawl("https://darlingdogcare.com/") == "Open house"
+        except Exception:
+            return False
+    finally:
+        urllib.request.urlopen, _credits, _firecrawl_used = saved[:3]
+        os.environ.clear()
+        os.environ.update(saved[3])
+
+
 def page_read_once():
     """In the morning job a page the watch read is the feed readers' and the time-slots step's copy: one fetch."""
     import tempfile
@@ -621,6 +645,7 @@ def selftest():
         (failing(3, "2026-10-20", False) == (3, "still"), "a set-aside page that fails again stays set aside"),
         (page_read_once(), "a page read once in the morning is not fetched again by a later step"),
         (retires_gone_pages(), "a page that left the registry is retired by the sync, the others left as they are"),
+        (firecrawl_v2(), "a page read through Firecrawl asks its v2 scrape: v1 answers 410 Gone"),
         (firecrawl_once(), "a page read twice in a morning is one Firecrawl credit, and the Bound feeds keep the last ones"),
     ]
     failed = [why for ok, why in checks if not ok]

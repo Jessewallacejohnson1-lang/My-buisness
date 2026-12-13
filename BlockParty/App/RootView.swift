@@ -328,6 +328,12 @@ struct MainTabsView: View {
     private var friendsBook: FriendsBook { session.friendsBook }
     private var chats: ChatBook { session.chats }
     private var you: YouModel { session.you }
+    /// Switched to your Place and You shows it: the tab bar's You is its logo (business-accounts 14).
+    private var youPlace: PostingAs? {
+        let owner = session.owner
+        guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile else { return nil }
+        return owner.postingAs(places: searchModel.items)
+    }
     private var likes: YouModel { session.likes }
     private var eventOfTheDay: EventOfTheDay { session.eventOfTheDay }
     private var notices: Notices { session.notices }
@@ -711,7 +717,7 @@ struct MainTabsView: View {
                 let posting = tabs.tab == .town
                 ZStack(alignment: .bottomTrailing) {
                     BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select,
-                                     avatarURL: profile.avatarUrl, compact: tabBarCompact,
+                                     avatarURL: profile.avatarUrl, place: youPlace, compact: tabBarCompact,
                                      friendsDot: friendsBook.dot || chats.unread,
                                      friendsLabel: friendsBook.dot ? "Friends, new friend request"
                                          : chats.unread ? "Friends, unread message" : nil,
@@ -830,12 +836,16 @@ struct MainTabsView: View {
                 .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
-            // Its Map button opens the map as the Town bar's yellow disc does.
-            ProfileView(model: session.profile)
-                // Settings' Calendar switch, and what Muted and Following read.
-                .environment(calendarSync)
-                .environment(townFeed)
-                .environment(searchModel)
+            // Switched to your Place, its page (business-accounts 14); else your Profile, whose Map button opens the map
+            // as the Town bar's yellow disc does.
+            OwnerYou(me: session.profile) {
+                ProfileView(model: session.profile)
+                    // Settings' Calendar switch.
+                    .environment(calendarSync)
+            }
+            // What Muted and Following read, and a Place page's Events.
+            .environment(townFeed)
+            .environment(searchModel)
         }
     }
 

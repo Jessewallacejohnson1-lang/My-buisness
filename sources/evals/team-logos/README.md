@@ -5,6 +5,9 @@
 agrees with the approved logo (own or a co-op's first school), else the approval's own notes. Its `logo_url` is the
 live file, saved once under a name that never changes.
 
+Added: Transylvania (a college opponent, put live by Jesse on 2026-12-12): a bat over TRANSYLVANIA PIONEERS, its
+real mascot, which both readings refused for the mascot rule until the logo's own words outranked it (learning-loops 26).
+
 Left out: Southwest Christian. Its games are at Southwest Christian High School (Chaska, the Stars); the approved
 logo is Southwest Minnesota Christian's (Edgerton, the Eagles), another school. Crookston, Proctor and Anoka-Hennepin: their approved
 logos are their districts' marks ("Crookston Public Schools, ISD 593", "Proctor Public Schools", the Anoka-Hennepin

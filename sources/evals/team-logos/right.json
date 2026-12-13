@@ -1381,5 +1381,17 @@
   "town": "Goodhue",
   "colors_said": "Purple and White",
   "source": "the state league"
+ },
+ {
+  "id": "transylvania",
+  "name": "Transylvania",
+  "logo_url": "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/transylvania/logo-66f6fa1245.png",
+  "sports": [
+   "Basketball"
+  ],
+  "logo_of": "Transylvania Pioneers",
+  "coop": false,
+  "nickname": "Pioneers",
+  "source": "Wikipedia"
  }
 ]
