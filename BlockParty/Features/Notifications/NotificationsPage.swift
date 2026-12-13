@@ -13,6 +13,7 @@
 //
 
 import SwiftUI
+import UserNotifications
 
 nonisolated enum NoticeMetric {
     static let face: CGFloat = 44
@@ -54,6 +55,9 @@ struct NotificationsPage: View {
     private let inbox = HelloInbox.shared
     /// The large title has gone under the bar: the bar shows the small one.
     @State private var titleUnder = false
+    /// The iPhone's own answer for BlockParty's alerts: after a Don't Allow, a row on top leads back (notifications 06).
+    @State private var alerts: UNAuthorizationStatus?
+    @Environment(\.scenePhase) private var scenePhase
     /// A person opened it, not DEBUG `-open-cycle`, which leaves the dot and the hello pill as they were.
     private let looking = !LaunchFlags.has(.openCycle)
 
@@ -75,6 +79,12 @@ struct NotificationsPage: View {
                             .frame(height: FriendsMetric.titleLine)
                             .padding(.horizontal, FriendsMetric.side)
                             .accessibilityAddTraits(.isHeader)
+                    }
+                    // Above Today, or under the bar when empty (Jesse's yes, 2026-12-12); never a pop-up or a badge.
+                    if AlertsOffRow.onBell(alerts) {
+                        AlertsOffRow(asked: true)
+                            .padding(.horizontal, FriendsMetric.side)
+                            .padding(.top, 6)
                     }
                     let now = Date()
                     let items = inbox.recent(now: now)
@@ -142,6 +152,11 @@ struct NotificationsPage: View {
             await notices.refresh()
             if looking { notices.opened() }
         }
+        .task { await readAlerts() }
+        // Back from the iPhone's Settings: the row goes once they're on.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await readAlerts() } }
+        }
         // Your own Events' cards, read again on every visit, so their rows open with today's hearts.
         .task { await inbox.freshen() }
         // What you follow, read on every visit through the pill's own read (the session's client and account), so an
@@ -154,6 +169,10 @@ struct NotificationsPage: View {
         }
         // One found while the page was up was shown on it too.
         .onDisappear { if looking { inbox.toldAll() } }
+    }
+
+    private func readAlerts() async {
+        alerts = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 }
 
