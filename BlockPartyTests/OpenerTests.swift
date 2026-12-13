@@ -547,12 +547,13 @@ final class OpenerTests: XCTestCase {
 
     /// A Group's link waits for the app to be ready, then opens its page once.
     func testAGroupsLinkWaitsThenOpensOnce() async {
-        let (opener, _, _, _, _) = await made(groups: [sewing])
+        let runners = TownGroup(id: "4c2d8e1f-6a3b-4f5c-9d7e-8b1a2c3d4e5f", name: "River Runners", photos: [])
+        let (opener, _, _, _, _) = await made(groups: [runners])
         var hold = Opener.Hold()
-        XCTAssertTrue(hold.opened(GroupLink.link(for: "sewing")!, signedOut: false))
+        XCTAssertTrue(hold.opened(GroupLink.link(for: runners.id)!, signedOut: false))
         XCTAssertNil(opener.openWaiting(&hold, ready: false))
         await opener.openWaiting(&hold, ready: true)?.value
-        XCTAssertEqual(opener.last, .push(sewing))
+        XCTAssertEqual(opener.last, .push(runners))
         XCTAssertNil(opener.openWaiting(&hold, ready: true), "once")
     }
 
