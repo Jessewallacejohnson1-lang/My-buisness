@@ -52,7 +52,8 @@ struct OnboardingDone: View {
                     .allowsHitTesting(false)
                 pill
                     .padding(.top, top)
-                    .offset(y: dragY + (beat == .shut ? -(top + HelloDropView.height + 20) : 0))
+                    // Reduce Motion: it fades in place, as the hello pill does.
+                    .offset(y: dragY + (beat == .shut && !reduceMotion ? -(top + HelloDropView.height + 20) : 0))
                     .opacity(reduceMotion && beat == .shut ? 0 : 1)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -87,6 +88,7 @@ struct OnboardingDone: View {
                 .fill(Hue.surface.onLightCanvas.opacity(HelloDropView.underlay))
                 .glassEffect(.regular, in: Capsule())
         }
+        .shadow(color: .black.opacity(0.12), radius: 14, y: 8)   // the hello pill's
         .padding(.horizontal, HelloDropView.side)
         .contentShape(Capsule())
         .onTapGesture { end() }
