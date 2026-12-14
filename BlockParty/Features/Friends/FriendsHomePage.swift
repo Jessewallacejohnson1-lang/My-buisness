@@ -101,6 +101,13 @@ struct FriendsHomePage: View {
     @State private var words = Self.debugWords
     /// The large title has gone under the bar: the bar shows the small one.
     @State private var titleUnder = false
+    /// The tab's top (BlockParty. and the Town's logo): gone as you scroll down, back as you scroll up (`TownBarRules`).
+    @State private var topHidden = false
+    @State private var topFloating = false
+    @State private var topAnchor: CGFloat = 0
+    /// How far the scroll has carried the top out, up to its height, before the rule takes over.
+    @State private var topTravel: CGFloat = 0
+    @State private var mastheadHeight: CGFloat = 0
     /// How far the tab has scrolled, held only up to `FriendsMetric.edgeFade`: the clock's frosted edge comes in over it.
     @State private var scrolled: CGFloat = 0
     /// Groups just joined, still in Groups to join showing Joined until `joinedHold` is up.
@@ -110,14 +117,14 @@ struct FriendsHomePage: View {
     /// Opens the new Group's page on the shell's stack once the sheet is down.
     @Environment(\.hostOpener) private var opener
 
-    /// The pill on screen: the one tapped; before that, Chats while your chats are read and once there's one, else the
-    /// Friends page (no account, or no chats).
+    /// The tab on screen: the one tapped; before that, Chats while your chats are read and once there's one, else
+    /// Groups (no account, or no chats; friends 16).
     private var shownPill: FriendsPill {
         if let pill { return pill }
-        guard book.hasAccount() else { return .friends }
+        guard book.hasAccount() else { return .groups }
         // While they're read, the page the last read opened on, so a neighbour with no chats isn't moved off Chats.
-        guard chats.chats != nil else { return hadChats ? .chats : .friends }
-        return chats.messages.isEmpty ? .friends : .chats
+        guard chats.chats != nil else { return hadChats ? .chats : .groups }
+        return chats.messages.isEmpty ? .groups : .chats
     }
 
     private var typing: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -132,10 +139,7 @@ struct FriendsHomePage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if tab {
-                        // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name"). The paper
-                        // plane went: Chats is the first pill (friends 11).
-                        FriendsMasthead { EmptyView() }
-                        FriendsPills(shown: Binding { shownPill } set: { pill = $0 }, chatsUnread: chats.unread)
+                        // The top and the picture tabs sit over the list (`tabTop`), so the top can leave as you scroll.
                         switch shownPill {
                         case .chats: ChatsList()
                         case .going:
@@ -147,10 +151,12 @@ struct FriendsHomePage: View {
                         case .friends:
                             FriendsWeek(top: week)
                             home(groups: groups, going: going)
+                        case .groups:
+                            GroupCardsList(groups: groups.mine + groups.open)
                         }
-                        // Clear of the tab bar, and on Chats of + New chat too.
-                        Color.clear.frame(height: DailyMetric.tabBarClearance
-                                          + (shownPill == .chats ? FriendsCardMetric.fab : 0))
+                        // Clear of the tab bar, and on Chats of + New chat too, on Groups of Create group.
+                        Color.clear.frame(height: DailyMetric.tabBarClearance + (shownPill == .chats ? FriendsCardMetric.fab
+                                          : shownPill == .groups ? FriendsCardMetric.createPill : 0))
                     } else {
                         Text("Friends")
                             .font(.display(34))
@@ -181,11 +187,42 @@ struct FriendsHomePage: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), FriendsMetric.edgeFade)
             } action: { _, offset in scrolled = offset }
+            // The Town tab's rule for its top (`TownBarRules`): it rides the scroll out of the top, leaves as you scroll
+            // down and comes back the moment you scroll up, wherever you are (friends 16).
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { previous, offset in
+                guard tab else { return }
+                let anchor = TownBarRules.directionAnchor(anchor: topAnchor, previousOffset: previous, offset: offset)
+                let hidden = TownBarRules.chromeHidden(wasHidden: topHidden, floating: topFloating,
+                                                       anchor: anchor, offset: offset)
+                let floating = TownBarRules.chromeFloating(wasFloating: topFloating, hidden: hidden, offset: offset)
+                if anchor != topAnchor { topAnchor = anchor }
+                var transaction = Transaction(animation: reduceMotion ? nil : Motion.snappy)
+                // Carried out by the scroll, it has already gone: no slide (TownView's same case).
+                transaction.disablesAnimations = hidden && !topFloating
+                withTransaction(transaction) {
+                    if hidden != topHidden { topHidden = hidden }
+                    if floating != topFloating { topFloating = floating }
+                }
+                topTravel = TownBarRules.barTravel(offset: offset)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { if tab { tabTop } }
             // Drawn last so it sits over the rows, read first so Back comes first. The tab has its masthead instead,
             // which scrolls away with the page, as the Block Party tab's did.
             if !tab {
                 FriendsTitleBar(title: "Friends", titleUnder: titleUnder, back: true)
                     .accessibilitySortPriority(1)
+            }
+        }
+        // Create group floats over Groups, as Fable's Create club (friends 16, `refs/jesse-fable-create.png`).
+        .overlay(alignment: .bottomTrailing) {
+            if tab, shownPill == .groups, book.hasAccount() {
+                FriendsNewChatPill(words: "Create group", height: FriendsCardMetric.createPill) { starting = true }
+                    .padding(.trailing, FriendsCardMetric.createSide)
+                    .padding(.bottom, FriendsCardMetric.createBottom)
+                    .ignoresSafeArea(edges: .bottom)
+                    .transition(.opacity)
             }
         }
         // + New chat floats over Chats, Clubhouse's host a room (mock frame 1).
@@ -236,6 +273,23 @@ struct FriendsHomePage: View {
         .visitTask { if tab { await chats.refresh() } }
         .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
+    }
+
+    /// The tab's top over the list: BlockParty. and the Town's logo, which the scroll carries off and the rule brings
+    /// back, over the picture tabs, which stay. A plain inset, as the Town bar's, with its own paper behind the clock.
+    private var tabTop: some View {
+        let gone = topHidden ? mastheadHeight : topFloating ? 0 : min(topTravel, mastheadHeight)
+        return VStack(spacing: 0) {
+            // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name").
+            FriendsMasthead { EmptyView() }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mastheadHeight = $0 }
+                .opacity(mastheadHeight > 0 ? 1 - gone / mastheadHeight : 1)
+                .allowsHitTesting(!topHidden)
+                .accessibilityHidden(topHidden)
+            FriendsPills(shown: Binding { shownPill } set: { pill = $0 }, chatsUnread: chats.unread)
+        }
+        .background(Hue.paper.ignoresSafeArea(edges: .top))
+        .offset(y: -gone)
     }
 
     /// Nothing typed: the accepted lines, Requests, Friends are going, Groups, Suggested for you
@@ -407,8 +461,7 @@ struct FriendsHomePage: View {
             let shown = Self.shown(friends, first: book.justConfirmed, limit: FriendsMetric.friendsShown)
             rows += [.title("Your friends", more: shown.count < friends.count ? .allFriends : nil)] + shown.map(Row.friend)
         }
-        // Always, for its Start a group row (start-a-group 02).
-        rows += [.title("Groups", more: groups.open.count > FriendsMetric.groupsShown ? .groups : nil), .groups]
+        // Groups have their own tab now (friends 16).
         if !book.suggested.isEmpty { rows += [.title("Suggested for you", more: nil), .suggested] }
         rows.append(.ways)
         return rows

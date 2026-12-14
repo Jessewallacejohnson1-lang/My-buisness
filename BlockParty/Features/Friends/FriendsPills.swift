@@ -20,6 +20,16 @@ nonisolated enum FriendsCardMetric {
     static let pillsLead: CGFloat = 14
     static let pillsTrail: CGFloat = 12
     static let pillsBottom: CGFloat = 12
+    // The picture tabs (friends 16), off Meetup's at 1179 px = 393 pt: 13 pt words, a 2 pt line, a 1 pt rule.
+    static let tabGap: CGFloat = 19
+    static let tabsLead: CGFloat = 28
+    static let tabsTop: CGFloat = 12
+    static let tabPicture: CGFloat = 20
+    static let tabPictureBox: CGFloat = 24
+    static let tabPictureGap: CGFloat = 9
+    static let tabBottom: CGFloat = 12
+    static let tabLine: CGFloat = 2
+    static let tabRule: CGFloat = 1
     // The cards (`.list`, `.card`, `.lab`, `.t`, `.s`).
     static let listSide: CGFloat = 10
     static let corner: CGFloat = 28
@@ -63,6 +73,13 @@ nonisolated enum FriendsCardMetric {
     static let fabGap: CGFloat = 10
     static let fabBottom: CGFloat = 100
     static let fabPlus: CGFloat = 26
+    // Create group (friends 16), off Fable's Create club at 1179 px = 393 pt: 40 pt tall, 24 pt in from the right,
+    // its foot 18 pt over the tab bar's top.
+    static let createPill: CGFloat = 40
+    static let createSide: CGFloat = 24
+    static let createBottom: CGFloat = 106
+    static let createGap: CGFloat = 7
+    static let createInner: CGFloat = 16
     // A friend's row (`.fr-row`, `.mbtn`) and the friend requests row (`.req`).
     static let friendFace: CGFloat = 52
     static let friendGap: CGFloat = 12
@@ -90,55 +107,79 @@ nonisolated enum FriendsCardMetric {
     static let emptyButtonSide: CGFloat = 22
 }
 
-/// The tab's three pills, in the GLOSSARY's words.
+/// The tab's four picture tabs, in the GLOSSARY's words (BP app friends 16).
 enum FriendsPill: String, CaseIterable, Identifiable {
-    case chats = "Chats", friends = "Friends", going = "Going chats"
+    case chats = "Chats", friends = "Friends", groups = "Groups", going = "Going chats"
     var id: Self { self }
+
+    /// Apple's picture over the word, filled on the tab you're on as the tab bar's icons are. Picked: SF Symbols in
+    /// place of Meetup's painted ones (friends 16).
+    func symbol(on: Bool) -> String {
+        let name = switch self {
+        case .chats: "bubble.left.and.bubble.right"
+        case .friends: "person.2"
+        case .groups: "person.3"
+        case .going: "checkmark.bubble"
+        }
+        return on ? name + ".fill" : name
+    }
 }
 
-/// Clubhouse's pills under the Friends top: the one shown cream with an ink ring and bold words.
+/// Meetup's picture tabs under the Friends top (`references/friends-tab-redesign/refs/jesse-meetup-groups.png`,
+/// measured at 1179 px = 393 pt): a picture over each word, the one you're on bold with a 2 pt ink line under it that
+/// slides to the next, a hairline across the screen under them all.
 struct FriendsPills: View {
     @Binding var shown: FriendsPill
-    /// A chat waits unread: Chats' pill carries the blue dot while another pill is shown (Jesse, friends 11 Check-in 2).
+    /// A chat waits unread: Chats carries the blue dot while another tab is shown (Jesse, friends 11 Check-in 2).
     var chatsUnread = false
+    @Namespace private var line
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let m = FriendsCardMetric.self
-        HStack(spacing: m.pillGap) {
+        HStack(alignment: .bottom, spacing: m.tabGap) {
             ForEach(FriendsPill.allCases) { pill in
                 let on = pill == shown
                 let dot = pill == .chats && chatsUnread && !on
                 Button {
                     guard !on else { return }
                     Haptics.selection()
-                    shown = pill
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { shown = pill }
                 } label: {
-                    HStack(spacing: m.pillDotGap) {
+                    VStack(spacing: m.tabPictureGap) {
+                        Image(systemName: pill.symbol(on: on))
+                            .font(.glyph(m.tabPicture))
+                            .frame(height: m.tabPictureBox)
+                            .overlay(alignment: .topTrailing) {
+                                if dot {
+                                    Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
+                                        .offset(x: m.pillDot / 2)
+                                }
+                            }
                         Text(pill.rawValue)
-                            .appleFont(16, weight: on ? .bold : .medium)
-                            .foregroundStyle(Hue.ink)
+                            .appleFont(13, weight: on ? .bold : .medium)
                             .lineLimit(1)
-                        if dot {
-                            Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
+                            .fixedSize()
+                    }
+                    .foregroundStyle(on ? Hue.ink : Hue.inkSecondary)
+                    .padding(.bottom, m.tabBottom)
+                    .overlay(alignment: .bottom) {
+                        if on {
+                            Capsule().fill(Hue.ink).frame(height: m.tabLine)
+                                .matchedGeometryEffect(id: "line", in: line)
                         }
                     }
-                        .padding(.horizontal, m.pillSide)
-                        .frame(height: m.pill)
-                        .background(on ? Hue.onboardingCream : Hue.paper, in: Capsule())
-                        .overlay(Capsule().strokeBorder(on ? Hue.ink : Hue.onboardingCreamRing, lineWidth: m.pillRing))
-                        // 38 pt as drawn, touched to 44.
-                        .contentShape(Capsule().inset(by: -(PageMetric.tapMin - m.pill) / 2))
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.press(.squish))
+                .buttonStyle(.press(.dim))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityValue(dot ? Text("Unread") : Text(""))
             }
+            Spacer(minLength: 0)
         }
-        .padding(.leading, m.pillsLead)
-        .padding(.trailing, m.pillsTrail)
-        .padding(.top, m.pillsTop)
-        .padding(.bottom, m.pillsBottom)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, m.tabsLead)
+        .padding(.top, m.tabsTop)
+        .overlay(alignment: .bottom) { Hue.hairline.frame(height: m.tabRule) }
     }
 }
 
@@ -430,18 +471,22 @@ struct ChatsList: View {
 
 /// + New chat, Clubhouse's floating pill in Meetup's charcoal: today's New message sheet, retitled (mock frame 6).
 struct FriendsNewChatPill: View {
+    /// Groups' Create group takes the same pill at Fable's size (friends 16).
+    var words = "New chat"
+    var height = FriendsCardMetric.fab
     let action: () -> Void
 
     var body: some View {
         let m = FriendsCardMetric.self
+        let small = height < m.fab
         Button(action: action) {
-            HStack(spacing: m.fabGap) {
-                Image(systemName: "plus").font(.glyph(20, weight: .semibold))
-                Text("New chat").font(.displaySemi(18))
+            HStack(spacing: small ? m.createGap : m.fabGap) {
+                Image(systemName: "plus").font(.glyph(small ? 17 : 20, weight: .semibold))
+                Text(words).font(.displaySemi(small ? 16 : 18))
             }
         }
-        .buttonStyle(MeetupPillStyle(height: m.fab, minWidth: 0, sidePadding: m.fabSide))
-        .accessibilityLabel("New chat")
+        .buttonStyle(MeetupPillStyle(height: height, minWidth: 0, sidePadding: small ? m.createInner : m.fabSide))
+        .accessibilityLabel(words)
     }
 }
 

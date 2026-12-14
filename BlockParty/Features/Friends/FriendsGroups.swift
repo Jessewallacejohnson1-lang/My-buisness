@@ -223,3 +223,123 @@ struct FriendsAllPage: View {
         .task { if !groups, !book.loaded { await book.refresh() } }
     }
 }
+
+// MARK: - The Groups tab
+
+/// Meetup's Group card, measured off `references/friends-tab-redesign/refs/jesse-meetup-groups.png` at 1179 px =
+/// 393 pt (BP app friends 16).
+nonisolated enum GroupsTabCardMetric {
+    static let side: CGFloat = 20
+    static let photo: CGFloat = 188
+    static let corner: CGFloat = 17
+    /// The dark at the photo's foot: clear down to here, then up to `fadeDark`.
+    static let fadeFrom: CGFloat = 0.62
+    static let fadeDark: Double = 0.33
+    static let labelInset: CGFloat = 12
+    static let labelHeight: CGFloat = 24
+    static let labelSide: CGFloat = 10
+    static let nameTop: CGFloat = 16
+    static let lineTop: CGFloat = 4
+    static let membersTop: CGFloat = 12
+    static let gap: CGFloat = 27
+    static let listTop: CGFloat = 16
+}
+
+/// The Groups tab: every Group in town as Meetup's card, yours first, then invited, then soonest get-together. A tap
+/// opens its page; Create group floats over the list (`FriendsHomePage`).
+struct GroupCardsList: View {
+    let groups: [TownGroup]
+    @Environment(GroupsModel.self) private var townGroups
+
+    var body: some View {
+        LazyVStack(spacing: GroupsTabCardMetric.gap) {
+            if townGroups.all == nil {
+                SkeletonBlock(cornerRadius: GroupsTabCardMetric.corner).frame(height: GroupsTabCardMetric.photo)
+                    .padding(.horizontal, GroupsTabCardMetric.side)
+            }
+            ForEach(groups) { GroupsTabCard(group: $0) }
+        }
+        .padding(.top, GroupsTabCardMetric.listTop)
+    }
+}
+
+/// One Group as Meetup's card: its photo with the kind in a white label at the top left and a dark fade at the foot,
+/// then the name, when it next meets, where, and its members once it has 3.
+struct GroupsTabCard: View {
+    let group: TownGroup
+    @Environment(RealLifeActions.self) private var actions
+
+    var body: some View {
+        let m = GroupsTabCardMetric.self
+        let members = actions.member(group).count
+        NavigationLink(value: group) {
+            VStack(alignment: .leading, spacing: 0) {
+                Hue.fill
+                    .overlay { GroupsTabCardPicture(group: group) }
+                    .overlay {
+                        LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
+                                               .init(color: Hue.ink.opacity(m.fadeDark), location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .frame(height: m.photo)
+                    .clipShape(RoundedRectangle(cornerRadius: m.corner, style: .continuous))
+                    .overlay(alignment: .topLeading) {
+                        if let kind = group.kind, !kind.isEmpty {
+                            Text(kind)
+                                .appleFont(13, weight: .medium)
+                                .foregroundStyle(Hue.ink)
+                                .padding(.horizontal, m.labelSide)
+                                .frame(height: m.labelHeight)
+                                .background(Hue.paper, in: Capsule())
+                                .padding(m.labelInset)
+                        }
+                    }
+                Text(group.name)
+                    .appleFont(17, weight: .semibold)
+                    .foregroundStyle(Hue.ink)
+                    .lineLimit(1)
+                    .padding(.top, m.nameTop)
+                ForEach(Self.lines(group, now: Date()), id: \.self) { line in
+                    Text(line)
+                        .appleFont(13)
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(1)
+                        .padding(.top, m.lineTop)
+                }
+                if members >= GroupJoinRow.countFrom {
+                    Text("\(members) members")
+                        .appleFont(14, weight: .semibold)
+                        .foregroundStyle(Hue.ink)
+                        .padding(.top, m.membersTop)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        .padding(.horizontal, m.side)
+    }
+
+    /// "Meets tomorrow 6 PM", then where: the row's words (`GroupJoinRow.line`) split on their own lines, the members
+    /// left for their own line.
+    static func lines(_ group: TownGroup, now: Date) -> [String] {
+        let when = GroupJoinRow.line(group, members: 0, now: now)
+        let place = group.location?.trimmingCharacters(in: .whitespaces)
+        return [when, place?.isEmpty == false ? place : nil].compactMap { $0 }
+    }
+}
+
+/// The card's photo: a people shot first (the Group's own photo, then its first found one), then its logo on its
+/// backdrop, then Search's group icon (`YouGroupPicture`).
+private struct GroupsTabCardPicture: View {
+    let group: TownGroup
+    @State private var failed = false
+
+    var body: some View {
+        if let url = group.imageUrl ?? group.photos.first?.url, !failed {
+            FeedCardURLPhoto(url: url, onFailure: { failed = true }, loadingFill: Hue.fill)
+        } else {
+            YouGroupPicture(group: group, logoSide: GroupsTabCardMetric.photo * 0.5)
+        }
+    }
+}
