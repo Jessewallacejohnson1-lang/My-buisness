@@ -340,10 +340,10 @@ struct BusinessSetup: View {
                 Text(hello)
                     .font(.display(22))
                     .foregroundStyle(Hue.ink)
-                    .padding(.top, 10)
+                    .padding(.top, 8)
             }
             title("What's the name?")
-                .padding(.top, ClaimFlow.hello(profile.displayName) == nil ? 0 : 8)
+                .padding(.top, ClaimFlow.hello(profile.displayName) == nil ? 0 : 6)
             nameBox.padding(.top, 20)
             problem
             ScrollView {
