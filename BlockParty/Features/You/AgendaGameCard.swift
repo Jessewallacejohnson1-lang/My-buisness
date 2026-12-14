@@ -58,7 +58,7 @@ struct AgendaGameCard: View {
 
     /// What the top line says, in the game card's order (`SplitGameCard.status`): Final once it's in, Live while a fresh
     /// score comes in, Now once it has started with none, else its time.
-    enum Top: Equatable { case time, now, live, final }
+    nonisolated enum Top: Equatable { case time, now, live, final }
 
     static func top(_ game: Game, on: Bool, at now: Date) -> Top {
         if game.final != nil { return .final }
