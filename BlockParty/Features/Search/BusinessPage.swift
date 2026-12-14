@@ -63,14 +63,15 @@ struct BusinessPage: View {
         }
     }
 
-    /// A link's mark in its 21 pt box: Facebook's and Instagram's own logos in colour (Meta's files, unchanged;
-    /// business-accounts 22), the website's globe in the page's grey.
+    /// A link's mark in its 21 pt box: Facebook's and Instagram's own logos in colour at the glyphs' measured 18 pt
+    /// (Meta's files, unchanged; business-accounts 22), the website's globe in the page's grey.
     @ViewBuilder static func mark(_ link: LinkRow) -> some View {
         switch link.kind {
         case .facebook, .instagram:
             Image(link.kind == .facebook ? "FacebookLogo" : "InstagramGlyph")
                 .resizable()
                 .scaledToFit()
+                .frame(width: SearchMetric.bizIconGlyph, height: SearchMetric.bizIconGlyph)
                 .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
         default:
             Image(systemName: link.glyph)
