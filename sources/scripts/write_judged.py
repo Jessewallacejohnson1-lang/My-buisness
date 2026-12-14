@@ -72,6 +72,8 @@ THE JUDGED ITEM: the contract the judge (ticket 05) produces, one JSON object pe
   source_words events, optional: what its source's own listing says, as social.listing's "words.cover"
                fingerprints (a Facebook event's words and cover; morning.py's made_with adds it). Kept on the Event, so
                a re-read knows when the host changed them (BP app watch-every-place 24)
+  words        events, optional: the host's own words the item was read from (a Facebook event's About or a post's text;
+               morning.py adds them from pages.json). A move to a place they don't name is held (unsaid_move)
 
 THE CANCELLED LINE: a listing its own host marked cancelled (a Facebook event, social.py) is never judged:
   {"kind": "cancelled", "source_name": "Sunny Mary Meadow", "source_url": "https://www.facebook.com/events/1107906461871802/"}
@@ -147,6 +149,9 @@ THE RULES
     Another start or day than the one listed is the source's news, and lands.
   Not a move (back_home, BP app watch-every-place 45): a page's re-read that only falls back to its poster's own place
     leaves a listed Event where it is, and the summary says so.
+  A move its source's words name (unsaid_move, BP app backlog 52): a re-read that moves a listed Event lands only when its
+    new place is in its source's own words (`words`), or its source is that place's own host. Else the old place stays,
+    the read is a Mention, and out["checks"] gets a [check] line naming both places and the source for the source judge.
   Which copy is kept: an event already listed stays the Event and every new copy is its Mention.
     Among new copies, the official one, then its place's own host's (not a town calendar's), then
     a timed one, then one with a place; kept all day, it takes the time another copy gives that day.
@@ -458,6 +463,22 @@ def back_home(was, old, ev):
     return (bool(was["entry"] and now["host"]) and was["entry"] != now["host"] and row["place_entry_id"] == now["host"]
             and now["entry"] == now["host"] and not real_uid(old.get("source_uid"))
             and (was["day"], was["at"]) == (now["day"], now["at"]) and same_title(was["title"], now["title"]))
+
+
+def unsaid_move(old, was_entry, ev, said):
+    """A re-read that moves a listed Event to a place its source's own words never name (BP app backlog 52): The Magic of
+    Motown went to the Great Hall on Dec 12, which shares Saint John's address with Humphrey, while Moxie Events' own words
+    said "Stephen B. Humphrey". A move lands when its new place's words, or any name the registry gives its new Place, are
+    in those words, or its source is that Place's own host. A source whose words weren't read (a calendar, Bound, a feed)
+    speaks for itself: its place line is its words. A new line inside the old one, or the old inside it, is no move."""
+    row, now = ev["row"], ev["facts"]
+    was, new = words(old.get("location")), words((row["location"] or "").split(",")[0])
+    if not said or not new or not was or new <= was or was <= new or now["host"] and row["place_entry_id"] == now["host"]:
+        return False
+    said = words(said)
+    named = new <= said or row["place_entry_id"] != was_entry and any(
+        row["place_entry_id"] in ids and not k[:1].isdigit() and words(k) and words(k) <= said for k, ids in names().items())
+    return not named
 
 
 def place_facts(place, poster):
@@ -1640,7 +1661,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     `teams`: known_teams(); without it a game's names become ids, which apply() refuses."""
     home = town["label"]
     out = {"events": [], "news": [], "outcomes": [None] * len(items), "notes": [], "cancelled": [], "restored": [],
-           "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": [],
+           "checks": [], "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": [],
            # writer_wins needs each listed Event's About and stamps: a listed_for_writer from before it has none.
            "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
@@ -1828,6 +1849,14 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             # Not a move: the calendar's own place, which every listing on it has.
             out["notes"].append(f"kept at {old['location']!r}: {old['title']!r} on {str(old['event_date'])[:10]} now reads as "
                                 f"at {old['source_name']}'s own place")
+            primary[1]["row"].update(location=old["location"], place_entry_id=g["facts"]["entry"])
+        elif old and primary and old["status"] != "rejected" and unsaid_move(old, g["facts"]["entry"], primary[1],
+                                                                              items[primary[0]].get("words")):
+            # Not a move its source said: the old place stays, the read is its Mention, and the source judge looks
+            # (main_source.settle, then the feed judge, then Jesse).
+            to, by = primary[1]["row"]["location"], primary[1]["row"]["source_name"]
+            out["checks"].append((old["id"], f"{old['title']} ({str(old['event_date'])[:10]}): {by} now puts it at {to}, "
+                                             f"a place its own words don't name; it stays at {old['location']}.", to))
             primary[1]["row"].update(location=old["location"], place_entry_id=g["facts"]["entry"])
         if primary:
             row = dict(primary[1]["row"], status="approved")
@@ -3746,6 +3775,30 @@ def t_moved_meet_from_another_school():
     assert len(own) == 1 and own[0]["row"] is None, "another id from another school is a Mention"
 
 
+def t_a_move_needs_its_own_words():
+    """The Magic of Motown (Dec 12, BP app backlog 52): a re-read of Moxie Events' Facebook event put it in the Great Hall,
+    which shares Saint John's address with Humphrey, while the host's own words say Humphrey. It stays, and a [check] line
+    names both places and the source. A move the host's words name lands, and so does one by the place's own host."""
+    link = "https://www.facebook.com/events/1382973853614119/"
+    old = listed(title="The Magic of Motown", event_date="2027-02-13", start_time="7:30 PM",
+                 location="Humphrey Auditorium, Collegeville", source_name="Moxie Events", source_uid="fb:1382973853614119",
+                 source_url=link)
+    fb = item(title="The Magic of Motown", start="2027-02-13T19:30:00-06:00", end=None, place="Great Hall", town="Collegeville",
+              area="campus", source_name="Moxie Events", source_url=link, source_uid="fb:1382973853614119", interest=None,
+              words="The Magic of Motown is coming to the Stephen B. Humphrey Auditorium at St John's University in "
+                    "Collegeville, MN on February 13th!")
+    r = run([fb], [old])
+    assert r["events"][0]["row"]["location"] == "Humphrey Auditorium, Collegeville", r["events"][0]["row"]
+    (eid, line, moved_to), = r["checks"]
+    assert eid == old["id"] and moved_to.startswith("Great Hall") and "Humphrey Auditorium" in line and "Moxie Events" in line, line
+    assert re.match(r"(.+) \((\d{4}-\d\d-\d\d)\): (.+)$", line), "a [check] line the feed judge reads"
+    moved = run([dict(fb, words="Moved! The Magic of Motown is now in the Great Hall at Saint John's.")], [old])
+    assert moved["events"][0]["row"]["location"].startswith("Great Hall") and not moved["checks"], moved["events"][0]["row"]
+    assert run([dict(fb, words=None)], [old])["events"][0]["row"]["location"].startswith("Great Hall"), "no words read: it speaks for itself"
+    host = run([dict(fb, source_name="SJU")], [dict(old, source_name="SJU")])
+    assert host["events"][0]["row"]["location"].startswith("Great Hall") and not host["checks"], "its own host moves it"
+
+
 def t_one_bound_game_one_event():
     """ROCORI and Sartell's B-squad game on Dec 11 is one Bound id on both schools' calendars. Listed from ROCORI's at
     ROCORI High School Gym, then read from Sartell's at Cold Spring Elementary under another title: one Event, at the
@@ -4162,7 +4215,7 @@ TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
-         t_moved_meet_from_another_school, t_one_bound_game_one_event, t_college_page_game]
+         t_moved_meet_from_another_school, t_a_move_needs_its_own_words, t_one_bound_game_one_event, t_college_page_game]
 
 
 def selftest():
