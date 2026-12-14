@@ -83,8 +83,10 @@ final class ChatSendList {
     func sendPicked(words: String) async -> Bool {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         let byID = Dictionary((targets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // The picks as Send was tapped: a face tapped while they go is the next Send's.
+        let picks = picked
         var went: [String] = []
-        for id in picked {
+        for id in picks {
             guard let target = byID[id] else { continue }
             do {
                 let chat = try await sendCard(to: target)
@@ -98,7 +100,7 @@ final class ChatSendList {
             }
         }
         await chats.refresh()
-        guard went.count < picked.count else { return true }
+        guard went.count < picks.count else { return true }
         // The sheet stays up: only those that didn't go stay picked.
         picked.removeAll { went.contains($0) }
         Haptics.error()
@@ -221,6 +223,13 @@ struct ChatPicker: View {
         .background(Hue.surface)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { homeBar = $0 }
         .onChange(of: typing) { _, now in if now != nil { grow() } }
+        // Not away mid-send: a Send that went closes the Share sheet too, and one that failed shows here.
+        .interactiveDismissDisabled(sending)
+    }
+
+    /// A Group's picture, or its chat's: a rounded square elsewhere, a circle here.
+    private func isGroup(_ target: ChatSendList.Target) -> Bool {
+        target.group != nil || target.chat?.kind == .club
     }
 
     // MARK: Search
@@ -279,6 +288,9 @@ struct ChatPicker: View {
                 SinkingFace {
                     ChatTargetFace(target: target, size: Metric.face)
                         .frame(width: Metric.face, height: Metric.face)
+                        // Every picture is a circle (taste.md 2026-12-09), a Group's with no logo too, as the Share
+                        // sheet's row draws it.
+                        .clipShape(isGroup(target) ? AnyShape(Circle()) : AnyShape(Rectangle()))
                 }
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "checkmark")
@@ -356,7 +368,12 @@ struct ChatPicker: View {
         Task {
             let went = await list.sendPicked(words: message)
             sending = false
-            if went { sent() } else { failures += 1 }
+            if went {
+                sent()
+            } else {
+                failures += 1
+                AccessibilityNotification.Announcement("Couldn't send").post()
+            }
         }
     }
 }
