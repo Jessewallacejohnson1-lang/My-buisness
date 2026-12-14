@@ -19,7 +19,7 @@ extension FriendsMetric {
     static let facebookRowBottom: CGFloat = 14
     static let facebookPill: CGFloat = 32
     static let facebookPillWidth: CGFloat = 86
-    /// A refusal's line stays this long in place of "Find your friends".
+    /// A refusal's line stays this long: in place of "Find your friends", and under Disconnect Facebook.
     static let facebookLineHold: Duration = .seconds(4)
 }
 
@@ -39,8 +39,8 @@ struct FacebookWayRow: View {
                 NavigationLink(value: FriendsRoute.facebook) {
                     row(title: "Facebook friends", line: nil) {
                         Image(systemName: "chevron.right")
-                            .font(.glyph(14, weight: .semibold))
-                            .foregroundStyle(Hue.inkSecondary)
+                            .font(.glyph(15, weight: .semibold))
+                            .foregroundStyle(Hue.rowGlyph)
                     }
                 }
             } else {
@@ -201,6 +201,11 @@ struct FriendsFacebookPage: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+        .task(id: refusal) {
+            guard refusal != nil else { return }
+            try? await Task.sleep(for: FriendsMetric.facebookLineHold)
+            refusal = nil
+        }
     }
 
     /// While this launch holds Facebook's token (a connect or a Facebook sign-in), the server gets Facebook's answer
