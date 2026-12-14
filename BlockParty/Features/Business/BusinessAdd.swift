@@ -281,6 +281,7 @@ private struct AddLinkPills: View {
         } label: {
             HStack(spacing: 8) {
                 logo(kind, side: 24, ink: Hue.surface)  // words on an ink fill (BP app taste, dark-next-pill)
+                    .matchedGeometryEffect(id: "\(kind)-logo", in: room)
                 if done {
                     Image(systemName: "checkmark")
                         .font(.glyph(8, weight: .heavy))
@@ -303,7 +304,9 @@ private struct AddLinkPills: View {
 
     private func box(_ kind: Kind) -> some View {
         HStack(spacing: 10) {
-            logo(kind, side: 17, ink: Hue.ink).accessibilityHidden(true)
+            logo(kind, side: 17, ink: Hue.ink)
+                .matchedGeometryEffect(id: "\(kind)-logo", in: room)
+                .accessibilityHidden(true)
             TextField("", text: text(kind), prompt: Text(hint(kind)).foregroundStyle(Hue.inkSecondary))
                 .textContentType(.URL)
                 .keyboardType(.URL)
