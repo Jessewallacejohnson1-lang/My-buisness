@@ -54,7 +54,7 @@ enum DailyWeek {
         return days
     }
 
-    /// Each day's Events from the Event calendar's read (`SearchModel.calendarDays`), the one whose photo its circle
+    /// Each day's Events from the Event calendar's read (`EventCalendarModel.days`), the one whose photo its circle
     /// shows first: the day's first Event with a photo no day before it shows, so the week repeats a photo only on a
     /// day with no other (Jesse, five-tabs 13: "only repeat if thats the only option"). Every Event stays, for the
     /// count. Nil until the read lands.

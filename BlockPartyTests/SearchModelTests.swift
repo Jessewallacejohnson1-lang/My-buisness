@@ -808,49 +808,6 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.recents(in: .all).map(\.id), ["s:u-kennedy", "a:k1", "q:pumpkin", "p:stjoe-krewe"])
     }
 
-    /// Another account never sees the last one's friends Going on the Event calendar (BP app codebase-health-3 23): a
-    /// read the last account sent never lands, and the new account's read lands even when its rows match.
-    @MainActor
-    func testAnAccountChangeVoidsTheCalendarReadInFlight() async {
-        final class Gate { var held = false; var open: (() -> Void)?; var empty = false }
-        let gate = Gate()
-        let rows = #"""
-        [{"card":{"id":"e1","title":"Trivia night","event_date":"2026-10-12","start_time":"7 PM","going_count":1,
-          "going":false,"created_at":"2026-10-06T16:08:20+00:00","friends_going":[{"name":"Anna","photo":null}]}}]
-        """#
-        let send = Supabase.Send { @MainActor request in
-            // Only the year's read is held: the order's (feed-learns 24) answers at once, and finds no order in it.
-            if gate.held && request.url!.lastPathComponent == "get_town_calendar" {
-                await withCheckedContinuation { done in gate.open = { done.resume() } }
-            }
-            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (Data((gate.empty ? "[]" : rows).utf8), response)
-        }
-        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: send), defaults: defaults)
-        let friends = { model.calendar?.flatMap { $0.item.friendsGoing.map(\.name) } }
-
-        gate.held = true
-        let old = Task { await model.loadCalendar() }
-        while gate.open == nil { await Task.yield() }
-        model.accountChanged()
-        gate.open?()
-        await old.value
-        XCTAssertNil(model.calendar, "the last account's read never lands")
-
-        gate.held = false
-        await model.loadCalendar()
-        XCTAssertEqual(friends(), ["Anna"])
-        model.accountChanged()
-        XCTAssertEqual(friends(), [], "the last account's friends go at once")
-        await model.loadCalendar()
-        XCTAssertEqual(friends(), ["Anna"], "the same rows, read as the new account, show its friends Going")
-
-        model.accountChanged()
-        gate.empty = true
-        await model.loadCalendar()
-        XCTAssertEqual(model.calendar?.count, 0, "a new account with no Events never keeps the last one's")
-    }
-
     /// The schools' read pages through every activity: Supabase answers at most 1,000 rows a request, and the Town's
     /// schools list 489 already.
     func testTheSchoolsReadPagesThroughEveryActivity() async throws {
@@ -989,13 +946,14 @@ final class SearchModelTests: XCTestCase {
     /// Typing finds the Event calendar's Events beside the Town feed's: one row per title and host, its soonest date,
     /// and none the Town feed already shows. The Events pill keeps only the Town feed's.
     func testTypingFindsTheEventCalendar() {
-        let model = SearchModel(supabase: supabase, defaults: defaults)
+        let calendar = EventCalendarModel(supabase: supabase)
+        let model = SearchModel(supabase: supabase, defaults: defaults, calendar: calendar)
         let now = at(3, 10)
         model.show(events: [card("Bingo Night", time: "6:30 PM")], now: now)
-        let calendar = [card("Bingo Night", day: "2026-11-10", time: "6:30 PM"),
+        let events = [card("Bingo Night", day: "2026-11-10", time: "6:30 PM"),
                         card("Mamma Mia!", day: "2026-11-07", time: "7 PM"), card("Mamma Mia!", day: "2026-11-06", time: "7 PM"),
                         card("Basketball vs Sartell", day: "2026-12-01", time: "7 PM")]
-        model.show(calendar: calendar.compactMap(YouCalendar.event(from:)), now: now)
+        calendar.show(events.compactMap(YouCalendar.event(from:)), now: now)
         XCTAssertEqual(model.matches(for: "mamma", in: .all).map(\.sub), ["Fri · 7 PM"], "one row, its soonest night")
         XCTAssertEqual(model.matches(for: "bingo", in: .all).count, 1, "the Town feed's, once")
         XCTAssertEqual(model.matches(for: "basketball", in: .all).first?.card?.title, "Basketball vs Sartell")
@@ -1003,7 +961,7 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.row(.event).map(\.name), ["Bingo Night"], "the Events pill stays the Town feed's")
         var hosted = card("Bingo Night", time: "6:30 PM")
         hosted.hostName = "Legion"
-        model.show(calendar: [hosted].compactMap(YouCalendar.event(from:)), now: now)
+        calendar.show([hosted].compactMap(YouCalendar.event(from:)), now: now)
         XCTAssertEqual(model.matches(for: "bingo", in: .all).count, 1, "the same Event, its host said only by the calendar")
     }
 

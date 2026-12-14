@@ -23,16 +23,19 @@ nonisolated enum LaunchFlags {
         /// for Jesse's check, or is linked, so its page, You and the tab bar show it (business-accounts 03); linked or
         /// turned down, Jesse decided it two minutes ago, so the hello pill and the bell say so; `taken`: someone else runs
         /// it, so its page's ••• can report the owner (business-accounts 04); `asked`: no Claim, but an Add your business
-        /// request left open for an agent, so You shows it and a second Send is refused (business-accounts 19).
+        /// request left open for an agent, so You shows it and a second Send is refused (business-accounts 19); `page`: you
+        /// run the sample Organizer page, the Millstream Arts Festival, linked, so Switch and You show it (business-accounts 14).
         case claim = "-claim"
         /// `-insights-audience` (with `-claim linked`): Bad Habit Brewing's Insights with 214 followers and a made-up
         /// audience, to see the Audience tab past 100 followers, which no Place has yet (business-accounts 11).
         case insightsAudience = "-insights-audience"
         /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
         case businessFind = "-business-find"
-        /// `-business-add intro|kind|name|category|place|links` (with `-business-setup`) opens Add your business at
+        /// `-business-add intro|kind|name|category|place|links|links-filled|links-paste` (with `-business-setup`) opens Add your business at
         /// that question, its name from `-business-find` or the Joetown Winter Rock Festival, and from the map on a
-        /// category and a street filled in (business-accounts 05).
+        /// category and a street filled in (business-accounts 05); `links-filled` has a website and an Instagram link
+        /// in, for their checks, and `links-paste` puts an Instagram link on the clipboard for Paste, since
+        /// `simctl pbcopy` leaves the simulator's empty (business-accounts 22).
         case businessAdd = "-business-add"
         /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button
@@ -41,6 +44,10 @@ nonisolated enum LaunchFlags {
         /// `-going-chat`: an Event page's Going chat reads as open to you without asking the server, so with
         /// `-town-samples` its button comes up once you Attend (BP app inside-cards 39); nothing opens it for real.
         case goingChat = "-going-chat"
+        /// `-chat-samples` (with `-town-samples` or `-daily-samples`) gives the Friends tab's Chats and Going chats six
+        /// invented chats with the sample neighbours and the Daily samples' Events: a Group chat, two Going chats, two
+        /// with one friend and a group of friends, three of them unread (BP app friends 11). Nothing writes.
+        case chatSamples = "-chat-samples"
         /// `-town-feed-preview` mounts `TownFeedScroll` full-screen over `TownFixtures`, with no top bar, no auth and
         /// no network, so both card shapes and the order can be screenshotted. The order is the fixtures' own:
         /// postings, then the events still on (the finished sample event is absent). Pick what comes first with
@@ -265,9 +272,6 @@ nonisolated enum LaunchFlags {
         /// town's first neighbours would, so only the Invite list shows under "You're one of the first here"
         /// (onboarding 37).
         case onboardingFirstHere = "-onboarding-first-here"
-        /// `-onboarding-no-island` makes onboarding's Done welcome drop from the top, 8 pt under the status bar, as on
-        /// a phone without a Dynamic Island, instead of growing from the island.
-        case onboardingNoIsland = "-onboarding-no-island"
         /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"
         /// `-onboarding-account create|logIn|forgot|code|confirm|newPassword` (with `-onboarding`) opens that account
@@ -376,6 +380,12 @@ nonisolated enum LaunchFlags {
         /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
         /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
+        /// `-linkedin-ask` opens Connect LinkedIn once the tabs are up, as for someone who picked Business & networking
+        /// before it asked (BP app friends 10).
+        case linkedinAsk = "-linkedin-ask"
+        /// `-linkedin-paste <text>` pastes those words 2 s after any Connect LinkedIn card opens, as its Paste would:
+        /// Apple's Paste button takes no simulated tap (friends 10).
+        case linkedinPaste = "-linkedin-paste"
         /// `-profile-moderation` (with `-open-tab you` or `-open-profile`) opens the admin Review queue over your
         /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
         /// `-review-queue-preview` shows the queue with no account.
@@ -501,6 +511,10 @@ nonisolated enum LaunchFlags {
         /// (codebase-health-2 08). With `-town-volleyball`, `-town-soccer`, `-town-basketball`, `-town-hockey` or
         /// `-town-shootout` it replays that game instead.
         case townLive = "-town-live"
+        /// `-agenda-games` (with `-town-samples`) puts four sample games on You's Agenda today (BP app backlog 47): CSB v
+        /// Simpson's final, an hour and a half ago, SJU v Augsburg live with two friends going, Sartell v Anoka's 2–2
+        /// final (Anoka has no logo) and SJU v Gustavus later tonight, so one still shows every state of the game card.
+        case agendaGames = "-agenda-games"
         /// `-town-menu-open` (with `-town-samples`) opens the first sample card's Report sheet a second after launch,
         /// what Report in a held card's menu opens (inside-cards 24), for a screenshot on the phone, which nothing here
         /// can tap or hold.

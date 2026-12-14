@@ -170,3 +170,30 @@ test('my_followers lists only your own followers, newest first, as the count cou
   assert.deepEqual((await as(BEN, 'select * from public.my_followers()')).map((r) => r.display_name), ['Ana Lee']);
   await assert.rejects(as(ANON, 'select * from public.my_followers()', [], { anonymous: true }));
 });
+
+// LinkedIn for networking (BP app friends 10): a pasted link, seen only by those who also picked it.
+test('a LinkedIn link shows only to its owner and neighbours who also picked Business & networking', async () => {
+  await reset();
+  const LINK = 'https://www.linkedin.com/in/ben-ortiz/';
+  await db.query(`update public.town_profiles set interests = '{networking}' where user_id = any($1)`, [[ANA, BEN]]);
+  await db.query(`update public.town_profiles set interests = '{music}' where user_id = $1`, [CAL]);
+  await as(BEN, 'update public.town_profiles set linkedin_url = $1 where user_id = $2', [LINK, BEN]);
+  assert.equal((await profile(BEN, BEN)).linkedin_url, LINK, 'yours to you');
+  assert.equal((await profile(ANA, BEN)).linkedin_url, LINK, 'both picked it');
+  assert.equal((await profile(CAL, BEN)).linkedin_url, null, 'the reader did not pick it');
+  await db.query(`update public.town_profiles set interests = '{music}' where user_id = $1`, [BEN]);
+  assert.equal((await profile(ANA, BEN)).linkedin_url, null, 'the owner took it off');
+  assert.equal((await profile(BEN, BEN)).linkedin_url, LINK, 'still theirs to see and change');
+});
+
+test('a LinkedIn link is one profile link in one shape, set only by a real account', async () => {
+  await reset();
+  const set = (who, link, opts) => as(who, 'update public.town_profiles set linkedin_url = $1 where user_id = $2', [link, who], opts);
+  for (const bad of ['https://www.linkedin.com/in/me/', 'http://www.linkedin.com/in/ben/', 'https://ca.linkedin.com/in/ben/',
+                     'https://www.linkedin.com/company/ben/', 'https://www.linkedin.com/in/ben', 'https://evil.com/in/ben/']) {
+    await assert.rejects(set(BEN, bad), bad);
+  }
+  await set(BEN, 'https://www.linkedin.com/in/%E5%BC%A0%E4%BC%9F-12ab/');
+  await set(BEN, null);
+  await assert.rejects(set(ANON, 'https://www.linkedin.com/in/anon-y/', { anonymous: true }));
+});

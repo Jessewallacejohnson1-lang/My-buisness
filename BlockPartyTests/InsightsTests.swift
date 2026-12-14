@@ -69,11 +69,18 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(InsightsWords.busiest([0, 0, 0, 0, 0, 0, 0, 5]), "9 PM to 12 AM")
         XCTAssertEqual(InsightsWords.busiest([0, 0, 0, 5, 0, 0, 0, 0]), "9 AM to 12 PM")
         XCTAssertNil(InsightsWords.busiest([0, 0, 0, 0, 0, 0, 0, 0]))
+        // The busiest days too (business-accounts 20): Sunday first from the server, Monday first in words.
+        let evening = [2, 1, 1, 3, 6, 8, 9, 7]
+        XCTAssertEqual(InsightsWords.busiest(evening, days: [1, 0, 2, 0, 3, 9, 8]), "Fri and Sat, 6 to 9 PM")
+        XCTAssertEqual(InsightsWords.busiest(evening, days: [9, 1, 0, 0, 0, 0, 8]), "Sat and Sun, 6 to 9 PM")
+        XCTAssertEqual(InsightsWords.busiest(evening, days: [0, 0, 4, 0, 0, 0, 0]), "Tue, 6 to 9 PM", "one day with views")
+        XCTAssertEqual(InsightsWords.busiest(evening, days: [0, 5, 5, 5, 0, 0, 0]), "Mon and Tue, 6 to 9 PM", "a tie: earlier")
+        XCTAssertEqual(InsightsWords.busiest(evening, days: [0, 0, 0, 0, 0, 0, 0]), "6 to 9 PM")
     }
 
     func testFollowersGrowthEndsAtTodaysCountAndFollowsWaitFor100() throws {
         let audience = Insights.Audience(follows: 3, unfollows: 1, followsByDay: [1, 0, -1, 2], ages: [], women: nil,
-                                         men: nil, activeTimes: [])
+                                         men: nil, activeTimes: [], activeDays: [])
         XCTAssertEqual(InsightsWords.growth(audience, followers: 110), [109, 109, 108, 110])
         // Under 100 followers the Net followers line lies flat: one follower could be pointed at.
         let read = try badHabit()

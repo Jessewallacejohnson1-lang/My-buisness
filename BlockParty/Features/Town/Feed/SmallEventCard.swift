@@ -256,7 +256,7 @@ struct SmallEventCard: View {
     @ViewBuilder
     private func line(_ glyphName: String, _ text: String, now: Bool) -> some View {
         if now {
-            HappeningNow(onPicture: false, game: item.game != nil)
+            HappeningNow(item: item, onPicture: false)
         } else {
             HStack(spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)

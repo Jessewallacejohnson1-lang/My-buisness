@@ -44,7 +44,7 @@ struct SJMapView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TownFeed.self) private var townFeed
-    @Environment(SearchModel.self) private var searchModel
+    @Environment(EventCalendarModel.self) private var calendar
     @Environment(LiveGames.self) private var liveGames
     // The map's clock decides which day is today, so `-map-now` can move it in DEBUG.
     @StateObject private var model: MapModel
@@ -153,7 +153,9 @@ struct SJMapView: View {
             }
             // Today's games stay on the map though they left the Town feed (BP app game-card 38); one you hid or whose
             // host you muted stays off it, as on Town.
-            model.games = Self.games(searchModel, townFeed)
+            model.games = { [calendar, townFeed] day in
+                calendar.games(on: day, without: townFeed.cards, hides: townFeed.hides).map(\.item)
+            }
             model.start(feed: townFeed, live: liveGames)
             Haptics.prepare()
         }
@@ -166,16 +168,8 @@ struct SJMapView: View {
             }
         }
         .onChange(of: townFeed.cards) { _, cards in model.show(cards) }
-        // Search's calendar read can land after the map opens: its games come on then.
-        .onChange(of: searchModel.calendar?.count) { model.show(townFeed.cards) }
-    }
-
-    /// A Town day's games from Search's Event calendar, but one you hid or whose host you muted, as on Town.
-    static func games(_ searchModel: SearchModel, _ townFeed: TownFeed) -> (String) -> [FeedCardItem] {
-        { [searchModel, townFeed] day in
-            (Town.midnight(day).flatMap { searchModel.calendarDays?[$0] } ?? []).map(\.item)
-                .filter { $0.game != nil && !townFeed.hides.isHidden($0) }
-        }
+        // The Event calendar's read can land after the map opens: its games come on then.
+        .onChange(of: calendar.events?.count) { model.show(townFeed.cards) }
     }
 
     // MARK: Map

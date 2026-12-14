@@ -18,7 +18,7 @@ struct ProfileAPI {
     /// select to the caller, so no explicit user_id filter is needed.
     func getMyProfile() async throws -> TownProfile? {
         let rows: [TownProfile] = try Supabase.decode(await db.rest("town_profiles", [
-            ("select", "user_id,display_name,avatar_url,interests,onboarded_at,plans_to_friends,plans_to_neighbors,suggest_me,bio,created_at"),
+            ("select", "user_id,display_name,avatar_url,interests,onboarded_at,plans_to_friends,plans_to_neighbors,suggest_me,bio,created_at,linkedin_url"),
             ("limit", "1"),
         ]))
         return rows.first
@@ -102,6 +102,14 @@ struct ProfileAPI {
         if let bio { b["bio"] = bio }
         if !interests.isEmpty { b["interests"] = interests }
         try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: b,
+                          prefer: "resolution=merge-duplicates,return=minimal")
+    }
+
+    /// Your LinkedIn profile link (BP app friends 10), already in `LinkedIn.profileLink`'s shape, or nil to take it
+    /// off. Only that column travels; the row is made if there is none yet, as the birthday's.
+    func setLinkedIn(_ link: URL?) async throws {
+        let row: [String: Any] = ["user_id": try db.userID, "linkedin_url": link?.absoluteString ?? NSNull()]
+        try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: row,
                           prefer: "resolution=merge-duplicates,return=minimal")
     }
 

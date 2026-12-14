@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-13 · `EventCardPhotoTapTests.testADragOnThePhotoScrollsTheFeed` · red, then green on its second try in
+  `xc.sh test` on the Mac (notifications 06's run, which touched no Town card; load near 20 after a cold build) · cause
+  not found
+
 - 2026-12-08 · `town_feed_top.test.mjs` "a roll leads with the real happenings of the next 7 days, the big ones the
   likeliest first (town-feed 73)" · red once on GitHub (run 47986163355, a7cbd78, a Swift and image change; its parent
   a02dbd2, the same SQL, green ten minutes before): Big Saturday led 55 of 60 rolls against its floor of 57 · green on
@@ -25,7 +29,8 @@ flake moves to Fixed, dated, and stays there.
 - 2026-11-23 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` · red once on the Mac in a full run on
   feat/new-tab-pops-in: the double tap did nothing ("Not liked", no page pushed) · main 10716d7's own code fails the same
   way, 3 of 40 repeats (the branch 1 of 40), at load 2 to 12 · no fix yet: a lost double tap, not a slow one · 40 of 40
-  passed on 2026-12-05 (small-ios-fixes-6, main 254c3ad's double-tap code) at load 10 to 56, so left unchanged
+  passed on 2026-12-05 (small-ios-fixes-6, main 254c3ad's double-tap code) at load 10 to 56, so left unchanged ·
+  red again once on 2026-12-12 in a full run on feat/friends-tab-pills (no feed code), green on xc.sh's retry
 - 2026-11-22 · `EventCardPhotoTapTests.testSingleTapOnPhotoPushesTheEventPage` · red once on the Mac in a full run on
   feat/new-tab-pops-in (the tap pushed nothing) · passed alone straight after and in the next full runs · no fix yet
   · red again 2026-11-25 in a full run on feat/follow3-rating (onboarding's Follow 3; no Town card code) at load about 36,

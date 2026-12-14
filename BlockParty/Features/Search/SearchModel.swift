@@ -122,10 +122,8 @@ struct SearchItem: Identifiable, Hashable {
     /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time. One that began before today and isn't a
     /// real happening says how long it runs, "Until Sat", as the map's bubble (Jesse, 2026-12-01, codebase-health-3 09).
     static func when(_ card: FeedCardItem, now: Date) -> String? {
-        guard let when = card.when else { return nil }
-        if card.isNow(at: now) { return FeedWhenLine.now.text }
-        if when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
-        if let soon = card.startsIn(at: now) { return soon.text }
+        guard let row = card.row(at: now) else { return nil }
+        guard case .later(let when) = row else { return row.words?.text }
         guard let day = day(when, now: now) else { return nil }
         guard when.timed else { return day }
         return day + (day.contains(where: \.isNumber) ? ", " : " ") + Town.clock(when.start)
@@ -344,31 +342,11 @@ final class SearchModel {
     private(set) var schoolDiscs: [SearchItem] = []
     /// The Sports chip's sports, this season's first, each with its teams from high school up (school-search 10).
     private(set) var sports: [SportShelf] = []
-    /// The Event calendar's year of public Events in its order (BP app five-tabs 10), nil until the first read lands,
-    /// and whether the last read failed. Kept across tab switches, as the rest is.
-    private(set) var calendar: [DailyEvent]?
-    private(set) var calendarFailed = false
     /// Today's games on the Sports page (BP app game-card 45), in the read's order; nil until a read lands. A read that
     /// fails keeps what's on screen.
     private(set) var games: [FeedCardItem]?
     /// Each game's level, by its card's id: 1 college (junior hockey too), 2 high school, 3 middle school.
     private(set) var gameLevels: [String: Int] = [:]
-    /// The same Events by Town day, made once per read: the Friends tab's week (five-tabs 13).
-    private(set) var calendarDays: [Date: [DailyEvent]]?
-    /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
-    /// lands or when it can't be read, and those days keep the calendar's order.
-    private(set) var calendarOrder: CalendarOrder?
-    /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
-    /// five-tabs 15), made once per read.
-    private(set) var calendarPhotos: [Date: [DailyEvent]]?
-    /// The Events still on each day after their first (`EventCalendar.stillOn`, data-audit 08), made once per read:
-    /// the day card's "Still on" row.
-    private(set) var calendarStillOn: [Date: [DailyEvent]] = [:]
-    /// The day those photos were walked from.
-    @ObservationIgnored private var photosDay: Date?
-    /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
-    /// Events its page shows. Read once per place per app open; a failed read shows no row.
-    private(set) var placeEventIDs: [String: Set<String>] = [:]
     /// What typing finds beyond `items` (search-helpful 07): the Event calendar's Events the Town feed doesn't show,
     /// the Town feed's News, and the Town's two pages with the City's boards.
     private(set) var calendarOnly: [SearchItem] = []
@@ -377,11 +355,6 @@ final class SearchModel {
     private var pagesLoaded = false
     private var pagesTried = false
     private var calendarTried = false
-    /// A calendar read is in flight: a place's page waits on it rather than start another (place-pages 05).
-    @ObservationIgnored private var calendarReading = false
-    @ObservationIgnored private var latestCalendar = 0
-    /// The rows the calendar on screen was made from; nil after an account change, so the next read always lands.
-    @ObservationIgnored private var calendarRows: [UpcomingEvent]?
     /// What the tab was showing, kept across tab switches as Instagram keeps it.
     var chip = SearchChip.all
     var words = ""
@@ -400,59 +373,26 @@ final class SearchModel {
     @ObservationIgnored var readGroups: () async -> Void = {}
     /// Every read goes through the session's one client (`AppSession`).
     private let api: CommunityAPI
-    private let supabase: Supabase
+    /// The session's Event calendar (`AppSession.calendar`, `EventCalendarModel`): typing finds its Events
+    /// (search-helpful 07). A test's Search makes its own.
+    let calendar: EventCalendarModel
     private var fixed = SearchModel.parks()
     static let recentsKey = "search.recents"
     static let recentsMax = 8
 
-    init(supabase: Supabase, defaults: UserDefaults = .standard, actions: RealLifeActions? = nil) {
+    init(supabase: Supabase, defaults: UserDefaults = .standard, actions: RealLifeActions? = nil,
+         calendar: EventCalendarModel? = nil) {
         api = CommunityAPI(supabase)
-        self.supabase = supabase
+        self.calendar = calendar ?? EventCalendarModel(supabase: supabase)
         self.defaults = defaults
         self.actions = actions
         recentIDs = defaults.stringArray(forKey: Self.recentsKey) ?? Self.sampleRecents
+        self.calendar.onShow = { [weak self] now in self?.findCalendar(now: now) }
     }
 
     var items: [SearchItem] { places + groups + events + schools + fixed }
     /// Everything typing finds: the rows, and what only typing finds (search-helpful 07).
     var searched: [SearchItem] { items + calendarOnly + news + pages }
-
-    /// Reads the Town's places and the photos saved of them, together, so a card's photo never
-    /// lands after its logo, and the Town's groups and schools beside them; tries again while the tab is open
-    /// (2 s, 4 s, … 30 s apart) until all are in: offline, the rows wait as skeletons rather than
-    /// vanish, and places read without their photos show their logos until a retry brings the photos.
-    /// Reads the Event calendar on every visit to its pill and each new account, so a Not interested or Mute from
-    /// the Town feed shows on the next visit. The list on screen stays through a read and a failed one. Under DEBUG
-    /// `-town-samples` it is You's invented Events, and `-town-offline` fails.
-    func loadCalendar() async {
-        calendarReading = true
-        defer { calendarReading = false }
-        latestCalendar += 1
-        let mine = latestCalendar
-        if calendar == nil { calendarFailed = false }
-        do {
-            // The order beside the year, a small read that lands first, so a day's rows come in already in it.
-            async let readOrder = readCalendarOrder()
-            let rows = try await api.getTownCalendar()
-            let order = await readOrder
-            guard mine == latestCalendar else { return }
-            calendarFailed = false
-            // Every read's order lands, even when the year's rows match the last read's (a new Interest, a friend's
-            // Going), so Live and Over are told by this read's time, never an older one's.
-            if let order { calendarOrder = order }
-            // The same year as on screen: nothing to redraw. Re-reading it on every visit to the pill
-            // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02). A new day
-            // walks the photos again from it, so the calendar's today matches the week's (five-tabs 15's review).
-            guard calendar == nil || rows != calendarRows
-                    || photosDay != EventCalendar.calendar.startOfDay(for: .now) else { return }
-            calendarRows = rows
-            show(calendar: rows.compactMap(YouCalendar.event(from:)))
-        } catch {
-            // Leaving the pill mid-read cancels it; that says nothing about the network.
-            guard mine == latestCalendar, !Task.isCancelled, !(error is CancellationError) else { return }
-            calendarFailed = true
-        }
-    }
 
     /// Reads today's games again, on every visit to the Sports page.
     func loadGames() async {
@@ -464,39 +404,21 @@ final class SearchModel {
         games = shown.map(\.0)
     }
 
-    /// A place's page's Events (place-pages 05): the Event calendar, read here when Search hasn't yet, and the
-    /// place's Event ids.
-    func loadPlaceEvents(_ entry: String) async {
-        // Both at once. Never a second calendar read over Search's own: a newer read drops the one in flight.
-        let needsCalendar = calendar == nil && !calendarReading
-        async let calendarRead: Void = needsCalendar ? loadCalendar() : ()
-        guard placeEventIDs[entry] == nil else { return await calendarRead }
-        let first = Town.day(EventCalendar.month(of: Date()))
-        let ids = try? await api.getPlaceEventIDs(entry, from: first)
-        await calendarRead
-        if let ids { placeEventIDs[entry] = ids }
-    }
-
-    /// The reader's day order (`calendarOrder`); nil when it can't be read. Under DEBUG's samples, none: their days keep
-    /// the calendar's order.
-    private func readCalendarOrder() async -> CalendarOrder? {
-        #if DEBUG
-        if supabase.mode != .live { return nil }
-        #endif
-        return try? await api.getCalendarOrder()
-    }
-
-    /// Typing finds what loads here, so the Event calendar and the Town's pages are read with the rest, before the first
-    /// letter is typed, and tried again with it (search-helpful 07).
+    /// Reads the Town's places and the photos saved of them, together, so a card's photo never
+    /// lands after its logo, and the Town's groups and schools beside them; tries again while the tab is open
+    /// (2 s, 4 s, … 30 s apart) until all are in: offline, the rows wait as skeletons rather than
+    /// vanish, and places read without their photos show their logos until a retry brings the photos.
+    /// Typing finds what loads here, so the Event calendar (`EventCalendarModel.load`) and the Town's pages are read with
+    /// the rest, before the first letter is typed, and tried again with it (search-helpful 07).
     func load() async {
         var wait = 2.0
-        var done: Bool { placesLoaded && photosLoaded && groupsLoaded && schoolsLoaded && nextLoaded && pagesLoaded && calendar != nil }
+        var done: Bool { placesLoaded && photosLoaded && groupsLoaded && schoolsLoaded && nextLoaded && pagesLoaded && calendar.events != nil }
         while !done && !Task.isCancelled {
             let needPlaces = !placesLoaded, needPhotos = !photosLoaded, needGroups = !groupsLoaded
-            let needSchools = !schoolsLoaded, needNext = !nextLoaded, needPages = !pagesLoaded, needCalendar = calendar == nil
-            async let readCalendar: Void = needCalendar ? await loadCalendar() : ()
-            async let readTown = needPages ? try? await api.townPage(.town) : nil
-            async let readCity = needPages ? try? await api.townPage(.city) : nil
+            let needSchools = !schoolsLoaded, needNext = !nextLoaded, needPages = !pagesLoaded, needCalendar = calendar.events == nil
+            async let readCalendar: Void = needCalendar ? await calendar.load() : ()
+            async let readTown = needPages ? try? await api.searchPage(.town) : nil
+            async let readCity = needPages ? try? await api.searchPage(.city) : nil
             async let readPlaces = needPlaces ? try? await api.getPlaces() : nil
             async let readPhotos = needPhotos ? try? await api.getPlacePhotos() : nil
             async let groupsRead: Void = needGroups ? await readGroups() : ()
@@ -562,35 +484,12 @@ final class SearchModel {
 
     @ObservationIgnored private var lastShown: (cards: [FeedCardItem], at: Date)?
 
-    /// The Event calendar's year of public Events in its order (`loadCalendar`).
-    /// Another account, or none: the calendar's cards let the last one's friends Going go at once, before this
-    /// account's read lands or when it fails (BP app game-card 42: Friends are going reads them). A read the last one
-    /// sent never lands, and this one's lands even when its rows match the last one's (BP app codebase-health-3 23).
-    func accountChanged() {
-        latestCalendar += 1
-        calendarRows = nil
-        // The last account's order is theirs: time order until this one's lands.
-        calendarOrder = nil
-        guard let calendar else { return }
-        show(calendar: calendar.map { var event = $0; event.item.friendsGoing = []; return event })
-    }
-
-    func show(calendar events: [DailyEvent], now: Date = .now) {
-        let ordered = EventCalendar.ordered(events)
-        calendar = ordered
-        calendarDays = YouCalendar.byDay(ordered)
-        photosDay = EventCalendar.calendar.startOfDay(for: now)
-        calendarPhotos = calendarDays.map { EventCalendar.photoFirst($0, today: photosDay ?? now) }
-        calendarStillOn = EventCalendar.stillOn(ordered, from: EventCalendar.month(of: now))
-        findCalendar(now: now)
-    }
-
     /// The calendar's Events typing finds beside the Town feed's: one row per title and host, its soonest date (a
     /// play's four nights, a weekly class), and none the Town feed already shows (search-helpful 07).
     private func findCalendar(now: Date) {
         func key(_ item: SearchItem) -> String { item.name.lowercased() + "|" + (item.card?.hostName ?? "") }
         var seen = Set(events.map(key)), shown = Set(events.map(\.id))
-        calendarOnly = Self.events(from: calendar?.map(\.item) ?? [], now: now)
+        calendarOnly = Self.events(from: calendar.events?.map(\.item) ?? [], now: now)
             .filter { !shown.contains($0.id) && seen.insert(key($0)).inserted }
     }
 
@@ -1130,7 +1029,8 @@ final class SearchModel {
     /// "2 PM" (first-look 05), as the results rows (`when`).
     static func eventLine(now: Date) -> (DailyEvent) -> String {
         { event in
-            if !event.isNow(now), let when = event.when, when.stillOnFromBefore(now) { return "Until \(when.until(now))" }
+            let row = event.row(now)
+            if case .stillOn = row, let words = row.words { return words.text }
             return event.dayLine(now: now) ?? event.startTime(now: now)
         }
     }

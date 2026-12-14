@@ -191,7 +191,7 @@ private struct NewsPhotoFace: View {
                     .lineLimit(!dynamicTypeSize.isAccessibilitySize && photo.cardAspect > 1.5 ? 2 : 3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            CardTime(text: news.when(), color: .white)
+            CardTime(text: news.when(), item: nil, color: .white)
             if let facts = flyer ? news.flyerWords : news.facts {
                 Text(facts)
                     .font(.sans(13))

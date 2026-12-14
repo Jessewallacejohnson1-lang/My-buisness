@@ -2018,6 +2018,21 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertNil(top.args["p_last_top"], "a sample id is never sent")
     }
 
+    /// The rolls go round the 12 the town's files keep, each the one after the last (launch-ready 35).
+    func testTheRollsGoRoundTheTownsTwelveFiles() throws {
+        let top = TownTop(keep: topKeep())
+        top.roll()
+        let first = try XCTUnwrap(top.seed)
+        XCTAssertTrue((1...TownTop.rolls).contains(first))
+        var seeds = [first]
+        for _ in 1..<TownTop.rolls {
+            top.roll()
+            seeds.append(try XCTUnwrap(top.seed))
+        }
+        XCTAssertEqual(seeds[1], first % TownTop.rolls + 1)
+        XCTAssertEqual(Set(seeds).count, TownTop.rolls, "every roll once before any comes back")
+    }
+
     /// Back within 10 minutes it lands where it was; after, from the top.
     func testComingBackLandsWhereItWasUnlessLongAway() {
         let town = feed(answers: [])

@@ -280,6 +280,7 @@ struct TownPageView: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.feedViews) private var taps
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.ownerYou) private var ownerYou
     /// Scrolled up past the photo: the top turns paper, so the words never run under the clock.
     @State private var pastPhoto = false
 
@@ -338,11 +339,17 @@ struct TownPageView: View {
 
     private typealias Event = EventPage.Metric
 
-    /// Back, and the switch centred on the photo; outside the scroll, so they stay put.
+    /// Back, and the switch centred on the photo; outside the scroll, so they stay put. On You, switched to your Organizer
+    /// page (business-accounts 14), no Back: Messages at the right instead, as on your Profile.
     private var top: some View {
         HStack(spacing: 0) {
-            EventPage.circleButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
-            Spacer(minLength: 0)
+            if ownerYou {
+                Spacer(minLength: 0)
+                MessagesPlane(circled: true, flat: false)
+            } else {
+                EventPage.circleButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
+                Spacer(minLength: 0)
+            }
         }
         .overlay {
             // The switch, between the Town's own two only.
@@ -469,19 +476,25 @@ private struct PageHead: View {
                 disc(page)
                 Spacer(minLength: 0)
                 if let page {
-                    FollowButton(target: page.target, name: page.name, size: .side)
-                        .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2, coverFoot: 0)
-                                 - ProfileMetric.side / 2)
-                        .transition(.opacity)
+                    Group {
+                        // Your own Organizer page: Post in place of Follow, as a Place's (07's screen 6).
+                        if let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+                            Button { owner.post() } label: {
+                                SideCapsule { Image(systemName: "plus"); Text("Post") }
+                            }
+                            .buttonStyle(.press(.squish))
+                            .accessibilityLabel("Post")
+                        } else {
+                            FollowButton(target: page.target, name: page.name, size: .side)
+                        }
+                    }
+                    .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2, coverFoot: 0)
+                             - ProfileMetric.side / 2)
+                    .transition(.opacity)
                 }
             }
 
-            Text(page?.name ?? model.shown.name)
-                .font(.displaySemi(26))
-                .tracking(ProfileMetric.nameTracking)
-                .foregroundStyle(Hue.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            SwitchName(name: page?.name ?? model.shown.name)
                 // Read first: the disc is hidden, and Follow sits above it.
                 .accessibilitySortPriority(1)
                 .padding(.top, ProfileMetric.nameUnder)

@@ -195,6 +195,8 @@ struct GroupJoinRow: View {
 /// each with Join or Joined.
 struct FriendsAllPage: View {
     let groups: Bool
+    /// Friend requests in place of your friends (friends 11): each with Confirm and Delete, a confirmed one leaving.
+    var requests = false
     @Environment(FriendsBook.self) private var book
     @Environment(GroupsModel.self) private var townGroups
 
@@ -208,12 +210,13 @@ struct FriendsAllPage: View {
                             GroupJoinRow(group: $0)
                         }
                     } else {
-                        ForEach(book.friends) { PersonRow(person: $0, waiting: false) }
+                        ForEach(requests ? book.requests : book.friends) { PersonRow(person: $0, waiting: requests) }
                     }
                 }
                 .padding(.top, PageMetric.bar + FriendsMetric.resultsTop)
             }
-            FriendsTitleBar(title: groups ? "Groups" : "Your friends", titleUnder: true).accessibilitySortPriority(1)
+            FriendsTitleBar(title: groups ? "Groups" : requests ? "Friend requests" : "Your friends", titleUnder: true)
+                .accessibilitySortPriority(1)
         }
         .toolbar(.hidden, for: .navigationBar)
         // Opened from your profile's friends count, the Friends tab may never have read them.

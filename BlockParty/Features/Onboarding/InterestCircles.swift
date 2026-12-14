@@ -1,6 +1,6 @@
 //
 //  InterestCircles.swift
-//  Block Party — "What do you love doing?" as 11 photo circles on the Dusk backdrop (BP app onboarding 48,
+//  Block Party — "What do you love doing?" as 12 photo circles on the Dusk backdrop (BP app onboarding 48, friends 10,
 //  mock v5; Reference: Jesse's "Intrests ref" clip, BP app references/onboarding-interests/circles/). One tap
 //  picks a circle's whole group: a white ring and a green check. On Next the words fade, the circles gather at
 //  the middle and burst out, picked ones larger, in under a second; a tap skips it, Reduce Motion has none.
@@ -116,7 +116,7 @@ struct InterestCircles: View {
         .padding(.horizontal, Metric.side)
     }
 
-    /// The last row sits in the middle when it isn't full: 11 circles end on 2, under the gaps above (onboarding 61).
+    /// The last row sits in the middle when it isn't full: an 11th circle once sat alone on 2 (onboarding 61); 12 fill four rows (friends 10).
     private func shift(_ index: Int) -> CGFloat {
         let count = Interests.circles.count, full = count / 3 * 3
         return index >= full ? CGFloat(3 - (count - full)) * column / 2 : 0

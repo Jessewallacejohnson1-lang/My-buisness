@@ -963,12 +963,14 @@ struct OnboardingFlow: View {
                 OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
                                       focused: $questionFocused, toggle: { toggleFollow($0) })
             case .step(.interests):
-                // 11 photo circles on the deep backdrop (onboarding 48, 61).
+                // 12 photo circles on the deep backdrop (onboarding 48, 61; friends 10).
                 InterestCircles(picked: Binding(get: { store.interests }, set: { store.interests = $0 }),
                                 bursting: bursting,
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
                                 focused: $questionFocused)
+                    // Business & networking picked: Connect LinkedIn, once (friends 10).
+                    .linkedInAsk(picked: store.interests, link: nil)
             case .step(.facebook):
                 // Friends' faces with Facebook's badge over the ask (friends 09, mock v1); Next links Facebook.
                 OnboardingFacebookAsk(focused: $questionFocused)
@@ -1339,10 +1341,39 @@ struct OnboardingWelcome: View {
     /// Picked once a launch: Back from Create account or Log in makes a new Welcome, and it keeps the photo.
     private static let photoName = pickPhoto(flag: LaunchFlags.value(.welcomePhoto), coin: .random())
 
-    @State private var shown = false
+    /// Under the launch, the Welcome waits below the screen and slides up over the launch's still as one page, words
+    /// and pills riding with it, as Ellie's opening does (Jesse, 2026-12-11, BP app onboarding 64). Once the launch
+    /// is gone (Back from Log in, a sign-out) it is simply there.
+    @State private var down = Self.slidesIn
+    /// The launch's still under the page while it slides, kept for this Welcome: it hands the still over as it goes.
+    @State private var still = Self.slidesIn
+    /// The page's height, measured under the launch's still, which the slide starts from.
+    @State private var height: CGFloat = 0
+    private static var slidesIn: Bool {
+        let stage = LaunchStage.shared
+        return stage.plays && !stage.landed && !stage.finished && !stage.reduceMotion && stage.frozenAt == nil
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        ZStack {
+            if still { LaunchStill() }
+            page
+        }
+        .onAppear { if down { LaunchStage.shared.welcomeWaits = true } }
+        .onDisappear { LaunchStage.shared.welcomeWaits = false }
+        .onChange(of: LaunchStage.shared.landed, initial: true) { _, landed in
+            guard landed, down else { return }
+            withAnimation(.timingCurve(LaunchMotion.slideCurve, duration: LaunchMotion.welcomeSlide)) { down = false } completion: {
+                still = false   // under the page, so it goes unseen; left in, it tinted the Welcome's fade to Log in
+            }
+        }
+        // Large text grows the headline and pills, never into each other.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// The page: photo, words and pills, one piece.
+    private var page: some View {
         ZStack(alignment: .topLeading) {
             photo
             header
@@ -1350,13 +1381,14 @@ struct OnboardingWelcome: View {
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
-        .onAppear { shown = true }
-        // Large text grows the headline and pills, never into each other.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        // A plain offset: one in `visualEffect` held the page where the slide began laid out, 68 pt low, and
+        // jumped as it ended (onboarding 64).
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .offset(y: down ? height : 0)
     }
 
-    /// The white wordmark over the headline, 24 pt from the left. Both show at once, with no rise
-    /// (Jesse, ui-review 01 point 8: "no animations for now for headline").
+    /// The white wordmark over the headline, 24 pt from the left. Nothing on the page moves on its own
+    /// (Jesse, ui-review 01 point 8: "no animations for now for headline"; onboarding 64).
     private var header: some View {
         let mark = 180 / BlockPartyWordmark.aspect
         return VStack(alignment: .leading, spacing: 0) {
@@ -1402,22 +1434,23 @@ struct OnboardingWelcome: View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 OnboardingWhitePill(title: "Continue with Apple", symbol: "apple.logo", busy: form.asking == .apple,
-                                    refused: form.appleRefusals, action: apple)
+                                    refused: form.appleRefusals, glass: true, action: apple)
                     .disabled(form.asking.map { $0 != .apple } ?? false)
                 OnboardingWhitePill(title: "Continue with Google", busy: form.asking == .google,
-                                    refused: form.googleRefusals, action: google)
+                                    refused: form.googleRefusals, glass: true, action: google)
                     .disabled(form.asking.map { $0 != .google } ?? false)
-                // Third, under Apple and Google (Jesse, friends 09 mock v1); only once Meta approves, Debug aside.
+                // Third, under Apple and Google (Jesse, friends 09 mock v1), in Facebook-blue glass (friends 13);
+                // only once Meta approves, Debug aside.
                 if FacebookSignIn.isOn {
-                    OnboardingWhitePill(title: "Continue with Facebook", logo: .facebookF, busy: form.asking == .facebook,
-                                        refused: form.facebookRefusals, action: facebook)
+                    OnboardingWhitePill(title: "Continue with Facebook", logo: .facebookFWhite, busy: form.asking == .facebook,
+                                        refused: form.facebookRefusals, glass: true, tint: Hue.facebookGlass,
+                                        action: facebook)
                         .disabled(form.asking.map { $0 != .facebook } ?? false)
                 }
                 OnboardingWhitePill(title: PhoneSignIn.isOn ? "Continue with phone" : "Continue with email",
-                                    symbol: PhoneSignIn.isOn ? "phone" : "envelope", action: start)
+                                    symbol: PhoneSignIn.isOn ? "phone" : "envelope", glass: true, action: start)
                     .disabled(form.signingIn)
             }
-            .rise(shown, delay: 0.16)
             .padding(.horizontal, 24)
             terms
                 .opacity(form.signInLine == nil ? 1 : 0)
@@ -1440,12 +1473,10 @@ struct OnboardingWelcome: View {
                 .padding(.horizontal, 32)
                 .padding(.top, 18)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.signInLine)
-                .rise(shown, delay: 0.22)
             Button(action: logIn) { logInLine }
                 .buttonStyle(.press(.dim))
                 .disabled(form.signingIn)
                 .padding(.top, 10)
-                .rise(shown, delay: 0.22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 61)

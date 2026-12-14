@@ -543,7 +543,7 @@ struct FeedEventCard: View {
                     // Who it's for by age after the time, "Tonight · 7 PM · 21+" (inside-cards 30).
                     let line = item.cardWhen(at: context.date) ?? when
                     CardTime(text: line.text, spoken: line.spoken, now: item.isNow(at: context.date),
-                             part: item.partOn(at: context.date)?.title, color: .white)
+                             part: item.partOn(at: context.date)?.title, item: item, color: .white)
                 }
             }
 

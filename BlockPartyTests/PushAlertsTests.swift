@@ -5,6 +5,7 @@
 //
 
 import XCTest
+import UserNotifications
 @testable import BlockParty
 
 @MainActor
@@ -36,14 +37,12 @@ final class PushAlertsTests: XCTestCase {
         XCTAssertFalse(Push.banner(kind: nil, chat: "c1", openChat: nil))
     }
 
-    func testTheBellOrTownWaitsForTheTabsOnce() {
-        var code = WaitingCode()
-        code.openPage(.bell)
-        XCTAssertNil(code.takePage(ready: false))
-        XCTAssertEqual(code.takePage(ready: true), .bell)
-        XCTAssertNil(code.takePage(ready: true), "once")
-        code.openPage(.chat("c1"))
-        XCTAssertNil(code.takePage(ready: true), "a chat waits in its own place")
+    /// notifications 06: the bell's page leads back to the switch only after a Don't Allow.
+    func testTheBellsOffRowShowsOnlyAfterDontAllow() {
+        XCTAssertTrue(AlertsOffRow.onBell(.denied))
+        for status: UNAuthorizationStatus? in [nil, .notDetermined, .authorized, .provisional, .ephemeral] {
+            XCTAssertFalse(AlertsOffRow.onBell(status), "\(String(describing: status))")
+        }
     }
 
     func testEveryKindHasOneSwitchInThePagesOrder() {

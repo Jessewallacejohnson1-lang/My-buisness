@@ -124,6 +124,37 @@ enum LoopRide {
 
     /// What is left of the one lap the line always rides, after a read took `seconds`.
     static func rest(afterReading seconds: Double) -> Double { max(0, lap - seconds) }
+
+    /// Reduce Motion: the loop fills (from a Town tab tap, over 0.3 s), holds, and fades once the read ends; nothing rides.
+    static func still(from start: RefreshStart, since seconds: Double, endsAfter: Double?) -> Stroke? {
+        let filled = start == .tab ? min(1, seconds / 0.3) : 1
+        let left = endsAfter.map { 1 - (seconds - $0) / fade } ?? 1
+        guard left > 0 else { return nil }
+        return Stroke(head: 2 * .pi * filled, length: 2 * .pi * filled, opacity: min(1, left))
+    }
+}
+
+/// The loop's line in one frame: the Town feed's Refresh loop and Find's wait after each letter (business-accounts 13).
+struct LoopLine: View {
+    var stroke: LoopRide.Stroke?
+
+    var body: some View {
+        Canvas { canvas, size in
+            guard let stroke else { return }
+            var path = Path()
+            let radius = LoopRide.diameter / 2
+            let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+            let pieces = 48
+            for i in 0...pieces {
+                let angle = stroke.head - stroke.length + stroke.length * Double(i) / Double(pieces)
+                let point = CGPoint(x: centre.x - sin(angle) * radius, y: centre.y + cos(angle) * radius)
+                if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            canvas.stroke(path, with: .color(Hue.ink.opacity(stroke.opacity)),
+                          style: StrokeStyle(lineWidth: LoopRide.lineWidth, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: LoopRide.diameter + LoopRide.lineWidth, height: LoopRide.diameter + LoopRide.lineWidth)
+    }
 }
 
 /// The loop itself, centred in the gap above the feed's first card.
@@ -142,24 +173,9 @@ struct RefreshLoop: View {
 
     var body: some View {
         let live = ride != nil || pull.points > 0
-        let side = LoopRide.diameter + LoopRide.lineWidth
         TimelineView(.animation(paused: !live)) { context in
-            Canvas { canvas, size in
-                guard let stroke = stroke(at: context.date) else { return }
-                var path = Path()
-                let radius = LoopRide.diameter / 2
-                let centre = CGPoint(x: size.width / 2, y: size.height / 2)
-                let pieces = 48
-                for i in 0...pieces {
-                    let angle = stroke.head - stroke.length + stroke.length * Double(i) / Double(pieces)
-                    let point = CGPoint(x: centre.x - sin(angle) * radius, y: centre.y + cos(angle) * radius)
-                    if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                }
-                canvas.stroke(path, with: .color(Hue.ink.opacity(stroke.opacity)),
-                              style: StrokeStyle(lineWidth: LoopRide.lineWidth, lineCap: .round, lineJoin: .round))
-            }
+            LoopLine(stroke: stroke(at: context.date))
         }
-        .frame(width: side, height: side)
         // Centred in the gap until the gap passes the one a read holds open, then pinned under the
         // bar there, as Apple's swirl is.
         .offset(y: LoopRide.rise(gap: pull.points + held))
@@ -189,13 +205,7 @@ struct RefreshLoop: View {
         if let ride {
             let seconds = date.timeIntervalSince(ride.start)
             let endsAfter = ride.ends.map { $0.timeIntervalSince(ride.start) }
-            if reduceMotion {
-                // Reduce Motion: the loop fills, holds, and fades; nothing rides.
-                let filled = ride.from == .tab ? min(1, seconds / 0.3) : 1
-                let left = endsAfter.map { 1 - (seconds - $0) / LoopRide.fade } ?? 1
-                guard left > 0 else { return nil }
-                return .init(head: 2 * .pi * filled, length: 2 * .pi * filled, opacity: min(1, left))
-            }
+            if reduceMotion { return LoopRide.still(from: ride.from, since: seconds, endsAfter: endsAfter) }
             return LoopRide.stroke(from: ride.from, since: seconds, endsAfter: endsAfter)
         }
         if reduceMotion, let pulled = LoopRide.stroke(pull: pull.points) {

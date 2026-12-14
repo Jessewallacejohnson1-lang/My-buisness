@@ -89,12 +89,13 @@ final class TeamSeasonTests: XCTestCase {
 
     // MARK: Meet results (team-pages 04)
 
-    /// Sartell-St. Stephen girls swim as the 04 version of `team_season` answers it: duals and meets in `meets`,
-    /// `results` empty; a meet with no place yet among them.
+    /// Sartell-St. Stephen girls swim as `team_season` answers it: scored in points (codebase-health-4 10), duals
+    /// and meets in `meets`, `results` empty; a meet with no place yet among them.
     private let swim = Data("""
     {"activity": {"id": "a1", "name": "Swim & Dive - Girls"},
      "team": {"id": "t2", "slug": "sartell", "name": "Sartell", "short": "Sartell", "logo": null, "colors": ["#1A4EA2"]},
      "photos": [], "next": null, "results": [], "tabs": [], "players": [],
+     "scoring": "points",
      "season": {"season": "2026-27", "wins": 10, "losses": 0, "ties": 0, "conf": null, "conf_wins": null,
                 "conf_losses": null, "conf_ties": null, "points_for": null, "points_against": null, "source": "x"},
      "meets": [{"kind": "meet", "date": "2026-11-13", "name": "Section 6A Girls Swim Meet", "round": "Section",
@@ -126,7 +127,7 @@ final class TeamSeasonTests: XCTestCase {
         let xc = Data("""
         {"activity": {"id": "a2", "name": "Cross Country (girls)"},
          "team": {"id": "t3", "slug": "rocori", "name": "ROCORI", "short": "ROCORI", "logo": null, "colors": null},
-         "photos": [], "next": null, "results": [], "tabs": [], "players": [], "season": null,
+         "photos": [], "next": null, "results": [], "tabs": [], "players": [], "season": null, "scoring": "points",
          "meets": [{"kind": "meet", "date": "2026-11-07", "name": "State Meet", "round": "State", "place": 7,
                     "of": null, "score": null},
                    {"kind": "meet", "date": "2026-10-20", "name": "Central Lakes Conference", "round": "Conference",
@@ -139,7 +140,7 @@ final class TeamSeasonTests: XCTestCase {
 
     func testGymnasticsKeepsItsDecimalsAndItsBestScore() throws {
         let gym = Data("""
-        {"activity": {"id": "a3", "name": "Gymnastics"},
+        {"activity": {"id": "a3", "name": "Floor Routines"}, "scoring": "score",
          "team": {"id": "t4", "slug": "sauk-rapids-rice", "name": "Sauk Rapids-Rice", "short": "Sauk Rapids-Rice",
                   "logo": null, "colors": null},
          "photos": [], "next": null, "results": [], "tabs": [], "players": [],
@@ -171,8 +172,22 @@ final class TeamSeasonTests: XCTestCase {
     func testAMeetRowSaysItsPlaceWholeToVoiceOver() throws {
         let s = try Supabase.decode(swim, as: TeamSeason.self)
         let line = TeamSeasonWords.lines(s)[0]
-        XCTAssertEqual(TeamSeasonWords.result(line, sport: s.activity.name), "1st of 11 teams, 563 points")
-        XCTAssertEqual(TeamSeasonWords.points(line, sport: s.activity.name), "563 pts")
-        XCTAssertEqual(TeamSeasonWords.points(line, sport: "Gymnastics"), "563")
+        XCTAssertEqual(TeamSeasonWords.result(line, scoring: s.scoring), "1st of 11 teams, 563 points")
+        XCTAssertEqual(TeamSeasonWords.points(line, scoring: s.scoring), "563 pts")
+        XCTAssertEqual(TeamSeasonWords.points(line, scoring: "strokes"), "563")
+        XCTAssertEqual(TeamSeasonWords.result(line, scoring: "score"), "1st of 11 teams, score 563")
+    }
+
+    /// Meet or game is the season's scoring alone (codebase-health-4 10), never the sport's name: a meet team before
+    /// its first meet still says Next meet, and a football team says Next game.
+    func testMeetOrGameIsTheSeasonsScoring() throws {
+        XCTAssertTrue(TeamSeasonWords.isMeetSport(try Supabase.decode(swim, as: TeamSeason.self)))
+        XCTAssertFalse(TeamSeasonWords.isMeetSport(try season()))
+        let firstMeet = Data("""
+        {"activity": {"id": "a4", "name": "Football"}, "scoring": "points",
+         "team": {"id": "t5", "slug": "sartell", "name": "Sartell", "short": "Sartell", "logo": null, "colors": null},
+         "photos": [], "next": null, "results": [], "tabs": [], "players": [], "season": null, "meets": []}
+        """.utf8)
+        XCTAssertTrue(TeamSeasonWords.isMeetSport(try Supabase.decode(firstMeet, as: TeamSeason.self)))
     }
 }

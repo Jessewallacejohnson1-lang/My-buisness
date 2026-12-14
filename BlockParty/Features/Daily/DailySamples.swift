@@ -12,10 +12,13 @@ extension DailyEvent {
     static func sampleFriendsGoing(now: Date) -> [DailyEvent]? {
         #if DEBUG
         guard DailySamples.on else { return nil }
-        let names = [["Kim", "Tom", "Joe"], ["Ana", "Ben"], ["Sam"]]
+        // The sample neighbours who are your friends, so their faces show and Message finds them (BP app friends 11).
+        let friends = Neighbor.samples.filter { $0.relation == .friends }
+            .map { FeedFriend(name: $0.firstName, photo: $0.avatarUrl.flatMap(URL.init(string:))) }
+        let names = [Array(friends.prefix(3)), Array(friends.suffix(2)), Array(friends.prefix(1))]
         return zip(suggestionSamples(on: now).suffix(3), names).map { event, names in
             var event = event
-            event.item.friendsGoing = names.map { FeedFriend(name: $0, photo: nil) }
+            event.item.friendsGoing = names
             return event
         }
         #else

@@ -20,6 +20,9 @@ nonisolated struct TeamSeason: Decodable, Hashable {
     let results: [Result]
     /// A meet sport's duals and meets (team-pages 04); nil for a game sport, and from a server before 04.
     let meets: [Meet]?
+    /// How a meet sport is scored, decided once by the morning job's MEETS (codebase-health-4 10): "points" ("563
+    /// pts"), "strokes" (golf, bare) or "score" (gymnastics, bare, its best on the record card); nil for a game sport.
+    var scoring: String? = nil
     let tabs: [Tab]
     let players: [Player]
 
@@ -173,7 +176,7 @@ nonisolated enum TeamSeasonWords {
            let place = best.place, let round = best.round {
             out.append((ordinal(place), round))
         }
-        if season.activity.name.lowercased().contains("gymnast"),
+        if season.scoring == "score",
            let top = meets.compactMap({ $0.kind == "dual" ? $0.us : number($0.score) }).max() {
             out.append((score(top), "Best score"))
         }
@@ -195,15 +198,13 @@ nonisolated enum TeamSeasonWords {
     }
 
     /// A meet's score under its place: points for a race or a swim meet ("563 pts"), bare for gymnastics and golf.
-    static func points(_ meet: TeamSeason.Meet, sport: String) -> String? {
+    static func points(_ meet: TeamSeason.Meet, scoring: String?) -> String? {
         guard let s = meet.score else { return nil }
-        return bareScore(sport) ? s : "\(s) pts"
+        return scoring == "points" ? "\(s) pts" : s
     }
 
-    static func bareScore(_ sport: String) -> Bool { ["gymnast", "golf"].contains { sport.lowercased().contains($0) } }
-
     /// A meet sport (its results are Meets): "Next meet", "No results yet" in place of a game's words.
-    static func isMeetSport(_ season: TeamSeason) -> Bool { season.meets != nil }
+    static func isMeetSport(_ season: TeamSeason) -> Bool { season.scoring != nil }
 
     /// The league's "Swim & Dive - Girls" as a person says it: "Girls Swim & Dive".
     static func sportName(_ name: String) -> String {
@@ -213,10 +214,10 @@ nonisolated enum TeamSeasonWords {
     }
 
     /// What VoiceOver says for a meet's result: "1st of 11 teams, 563 points".
-    static func result(_ meet: TeamSeason.Meet, sport: String) -> String {
+    static func result(_ meet: TeamSeason.Meet, scoring: String?) -> String {
         var words = meet.place.map(ordinal) ?? ""
         if let of = meet.of { words += " of \(of) teams" }
-        if let s = meet.score { words += bareScore(sport) ? ", score \(s)" : ", \(s) points" }
+        if let s = meet.score { words += scoring == "points" ? ", \(s) points" : ", score \(s)" }
         return words
     }
 
@@ -524,7 +525,7 @@ struct TeamSeasonPage: View {
             recordCard(TeamSeasonWords.blocks(record, games: season.results.count))
         }
         if let next = season.next { nextGame(next, season) }
-        if !lines.isEmpty { results(lines) }
+        if !lines.isEmpty { results(lines, scoring: season.scoring) }
         let leaders = TeamSeasonWords.leaders(season)
         if !leaders.isEmpty { leadersCard(leaders) }
     }
@@ -603,7 +604,7 @@ struct TeamSeasonPage: View {
         .frame(width: 110)
     }
 
-    private func results(_ all: [TeamSeason.Meet]) -> some View {
+    private func results(_ all: [TeamSeason.Meet], scoring: String?) -> some View {
         let more = all.count > TeamSeasonMetric.shownResults
         return VStack(spacing: 0) {
             HStack {
@@ -657,7 +658,7 @@ struct TeamSeasonPage: View {
                                 }
                             }
                             .font(.sansSemibold(17))
-                            if let points = TeamSeasonWords.points(r, sport: route.activity.name) {
+                            if let points = TeamSeasonWords.points(r, scoring: scoring) {
                                 Text(points)
                                     .font(.sans(13))
                                     .foregroundStyle(Hue.nameOnDark.opacity(0.55))
@@ -665,7 +666,7 @@ struct TeamSeasonPage: View {
                         }
                         .monospacedDigit()
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(TeamSeasonWords.result(r, sport: route.activity.name))
+                        .accessibilityLabel(TeamSeasonWords.result(r, scoring: scoring))
                     } else if let mark = r.mark, let us = r.us, let them = r.them {
                         HStack(spacing: 6) {
                             Text(mark)

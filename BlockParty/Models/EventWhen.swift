@@ -57,6 +57,50 @@ nonisolated struct EventWhen: Hashable {
         default: return nil
         }
     }
+
+    /// `day` as a date, its year when it is more than half a year from `now` (183 days): "Fri, Jul 24",
+    /// "Fri, Jul 24, 2027"; `long` for VoiceOver and the Event page's day row, "Friday, July 24". The one year rule.
+    static func date(_ day: Date, now: Date, long: Bool = false) -> String {
+        let withYear = abs(Town.days(from: now, to: day)) > 183
+        return Town.format(day, long ? (withYear ? "EEEEMMMMdyyyy" : "EEEEMMMMd") : (withYear ? "EEEMMMdyyyy" : "EEEMMMd"))
+    }
+}
+
+/// Main-actor, as `FeedWhenLine`, which it carries.
+extension EventWhen {
+    /// What a list row says of an Event or a game at a minute, decided once for every list (BP app codebase-health-4
+    /// 08). Lists draw it in their own room; none decides it again.
+    enum Row: Equatable {
+        /// On right now: a game says "Now", any other Event "HAPPENING NOW" (Jesse: "unless it's a sports game").
+        /// `until` when it began on an earlier day, for the lists that say how long it runs instead ("Until Sat").
+        case on(game: Bool, until: String?)
+        /// Began on an earlier day, isn't over and isn't on as a happening: "Until Sat", the Place page's "Still on".
+        case stillOn(until: String)
+        /// A real happening within the hour before its start: "In 20 min".
+        case soon(FeedWhenLine)
+        /// Still to come, or today's that isn't on: the list says its day and time.
+        case later(EventWhen)
+
+        /// Began on an earlier day and still runs, on or not: "Until Sat", as the map says it.
+        var until: String? {
+            switch self {
+            case .on(_, let until): until.map { "Until \($0)" }
+            case .stillOn(let until): "Until \(until)"
+            default: nil
+            }
+        }
+
+        /// A text row's words, shown and spoken: "Now", "Until Sat", "In 20 min"; nil when it is `later`, where each
+        /// list says its own day and time in its own room.
+        var words: FeedWhenLine? {
+            switch self {
+            case .on: FeedWhenLine.now
+            case .stillOn(let until): FeedWhenLine(text: "Until \(until)", spoken: "Until \(until)")
+            case .soon(let soon): soon
+            case .later: nil
+            }
+        }
+    }
 }
 
 extension EventWhen {
@@ -191,9 +235,8 @@ struct FeedWhenLine: Equatable {
             if relative, let word = when.dayWord(now) {
                 dayText = word
             } else {
-                let withYear = abs(Town.days(from: now, to: when.start)) > 183
-                dayText = Town.format(when.start, withYear ? "EEEMMMdyyyy" : "EEEMMMd")
-                daySpoken = Town.format(when.start, withYear ? "EEEEMMMMdyyyy" : "EEEEMMMMd")
+                dayText = EventWhen.date(when.start, now: now)
+                daySpoken = EventWhen.date(when.start, now: now, long: true)
             }
         } else if !fallbackDate.isEmpty {
             dayText = fallbackDate.capitalized

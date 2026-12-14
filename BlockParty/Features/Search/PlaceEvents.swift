@@ -93,10 +93,11 @@ enum PlaceEvents {
     }
 
     /// A row's time, shown and spoken: "Still on" for an Event that began on an earlier day and sits under Today, the
-    /// Event calendar's word for it (Jesse, 2026-12-06, data-audit 10), else when it starts.
-    static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String) {
+    /// Event calendar's word for it (Jesse, 2026-12-06, data-audit 10), else when it starts. `still` says which.
+    static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String, still: Bool) {
+        // Under Today because it began earlier and the list keeps it to its own `ends`, which can outrun its row's end.
         calendar.startOfDay(for: event.starts) < calendar.startOfDay(for: now)
-            ? ("Still on", "Still on") : (event.startTime(now: now), event.startSpoken(now: now))
+            ? ("Still on", "Still on", true) : (event.startTime(now: now), event.startSpoken(now: now), false)
     }
 
     /// More rows than `shown`: the list ends on "See all".
@@ -206,7 +207,7 @@ struct PlaceEventsSection: View {
     /// The place: its Events are the ones found at it (`club_events.place_entry_id`), so a row never names a place.
     let entryId: String
 
-    @Environment(SearchModel.self) private var model: SearchModel?
+    @Environment(EventCalendarModel.self) private var model: EventCalendarModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var all = false
     /// The repeats whose more dates are open, by row id.
@@ -223,7 +224,7 @@ struct PlaceEventsSection: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let events = model.flatMap { model in
-                model.placeEventIDs[entryId].map { PlaceEvents.events(model.calendar ?? [], ids: $0) }
+                model.placeEventIDs[entryId].map { PlaceEvents.events(model.events ?? [], ids: $0) }
             } ?? []
             let rows = PlaceEvents.rows(events, now: now)
             if !rows.isEmpty {
@@ -246,7 +247,7 @@ struct PlaceEventsSection: View {
             }
         }
         .animation(reduceMotion ? nil : Motion.smooth, value: model?.placeEventIDs[entryId] != nil)
-        .task(id: entryId) { await model?.loadPlaceEvents(entryId) }
+        .task(id: entryId) { await model?.loadPlace(entryId) }
     }
 
     /// "Events" and the calendar button, 20 pt under a hairline.

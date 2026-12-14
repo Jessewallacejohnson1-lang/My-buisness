@@ -42,6 +42,7 @@ struct ShellPages: ViewModifier {
                     case .contacts: FriendsContactsPage()
                     case .allFriends: FriendsAllPage(groups: false)
                     case .groups: FriendsAllPage(groups: true)
+                    case .requests: FriendsAllPage(groups: false, requests: true)
                     case .followers: FollowersPage()
                     }
                 }
@@ -121,6 +122,7 @@ struct ShellPage: ViewModifier {
         content
             .environment(session.townFeed)
             .environment(session.searchModel)
+            .environment(session.calendar)
             // A pushed page's preferences stop at its stack, so the shell's dim never sees its pictures: each page
             // dims for its own (the Picture press, framed-card 04; the Event page's host and map showed no dim).
             .picturePressDim()

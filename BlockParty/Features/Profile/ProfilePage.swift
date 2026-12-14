@@ -37,6 +37,8 @@ struct ProfileFace {
     var going: [DailyEvent]?
     /// Your own page with no bio: "+ Add bio" where the bio would be.
     var addsBio = false
+    /// Their LinkedIn (BP app friends 10): yours, or theirs when you both picked Business & networking.
+    var linkedin: URL?
     /// The time the Going rows' "Now" and start times are read at.
     var now = Date()
 
@@ -66,7 +68,7 @@ struct ProfileFace {
 
     /// Changes when a section comes or goes, so it fades rather than pops.
     fileprivate var shape: [Int] {
-        [bio == nil ? 0 : 1, addsBio ? 1 : 0, friends ?? -1, following ?? -1, countsLoading ? 1 : 0, groups.count,
+        [bio == nil ? 0 : 1, addsBio ? 1 : 0, linkedin == nil ? 0 : 1, friends ?? -1, following ?? -1, countsLoading ? 1 : 0, groups.count,
          going?.count ?? -1, toJoin.count]
     }
 }
@@ -119,6 +121,11 @@ enum ProfileMetric {
     /// The counts on one line 12 pt under the bio, 16 pt apart, the mock's. Too long for the line (the
     /// largest text), each takes its own line, 4 pt apart (picked).
     static let countsTop: CGFloat = 12
+    /// The LinkedIn pill under the bio (mock v3 `.lpill`): 34 pt tall, 12 in, its 18 pt logo; 44 to the finger.
+    static let linkedinTop: CGFloat = 10
+    static let linkedinPill: CGFloat = 34
+    static let linkedinPad: CGFloat = 12
+    static let linkedinLogo: CGFloat = 18
     static let countGap: CGFloat = 16
     static let countLines: CGFloat = 4
     /// Their skeleton while the read is out (picked): three blocks 12 pt tall, each as wide as
@@ -338,6 +345,8 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                 .padding(.top, ProfileMetric.addBioTop)
             }
 
+            if let link = face.linkedin { linkedinPill(link) }
+
             let counts = ProfileFace.counts(friends: face.friends, following: face.following,
                                             followers: face.followers)
             // The counts, or their skeleton while the read is out, in one place, cross-fading, so the
@@ -356,6 +365,32 @@ struct ProfilePage<Buttons: View, Side: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// LinkedIn's logo alone in a grey pill (LinkedIn's rules: never beside words). A tap opens their page in
+    /// LinkedIn's app, else the in-app browser.
+    private func linkedinPill(_ link: URL) -> some View {
+        Button {
+            Haptics.light()
+            Task {
+                if await !UIApplication.shared.open(link, options: [.universalLinksOnly: true]) { InAppBrowser.open(link) }
+            }
+        } label: {
+            Image("LinkedInBug")
+                .resizable()
+                .scaledToFit()
+                .frame(width: ProfileMetric.linkedinLogo, height: ProfileMetric.linkedinLogo)
+                .padding(.horizontal, ProfileMetric.linkedinPad)
+                .frame(height: ProfileMetric.linkedinPill)
+                .background(Hue.linkedInPill, in: Capsule())
+                .frame(minHeight: PageMetric.tapMin)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        .padding(.top, ProfileMetric.linkedinTop - (PageMetric.tapMin - ProfileMetric.linkedinPill) / 2)
+        .padding(.bottom, -(PageMetric.tapMin - ProfileMetric.linkedinPill) / 2)
+        .accessibilityLabel("\(face.name)'s LinkedIn")
+        .accessibilityHint("Opens LinkedIn")
     }
 
     /// The circle at the left. A tap opens it whole; it drags down to close.

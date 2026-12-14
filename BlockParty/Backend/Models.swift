@@ -944,6 +944,8 @@ struct TownProfile: Decodable {
     var bio: String? = nil
     /// When the row was made: "Neighbor since" for an account that never onboarded.
     var createdAt: String? = nil
+    /// Your LinkedIn profile link (BP app friends 10): nil when you have none, or the read didn't carry it.
+    var linkedinUrl: String? = nil
 }
 
 /// A profile's page beyond its name and photo (`get_profile`): the bio, how many
@@ -960,4 +962,6 @@ struct ProfileExtras: Decodable, Equatable {
     var following: Int? = nil
     /// People following them whom you may find (BP app backlog 34). Nil from a `get_profile` without it.
     var followers: Int? = nil
+    /// Their LinkedIn (BP app friends 10): yours, or theirs when you both picked Business & networking.
+    var linkedinUrl: String? = nil
 }

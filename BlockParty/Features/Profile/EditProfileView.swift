@@ -31,6 +31,11 @@ struct EditProfileView: View {
     @State private var showInterests = EditProfileView.debugOpenInterests()
     @State private var saving = false
     @State private var saveProblem: ProfileModel.SaveProblem?
+    /// Connect LinkedIn, opened from its row (BP app friends 10).
+    @State private var connectingLinkedIn = false
+    @State private var removingLinkedIn = false
+    /// A Remove that didn't land: the row shakes, as a failed commit does (taste/buttons-and-pills.md 2026-09-27).
+    @State private var removeFailures = 0
 
     /// DEBUG-only: `-profile-edit-interests` auto-opens the interest picker so its
     /// (non-onboarding) chrome can be screenshotted headlessly. No effect in release.
@@ -68,6 +73,8 @@ struct EditProfileView: View {
                     nameField
                     if model.canDescribe { bioField }
                     interestsSection
+                    // Only while Business & networking is picked: no one else would see it (friends 10).
+                    if model.canDescribe && interests.contains(LinkedIn.interest) { linkedinField }
                 }
                 .padding(24)
             }
@@ -105,6 +112,10 @@ struct EditProfileView: View {
                            isFollowing: { isFollowing($0) }, toggleFollow: { toggleFollow($0) },
                            schoolsOpened: { readSchools() })
                 .task { if schools == nil { await loadSchools() } }
+                .linkedInAsk(picked: interests, link: model.linkedin) { model.linkedin = $0.absoluteString }
+        }
+        .sheet(isPresented: $connectingLinkedIn) {
+            LinkedInCard { model.linkedin = $0.absoluteString }
         }
     }
 
@@ -267,6 +278,58 @@ struct EditProfileView: View {
             Text("\(ProfileModel.bioLength(bio))/\(ProfileModel.bioLimit)")
                 .font(.sans(12)).foregroundStyle(Hue.inkSecondary).monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// Your LinkedIn link, to add or change through Connect LinkedIn's paste, or remove (friends 10).
+    private var linkedinField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("LinkedIn").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
+            HStack(spacing: 10) {
+                Button { Haptics.selection(); connectingLinkedIn = true } label: {
+                    HStack(spacing: 10) {
+                        Image("LinkedInBug").resizable().scaledToFit().frame(width: 20, height: 20)
+                            .accessibilityHidden(true)
+                        Text(model.linkedin.map { $0.replacingOccurrences(of: "https://www.", with: "") } ?? "Add your LinkedIn")
+                            .font(.sans(17))
+                            .foregroundStyle(model.linkedin == nil ? Hue.inkSecondary : Hue.ink)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: PageMetric.tapMin)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.dim))
+                .accessibilityLabel(model.linkedin == nil ? "Add your LinkedIn" : "Change your LinkedIn")
+                if model.linkedin != nil {
+                    Button(action: removeLinkedIn) {
+                        Text("Remove").font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                            .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.dim))
+                        .disabled(removingLinkedIn)
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.button, style: .continuous).stroke(Hue.hairline, lineWidth: 1))
+            .modifier(HingeShake(trigger: removeFailures, way: (-7, 6, -4, 2), seconds: 0.32))
+        }
+    }
+
+    private func removeLinkedIn() {
+        Haptics.light()
+        removingLinkedIn = true
+        Task {
+            defer { removingLinkedIn = false }
+            guard (try? await ProfileAPI(.app).setLinkedIn(nil)) != nil else {
+                Haptics.error()
+                removeFailures += 1
+                return
+            }
+            withAnimation(.smooth(duration: 0.25)) { model.linkedin = nil }
         }
     }
 

@@ -234,6 +234,10 @@ struct AgendaCards: View {
     /// A Group Calendar's day list for its Admin: a long press on one of the Group's own Events takes it off.
     var takeOff: TakeOff? = nil
     @State private var openID: String?
+    /// Each game's newest score while this list shows it, as the Town card and the Event page have it (`LiveGames`), so
+    /// a game's Agenda card and its page never disagree (backlog 47).
+    @Environment(LiveGames.self) private var live: LiveGames?
+    @State private var holder = "agenda-" + UUID().uuidString
 
     struct TakeOff {
         let ids: Set<String>
@@ -244,17 +248,26 @@ struct AgendaCards: View {
 
     var body: some View {
         VStack(spacing: AgendaMetric.rowGap) {
-            ForEach(events) { event in
+            ForEach(events.map(newest)) { event in
                 Button { tap(event) } label: {
                     AgendaCard(event: event, now: now, withDay: withDay,
                                friends: faces ? event.item.friendsGoing : [], open: openID == event.id)
                 }
-                // A card with no photo (a blank tile, a logo, the glyph) keeps its squish (framed-card 04).
-                .buttonStyle(.press(event.photo != nil || YouGroupPicture.isPhoto(event.group)
-                    ? .picture(corner: Radius.tile) : .squish))
+                .buttonStyle(.press(AgendaCard.press(event)))
                 .modifier(GroupCardMenu(event: event, takeOff: takeOff))
             }
         }
+        .onAppear { live?.hold(holder, events.map(\.item)) }
+        .onChange(of: events.map(\.item)) { _, items in live?.hold(holder, items) }
+        .onDisappear { live?.hold(holder, []) }
+    }
+
+    /// The event with its game's newest score.
+    private func newest(_ event: DailyEvent) -> DailyEvent {
+        guard let game = live?.game(event.item) else { return event }
+        var event = event
+        event.item.game = game
+        return event
     }
 
     /// A card's time: "Now" while it's on, "In 20 min" within the hour before (spoken "Starts in 20 minutes",
@@ -263,15 +276,15 @@ struct AgendaCards: View {
     /// October 17 at Noon"). Beside the next plan's pill it's always the date, so "Tomorrow" never shows twice,
     /// and never a countdown, which the pill already says.
     static func when(_ event: DailyEvent, now: Date, withDay: Bool, pill: String?) -> (text: String, spoken: String) {
-        if pill == nil, event.group == nil, !event.isNow(now), let soon = event.item.startsIn(at: now) {
-            return (soon.text, soon.spoken)
-        }
-        if withDay, !event.isNow(now),
+        let row = event.row(now)
+        if pill == nil, event.group == nil, case .soon(let soon) = row { return (soon.text, soon.spoken) }
+        let on = if case .on = row { true } else { false }
+        if withDay, !on,
            let line = FeedWhenLine(eventDate: event.item.eventDate, startTime: event.item.startTime,
                                    now: now, relative: pill == nil) {
             return (line.text, line.spoken)
         }
-        let time = event.startTime(now: now), spoken = event.isNow(now) ? FeedWhenLine.now.spoken : time
+        let time = event.startTime(now: now), spoken = on ? FeedWhenLine.now.spoken : time
         // A Group get-together says whose it is: its title is only "Meeting" or "Bingo" (rsvp-and-groups 09).
         if let group = event.group { return ("\(time) · \(group.name)", "\(spoken), \(group.name)") }
         return (time, spoken)
@@ -315,9 +328,18 @@ private struct AgendaCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if let game = AgendaGameCard.game(of: event) {
+            AgendaGameCard(event: event, game: game, now: now, when: when, friends: friends, open: open,
+                           pill: pill, tag: tag, room: room, until: until)
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         let started = event.isNow(now)
         let card = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-        HStack(alignment: .top, spacing: AgendaMetric.textGap) {
+        return HStack(alignment: .top, spacing: AgendaMetric.textGap) {
             Hue.fill
                 .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
                 .overlay {
@@ -331,7 +353,7 @@ private struct AgendaCard: View {
                 // The Town card's "Happening now" pill while it's on (BP app happening-now 08).
                 ZStack(alignment: .leading) {
                     if started {
-                        HappeningNow(onPicture: false, game: event.item.game != nil).transition(.opacity)
+                        HappeningNow(item: event.item, onPicture: false).transition(.opacity)
                     } else {
                         HStack(spacing: AgendaMetric.tagGap) {
                             Text(when.text)
@@ -432,6 +454,12 @@ private struct AgendaCard: View {
         AgendaCards.when(event, now: now, withDay: withDay, pill: pill)
     }
 
+    /// A card with no photo on it keeps its squish (framed-card 04): a game never shows one (backlog 47).
+    static func press(_ event: DailyEvent) -> Press {
+        AgendaGameCard.game(of: event) == nil && (event.photo != nil || YouGroupPicture.isPhoto(event.group))
+            ? .picture(corner: Radius.tile) : .squish
+    }
+
     /// "Until 9 PM" (or "Until 1 AM", tonight's small hours), or "Until Sat" / "Until Dec 14" when its last day is
     /// another day than it starts (`EventWhen.lastDay`), as the map and Search say it (Jesse, 2026-12-02, BP app
     /// backlog 20). A get-together's end isn't known: none.
@@ -481,7 +509,7 @@ private struct AgendaSuggestion: View {
             AgendaCard(event: event, now: now, withDay: false, friends: [], open: false,
                        tag: tomorrow ? "Tomorrow" : nil, room: attendWidth + AgendaMetric.textGap)
         }
-        .buttonStyle(.press(event.photo != nil ? .picture(corner: Radius.tile) : .squish))
+        .buttonStyle(.press(AgendaCard.press(event)))
         .overlay(alignment: .trailing) {
             if let words = actions.rsvp(event.item) {
                 AttendPill(item: event.item, words: words, onInvite: { ShareCenter.shared.present(.event(event.item)) },

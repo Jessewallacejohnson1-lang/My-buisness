@@ -11,7 +11,14 @@ enum SampleClaim {
     /// The sample account's Claim: `-claim waiting|linked|turned_down` on Bad Habit Brewing, then whatever the setup
     /// does. Linked or turned down, Jesse decided it two minutes before the launch (business-accounts 04).
     static var mine: (target: String, state: String, kind: String)? =
-        LaunchFlags.value(.claim).flatMap { $0 == "asked" ? nil : ("bad-habit-brewing", $0, "place") }
+        LaunchFlags.value(.claim).flatMap { flag in
+            switch flag {
+            case "asked": nil
+            // `-claim page`: you run the sample Organizer page, linked (business-accounts 14).
+            case "page": (festival, "linked", "page")
+            default: ("bad-habit-brewing", flag, "place")
+            }
+        }
     /// `-claim asked`: no Claim, but an Add your business request the AI check left open for an agent, Jesse's own
     /// example's (business-accounts 19), so You shows it and a second Send is refused.
     private static let asking = LaunchFlags.value(.claim) == "asked"
@@ -23,6 +30,8 @@ enum SampleClaim {
     static let domains = ["bad-habit-brewing": "badhabitbeer.com", festival: "millstreamartsfestival.org"]
     /// The one sample Organizer page (business-accounts 08), with its live photo for its picture.
     static let festival = "00000000-0000-0000-0000-00000000f357"
+    private static let festivalPhoto =
+        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/photo-f47a61e3ef.webp"
     static let code = "123456"
     /// The last "Add your business" Send's arguments.
     private static var asked: [String: Any] = [:]
@@ -65,6 +74,13 @@ enum SampleClaim {
                                                                                 "kind": $0.kind]] : nil } ?? []
         // Bad Habit Brewing's real Insights, read on Dec 8, 2026 (business-accounts 11), for 7, 30 or 90 days.
         case "rpc/insights": value = insights(days: args["p_days"] as? Int ?? 30) ?? NSNull()
+        // The sample Organizer page you run (`-claim page`): its name and photo, as `ClaimAPI.mine` reads them (14).
+        case "town_pages" where query.contains(festival):
+            value = [["name": "Millstream Arts Festival", "picture": festivalPhoto]]
+        // Its Town card's mark, as the live `place_mark` answers it: Switch, You and the tab bar show it (14).
+        case "rpc/place_mark" where entry == "bad-habit-brewing":
+            value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
+        case "rpc/insights_reach": value = (insights(days: 30)?["now"] as? [String: Any])?["people"] ?? NSNull()
         case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
             value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
         default: return nil
@@ -93,7 +109,8 @@ enum SampleClaim {
         if var now = read["now"] as? [String: Any] { now["net_followers"] = 18; read["now"] = now }
         read["audience"] = ["follows": 22, "unfollows": 4, "women": 56, "men": 44,
                             "follows_by_day": (0..<byDay).map { $0 % 3 == 0 ? 1 : 0 },
-                            "ages": [4, 31, 22, 17, 12, 9, 5], "active_times": [2, 1, 1, 3, 6, 8, 9, 7]]
+                            "ages": [4, 31, 22, 17, 12, 9, 5], "active_times": [2, 1, 1, 3, 6, 8, 9, 7],
+                            "active_days": [5, 2, 3, 3, 4, 8, 9]]
         return read
     }
 
@@ -128,7 +145,7 @@ enum SampleClaim {
         let words = typed.lowercased().split(separator: " ")
         guard !words.isEmpty, words.allSatisfy({ name.lowercased().contains($0) }) else { return [] }
         return [["entry_id": festival, "name": name, "address": "Arts festival", "email_domain": domains[festival] ?? "",
-                 "logo_url": "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/photo-f47a61e3ef.webp",
+                 "logo_url": festivalPhoto,
                  "phone_match": false, "page": true]]
     }
 

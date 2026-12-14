@@ -7,7 +7,9 @@ asking (Jesse, 2026-11-09: "i dont have to accept rather it has evals to make su
 
 `prepare` takes the teams with no logo that have a game waiting, at most MAX, rotated by the day so a team never
 found doesn't block the rest, and looks each one up: the state league's school page first (free, and its robots.txt
-allows it), then Wikipedia for a team the league doesn't list (out of state, a college). A co-op with no page of its
+allows it), then Wikipedia for a team the league doesn't list (out of state, a college). A college
+opponent (a team waiting on an SJU or CSB game) is looked up by its athletics article: its athletics site's logo first
+(SIDEARM's CDN, the file its home page names), else the article's (learning-loops 26). A co-op with no page of its
 own takes its first school's logo, and the report says so (the agent's default, 2026-11-09). Check 1 is here: the
 page's title names the team's school, word for word both ways. The logos go on one sheet for a helper on the cheap
 model, who answers yes, no or unsure for each (sources/models/team-logo.md, check 2; its eval is
@@ -21,18 +23,20 @@ waiting is one saying why.
 
   python3 sources/scripts/team_logos.py prepare
   python3 sources/scripts/team_logos.py keep --dry-run
+  python3 sources/scripts/team_logos.py prepare --runs night --teams uw-whitewater,wooster   (the night's, then keep --runs night)
   python3 sources/scripts/team_logos.py --selftest
 """
 
 import argparse, hashlib, html as htmllib, io, json, re, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
+from game_watch import COLLEGE, SIDEARM_LIST  # noqa: E402  (an SJU or CSB source: its opponents are colleges)
 
 MAX = 6        # teams looked up a morning: about 5 league reads each, a second apart
 SIDE = 512     # the card draws 64 pt, 192 px on a 3x phone; 512 leaves room (game-card 17's first pass)
@@ -43,6 +47,7 @@ BOUND = "https://www.gobound.com/mn/schools/"
 BOUND_GAME = re.compile(r"https?://(?:www\.)?gobound\.com/direct/comps/[a-z0-9]+/show$")  # a game's own page on Bound
 BOUND_BRAND = "/brand/"  # Bound's own picture, on a page for a school it doesn't have
 WIKI = "https://en.wikipedia.org/w/api.php"
+WIKIDATA = "https://www.wikidata.org/w/api.php"  # an article's official website (P856)
 WIKI_GAP = 4   # Wikipedia answered 429 after five quick lookups (find_wiki.py, 2026-10-20)
 WIKI_TRIES = 2    # a lookup Wikipedia tells to slow down is tried once more
 WIKI_BACKOFF = 15  # seconds to wait when its 429 names no Retry-After
@@ -53,8 +58,8 @@ GENERIC = {"high", "school", "schools", "secondary", "university", "college", "s
 
 
 def words(text):
-    """"Saint Cloud" and "St. Cloud" are the same words, and "H.S." is one."""
-    text = re.sub(r"\bh\.\s*s\.", "hs", re.sub(r"\bsaint\b", "st", str(text or "").lower()))
+    """"Saint Cloud" and "St. Cloud" are the same words, "H.S." is one, and "UW-" is the University of Wisconsin."""
+    text = re.sub(r"\bh\.\s*s\.", "hs", re.sub(r"\bsaint\b", "st", re.sub(r"\buw\b", "university wisconsin", str(text or "").lower())))
     return set(re.findall(r"[a-z0-9]+", text)) - {"the", "of"}
 
 
@@ -67,6 +72,14 @@ def names(title, name, town=""):
     return bool(want) and want <= words(title) | words(town) and words(title) - GENERIC <= want
 
 
+def athletics(title, name):
+    """A college's athletics article names the school and adds only its nickname: "Wisconsin–Stevens Point Pointers" is
+    UW-Stevens Point's, "Wooster Fighting Scots" Wooster's. The university's own article (nothing added), another school
+    ("Wooster School") and a town ("Wooster, Ohio") are not."""
+    want, extra = words(name) - GENERIC, words(title) - words(name)
+    return "," not in title and bool(want) and want <= words(title) and bool(extra) and not extra & GENERIC
+
+
 def first_school(name):
     """A co-op's first school: "Becker-Big Lake" is Becker's. One name with no hyphen is its own."""
     first = re.split(r"\s*-\s*", name)[0].strip()
@@ -75,17 +88,20 @@ def first_school(name):
 
 # --- Which teams ----------------------------------------------------------------------------------------------------
 
-def todo(db, today, most=MAX):
-    """The teams with no logo and a game waiting, rotated by the day; each with its waiting games' sports."""
+def todo(db, today, most=MAX, only=None):
+    """The teams with no logo and a game waiting, rotated by the day; each with its waiting games' sports, and whether
+    it plays SJU or CSB (a college). `only`: just these team ids (the night's logo Misses, learning-loops 26)."""
     # A game already played waits for no one: its team would take a morning's lookup for nothing (game-card 31).
-    games = db.rest("GET", "club_events?select=team_ids,sport,source_url&status=eq.waiting_logo&kind=eq.event&cancelled_at=is.null"
+    games = db.rest("GET", "club_events?select=team_ids,sport,source_url,source_name&status=eq.waiting_logo&kind=eq.event&cancelled_at=is.null"
                     f"&event_date=gte.{today.isoformat()}") or []
     rows = db.rest("GET", "teams?select=id,name,logo_refused&logo_url=is.null") or []
     bare, refused = {t["id"]: t["name"] for t in rows}, {t["id"]: t.get("logo_refused") or [] for t in rows}
-    sports, games_at = {}, {}
+    sports, games_at, college = {}, {}, set()
     for g in games:
         for t in g.get("team_ids") or []:
-            if t in bare:
+            if t in bare and (only is None or t in only):
+                if COLLEGE.match(g.get("source_name") or ""):
+                    college.add(t)
                 sports.setdefault(t, Counter())[re.sub(r"\s*·.*$", "", g.get("sport") or "")] += 1
                 if BOUND_GAME.match(g.get("source_url") or ""):
                     games_at.setdefault(t, []).append(g["source_url"])
@@ -93,7 +109,7 @@ def todo(db, today, most=MAX):
     start = today.toordinal() % len(ids) if ids else 0
     picked = (ids[start:] + ids[:start])[:most]
     return [{"id": t, "name": bare[t], "refused": refused[t], "sports": [s for s, _ in sports[t].most_common() if s],
-             "games_at": sorted(set(games_at.get(t, [])))}
+             "games_at": sorted(set(games_at.get(t, []))), "college": t in college}
             for t in picked], len(ids) - len(picked)
 
 
@@ -118,9 +134,10 @@ def league_page(page):
     logo = LEAGUE_LOGO.search(page)
     nick, colors = re.search(r"Nickname:\s*([^\n]+)", text), re.search(r"School Colors:\s*([^\n]+)", text)
     town = re.search(r"\n([A-Z][A-Za-z .'-]+),\s*\n\s*MN\b", text)
+    site = re.search(r'<a href="(https?://[^"]+)"[^>]*class="school-intro__link"', page)
     return {"title": title, "logo": urllib.parse.urljoin(LEAGUE, logo.group(1).replace("&amp;", "&")) if logo else None,
             "nickname": nick.group(1).strip() if nick else "", "colors": colors.group(1).strip() if colors else "",
-            "town": town.group(1).strip() if town else ""}
+            "town": town.group(1).strip() if town else "", "site": htmllib.unescape(site.group(1)) if site else ""}
 
 
 def from_league(team, get=run.fetch):
@@ -186,12 +203,18 @@ def from_bound_game(team, read=lambda url: run.firecrawl(url, fmt="rawHtml")):
     return None
 
 
-def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep):
-    """Wikipedia's API, 4 s apart. Its robots.txt is for crawlers; the API is how it asks to be read. A "slow down"
+def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep, get=None):
+    """Wikipedia's API, 4 s apart. Its robots.txt is for crawlers; the API is how it asks to be read. Wikidata's API goes
+    through run.py's polite fetch: its robots.txt disallows /w/ for every agent (measured 2026-12-12), so the fetch
+    refuses it (RuntimeError) and official_site finds none. A "slow down"
     (429 or 503) waits as long as it asks, up to a minute, then tries once more: from the cloud routine
     every lookup was answered 429 and skipped, and no logo went live from 2026-11-15 (BP app game-card 30)."""
-    req = urllib.request.Request(f"{WIKI}?{urllib.parse.urlencode({**params, 'format': 'json', 'maxlag': 5})}",
-                                 headers={"User-Agent": run.UA})
+    api = WIKIDATA if params.get("_api") == "wikidata" else WIKI
+    params = {k: v for k, v in params.items() if k != "_api"}
+    url = f"{api}?{urllib.parse.urlencode({**params, 'format': 'json', 'maxlag': 5})}"
+    if api == WIKIDATA:
+        return json.loads((get or run.fetch)(url)[1])
+    req = urllib.request.Request(url, headers={"User-Agent": run.UA})
     for attempt in range(WIKI_TRIES):
         sleep(WIKI_GAP)
         try:
@@ -207,17 +230,141 @@ def wiki(params, opener=urllib.request.urlopen, sleep=time.sleep):
             sleep(min(max(wait, WIKI_BACKOFF * (attempt + 1)), 60))
 
 
-def from_wikipedia(team, ask=wiki):
+def official_site(title, ask=wiki):
+    """An article's official website, from its Wikidata item (P856), or None."""
+    pages = ask({"action": "query", "prop": "pageprops", "titles": title, "redirects": 1}).get("query", {}).get("pages", {})
+    item = next(iter(pages.values()), {}).get("pageprops", {}).get("wikibase_item")
+    if not item:
+        return None
+    try:
+        claims = ask({"_api": "wikidata", "action": "wbgetclaims", "entity": item, "property": "P856"}).get("claims", {})
+    except RuntimeError:  # the polite fetch's robots refusal
+        return None
+    site = next((c["mainsnak"].get("datavalue", {}).get("value") for c in claims.get("P856", [])), None)
+    return site if isinstance(site, str) and site.startswith("http") else None
+
+
+SIDEARM_LOGO = re.compile(r"https://[a-z0-9]+\.cloudfront\.net/sidearm\.(?:nextgen\.)?sites/[a-z0-9.-]+/images/logos/site/site\.png")
+
+
+def from_sidearm_site(site, get=run.fetch):
+    """A SIDEARM athletics site's team logo: the file its home page names in og:image, on SIDEARM's CDN
+    (images.sidearmdev.com/convert?url=<the cloudfront file>). The site's own /images/ is robots-disallowed, so only the
+    CDN's copy is read. None for a site that isn't SIDEARM's."""
+    return sidearm_logo(get(site)[1])
+
+
+def sidearm_logo(page):
+    og = (re.search(r'property="og:image"\s+content="([^"]+)"', page) or re.search(r'content="([^"]+)"\s+property="og:image"', page))
+    wrapped = re.match(r"https://images\.sidearmdev\.com/convert\?url=([^&]+)", htmllib.unescape(og.group(1))) if og else None
+    url = urllib.parse.unquote(wrapped.group(1)) if wrapped else ""
+    return url if SIDEARM_LOGO.fullmatch(url) else None
+
+
+def sidearm_listed(today, get=run.fetch):
+    """SIDEARM's games list (the one game_watch.py reads) from 2 days back to 2 ahead, all it keeps (read 2026-12-12:
+    Dec 9 to 14 held games, Dec 8 and 15 none), in 12-hour reads: a Saturday's whole day is past the reader's 2 MB."""
+    out, start = [], datetime(today.year, today.month, today.day) - timedelta(days=2)
+    for h in range(0, 5 * 24, 12):
+        a, b = start + timedelta(hours=h), start + timedelta(hours=h + 12, seconds=-1)
+        try:
+            got = json.loads(get(f"{SIDEARM_LIST}?livestats=1&start_date={a:%Y-%m-%dT%H:%M:%SZ}&end_date={b:%Y-%m-%dT%H:%M:%SZ}")[1])
+            out += got.get("data") or []
+        except Exception as e:  # one window not read: the rest still name sites
+            print(f"[logos] SIDEARM's list from {a:%b %-d %H:%M} not read: {' '.join(str(e).split())[:100]}")
+    return out
+
+
+def from_sidearm_list(team, listed, get=run.fetch):
+    """A college's athletics site as SIDEARM's games list names it, and that site's logo (learning-loops 29: Wikidata
+    names Trine's university site, trine.edu, not trinethunder.com). Every game naming the team must be one school's
+    (New York's St. John's and Minnesota's Saint John's both answer to "Saint John's"); its own home games come first,
+    as its own record names its own site, then its away games (a host's record can name another site: SJU's game at
+    UWSP's invite names UWSP's page as Trine's). Only a site's home page is read, and only one whose title names the
+    team (check 1) and whose og:image is SIDEARM's CDN file counts. None when no game names a site that passes."""
+    hits = [(x, side) for x in listed for side in ("home_team", "away_team")
+            if names((x.get(side) or {}).get("name") or "", team["name"])]
+    if len({x[side].get("school_global_id") for x, side in hits}) != 1:
+        return None
+    hits.sort(key=lambda h: not (h[1] == "home_team" and h[0].get("school_id") == h[0]["home_team"].get("school_global_id")))
+    roots = (urllib.parse.urlsplit((x[side].get("website") or "").strip()) for x, side in hits)
+    for site in dict.fromkeys(f"https://{u.netloc}/" for u in roots if u.netloc):
+        try:
+            _, page = get(site)
+        except Exception as e:  # a site that won't answer: the next one the list names
+            print(f"[logos] {site} not read: {' '.join(str(e).split())[:100]}")
+            continue
+        t = re.search(r"<title>(.*?)</title>", page, re.S | re.I)
+        title = " ".join(htmllib.unescape(t.group(1)).split()) if t else ""
+        logo = sidearm_logo(page)
+        if logo and words(team["name"]) - GENERIC <= words(title):
+            return {"title": title, "logo": logo, "nickname": "", "colors": "", "town": "", "page": site,
+                    "source": "its athletics site", "coop": None}
+    return None
+
+
+def from_school_site(p, get=run.fetch):
+    """The last source for any team (learning-loops 29): its school's own site (the league page's link to it, or the
+    school article's official website on Wikidata), whose home page shows an image named a logo and the team's
+    nickname or school ("Huskies Logo2 (OFFICIAL).png" on northlakesacademy.org); its largest copy. A logo named only
+    "logo" is the school's own mark, not the team's. None when there is no site or no such image."""
+    if not p.get("site"):
+        return None
+    _, page = get(p["site"])
+    said = [set(ordered(n)) for n in (p.get("nickname"), p.get("title")) if ordered(n)]
+    for tag in re.findall(r"<img\b[^>]*>", page, re.I):
+        urls = re.findall(r'https?://[^\s"\'<>]+', tag) + [urllib.parse.urljoin(p["site"], u)
+                                                           for u in re.findall(r'\bsrc="([^"]+)"', tag)]
+        for url in reversed(urls):  # a srcset's last copy is its largest
+            name = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]).lower()
+            if "logo" in name and any(w <= set(re.findall(r"[a-z0-9]+", name)) for w in said):
+                return {"logo": htmllib.unescape(url), "page": p["site"], "source": "its school's site"}
+    return None
+
+
+def from_infobox(name, university, ask=wiki):
+    """The athletics article a university's infobox names as its nickname: its link ("[[Transylvania Pioneers|Pioneers]]"),
+    or the school and the nickname for one with no link ("Thunder": "Trine Thunder"); None when that is no athletics
+    title of this school."""
+    if not university:
+        return None
+    text = ask({"action": "parse", "page": university, "prop": "wikitext", "section": 0, "redirects": 1}
+               ).get("parse", {}).get("wikitext", {}).get("*", "")
+    said = re.search(r"^\s*\|\s*(?:sports_)?nickname\s*=\s*(.+)$", text, re.M)
+    if not said:
+        return None
+    link = re.match(r"\[\[([^|\]]+)", said.group(1).strip())
+    plain = re.sub(r"<ref.*|\{\{.*|\[\[|\]\]", "", said.group(1)).strip()
+    title = link.group(1).strip() if link else f"{name} {plain}"
+    return title if athletics(title, name) else None
+
+
+def from_wikipedia(team, ask=wiki, get=run.fetch):
     """The team's school's article on Wikipedia, when its title passes check 1, and its first image named like a
-    logo; None when there is none."""
-    hits = ask({"action": "query", "list": "search", "srsearch": f"{team['name']} school", "srlimit": 3})["query"]["search"]
-    title = next((h["title"] for h in hits if names(h["title"], team["name"])), None)
+    logo; None when there is none. A college team's is its athletics article, and its athletics site's logo comes
+    first (learning-loops 26: a university's article shows a seal)."""
+    fits, said = (athletics, "athletics") if team.get("college") else (names, "school")
+    hits = ask({"action": "query", "list": "search", "srsearch": f"{team['name']} {said}", "srlimit": 5})["query"]["search"]
+    title = next((h["title"] for h in hits if fits(h["title"], team["name"])), None)
+    if not title and team.get("college"):
+        title = from_infobox(team["name"], next((h["title"] for h in hits if names(h["title"], team["name"])), None), ask)
     if not title:
         return None
+    site = official_site(title, ask) if team.get("college") else None
+    try:
+        logo = site and from_sidearm_site(site, get)
+    except Exception as e:  # a site that won't answer: the article's logo
+        print(f"[logos] {site} not read: {' '.join(str(e).split())[:100]}")
+        logo = None
+    if logo:
+        return {"title": title, "logo": logo, "nickname": "", "colors": "", "town": "", "page": site,
+                "source": "its athletics site", "coop": None}
     files = [f for f in ask({"action": "parse", "page": title, "prop": "images", "redirects": 1}).get("parse", {}).get("images", [])
              if WIKI_LOGO.search(f) and "commons-logo" not in f.lower()]
-    if not files:
-        return None
+    if not files:  # no logo here: the school's own site, the last source, from the article's Wikidata item
+        site = site or official_site(title, ask)
+        return site and {"title": title, "logo": None, "nickname": "", "colors": "", "town": "", "site": site,
+                         "page": site, "source": "its school's site", "coop": None}
     info = next(iter(ask({"action": "query", "titles": "File:" + files[0], "prop": "imageinfo", "iiprop": "url",
                           "iiurlwidth": SIDE})["query"]["pages"].values()))["imageinfo"][0]
     return {"title": title, "logo": info.get("thumburl") or info["url"], "nickname": "", "colors": "", "town": "",
@@ -307,19 +454,23 @@ def sheet(teams, folder, name="sheet"):
 # --- The two steps --------------------------------------------------------------------------------------------------
 
 def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bound=from_bound, game=from_bound_game,
-            grab=None):
+            college=None, school=from_school_site, grab=None, only=None):
     """Looks up today's teams, keeps each logo that passes check 1 (trimmed) and lays them out for the helper.
-    Writes folder/found.json: the teams to check, and the ones not found with why."""
+    Writes folder/found.json: the teams to check, and the ones not found with why. A college team's athletics site
+    from SIDEARM's games list comes first (`college`; the list is read once, only when a college team is looked up)."""
     from PIL import Image
-    import place_photos
+    import functools, place_photos
     grab = grab or place_photos.download
+    if college is None:
+        listed = functools.cache(lambda: sidearm_listed(today))
+        college = lambda t: from_sidearm_list(t, listed())
     for name in READINGS:  # an earlier prepare's answers: its keys were other teams'
         (folder.parent / name).unlink(missing_ok=True)
     if folder.exists():
         for f in folder.iterdir():
             f.unlink()
     folder.mkdir(parents=True, exist_ok=True)
-    teams, later = todo(db, today)
+    teams, later = todo(db, today, only=only)
     found, missed = [], []
     for t in teams:
         try:
@@ -333,13 +484,18 @@ def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bou
                 if b:
                     p = {**p, **b, "source": "Bound"}
             else:
-                p = wikipedia(t) or game(t)
+                p = (t.get("college") and college(t)) or wikipedia(t) or game(t)
         except Exception as e:  # a page that won't answer: tried again another morning
             missed.append({**t, "why": f"its page didn't answer ({' '.join(str(e).split())[:100]})"})
             continue
         if not p:
             missed.append({**t, "why": "no school page names it (league, Wikipedia or its game on Bound)"})
             continue
+        if not p["logo"]:  # the last source: its school's own site
+            try:
+                p = {**p, **(school(p) or {})}
+            except Exception as e:
+                print(f"[logos] {p.get('site')} not read: {' '.join(str(e).split())[:100]}")
         if p["logo"] and p["logo"] in t.get("refused", []):  # taken down before: never put back on its own
             missed.append({**t, "why": f"{p['title']}'s page shows the logo taken down before"})
             continue
@@ -489,7 +645,8 @@ def selftest():
         "teams?": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}, {"id": "d", "name": "D"}]})
     got, later = todo(db, date.fromordinal(5), most=2)
     ok([t["id"] for t in got] == ["b", "c"] and later == 2, "the day picks where the rotation starts")
-    ok(todo(db, date.fromordinal(4))[0][0] == {"id": "a", "name": "A", "refused": [], "sports": ["Girls Hockey"], "games_at": []},
+    ok(todo(db, date.fromordinal(4))[0][0] == {"id": "a", "name": "A", "refused": [], "sports": ["Girls Hockey"], "games_at": [],
+                                                 "college": False},
        "a team's sports are its waiting games', level aside")
     ok(all("event_date=gte.0001-01-0" in p for _, p, _ in db.calls if p.startswith("club_events?")), "a game already played is not waited on")
 
@@ -553,6 +710,20 @@ def selftest():
         ok(False, "a second 429 gives up")
     except urllib.error.HTTPError as e:
         ok(e.code == 429, "a second 429 gives up, and the team waits for another morning")
+    # Wikidata's robots.txt disallows /w/ (its api.php included) for every agent (measured 2026-12-12): its lookups go
+    # through run.py's polite fetch, which honours it, and a refusal is no official website.
+    asked = []
+    def refused(url):
+        asked.append(url)
+        raise RuntimeError("robots.txt disallows -> switch method to search_snippet")
+    try:
+        wiki({"_api": "wikidata", "action": "wbgetclaims"}, slow, slow.slept.append, get=refused)
+        ok(False, "a Wikidata lookup goes through the polite fetch")
+    except RuntimeError:
+        ok(asked and asked[0].startswith(WIKIDATA), f"a Wikidata lookup goes through the polite fetch: {asked}")
+    page = lambda p: ({"query": {"pages": {"7": {"pageprops": {"wikibase_item": "Q7"}}}}} if p.get("prop") == "pageprops"
+                      else refused(WIKIDATA))
+    ok(official_site("Trine Thunder", page) is None, "Wikidata refused by its robots.txt: no official website, no crash")
     w = from_wikipedia({"name": "Shanley"}, ask)
     ok(w and w["title"] == "Shanley High School" and w["logo"] == "thumb", "Wikipedia: the article whose title names it, its logo file")
 
@@ -639,6 +810,168 @@ def selftest():
         (broken.folder / "logos" / "found.json").write_text('{"teams": [{"key"')
         ok(keep(broken)[0].startswith("[morning] team logos failed:"), "a step that breaks is a line, never a lost report")
     ok(names("St. Cloud State University", "St. Cloud State"), "a college's article names it")
+    ok(names("University of Wisconsin–Whitewater", "UW-Whitewater") and names("University of Wisconsin–La Crosse", "UW-La Crosse")
+       and names("University of Wisconsin–Oshkosh", "UW–Oshkosh"), "UW is the University of Wisconsin (game-card 47)")
+    ok(not names("University of Wisconsin–Oshkosh", "UW-Whitewater") and not names("Universities of Wisconsin", "UW-Whitewater")
+       and not names("University of Wisconsin–Whitewater", "Whitewater"), "another campus, or the system, is not that UW")
+    ok(not names("La Crosse, Wisconsin", "UW-La Crosse") and not names("Whitewater, Wisconsin", "UW-Whitewater"),
+       "a UW campus is not its town")
+
+    # A college opponent's logo is its athletics article's: the university's own article shows a seal or a wordmark
+    # (UW-Stevens Point's seal, Trine's and Transylvania's text), and "Wooster school" finds Wooster School, not the
+    # College of Wooster (learning-loops 26, 2026-12-12).
+    def college_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": t} for t in {
+                "UW-Stevens Point athletics": ["University of Wisconsin–Stevens Point", "Wisconsin–Stevens Point Pointers"],
+                "Wooster athletics": ["Wooster School", "Wooster, Ohio", "Wooster Fighting Scots"],
+                "Trine athletics": ["Trine University"]}[params["srsearch"]]]}}
+        if params["action"] == "parse":
+            return {"parse": {"images": [f"{params['page']} logo.svg"]}}
+        return {"query": {"pages": {"1": {"imageinfo": [{"url": "u"}]}}}}
+    ok((from_wikipedia({"name": "UW-Stevens Point", "college": True}, college_ask) or {}).get("title")
+       == "Wisconsin–Stevens Point Pointers"
+       and (from_wikipedia({"name": "Wooster", "college": True}, college_ask) or {}).get("title") == "Wooster Fighting Scots",
+       "a college team: its athletics article, not the university's, another school's or its town's")
+    # Every SIDEARM athletics site shows its team logo at /images/logos/site/site.png, under a robots.txt that refuses
+    # /images/; its home page names the same file on SIDEARM's CDN in og:image (Jesse, 2026-12-12: "one easy search
+    # found it https://trinethunder.com/sports/mens-basketball"). The site is the athletics article's official website.
+    def site_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "Trine University"}, {"title": "Trine Thunder"}]}}
+        if params.get("prop") == "pageprops":
+            return {"query": {"pages": {"7": {"title": "Trine Thunder", "pageprops": {"wikibase_item": "Q7842147"}}}}}
+        if params.get("action") == "wbgetclaims":
+            assert params["_api"] == "wikidata" and params["entity"] == "Q7842147" and params["property"] == "P856"
+            return {"claims": {"P856": [{"mainsnak": {"datavalue": {"value": "https://trinethunder.com/"}}}]}}
+        raise AssertionError(f"Wikipedia's logo file asked for: {params}")
+    cdn = "https://dbukjj6eu5tsf.cloudfront.net/sidearm.sites/trine.sidearmsports.com/images/logos/site/site.png"
+    home = (f'<meta property="og:image" content="https://images.sidearmdev.com/convert?url={urllib.parse.quote(cdn, safe="")}'
+            '&amp;type=jpeg&amp;width=1200">')
+    read = []
+    got = from_wikipedia({"name": "Trine", "college": True}, site_ask, get=lambda u: read.append(u) or (200, home))
+    ok(got and got["logo"] == cdn and got["page"] == "https://trinethunder.com/" and got["source"] == "its athletics site"
+       and got["title"] == "Trine Thunder" and read == ["https://trinethunder.com/"],
+       f"a college team: its athletics site's logo first, from SIDEARM's CDN as its home page names it: {got}")
+    plain = from_wikipedia({"name": "Trine", "college": True},
+                           lambda p: college_ask(p) if p.get("action") == "parse" or "titles" in p and "File:" in p["titles"]
+                           else site_ask(p), get=lambda u: (200, '<meta property="og:image" content="https://x/hero.jpg">'))
+    ok(plain and plain["source"] == "Wikipedia" and plain["title"] == "Trine Thunder",
+       f"a site that isn't SIDEARM's: the athletics article's logo: {plain}")
+    # Wikipedia's search often misses the athletics article ("Transylvania athletics" finds only the university):
+    # the university's infobox names it, linked or as the nickname alone (Trine's "Thunder").
+    def infobox_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "Transylvania University"}, {"title": "Andy Samberg"}]}}
+        if params.get("prop") == "wikitext":
+            assert params["page"] == "Transylvania University", params
+            return {"parse": {"wikitext": {"*": "{{Infobox university\n | sports_nickname       = [[Transylvania Pioneers|Pioneers]]\n"
+                                                 "| mascot = Raf, [[Rafinesque's big-eared bat]]\n}}"}}}
+        return college_ask(params)
+    ok((from_wikipedia({"name": "Transylvania", "college": True}, infobox_ask) or {}).get("title") == "Transylvania Pioneers",
+       "the athletics article the university's infobox links as its nickname")
+    trine = lambda p: ({"parse": {"wikitext": {"*": "| nickname = Thunder\n| mascot = Storm, a white tiger\n"}}}
+                       if p.get("prop") == "wikitext" else college_ask(p))
+    ok((from_wikipedia({"name": "Trine", "college": True}, trine) or {}).get("title") == "Trine Thunder",
+       "a nickname with no link: the school and its nickname, as athletics articles are named")
+    ok(from_wikipedia({"name": "Trine", "college": True},
+                      lambda p: {"parse": {}} if p.get("prop") == "wikitext" else college_ask(p)) is None,
+       "a college with no athletics article: nothing, never the university's seal")
+    db = FakeDb(answers={"club_events?": [{"team_ids": ["saint-johns", "wooster"], "sport": "Basketball",
+                                           "source_name": "SJU Athletics"},
+                                          {"team_ids": ["becker", "sartell"], "sport": "Boys Hockey",
+                                           "source_name": "Sartell High School"}],
+                         "teams?": [{"id": "wooster", "name": "Wooster"}, {"id": "becker", "name": "Becker"}]})
+    got = {t["id"]: t["college"] for t in todo(db, date(2026, 12, 12))[0]}
+    ok(got == {"wooster": True, "becker": False} and all("source_name" in p for _, p, _ in db.calls
+                                                          if p.startswith("club_events?")),
+       f"a team waiting on an SJU or CSB game is a college: {got}")
+    only = todo(db, date(2026, 12, 12), only=["becker"])[0]
+    ok([t["id"] for t in only] == ["becker"], "the night looks up only the teams its Misses name")
+
+    # Trine (learning-loops 29, 2026-12-12): Wikidata names trine.edu, so its athletics site comes from SIDEARM's games
+    # list, as it stood that day: a home game on its own site names trinethunder.com, an away one trine.edu/athletics,
+    # and SJU's game at UW-Stevens Point's invite names UWSP's page as Trine's.
+    def entry(school, home, away, home_site, away_site, away_id=1141):
+        return {"school_id": school, "home_team": {"school_global_id": school, "name": home, "website": home_site},
+                "away_team": {"school_global_id": away_id, "name": away, "website": away_site}}
+    listed = [entry(1141, "University of Wisconsin-Stevens Point", "Trine", "http://athletics.uwsp.edu/",
+                    "https://athletics.uwsp.edu/sports/2026/12/2/2026-pointer-mbb-invite.aspx", 1091),
+              entry(1036, "Marian University", "Trine", "https://muknights.com", "http://www.trine.edu/athletics/", 1091),
+              entry(1091, "Trine University", "Alfred State College", "https://trinethunder.com/", "http://alfred.edu", 900),
+              entry(62, "St. John's University", "Alabama", "http://www.redstormsports.com/", "http://rolltide.com", 8),
+              entry(1115, "Saint John's University", "Trine", "http://www.gojohnnies.com/", "https://athletics.uwsp.edu/", 1091)]
+    uwsp = cdn.replace("trine.sidearmsports.com", "uwsp.sidearmsports.com")
+    sites = {"https://trinethunder.com/": "<title>Trine University Athletics - Official Athletics Website</title>" + home,
+             "https://athletics.uwsp.edu/": "<title>University of Wisconsin-Stevens Point Athletics</title>"
+                                            + home.replace(urllib.parse.quote(cdn, safe=""), urllib.parse.quote(uwsp, safe=""))}
+    read = []
+    got = from_sidearm_list({"name": "Trine", "college": True}, listed, get=lambda u: read.append(u) or (200, sites[u]))
+    ok(got and got["logo"] == cdn and got["page"] == "https://trinethunder.com/" and got["source"] == "its athletics site"
+       and read == ["https://trinethunder.com/"],
+       f"Trine: its own home game in SIDEARM's list names its athletics site, and its logo is the CDN's: {got} {read}")
+    got = from_sidearm_list({"name": "Trine", "college": True}, listed[:2] + listed[4:],
+                            get=lambda u: read.append(u) or (200, sites.get(u, "<title>Trine University</title>")))
+    ok(got is None, f"only away games naming another school's site or a site not SIDEARM's: nothing, never UWSP's logo: {got}")
+    ok(from_sidearm_list({"name": "Saint John's", "college": True}, listed, get=lambda u: 1 / 0) is None,
+       "a name two schools in the list answer to (New York's St. John's, Minnesota's): nothing")
+
+    def prepared(rows, teams, **sources):
+        db = FakeDb(answers={"club_events?": rows, "teams?": teams})
+        with tempfile.TemporaryDirectory() as tmp:
+            prepare(Path(tmp) / "logos", db, date(2026, 12, 12), grab=lambda url, dest: red.save(dest),
+                    **{"league": lambda t: None, "wikipedia": lambda t: None, "game": lambda t: None, **sources})
+            return json.loads((Path(tmp) / "logos" / "found.json").read_text())
+    sju = [{"team_ids": ["saint-johns", "trine"], "sport": "Basketball", "source_name": "SJU Athletics"}]
+    asked = []
+    got = prepared(sju, [{"id": "trine", "name": "Trine"}],
+                   college=lambda t: asked.append(t["name"]) or from_sidearm_list(t, listed, get=lambda u: (200, sites[u])),
+                   wikipedia=lambda t: 1 / 0)
+    ok([(t["logo_url"], t["source"]) for t in got["teams"]] == [(cdn, "its athletics site")] and asked == ["Trine"],
+       f"a college team waiting on an SJU game: SIDEARM's list first, Wikipedia not asked: {got}")
+
+    # North Lakes (learning-loops 29): the league's page has no logo and Bound has no page, but the league's page links
+    # the school's own site, and its home page shows "Huskies Logo2 (OFFICIAL).png" beside its "fullcolor logo.png"
+    # (the academy's own mark, not the team's), as read 2026-12-12.
+    nla_league = ('<h1><div>North Lakes Academy</div></h1><p>Nickname: Huskies</p><p>308 15th Street SW</p><p>Forest Lake,</p>'
+                  '<p>MN</p><div class="school-intro__social"><a href="http://www.northlakesacademy.org" class="school-intro__link">'
+                  'Visit  <span class="visually-hidden">North Lakes Academy</span> Website</a>'
+                  '<a href="https://gobound.com/mn/schools/northlakesacademy/calendar">Bound</a></div>')
+    wix = "https://static.wixstatic.com/media/bbfcca_393fe717bef1475fb827b831eaa41637~mv2.png/v1/crop/x_50,y_58,w_359,h_414/fill/"
+    nla_home = ('<img fetchpriority="high" sizes="297px" srcSet="https://static.wixstatic.com/media/bbfcca_7f5~mv2.png/v1/crop/'
+                'x_0,y_102,w_3906,h_1800/fill/w_297,h_135,al_c,q_85/fullcolor%20logo.png 1x" src="/x.png">'
+                f'<img loading="lazy" sizes="275px" srcSet="{wix}w_275,h_318,al_c,q_85/Huskies%20Logo2%20(OFFICIAL).png 1x, '
+                f'{wix}w_501,h_580,al_c,lg_1,q_85/Huskies%20Logo2%20(OFFICIAL).png 2x" alt="">')
+    nla = league_page(nla_league)
+    ok(nla["site"] == "http://www.northlakesacademy.org" and nla["logo"] is None and nla["nickname"] == "Huskies",
+       f"a league page names the school's own site: {nla}")
+    read = []
+    got = from_school_site(nla, get=lambda u: read.append(u) or (200, nla_home))
+    ok(got == {"logo": f"{wix}w_501,h_580,al_c,lg_1,q_85/Huskies%20Logo2%20(OFFICIAL).png", "page": "http://www.northlakesacademy.org",
+               "source": "its school's site"} and read == ["http://www.northlakesacademy.org"],
+       f"its school's site: the largest copy of the image named a logo and the nickname, not the school's own mark: {got}")
+    ok(from_school_site({**nla, "nickname": "Bears"}, get=lambda u: (200, nla_home)) is None
+       and from_school_site({**nla, "site": ""}, get=lambda u: 1 / 0) is None,
+       "no image named a logo and the nickname or school, or no site: nothing")
+    got = prepared([{"team_ids": ["north-lakes", "sauk"], "sport": "Boys Hockey"}], [{"id": "north-lakes", "name": "North Lakes"}],
+                   league=lambda t: {**nla, "page": "https://www.mshsl.org/schools/north-lakes-academy", "source": "the state league",
+                                     "coop": None},
+                   bound=lambda p: None, school=lambda p: from_school_site(p, get=lambda u: (200, nla_home)))
+    ok([(t["logo_of"], t["source"], t["page"]) for t in got["teams"]]
+       == [("North Lakes Academy", "its school's site", "http://www.northlakesacademy.org")],
+       f"North Lakes: the league's page has no logo, Bound none, so its school's own site's: {got}")
+
+    def bare_ask(params):  # an article with no image named like a logo, its Wikidata item naming the school's site
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "North Lakes Academy"}]}}
+        if params.get("prop") == "pageprops":
+            return {"query": {"pages": {"3": {"pageprops": {"wikibase_item": "Q1"}}}}}
+        if params.get("action") == "wbgetclaims":
+            return {"claims": {"P856": [{"mainsnak": {"datavalue": {"value": "https://www.northlakesacademy.org/"}}}]}}
+        return {"parse": {"images": ["NLA building.jpg"]}}
+    got = from_wikipedia({"name": "North Lakes Academy"}, bare_ask)
+    ok(got and got["logo"] is None and got["site"] == "https://www.northlakesacademy.org/" and got["title"] == "North Lakes Academy",
+       f"a school article with no logo names its own site, from Wikidata, for the last source: {got}")
 
     failed = [why for good, why in checks if not good]
     for why in failed:
@@ -651,6 +984,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("step", nargs="?", choices=["prepare", "keep"])
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--teams", help="prepare only these team ids, comma-separated (the night's logo Misses)")
+    ap.add_argument("--runs", default="morning", help="the run folder under .runs: the Town data loop's night uses "
+                                                       "night, so the morning's logos stay its own")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -658,9 +994,9 @@ def main():
     from registry import find_root
     from morning_run import Run
     from read_events import LOCAL
-    r = Run(find_root() / ".runs" / "morning", datetime.now(LOCAL).date(), run.Supabase())
+    r = Run(find_root() / ".runs" / a.runs, datetime.now(LOCAL).date(), run.Supabase())
     if a.step == "prepare":
-        prepare(r.folder / "logos", r.db, r.today)
+        prepare(r.folder / "logos", r.db, r.today, only=a.teams.split(",") if a.teams else None)
     elif a.step == "keep":
         print("\n".join(keep(r, a.dry_run)))
     else:

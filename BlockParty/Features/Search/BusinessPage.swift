@@ -63,6 +63,24 @@ struct BusinessPage: View {
         }
     }
 
+    /// A link's mark in its 21 pt box: Facebook's and Instagram's own logos in colour at the glyphs' measured 18 pt
+    /// (Meta's files, unchanged; business-accounts 22), the website's globe in the page's grey.
+    @ViewBuilder static func mark(_ link: LinkRow) -> some View {
+        switch link.kind {
+        case .facebook, .instagram:
+            Image(link.kind == .facebook ? "FacebookLogo" : "InstagramGlyph")
+                .resizable()
+                .scaledToFit()
+                .frame(width: SearchMetric.bizIconGlyph, height: SearchMetric.bizIconGlyph)
+                .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+        default:
+            Image(systemName: link.glyph)
+                .font(.glyph(SearchMetric.bizIconGlyph))
+                .foregroundStyle(Hue.weekday)
+                .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+        }
+    }
+
     /// A line's glyph in the glyph column, in the middle of its first line however large the text,
     /// so a line that wraps keeps its dot or pin beside its first words.
     static func onFirstLine(@ViewBuilder _ glyph: () -> some View) -> some View {
@@ -397,12 +415,7 @@ private struct BusinessPageContent: View {
                 }
             }
 
-            Text(item.name)
-                .font(.displaySemi(26))
-                .tracking(ProfileMetric.nameTracking)
-                .foregroundStyle(Hue.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            SwitchName(name: item.name)
                 .padding(.top, ProfileMetric.nameUnder)
 
             if let kind = kindLine {
@@ -446,7 +459,7 @@ private struct BusinessPageContent: View {
         .accessibilityHint("Opens in Maps")
     }
 
-    /// Website, Facebook, Instagram as small grey icons (the mock's `.ics`), each its link in its own 44 pt
+    /// Website, Facebook, Instagram as small icons (the mock's `.ics`), each its link in its own 44 pt
     /// box round its 21 pt glyph, the boxes side by side, and named for VoiceOver ("badhabitbeer.com", "Facebook").
     private func linkIcons(_ links: [BusinessPage.LinkRow]) -> some View {
         HStack(spacing: 0) {
@@ -455,11 +468,7 @@ private struct BusinessPageContent: View {
                     if let place = item.placeID { taps?.insight(place, .place, link.kind) }
                     openURL(link.url)
                 } label: {
-                    // The mock's Facebook mark is the filled one.
-                    Image(systemName: link.glyph == "f.circle" ? "f.circle.fill" : link.glyph)
-                        .font(.glyph(SearchMetric.bizIconGlyph))
-                        .foregroundStyle(Hue.weekday)
-                        .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+                    BusinessPage.mark(link)
                         .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
                         .contentShape(Rectangle())
                 }
@@ -643,12 +652,20 @@ private struct TopButtons: View {
     let top: CGFloat
     let back: () -> Void
     @Environment(\.openURL) private var openURL
+    @Environment(\.ownerYou) private var ownerYou
 
     var body: some View {
         let flat = !page.hasPhotos
         HStack(spacing: ProfileMetric.glassBoxGap) {
-            ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
-            Spacer(minLength: 0)
+            // On You (business-accounts 14) it is a tab, with nothing to go back to; Messages takes Back's place at the
+            // right, as on your Profile, since an Owner's bar has no Friends tab.
+            if ownerYou {
+                Spacer(minLength: 0)
+                MessagesPlane(circled: true, flat: flat)
+            } else {
+                ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
+                Spacer(minLength: 0)
+            }
             ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", flat: flat) {
                 ShareCenter.shared.present(.place(item))
             }

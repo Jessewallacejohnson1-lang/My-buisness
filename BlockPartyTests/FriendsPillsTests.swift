@@ -1,0 +1,92 @@
+//
+//  FriendsPillsTests.swift
+//  BlockPartyTests — the Friends tab's pills (BP app friends 11): which friends a Friends are going card's Message
+//  reaches, the order of Chats and Going chats, and the day words on a card.
+//
+
+import XCTest
+@testable import BlockParty
+
+@MainActor
+final class FriendsPillsTests: XCTestCase {
+
+    private static func person(_ name: String, photo: String? = nil) -> Neighbor {
+        Neighbor(userId: "id:" + name, displayName: name, avatarUrl: photo, since: nil, relation: .friends, mutualFriends: 0)
+    }
+
+    private static func chat(_ id: String, kind: Chat.Kind = .direct, minutesAgo: Double, unread: Bool,
+                             card: FeedCardItem? = nil, now: Date) -> Chat {
+        Chat(chatId: id, kind: kind, name: nil, others: [], lastKind: "text", lastBody: "hi", lastMine: false,
+             lastSender: nil, lastAt: DateHelpers.timestampString(now.addingTimeInterval(-minutesAgo * 60)),
+             unread: unread, request: false, waiting: false, event: card.map { ChatEvent(card: $0) }, lastHost: false,
+             isHost: false, lights: unread, clubId: nil)
+    }
+
+    // MARK: Message on a Friends are going card
+
+    func testMessageFindsFriendsByPhotoThenByAFirstNameOnlyOneHas() {
+        let sam = Self.person("Sam Rivera", photo: "https://x/sam.jpg")
+        let ana = Self.person("Ana Lee")
+        let joe1 = Self.person("Joe Brandt"), joe2 = Self.person("Joe Kim")
+        let going = [FeedFriend(name: "Samuel", photo: URL(string: "https://x/sam.jpg")),
+                     FeedFriend(name: "Ana", photo: nil),
+                     FeedFriend(name: "Joe", photo: nil)]
+        let found = FriendsGoingMatch.friends(going, in: [sam, ana, joe1, joe2])
+        // Sam by his photo though the card says another name; Ana by her first name; Joe is two friends, so neither.
+        XCTAssertEqual(found.map(\.displayName), ["Sam Rivera", "Ana Lee"])
+    }
+
+    func testMessageReachesEachFriendOnce() {
+        let sam = Self.person("Sam Rivera", photo: "https://x/sam.jpg")
+        let going = [FeedFriend(name: "Sam", photo: URL(string: "https://x/sam.jpg")), FeedFriend(name: "Sam", photo: nil)]
+        XCTAssertEqual(FriendsGoingMatch.friends(going, in: [sam]).count, 1)
+        XCTAssertTrue(FriendsGoingMatch.friends(going, in: []).isEmpty)
+    }
+
+    // MARK: Chats
+
+    func testChatsShowUnreadFirstThenNewest() {
+        let now = Date()
+        let chats = [Self.chat("old-read", minutesAgo: 300, unread: false, now: now),
+                     Self.chat("new-read", minutesAgo: 1, unread: false, now: now),
+                     Self.chat("old-unread", minutesAgo: 600, unread: true, now: now),
+                     Self.chat("new-unread", minutesAgo: 5, unread: true, now: now)]
+        XCTAssertEqual(ChatsList.ordered(chats).map(\.id), ["new-unread", "old-unread", "new-read", "old-read"])
+    }
+
+    // MARK: Going chats
+
+    func testGoingChatsAreYourChatsAndTheEventsOpenedToYouUnreadFirstThenSoonest() {
+        let now = Town.gregorian.startOfDay(for: Date()).addingTimeInterval(6 * 3600)
+        let events = DailyEvent.suggestionSamples(on: now)
+        // s2 10 AM, s3 noon, s5 5 PM, s6 6:30 PM, s7 7:30 PM.
+        let listed = [Self.chat("c6", kind: .going, minutesAgo: 10, unread: false, card: events[5].item, now: now),
+                      Self.chat("c7", kind: .going, minutesAgo: 10, unread: true, card: events[6].item, now: now),
+                      Self.chat("friend", minutesAgo: 1, unread: true, now: now)]
+        let going = [events[1], events[2], events[4], events[5]]
+        // s3 asked and opened to you as its host; s2 not (under 18, or not answered yet); s6 already has its chat.
+        let entries = GoingChatEntry.entries(listed: listed, going: going, open: [events[2].id: true])
+        XCTAssertEqual(entries.map(\.id), [events[6].id, events[2].id, events[5].id])
+        XCTAssertNil(entries[1].chat)
+        XCTAssertTrue(entries[1].isHost)
+        XCTAssertFalse(entries.contains { $0.id == events[1].id || $0.id == events[4].id })
+    }
+
+    // MARK: Day words
+
+    func testACardSaysTodayADayOfTheWeekOrADate() {
+        let morning = Town.gregorian.startOfDay(for: Date()).addingTimeInterval(6 * 3600)
+        let trivia = DailyEvent.suggestionSamples(on: morning)[5]
+        XCTAssertEqual(FriendsChatWords.when(trivia, now: morning), "Today \(Town.clock(trivia.starts))")
+
+        var later = trivia
+        later.starts = trivia.starts.addingTimeInterval(3 * 86_400)
+        later.ends = later.starts.addingTimeInterval(3600)
+        XCTAssertEqual(FriendsChatWords.when(later, now: morning),
+                       "\(Town.format(later.starts, "EEE")) \(Town.clock(later.starts))")
+
+        later.starts = trivia.starts.addingTimeInterval(10 * 86_400)
+        later.ends = later.starts.addingTimeInterval(3600)
+        XCTAssertEqual(FriendsChatWords.when(later, now: morning), Town.format(later.starts, "MMM d"))
+    }
+}

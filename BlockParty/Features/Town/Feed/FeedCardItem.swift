@@ -179,6 +179,21 @@ struct FeedCardItem: Identifiable, Hashable {
         return (known ?? when)?.isOn(now) ?? false
     }
 
+    /// What a list row says of it at `now` (`EventWhen.Row`): on (a game or not), still on from an earlier day,
+    /// counting down, else later. `known` as `isNow`'s. nil with no day to read.
+    func row(at now: Date, when known: EventWhen? = nil) -> EventWhen.Row? {
+        (known ?? when).map { row(at: now, when: $0) }
+    }
+
+    /// `row(at:)` on hours a list already holds.
+    func row(at now: Date, when: EventWhen) -> EventWhen.Row {
+        let until = when.stillOnFromBefore(now) ? when.until(now) : nil
+        if isNow(at: now, when: when) { return .on(game: game != nil, until: until) }
+        if let until { return .stillOn(until: until) }
+        if let soon = startsIn(at: now) { return .soon(soon) }
+        return .later(when)
+    }
+
     /// Over: called off, its final in, or past its end (`end`, else its own). One with no date isn't over. What every
     /// list of what's still to come leaves out (BP app codebase-health-3 09).
     func isOver(at now: Date, end: Date? = nil) -> Bool {

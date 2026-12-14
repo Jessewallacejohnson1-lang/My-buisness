@@ -106,11 +106,14 @@ import card_tags
 import importance
 import event_parts
 import feed_judge
+import learned
 import main_source
 import signups
 import nothing_scheduled
 import meeting_times
 import ready
+import game_watch
+from game_watch import LIVE_SPORTS, CLOCK_START
 from towns import TOWNS, DEFAULT, lookup
 from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines, TRY_DAY
 from morning_run import Run, FakeDb
@@ -582,18 +585,7 @@ def photo_lines(db, today):
     return [head] * bool(bare) + event_lines(bare)
 
 
-# The games the live-scores job follows and their SIDEARM folder and sport: private.sidearm_file, compared by a self-test
-# with the newest migration that defines it. live_games reads only a start like these, and one such game a school plays
-# a day.
-LIVE_SPORTS = dict([("SJU Athletics/Football", "csbsju/football"), ("SJU Athletics/Soccer", "csbsju/msoc"),
-                    ("SJU Athletics/Basketball", "csbsju/mbball"), ("CSB Athletics/Soccer", "csb/wsoc"),
-                    ("CSB Athletics/Volleyball", "csb/wvball"), ("CSB Athletics/Basketball", "csb/wbball"),
-                    ("SJU Athletics/Hockey", "csbsju/mhockey"), ("CSB Athletics/Hockey", "csb/whockey")])  # gitleaks:allow (a "Hockey" key)
-# Each school's id in SIDEARM's list, as live-scores' SITES has them: New York's St. John's (62) plays the same sports.
-SIDEARM_SCHOOLS = {"SJU Athletics": 1115, "CSB Athletics": 1111}
-SIDEARM_LIST = "https://aggregation-service.sidearmsports.com/services/games.ashx"
 NOT_SCHOOL = ("SIDEARM's push", "sidearmstats.com")  # public.live_marks's names for the sources that aren't a stat crew's file
-CLOCK_START = re.compile(r"^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$")
 
 
 def live_lines(db, day, rows=None, marks=None):
@@ -650,91 +642,34 @@ def live_lines(db, day, rows=None, marks=None):
     return lines
 
 
-def live_ahead(db, today, rows=None, get=None, robots_ok=None):
-    """Each SJU and CSB game of the next 7 days, checked so a game that won't go live shows ahead of it (Jesse,
-    2026-12-04: "a week before each game we verify it will work"; game-card 44). A week ahead: its sport is one the
-    live scores follow, it has a start time, it is the only one of its sport that day. From 2 days ahead, when SIDEARM
-    lists it: listed under our school's id, with a stat-crew file the live-scores job can read (its fileOf), on a site
-    whose robots.txt lets us. Only problems are named: the file stays empty until the stat crew starts, so the game
-    night is live_lines' to tell."""
+def live_ahead(db, today, rows=None, teams=None, get=None, robots_ok=None, now=None):
+    """Each SJU and CSB game of the next 7 days the live scores follow, through the Game watch's checks (game_watch.py:
+    logo, shown, start time, sport name, doubled, stats link), so a game that won't show or won't go live is named
+    ahead of it (Jesse, 2026-12-04: "a week before each game we verify it will work"; game-card 44, learning-loops 25).
+    SIDEARM's list is read from 2 days out. Only problems are named: the stats file stays empty until the stat crew
+    starts, so the game night is live_lines' to tell."""
     import run as runner
-    get = get or (lambda url: runner.fetch(url))
-    robots_ok = robots_ok or runner.robots_ok
     head = "- Live games ahead:"
     if rows is None:
         try:
-            schools = ",".join(sorted(f'"{s}"' for s in SIDEARM_SCHOOLS))
-            rows = db.rest("GET", "club_events?select=title,event_date,start_time,source_name,sport"
+            rows = db.rest("GET", "club_events?select=id,title,event_date,start_time,status,source_name,sport,team_ids"
                                   f"&event_date=gte.{today}&event_date=lte.{today + timedelta(days=7)}"
-                                  f"&source_name=in.({quote(schools)})&team_ids=not.is.null&status=eq.approved"
-                                  "&cancelled_at=is.null&final_score=is.null&order=event_date,start_time") or []
+                                  "&or=(source_name.like.SJU*,source_name.like.CSB*)&team_ids=not.is.null"
+                                  "&status=neq.rejected&cancelled_at=is.null&final_score=is.null&order=event_date,start_time") or []
+            teams = {t["id"]: {"name": t["name"], "logo": bool(t.get("logo_url")), "local": bool(t.get("local"))}
+                     for t in db.rest("GET", "teams?select=id,name,logo_url,local") or []}
         except Exception as e:
             return [f"{head} not read ({' '.join(str(e).split())[:200]})"]
-    games = [r for r in rows if f"{r['source_name']}/{r['sport']}" in LIVE_SPORTS]
-    # A followed sport under another name ("#15 Hockey", CSB's ranking read into it, 2026-12-04) is never followed.
-    renamed = [r for r in rows if f"{r['source_name']}/{r['sport']}" not in LIVE_SPORTS
-               and any(re.search(rf"\b{re.escape(p.split('/')[1])}\b", r["sport"] or "")
-                       for p in LIVE_SPORTS if p.startswith(f"{r['source_name']}/"))]
-    if not games and not renamed:
+    games = [r for r in game_watch.kept(rows) if game_watch.followed(r)]
+    if not games:
         return []
-    problems = [f"{r['title']}, {date.fromisoformat(r['event_date']):%a %b} {date.fromisoformat(r['event_date']).day} "
-                f"(its sport reads {r['sport']!r}: not followed live)" for r in renamed]
-    games += renamed
-    same_day = collections.Counter((r["source_name"], r["sport"], r["event_date"]) for r in games)
-    for r in games:
-        if r in renamed:
-            continue
-        day = date.fromisoformat(r["event_date"])
-        folder, sport = LIVE_SPORTS[f"{r['source_name']}/{r['sport']}"].split("/")
-        when = f"{r['title']}, {day:%a %b} {day.day}"
-        if same_day[(r["source_name"], r["sport"], r["event_date"])] > 1:
-            problems.append(f"{when} (two games that day: not followed live)")
-            continue
-        clock = CLOCK_START.match((r.get("start_time") or "").strip().lower())
-        if not clock:
-            problems.append(f"{when} (no start time: not followed live)")
-            continue
-        if (day - today).days > 2:
-            continue  # SIDEARM lists a game's live stats 2 or 3 days ahead (its list of 2026-12-04 held none past Dec 7)
-        # The list's games 3 hours either side of ours: a Saturday's whole day is past the reader's 2 MB.
-        starts = datetime(day.year, day.month, day.day, int(clock[1]) % 12 + 12 * (clock[3] == "p"), int(clock[2] or 0),
-                          tzinfo=LOCAL).astimezone(timezone.utc)
-        at = lambda t: f"{t:%Y-%m-%dT%H:%M:%SZ}"
-        try:
-            got = json.loads(get(f"{SIDEARM_LIST}?livestats=1&start_date={at(starts - timedelta(hours=3))}"
-                                 f"&end_date={at(starts + timedelta(hours=3))}")[1])["data"]
-        except Exception as e:
-            problems.append(f"{when} (SIDEARM's list not read: {' '.join(str(e).split())[:120]})")
-            continue
-        listed = [x for x in (got if isinstance(got, list) else []) if (x.get("sport") or {}).get("shortname") == sport
-                  and SIDEARM_SCHOOLS[r["source_name"]] in [(x.get(t) or {}).get("school_global_id") for t in ("home_team", "away_team")]
-                  and datetime.fromisoformat((x.get("date_info") or {}).get("datetime_utc") or "1970-01-01T00:00:00Z")
-                          .astimezone(LOCAL).date() == day]
-        if not listed:
-            problems.append(f"{when} (not in SIDEARM's list: score at the final only)")
-            continue
-        files = [stat_file(x) for x in listed]
-        url = next((f for f in files if f and f != "later"), None)
-        if url is None and "later" not in files:
-            page = urlparse((listed[0].get("media") or {}).get("livestats") or "").netloc or "no live page"
-            problems.append(f"{when} (stats on {page}, not SIDEARM's: score at the final only)")
-        elif url and not robots_ok(url):
-            problems.append(f"{when} ({urlparse(url).netloc}'s robots.txt refuses its stats file)")
-    ready = len(games) - len(problems)
-    return [f"{head} {ready} of {len(games)} in the next 7 days ready for live scores"
+    now = now or datetime.now(LOCAL)
+    listed = game_watch.sidearm(games, today, get or runner.fetch)
+    found = game_watch.check(games, teams or {}, now, listed, robots_ok or runner.robots_ok)
+    problems = [f"{r['title']}, {game_watch.day_of(r)} ({'; '.join(why for _, _, x, why in found if x is r)})"
+                for r in games if any(x is r for _, _, x, _ in found)]
+    return [f"{head} {len(games) - len(problems)} of {len(games)} in the next 7 days ready for live scores"
             + (f"; {'; '.join(problems)}" if problems else "")]
-
-
-def stat_file(x):
-    """A listed game's stat-crew file, as live-scores' fileOf finds it: its feed; with no feed (SJU's games), the live
-    page's site's /api/livestats with the list's id; "later" for a feed still without its id (CSB's, until game day);
-    None for stats kept off SIDEARM (StatBroadcast, Presto)."""
-    media = x.get("media") or {}
-    feed = media.get("livestats_feed")
-    if feed:
-        return feed if re.fullmatch(r"https://[a-z0-9.-]+/api/livestats\?game_id=\d+", feed) else "later"
-    page = re.match(r"https://([a-z0-9.-]+)/sidearmstats/", media.get("livestats") or "")
-    return f"https://{page[1]}/api/livestats?game_id={x['id']}" if page and x.get("id") else None
 
 
 def long_titles(run):
@@ -884,7 +819,8 @@ def short_titles(out):
 def made_with(items, folder):
     """Each item from an Instagram collab post carries the places it was made with (`collabs`, social.post_pages),
     found by its link, the post's own (BP app town-feed 58). Each Event from a Facebook event's page carries what that
-    page said (`source_words`, social.listing), found by the event's number (BP app watch-every-place 24)."""
+    page said (`source_words`, social.listing), found by the event's number (BP app watch-every-place 24), and each Event
+    read from a social page its host's own words (`words`, host_words)."""
     path = folder / "pages.json"
     pages = json.loads(path.read_text()) if path.exists() else []
     by_url = {str(p.get("url") or "").rstrip("/").lower(): p["collabs"] for p in pages if p.get("collabs")}
@@ -894,6 +830,11 @@ def made_with(items, folder):
             it["collabs"] = by_url[str(it["source_url"]).rstrip("/").lower()]
         if isinstance(it, dict) and it.get("kind") == "event" and said.get(write_judged.facebook_event(it.get("source_url"))):
             it["source_words"] = said[write_judged.facebook_event(it["source_url"])]
+    # The host's own words, so a move to a place they don't name is held (write_judged.unsaid_move, BP app backlog 52).
+    for url, w in host_words(folder, items).items():
+        for it in items:
+            if isinstance(it, dict) and it.get("kind") == "event" and str(it.get("source_url") or "").strip() == url:
+                it["words"] = w
     return items
 
 
@@ -927,7 +868,10 @@ def write(run, dry_run):
         if not dry_run and not any(m.startswith("[morning]") for m in marks):
             save_fingerprints(run)
         # A social check's summary leaves the games to the morning's.
-        lines = summary_lines(prep, result, written) + marks + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
+        # A move its source's words don't name (write_judged.unsaid_move): the host's own listing answers it, else Jesse.
+        lines = summary_lines(prep, result, written) + [f"[check] {settled_check(db, i, c, dry_run, moved_to=to)}"
+                                                        for i, c, to in result.get("checks", [])] \
+            + marks + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
             + save_host_words(run, items, dry_run) + save_hours(run, hours, dry_run) \
             + ([] if prep.get("run") else waiting_lines(db)) + ([] if prep.get("run") else live_lines(db, today - timedelta(days=1)))
         print("\n".join(lines))
@@ -972,14 +916,10 @@ def _keep_from_post(run, items, dry_run, key, column, what):
     return [f"- Kept {what} for {kept} News"] if kept else []
 
 
-def save_host_words(run, items, dry_run):
-    """Each Event read from a social page keeps the host's own words on its mention (event_mentions.host_words; BP app
-    event-schedule 01): a Facebook event's About or a post's text, the page's `words` in pages.json (social.post_pages),
-    found by the Event's link, a Facebook event by its number. Newest words win, so the Monday and Saturday reads again
-    bring a schedule the host added later. The time-slot step (event_parts.py) reads them in place of the page it never
-    fetches. One line when any were kept, or when the database refused them (the column not live yet): the Events are
-    saved either way."""
-    path = run.folder / "pages.json"
+def host_words(folder, items):
+    """{an Event's link: its host's own words}: the page's `words` in pages.json (social.post_pages), found by the Event's
+    link, a Facebook event by its number."""
+    path = folder / "pages.json"
     pages = json.loads(path.read_text()) if path.exists() else []
     said = [(p["url"], p["words"]) for p in pages if isinstance(p, dict) and p.get("url") and p.get("words")]
     number = write_judged.facebook_event
@@ -990,6 +930,17 @@ def save_host_words(run, items, dry_run):
             w = next((w for u, w in said if number(url) and number(u) == number(url) or write_judged.same_link(u, url)), None)
             if w:
                 found[url] = w
+    return found
+
+
+def save_host_words(run, items, dry_run):
+    """Each Event read from a social page keeps the host's own words on its mention (event_mentions.host_words; BP app
+    event-schedule 01): a Facebook event's About or a post's text, the page's `words` in pages.json (social.post_pages),
+    found by the Event's link, a Facebook event by its number. Newest words win, so the Monday and Saturday reads again
+    bring a schedule the host added later. The time-slot step (event_parts.py) reads them in place of the page it never
+    fetches. One line when any were kept, or when the database refused them (the column not live yet): the Events are
+    saved either way."""
+    found = host_words(run.folder, items)
     if not found or dry_run:
         return [f"- Would keep the host's words with the mentions of {len(found)} Events"] if found else []
     kept = 0
@@ -1357,14 +1308,15 @@ def describe(run, dry_run):
 LISTED = "title,event_date,start_time,end_at,location,all_day,source_url,source_uid,source_name"
 
 
-def settled_check(db, event_id, line, dry_run, settle=main_source.settle):
+def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_to=None):
     """A helper's [check] line with what the Event's own listing on its host's page says (watch-every-place 65; Jesse,
     2026-12-09: "go closest to main source"): its day, start, end and a missing place are written from it, live, and
-    the line names the page. No listing we can read: the line as it was, for Jesse."""
+    the line names the page. The writer's held move (`moved_to`, BP app backlog 52): the place the listing names wins.
+    No listing we can read: the line as it was, for Jesse."""
     try:
         row = (db.rest("GET", f"club_events?select={LISTED}&id=eq.{quote(event_id)}") or [None])[0]
         feeds = main_source.bound_feeds(db) if row and str(row.get("source_uid") or "").startswith("bound:") else ()
-        got = row and settle(row, None, feeds=feeds)
+        got = row and settle(row, None, feeds=feeds, **({"moved_to": moved_to} if moved_to else {}))
         if not got:
             return line
         change, page = got
@@ -1549,6 +1501,7 @@ def finish(run, dry_run):
                        ("event photos", lambda: photo_lines(db, today)),
                        ("photo judge", lambda: judged_lines(run.folder)),
                        ("feed judge", lambda: feed_judge.report_lines(db, today)),
+                       ("learned", lambda: learned.report_lines(db, today)),
                        ("map spots", lambda: map_spots(run, dry_run)),
                        ("places", lambda: place_lines(db)),
                        ("owners' asks", lambda: ask_lines(db)),
@@ -2472,6 +2425,9 @@ def selftest():
     checks.append((settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: ({}, feed)).endswith("agrees with the card "
                    f"({feed}).") and settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: None) == ask,
                    "the listing says the card's: settled; no listing: the line as it was, for Jesse"))
+    seen = []
+    settled_check(CheckDb(), "e1", ask, True, settle=lambda *a, **k: seen.append(k.get("moved_to")), moved_to="Great Hall, Collegeville")
+    checks.append((seen == ["Great Hall, Collegeville"], "the writer's held move goes to the host's listing with its new place"))
     checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + missed_mornings_described() + live_games_told() + live_ahead_told() + photos_told() + credits_told()
     asked = []
 
@@ -2969,8 +2925,11 @@ def live_ahead_told():
     """live_ahead against SIDEARM's list of 2026-12-04, trimmed: SJU's home game (no feed), an away game on the home
     school's site and CSB's feed before its id are ready; a game missing from the list, one on StatBroadcast, a
     double-header, a site that refuses us and New York's St. John's are named."""
-    game = lambda title, day, sport, source="SJU Athletics", start="7 PM": {
-        "title": title, "event_date": day, "start_time": start, "source_name": source, "sport": sport}
+    made = iter(range(100))
+    game = lambda title, day, sport, source="SJU Athletics", start="7 PM", status="approved", teams=None: {
+        "id": f"g{next(made)}", "title": title, "event_date": day, "start_time": start, "source_name": source,
+        "sport": sport, "status": status,
+        "team_ids": teams or ["saint-johns" if source.startswith("SJU") else "saint-benedict", title.split(" vs ")[-1]]}
     listed = lambda i, utc, sport, home, away, page, feed=None: {
         "id": i, "date_info": {"datetime_utc": utc}, "sport": {"shortname": sport},
         "media": {"livestats": page, "livestats_feed": feed},
@@ -3002,28 +2961,46 @@ def live_ahead_told():
             game("SJU Hockey vs St. Olaf", "2026-12-10", "Hockey"),
             game("St. Olaf #15 Hockey vs CSB", "2026-12-11", "#15 Hockey", "CSB Athletics"),
             game("SJU Swimming vs Bethel", "2026-12-11", "Swimming and Diving")]
-    told = live_ahead(None, date(2026, 12, 4), rows, get, lambda url: "gojohnnies.com/api/livestats?game_id=9440" not in url)
+    teams = {t["team_ids"][-1]: {"name": t["team_ids"][-1], "logo": True, "local": False} for t in rows}
+    teams.update({"saint-johns": {"name": "Saint John's", "logo": True, "local": True},
+                  "saint-benedict": {"name": "Saint Benedict", "logo": True, "local": True}})
+    morning = datetime(2026, 12, 4, 6, tzinfo=LOCAL)
+    ahead = lambda rows, robots_ok=lambda url: True, teams=teams: live_ahead(None, date(2026, 12, 4), rows, teams, get,
+                                                                                robots_ok, morning)
+    told = ahead(rows, lambda url: "gojohnnies.com/api/livestats?game_id=9440" not in url)
     days_read = len(asked)
-    lonely = live_ahead(None, date(2026, 12, 4), [rows[4]], get, lambda url: True)
+    lonely = ahead([rows[4]])
+    # The Game watch's checks too: a team with no logo, a game waiting for it, SIDEARM's time not ours (learning-loops 25).
+    waiting = ahead([{**rows[0], "status": "waiting_logo", "team_ids": ["saint-johns", "uw-whitewater"]}],
+                    teams={**teams, "uw-whitewater": {"name": "UW-Whitewater", "logo": False, "local": False}})
+    moved = ahead([{**rows[0], "start_time": "1 PM"}])
 
     class Down:
         def rest(self, *a, **k):
             raise DbError("GET", "club_events", 503, "Service Unavailable")
     return [(told == ["- Live games ahead: 4 of 10 in the next 7 days ready for live scores; "
-                      "St. Olaf #15 Hockey vs CSB, Fri Dec 11 (its sport reads '#15 Hockey': not followed live); "
-                      "SJU Football vs DePauw, Sat Dec 5 (two games that day: not followed live); "
-                      "SJU Football vs DePauw, Sat Dec 5 (two games that day: not followed live); "
+                      "SJU Football vs DePauw, Sat Dec 5 (2 games that day: not followed live; no start time: not followed live); "
+                      "SJU Football vs DePauw, Sat Dec 5 (2 games that day: not followed live; "
+                      "stats on stats.statbroadcast.com, not SIDEARM's: score at the final only); "
                       "CSB Volleyball vs Concordia, Sat Dec 5 (not in SIDEARM's list: score at the final only); "
                       "SJU Soccer vs Hamline, Sun Dec 6 (gojohnnies.com's robots.txt refuses its stats file); "
-                      "SJU Hockey vs Bethel, Sun Dec 6 (not in SIDEARM's list: score at the final only)"],
-             "home, away and CSB's not-yet-id games are ready, and a game past SIDEARM's 2 days; a sport read under "
-             "another name, a game unlisted, two in a day, a refusing site and New York's St. John's are named"),
-            (days_read == 6 and all("start_date=" in u and "end_date=" in u for u in asked),
+                      "SJU Hockey vs Bethel, Sun Dec 6 (not in SIDEARM's list: score at the final only); "
+                      "St. Olaf #15 Hockey vs CSB, Fri Dec 11 (its sport reads '#15 Hockey': not followed live)"],
+             f"home, away and CSB's not-yet-id games are ready, and a game past SIDEARM's 2 days; a sport read under "
+             f"another name, a game unlisted, two in a day, a refusing site and New York's St. John's are named, each "
+             f"game with every reason: {told}"),
+            (days_read == 7 and all("start_date=" in u and "end_date=" in u for u in asked),
              "SIDEARM's list is read once for each game the live scores can follow, around its start"),
             (lonely == ["- Live games ahead: 0 of 1 in the next 7 days ready for live scores; SJU Football vs DePauw, "
                         "Sat Dec 5 (stats on stats.statbroadcast.com, not SIDEARM's: score at the final only)"],
              "a game whose stats are off SIDEARM is named"),
-            (live_ahead(None, date(2026, 12, 4), rows[-1:], get) == [], "a sport the live scores don't follow adds no line"),
+            (waiting == ["- Live games ahead: 0 of 1 in the next 7 days ready for live scores; SJU Basketball vs St. Olaf, "
+                         "Sat Dec 5 (UW-Whitewater has no logo; waiting_logo: not in the Town feed, not followed live)"],
+             f"a game with no logo, waiting for it, is named: {waiting}"),
+            (moved == ["- Live games ahead: 0 of 1 in the next 7 days ready for live scores; SJU Basketball vs St. Olaf, "
+                       "Sat Dec 5 (SIDEARM lists 5 PM, our row 1 PM: live from the wrong time)"],
+             f"a game SIDEARM lists at another time is named: {moved}"),
+            (ahead(rows[-1:]) == [], "a sport the live scores don't follow adds no line"),
             (live_ahead(Down(), date(2026, 12, 4)) == ["- Live games ahead: not read (Supabase GET club_events failed 503: "
                                                        "Service Unavailable)"], "a database that can't be read is one line")]
 
@@ -3241,7 +3218,10 @@ def steps_alone():
             out.mkdir()
             db = FakeDb({"milk|https://m/events": {"last_hash": "old", "last_checked_at": "2026-10-19"}},
                         {"club_events?select=team_ids": lambda *a: [], "club_events?select=title&": lambda *a: [], "club_events?select=": lambda *a: [dict(r) for r in rows],
-                         "rpc/apply_judged": added, "rpc/event_picture": {}})
+                         "rpc/apply_judged": added, "rpc/event_picture": {},
+                         # One ledger row (learning-loops 03): the Town data loop fixed one Miss in the night.
+                         "rpc/learned_since": {"loops": ["town_data"], "runs": [{"loop": "town_data", "started_at": "2026-10-20T07:00:00+00:00", "misses": 1, "fixed": 1}],
+                                               "learned": [{"loop": "town_data", "key": "k", "status": "fixed", "repeats": 0}]}})
             run = lambda minutes=None: Run(out, day, db, minutes=minutes)
             run().prepared({"today": str(day), "fetched": 2, "changed": 1, "to_read": 1, "failed": [], "readers": []})
             (out / "judged.jsonl").write_text(json.dumps(write_judged.item(title=long_title)) + "\n")
@@ -3327,6 +3307,8 @@ def steps_alone():
          and report.rstrip().endswith("[ready] no line from this morning's Ready step: ready.py morning didn't run, or stopped before its line"),
          f"finish run again sends only what was left (the stopped write again), then the Abouts, standouts and report, which "
          f"says when no Ready line was kept: {finished}"),
+        ("\nLearned\n- Town data: 1 in, 1 fixed, 0 waiting, 0 Repeats\n" in report,
+         f"the report row has the Learned block from the ledger (learning-loops 03): {report[report.find('[feed judge]'):][:300]!r}"),
         ([c[1] for c in finished_again] == ["morning_reports?on_conflict=day"] and again == report,
          f"finish once more writes nothing new but the report's one row, and says the same: {finished_again}"
          + ("" if again == report else f"\n--- first report:\n{report}\n--- again:\n{again}")),

@@ -114,6 +114,38 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(owner.mark, PlacePicture(url: URL(string: "https://x/fest.jpg")!, kind: .photo))
     }
 
+    /// business-accounts 14: switched to your Place, You is its page; switched back or waiting, your Profile; a Place
+    /// Search hasn't read waits while Search reads, then falls back to your Profile; an Organizer's is its page.
+    func testSwitchedToYourPlaceYouShowsItsPage() async {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#)
+        server.answers["rpc/place_mark"] = .init(body: "null")
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        await owner.refresh()
+        var place = SearchItem(id: "p:1", kind: .business, name: "Bad Habit Brewing")
+        place.entryId = "bad-habit-brewing"
+
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile, "not switched: your Profile")
+        owner.asPlace = true
+        defer { owner.asPlace = false }
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .place(place))
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: false), .loading, "Search still reading")
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .profile, "Search has no page for it")
+        let coldStart = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        XCTAssertEqual(coldStart.youShows(places: [place], placesLoaded: true), .loading,
+                       "switched on this phone, Claim not read yet: never your Profile first")
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"waiting","kind":"place"}]"#)
+        await owner.refresh()
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile, "waiting: never switched")
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
+        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival","picture":null}]"#)
+        await owner.refresh()
+        owner.asPlace = true
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .page(id: "9f0c", name: "Millstream Arts Festival"))
+    }
+
     func testAWrongCodeStaysAndShakes() async {
         let server = FakeServer()
         server.answers["rpc/check_claim_code"] = .init(body: #""wrong""#)
@@ -158,6 +190,34 @@ final class BusinessClaimTests: XCTestCase {
     func testTheEmailBoxTakesThePartBeforeTheAt() {
         XCTAssertEqual(ClaimAPI.local(" jo hn@x.com"), "john")
         XCTAssertEqual(ClaimAPI.local("owner"), "owner")
+    }
+
+    func testFindKeepsWhatItAnsweredAndAFailedReadShowsNoOldMatches() async {
+        let server = FakeServer()
+        server.answers["rpc/match_places"] = .init(body: """
+            [{"entry_id":"bad-habit-brewing","name":"Bad Habit Brewing","address":"25 College Ave N",
+              "logo_url":null,"email_domain":null,"phone_match":false}]
+            """)
+        let flow = flow(server, start: .find)
+        flow.query = "bad "
+        await flow.search()
+        XCTAssertEqual(flow.answered, "bad", "back from a match shows these at once, no second wait")
+        server.answers["rpc/match_places"] = .init(status: 500, body: "{}")
+        flow.query = "bad h"
+        await flow.search()
+        XCTAssertNil(flow.matches, "the last letters' matches never rise in again under the new ones")
+        XCTAssertNil(flow.answered)
+        XCTAssertEqual(flow.line, "No connection. Try again.")
+    }
+
+    func testFindSaysHiAndMarksTheTypedLetters() {
+        XCTAssertEqual(ClaimFlow.hello("Sam Rivera"), "Hi Sam,")
+        XCTAssertNil(ClaimFlow.hello(""), "no name: the question alone")
+        let sals = "Sal's Bar & Grill", cedar = "Cedar Street Salon & Spa"
+        XCTAssertEqual(ClaimFlow.typed(in: sals, " sal ").map { String(sals[$0]) }, "Sal")
+        XCTAssertEqual(ClaimFlow.typed(in: cedar, "SAL").map { String(cedar[$0]) }, "Sal")
+        XCTAssertNil(ClaimFlow.typed(in: sals, "zz"))
+        XCTAssertNil(ClaimFlow.typed(in: sals, "  "))
     }
 
     // Onboarding: a business sign-up.

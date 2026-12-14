@@ -59,6 +59,8 @@ struct ChatEvent: Hashable, Decodable {
     let card: FeedCardItem?
 
     init(from decoder: Decoder) { card = (try? UpcomingEvent(from: decoder)).map { FeedCardItem($0) } }
+
+    init(card: FeedCardItem?) { self.card = card }
 }
 
 /// What a Going chat's or a Group chat's row asks. Whether you're in is the app's own to know, so this read can't

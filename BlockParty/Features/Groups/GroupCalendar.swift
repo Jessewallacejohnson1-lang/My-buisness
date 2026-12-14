@@ -105,7 +105,7 @@ enum GroupCalendarMetric {
     static let meetsGap: CGFloat = 8
 }
 
-/// The Calendar on the Group page: the month, the picked day's list, Add when you meet.
+/// The Group's Calendar page (its card on the Group page opens it): the month, the picked day's list, Add when you meet.
 struct GroupCalendarView: View {
     let plans: [DailyEvent]
     /// Shows the +: the caller may add an Event.
@@ -167,17 +167,12 @@ struct GroupCalendarView: View {
 
     // MARK: The month
 
-    /// "Calendar", ‹ November ›, and the +.
+    /// ‹ November › and the +, under the Calendar page's title (start-a-group 10).
     private func head(_ month: Date, months: [Date], today: Date) -> some View {
         let index = months.firstIndex(of: month) ?? 0
         let thisYear = EventCalendar.calendar.component(.year, from: today)
         let year = EventCalendar.calendar.component(.year, from: month)
         return HStack(spacing: 0) {
-            Text("Calendar")
-                .font(.displaySemi(17))
-                .foregroundStyle(Hue.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
             arrow("chevron.left", label: "Previous month", to: index > 0 ? months[index - 1] : nil, today: today)
             Text(Town.format(month, year == thisYear ? "MMMM" : "MMMM yyyy"))
                 .font(.sansSemibold(16))

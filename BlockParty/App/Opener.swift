@@ -98,6 +98,8 @@ final class Opener {
     @ObservationIgnored var hasWords: (TownNews) async -> Bool = { await NewsPostWords.shared.caption($0.id) != nil }
     @ObservationIgnored var userId: () -> String? = { AuthStore.shared.userId?.lowercased() }
     @ObservationIgnored var hasAccount: () -> Bool = { AuthStore.shared.hasAccount }
+    /// Your chats, read fresh (the session's `ChatBook`), for an alert's chat.
+    @ObservationIgnored var readChats: () async -> [Chat]? = { nil }
     /// Whether a Place's page would draw whole in its first frame: its cover photo decoded, its Events read.
     @ObservationIgnored var placeDrawn: (SearchItem) -> Bool = { _ in true }
     /// Reads what `placeDrawn` waits on.
@@ -108,6 +110,7 @@ final class Opener {
     @ObservationIgnored private var placeOpening: String?
 
     @ObservationIgnored private let search: SearchModel
+    @ObservationIgnored private let calendar: EventCalendarModel
     @ObservationIgnored private let feed: TownFeed
     @ObservationIgnored private let actions: RealLifeActions
     @ObservationIgnored private let groups: GroupsModel
@@ -120,6 +123,7 @@ final class Opener {
 
     init(search: SearchModel, feed: TownFeed, actions: RealLifeActions, groups: GroupsModel, friends: FriendsBook) {
         self.search = search
+        calendar = search.calendar
         self.feed = feed
         self.actions = actions
         self.groups = groups
@@ -257,14 +261,14 @@ final class Opener {
 
     private func placeIsDrawn(_ item: SearchItem) -> Bool {
         let photo = item.photos.first.map { FeedCardImageLoader.shared.largest(for: $0.url) != nil } ?? true
-        let events = item.entryId.map { search.placeEventIDs[$0] != nil } ?? true
+        let events = item.entryId.map { calendar.placeEventIDs[$0] != nil } ?? true
         return photo && events
     }
 
     private func readPlaceAhead(_ item: SearchItem) async {
         // Both at once.
         let photo = Task { if let url = item.photos.first?.url { await FeedCardImageLoader.shared.ready(url, box: Self.coverBox, scale: 3) } }
-        if let entry = item.entryId { await search.loadPlaceEvents(entry) }
+        if let entry = item.entryId { await calendar.loadPlace(entry) }
         await photo.value
     }
 
@@ -274,17 +278,30 @@ final class Opener {
         last = .push(AnyHashable(page))
     }
 
-    /// A neighbour's code or a Group's link caught above the account gate, once the launch and the Done island are
-    /// over, so it opens where it can be seen (Jesse, 2026-11-06).
+    /// What waited above the account gate (`Waiting`), opened once the launch and the Done island are over, so it
+    /// opens where it can be seen (Jesse, 2026-11-06). The answer is the reads some kinds wait on first, for tests.
     @discardableResult
-    func openWaiting(_ code: inout WaitingCode, ready: Bool) -> [Task<Void, Never>] {
-        var reads: [Task<Void, Never>] = []
-        if let taken = code.take(ready: ready), let read = open(.code(taken.id, addFriend: taken.addFriend)) {
-            reads.append(read)
+    func openWaiting(_ waiting: inout Waiting, ready: Bool) -> [Task<Void, Never>] {
+        waiting.take(ready: ready).compactMap { kind in
+            switch kind {
+            case .code(let id, let addFriend): return open(.code(id, addFriend: addFriend))
+            case .groupLink(let id): return open(.groupLink(id))
+            case .eventLink(let id): return open(.eventLink(id))
+            // A tap's link waits as that link (`Waiting.tapped`).
+            case .tap(.link): break
+            case .tap(.bell): open(.notifications)
+            case .tap(.town): open(.tab(.town))
+            case .tap(.you): open(.tab(.you))
+            // The chats are read first, since a new one may not be on the list yet; one that still isn't (left, or
+            // blocked since) opens Messages (notifications 02).
+            case .tap(.chat(let id)):
+                return Task {
+                    let chat = await readChats()?.first { $0.chatId.lowercased() == id }
+                    open(.chat(chat.map(ChatRoute.chat) ?? .messages))
+                }
+            }
+            return nil
         }
-        if let group = code.takeGroup(ready: ready), let read = open(.groupLink(group)) { reads.append(read) }
-        if let event = code.takeEvent(ready: ready), let read = open(.eventLink(event)) { reads.append(read) }
-        return reads
     }
 
     /// Back after iOS shut the app down: the Event page on top while the feed still has it (`LeftOff`).
@@ -392,5 +409,86 @@ final class Opener {
                 last = .groupNotReady
             }
         }
+    }
+}
+
+extension Opener {
+    /// What waits for the tabs (codebase-health-4 06): links and alert taps, caught above the account gate so it's
+    /// known whether a code came with no account and it's all let go when an account ends. Left to SwiftUI, a link
+    /// opened behind the Welcome waits for the next `onOpenURL` to appear, whoever's account that is. In memory only:
+    /// if iOS closes the app first it's forgotten (Jesse, 2026-11-06). One of each kind waits, a newer one in its
+    /// place; a new alert kind is its `Push.Tap` case and its line in `openWaiting`.
+    nonisolated struct Waiting {
+        enum Kind: Equatable {
+            /// A neighbour's code from the iPhone camera (friends 07). `addFriend`: opened with no account, the
+            /// request goes by itself once they have one; someone who already had one taps Add friend.
+            case code(String, addFriend: Bool)
+            /// A Group's link (start-a-group 07).
+            case groupLink(String)
+            /// An Event's link (share-sheet 03).
+            case eventLink(String)
+            /// An alert's tap that isn't a link (notifications 02, 03): a chat, the bell, Town or You.
+            case tap(Push.Tap)
+
+            /// The order they open in when several wait; a chat after the others, as it reads first. Two of one
+            /// place never wait together.
+            fileprivate var place: Int {
+                switch self {
+                case .code: 0
+                case .groupLink: 1
+                case .eventLink: 2
+                case .tap(.chat): 4
+                case .tap: 3
+                }
+            }
+        }
+
+        private(set) var kinds: [Kind] = []
+
+        private mutating func wait(_ kind: Kind) {
+            kinds.removeAll { $0.place == kind.place }
+            kinds.append(kind)
+            kinds.sort { $0.place < $1.place }
+        }
+
+        /// `signedOut`: the launch has looked and found no account. While it's still looking that's false, and
+        /// `foundNoAccount` puts it right. Whether the URL was a neighbour's code, a Group's link or an Event's;
+        /// anything else is let go and leaves what waits alone.
+        @discardableResult
+        mutating func opened(_ url: URL, signedOut: Bool) -> Bool {
+            if let id = GroupLink.groupID(from: url) {
+                wait(.groupLink(id))
+            } else if let id = EventLink.eventID(from: url) {
+                wait(.eventLink(id))
+            } else if let id = YourCode.userID(from: url) {
+                // Nothing shows that it was caught, so they may scan again once they have an account.
+                wait(.code(id, addFriend: addsFriend || signedOut))
+            } else {
+                return false
+            }
+            return true
+        }
+
+        private var addsFriend: Bool { kinds.contains { if case .code(_, true) = $0 { true } else { false } } }
+
+        /// A tap on an alert, once the launch has found the account.
+        mutating func tapped(_ tap: Push.Tap) {
+            if case .link(let url) = tap { opened(url, signedOut: false) } else { wait(.tap(tap)) }
+        }
+
+        /// The launch finished looking and found no account.
+        mutating func foundNoAccount() {
+            kinds = kinds.map { if case .code(let id, _) = $0 { .code(id, addFriend: true) } else { $0 } }
+        }
+
+        /// What to open now, once. Nothing until `ready`, and it stays till then.
+        mutating func take(ready: Bool) -> [Kind] {
+            guard ready else { return [] }
+            defer { kinds = [] }
+            return kinds
+        }
+
+        /// An account ended: what it was waiting for isn't the next person's.
+        mutating func forget() { kinds = [] }
     }
 }

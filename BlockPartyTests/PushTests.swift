@@ -78,24 +78,6 @@ final class PushTests: XCTestCase {
         XCTAssertNil(Push.Tap(["chat": "not a chat"]))
     }
 
-    func testAnAlertsEventLinkWaitsAsAnySharedLinkDoes() {
-        var code = WaitingCode()
-        XCTAssertTrue(code.opened(URL(string: "https://blockpartymn.com/e/11111111-2222-3333-4444-555555555555")!, signedOut: false))
-        XCTAssertNil(code.takeEvent(ready: false))
-        XCTAssertEqual(code.takeEvent(ready: true), "11111111-2222-3333-4444-555555555555")
-    }
-
-    func testAnAlertsChatWaitsForTheTabsOnceAndGoesWithTheAccount() {
-        var code = WaitingCode()
-        code.openChat("c1")
-        XCTAssertNil(code.takeChat(ready: false), "not before the tabs are up")
-        XCTAssertEqual(code.takeChat(ready: true), "c1")
-        XCTAssertNil(code.takeChat(ready: true), "once")
-        code.openChat("c2")
-        code.forget()
-        XCTAssertNil(code.takeChat(ready: true), "not the next account's")
-    }
-
     func testTheLastTapIsTakenOnce() {
         let taps = PushTaps()
         taps.waiting = .chat("c1")

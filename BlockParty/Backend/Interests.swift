@@ -164,7 +164,7 @@ enum Interests {
         migrate(tags.map { legacy[$0]?.first ?? $0 })
     }
 
-    /// Edit Profile's 12 rows (BP app onboarding 48, Jesse 2026-11-19): the Interests step's 12 circles, in its
+    /// Edit Profile's 13 rows (BP app onboarding 48, Jesse 2026-11-19; Business & networking, friends 10): Schools and the Interests step's 12 circles, in its
     /// order, each a row that picks at once or opens to the smaller picks. Schools opens to the kinds of school.
     static let rows = [
         InterestRow("schools", "🏫", "Schools", .schools),
@@ -195,9 +195,11 @@ enum Interests {
             InterestPick(label: "Town meetings", ids: ["town_meetings"]),
             InterestPick(label: "Volunteering & giving", ids: ["volunteering"]),
         ])),
+        // Its pick asks once for your LinkedIn (BP app friends 10, Jesse 2026-12-11: a 12th circle, a 13th row).
+        InterestRow("networking", "💼", "Business & networking", saves: [LinkedIn.interest]),
     ]
 
-    /// The Interests step's 11 photo circles (BP app onboarding 48): one for each row, picking all it holds in
+    /// The Interests step's 12 photo circles (BP app onboarding 48, friends 10): one for each row, picking all it holds in
     /// one tap. Schools has none: they have a step of their own after Follow 3 (onboarding 61).
     static let circles: [InterestPick] = rows.compactMap { row in
         switch row.kind {

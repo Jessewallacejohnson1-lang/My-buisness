@@ -10,6 +10,10 @@ verify_jwt = false
 [functions.weather]
 verify_jwt = false
 
+# pg_cron's call every 5 minutes carries no login; files.json's own time paces it (functions/town-files/index.ts).
+[functions.town-files]
+verify_jwt = false
+
 # Only the server sends, with the project's secret key or the send-only key, neither a login: functions/send-push/index.ts
 # checks them.
 [functions.send-push]

@@ -223,6 +223,10 @@ nonisolated enum Hue {
     static let dateTileFoot  = Color(hex: 0x141416)
     /// The month on it, Apple Music's red (measured).
     static let dateTileMonth = Color(hex: 0xE85E53)
+    /// The small map's pin with no picture (BP app inside-cards 41), `dateTileMonth` lit from the top: lighter at its
+    /// head, darker at its point (the mock's pin A in red).
+    static let mapPinTop     = Color(hex: 0xF2786E)
+    static let mapPinFoot    = Color(hex: 0xC9443A)
 
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
@@ -300,6 +304,17 @@ nonisolated enum Hue {
     /// The glass behind a pale logo that vanishes on the milky one: the night's own colour, so it shows dark.
     static let followGlassDark = Color(hex: 0x171B30, alpha: 0.8)
 
+    // MARK: Connect LinkedIn (BP app friends 10, `references/linkedin-networking/`, mock v3)
+
+    /// LinkedIn's own blue (brand.linkedin.com), on Open LinkedIn.
+    static let linkedIn      = Color(hex: 0x0A66C2)
+    /// The card's close: Apple's grey at 22% (mock v3 `.x`).
+    static let linkedInClose = Color(hex: 0x78787F, alpha: 0.22)
+    /// The paste box on the glass: white at 80% (mock v3 `.cbox`).
+    static let linkedInBox   = Color(hex: 0xFFFFFF, alpha: 0.8)
+    /// The profile's LinkedIn pill (mock v3 `.lpill`).
+    static let linkedInPill  = Color(hex: 0xEFEFED)
+
     // MARK: Insights in Shopify's analytics look (BP app business-accounts 11, `references/insights/shopify.html`)
 
     /// Sampled from Shopify's Mobbin frames (`references/insights/SOURCES.md`); light only, as Shopify draws them.
@@ -351,10 +366,12 @@ nonisolated enum Hue {
     /// The Welcome's white pills, and pressed (ticket 25 mock).
     static let welcomePill = Color(hex: 0xFFFFFF)
     static let welcomePillDown = Color(hex: 0xECECEA)
+    /// The Welcome's glass pills: Apple's glass tinted dark grey, white words (Jesse, 2026-12-11, BP app onboarding 64;
+    /// the shade and its 62% are the mock's, the agent's pick).
+    static let welcomeGlass = Color(hex: 0x2C2C2E, alpha: 0.62)
+    static let welcomeGlassInk = Color(hex: 0xFFFFFF)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
-    /// The Done island's black (onboarding 24): the Dynamic Island's own, so the pill grows out of it unseen.
-    static let island        = Color(hex: 0x000000)
     /// A person's empty photo, Instagram's blank profile picture measured from its sign-up
     /// (BP app references/onboarding-name-photo): a blue-grey circle and a near-white figure.
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).
@@ -447,6 +464,20 @@ nonisolated enum Hue {
     /// Block, Delete and "View profile".
     static let chatButton    = Color(light: 0xF1F2F6, dark: 0x2A2A27)
     static let chatViewProfile = Color(light: 0xEEF2F5, dark: 0x2A2A27)
+
+    // MARK: The Friends tab's cards, Clubhouse's (BP app friends 11, `references/group-inside/mock.css`). An unread
+    // card is `onboardingCream`, a read one white with `onboardingCreamRing`. The dark partners are guessed.
+
+    /// The line over a card's title: its name, or its day and place (`.lab`).
+    static let cardLabel     = Color(light: 0x55544F, dark: 0x9C9A93)
+    /// A card's time and day under its title (`.s`).
+    static let cardWhen      = Color(light: 0x8A8984, dark: 0x77756F)
+    /// The +14 at the end of a heap of faces, and its words (`.more`).
+    static let crowdMore     = Color(light: 0xEDEBE3, dark: 0x2E2E2A)
+    static let crowdMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
+    /// An empty pill's three grey faces, the middle one darker (`.g3`).
+    static let ghostFace     = Color(light: 0xE5E5E2, dark: 0x2E2E2A)
+    static let ghostFaceMid  = Color(light: 0xD6D6D2, dark: 0x3A3A35)
     static let chatBlock     = Color(hex: 0xED4956)
     /// The line under a chat's bar and over a request's buttons.
     static let chatLine      = Color(light: 0xEDEDED, dark: 0x33332E)
@@ -461,6 +492,26 @@ nonisolated enum Hue {
     /// The held row and menu's lift: 24 pt soft at 14%, and a half-point edge at 6%.
     static let chatHoldShadow = Color.black.opacity(0.14)
     static let chatHoldEdge   = Color.black.opacity(0.06)
+
+    // MARK: A Group page's cards (BP app start-a-group 10, Figma frames 4 and 5: Clubhouse's cards)
+    // The mock is the light look only; each dark partner is the app's dark grey tinted toward its colour, guessed.
+
+    /// The Admin's six card colours, the mock's swatches in order.
+    static let groupCream    = Color(light: 0xF6F5EE, dark: 0x23231F)
+    static let groupGreen    = Color(light: 0xE4EFDF, dark: 0x222B22)
+    static let groupBlue     = Color(light: 0xE3ECF6, dark: 0x1F2630)
+    static let groupPink     = Color(light: 0xF4E4E1, dark: 0x2E2224)
+    static let groupLilac    = Color(light: 0xECE5F4, dark: 0x28232F)
+    static let groupSand     = Color(light: 0xF6EDD5, dark: 0x2D2A1E)
+    /// A card's label ("Next", "Members") and the members' +36.
+    static let groupLabel    = Color(light: 0x55544F, dark: 0x9C9A93)
+    /// A card's small line under its title ("Millstream Park", "2m").
+    static let groupQuiet    = Color(light: 0x8A8984, dark: 0x9C9A93)
+    /// The +9 at the end of a heap of faces, and its words.
+    static let groupMore     = Color(light: 0xEDEBE3, dark: 0x33332E)
+    static let groupMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
+    /// A swatch's edge in Edit group, and the picked one's ring.
+    static let groupSwatchEdge = Color(light: 0xDAD9D3, dark: 0x45443D)
 
     /// Your bubble's colour at a height on Instagram's 852 pt screen: violet at the top to blue at the bottom.
     /// Measured at 338, 586, 714 and 790; the two ends are guessed.

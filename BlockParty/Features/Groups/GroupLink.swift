@@ -33,6 +33,8 @@ nonisolated enum GroupLink {
 /// Invite friends' row of round buttons (frame 5): Share link (Block Party's share sheet), Copy link, Code.
 struct GroupInviteWays: View {
     let group: TownGroup
+    /// In the middle, as Invite friends from a Group page has them (start-a-group 10, frame 7).
+    var centered = false
     @State private var copied = false
     @State private var showingCode = Self.codeAtLaunch
 
@@ -47,6 +49,7 @@ struct GroupInviteWays: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            if centered { Spacer(minLength: 0) }
             way("Share link") {
                 Image(systemName: "square.and.arrow.up").font(.glyph(21, weight: .medium)).foregroundStyle(Hue.ink)
             } action: {
@@ -72,7 +75,7 @@ struct GroupInviteWays: View {
             Spacer(minLength: 0)
         }
         // The first circle's edge on the friends' faces' line.
-        .padding(.horizontal, FriendsMetric.side - (FriendsMetric.waySlot - FriendsMetric.wayCircle) / 2)
+        .padding(.horizontal, centered ? 0 : FriendsMetric.side - (FriendsMetric.waySlot - FriendsMetric.wayCircle) / 2)
         .padding(.vertical, FriendsMetric.waysPadBottom)
         .sheet(isPresented: $showingCode) { GroupCodeSheet(group: group) }
         .animation(.easeInOut(duration: 0.18), value: copied)

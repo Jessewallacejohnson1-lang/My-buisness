@@ -26,6 +26,10 @@ final class ProfileModel {
     /// Profile's bio, and the counts and groups `get_profile` sends (BP app references/profile-remake).
     /// Nil until read; an anonymous account has none.
     var bio = ""
+    /// Your LinkedIn profile link (BP app friends 10), from your row; nil when you have none.
+    var linkedin: String?
+    /// Your row has been read for this account, so `linkedin` and `interestIds` are the server's.
+    private(set) var rowRead = false
     var extras: ProfileExtras?
     /// `get_profile` has answered, or failed, for this account: till then a real account's Profile
     /// holds the counts' place with a skeleton (`countsLoading`), and never after a failure.
@@ -151,6 +155,8 @@ final class ProfileModel {
         // Onboarding went away for a while; a row made then has only its own stamp.
         sinceLabel = ProfileModel.since(from: row.onboardedAt ?? row.createdAt)
         bio = row.bio ?? ""
+        linkedin = row.linkedinUrl
+        rowRead = true
         plansToFriends = row.plansToFriends ?? true
         plansToNeighbors = row.plansToNeighbors ?? true
         suggestMe = row.suggestMe ?? true
@@ -184,6 +190,8 @@ final class ProfileModel {
         onboardedAt = nil
         isAdmin = false
         bio = ""
+        linkedin = nil
+        rowRead = false
         extras = nil
         extrasAnswered = false
         loaded = false

@@ -157,6 +157,28 @@ test('finish: the morning report is one row a morning, the last finish kept, and
   }
 });
 
+// BP app learning-loops 03: the Learned block's read also names every loop that ever ran (one with no run since says
+// "did not run"), the runs of the last 7 days (the loops' share of the week), and every row still waiting for Jesse.
+test("finish: the Learned block's read has every loop that ran, the week's runs and what still waits", async () => {
+  await db.exec(`
+    insert into private.learned (loop, kind, key, seen_at, quote, status, repeats, repeated_at, updated_at) values
+      ('town_data', 'takeout', 'sjbp.org|not_event', now() - interval '9 days', 'Bingo is not an event', 'fixed', 1,
+       now() - interval '1 hour', now() - interval '1 hour'),
+      ('town_data', 'takeout', 'old|key', now() - interval '7 days', 'Fixed a week ago', 'fixed', 0, null, now() - interval '7 days'),
+      ('town_data', 'reader_failed', 'firecrawl|410', now() - interval '10 days', 'Gone', 'stopped', 2, null, now() - interval '10 days'),
+      ('agents', 'hook', 'stop|hook', now() - interval '4 days', 'Waits', 'waiting', 0, null, now() - interval '4 days');
+    insert into private.learned_runs (loop, started_at, use_before, use_after) values
+      ('town_data', now() - interval '2 hours', 40, 42), ('town_data', now() - interval '3 days', 30, 31),
+      ('agents', now() - interval '20 days', 10, 11);`);
+  const [{ l }] = await asJob('finish: learned_since', 'select public.learned_since($1) as l',
+                              [new Date(Date.now() - 6 * 3600e3).toISOString()]);
+  assert.deepEqual(l.learned.map((m) => [m.key, m.status, m.repeats, m.quote]), [['sjbp.org|not_event', 'fixed', 1, 'Bingo is not an event'],
+                   ['firecrawl|410', 'stopped', 2, 'Gone'], ['stop|hook', 'waiting', 0, 'Waits']]);
+  assert.deepEqual(l.runs.map((r) => [r.loop, r.use_before, r.use_after]), [['town_data', 40, 42], ['town_data', 30, 31]]);
+  assert.deepEqual(l.loops, ['agents', 'town_data']);
+  await db.exec('delete from private.learned; delete from private.learned_runs');
+});
+
 test('photos, map spots and hours: the photo, social and accounts routines and the finish', async () => {
   await db.query(`insert into public.places (entry_id, name, lat, lon, family) values ('hayloft', 'Hayloft Farm', 45.56, -94.32, 'food')`);
   const { rows: [{ id }] } = await db.query(`insert into public.club_events (status, title, event_date, location,
@@ -536,6 +558,82 @@ test('the feed judge: a fix is no move, what a neighbour is Going to is never ta
   await db.exec('set role watch');
   await assert.rejects(db.query(`insert into public.feed_judgments (event_id, title, read_as, outcome) values ($1, 'x', 'x', 'fine')`, [band]), /permission denied/);
   await db.exec('reset role');
+});
+
+// BP app learning-loops 02: the nightly job writes the ledger on the Mac as the owner; the morning run's Learned block
+// reads it as watch, through the one function the API can reach (it serves only schema public).
+test("the Learning loops' ledger: the morning run reads it and never writes it; no one in the app sees it", async () => {
+  await db.query(`insert into private.learned (loop, kind, key, seen_at, quote) values
+    ('town_data', 'reader_failed', 'firecrawl: HTTP Error 410', now() - interval '3 hours', 'Firecrawl: HTTP Error 410: Gone')`);
+  await db.query(`insert into private.learned (loop, kind, key, seen_at, updated_at) values
+    ('town_data', 'photo', 'before the last report', now() - interval '3 days', now() - interval '3 days')`);
+  await db.query(`insert into private.learned_runs (loop, use_before, use_after, misses, fixed) values ('town_data', 41, 44, 1, 0)`);
+  // ledger.py's add finds a key's one row by this: a second row for it is refused.
+  await assert.rejects(db.query(`insert into private.learned (loop, kind, key, seen_at) values
+    ('town_data', 'reader_failed', 'firecrawl: HTTP Error 410', now())`), /duplicate key/);
+  // A run row names one of the five loops, as a Miss row does.
+  await assert.rejects(db.query(`insert into private.learned_runs (loop) values ('town-data-loop')`), /check constraint/);
+  // As PostgREST calls POST /rpc/learned_since with the Watch key.
+  const [{ r }] = await asJob('finish: learned_since', 'select public.learned_since($1) as r',
+                              [new Date(Date.now() - 86400e3).toISOString()]);
+  assert.deepEqual(r.learned.map((l) => [l.loop, l.key, l.status, l.repeats, l.quote]),
+                   [['town_data', 'firecrawl: HTTP Error 410', 'new', 0, 'Firecrawl: HTTP Error 410: Gone']]);
+  assert.deepEqual(r.runs.map((x) => [x.loop, x.use_before, x.use_after, x.misses, x.fixed]), [['town_data', 41, 44, 1, 0]]);
+  await db.exec('set role watch');
+  for (const sql of [`insert into private.learned (loop, kind, key, seen_at) values ('agents', 'x', 'y', now())`,
+                     `update private.learned set status = 'fixed'`, 'delete from private.learned',
+                     `insert into private.learned_runs (loop) values ('agents')`, 'update private.learned_runs set note = null']) {
+    await assert.rejects(db.query(sql), /permission denied/, sql);
+  }
+  await db.exec('reset role');
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query('select * from private.learned'), /permission denied/, role);
+    await assert.rejects(db.query('select * from private.learned_runs'), /permission denied/, role);
+    await assert.rejects(db.query('select public.learned_since(now())'), /permission denied/, role);
+    await db.exec('reset role');
+  }
+});
+
+// BP app learning-loops 27: the Game watch's day job on the Mac writes a record per game and slot as the owner (BP app
+// game_day.py, its SQL as here); the database's own warning (ticket 28) reads it; the morning run may read it as watch.
+test("the Game watch's day records: one per game and slot, run again it updates; watch reads, the app doesn't", async () => {
+  const id = '27a00000-0000-4000-8000-000000000027';
+  await db.query(`insert into public.club_events (id, status, title, event_date, start_time)
+                  values ($1, 'approved', 'SJU Football vs Trine', current_date + 1, '12 PM')`, [id]);
+  // game_day.py's Live.started and Live.record, word for word.
+  const start = () => db.query(`insert into private.game_day_runs as r (event_id, slot, state)
+    select v.e::uuid, v.s, 'started' from (values ('${id}', 'two_hours')) as v(e, s)
+    on conflict (event_id, slot) do update set ran_at = now() where r.state = 'started'`);
+  const save = (fixed, tried, left, capped) => db.query(`insert into private.game_day_runs
+    (event_id, slot, state, fixed, tried, left_why, capped)
+    select v.e::uuid, v.s, 'done', v.f, v.t, v.l::jsonb, v.c from (values ('${id}', 'two_hours', ${fixed}, ${tried}, ${left},
+    ${capped})) as v(e, s, f, t, l, c)
+    on conflict (event_id, slot) do update set ran_at = now(), state = 'done', fixed = excluded.fixed,
+    tried = excluded.tried, left_why = excluded.left_why, capped = excluded.capped`);
+  const now = async () => (await db.query('select state, fixed, tried, left_why, capped from private.game_day_runs')).rows;
+  await start();
+  assert.deepEqual(await now(), [{ state: 'started', fixed: 0, tried: 0, left_why: null, capped: false }]);
+  await save(0, 2, `'[{"check": "logo", "why": "the fix failed", "miss": "Homecoming: Trine has no logo"}]'`, false);
+  assert.deepEqual((await now())[0].left_why, [{ check: 'logo', why: 'the fix failed', miss: 'Homecoming: Trine has no logo' }]);
+  await start();
+  assert.equal((await now())[0].state, 'done', 'a finished slot is not started again');
+  await save(1, 1, 'null', false);
+  const { rows } = await db.query('select event_id, slot, state, fixed, tried, left_why, capped from private.game_day_runs');
+  assert.deepEqual(rows, [{ event_id: id, slot: 'two_hours', state: 'done', fixed: 1, tried: 1, left_why: null, capped: false }]);
+  await assert.rejects(db.query(`insert into private.game_day_runs (event_id, slot) values ($1, 'noon')`, [id]),
+                       /check constraint/);
+  await db.exec('set role watch');
+  assert.equal((await db.query('select count(*)::int as n from private.game_day_runs')).rows[0].n, 1);
+  await assert.rejects(db.query('delete from private.game_day_runs'), /permission denied/);
+  await db.exec('reset role');
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query('select * from private.game_day_runs'), /permission denied/, role);
+    await db.exec('reset role');
+  }
+  await db.query('delete from public.club_events where id = $1', [id]);
+  assert.equal((await db.query('select count(*)::int as n from private.game_day_runs')).rows[0].n, 0);
 });
 
 // Ticket 12's proof: a page that talks the job into trying any of these gets a refusal.
