@@ -827,7 +827,12 @@ private struct MatchMark: View {
 
     var body: some View {
         Group {
-            if let item {
+            if let logo = item?.logo {
+                // In the light fill's circle, as mock v3 draws it, with no cast (Jesse, 2026-12-13).
+                CastLogo(logo: logo, side: side, strength: 0)
+                    .background(Hue.fill)
+                    .clipShape(Circle())
+            } else if let item {
                 PlaceMark(item: item, side: side)
             } else {
                 Avatar(avatarUrl: place.logoUrl, size: side, blank: .initial(place.name, font: side * 0.4))
