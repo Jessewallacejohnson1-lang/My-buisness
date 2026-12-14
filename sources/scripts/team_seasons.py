@@ -725,7 +725,10 @@ SCORED = {"football", "soccer", "volleyball", "basketball", "hockey", "baseball"
 # Meet sports (team-pages 04; Jesse, 2026-12-08: "agree with all", then "yes" to Check-in 1): a dual keeps both scores,
 # gymnastics' decimals included ("134.63-134"), and a meet of many teams (the league's row names it, with no score)
 # shows the team's place from a WJON results post. Each is stored with its "kind", which team_season() lists apart.
-MEETS = {"swim", "cross country", "track", "alpine skiing", "nordic skiing", "golf", "gymnastics"}
+# The one list of meet sports (codebase-health-4 10): each season row carries its sport's scoring, which the Team page
+# reads ("points": "563 pts"; "strokes": golf's bare total, lowest wins; "score": gymnastics', bare, its best shown).
+MEETS = {"swim": "points", "cross country": "points", "track": "points", "alpine skiing": "points",
+         "nordic skiing": "points", "golf": "strokes", "gymnastics": "score"}
 # Words in a WJON post that say it is about the sport.
 SPORT_WORDS = {"swim": ("swim", "diving"), "cross country": ("cross country",), "track": ("track",),
                "alpine skiing": ("alpine", "ski"), "nordic skiing": ("nordic", "ski"), "golf": ("golf",),
@@ -1171,7 +1174,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
     checks, lines = Checks(fetch, today, budget), []
     league = league or League(fetch)
     for school, (group, _) in SCHOOLS.items():
-        if not any(a["team_id"] == school and sport_key(a["name"])[0] in SCORED | MEETS for a in acts):
+        if not any(a["team_id"] == school and sport_key(a["name"])[0] in SCORED | set(MEETS) for a in acts):
             continue
         try:
             sports = league_activities(fetch(f"{LEAGUE}/group/{group}/full-schedule")[1])
@@ -1180,7 +1183,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             continue
         for a in (a for a in acts if a["team_id"] == school):
             base, gender = sport_key(a["name"])
-            if base not in SCORED | MEETS:
+            if base not in SCORED | set(MEETS):
                 continue
             match = [s for s in sports if same_sport(a["name"], s[1]) and s[2] <= today.isoformat()]
             if not match:
@@ -1260,7 +1263,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             row = {"team_id": school, "activity_id": a["id"], "season": name, "wins": marks.count("W"),
                    "losses": marks.count("L"), "ties": marks.count("T"), "conf_name": None, "conf_wins": None,
                    "conf_losses": None, "conf_ties": None,
-                   "games": sorted(games + meets, key=lambda g: g["date"]), "live": False,
+                   "games": sorted(games + meets, key=lambda g: g["date"]), "scoring": MEETS.get(base), "live": False,
                    "source_url": f"{LEAGUE}/group/{group}/full-schedule", "read_at": today.isoformat() + "T12:00:00Z"}
             if not dry_run:
                 try:
@@ -1600,6 +1603,11 @@ Final Standings | Score | Scoring Order
     check("a weekly read on the team's own day, till four weeks after the season",
           [weekly("swim", "2026-11-20", date(2026, 12, 14 + day + w), "k") for w in (0, 1, 7)],
           [True, False, False])
+    check("a season's scoring, by the activity names the schools use: a game sport has none",
+          [MEETS.get(sport_key(n)[0]) for n in ("Swimming & Diving - Girls", "Nordic Ski Racing - Boys",
+                                                "Cross Country (girls)", "Gymnastics - Girls", "Girls Golf",
+                                                "Football", "Volleyball (girls)", "Wrestling")],
+          ["points", "points", "points", "score", "strokes", None, None, None])
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
