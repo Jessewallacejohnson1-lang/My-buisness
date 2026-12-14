@@ -24,6 +24,8 @@ final class ClaimFlow {
     var query = ""
     /// nil until the first answer for what's typed.
     private(set) var matches: [PlaceMatch]?
+    /// The words `matches` answers, so back on Find they show at once with no second wait.
+    private(set) var answered: String?
     private(set) var picked: PlaceMatch?
     /// The email's part before the @.
     var local = ""
@@ -70,14 +72,19 @@ final class ClaimFlow {
     /// The match for what's typed now; an empty box clears the list.
     func search() async {
         let typed = query.trimmingCharacters(in: .whitespaces)
-        guard !typed.isEmpty else { matches = nil; return }
+        guard !typed.isEmpty else { matches = nil; answered = nil; return }
         do {
             let found = try await api.match(typed)
             guard !Task.isCancelled else { return }
             matches = found
+            answered = typed
             line = nil
         } catch {
-            if !Task.isCancelled { line = "No connection. Try again." }
+            guard !Task.isCancelled else { return }
+            // No old matches rising in again under the new letters.
+            matches = nil
+            answered = nil
+            line = "No connection. Try again."
         }
     }
 
@@ -207,6 +214,15 @@ final class ClaimFlow {
     /// A name as the server compares names: letters and digits, lowercased.
     static func key(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
 
+    /// Find's greeting over its question, "Hi Sam,"; nil with no name, and the question stands alone (business-accounts 13).
+    static func hello(_ name: String) -> String? { YouPage.firstName(name).map { "Hi \($0)," } }
+
+    /// Where a match's name holds what was typed, for its semibold letters.
+    static func typed(in name: String, _ typed: String) -> Range<String.Index>? {
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        return typed.isEmpty ? nil : name.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive])
+    }
+
     /// Send code: the Claim, then its code to the Place's own email. A Place whose code can't go waits for Jesse.
     func send() async {
         guard let picked, !busy else { return }
@@ -280,6 +296,10 @@ struct BusinessSetup: View {
     let seeRequest: () -> Void
     @Environment(SearchModel.self) private var search
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(ProfileModel.self) private var profile
+    /// When the loop after the last letter began; nil once the matches show.
+    @State private var riding: Date?
+    @FocusState private var naming: Bool
 
     init(api: ClaimAPI, start: OwnerModel.Setup, seeRequest: @escaping () -> Void,
          done: @escaping (_ seePage: PlaceMatch?) -> Void) {
@@ -320,61 +340,146 @@ struct BusinessSetup: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: flow.line)
     }
 
-    // MARK: - Find your business (screen 2)
+    // MARK: - What's the name? (screen 2; business-accounts 13, mock v3: Nextdoor's name step, the Town feed's loop)
 
     private var find: some View {
         VStack(alignment: .leading, spacing: 0) {
             topButton("chevron.left", label: "Close") { done(nil) }
-            title("Find your business")
-            OnboardingSearchField(prompt: "Your business's name", query: $flow.query)
-                .padding(.top, 20)
+            let hello = ClaimFlow.hello(profile.displayName)
+            if let hello {
+                Text(hello)
+                    .font(.display(22))
+                    .foregroundStyle(Hue.ink)
+                    .padding(.top, 8)
+            }
+            title("What's the name?")
+                .padding(.top, hello == nil ? 0 : 6)
+            nameBox.padding(.top, 20)
             problem
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(flow.matches ?? []) { place in
-                        Button { Haptics.selection(); flow.pick(place) } label: { MatchRow(place: place, item: item(place)) }
-                            .buttonStyle(.press(.row))
-                    }
-                    // Nothing found: "Not here?" and the big button, in place of "No matches" (business-accounts 05,
-                    // Jesse's pick 2A). With matches, one line after them: the owner looks at the matches first.
-                    if flow.matches?.isEmpty == true {
-                        VStack(spacing: 0) {
-                            Text("Not here?")
-                                .font(.display(28))
-                                .foregroundStyle(Hue.ink)
-                                .accessibilityAddTraits(.isHeader)
-                            Text("Add it, and we'll make its page.")
-                                .font(.sans(16))
-                                .foregroundStyle(Hue.ink)
-                                .padding(.top, 8)
-                            pill("Add your business", allowed: true) { flow.add() }
-                                .padding(.top, 16)
-                        }
-                        .multilineTextAlignment(.center)
+                ZStack(alignment: .top) {
+                    if riding == nil { matches }
+                    // Kept in the tree and paused when unused, as the Town feed's is (swift-traps.md).
+                    FindLoop(since: riding)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, 28)
-                    } else if flow.matches != nil {
-                        Button { Haptics.selection(); flow.add() } label: {
-                            Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
-                                .font(.sans(16))
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.press(.row))
-                        .padding(.top, 8)
-                        .accessibilityLabel("Add your business")
-                    }
+                        .padding(.top, 22)
                 }
                 .padding(.top, 12)
             }
             .scrollDismissesKeyboard(.interactively)
         }
         .padding(.horizontal, 20)
-        // A new letter cancels the last read, so an older answer never lands over a newer one.
+        .onAppear { naming = true }
+        // After each letter the loop rides at least one lap and until the read answers; a new letter cancels the last
+        // read, so an older answer never lands over a newer one, and starts the loop again.
         .task(id: flow.query) {
+            let typed = flow.query.trimmingCharacters(in: .whitespaces)
+            guard !typed.isEmpty else {
+                riding = nil
+                await flow.search()
+                return
+            }
+            // Back from "Is this your business?": the matches for these words are already here.
+            if riding == nil, flow.answered == typed { return }
+            let began = Date.now
+            riding = began
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             await flow.search()
+            try? await Task.sleep(for: .seconds(LoopRide.rest(afterReading: Date.now.timeIntervalSince(began))))
+            guard !Task.isCancelled else { return }
+            riding = nil
+            if let found = flow.matches {
+                AccessibilityNotification.Announcement(found.isEmpty ? "No matches" : found.count == 1 ? "1 match" : "\(found.count) matches").post()
+            }
+        }
+    }
+
+    /// One box, Add's "What's it called?" box at one line: 2 pt ink line, 14 pt corners, 64 pt, "Name" inside it.
+    private var nameBox: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Name")
+                    .font(.apple(13))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .accessibilityHidden(true)
+                TextField("", text: $flow.query)
+                    .font(.apple(20))
+                    .foregroundStyle(Hue.ink)
+                    .textContentType(.organizationName)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .tint(Hue.ink)
+                    .focused($naming)
+                    .accessibilityLabel("Name")
+            }
+            if !flow.query.isEmpty {
+                Button {
+                    flow.query = ""
+                    naming = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Hue.surface, Hue.searchClear)
+                        .font(.glyph(20))
+                        .frame(width: 30, height: 30)
+                        .contentShape(Rectangle().inset(by: (30 - PageMetric.tapMin) / 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Hue.ink, lineWidth: 2))
+        // The whole box takes the tap, not only the line of text.
+        .contentShape(Rectangle())
+        .onTapGesture { naming = true }
+    }
+
+    /// The matches, rising in one after another, then "Not here? Add your business".
+    private var matches: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let found = flow.matches ?? []
+            ForEach(Array(found.enumerated()), id: \.element.id) { index, place in
+                Button { Haptics.selection(); flow.pick(place) } label: {
+                    MatchRow(place: place, item: item(place), typed: flow.query, height: 62, circled: true)
+                }
+                .buttonStyle(.press(.row))
+                .modifier(Rise(index: index))
+            }
+            // Nothing found: "Not here?" and the big button, in place of "No matches" (business-accounts 05,
+            // Jesse's pick 2A). With matches, one line after them: the owner looks at the matches first.
+            if flow.matches?.isEmpty == true {
+                VStack(spacing: 0) {
+                    Text("Not here?")
+                        .font(.display(28))
+                        .foregroundStyle(Hue.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Add it, and we'll make its page.")
+                        .font(.sans(16))
+                        .foregroundStyle(Hue.ink)
+                        .padding(.top, 8)
+                    pill("Add your business", allowed: true) { flow.add() }
+                        .padding(.top, 16)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 28)
+            } else if flow.matches != nil {
+                Button { Haptics.selection(); flow.add() } label: {
+                    Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
+                        .font(.sans(16))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.row))
+                .padding(.top, 8)
+                .accessibilityLabel("Add your business")
+                .modifier(Rise(index: found.count))
+            }
         }
     }
 
@@ -646,12 +751,18 @@ struct BusinessSetup: View {
 private struct MatchRow: View {
     let place: PlaceMatch
     let item: SearchItem?
+    /// What was typed on Find: those letters are semibold in the name (business-accounts 13).
+    var typed = ""
+    /// Find's rows sit 62 pt apart, as mock v3's (business-accounts 13).
+    var height: CGFloat = 74
+    /// Find's list draws each picture in mock v3's circle; Confirm keeps Search's bare logo.
+    var circled = false
 
     var body: some View {
         HStack(spacing: 14) {
-            MatchMark(place: place, item: item, side: SearchMetric.avatar)
+            MatchMark(place: place, item: item, side: SearchMetric.avatar, circled: circled)
             VStack(alignment: .leading, spacing: 1) {
-                Text(place.name).font(.sans(17)).foregroundStyle(Hue.ink)
+                Text(name).font(.sans(17)).foregroundStyle(Hue.ink)
                 // Its street, as Search shows a place: the town is the same for all.
                 if let street = place.address?.split(separator: ",").first {
                     Text(street).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
@@ -660,9 +771,55 @@ private struct MatchRow: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 74)
+        .frame(minHeight: height)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: AttributedString {
+        var name = AttributedString(place.name)
+        if let range = ClaimFlow.typed(in: place.name, typed), let marked = Range(range, in: name) {
+            name[marked].font = .sansSemibold(17)
+        }
+        return name
+    }
+}
+
+/// After each letter on Find: the Town feed's Refresh loop, started as a Town tab tap starts it, until the matches come.
+private struct FindLoop: View {
+    let since: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: since == nil)) { context in
+            LoopLine(stroke: since.flatMap { since in
+                let seconds = context.date.timeIntervalSince(since)
+                return reduceMotion ? LoopRide.still(from: .tab, since: seconds, endsAfter: nil)
+                                    : LoopRide.stroke(from: .tab, since: seconds, endsAfter: nil)
+            })
+        }
+        .opacity(since == nil ? 0 : 1)
+        .allowsHitTesting(false)
+        .accessibilityElement()
+        .accessibilityLabel("Searching")
+        .accessibilityHidden(since == nil)
+    }
+}
+
+/// A match rising in: 8 pt up and in from clear, 40 ms after the one before it; still under Reduce Motion (mock v3).
+private struct Rise: ViewModifier {
+    let index: Int
+    @State private var risen = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let shown = risen || reduceMotion
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 8)
+            .onAppear {
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.28).delay(Double(index) * 0.04)) { risen = true }
+            }
     }
 }
 
@@ -671,16 +828,27 @@ private struct MatchMark: View {
     let place: PlaceMatch
     let item: SearchItem?
     let side: CGFloat
+    /// Find's list: a logo in the light fill's circle with no cast, every circle with mock v3's faint edge
+    /// (Jesse, 2026-12-13). Confirm and the page's last step keep Search's bare logo.
+    var circled = false
+
+    @ObservedObject private var logos = POILogoCache.shared
 
     var body: some View {
         Group {
-            if let item {
+            if circled, let item, let logo = item.logo {
+                CastLogo(logo: logo, side: side, strength: 0)
+                    // Its letter until the logo is in (or when it can't load), as Search's letter disc.
+                    .background { if logos.image(for: logo.url) == nil { LetterDisc(initial: item.initial, side: side) } else { Hue.fill } }
+                    .clipShape(Circle())
+            } else if let item {
                 PlaceMark(item: item, side: side)
             } else {
                 Avatar(avatarUrl: place.logoUrl, size: side, blank: .initial(place.name, font: side * 0.4))
             }
         }
         .frame(width: side, height: side)
+        .overlay { if circled { Circle().strokeBorder(Hue.ink.opacity(0.08), lineWidth: 0.5) } }
         .accessibilityHidden(true)
     }
 }

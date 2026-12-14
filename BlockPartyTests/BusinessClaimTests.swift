@@ -192,6 +192,34 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(ClaimAPI.local("owner"), "owner")
     }
 
+    func testFindKeepsWhatItAnsweredAndAFailedReadShowsNoOldMatches() async {
+        let server = FakeServer()
+        server.answers["rpc/match_places"] = .init(body: """
+            [{"entry_id":"bad-habit-brewing","name":"Bad Habit Brewing","address":"25 College Ave N",
+              "logo_url":null,"email_domain":null,"phone_match":false}]
+            """)
+        let flow = flow(server, start: .find)
+        flow.query = "bad "
+        await flow.search()
+        XCTAssertEqual(flow.answered, "bad", "back from a match shows these at once, no second wait")
+        server.answers["rpc/match_places"] = .init(status: 500, body: "{}")
+        flow.query = "bad h"
+        await flow.search()
+        XCTAssertNil(flow.matches, "the last letters' matches never rise in again under the new ones")
+        XCTAssertNil(flow.answered)
+        XCTAssertEqual(flow.line, "No connection. Try again.")
+    }
+
+    func testFindSaysHiAndMarksTheTypedLetters() {
+        XCTAssertEqual(ClaimFlow.hello("Sam Rivera"), "Hi Sam,")
+        XCTAssertNil(ClaimFlow.hello(""), "no name: the question alone")
+        let sals = "Sal's Bar & Grill", cedar = "Cedar Street Salon & Spa"
+        XCTAssertEqual(ClaimFlow.typed(in: sals, " sal ").map { String(sals[$0]) }, "Sal")
+        XCTAssertEqual(ClaimFlow.typed(in: cedar, "SAL").map { String(cedar[$0]) }, "Sal")
+        XCTAssertNil(ClaimFlow.typed(in: sals, "zz"))
+        XCTAssertNil(ClaimFlow.typed(in: sals, "  "))
+    }
+
     // Onboarding: a business sign-up.
 
     private var defaults: UserDefaults!

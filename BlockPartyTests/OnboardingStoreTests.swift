@@ -174,7 +174,7 @@ final class OnboardingStoreTests: XCTestCase {
         store.finish()
         store.reset()
         XCTAssertFalse(store.finished)
-        XCTAssertFalse(store.welcoming, "no Done island left over for the next account")
+        XCTAssertFalse(store.welcoming, "no Done pill left over for the next account")
         XCTAssertEqual(store.step, .welcome)
         let next = OnboardingStore(defaults: defaults)
         XCTAssertFalse(next.finished, "not taken for an install from before onboarding")
@@ -1123,5 +1123,12 @@ final class OnboardingStoreTests: XCTestCase {
                        OnboardingNext(title: "Log in", allowed: true, action: .submit))
         store.open(nil)
         XCTAssertEqual(store.screen, .step(.welcome))
+    }
+
+    /// The Done pill's words (onboarding 65): the first name and dots, then the welcome in capitals.
+    func testTheDonePillSaysTheNameThenTheWelcome() {
+        XCTAssertEqual(OnboardingDone(name: "Jesse Johnson", ended: {}).hey, "Jesse…")
+        XCTAssertEqual(OnboardingDone(name: nil, ended: {}).hey, "Hey…", "never neighbor")
+        XCTAssertEqual(OnboardingDone.welcome, "WELCOME TO BLOCKPARTY!!!!")
     }
 }

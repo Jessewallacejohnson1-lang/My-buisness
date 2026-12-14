@@ -281,6 +281,33 @@ enum TownFixtures {
         return gameRows(now: now).first?["card"] as? [String: Any]
     }
 
+    /// `-agenda-games`' four games as You's Going read sends them (BP app backlog 47): a final, one live with two friends
+    /// going, a tied final, and one still to come tonight, all today.
+    static func agendaGameCards(now: Date) -> [[String: Any]] {
+        guard LaunchFlags.has(.agendaGames), let url = Bundle.main.url(forResource: "town-games", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        let midnight = Town.gregorian.startOfDay(for: now)
+        let lastMinute = midnight.addingTimeInterval(24 * 3600 - 60)
+        let live: [String: Any] = ["score": [2, 1], "period": "2nd half", "clock": "67'", "complete": false, "at": stamp(now)]
+        let plays: [(id: String, start: Date, live: [String: Any]?, friends: [(String, String?)])] = [
+            ("f1", max(now.addingTimeInterval(-5400), midnight), nil, []),
+            ("s1", startedAnHourAgo(now: now), live, [("Sam", "centennial-park"), ("Marlene", "memorial-park")]),
+            ("g4", max(now.addingTimeInterval(-5400), midnight), nil, []),
+            ("g1", min(now.addingTimeInterval(7200), lastMinute), nil, []),
+        ]
+        return plays.compactMap { play in
+            guard let g = all.first(where: { $0["id"] as? String == play.id }) else { return nil }
+            var game = g["game"] as? [String: Any] ?? [:]
+            if let live = play.live { game["live"] = live; game["final"] = nil }
+            return ["id": "agenda-\(play.id)", "title": g["title"] ?? "", "club_name": g["host"] ?? "",
+                    "location": g["place"] ?? "", "event_date": townClock("yyyy-MM-dd", play.start),
+                    "start_time": townClock("h:mm a", play.start), "going_count": 3, "created_at": "",
+                    "live_kind": true, "game": game, "going": true,
+                    "friends_going": play.friends.map { ["name": $0.0, "photo": $0.1.flatMap(bundled) ?? NSNull()] as [String: Any] }]
+        }
+    }
+
     /// An hour before `now`, but never before the Town's midnight, so a sample that "started an hour
     /// ago" stays on today: from midnight to 1 AM it starts at 12:00 AM, not last night (agent-guardrails 10).
     static func startedAnHourAgo(now: Date) -> Date {

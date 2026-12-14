@@ -372,8 +372,6 @@ nonisolated enum Hue {
     static let welcomeGlassInk = Color(hex: 0xFFFFFF)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
-    /// The Done island's black (onboarding 24): the Dynamic Island's own, so the pill grows out of it unseen.
-    static let island        = Color(hex: 0x000000)
     /// A person's empty photo, Instagram's blank profile picture measured from its sign-up
     /// (BP app references/onboarding-name-photo): a blue-grey circle and a near-white figure.
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).

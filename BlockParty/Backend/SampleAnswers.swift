@@ -64,6 +64,7 @@ enum SampleAnswers {
         case "rpc/unblock_neighbor": try friendTap(.unblock)
         case "rpc/hide_suggestion": try failing(NSNull())
         case "rpc/mark_friends_seen": NSNull()
+        case "rpc/send_chat_message": try chatSent(args, now: now)
         default: nil
         }
         if let built { return try? JSONSerialization.data(withJSONObject: built, options: .fragmentsAllowed) }
@@ -152,6 +153,14 @@ enum SampleAnswers {
     private static func friendTap(_ action: FriendsBook.Action) throws -> Any {
         if LaunchFlags.has(.friendsLimit), action == .add { throw SupabaseError(message: "friend_limit", status: 400) }
         return try failing(FriendsBook.answer(to: action).rawValue)
+    }
+
+    /// A chat message the samples keep, as the server answers it: into its chat, or a new one with that friend. Under
+    /// `-town-refuse` it is turned back, so Send to's failed send can be photographed (backlog 48).
+    private static func chatSent(_ args: [String: Any], now: Date) throws -> [[String: Any]] {
+        if LaunchFlags.has(.townRefuse) { throw SupabaseError(message: "refused (-town-refuse)", status: 403) }
+        let chat = args["p_chat"] as? String ?? "sample-chat-\(args["p_to"] as? String ?? "new")"
+        return [["chat_id": chat, "id": UUID().uuidString.lowercased(), "created_at": ISO8601DateFormatter().string(from: now)]]
     }
 
     /// `answer`, unless `-friends-fail` makes every friend tap fail as with no signal.
