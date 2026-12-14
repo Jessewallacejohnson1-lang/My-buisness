@@ -100,6 +100,80 @@ $$;
 revoke execute on function private.never_two_in_a_row(int[], int[]) from public;
 grant execute on function private.never_two_in_a_row(int[], int[]) to anon, authenticated;
 
+-- Which of the caller's follows each Event touches, by name (codebase-health-4 09): the one follow rule the Town feed
+-- and the Event calendar's For you (private.event_care) both read, so a change to it changes both. p_events: each
+-- Event's id, with the City board its meeting is of (`board`) and the Group putting it on (`group`), as the caller
+-- worked them out. The first that matches names it: a meeting's board, the neighbour who posted it, the Place it's at,
+-- was posted as or made with, the page it was posted as or is named for, a Group the caller is in. An Event with
+-- none, or posted by the caller, has no row.
+create or replace function private.followed_names(p_events jsonb)
+returns table (event_id uuid, name text)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  -- People (named through the private helper, as profiles read only their own row), Places, the Groups the caller is
+  -- in (which count as follows), and the Town's pages and the City's boards (town-feed 37, follows 04, town-feed 27).
+  with my_people as materialized (
+    select p.id, p.name from private.my_followed_people() p
+  ),
+  my_places as materialized (
+    select pl.name, pl.entry_id
+    from public.town_follows f
+    join public.places pl on pl.id = f.target_id
+    where f.follower_id = auth.uid() and f.target_type = 'place'
+  ),
+  my_groups as materialized (
+    select c.id, c.name
+    from public.club_members m
+    join public.clubs c on c.id = m.club_id
+    where m.user_id = auth.uid() and c.status = 'approved'
+  ),
+  my_pages as materialized (
+    select pg.id, pg.name, lower(pg.source_name) as source
+    from public.town_follows f
+    join public.town_pages pg on pg.id = f.target_id
+    where f.follower_id = auth.uid() and f.target_type = 'page'
+  ),
+  my_boards as materialized (
+    select b.id, b.name
+    from public.town_follows f
+    join public.city_boards b on b.id = f.target_id
+    where f.follower_id = auth.uid() and f.target_type = 'board'
+  )
+  select s.id, fw.name
+  from jsonb_to_recordset(p_events) a (id uuid, board uuid, "group" uuid)
+  join public.club_events s on s.id = a.id
+  cross join lateral (
+    select x.name from (
+      -- A meeting's board first (town-feed 27).
+      select b.name, 0 as ord from my_boards b where b.id = a.board
+      union all
+      -- Only a neighbour's own posting names them: a Group's Event never says who posted it, nor one posted as a
+      -- Place or an Organizer's page (business-accounts 09), which names that.
+      select p.name, 1 from my_people p where p.id = s.submitted_by and s.club_id is null
+                                           and s.as_place is null and s.as_page is null
+      union all
+      select pl.name, 2 from my_places pl where pl.entry_id = s.place_entry_id or pl.entry_id = s.as_place
+      union all
+      select pg.name, 3 from my_pages pg where pg.id = s.as_page
+      union all
+      -- A business it was made with (town-feed 58): following either one lifts it, once.
+      select pl.name, 2 from my_places pl where pl.entry_id = any(s.collab_entry_ids)
+      union all
+      -- A page by the name its Events carry: the City, Joetown (town-feed 27).
+      select pg.name, 3 from my_pages pg where pg.source = lower(s.source_name)
+      union all
+      select g.name, 4 from my_groups g where g.id = a."group"
+    ) x
+    order by x.ord, x.name limit 1) fw
+  -- Never your own posting, as New never is.
+  where s.submitted_by is distinct from auth.uid()
+$$;
+revoke all on function private.followed_names(jsonb) from public;
+grant execute on function private.followed_names(jsonb) to anon, authenticated;
+
 drop function if exists private.town_feed(timestamptz, boolean, uuid[], boolean);
 drop function if exists private.town_feed(timestamptz, boolean, uuid[], boolean, int, uuid[]);
 
@@ -236,8 +310,8 @@ as $$
     join public.teams t on t.uuid = f.target_id
     where f.follower_id = auth.uid() and f.target_type = 'team'
   ),
-  -- The rest of what the caller follows (town-feed 37): people (named through the private helper, as
-  -- profiles read only their own row), Places, and the Groups they're in, which count as follows.
+  -- The people, Places and pages the caller follows, for who sees routine business and whose posts show
+  -- (town-feed 37, follows 04): which follow an Event touches is private.followed_names, above.
   my_people as (
     select p.id, p.name from private.my_followed_people() p
   ),
@@ -247,25 +321,11 @@ as $$
     join public.places pl on pl.id = f.target_id
     where f.follower_id = auth.uid() and f.target_type = 'place'
   ),
-  my_groups as (
-    select c.id, c.name
-    from public.club_members m
-    join public.clubs c on c.id = m.club_id
-    where m.user_id = auth.uid() and c.status = 'approved'
-  ),
-  -- The Town's pages and the City's boards the caller follows (follows 04, town-feed 27): a page by the
-  -- name its Events carry, as `town_page` lists them.
   my_pages as (
     select pg.id, pg.name, lower(pg.source_name) as source
     from public.town_follows f
     join public.town_pages pg on pg.id = f.target_id
     where f.follower_id = auth.uid() and f.target_type = 'page'
-  ),
-  my_boards as (
-    select b.id, b.name
-    from public.town_follows f
-    join public.city_boards b on b.id = f.target_id
-    where f.follower_id = auth.uid() and f.target_type = 'board'
   ),
   -- Each City's name on its Events: an importance 1 Event of one is a meeting (follows 03).
   cities as (
@@ -539,31 +599,10 @@ as $$
            prt.title as part_title, prt.starts_at as part_start, prt.ends_at as part_end
     from shown s
     left join learned ln on ln.item_id = s.id
-    left join lateral (
-      select x.name from (
-        -- A meeting's board first (town-feed 27).
-        select b.name, 0 as ord from my_boards b where b.id = s.meeting_board
-        union all
-        -- Only a neighbour's own posting names them: a Group's Event never says who posted it, nor one posted as a
-        -- Place or an Organizer's page (business-accounts 09), which names that.
-        select p.name, 1 from my_people p where p.id = s.submitted_by and s.club_id is null
-                                             and s.as_place is null and s.as_page is null
-        union all
-        select pl.name, 2 from my_places pl where pl.entry_id = s.place_entry_id or pl.entry_id = s.as_place
-        union all
-        select pg.name, 3 from my_pages pg where pg.id = s.as_page
-        union all
-        -- A business it was made with (town-feed 58): following either one lifts it, once.
-        select pl.name, 2 from my_places pl where pl.entry_id = any(s.collab_entry_ids)
-        union all
-        -- A page by the name its Events carry: the City, Joetown (town-feed 27).
-        select pg.name, 3 from my_pages pg where pg.source = lower(s.source_name)
-        union all
-        select g.name, 4 from my_groups g where g.id = s.group_id
-      ) x
-      order by x.ord, x.name limit 1) fw
-      -- Never your own posting, as New never is.
-      on s.school_followed is null and s.submitted_by is distinct from auth.uid()
+    -- The follow it touches (codebase-health-4 09): the one rule the Event calendar's For you reads too.
+    left join private.followed_names((select jsonb_agg(jsonb_build_object('id', x.id, 'board', x.meeting_board,
+                                                                          'group', x.group_id))
+                                      from shown x)) fw on fw.event_id = s.id
     cross join last_visit lv
     cross join town
     -- The Event card, friends Going (ticket 28) with it: asked once for every shown Event, from the 5-minute copy

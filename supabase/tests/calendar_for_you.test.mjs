@@ -171,3 +171,66 @@ test('it fits you through an Interest, your age, a friend Going or a follow; bei
   });
   assert.ok(mine['Town parade'].points > mine['Kids craft'].points, 'a 5 the whole Town turns out for still counts');
 });
+
+// Every follow path both reads take (codebase-health-4 09): one rule, private.followed_names, so an Event posted as a
+// Place or an Organizer's page lifts for that Place's or page's followers in the calendar as in the Town feed, never
+// for the poster's, and nobody's own posting lifts for them.
+test('every follow path lifts the same in both reads, an Event posted as a Place or page included', async () => {
+  await reset();
+  const STUDIO = '00000000-0000-0000-0000-0000000024c2';
+  const SEWING = '00000000-0000-0000-0000-0000000024c3';
+  // The City's page is the migrations' own; an Organizer's page is the story's.
+  const { rows: [{ id: CITY }] } = await db.query(`select id from public.town_pages where slug = 'city'`);
+  await db.query(`delete from public.town_pages where id = $1`, [STUDIO]);
+  await db.query(`insert into public.town_pages (id, town, slug, name, kind, source_name)
+                  values ($1, 'st-joseph-mn', 'studio', 'Paint Studio', 'Organizer', 'Paint Studio')`, [STUDIO]);
+  await db.query(`delete from public.clubs where id = $1`, [SEWING]);
+  // A Group that meets at the gym: the calendar shows its found Events (a Group's own stay in the Group).
+  await db.query(`insert into public.clubs (id, name, status, place_entry_id)
+                  values ($1, 'Sewing circle', 'approved', 'cal24-gym')`, [SEWING]);
+  await db.query(`insert into public.club_members (club_id, user_id) values ($1, $2)`, [SEWING, YOU]);
+  for (const entry of ['cal24-cafe', 'cal24-bakery', 'cal24-shop', 'cal24-gym']) await place(entry);
+  const follow = (type, target) => db.query(
+    `insert into public.town_follows (follower_id, target_type, target_id) values ($1, $2, $3)`, [YOU, type, target]);
+  const placeId = async (entry) => (await db.query('select id from public.places where entry_id = $1', [entry])).rows[0].id;
+  await follow('profile', PAL);
+  await follow('place', await placeId('cal24-cafe'));
+  await follow('place', await placeId('cal24-bakery'));
+  await follow('place', await placeId('cal24-shop'));
+  await follow('page', STUDIO);
+  await follow('page', CITY);
+  await follow('board', (await db.query(`select id from public.city_boards where name = 'City Council'`)).rows[0].id);
+  const set = (id, sql, args = []) => db.query(`update public.club_events set ${sql} where id = $1`, [id, ...args]);
+
+  // Each path that lifts.
+  await add('At the cafe', '2026-12-07', { place: 'cal24-cafe', location: null });
+  await set(await add('Made with the bakery', '2026-12-07', { place: 'cal24-gym', location: null }),
+            `collab_entry_ids = array['cal24-bakery']`);
+  await set(await add("Pal's open house", '2026-12-08', { host: null }), 'submitted_by = $2', [PAL]);
+  await set(await add('Shop sale', '2026-12-08', { host: null, place: 'cal24-gym', location: null }),
+            `submitted_by = $2, as_place = 'cal24-shop'`, [PAL]);
+  await set(await add('Studio night', '2026-12-09', { host: null }), 'submitted_by = $2, as_page = $3', [PAL, STUDIO]);
+  await add('Paint Studio class', '2026-12-09', { host: 'Paint Studio' });
+  await add('City Council Meeting', '2026-12-10', { host: 'City of St. Joseph', importance: 1 });
+  await add('Sewing circle', '2026-12-10', { host: 'Gym', place: 'cal24-gym', location: null });
+  // And those that don't: a Place the reader doesn't follow, posted by a neighbour they follow, credits the Place,
+  // never the neighbour (an Owner's Place post), and their own posting, even at a Place they follow.
+  await set(await add('Gym open house', '2026-12-11', { host: null, place: 'cal24-gym', location: null }),
+            `submitted_by = $2, as_place = 'cal24-gym'`, [PAL]);
+  await set(await add('My own cafe night', '2026-12-11', { host: null, place: 'cal24-cafe', location: null }),
+            'submitted_by = $2', [YOU]);
+
+  const lifts = ['At the cafe', 'Made with the bakery', "Pal's open house", 'Shop sale', 'Studio night',
+                 'Paint Studio class', 'City Council Meeting', 'Sewing circle'];
+  const none = ['Gym open house', 'My own cafe night'];
+  const lines = await scoreLines();
+  const mine = await order();
+  for (const title of [...lifts, ...none]) {
+    assert.ok(title in lines && title in mine, `${title}: Town feed ${title in lines}, calendar ${title in mine}`);
+    assert.equal(lines[title].follow, lifts.includes(title) ? 3 : 0, `${title}: the Town feed's follow lift`);
+    // The Score line leaves out a City meeting's x 0.3 (town-feed 27), which both recipes take.
+    const feed = care(lines[title]) * (title === 'City Council Meeting' ? 0.3 : 1);
+    assert.ok(Math.abs(mine[title].points - feed) < 1e-3,
+              `${title}: calendar ${mine[title].points}, Town feed ${feed} from ${JSON.stringify(lines[title])}`);
+  }
+});
