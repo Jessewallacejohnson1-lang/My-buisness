@@ -14,8 +14,8 @@ struct AddQuestion: View {
     let question: ClaimFlow.AddStep
     /// "See your request", under a second Send's line.
     var seeRequest: () -> Void = {}
-    /// The phone's full height, the keyboard's included, so the links art can give up just enough on a short phone
-    /// (business-accounts 22).
+    /// The height under the status bar, the keyboard's included, so the links art can give up just enough on a short
+    /// phone (business-accounts 22).
     @State private var screen: CGFloat = 0
 
     var body: some View {
@@ -39,7 +39,7 @@ struct AddQuestion: View {
         }
         .padding(.horizontal, 20)
         .safeAreaInset(edge: .bottom, spacing: 12) { foot }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { screen = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.bottom } action: { screen = $0 }
     }
 
     @ViewBuilder private var content: some View {
@@ -208,9 +208,9 @@ struct AddQuestion: View {
     // MARK: - 5. Add its links
 
     private var links: some View {
-        // Board A's art, 304 pt at most: the screen less the 610 pt the rest takes with the mock's 34 pt between the
-        // Facebook pill and "By sending" (measured on BP Build). The keyboard leaves the screen's height alone.
-        let art = screen > 0 ? min(304, max(0, screen - 610)) : 304
+        // Board A's art, 304 pt at most: the height under the status bar less the 542 pt the rest takes with the mock's
+        // 34 pt between the Facebook pill and "By sending" (measured on BP Build). The keyboard leaves that height alone.
+        let art = screen > 0 ? min(304, max(0, screen - 542)) : 304
         return VStack(spacing: 0) {
             ArtSpace(width: nil, height: art).padding(.top, 6)
             // Board A's lines: the title on 42 pt, the line on 23.
