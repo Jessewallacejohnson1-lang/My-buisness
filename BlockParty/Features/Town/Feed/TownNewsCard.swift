@@ -268,6 +268,12 @@ enum NewsCardMetric {
     static let lineTop: CGFloat = 6
     static let photoTop: CGFloat = 11
     static let photoAspect: CGFloat = 16.0 / 9.0
+
+    /// The photo's frame, width over height: 16:9, but a flyer keeps its own shape, at most 4:5 tall, so its words stay
+    /// readable (Jesse at news 02's Check-in 2); square for a flyer of unknown size.
+    static func photoAspect(_ news: TownNews) -> CGFloat {
+        news.photoIsFlyer ? max(CGFloat(news.photoAspect ?? 1), 4.0 / 5.0) : photoAspect
+    }
     /// The pills 12 under what's above them: the row is 44 with its 40 pt pills in the middle.
     static let rowTop: CGFloat = 10
     /// The place's name on the photo: Nextdoor's white chip, 16 in and 10 up.
@@ -276,7 +282,7 @@ enum NewsCardMetric {
     static let chipBottom: CGFloat = 10
 }
 
-/// A large News card's photo (news 02): edge to edge in the card at 16:9, a flyer whole over its own blur (taste
+/// A large News card's photo (news 02): edge to edge in the card at 16:9, a flyer whole in its own shape over its blur (taste
 /// 2026-11-10), the place's name on a white chip at its bottom left as Nextdoor credits its publisher. A photo that
 /// can't load keeps the frame, grey, so the feed never jumps.
 private struct NewsCardPhoto: View {
@@ -286,7 +292,7 @@ private struct NewsCardPhoto: View {
 
     var body: some View {
         Hue.fill
-            .aspectRatio(NewsCardMetric.photoAspect, contentMode: .fit)
+            .aspectRatio(NewsCardMetric.photoAspect(news), contentMode: .fit)
             .overlay {
                 if !failed {
                     FeedCardURLPhoto(url: url, onFailure: { failed = true }, loadingFill: Hue.fill,

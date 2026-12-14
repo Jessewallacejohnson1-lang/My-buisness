@@ -5077,7 +5077,7 @@ test('level 1 News reaches only those who follow its place (feed-learns 05)', as
   await db.exec('reset role; delete from public.town_follows; delete from public.places;');
 });
 
-test('a must-know places by its score inside the 1-in-5 cap, and leaves once seen, as all News (news 02)', async () => {
+test('a must-know places by its score inside the 1-in-5 cap, and stays for your first two looks (news 02)', async () => {
   await reset();
   await eightShows();
   await news('Snow emergency', '2026-10-08 06:00', { source_name: CITY, category: 'announcement' });
@@ -5091,7 +5091,12 @@ test('a must-know places by its score inside the 1-in-5 cap, and leaves once see
   await signIn(ME);
   const { rows: [{ id }] } = await db.query(`select id from public.board_items where title = 'Snow emergency'`);
   await db.query(`select public.see_news($1::uuid[])`, [[id]]);
-  assert.ok(!(await newsTitles('2026-10-08 18:00')).includes('Snow emergency'), 'seen, it is out of the feed');
+  assert.ok((await newsTitles('2026-10-08 18:00')).includes('Snow emergency'), 'seen once, a fast scroll gets it again');
+  await db.exec('reset role');
+  await db.query(`update public.news_views set at = at - interval '20 minutes', last_at = coalesce(last_at, at) - interval '20 minutes'`);
+  await signIn(ME);
+  await db.query(`select public.see_news($1::uuid[])`, [[id]]);
+  assert.ok(!(await newsTitles('2026-10-08 18:00')).includes('Snow emergency'), 'seen twice, it is out of the feed');
   await db.exec('reset role; delete from public.news_views;');
 });
 
