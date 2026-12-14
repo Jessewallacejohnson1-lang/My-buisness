@@ -133,7 +133,7 @@ final class AtNamesTests: XCTestCase {
         let named = try CommunityAPI.namedRows(from: Data(json.utf8))
         XCTAssertEqual(named.map(\.post?.id), ["p1", "p2"], "one with no poster is left out")
         XCTAssertEqual(named.map(\.words), ["mentioned you in a post.", "tagged you in a post."])
-        XCTAssertEqual(named[0].post.photo?.absoluteString, "https://x/p1.jpg")
+        XCTAssertEqual(named[0].post?.photo?.absoluteString, "https://x/p1.jpg")
     }
 
     func testANamedPostLightsTheBellUntilItsPageIsOpened() async {
