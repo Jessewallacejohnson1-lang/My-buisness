@@ -393,8 +393,10 @@ struct AccountFields: View {
                                     refused: form.googleRefusals, edge: true) { focus = nil; google() }
                     .disabled(form.asking.map { $0 != .google } ?? false)
                 if FacebookSignIn.isOn {
-                    OnboardingWhitePill(title: "Continue with Facebook", logo: .facebookF, busy: form.asking == .facebook,
-                                        refused: form.facebookRefusals, edge: true) { focus = nil; facebook() }
+                    // Facebook-blue glass, as on the Welcome (friends 13).
+                    OnboardingWhitePill(title: "Continue with Facebook", logo: .facebookFWhite, busy: form.asking == .facebook,
+                                        refused: form.facebookRefusals, glass: true,
+                                        tint: Hue.facebookGlass) { focus = nil; facebook() }
                         .disabled(form.asking.map { $0 != .facebook } ?? false)
                 }
             }

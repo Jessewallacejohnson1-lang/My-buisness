@@ -370,6 +370,8 @@ nonisolated enum Hue {
     /// the shade and its 62% are the mock's, the agent's pick).
     static let welcomeGlass = Color(hex: 0x2C2C2E, alpha: 0.62)
     static let welcomeGlassInk = Color(hex: 0xFFFFFF)
+    /// Continue with Facebook's glass: Meta's brand blue #0866FF at the mock's 80% (Jesse, 2026-12-13, BP app friends 13).
+    static let facebookGlass = Color(hex: 0x0866FF, alpha: 0.8)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
     /// A person's empty photo, Instagram's blank profile picture measured from its sign-up

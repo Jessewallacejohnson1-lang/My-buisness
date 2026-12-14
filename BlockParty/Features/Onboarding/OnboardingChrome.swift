@@ -397,6 +397,8 @@ struct OnboardingWhitePill: View {
     var edge = false
     /// The Welcome's: Apple's glass tinted dark grey, white words, Apple's own press (Jesse, 2026-12-11, onboarding 64).
     var glass = false
+    /// The glass's tint: dark grey, or Facebook's blue on its own pill (BP app friends 13).
+    var tint = Hue.welcomeGlass
     let action: () -> Void
 
     private var ink: Color { glass ? Hue.welcomeGlassInk : Hue.onBrandDisc }
@@ -411,7 +413,7 @@ struct OnboardingWhitePill: View {
             .frame(maxWidth: .infinity, minHeight: 48)
             .overlay(Capsule().strokeBorder(Hue.whiteBoxEdge, lineWidth: edge ? 1 : 0))
             .contentShape(Capsule())
-            .glassEffect(glass ? .regular.tint(Hue.welcomeGlass).interactive() : .identity, in: Capsule())
+            .glassEffect(glass ? .regular.tint(tint).interactive() : .identity, in: Capsule())
         }
         .buttonStyle(WhitePillPress(white: !glass))
         .noShake(refused)
