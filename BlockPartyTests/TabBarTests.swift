@@ -35,7 +35,8 @@ final class TabBarTests: XCTestCase {
 
     func testEachBarHasItsDestinationsInOrder() {
         XCTAssertEqual(Tab.bar(business: false), [.town, .friends, .search, .you])
-        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .friends, .search, .you])
+        // An Owner's Create tab left on 2026-12-14: the Post button posts (you-tab 15).
+        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .search, .you])
     }
 
     func testTheBarDrawsOneSlotPerTab() throws {
@@ -72,7 +73,7 @@ final class TabBarTests: XCTestCase {
                 let centre = { (tab: Tab) in TabBarMetric.centreX(of: tab, capsuleWidth: width, tabs: tabs) }
                 XCTAssertEqual(centre(.town) - bubble / 2, 9, accuracy: 0.001, "first bubble at \(width)")
                 XCTAssertEqual(centre(.you) + bubble / 2, width - 9, accuracy: 0.001, "last bubble at \(width)")
-                XCTAssertEqual(centre(.friends) - centre(.town), bubble * CGFloat(tabs.firstIndex(of: .friends)!),
+                XCTAssertEqual(centre(.search) - centre(.town), bubble * CGFloat(tabs.firstIndex(of: .search)!),
                                accuracy: 0.001, "even slots at \(width)")
             }
         }
