@@ -335,7 +335,7 @@ enum YouCalendar {
         ]
         let photo = { (name: String?) in name.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg")?.absoluteString } }
         // `-town-live`: today's game, Going, first (codebase-health-2 08).
-        let live = [TownFixtures.liveGameCard(now: now)].compactMap { $0 }
+        let live = [TownFixtures.liveGameCard(now: now)].compactMap { $0 } + TownFixtures.agendaGameCards(now: now)
         return live + rows.enumerated().compactMap { index, row in
             guard let date = day(row.0 == 0 && freeToday ? 2 : row.0) else { return nil }
             // `-town-soon`: the coffee starts 20 minutes from launch, so the Agenda and the Event calendar count

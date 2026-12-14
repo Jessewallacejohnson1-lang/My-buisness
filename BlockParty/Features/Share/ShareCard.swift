@@ -234,6 +234,8 @@ private struct ShareGrain: View {
 nonisolated enum ShareMetric {
     /// The sheet's top, down the screen.
     static let sheetTop: CGFloat = 88
+    /// Send to's sheet, Search's, its top this far down the screen: Instagram's share sheet on the mock (backlog 48).
+    static let pickerTop: CGFloat = 330
     static let titleTop: CGFloat = 29
     static let cardsTop: CGFloat = 88
     static let peopleTop: CGFloat = 542

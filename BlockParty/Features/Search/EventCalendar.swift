@@ -109,8 +109,8 @@ enum EventCalendar {
     }
 
     /// A day's Events in the reader's order (BP app feed-learns 24; Jesse, 2026-12-05): up to 3 on now that fit them
-    /// first, then the rest by points, then the Going count, then the calendar's order; those already over last, in
-    /// the calendar's order. A day the order has none of (past days, 15 days on, a failed read) keeps the calendar's
+    /// first (what the Town feed leads with as live, `leadsNow`), then the rest by points, then the Going count, then
+    /// the calendar's order; those already over last, in the calendar's order. A day the order has none of (past days, 15 days on, a failed read) keeps the calendar's
     /// order, and an Event it lacks (added since the read) comes after those it has. `now` is the order's read time,
     /// so rows move only with a new read, never under a finger.
     static func forYou(_ events: [DailyEvent], order: CalendarOrder?, now: Date) -> [DailyEvent] {
@@ -121,7 +121,7 @@ enum EventCalendar {
             (a.points, a.event.item.goingCount, -a.at) > (b.points, b.event.item.goingCount, -b.at)
         }
         let over = rows.filter { $0.event.isOver(now) }
-        let first = rows.filter { !$0.event.isOver(now) && $0.event.isNow(now) && ranks[$0.event.id]?.fits == true }
+        let first = rows.filter { !$0.event.isOver(now) && $0.event.leadsNow(now) && ranks[$0.event.id]?.fits == true }
             .sorted(by: best).prefix(3)
         let firstAt = Set(first.map(\.at))
         let rest = rows.filter { !$0.event.isOver(now) && !firstAt.contains($0.at) }.sorted(by: best)
