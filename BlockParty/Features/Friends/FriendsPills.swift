@@ -74,10 +74,10 @@ nonisolated enum FriendsCardMetric {
     static let fabBottom: CGFloat = 100
     static let fabPlus: CGFloat = 26
     // Create group (friends 16), off Fable's Create club at 1179 px = 393 pt: 40 pt tall, 24 pt in from the right,
-    // its foot 18 pt over the tab bar's top.
+    // its foot 18 pt over the tab bar's top (63 over the safe area, measured on BP Build).
     static let createPill: CGFloat = 40
     static let createSide: CGFloat = 24
-    static let createBottom: CGFloat = 106
+    static let createBottom: CGFloat = 63
     static let createGap: CGFloat = 7
     static let createInner: CGFloat = 16
     // A friend's row (`.fr-row`, `.mbtn`) and the friend requests row (`.req`).
