@@ -249,14 +249,10 @@ private struct InsightsBody: View {
                         .font(.displaySemi(15))
                         .foregroundStyle(p == part ? Hue.ink : Hue.inkSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // Where the line sits under this tab; the line itself is drawn once, below.
                         .overlay(alignment: .bottom) {
-                            if p == part {
-                                // One line that slides to the picked tab, as Instagram's.
-                                Capsule().fill(Hue.ink).frame(width: M.tabLine.width, height: M.tabLine.height)
-                                    .matchedGeometryEffect(id: "tabLine", in: tabLine)
-                                    // Slides solid: no fade out and in on the way.
-                                    .transition(.identity)
-                            }
+                            Color.clear.frame(width: M.tabLine.width, height: M.tabLine.height)
+                                .matchedGeometryEffect(id: p, in: tabLine)
                         }
                         .contentShape(Rectangle())
                 }
@@ -265,7 +261,12 @@ private struct InsightsBody: View {
             }
         }
         .frame(height: M.tabHeight)
-        .animation(Motion.snappy, value: part)
+        // One line that slides solid to the picked tab, as Instagram's; outside the buttons, so a press never dims it.
+        .overlay {
+            Capsule().fill(Hue.ink)
+                .matchedGeometryEffect(id: part, in: tabLine, isSource: false)
+                .animation(Motion.snappy, value: part)
+        }
         .overlay(alignment: .bottom) { Hue.hairline.frame(height: 1) }
     }
 
