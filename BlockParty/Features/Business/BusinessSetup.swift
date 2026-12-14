@@ -193,10 +193,11 @@ final class ClaimFlow {
     /// `-business-add <question>`: Add at that question, filled as the samples would be, since AXe can't type.
     func sample(_ at: String) {
         let order: [String: AddStep] = ["intro": .intro, "kind": .kind, "name": .name, "category": .category,
-                                        "place": .place, "links": .links]
+                                        "place": .place, "links": .links, "links-filled": .links]
         guard let question = order[at] else { return }
         add()
         if addName.isEmpty { addName = "Joetown Winter Rock Festival" }
+        if at == "links-filled" { addWebsite = "joetownwinterrock.com"; addInstagram = "instagram.com/joetownwinterrock" }
         if question == .links || question == .place { addCategory = "bar"; addStreet = "25 College Ave N" }
         step = .add(question)
     }
