@@ -208,9 +208,9 @@ struct AddQuestion: View {
     // MARK: - 5. Add its links
 
     private var links: some View {
-        // Board A's 304 pt art fills the mock's 912 pt screen to the Facebook pill's 34 pt over "By sending"; a shorter
-        // phone takes what it lacks off the art. The keyboard leaves the screen's height alone, so the art never jumps.
-        let art = 304 - max(0, min(304, 912 - (screen > 0 ? screen : 912)))
+        // Board A's art, 304 pt at most: the screen less the 610 pt the rest takes with the mock's 34 pt between the
+        // Facebook pill and "By sending" (measured on BP Build). The keyboard leaves the screen's height alone.
+        let art = screen > 0 ? min(304, max(0, screen - 610)) : 304
         return VStack(spacing: 0) {
             ArtSpace(width: nil, height: art).padding(.top, 6)
             // Board A's lines: the title on 42 pt, the line on 23.
