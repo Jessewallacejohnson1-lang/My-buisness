@@ -170,8 +170,11 @@ struct InsightsContent: View {
                 }
                 .font(.sans(14))
                 .foregroundStyle(Hue.ink)
+                .fixedSize()
                 .padding(.top, 3)
             }
+            // The words take the row's room before the spacer, so a title runs to the number.
+            .layoutPriority(1)
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 0) {
                 Text("\(column(item))").font(.sansBold(20)).foregroundStyle(Hue.ink).monospacedDigit()
@@ -351,7 +354,7 @@ struct InsightsItemPage: View {
 
     private func icon(_ symbol: String, _ n: Int, _ words: String) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: symbol).font(.sans(20))
+            Image(systemName: symbol).font(.sans(20)).frame(height: M.itemIcon)
             Text("\(n)").font(.sans(16)).monospacedDigit()
         }
         .foregroundStyle(Hue.ink)

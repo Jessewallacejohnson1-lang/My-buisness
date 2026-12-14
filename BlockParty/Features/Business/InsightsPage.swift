@@ -39,6 +39,8 @@ enum InsightsSize {
     static let thumb = CGSize(width: 42, height: 56)
     static let thumbCorner: CGFloat = 5
     static let contentRow: CGFloat = 76
+    /// The item page's four icons share one height, so their numbers line up.
+    static let itemIcon: CGFloat = 26
     static let lockCircle: CGFloat = 38
     /// Room under the last part for the tab bar.
     static let foot: CGFloat = 120
