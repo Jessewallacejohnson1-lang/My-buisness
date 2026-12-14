@@ -254,6 +254,8 @@ private struct InsightsBody: View {
                                 // One line that slides to the picked tab, as Instagram's.
                                 Capsule().fill(Hue.ink).frame(width: M.tabLine.width, height: M.tabLine.height)
                                     .matchedGeometryEffect(id: "tabLine", in: tabLine)
+                                    // Slides solid: no fade out and in on the way.
+                                    .transition(.identity)
                             }
                         }
                         .contentShape(Rectangle())
