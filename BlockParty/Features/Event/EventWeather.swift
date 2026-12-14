@@ -54,8 +54,10 @@ struct EventWeather {
     }
     #endif
 
-    /// "22°": Luma's narrow temperature, in the unit the phone's region uses.
+    /// Luma's narrow temperature in whole degrees, in the unit the phone's region uses: "22°" in the US, "-6°C" in
+    /// Britain (as Luma's "17°C").
     static func degrees(_ temperature: Measurement<UnitTemperature>, locale: Locale = .current) -> String {
-        temperature.formatted(.measurement(width: .narrow, usage: .weather).locale(locale))
+        temperature.formatted(.measurement(width: .narrow, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))
+            .locale(locale))
     }
 }

@@ -16,11 +16,11 @@ import XCTest
 @MainActor
 final class EventPageTests: XCTestCase {
 
-    /// Luma's temperature: "22°" with no unit, in the unit the phone's region uses (inside-cards 38).
+    /// Luma's temperature in whole degrees, in the unit the phone's region uses (inside-cards 38).
     func testTheTemperatureReadsAsLumasInThePhonesUnit() {
         let cold = Measurement(value: -5.6, unit: UnitTemperature.celsius)
         XCTAssertEqual(EventWeather.degrees(cold, locale: Locale(identifier: "en_US")), "22°")
-        XCTAssertEqual(EventWeather.degrees(cold, locale: Locale(identifier: "en_GB")), "-6°")
+        XCTAssertEqual(EventWeather.degrees(cold, locale: Locale(identifier: "en_GB")), "-6°C")
     }
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
