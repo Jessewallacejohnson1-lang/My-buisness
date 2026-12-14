@@ -40,32 +40,6 @@ final class GroupLinkTests: XCTestCase {
         }
     }
 
-    // MARK: Opened before the tabs are up
-
-    func testAGroupLinkWaitsForTheTabsAndOpensOnce() {
-        var waiting = WaitingCode()
-        XCTAssertTrue(waiting.opened(GroupLink.link(for: id)!, signedOut: false))
-        XCTAssertNil(waiting.takeGroup(ready: false), "the launch or the Done island is still up")
-        XCTAssertEqual(waiting.takeGroup(ready: true), id)
-        XCTAssertNil(waiting.takeGroup(ready: true), "once")
-    }
-
-    func testAGroupLinkLeavesAWaitingNeighbourAlone() {
-        let neighbor = "6f1c2a9e-3b4d-4e8f-9a1b-2c3d4e5f6a7b"
-        var waiting = WaitingCode()
-        waiting.opened(URL(string: "blockparty://neighbor/\(neighbor)")!, signedOut: true)
-        waiting.opened(GroupLink.link(for: id)!, signedOut: true)
-        XCTAssertEqual(waiting.take(ready: true)?.id, neighbor)
-        XCTAssertEqual(waiting.takeGroup(ready: true), id, "taking the neighbour leaves the Group")
-    }
-
-    func testAnAccountThatEndsForgetsTheGroup() {
-        var waiting = WaitingCode()
-        waiting.opened(GroupLink.link(for: id)!, signedOut: false)
-        waiting.forget()
-        XCTAssertNil(waiting.takeGroup(ready: true))
-    }
-
     // MARK: Share link
 
     func testShareLinkSendsTheGroupsOwnLink() {

@@ -10,10 +10,13 @@
 import SwiftUI
 
 struct HappeningNow: View {
+    /// A game says plain "Now" until its score is live, then its "Live" chip (Jesse: "unless it's a sports game"):
+    /// read from the Event, never passed by hand (BP app codebase-health-4 08). nil in a preview.
+    var item: FeedCardItem?
     /// Over a photo, a flyer's blur or the poster's ink: milk white. false on a white card: grey.
     var onPicture = true
-    /// A game says plain "Now" until its score is live, then its "Live" chip (Jesse: "unless it's a sports game").
-    var game = false
+
+    private var game: Bool { item?.game != nil }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -37,8 +40,8 @@ struct HappeningNow: View {
 
 #Preview {
     VStack(spacing: 16) {
-        HappeningNow()
-        HappeningNow(onPicture: false)
+        HappeningNow(item: nil)
+        HappeningNow(item: nil, onPicture: false)
     }
     .padding()
     .background(Color.gray)

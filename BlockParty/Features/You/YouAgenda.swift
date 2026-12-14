@@ -263,15 +263,15 @@ struct AgendaCards: View {
     /// October 17 at Noon"). Beside the next plan's pill it's always the date, so "Tomorrow" never shows twice,
     /// and never a countdown, which the pill already says.
     static func when(_ event: DailyEvent, now: Date, withDay: Bool, pill: String?) -> (text: String, spoken: String) {
-        if pill == nil, event.group == nil, !event.isNow(now), let soon = event.item.startsIn(at: now) {
-            return (soon.text, soon.spoken)
-        }
-        if withDay, !event.isNow(now),
+        let row = event.row(now)
+        if pill == nil, event.group == nil, case .soon(let soon) = row { return (soon.text, soon.spoken) }
+        let on = if case .on = row { true } else { false }
+        if withDay, !on,
            let line = FeedWhenLine(eventDate: event.item.eventDate, startTime: event.item.startTime,
                                    now: now, relative: pill == nil) {
             return (line.text, line.spoken)
         }
-        let time = event.startTime(now: now), spoken = event.isNow(now) ? FeedWhenLine.now.spoken : time
+        let time = event.startTime(now: now), spoken = on ? FeedWhenLine.now.spoken : time
         // A Group get-together says whose it is: its title is only "Meeting" or "Bingo" (rsvp-and-groups 09).
         if let group = event.group { return ("\(time) · \(group.name)", "\(spoken), \(group.name)") }
         return (time, spoken)
@@ -331,7 +331,7 @@ private struct AgendaCard: View {
                 // The Town card's "Happening now" pill while it's on (BP app happening-now 08).
                 ZStack(alignment: .leading) {
                     if started {
-                        HappeningNow(onPicture: false, game: event.item.game != nil).transition(.opacity)
+                        HappeningNow(item: event.item, onPicture: false).transition(.opacity)
                     } else {
                         HStack(spacing: AgendaMetric.tagGap) {
                             Text(when.text)

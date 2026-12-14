@@ -36,16 +36,6 @@ final class PushAlertsTests: XCTestCase {
         XCTAssertFalse(Push.banner(kind: nil, chat: "c1", openChat: nil))
     }
 
-    func testTheBellOrTownWaitsForTheTabsOnce() {
-        var code = WaitingCode()
-        code.openPage(.bell)
-        XCTAssertNil(code.takePage(ready: false))
-        XCTAssertEqual(code.takePage(ready: true), .bell)
-        XCTAssertNil(code.takePage(ready: true), "once")
-        code.openPage(.chat("c1"))
-        XCTAssertNil(code.takePage(ready: true), "a chat waits in its own place")
-    }
-
     func testEveryKindHasOneSwitchInThePagesOrder() {
         XCTAssertEqual(PushKind.groups.flatMap(\.kinds), PushKind.allCases)
         XCTAssertEqual(PushKind.allCases.count, 14, "the Launch build's 8 and 1.0.1's 6 (01's page, 04)")

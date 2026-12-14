@@ -142,6 +142,56 @@ final class EventNowRuleTests: XCTestCase {
         XCTAssertFalse(sale.isNow(at: now))
     }
 
+    // MARK: The row form, every list's one answer (BP app codebase-health-4 08)
+
+    /// Apollo vs Sartell at 7 PM with no final yet: on at 7:30.
+    private var gameOn: FeedCardItem {
+        var item = finishedGame
+        item.game = try! JSONDecoder().decode(Game.self, from: Data("""
+        {"sport": "Football", "occasion": null, "final": null,
+         "teams": [{"name": "Apollo", "short": "Apollo"}, {"name": "Sartell", "short": "Sartell"}]}
+        """.utf8))
+        return item
+    }
+
+    func testTheRowForm() {
+        XCTAssertEqual(gameOn.row(at: now), .on(game: true, until: nil), "a game on now says Now")
+        XCTAssertEqual(card("Music").row(at: now), .on(game: false, until: nil), "an Event on now says HAPPENING NOW")
+        XCTAssertEqual(exhibitWithTalk.row(at: now), .on(game: false, until: nil), "its talk on makes it on")
+        XCTAssertEqual(sale.row(at: now), .stillOn(until: "Sat"), "Still on from before")
+        XCTAssertEqual(sale.row(at: now)?.words?.text, "Until Sat")
+        XCTAssertEqual(card("Music").row(at: now)?.words, FeedWhenLine.now)
+        XCTAssertEqual(card("Trivia", time: "9 PM").row(at: now)?.until, nil)
+        if case .soon(let soon) = card("Trivia", time: "8 PM").row(at: now) {
+            XCTAssertEqual(soon.text, "In 30 min")
+        } else { XCTFail("half an hour before a real happening counts down") }
+        XCTAssertEqual(card("Trivia", time: "11 PM").row(at: now), card("Trivia", time: "11 PM").when.map { .later($0) },
+                       "later today")
+        let tomorrow = card("Pancakes", date: "2026-11-16", time: "8 AM")
+        XCTAssertEqual(tomorrow.row(at: now), tomorrow.when.map { .later($0) })
+        XCTAssertEqual(event(tomorrow).dayLine(now: now).map(plain), "Mon · 8 AM", "tomorrow, as a day row says it")
+        XCTAssertNil(card("No date", date: "").row(at: now))
+    }
+
+    /// A Place page lists the sale under Today as Still on, and the Event page's More this week says so without
+    /// reading its own words back.
+    func testStillOnOnAPlacePage() {
+        XCTAssertTrue(PlaceEvents.time(event(sale), now: now).still)
+        XCTAssertEqual(PlaceEvents.time(event(sale), now: now).text, "Still on")
+        XCTAssertFalse(PlaceEvents.time(event(card("Trivia", time: "9 PM")), now: now).still)
+    }
+
+    /// One year rule: a date more than half a year away shows its year, on a list and on the Event page.
+    func testAYearAway() {
+        let nextYear = card("Polar Plunge", date: "2027-11-20", time: "1 PM")
+        let start = nextYear.when!.start
+        XCTAssertEqual(EventWhen.date(start, now: now), "Sat, Nov 20, 2027")
+        XCTAssertEqual(EventWhen.date(start, now: now, long: true), "Saturday, November 20, 2027")
+        XCTAssertEqual(EventWhen.date(at(12, day: 20), now: now), "Fri, Nov 20", "this week: no year")
+        XCTAssertEqual(plain(nextYear.whenLine?.text), "Sat, Nov 20, 2027 · 1 PM", "the Town card's line")
+        XCTAssertEqual(EventPage.dateLine(nextYear, now: now)?.first, "Sat, Nov 20, 2027", "the Event page")
+    }
+
     /// One with no date (a sample) is never over; Event of the day's list keeps its own leave time.
     func testOverEdges() {
         XCTAssertFalse(card("No date", date: "").isOver(at: now))

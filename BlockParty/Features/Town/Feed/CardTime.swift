@@ -18,11 +18,12 @@ struct CardTime: View {
     var now = false
     /// A long Event's part on now: "HAPPENING NOW", then "Artist talk" (BP app happening-now 04).
     var part: String? = nil
+    /// Its Event, so a game on now says plain "Now" (`HappeningNow.item`); nil for News and a Schedule's part. No
+    /// default, so no card can leave it out.
+    let item: FeedCardItem?
     let color: Color
     /// Over a picture "HAPPENING NOW" is milk white; false on a white card, grey.
     var onPicture = true
-    /// A game on now says plain "Now" (`HappeningNow.game`).
-    var game = false
     /// Lines at the default text sizes, one more at accessibility sizes: the game card's day over its time is 2.
     var lines = 1
 
@@ -44,7 +45,7 @@ struct CardTime: View {
 
     private var live: some View {
         HStack(spacing: PhotoChip.dotGap) {
-            HappeningNow(onPicture: onPicture, game: game)
+            HappeningNow(item: item, onPicture: onPicture)
             if let part {
                 Text(part)
                     .font(.sansSemibold(14))

@@ -25,6 +25,9 @@ final class AppSession {
     /// Search's places and recents, kept so the tab doesn't fetch the Town's places again each
     /// time it comes back.
     let searchModel: SearchModel
+    /// The Event calendar's year (codebase-health-4 03), once, for Search, the Week at the top of Friends, the map,
+    /// Place pages and Friends are going. Search's typing finds its Events.
+    let calendar: EventCalendarModel
     /// The Town's Groups, once, for every screen that shows one (codebase-health-3 08). Each read tells `actions`
     /// who's in what, and each change Search's shelf.
     let groups: GroupsModel
@@ -81,6 +84,7 @@ final class AppSession {
         groups.onChange = { [weak searchModel] in searchModel?.show($0) }
         searchModel.readGroups = { [weak groups] in await groups?.read() }
         self.searchModel = searchModel
+        calendar = searchModel.calendar
         self.friendsBook = friendsBook
         self.you = you
         self.likes = likes
@@ -96,6 +100,10 @@ final class AppSession {
         self.phone = phone
         owner = OwnerModel(supabase: supabase)
         opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
+        opener.readChats = { [weak chats] in
+            await chats?.refresh()
+            return chats?.chats
+        }
     }
 
     /// The live models, or the DEBUG samples each one's launch flags pick. Every one reads and
@@ -106,8 +114,11 @@ final class AppSession {
         let supabase = supabase ?? .app
         let actions = RealLifeActions(supabase: supabase)
         let live = LiveGames(supabase: supabase)
+        // The Event calendar is the session's; Search's typing reads it.
+        let calendar = EventCalendarModel(supabase: supabase)
         self.init(actions: actions, townFeed: TownFeed(supabase: supabase, actions: actions, live: live),
-                  searchModel: SearchModel(supabase: supabase, defaults: phone ?? .standard, actions: actions),
+                  searchModel: SearchModel(supabase: supabase, defaults: phone ?? .standard, actions: actions,
+                                           calendar: calendar),
                   friendsBook: FriendsBook(supabase: supabase), you: YouModel(supabase: supabase),
                   likes: YouModel.likes(supabase: supabase), eventOfTheDay: EventOfTheDay(supabase: supabase),
                   dayPicks: DailyDayPicks(supabase: supabase),
@@ -157,7 +168,7 @@ final class AppSession {
             withAnimation(Motion.snappy) { actions.accountChanged(signedIn: signedIn) }
             // Views made before the first quiet account go up under it; another account's never do.
             if old != nil { townFeed.accountChanged() }
-            if old != nil { searchModel.accountChanged() }
+            if old != nil { calendar.accountChanged() }
             you.accountChanged()
             groups.accountChanged()
             likes.accountChanged()
@@ -179,7 +190,7 @@ final class AppSession {
             reads.append(Task { await eventOfTheDay.refresh() })
             reads.append(Task { await notices.refresh() })
             // The Event calendar's cards name this account's friends Going (BP app game-card 42) and its own Going.
-            reads.append(Task { await searchModel.loadCalendar() })
+            reads.append(Task { await calendar.load() })
         }
         // Friends are a real account's, so the same one logging in for real starts them over too.
         friendsBook.reset()
