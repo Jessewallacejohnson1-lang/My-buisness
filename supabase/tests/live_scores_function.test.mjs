@@ -208,3 +208,44 @@ test("one minute's stats push reaches the database with its game, never before t
                    [['12/2/2026', false], ['12/5/2026', false], ['12/5/2026', true]]);
   assert.equal(reads[2].p_game.Stats.HomeTeam.Totals.Values.Points, '48');
 });
+
+test("two schools' sites in one slot: both read, though the second's turn comes a moment after the slot " +
+     "(2026-12-12: SJU at St. Olaf read 3 times in 35 minutes beside CSB's game)", async (t) => {
+  const start = Date.parse('2026-12-12T22:40:00.700Z');  // ticks land 200 ms past each slot, as a real timer does
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start });
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  const CSB = 'https://gobennies.com/api/livestats?game_id=10400';
+  const OLAF = 'https://athletics.stolaf.edu/api/livestats?game_id=21187';
+  const fetched = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    url = String(url);
+    if (url.includes('/negotiate')) return Response.json({ ConnectionToken: 'token' });
+    fetched.push({ url, at: Date.now() - start });
+    return new Response('down', { status: 503 });
+  };
+  const realSocket = globalThis.WebSocket;
+  globalThis.WebSocket = class { send() {} close() {} };  // a hub that says nothing: only the school reads
+  const rpc = async (name) => {
+    if (name === 'live_feeds') return [{ event_id: 'csb', url: CSB }, { event_id: 'sju', url: OLAF }];
+    if (name === 'live_backup_turn') return null;
+    return 'live';
+  };
+  try {
+    let done = false;
+    const run = listen([{ id: 'csb', grp: 'livestats/csb/whockey/game' }, { id: 'sju', grp: 'livestats/csbsju/mhockey/game' }],
+                       rpc, start).finally(() => { done = true; });
+    for (let i = 0; i < 200 && !done; i++) {
+      await new Promise((go) => setImmediate(go));
+      t.mock.timers.tick(500);
+    }
+    await run;
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.WebSocket = realSocket;
+  }
+  const hosts = (h) => fetched.filter((f) => f.url.startsWith(h)).length;
+  assert.equal(hosts(CSB), 2, "CSB's site at :05 and :35");
+  assert.equal(hosts(OLAF), 2, "St. Olaf's site at :05 and :35 too");
+});

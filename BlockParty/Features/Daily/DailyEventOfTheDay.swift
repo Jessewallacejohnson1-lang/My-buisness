@@ -69,6 +69,13 @@ struct DailyEvent: Identifiable {
         item.isNow(at: now, when: ownWhen)
     }
 
+    /// On now as the Town feed leads with it (town-feed 41, 56): a live part, or a timed Event that runs under 12
+    /// hours, the feed's `liveHours` (supabase/town_feed.sql). A 9 AM to 9 PM fair is on now, but never leads.
+    func leadsNow(_ now: Date) -> Bool {
+        isNow(now) && (item.partOn(at: now) != nil
+                       || (ownWhen.timed && ownWhen.end.timeIntervalSince(ownWhen.start) < 12 * 3600))
+    }
+
     /// Called off, its final in, or past `ends`: what every list of what's still to come leaves out. Event of the
     /// day's `showing` keeps its own: its `ends` is when it leaves the Town feed.
     func isOver(_ now: Date) -> Bool { item.isOver(at: now, end: ends) }

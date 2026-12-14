@@ -14,6 +14,8 @@ A Facebook or Instagram post is never read (Apify is paid), so those questions s
 What a listing answers: the day, the start, the end, and a place for a card that has none. A card's place in other
 words ("Saint Benedict's Monastery" for "104 Chapel Lane") is no answer either way. A start exactly 12 hours off the
 card's is no answer: that is a feed's AM/PM slip, which wrong_times and the readers already keep right.
+A move the writer held, its new place in no words of its source's (write_judged.unsaid_move, BP app backlog 52): the
+place the listing names wins, the new one or the card's; a listing naming neither, or a Facebook post, leaves it to Jesse.
 
   python3 sources/scripts/main_source.py --selftest
 """
@@ -124,9 +126,10 @@ def listing(row, read=fetch, feeds=()):
         return None
 
 
-def settle(row, ask=None, read=fetch, feeds=()):
+def settle(row, ask=None, read=fetch, feeds=(), moved_to=None):
     """(the columns to change, the page) when the host's own listing answers every column in `ask` (None: all it can);
-    else None. An empty change: the card already says what the listing says."""
+    else None. An empty change: the card already says what the listing says. `moved_to`: a move the writer held
+    (write_judged.unsaid_move), answered only when the listing names the new place (it wins) or the card's."""
     got = listing(row, read, feeds)
     if not got or not got["start"] or row.get("all_day"):
         return None
@@ -148,6 +151,13 @@ def settle(row, ask=None, read=fetch, feeds=()):
     if got["place"] and not (row.get("location") or "").strip():
         answered.add("location")
         change["location"] = got["place"]
+    if moved_to:
+        said, new = words(got["place"]), words(moved_to.split(",")[0])
+        if new and new <= said:
+            change["location"] = moved_to
+        elif not (said and words((row.get("location") or "").split(",")[0]) <= said):
+            return None  # neither place, or none: the question goes on to Jesse
+        answered.add("location")
     if ask is not None and not set(ask) <= answered:
         return None
     return change, got["page"]
@@ -213,6 +223,20 @@ def selftest():
     check(said(got[0], ld) == "start 7 PM to 7:30 PM; end to 8:30 PM; place to Chapel", said(got[0], ld))
     check(settle({**ld, "event_date": "2026-12-11"}, None, read) is None, "no Event on the card's day on the page: no answer")
     check(settle(vigil, None, lambda u: (_ for _ in ()).throw(OSError("403"))) is None, "a page that won't answer: no answer")
+    # The writer's held move (write_judged.unsaid_move, BP app backlog 52): the place the host's own listing names wins.
+    show = {"title": "The Magic of Motown", "event_date": "2026-12-10", "start_time": "7:30 PM", "end_at": None,
+            "location": "Humphrey Auditorium, Collegeville", "source_url": "https://sbm.example/vigil"}
+    hall = lambda place: lambda u: pages[u].replace('"name":"Chapel"', f'"name":"{place}"')
+    check(settle(show, None, hall("Great Hall"), moved_to="Great Hall, Collegeville")
+          == ({"end_at": "2026-12-10T20:30:00-06:00", "location": "Great Hall, Collegeville"}, "https://sbm.example/vigil"),
+          "a held move its host's listing names: the new place wins")
+    check(settle(show, None, hall("Stephen B. Humphrey Auditorium"), moved_to="Great Hall, Collegeville")
+          == ({"end_at": "2026-12-10T20:30:00-06:00"}, "https://sbm.example/vigil"), "the listing names the old place: it stays")
+    check(settle(show, None, hall("Quad 264"), moved_to="Great Hall, Collegeville") is None
+          and settle(show, None, hall(""), moved_to="Great Hall, Collegeville") is None,
+          "the listing names neither place, or no place: the question goes on")
+    check(settle({**show, "source_url": "https://www.facebook.com/events/1382973853614119/"}, None, read,
+                 moved_to="Great Hall, Collegeville") is None, "a Facebook-only Event stays a question for Jesse")
     print(f"{len(passed)} passed, {len(failed)} failed")
     return not failed
 
