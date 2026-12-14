@@ -10,6 +10,7 @@
 //
 
 import SwiftUI
+import UserNotifications
 
 struct NotificationSettingsPage: View {
     @Environment(\.dismiss) private var dismiss
@@ -20,7 +21,10 @@ struct NotificationSettingsPage: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                if switches.system == .denied || switches.system == .notDetermined { offRow }
+                if switches.system == .denied || switches.system == .notDetermined {
+                    AlertsOffRow(asked: switches.system == .denied) { await switches.readSystem() }
+                        .padding(.top, 6)
+                }
                 if switches.failed { FailedLine().padding(.horizontal, 6).padding(.top, 12) }
                 ForEach(PushKind.groups, id: \.title) { group in
                     Text(group.title)
@@ -73,18 +77,28 @@ struct NotificationSettingsPage: View {
         .padding(.leading, 2)
         .frame(minHeight: 52)                   // the rows' height (`ProfileRow`)
     }
+}
 
-    /// Instagram's row to the iPhone's Settings while alerts are off (01's page); never asked yet, Apple's own ask.
-    private var offRow: some View {
-        let asked = switches.system == .denied
-        return Button {
+/// Instagram's row to the iPhone's Settings while alerts are off (01's page); never asked yet, Apple's own ask. On top of
+/// Settings > Notifications, and of the bell's page after a Don't Allow (notifications 06).
+struct AlertsOffRow: View {
+    /// Apple has asked and was told no: the row opens the iPhone's Settings.
+    let asked: Bool
+    /// After Apple's own ask, to read its answer again.
+    var answered: () async -> Void = {}
+
+    /// The bell's page shows it only after a Don't Allow: never asked yet, onboarding asks (notifications 06).
+    static func onBell(_ system: UNAuthorizationStatus?) -> Bool { system == .denied }
+
+    var body: some View {
+        Button {
             Haptics.selection()
             Task {
                 if asked {
                     if let url = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(url) }
                 } else {
                     await Push.ask()
-                    await switches.readSystem()
+                    await answered()
                 }
             }
         } label: {
@@ -110,6 +124,5 @@ struct NotificationSettingsPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish))
-        .padding(.top, 6)
     }
 }

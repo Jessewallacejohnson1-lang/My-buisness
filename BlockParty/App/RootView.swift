@@ -486,6 +486,8 @@ struct MainTabsView: View {
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.
         .overlay(alignment: .bottom) { AgendaToast() }
+        // Send to went: "Sent" drops from the top as the share sheet goes down (backlog 48).
+        .overlay(alignment: .top) { SentPill() }
         // The iPhone Calendar follows the Going (ticket 05).
         .background { CalendarFollower(sync: calendarSync) }
         // Outside the stack, so pushed pages and sheets read the same one.

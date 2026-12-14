@@ -87,8 +87,8 @@ test("a co-op team's next game is its co-op's game: Cathedral Girls Hockey plays
 
 test("a meet sport's duals and meets go out apart as meets, decimals kept; results keeps only the untagged (team-pages 04)", async () => {
   const SWIM = await activity('sartell', 'Swim & Dive - Girls');
-  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, live, source_url)
-    values ('sartell', $1, '2026-27', 1, 0, $2, false, 'x')`, [SWIM, JSON.stringify([
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, scoring, live,
+    source_url) values ('sartell', $1, '2026-27', 1, 0, $2, 'points', false, 'x')`, [SWIM, JSON.stringify([
     { kind: 'dual', date: '2026-10-13', opponent: 'Tech', team_id: 'tech', home: null, us: 134.63, them: 134 },
     { kind: 'meet', date: '2026-10-31', name: 'Central Lakes Conference Meet', round: 'Conference', place: 1, of: 11,
       score: '563', check: 'wjon' }])]);
@@ -103,8 +103,8 @@ test("a meet sport's duals and meets go out apart as meets, decimals kept; resul
 
 test("a meet team with no duals sends no season, so an older app shows no 0-0 (team-pages 04)", async () => {
   const XC = await activity('sartell', 'Cross Country (girls)');
-  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, live, source_url)
-    values ('sartell', $1, '2026', 0, 0, $2, false, 'x')`, [XC, JSON.stringify([
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, scoring, live,
+    source_url) values ('sartell', $1, '2026', 0, 0, $2, 'points', false, 'x')`, [XC, JSON.stringify([
     { kind: 'meet', date: '2026-11-07', name: 'State Meet', round: 'State', place: 7, of: null, score: null }])]);
   const p = await page(XC);
   assert.equal(p.season, null);
@@ -113,6 +113,20 @@ test("a meet team with no duals sends no season, so an older app shows no 0-0 (t
 
 test("a game team sends no meets, so its page says Next game, not Next meet (team-pages 05)", async () => {
   assert.equal((await page(FOOTBALL)).meets, null);
+});
+
+test("the season says whether its sport is scored as Meets: a gymnastics team's before its first meet, not football's (codebase-health-4 10)", async () => {
+  const GYM = await activity('sartell', 'Gymnastics');
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, games, scoring, live, source_url)
+    values ('sartell', $1, '2026-27', '[]', 'score', false, 'x')`, [GYM]);
+  const gym = await page(GYM);
+  assert.equal(gym.scoring, 'score');
+  assert.deepEqual(gym.meets, [], 'a meet team with no meet read yet still says Next meet, in an older app too');
+  assert.equal(gym.season, null);
+  const football = await page(FOOTBALL);
+  assert.equal(football.scoring, null);
+  assert.equal(football.meets, null);
+  await assert.rejects(db.query(`update public.team_seasons set scoring = 'goals' where activity_id = $1`, [GYM]));
 });
 
 test("the players shown, never a hidden one, and the tabs they're read by", async () => {

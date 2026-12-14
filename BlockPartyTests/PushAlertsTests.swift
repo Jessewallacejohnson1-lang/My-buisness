@@ -5,6 +5,7 @@
 //
 
 import XCTest
+import UserNotifications
 @testable import BlockParty
 
 @MainActor
@@ -34,6 +35,14 @@ final class PushAlertsTests: XCTestCase {
         XCTAssertFalse(Push.banner(kind: "group_chat", chat: "C1", openChat: "c1"), "inside that chat")
         XCTAssertFalse(Push.banner(kind: "comment", chat: nil, openChat: nil), "the dots tell the rest")
         XCTAssertFalse(Push.banner(kind: nil, chat: "c1", openChat: nil))
+    }
+
+    /// notifications 06: the bell's page leads back to the switch only after a Don't Allow.
+    func testTheBellsOffRowShowsOnlyAfterDontAllow() {
+        XCTAssertTrue(AlertsOffRow.onBell(.denied))
+        for status: UNAuthorizationStatus? in [nil, .notDetermined, .authorized, .provisional, .ephemeral] {
+            XCTAssertFalse(AlertsOffRow.onBell(status), "\(String(describing: status))")
+        }
     }
 
     func testEveryKindHasOneSwitchInThePagesOrder() {
