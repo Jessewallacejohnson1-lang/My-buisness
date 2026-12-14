@@ -31,10 +31,11 @@ nonisolated enum LaunchFlags {
         case insightsAudience = "-insights-audience"
         /// `-business-find <name>` (with `-business-setup`) types the name into Find your business, since AXe can't.
         case businessFind = "-business-find"
-        /// `-business-add intro|kind|name|category|place|links|links-filled` (with `-business-setup`) opens Add your business at
+        /// `-business-add intro|kind|name|category|place|links|links-filled|links-paste` (with `-business-setup`) opens Add your business at
         /// that question, its name from `-business-find` or the Joetown Winter Rock Festival, and from the map on a
         /// category and a street filled in (business-accounts 05); `links-filled` has a website and an Instagram link
-        /// in, for their checks, since the simulator's clipboard stays empty for Paste (business-accounts 22).
+        /// in, for their checks, and `links-paste` puts an Instagram link on the clipboard for Paste, since
+        /// `simctl pbcopy` leaves the simulator's empty (business-accounts 22).
         case businessAdd = "-business-add"
         /// `-chat-draft <text>`: a chat opens with those words in its composer, ready for its arrow, since AXe can't
         /// type on the simulator (BP app five-tabs 05). Add `-new-event-photo <file>` to make the chat's photo button

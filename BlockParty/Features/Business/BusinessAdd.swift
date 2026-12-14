@@ -280,7 +280,7 @@ private struct AddLinkPills: View {
             withAnimation(.snappy(duration: 0.3)) { open = kind }
         } label: {
             HStack(spacing: 8) {
-                logo(kind, side: 24, ink: .white)
+                logo(kind, side: 24, ink: Hue.surface)  // words on an ink fill (BP app taste, dark-next-pill)
                 if done {
                     Image(systemName: "checkmark")
                         .font(.glyph(8, weight: .heavy))
