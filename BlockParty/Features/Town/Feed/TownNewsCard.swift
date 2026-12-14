@@ -16,7 +16,8 @@
 //  In the Town feed itself it is Nextdoor's local news card (BP app news 02, round 3 of
 //  `references/news-small-big/`): a white card on the grey band, the place's logo, name and "News · 2d", the
 //  headline, then its post's own photo edge to edge with the place's name on it (large), else its short line
-//  (small); under them a post's heart pill and share. Liked keeps the photo or white card.
+//  (small); under them a post's heart and comment pills and share (comments: news 03). Liked keeps the photo or
+//  white card.
 //
 
 import SwiftUI
@@ -42,6 +43,7 @@ struct TownNewsCard: View {
     @State private var link: SafariLink?
     /// A tap is waiting for its words: a second tap doesn't push the page twice.
     @State private var opening = false
+    @State private var commentsOpen = false
 
     var body: some View {
         Group {
@@ -56,6 +58,9 @@ struct TownNewsCard: View {
         }
         .onDisappear { actions.cardClosed(news.id) }
         .sheet(item: $link) { link in SafariView(url: link.url).ignoresSafeArea() }
+        .sheet(isPresented: $commentsOpen) {
+            if let thread = CommentThread.existing(news.id) { FeedCommentSheet(thread: thread) }
+        }
     }
 
     private var classic: some View {
@@ -154,10 +159,12 @@ struct TownNewsCard: View {
         }
     }
 
-    /// A post's row (like-comment-share): the heart pill, signed in only, and the bare share. No comment pill yet.
+    /// A post's row (like-comment-share): the heart pill, signed in only, the comment pill (BP app news 03) and the bare
+    /// share.
     private var bandRow: some View {
         FeedEventCardActionRow(
-            kind: .event,
+            kind: .posting,
+            commentCount: CommentThread.existing(news.id)?.count ?? news.comments,
             showsHeart: actions.canAct,
             heartFailures: actions.newsHeartFailureCount(news.id),
             state: Binding {
@@ -169,7 +176,10 @@ struct TownNewsCard: View {
             reduceMotion: reduceMotion,
             autoplayStep: 0,
             onLike: nil,
-            onComment: {},
+            onComment: {
+                _ = CommentThread.of(news, api: CommunityAPI(.app))
+                commentsOpen = true
+            },
             onShare: { Self.share(news) }
         )
     }

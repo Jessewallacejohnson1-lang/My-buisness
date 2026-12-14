@@ -239,7 +239,7 @@ struct FeedCommentSheet: View {
 
     private var field: some View {
         HStack(alignment: .bottom, spacing: 4) {
-            TextField(CommentCopy.placeholder(poster: mine ? nil : thread.post.poster.name), text: $draft,
+            TextField(CommentCopy.placeholder(poster: mine ? nil : thread.poster?.name), text: $draft,
                       selection: $selection, axis: .vertical)
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
@@ -274,7 +274,7 @@ struct FeedCommentSheet: View {
         .animation(reduceMotion ? nil : Motion.snappy, value: canSend)
     }
 
-    private var mine: Bool { thread.post.poster.id == AuthStore.shared.userId }
+    private var mine: Bool { thread.poster?.id == AuthStore.shared.userId }
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 

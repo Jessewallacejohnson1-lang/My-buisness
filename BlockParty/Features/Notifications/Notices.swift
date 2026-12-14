@@ -107,11 +107,14 @@ nonisolated struct Notice: Identifiable, Hashable {
 /// A post that names you with `@` or tags you (BP app town-feed 60): "**Marlene Ostendorf** mentioned you in a post."
 /// Or comments (backlog 38): "**Ana** and **3 others** commented on your post.", "**Ana** replied to you.", one row per
 /// post per kind, its newest comment's time moving it to the top. It opens the post, a comment row with its sheet up.
-/// Read from the server on every visit, so a post deleted since is gone from the bell too.
+/// Read from the server on every visit, so a post deleted since is gone from the bell too. An @ of you in a comment on a
+/// News is "replied to you." too, and opens that News with its comments up (BP app news 03).
 nonisolated struct NamedNotice: Identifiable, Hashable {
     enum How: Hashable { case mentioned, tagged, commented, replied }
 
-    let post: TownPost
+    /// The post it is on; nil on a News's comment row (`news`).
+    let post: TownPost?
+    var news: TownNews? = nil
     var how: How = .mentioned
     /// A comment row's newest writer; the poster on the others.
     var who: TownPost.Person? = nil
@@ -124,14 +127,17 @@ nonisolated struct NamedNotice: Identifiable, Hashable {
     /// A comment row is a new one with each new comment, so it lights the dot again.
     var id: String {
         switch how {
-        case .mentioned, .tagged: "named:\(post.id)"
-        case .commented, .replied: "\(how):\(post.id):\(Int((at ?? post.posted).timeIntervalSince1970))"
+        case .mentioned, .tagged: "named:\(itemID)"
+        case .commented, .replied: "\(how):\(itemID):\(Int(when.timeIntervalSince1970))"
         }
     }
 
-    var name: String { who?.name ?? post.poster.name }
-    var photo: URL? { who == nil ? post.posterPhoto : whoPhoto }
-    var when: Date { at ?? post.posted }
+    private var itemID: String { post?.id ?? news?.id ?? "" }
+    var name: String { who?.name ?? post?.poster.name ?? "" }
+    var photo: URL? { who == nil ? post?.posterPhoto : whoPhoto }
+    var when: Date { at ?? post?.posted ?? news?.published ?? .distantPast }
+    /// The row's thumbnail: the post's photo, or the News's.
+    var thumbnail: URL? { post?.photo ?? news?.photo }
     var opensComments: Bool { how == .commented || how == .replied }
 
     /// "2 others" after "and", in semibold as the name; nil for one writer.

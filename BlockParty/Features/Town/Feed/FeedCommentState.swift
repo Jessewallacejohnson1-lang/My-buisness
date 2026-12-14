@@ -1,7 +1,8 @@
 //
 //  FeedCommentState.swift
-//  Block Party — a post's comments as its card and sheet hold them (BP app backlog 38): the list, oldest first; the
-//  pill's count, which always agrees with it; a comment of yours on its way ("Posting…") until the check answers.
+//  Block Party — a post's comments as its card and sheet hold them (BP app backlog 38), and a News's (BP app news 03):
+//  the list, oldest first; the pill's count, which always agrees with it; a comment of yours on its way ("Posting…")
+//  until the check answers.
 //
 
 import Foundation
@@ -16,7 +17,15 @@ struct CommentRefusal: Equatable {
 
 @MainActor @Observable
 final class CommentThread {
-    let post: TownPost
+    /// The post's or the News's id.
+    let id: String
+    /// Who posted it, for the box's "Add a comment for …" and a reply's `@`; a News has nobody (news 03).
+    let poster: TownPost.Person?
+    let posterPhoto: URL?
+    /// On a News: its comments go up by its `news_id`.
+    let news: Bool
+    /// The count the read sent, until the sheet reads.
+    private let given: Int
     private(set) var comments: [PostComment] = []
     private(set) var loading = false
     /// The last read failed with nothing read before it.
@@ -26,7 +35,20 @@ final class CommentThread {
     @ObservationIgnored private let api: CommunityAPI
 
     init(post: TownPost, api: CommunityAPI) {
-        self.post = post
+        id = post.id
+        poster = post.poster
+        posterPhoto = post.posterPhoto
+        news = false
+        given = post.comments
+        self.api = api
+    }
+
+    init(news item: TownNews, api: CommunityAPI) {
+        id = item.id
+        poster = nil
+        posterPhoto = nil
+        news = true
+        given = item.comments
         self.api = api
     }
 
@@ -37,19 +59,27 @@ final class CommentThread {
     static func existing(_ post: String) -> CommentThread? { kept[post] }
 
     static func of(_ post: TownPost, api: @autoclosure () -> CommunityAPI) -> CommentThread {
-        if let thread = kept[post.id] { return thread }
-        let thread = CommentThread(post: post, api: api())
-        kept[post.id] = thread
+        kept(post.id) { CommentThread(post: post, api: api()) }
+    }
+
+    static func of(_ news: TownNews, api: @autoclosure () -> CommunityAPI) -> CommentThread {
+        kept(news.id) { CommentThread(news: news, api: api()) }
+    }
+
+    private static func kept(_ id: String, _ make: () -> CommentThread) -> CommentThread {
+        if let thread = kept[id] { return thread }
+        let thread = make()
+        kept[id] = thread
         return thread
     }
 
     /// The pill's number: the shown ones, the feed's count until the sheet has read them.
-    var count: Int { loaded ? comments.filter { !$0.posting }.count : post.comments }
+    var count: Int { loaded ? comments.filter { !$0.posting }.count : given }
 
     func load() async {
         loading = true
         do {
-            let read = try await api.postComments(post.id)
+            let read = try await api.postComments(id)
             // Yours still on their way stay at the bottom.
             comments = read + comments.filter { $0.posting && !read.map(\.id).contains($0.id) }
             loaded = true
@@ -67,7 +97,7 @@ final class CommentThread {
         let id = UUID().uuidString.lowercased()
         comments.append(PostComment(id: id, body: body, createdAt: Date(), author: me, authorPhoto: photo, atNames: names,
                                     mine: true, canDelete: true, posting: true))
-        let check = await api.sendComment(id: id, post: post.id, body: body, atNames: names)
+        let check = await api.sendComment(id: id, post: self.id, body: body, atNames: names, news: news)
         switch check {
         case .shown:
             if let i = comments.firstIndex(where: { $0.id == id }) {
@@ -111,13 +141,13 @@ final class CommentThread {
         }
     }
 
-    /// Who a reply's `@` offers before your friends: the poster and everyone who wrote here, newest writer first,
-    /// never you.
+    /// Who a reply's `@` offers before your friends: the poster (a post's) and everyone who wrote here, newest writer
+    /// first, never you.
     func people(me: String?) -> [AtCandidate] {
         var seen: Set<String> = [me ?? ""]
         var out: [AtCandidate] = []
         let writers = comments.reversed().filter { !$0.posting }.map { ($0.author, $0.authorPhoto) }
-        for (person, photo) in writers + [(post.poster, post.posterPhoto)] where seen.insert(person.id).inserted {
+        for (person, photo) in writers + (poster.map { [($0, posterPhoto)] } ?? []) where seen.insert(person.id).inserted {
             out.append(AtCandidate(name: AtName(kind: .user, id: person.id, name: person.name),
                                    picture: .person(photo?.absoluteString)))
         }

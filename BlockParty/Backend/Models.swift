@@ -415,6 +415,8 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var photos: [URL] = []
     /// The Town feed says draw it small though it has its photo: a Big News at your third look (BP app news 02).
     var small = false
+    /// Its shown comments, as the read sent them (BP app news 03); its card's pill counts its thread once read.
+    var comments = 0
 
     /// The Town feed's large News card, with its photo; else the small one (BP app news 02, Nextdoor's local news).
     var large: Bool { photo != nil && !small }
