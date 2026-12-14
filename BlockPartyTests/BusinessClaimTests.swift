@@ -192,6 +192,16 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(ClaimAPI.local("owner"), "owner")
     }
 
+    func testFindSaysHiAndMarksTheTypedLetters() {
+        XCTAssertEqual(ClaimFlow.hello("Sam Rivera"), "Hi Sam,")
+        XCTAssertNil(ClaimFlow.hello(""), "no name: the question alone")
+        let sals = "Sal's Bar & Grill", cedar = "Cedar Street Salon & Spa"
+        XCTAssertEqual(ClaimFlow.typed(in: sals, " sal ").map { String(sals[$0]) }, "Sal")
+        XCTAssertEqual(ClaimFlow.typed(in: cedar, "SAL").map { String(cedar[$0]) }, "Sal")
+        XCTAssertNil(ClaimFlow.typed(in: sals, "zz"))
+        XCTAssertNil(ClaimFlow.typed(in: sals, "  "))
+    }
+
     // Onboarding: a business sign-up.
 
     private var defaults: UserDefaults!
