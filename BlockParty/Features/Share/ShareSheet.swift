@@ -45,7 +45,7 @@ struct ShareSheet: View {
     @State private var saved = false
 
     @State private var searchOpen = false
-    @State private var pickerDetent: PresentationDetent = .large
+    @State private var pickerDetent: PresentationDetent
 
     init(payload: SharePayload, height room: CGFloat) {
         let center = ShareCenter.shared
@@ -60,6 +60,7 @@ struct ShareSheet: View {
         self.withPeople = people
         self.height = height
         _detent = State(initialValue: .height(height))
+        _pickerDetent = State(initialValue: .height(Self.pickerHeight(height)))
     }
 
     /// The colour look and the pale one; a flyer that says its own name has no look, so one card (Jesse, framed-card 05),
@@ -78,8 +79,7 @@ struct ShareSheet: View {
             .sheet(isPresented: $searchOpen) {
                 if let list {
                     ChatPicker(list: list) {
-                        center.showing = false
-                        center.sentDrops += 1
+                        center.sent()
                     } grow: {
                         withAnimation(reduceMotion ? nil : Motion.sheet) { pickerDetent = .large }
                     }
@@ -91,7 +91,11 @@ struct ShareSheet: View {
     }
 
     /// Send to's height: its top `ShareMetric.pickerTop` down the screen, Instagram's, on this phone.
-    private var pickerHeight: CGFloat { max(0, height + ShareMetric.sheetTop - ShareMetric.pickerTop) }
+    private var pickerHeight: CGFloat { Self.pickerHeight(height) }
+
+    private static func pickerHeight(_ height: CGFloat) -> CGFloat {
+        max(0, height + ShareMetric.sheetTop - ShareMetric.pickerTop)
+    }
 
     /// On a phone too short for Hypelist's layout (an iPhone SE, a mini), how far the rows move up: first out of
     /// the space under the card, then out of the card's own size, so the apps still fit.

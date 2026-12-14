@@ -65,8 +65,23 @@ final class ShareCenter: ObservableObject {
     @Published private(set) var payload: SharePayload?
     /// The sheet is up; false lets it go down, and its going tears the window down.
     @Published var showing = false
-    /// Each Send to that went, so the Sent pill drops (`SentPill`).
-    @Published var sentDrops = 0
+    /// Send to's Sent pill is down (`SentPill`).
+    @Published private(set) var sentShowing = false
+    private var sentHides: Task<Void, Never>?
+
+    /// Send to went: the sheet goes down and the Sent pill drops for a moment (backlog 48).
+    func sent() {
+        showing = false
+        sentShowing = true
+        Haptics.success()
+        AccessibilityNotification.Announcement("Sent").post()
+        sentHides?.cancel()
+        sentHides = Task { [weak self] in
+            try? await Task.sleep(for: SentPill.Metric.stays)
+            guard !Task.isCancelled else { return }
+            self?.sentShowing = false
+        }
+    }
 
     private var window: UIWindow?
     /// The sheet's height: Hypelist's, its top 88 pt down the screen.

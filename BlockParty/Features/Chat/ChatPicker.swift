@@ -384,7 +384,6 @@ extension EnvironmentValues {
 struct SentPill: View {
     @ObservedObject private var center = ShareCenter.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var up = false
 
     enum Metric {
         static let words: CGFloat = 15
@@ -399,7 +398,7 @@ struct SentPill: View {
 
     var body: some View {
         ZStack {
-            if up {
+            if center.sentShowing {
                 Text("Sent")
                     .font(.apple(Metric.words, weight: .semibold))
                     .foregroundStyle(Hue.ink)
@@ -408,19 +407,9 @@ struct SentPill: View {
                     .background(Hue.surface, in: Capsule())
                     .shadow(color: .black.opacity(Metric.shadow), radius: Metric.shadowRadius, y: Metric.shadowY)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                    .accessibilityAddTraits(.isStaticText)
             }
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.select, value: up)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.select, value: center.sentShowing)
         .allowsHitTesting(false)
-        .task(id: center.sentDrops) {
-            guard center.sentDrops > 0 else { return }
-            up = true
-            Haptics.success()
-            AccessibilityNotification.Announcement("Sent").post()
-            try? await Task.sleep(for: Metric.stays)
-            guard !Task.isCancelled else { return }
-            up = false
-        }
     }
 }
