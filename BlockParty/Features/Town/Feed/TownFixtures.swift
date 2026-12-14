@@ -211,7 +211,7 @@ enum TownFixtures {
             if i == 1 { row["reason"] = "interest"; row["reason_name"] = "dining" }
             if i == 0 {
                 row["image_url"] = logos + "news/news-866b1517a3.webp"
-                row["poster"] = ["aspect": 720.0 / 960.0]
+                row["poster"] = ["aspect": 720.0 / 960.0, "comments": 3]  // its pill says 3 (BP app news 03)
             }
             return row
         }
