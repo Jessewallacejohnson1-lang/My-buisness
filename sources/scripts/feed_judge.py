@@ -348,6 +348,16 @@ def by_listing(it, a, b, db, settle=main_source.settle):
     return "fixed", f"from its host's own listing ({page})", change
 
 
+def double_of(it, day, db):
+    """The id of an approved Event from the same host, under the same title, already on `day`, or None. A day fix that
+    lands on one makes a double: on 2026-12-13 a Thursday Adoration linked to the Tuesday series' page was moved onto
+    the Tuesday's (BP app backlog 57)."""
+    q = lambda v: quote(str(v), safe="")
+    got = db.rest("GET", f"club_events?select=id&status=eq.approved&source_name=eq.{q(it['host'])}&title=eq.{q(it['title'])}"
+                         f"&event_date=eq.{day}&id=neq.{it['id']}&limit=1") or []
+    return got[0]["id"] if got else None
+
+
 def change_words(it, fix):
     was = it["shown"]
     old = {"title": it["title"], "event_date": was.get("day"), "start_time": was.get("start"), "end_at": was.get("end"), "location": was.get("place")}
@@ -374,6 +384,10 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     for k, d in say.items():  # what they differ on, its host's own listing settles first
         if d[0] == "differ" and (got := by_listing(laid[k], a[k], b[k], db, settle)):
             say[k] = (*got, None, None)
+    for k, d in say.items():  # a move onto a day that already holds this Event would double it: kept where it is, for Jesse
+        if db and d[0] == "fixed" and "event_date" in (d[2] or {}) and (twin := double_of(laid[k], d[2]["event_date"], db)):
+            say[k] = ("differ", f"a move to {d[2]['event_date']} would double {twin}, left on {laid[k]['shown'].get('day')}: {d[1]}",
+                      None, None, None)
     acts = [k for k, d in say.items() if d[0] in ("fixed", "taken out")]
     held = len(acts) > max(FEW, MOST * len(both))
     for k in both:
@@ -443,7 +457,8 @@ def selftest():
         "event_mentions?select=event_id,source_name": [{"event_id": "e1", "source_name": "Sartell Schools", "source_url": "x", "host_words": "RIS band, 6 to 7 PM", "first_seen": ""},
                                                        {"event_id": "e5", "source_name": "Sartell Schools", "source_url": "x", "host_words": "Bring a lawn chair", "first_seen": ""}],
         "morning_reports?select=report": [{"report": "Morning watch\n[check] Chapel Anniversary (2026-12-08): Starts at 7:30, not 6.\n"}],
-        "club_events": lambda m, p, b: ([events[5]] if "title=in." in p else events if "source_name=in." in p else events[:5]),
+        "club_events": lambda m, p, b: ([{"id": "e9"}] if "event_date=eq.2026-12-09" in p else [] if "event_date=eq." in p
+                                        else [events[5]] if "title=in." in p else events if "source_name=in." in p else events[:5]),
         "board_items": lambda m, p, b: news, "place_photos": lambda m, p, b: [{"url": "https://x/p.webp", "news_id": "n1"}] if "news_id" in p else [],
         "feed_judgments?select=event_id": [{"event_id": "e5", "read_as": five}], "rpc/feed_judge": lambda m, p, b: b["p_row"]["outcome"]})
     with tempfile.TemporaryDirectory() as tmp:
@@ -494,6 +509,13 @@ def selftest():
         lines, rows = run(*chapel, settle=lambda row, ask, feeds: ({"start_time": "7:30 PM", "end_at": "x"}, "https://sbm.example/a"))
         check(rows[0]["outcome"] == "fixed" and rows[0]["fix"] == {"start_time": "7:30 PM"} and "sbm.example/a" in rows[0]["why"],
               f"the listing's other start: fixed from it, only what was asked, the page named ({rows})")
+        moves = lambda day: [[{"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"day": day}, "quote": "Dec 9", "why": "its page"}]] * 2
+        lines, rows = run(*moves("2026-12-09"))
+        check(rows[0]["outcome"] == "differ" and "fix" not in rows[0] and "would double e9, left on 2026-12-08" in rows[0]["why"]
+              and any("differ: Chapel Anniversary" in x for x in lines),
+              f"backlog 57: both move it onto a day its host already holds it: not moved, a line for Jesse ({rows})")
+        lines, rows = run(*moves("2026-12-10"))
+        check(rows[0]["outcome"] == "fixed" and rows[0]["fix"]["event_date"] == "2026-12-10", "a move onto a free day is still written")
         ages = ([fine("Chapel Anniversary")], [{"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"ages": "Families"}}])
         lines, rows = run(*ages, settle=lambda row, ask, feeds: ({}, "p"))
         check(rows[0]["outcome"] == "differ", "ages: no listing answers them, the question stays")
