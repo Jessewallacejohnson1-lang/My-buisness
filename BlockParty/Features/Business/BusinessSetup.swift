@@ -443,7 +443,7 @@ struct BusinessSetup: View {
             let found = flow.matches ?? []
             ForEach(Array(found.enumerated()), id: \.element.id) { index, place in
                 Button { Haptics.selection(); flow.pick(place) } label: {
-                    MatchRow(place: place, item: item(place), typed: flow.query, height: 62)
+                    MatchRow(place: place, item: item(place), typed: flow.query, height: 62, circled: true)
                 }
                 .buttonStyle(.press(.row))
                 .modifier(Rise(index: index))
@@ -753,10 +753,12 @@ private struct MatchRow: View {
     var typed = ""
     /// Find's rows sit 62 pt apart, as mock v3's (business-accounts 13).
     var height: CGFloat = 74
+    /// Find's list draws each picture in mock v3's circle; Confirm keeps Search's bare logo.
+    var circled = false
 
     var body: some View {
         HStack(spacing: 14) {
-            MatchMark(place: place, item: item, side: SearchMetric.avatar)
+            MatchMark(place: place, item: item, side: SearchMetric.avatar, circled: circled)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.sans(17)).foregroundStyle(Hue.ink)
                 // Its street, as Search shows a place: the town is the same for all.
@@ -824,13 +826,18 @@ private struct MatchMark: View {
     let place: PlaceMatch
     let item: SearchItem?
     let side: CGFloat
+    /// Find's list: a logo in the light fill's circle with no cast, every circle with mock v3's faint edge
+    /// (Jesse, 2026-12-13). Confirm and the page's last step keep Search's bare logo.
+    var circled = false
+
+    @ObservedObject private var logos = POILogoCache.shared
 
     var body: some View {
         Group {
-            if let logo = item?.logo {
-                // In the light fill's circle, as mock v3 draws it, with no cast (Jesse, 2026-12-13).
+            if circled, let item, let logo = item.logo {
                 CastLogo(logo: logo, side: side, strength: 0)
-                    .background(Hue.fill)
+                    // Its letter until the logo is in (or when it can't load), as Search's letter disc.
+                    .background { if logos.image(for: logo.url) == nil { LetterDisc(initial: item.initial, side: side) } else { Hue.fill } }
                     .clipShape(Circle())
             } else if let item {
                 PlaceMark(item: item, side: side)
@@ -839,6 +846,7 @@ private struct MatchMark: View {
             }
         }
         .frame(width: side, height: side)
+        .overlay { if circled { Circle().strokeBorder(Hue.ink.opacity(0.08), lineWidth: 0.5) } }
         .accessibilityHidden(true)
     }
 }
