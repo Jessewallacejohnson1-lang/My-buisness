@@ -413,6 +413,11 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var photoIsFlyer = false
     /// Every picture of its post in order, its photo first, when it has several (town-feed 77): its page swipes them.
     var photos: [URL] = []
+    /// The Town feed says draw it small though it has its photo: a Big News at your third look (BP app news 02).
+    var small = false
+
+    /// The Town feed's large News card, with its photo; else the small one (BP app news 02, Nextdoor's local news).
+    var large: Bool { photo != nil && !small }
 
     /// What the Town card sets as its title: the headline, else the facts stand in for it.
     var headline: String {

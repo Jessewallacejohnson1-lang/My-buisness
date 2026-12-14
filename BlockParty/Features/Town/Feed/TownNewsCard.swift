@@ -13,6 +13,11 @@
 //  in-app browser. It holds still under a finger, as an event card does (BP app
 //  town-feed 86).
 //
+//  In the Town feed itself it is Nextdoor's local news card (BP app news 02, round 3 of
+//  `references/news-small-big/`): a white card on the grey band, the place's logo, name and "News · 2d", the
+//  headline, then its post's own photo edge to edge with the place's name on it (large), else its short line
+//  (small); under them a post's heart pill and share. Liked keeps the photo or white card.
+//
 
 import SwiftUI
 
@@ -20,6 +25,8 @@ struct TownNewsCard: View {
     let news: TownNews
     /// Its sides' room: the Town feed's, or none where the page already keeps it (Liked).
     var inset: CGFloat = TownFeedMetric.contentInset
+    /// The Town feed's own card, Nextdoor's local news (BP app news 02); off, the photo or white card (Liked).
+    var nextdoor = false
 
     /// The headline keeps 26 pt clear on its right for the heart: 242 pt of a 402 pt phone's 268 (BP app
     /// inside-cards SPEC.md, "The Town cards").
@@ -37,28 +44,8 @@ struct TownNewsCard: View {
     @State private var opening = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: open) {
-                face(heart: actions.canAct)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(FeedCardLinkStyle())
-            // The title first, then when, as on an Event card. On the button itself: a container around it made
-            // VoiceOver's list hold the card twice, this and the button's own words (backlog 20).
-            .accessibilityLabel([news.place.isEmpty ? "News" : "News from \(news.place)", news.headline, news.facts,
-                                 news.published?.formatted(.relative(presentation: .named))]
-                .compactMap { $0 }.joined(separator: ". "))
-            .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
-            // The heart in the card's bottom right corner, its own button over the post's, as an Event card's.
-            .overlay(alignment: .bottomTrailing) {
-                if actions.canAct {
-                    TownCardHeart(news: news, onWhite: news.photoSource == nil)
-                        .padding(TownCardHeart.inset)
-                }
-            }
-            .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
-                                   story: { Self.story(news) }))
-            .padding(.horizontal, inset)
+        Group {
+            if nextdoor { bandCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Only while it's on screen does a heart the server turns back shake here.
@@ -69,6 +56,122 @@ struct TownNewsCard: View {
         }
         .onDisappear { actions.cardClosed(news.id) }
         .sheet(item: $link) { link in SafariView(url: link.url).ignoresSafeArea() }
+    }
+
+    private var classic: some View {
+        Button(action: open) {
+            face(heart: actions.canAct)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FeedCardLinkStyle())
+        // The title first, then when, as on an Event card. On the button itself: a container around it made
+        // VoiceOver's list hold the card twice, this and the button's own words (backlog 20).
+        .accessibilityLabel(spoken)
+        .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
+        // The heart in the card's bottom right corner, its own button over the post's, as an Event card's.
+        .overlay(alignment: .bottomTrailing) {
+            if actions.canAct {
+                TownCardHeart(news: news, onWhite: news.photoSource == nil)
+                    .padding(TownCardHeart.inset)
+            }
+        }
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .padding(.horizontal, inset)
+    }
+
+    private var spoken: String {
+        [news.place.isEmpty ? "News" : "News from \(news.place)", news.headline, news.facts,
+         news.published?.formatted(.relative(presentation: .named))]
+            .compactMap { $0 }.joined(separator: ". ")
+    }
+
+    /// Nextdoor's local news card on the feed's grey band (news 02). The words and photo open it on a tap, not a
+    /// button, as a small Event row does, so the heart and share in its row keep their own taps.
+    private var bandCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                bandHeader
+                Text(news.headline)
+                    .font(.sansSemibold(17))
+                    .lineHeight(.multiple(factor: NewsCardMetric.headlineLine))
+                    .foregroundStyle(Hue.ink)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, NewsCardMetric.headlineTop)
+                if news.large, let photo = news.photo {
+                    NewsCardPhoto(news: news, url: photo)
+                        .padding(.horizontal, -NewsCardMetric.side)
+                        .padding(.top, NewsCardMetric.photoTop)
+                } else if let facts = news.facts {
+                    Text(facts)
+                        .font(.sans(15))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(2)
+                        .padding(.top, NewsCardMetric.lineTop)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: open)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+            .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open() }
+            bandRow
+                .padding(.top, NewsCardMetric.rowTop)
+        }
+        .padding(.horizontal, NewsCardMetric.side)
+        .padding(.top, NewsCardMetric.top)
+        .padding(.bottom, NewsCardMetric.bottom)
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .padding(TownFeedMetric.cardInset)
+        .background(Hue.fill)
+        .accessibilityIdentifier(news.large ? "news-card-large" : "news-card-small")
+    }
+
+    /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d".
+    private var bandHeader: some View {
+        HStack(spacing: NewsCardMetric.markGap) {
+            HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
+                         name: news.place.isEmpty ? "News" : news.place, size: NewsCardMetric.mark)
+            VStack(alignment: .leading, spacing: 0) {
+                if !news.place.isEmpty {
+                    Text(news.place)
+                        .font(.sansSemibold(17))
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                }
+                Text(news.when())
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    /// A post's row (like-comment-share): the heart pill, signed in only, and the bare share. No comment pill yet.
+    private var bandRow: some View {
+        FeedEventCardActionRow(
+            kind: .event,
+            showsHeart: actions.canAct,
+            heartFailures: actions.newsHeartFailureCount(news.id),
+            state: Binding {
+                let heart = actions.heart(news)
+                return FeedCardActionState(likeCount: heart.count, isLiked: heart.isHearted)
+            } set: { new in
+                if new.isLiked != actions.heart(news).isHearted { actions.toggleHeart(news) }
+            },
+            reduceMotion: reduceMotion,
+            autoplayStep: 0,
+            onLike: nil,
+            onComment: {},
+            onShare: { Self.share(news) }
+        )
     }
 
     /// Its post's own photo on the Town photo card (town-feed 53), else the white card. `heart`: one sits in its corner.
@@ -137,6 +240,68 @@ struct TownNewsCard: View {
     /// Its share card's headline, line and photo.
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo)
+    }
+}
+
+/// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,
+/// `references/news-small-big/`).
+enum NewsCardMetric {
+    static let side: CGFloat = 16
+    static let top: CGFloat = 12
+    /// The pills' foot 15 above the card's (Nextdoor's 14.7): the row's own 2 under its 40 pt pills, then this.
+    static let bottom: CGFloat = 13
+    static let mark: CGFloat = 40
+    static let markGap: CGFloat = 8
+    static let headlineTop: CGFloat = 12
+    /// SF Semibold 17 on 19 (Jesse picked SF over Dubai for these cards, round 3).
+    static let headlineLine: CGFloat = 19.0 / 17.0
+    static let lineTop: CGFloat = 6
+    static let photoTop: CGFloat = 11
+    static let photoAspect: CGFloat = 16.0 / 9.0
+    /// The pills 12 under what's above them: the row is 44 with its 40 pt pills in the middle.
+    static let rowTop: CGFloat = 10
+    /// The place's name on the photo: Nextdoor's white chip, 16 in and 10 up.
+    static let chip: CGFloat = 26
+    static let chipSide: CGFloat = 11
+    static let chipBottom: CGFloat = 10
+}
+
+/// A large News card's photo (news 02): edge to edge in the card at 16:9, a flyer whole over its own blur (taste
+/// 2026-11-10), the place's name on a white chip at its bottom left as Nextdoor credits its publisher. A photo that
+/// can't load keeps the frame, grey, so the feed never jumps.
+private struct NewsCardPhoto: View {
+    let news: TownNews
+    let url: URL
+    @State private var failed = false
+
+    var body: some View {
+        Hue.fill
+            .aspectRatio(NewsCardMetric.photoAspect, contentMode: .fit)
+            .overlay {
+                if !failed {
+                    FeedCardURLPhoto(url: url, onFailure: { failed = true }, loadingFill: Hue.fill,
+                                     whole: news.photoIsFlyer ? 0 : nil)
+                }
+            }
+            .clipped()
+            .overlay(alignment: .bottomLeading) {
+                if !news.place.isEmpty {
+                    Text(news.place)
+                        .font(.sans(15))
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, NewsCardMetric.chipSide)
+                        .frame(minHeight: NewsCardMetric.chip)
+                        .background(Hue.surface, in: Capsule())
+                        .padding(.leading, NewsCardMetric.side)
+                        .padding(.trailing, NewsCardMetric.side)
+                        .padding(.bottom, NewsCardMetric.chipBottom)
+                }
+            }
+            // The place's name is said once, in the card's own words.
+            .accessibilityHidden(true)
+            // A new photo for this News starts over.
+            .id(url)
     }
 }
 

@@ -557,7 +557,9 @@ struct CommunityAPI {
             let photos: [URL]
             /// A post's shown comments (backlog 38).
             let comments: Int
-            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments }
+            /// A Big News at your third look: draw it small (BP app news 02).
+            let small: Bool
+            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small }
             init(from decoder: Decoder) {
                 value = try? Poster(from: decoder)
                 let keys = try? decoder.container(keyedBy: Keys.self)
@@ -569,6 +571,7 @@ struct CommunityAPI {
                 photos = (keys.flatMap { try? $0.decodeIfPresent([String].self, forKey: .photos) } ?? [])
                     .compactMap(URL.init(string:))
                 comments = keys.flatMap { try? $0.decodeIfPresent(Int.self, forKey: .comments) } ?? 0
+                small = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .small) } ?? false
             }
         }
 
@@ -601,7 +604,8 @@ struct CommunityAPI {
                                       learned: reason == "learned" ? reasonName : nil,
                                       hearted: hearted ?? false, heartCount: heartCount ?? 0,
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
-                                      photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? []))
+                                      photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
+                                      small: poster?.small ?? false))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,

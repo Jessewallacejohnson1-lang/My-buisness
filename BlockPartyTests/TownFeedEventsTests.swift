@@ -212,6 +212,29 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(merch.photos, [], "one picture: nothing to swipe")
     }
 
+    /// News draws as Nextdoor's local news card (BP app news 02): large with its post's own photo, small without; a
+    /// Big News you've looked at twice comes with poster's small, and draws small though it has its photo.
+    func testNewsWithItsOwnPhotoIsLargeUntilTheFeedSaysSmall() throws {
+        let json = """
+        [{"id":"n1","title":"Annual Food Drive","image_url":"https://x/news/food.webp","source_name":"Minnesota Street Market",
+         "created_at":"2026-12-13T15:49:29+00:00","leaves_at":"2099-12-30T06:00:00+00:00","kind":"news",
+         "poster":{"aspect":1},"source_url":"https://www.facebook.com/x/posts/1"},
+         {"id":"n2","title":"Annual Food Drive","image_url":"https://x/news/food.webp","source_name":"Minnesota Street Market",
+         "created_at":"2026-12-13T15:49:29+00:00","leaves_at":"2099-12-30T06:00:00+00:00","kind":"news",
+         "poster":{"aspect":1,"small":true},"source_url":"https://www.facebook.com/x/posts/1"},
+         {"id":"n3","title":"Flight Friday","image_url":null,"source_name":"The Wandering Cow","poster":null,
+         "created_at":"2026-12-13T15:49:29+00:00","leaves_at":"2099-12-30T06:00:00+00:00","kind":"news",
+         "source_url":"https://www.instagram.com/p/x/"}]
+        """
+        let lines = try CommunityAPI.townFeedLines(from: Data(json.utf8))
+        guard lines.count == 3, case .news(let big) = lines[0], case .news(let third) = lines[1],
+              case .news(let plain) = lines[2] else { return XCTFail("\(lines)") }
+        XCTAssertTrue(big.large, "its own photo: the large card")
+        XCTAssertFalse(third.large, "the feed says small: the small card")
+        XCTAssertNotNil(third.photo, "it keeps its photo for its page")
+        XCTAssertFalse(plain.large, "no photo: the small card")
+    }
+
     /// A News whose photo is its post's own graphic (town-feed 77) says so in poster's flyer, and every picture of
     /// its post rides in poster's photos, in order; under the graphic its words show whole, as no headline says them.
     func testNewsWithItsPostsGraphicCarriesItAndEveryPicture() throws {
