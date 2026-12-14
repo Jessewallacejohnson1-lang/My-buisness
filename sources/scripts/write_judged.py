@@ -113,8 +113,8 @@ THE RULES
     7 days (as long as the Town feed shows it) with much the same title (one title's words all in
     the other's, or two shared words at least and two thirds of the shorter title's; a plural or
     "pre-" is the same word; the place's own name, weekdays, free and new not counted) is a repeat
-    and is not added (repeat_of). The title rule also reads the place's News taken out in the last 14 days, so
-    a take-out stands. What the word rules leave, a model (the routine's Sonnet) reads beside its place's News (whatever their
+    and is not added (repeat_of). The title rule also reads the place's News of the last 14 days, whatever their status,
+    so a take-out stands and a weekly repost just past the Town feed's 7 days is still a repeat (BP app backlog 56). What the word rules leave, a model (the routine's Sonnet) reads beside its place's News (whatever their
     status) and Events from the last 14 days (told, sources/models/repeat.md), and a News it calls the same story
     is a repeat too: another wording, an update to a story still showing, or an Event already there (BP app
     smooth-mornings 16; questions() lays out the questions and morning.py saves them, check_repeats.py is its eval).
@@ -1290,7 +1290,10 @@ def another_closing(n, old, now):
     return (n.get("shows_from") or waiting) and news_day(n) != news_day(old)
 
 
-def repeat_of(n, recent):
+WEEKLY = re.compile(r"\bof (?:the )?week\b", re.I)
+
+
+def repeat_of(n, recent, today=None):
     """News already in the app from the same source this week with the same link of its own (own_link), whatever
     its title says: The North Table's brunch post (instagram.com/p/De3AnqRDaIV) was written twice on Oct 23 and
     24 under two wordings. Whoever posts it: CSB's and CSB Athletics' one Instagram post was two News on Nov 4 and 5.
@@ -1304,8 +1307,9 @@ def repeat_of(n, recent):
     Malt Amore" is not last week's "Flavor of the Week: Pumpkin Pie". Or one title's words all
     inside the other's: The North Table's "Brunch Saturdays and Sundays" is its "Weekend brunch,
     gluten-free" (Oct 30); over Oct 14 to Nov 3 this joined only News Jesse took out. A different number or
-    initials say it's another one: "I-94 eastbound: Crash" and "MN 23 westbound: Crash", "SJU
-    Athlete of the Week" and "CSB Athlete of the Week". A date only one title gives doesn't:
+    initials in both say it's another one: "I-94 eastbound: Crash" and "MN 23 westbound: Crash", "SJU
+    Athlete of the Week" and "CSB Athlete of the Week"; in one title only they don't: "Gift Bag Donations for the VA" is
+    "Legion needs gift bags" (BP app backlog 56). A date only one title gives doesn't:
     "Cloudy collection launches Oct 25" is the "Comfort With a Chance of Cloudy collection"
     launching that Sunday; two different dates ("Closed Oct 24", "Closed Oct 31") do. Capitals and
     hyphens don't either: White Peony's "Build-your-own boo basket", "Build-your-own BOO baskets" and
@@ -1324,11 +1328,17 @@ def repeat_of(n, recent):
         if (old.get("place_entry_id") or old["source_name"]) != (n["place_entry_id"] or n["source_name"]):
             continue
         (theirs_marks, their_days), (my_marks, my_days) = marks(old["title"], n["title"]), marks(n["title"], old["title"])
-        if theirs_marks != my_marks or (their_days and my_days and their_days != my_days):
+        if (theirs_marks and my_marks and theirs_marks != my_marks) or (their_days and my_days and their_days != my_days):
             continue
         mine, theirs = word_forms(words(DAY.sub(" ", joined(n["title"], old["title"])), stop) - words(n["source_name"]),
                                   words(DAY.sub(" ", joined(old["title"], n["title"])), stop) - words(old["source_name"]))
         shared = mine & theirs
+        # A week's pick 5 days on or more is the next week's, unless it names the same one in the same words:
+        # "CSB Athlete of the Week and MIAC All-Playoff Team" and "Morris is CSB Athlete of the Week" 5 days later
+        # (BP app backlog 56), but "Flavor of the Week: Malt Amore" and "Malt Amore Flavor of the Week" (Oct 26, Nov 2).
+        if WEEKLY.search(f"{n['title']} {old['title']}") and mine != theirs and old.get("created_at") and \
+                (today or now.date()) - local(old["created_at"]).date() >= timedelta(5):
+            continue
         if mine and theirs and (mine <= theirs or theirs <= mine
                                 or len(shared) >= 2 and len(shared) >= 2 / 3 * min(len(mine), len(theirs))):
             return old
@@ -1666,6 +1676,9 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
            "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
     taken_out = [r for r in history or () if not r.get("event_date") and r.get("status") != "published"]
+    # Gone from the Town feed but inside REPEAT_DAYS: American Legion Post 328's "Legion needs gift bags" came 7 days
+    # and 57 seconds after "Gift Bag Donations for the VA" (2026-12-13, BP app backlog 56).
+    shown_before = [r for r in history or () if not r.get("event_date") and r.get("status") == "published"]
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
     schedules, catalogs, called_off = [], [], set()
@@ -1718,8 +1731,8 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
         elif it["kind"] == "news":
             # The title as read too, when the morning gave it a short one: News written before it was short.
             read = tidy_title(it["title"], it["source_name"], event=False)
-            seen = [*recent_news, *taken_out, *news.values()]
-            old = repeat_of(n, seen) or read != n["title"] and repeat_of({**n, "title": read}, seen)
+            seen = [*recent_news, *taken_out, *shown_before, *news.values()]
+            old = repeat_of(n, seen, today) or read != n["title"] and repeat_of({**n, "title": read}, seen, today)
             if old:
                 out["outcomes"][i] = ("repeat", f"of {old['title']!r} ({'taken out' if old in taken_out else 'already in the app'})")
                 continue
@@ -2049,7 +2062,7 @@ def history_in_db(items, today, db=None, before=None):
     since = (today - timedelta(REPEAT_DAYS)).isoformat()
     if before:
         who += f"&created_at=lt.{quote(local(before).isoformat(), safe=':')}"
-    news = db.rest("GET", "board_items?select=title,blurb,source_name,place_entry_id,status,created_at,published_at"
+    news = db.rest("GET", "board_items?select=title,blurb,source_name,place_entry_id,status,created_at,published_at,starts_at"
                           f"&created_at=gte.{since}&{who}") or []
     events = db.rest("GET", "club_events?select=title,description,event_date,end_at,source_name,place_entry_id,status,sport,team_ids"
                             f"&kind=eq.event&event_date=gte.{(today - timedelta(REPEAT_DAYS + 30)).isoformat()}"
@@ -2382,6 +2395,29 @@ def t_news_repeat_left_out():
     assert [outcome(r, i) for i in range(11)] == ["repeat", "repeat", "repeat", "news", "news", "news", "news", "news",
                                                   "repeat", "news", "news"], r["outcomes"]
     assert "Thanksgiving pre-orders are open" in r["outcomes"][0][1]
+
+
+def t_a_weekly_repost_past_the_feed_is_a_repeat():
+    """BP app backlog 56: the same ask a week and a minute later, its first copy just gone from the Town feed, is held
+    back while REPEAT_DAYS reach it; a published News past REPEAT_DAYS isn't in history, so it shows again."""
+    today = date(2026, 12, 13)
+    legion = dict(kind="news", start=None, category="community", source_name="American Legion Post 328",
+                  source_url="https://www.johnkuebelbeckpost328.org/")
+    first = {"title": "Gift Bag Donations for the VA", "source_name": "American Legion Post 328",
+             "place_entry_id": where(None, "American Legion Post 328"), "status": "published",
+             "created_at": "2026-12-06T12:16:50+00:00", "published_at": "2026-12-06T12:16:50+00:00"}
+    again = [item(title="Legion needs gift bags", **legion)]
+    r = plan(again, [], today, INTERESTS, recent_news=[], history=[first])
+    assert outcome(r, 0) == "repeat" and "Gift Bag Donations for the VA" in r["outcomes"][0][1], r["outcomes"]
+    assert outcome(plan(again, [], today, INTERESTS, recent_news=[], history=[]), 0) == "news", "past 14 days: new"
+    week = lambda title, made: {**first, "title": title, "created_at": made, "published_at": made}
+    pick = [item(title="Morris is CSB Athlete of the Week", **legion)]
+    assert outcome(plan(pick, [], today, INTERESTS, history=[week("CSB Athlete of the Week and MIAC All-Playoff Team",
+                                                                   "2026-12-08T12:00:00+00:00")]), 0) == "news", "next week's pick"
+    assert outcome(plan(pick, [], today, INTERESTS, history=[week("CSB Athlete of the Week: Morris",
+                                                                   "2026-12-12T12:00:00+00:00")]), 0) == "repeat", "this week's"
+    other = [item(title="Fish fry Friday", **legion)]
+    assert outcome(plan(other, [], today, INTERESTS, recent_news=[], history=[first]), 0) == "news", "another ask"
 
 
 def t_a_repeat_is_asked_about():
@@ -4207,7 +4243,7 @@ def t_college_page_game():
 
 
 TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
-         t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
+         t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
