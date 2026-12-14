@@ -24,6 +24,8 @@ final class ClaimFlow {
     var query = ""
     /// nil until the first answer for what's typed.
     private(set) var matches: [PlaceMatch]?
+    /// The words `matches` answers, so back on Find they show at once with no second wait.
+    private(set) var answered: String?
     private(set) var picked: PlaceMatch?
     /// The email's part before the @.
     var local = ""
@@ -70,14 +72,19 @@ final class ClaimFlow {
     /// The match for what's typed now; an empty box clears the list.
     func search() async {
         let typed = query.trimmingCharacters(in: .whitespaces)
-        guard !typed.isEmpty else { matches = nil; return }
+        guard !typed.isEmpty else { matches = nil; answered = nil; return }
         do {
             let found = try await api.match(typed)
             guard !Task.isCancelled else { return }
             matches = found
+            answered = typed
             line = nil
         } catch {
-            if !Task.isCancelled { line = "No connection. Try again." }
+            guard !Task.isCancelled else { return }
+            // No old matches rising in again under the new letters.
+            matches = nil
+            answered = nil
+            line = "No connection. Try again."
         }
     }
 
@@ -336,14 +343,15 @@ struct BusinessSetup: View {
     private var find: some View {
         VStack(alignment: .leading, spacing: 0) {
             topButton("chevron.left", label: "Close") { done(nil) }
-            if let hello = ClaimFlow.hello(profile.displayName) {
+            let hello = ClaimFlow.hello(profile.displayName)
+            if let hello {
                 Text(hello)
                     .font(.display(22))
                     .foregroundStyle(Hue.ink)
                     .padding(.top, 8)
             }
             title("What's the name?")
-                .padding(.top, ClaimFlow.hello(profile.displayName) == nil ? 0 : 6)
+                .padding(.top, hello == nil ? 0 : 6)
             nameBox.padding(.top, 20)
             problem
             ScrollView {
@@ -363,11 +371,14 @@ struct BusinessSetup: View {
         // After each letter the loop rides at least one lap and until the read answers; a new letter cancels the last
         // read, so an older answer never lands over a newer one, and starts the loop again.
         .task(id: flow.query) {
-            guard !flow.query.trimmingCharacters(in: .whitespaces).isEmpty else {
+            let typed = flow.query.trimmingCharacters(in: .whitespaces)
+            guard !typed.isEmpty else {
                 riding = nil
                 await flow.search()
                 return
             }
+            // Back from "Is this your business?": the matches for these words are already here.
+            if riding == nil, flow.answered == typed { return }
             let began = Date.now
             riding = began
             try? await Task.sleep(for: .milliseconds(300))
@@ -376,6 +387,9 @@ struct BusinessSetup: View {
             try? await Task.sleep(for: .seconds(LoopRide.rest(afterReading: Date.now.timeIntervalSince(began))))
             guard !Task.isCancelled else { return }
             riding = nil
+            if let found = flow.matches {
+                AccessibilityNotification.Announcement(found.isEmpty ? "No matches" : found.count == 1 ? "1 match" : "\(found.count) matches").post()
+            }
         }
     }
 
@@ -394,6 +408,7 @@ struct BusinessSetup: View {
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
+                    .tint(Hue.ink)
                     .focused($naming)
                     .accessibilityLabel("Name")
             }
@@ -428,7 +443,7 @@ struct BusinessSetup: View {
             let found = flow.matches ?? []
             ForEach(Array(found.enumerated()), id: \.element.id) { index, place in
                 Button { Haptics.selection(); flow.pick(place) } label: {
-                    MatchRow(place: place, item: item(place), typed: flow.query)
+                    MatchRow(place: place, item: item(place), typed: flow.query, height: 62)
                 }
                 .buttonStyle(.press(.row))
                 .modifier(Rise(index: index))
@@ -736,6 +751,8 @@ private struct MatchRow: View {
     let item: SearchItem?
     /// What was typed on Find: those letters are semibold in the name (business-accounts 13).
     var typed = ""
+    /// Find's rows sit 62 pt apart, as mock v3's (business-accounts 13).
+    var height: CGFloat = 74
 
     var body: some View {
         HStack(spacing: 14) {
@@ -750,7 +767,7 @@ private struct MatchRow: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 74)
+        .frame(minHeight: height)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
