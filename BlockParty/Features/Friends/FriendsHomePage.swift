@@ -697,10 +697,12 @@ private struct NameAndMutual: View {
 /// The one button that follows where you two stand (ticket 03): Add friend; Request sent
 /// with Cancel; Confirm and Delete when they asked you; Friends, which opens the friend
 /// sheet (ticket 04). Facebook's shape, black for blue (Jesse, 2026-10-13). On a row the
-/// buttons fill the row; a person's page has them beside the picture (BP app profile-left 02).
+/// buttons fill the row; a person's page has them in its row of equal buttons under the bio, beside Message
+/// (BP app you-tab 15).
 struct RelationButtons: View {
     let person: Neighbor
-    /// A person's page: the small capsules beside the picture (`SideCapsule`), where your Edit profile sits.
+    /// A person's page: its buttons sit beside Message as siblings, Friends with Instagram's ⌄, and Confirm and
+    /// Delete with no row of their own, so all share the page's row evenly.
     var side = false
     @Environment(FriendsBook.self) private var book
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -717,13 +719,20 @@ struct RelationButtons: View {
                 face(side ? "Cancel request" : "Cancel", ink: false, spoken: "Cancel request") { tap(.cancel) }
             case .received:
                 // `friend-respond`
-                HStack(spacing: side ? ProfileMetric.sideGap : FriendsMetric.buttonGap) {
+                if side {
                     face("Confirm", ink: true) { tap(.confirm) }
                     face("Delete", ink: false) { tap(.delete) }
+                } else {
+                    HStack(spacing: FriendsMetric.buttonGap) {
+                        face("Confirm", ink: true) { tap(.confirm) }
+                        face("Delete", ink: false) { tap(.delete) }
+                    }
                 }
             case .friends:
-                // `friends-button`
-                face("Friends", ink: false, icon: "checkmark", hint: "More options") { book.menu = person }
+                // `friends-button`: on a person's page Instagram's "Following ⌄", in our word.
+                face("Friends", ink: false, icon: side ? nil : "checkmark", chevron: side, hint: "More options") {
+                    book.menu = person
+                }
             case .blocked:
                 EmptyView()
             }
@@ -733,37 +742,21 @@ struct RelationButtons: View {
     }
 
     /// One button. VoiceOver hears whose it is: "Confirm, Sarah Lindgren".
-    @ViewBuilder
-    private func face(_ title: String, ink: Bool, spoken: String? = nil, icon: String? = nil, hint: String = "",
-                      action: @escaping () -> Void) -> some View {
-        if side {
-            Button(action: action) {
-                SideCapsule(light: !ink) {
-                    if let icon { Image(systemName: icon).font(.glyph(13, weight: .bold)) }
-                    Text(title)
-                }
-            }
-            .buttonStyle(.press(.squish))
-            .accessibilityLabel("\(spoken ?? title), \(person.displayName)")
-            .accessibilityHint(hint)
-        } else {
-            pageFace(title, ink: ink, spoken: spoken, icon: icon, hint: hint, action: action)
-        }
+    private func face(_ title: String, ink: Bool, spoken: String? = nil, icon: String? = nil, chevron: Bool = false,
+                      hint: String = "", action: @escaping () -> Void) -> some View {
+        Self.rowButton(title, ink: ink, icon: icon, chevron: chevron,
+                       label: "\(spoken ?? title), \(person.displayName)", hint: hint, action: action)
     }
 
-    private func pageFace(_ title: String, ink: Bool, spoken: String?, icon: String?, hint: String,
-                          action: @escaping () -> Void) -> some View {
-        Self.rowButton(title, ink: ink, icon: icon, label: "\(spoken ?? title), \(person.displayName)", hint: hint,
-                       action: action)
-    }
-
-    /// A row's button, also a private Group's Requests list's Confirm and Delete (start-a-group 03).
-    static func rowButton(_ title: String, ink: Bool, icon: String? = nil, label: String, hint: String = "",
-                          action: @escaping () -> Void) -> some View {
+    /// A row's button, also a private Group's Requests list's Confirm and Delete (start-a-group 03), and a profile
+    /// page's row (you-tab 15). `chevron`: Instagram's ⌄ after the words, for a button that opens a menu.
+    static func rowButton(_ title: String, ink: Bool, icon: String? = nil, chevron: Bool = false, label: String,
+                          hint: String = "", action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: FriendsMetric.iconGap) {
                 if let icon { Image(systemName: icon).font(.glyph(13, weight: .bold)) }
                 Text(title)
+                if chevron { Image(systemName: "chevron.down").font(.glyph(12, weight: .bold)) }
             }
                 .font(.displaySemi(15))
                 .foregroundStyle(ink ? Hue.surface : Hue.ink)
@@ -786,9 +779,9 @@ struct RelationButtons: View {
     }
 }
 
-/// A neighbour's page: the profile page (`ProfilePage`, BP app references/profile-left) with
+/// A neighbour's page: the profile page (`ProfilePage`, BP app references/profile-simple) with
 /// their bio, friends and groups, the Events you're both Going to when you're friends,
-/// and the one button beside the picture. Never their plans beyond those (friends spec, 2026-10-13).
+/// and their buttons under the bio: where you stand, and Message. Never their plans beyond those (friends spec, 2026-10-13).
 /// The photo, name and button show at once from what the list knew; the rest fades in once
 /// `get_profile` answers, and stays away if it fails.
 struct NeighborPage: View {
@@ -812,28 +805,29 @@ struct NeighborPage: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             ProfilePage(face: face(now: context.date)) {
-                // Back, Message and •••, flat white circles (profile-left).
+                // Back and •••, flat white circles (profile-left).
                 HStack(spacing: ProfileMetric.glassBoxGap) {
                     ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
                     Spacer(minLength: 0)
-                    // Message: a friend's chat, or to anyone else a request (five-tabs 05).
-                    if book.relation(neighbor) != .blocked, book.hasAccount() {
-                        ProfileGlassButton(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.profileGlyph),
-                                           label: "Message \(neighbor.firstName)", flat: true) { chats.push?(.person(neighbor)) }
-                    }
                     ProfileGlassButton(glyph: Image(systemName: "ellipsis"),
                                        label: "More options, \(neighbor.displayName)", flat: true) { book.menu = neighbor }
                 }
-            } side: {
-                ZStack {
-                    if settled {
-                        RelationButtons(person: neighbor, side: true)
-                            .transition(.opacity)
+            } row: {
+                // Where you stand fades in once it is read (`settled`); Message keeps its place meanwhile.
+                if settled {
+                    RelationButtons(person: neighbor, side: true)
+                        .transition(.opacity)
+                }
+                // Message: a friend's chat, or to anyone else a request (five-tabs 05).
+                if book.relation(neighbor) != .blocked, book.hasAccount() {
+                    RelationButtons.rowButton("Message", ink: false, label: "Message \(neighbor.firstName)") {
+                        chats.push?(.person(neighbor))
                     }
                 }
-                .animation(Motion.smooth, value: settled)
             // Not a Town feed open: the route the bell and a Town page's rows use, as this page's own push was.
             } openEvent: { opener.push(NoticeEventRoute(item: $0)) } openGroup: { opener.open(.group($0)) }
+            // Where you stand fades in and Message makes room for it.
+            .animation(Motion.smooth, value: settled)
         }
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in

@@ -636,31 +636,32 @@ final class YouCalendarTests: XCTestCase {
 
     // MARK: Profile (BP app references/profile-remake)
 
-    /// "24 friends, 9 following, 3 followers": three numbers at most, a zero or an unknown left out.
-    func testProfileCountsLeaveOutZerosAndUnknowns() {
+    /// "24 friends, 9 following, 3 followers": three numbers at most, a zero shown, an unknown left out.
+    func testProfileCountsShowZerosAndLeaveOutUnknowns() {
         let words = { (parts: [(number: Int, word: String)]) in parts.map { "\($0.number) \($0.word)" } }
         XCTAssertEqual(words(ProfileFace.counts(friends: 24, following: 9, followers: 3)),
                        ["24 friends", "9 following", "3 followers"])
         XCTAssertEqual(words(ProfileFace.counts(friends: 1, following: nil, followers: 1)), ["1 friend", "1 follower"])
-        XCTAssertEqual(words(ProfileFace.counts(friends: nil, following: 0, followers: 0)), [])
-        XCTAssertTrue(ProfileFace.counts(friends: 0, following: nil, followers: nil).isEmpty)
+        // Instagram's 0, so the three columns hold their places (you-tab 15).
+        XCTAssertEqual(words(ProfileFace.counts(friends: nil, following: 0, followers: 0)), ["0 following", "0 followers"])
+        XCTAssertEqual(words(ProfileFace.counts(friends: 0, following: nil, followers: nil)), ["0 friends"])
         // A new neighbour: onboarding's three places, nothing else yet.
-        XCTAssertEqual(words(ProfileFace.counts(friends: 0, following: 3, followers: nil)), ["3 following"])
+        XCTAssertEqual(words(ProfileFace.counts(friends: 0, following: 3, followers: nil)), ["0 friends", "3 following"])
+        XCTAssertTrue(ProfileFace.counts(friends: nil, following: nil, followers: nil).isEmpty)
     }
 
-    /// The counts on one line fit the smallest iPhone (375 pt) between its 20 pt sides, three-digit
-    /// numbers and all, at the default text size (BP app profile-left 01).
-    func testProfileCountsFitOneLineOnTheSmallestPhone() {
-        let font = UIFont.systemFont(ofSize: 16)
-        let bold = UIFont.systemFont(ofSize: 16, weight: .semibold)
+    /// The three count columns fit beside the picture on the smallest iPhone (375 pt), three-digit numbers and
+    /// all, at the default text size (BP app references/profile-simple).
+    func testProfileCountColumnsFitBesideThePictureOnTheSmallestPhone() {
+        let number = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        let word = UIFont.systemFont(ofSize: 15)
         let parts = ProfileFace.counts(friends: 999, following: 999, followers: 999)
-        let widths = parts.map {
-            ("\($0.number)" as NSString).size(withAttributes: [.font: bold]).width
-                + (" \($0.word)" as NSString).size(withAttributes: [.font: font]).width
+        let column = (375 - 2 * ProfileMetric.pictureSide - ProfileMetric.picture - ProfileMetric.countsGap)
+            / CGFloat(parts.count)
+        for part in parts {
+            XCTAssertLessThanOrEqual(("\(part.number)" as NSString).size(withAttributes: [.font: number]).width, column)
+            XCTAssertLessThanOrEqual((part.word as NSString).size(withAttributes: [.font: word]).width, column)
         }
-        let line = widths.reduce(0, +) + CGFloat(parts.count - 1) * ProfileMetric.countGap
-        XCTAssertEqual(parts.count, 3)
-        XCTAssertLessThanOrEqual(line, 375 - 2 * ProfileMetric.pictureSide)
     }
 
     /// The side buttons sit beside the picture (the mock's 185 pt on a 402 pt phone under a 62 pt safe
@@ -671,17 +672,27 @@ final class YouCalendarTests: XCTestCase {
         XCTAssertEqual(ProfileMetric.sideMiddle(pictureTop: 188, coverFoot: 228), 255)
     }
 
-    /// A neighbour who asked you: Confirm and Delete side by side beside their picture on the smallest
-    /// iPhone (375 pt), at the default text size, as Cancel request alone does (BP app profile-left 02).
-    func testANeighboursButtonsFitBesideThePictureOnTheSmallestPhone() throws {
+    /// A profile's row of equal buttons holds its words on the smallest iPhone (375 pt) at the default text size:
+    /// Confirm, Delete and Message three to the row; Cancel request, Friends ⌄, Edit profile and Share profile two.
+    func testAProfilesButtonsFitTheirRowOnTheSmallestPhone() throws {
         registerBlockPartyFonts()
         let font = try XCTUnwrap(UIFont(name: "InterTight-SemiBold", size: 15))
-        func capsule(_ words: String) -> CGFloat {
-            (words as NSString).size(withAttributes: [.font: font]).width + 2 * ProfileMetric.sidePad
+        func button(_ words: String) -> CGFloat {
+            (words as NSString).size(withAttributes: [.font: font]).width + 2 * FriendsMetric.buttonPad
         }
-        let room = 375 - 2 * ProfileMetric.pictureSide - ProfileMetric.picture - ProfileMetric.sideGap
-        XCTAssertLessThanOrEqual(capsule("Confirm") + ProfileMetric.sideGap + capsule("Delete"), room)
-        XCTAssertLessThanOrEqual(capsule("Cancel request"), room)
+        let row = 375 - 2 * ProfileMetric.pictureSide
+        let third = (row - 2 * ProfileMetric.buttonsGap) / 3
+        let half = (row - ProfileMetric.buttonsGap) / 2
+        for words in ["Confirm", "Delete", "Message"] { XCTAssertLessThanOrEqual(button(words), third, words) }
+        for words in ["Cancel request", "Friends", "Edit profile", "Share profile"] {
+            XCTAssertLessThanOrEqual(button(words) + (words == "Friends" ? 20 : 0), half, words)
+        }
+    }
+
+    /// Your page's tabs, Instagram's three in BP's order: Going first, where the page opens, then Groups and Liked.
+    func testYourPagesTabsAreGoingGroupsLiked() {
+        XCTAssertEqual(ProfileTab.allCases, [.going, .groups, .liked])
+        XCTAssertEqual(ProfileTab.allCases.map(\.label), ["Going", "Groups", "Liked"])
     }
 
     /// `get_profile` before it said how many they follow still reads, bio and friends with it;

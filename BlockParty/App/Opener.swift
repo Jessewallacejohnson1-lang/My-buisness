@@ -16,9 +16,6 @@ import SwiftUI
 /// Settings' Following list on the shell's stack (follows 02), so a row's page pushes on top of it.
 struct FollowingRoute: Hashable {}
 
-/// Settings' Liked on the shell's stack (inside-cards 16), so a card's Event page pushes on top of it.
-struct LikedRoute: Hashable {}
-
 /// The Event calendar on its own page, open on `day` (five-tabs 13).
 struct CalendarRoute: Hashable {
     let day: Date

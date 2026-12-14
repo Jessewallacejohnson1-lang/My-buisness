@@ -1,11 +1,10 @@
 //
-//  LikedPage.swift
-//  Block Party — You's Liked (BP app inside-cards 16, which took over you-tab 04's Saved): every
-//  Event you hearted, not over or called off, soonest first, as the You tab's Agenda cards, each
-//  saying its day; then the stories you hearted while the Town feed keeps them, newest first, as the
-//  Town feed's News card (inside-cards 22). Pushed from Settings' Liked row, under Instagram's Saved top: a back chevron and
-//  the title in the middle (BP app references/saved-in-profile), drawn as Search's shelf
-//  pages draw it, since Apple's bar dropped the page 20pt at the end of the push.
+//  LikedList.swift
+//  Block Party — You's Liked tab (BP app inside-cards 16, which took over you-tab 04's Saved; out of
+//  Settings onto your page, you-tab 15): every Event you hearted, not over or called off, soonest first,
+//  as the You tab's Agenda cards, each saying its day; then the stories you hearted while the Town feed
+//  keeps them, newest first, as the Town feed's News card (inside-cards 22). It sits in your page's
+//  scroll (`ProfilePage`), under the tab strip.
 //
 //  The read (`get_my_likes`, kept in the shell's `YouModel.likes(supabase:)`) gives the list; a heart
 //  given or taken back anywhere since, a double tap included, comes from `RealLifeActions`, so the
@@ -14,31 +13,22 @@
 
 import SwiftUI
 
-struct LikedPage: View {
+struct LikedList: View {
     let model: YouModel
     @Environment(RealLifeActions.self) private var actions
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     /// A card opens its Event page on the shell's stack, outside the list, so unhearting the last Event on its own
     /// page empties the list without closing the page.
     @Environment(Opener.self) private var opener
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            TimelineView(.everyMinute) { context in
-                list(now: context.date)
-                    // The page's width whatever it holds: the retry alone left the paper a strip.
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, YouMetric.side)
-                    .padding(.top, AgendaMetric.rowGap)
-                    .padding(.bottom, YouMetric.emptyLine)
-            }
+        TimelineView(.everyMinute) { context in
+            list(now: context.date)
+                // The page's width whatever it holds: the retry alone left the paper a strip.
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, YouMetric.side)
         }
-        // Instagram's word for what you hearted. The cards pass under it.
-        .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Liked") { dismiss() } }
-        .background(Hue.paper.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        // On every visit, the list on screen staying meanwhile; no account, nothing to read.
+        // On every open of the tab, the list on screen staying meanwhile; no account, nothing to read.
         .task { if actions.canAct { await refresh() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, actions.canAct { Task { await refresh() } }

@@ -687,9 +687,10 @@ struct MainTabsView: View {
             .onPreferenceChange(TabBarCompactKey.self) { tabBarCompact = $0 }
 
             ReadTab(tabs) { tabs in
-                // The Post button beside the bar on Town; elsewhere it shrinks away and the bar takes its room (BP app
-                // backlog 45). The launch's yellow lands on it (five-tabs 17).
-                let posting = tabs.tab == .town
+                // The Post button beside the bar on Town and on your Profile (you-tab 15), not over your Place, which has its
+                // own Post; elsewhere it shrinks away and the bar takes its room (BP app backlog 45). The launch's yellow
+                // lands on it (five-tabs 17).
+                let posting = tabs.tab == .town || (tabs.tab == .you && !session.owner.asPlace)
                 ZStack(alignment: .bottomTrailing) {
                     BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select,
                                      avatarURL: profile.avatarUrl, place: youPlace, compact: tabBarCompact,
@@ -811,10 +812,9 @@ struct MainTabsView: View {
                 .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
-            // Switched to your Place, its page (business-accounts 14); else your Profile, whose Map button opens the map
-            // as the Town bar's yellow disc does.
+            // Switched to your Place, its page (business-accounts 14); else your Profile.
             OwnerYou(me: session.profile) {
-                ProfileView(model: session.profile)
+                ProfileView(model: session.profile, likes: session.likes)
                     // Settings' Calendar switch.
                     .environment(calendarSync)
             }

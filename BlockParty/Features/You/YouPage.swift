@@ -16,7 +16,7 @@ import SwiftUI
 /// above the first row; 20pt semibold numbers. The rest are the mock Jesse approved
 /// (https://claude.ai/artifact/VQEwBiGQ47eMNY8JWnKSju).
 enum YouMetric {
-    /// From the Profile's "Going" title to the weekdays: the five-tabs mock's
+    /// The weekdays 12 pt under the top of the Going tab's page: the five-tabs mock's
     /// (https://claude.ai/artifact/29BVrCrrQ3WeWhS3egMozR).
     static let calendarTop: CGFloat = 12
     static let calendarSide: CGFloat = 18.5
@@ -38,9 +38,10 @@ enum YouMetric {
     static let countOffset = CGSize(width: 3, height: 2)
     /// Past days this week (picked, 2026-10-10).
     static let pastOpacity: Double = 0.45
-    /// Under the Calendar to the Agenda's label, and the label to the first card: the mock's.
+    /// The fold handle's room under the Calendar, and the first card 14 pt under the handle itself: the Going
+    /// tab's mock, which has no "Agenda" label (BP app references/profile-simple, you-tab 15).
     static let calendarToLabel: CGFloat = 26
-    static let labelToCards: CGFloat = 13
+    static let handleToCards: CGFloat = 14 - (calendarToLabel - handleHeight) / 2
     static let side: CGFloat = 16
     static let emptyLine: CGFloat = 18
     /// Cards the Agenda's skeleton draws while the first read is out.
@@ -71,7 +72,7 @@ enum YouMetric {
     static let handleWidth: CGFloat = 50
     static let handleHeight: CGFloat = 5
     static let handleTouchWidth: CGFloat = 120
-    /// The touch reaches this far under the 26 pt, over the "Agenda" label, which takes no tap, so it
+    /// The touch reaches this far under the 26 pt, under the Agenda's first card, which is drawn over it, so it
     /// is 44 pt tall without adding height or covering the days above.
     static let handleTouchBelow: CGFloat = 44 - calendarToLabel
     /// Under the finger the handle darkens and swells a little (picked), on `Press`'s timing.
@@ -208,12 +209,11 @@ struct YouPage: View {
             calendar(days: days, today: today, day: day, going: going ?? [])
                 .padding(.top, YouMetric.calendarTop)
             foldHandle
-            // A working word; Jesse writes the final one.
-            DailySectionLabel(title: "Agenda", ink: Hue.ink)
             // A tapped day's cards come in at once; only the ring travels (`calendar`),
-            // so two days' cards never show over each other mid-fade.
+            // so two days' cards never show over each other mid-fade. Drawn over the handle's touch, which
+            // reaches under its room, so a card's top still takes its own tap.
             agenda(going: going, days: days, today: today, day: day, now: now)
-                .padding(.top, YouMetric.labelToCards)
+                .padding(.top, YouMetric.handleToCards)
             if !comingUp.isEmpty {
                 YouComingUp(gatherings: comingUp, open: openGroup)
                     .padding(.horizontal, EventPage.Metric.inset)

@@ -1,11 +1,10 @@
 //
 //  ProfileView.swift
 //  Block Party — the You tab: your Profile (five-tabs 03), the profile page (`ProfilePage`, BP app
-//  references/profile-remake, profile-middle) with your full Calendar and Agenda under "Going"
-//  (`YouPage`), where a neighbour's page has its Going rows; only you see them. At the top right,
-//  share (Your code) and the gear in flat white circles; your settings, Liked among them, push from
-//  the gear on the shell's stack, over the tab bar, as an Event page does. Beside your picture, Edit
-//  profile and the round map.
+//  references/profile-simple, you-tab 15): Instagram's head, then three tabs, Going (your full Calendar
+//  and Agenda, `YouPage`), Groups and Liked (`LikedList`); only you see them. At the top right ☰ in a
+//  flat white circle (and an Owner's paper plane): your settings push from it on the shell's stack, over
+//  the tab bar, as an Event page does. Under your bio, Edit profile and Share profile.
 //
 //  Motion: the house SpringReveal cascade on Settings; press-scale on every control.
 //
@@ -20,6 +19,8 @@ struct ProfileView: View {
     /// Your name, photo and switches, kept in the shell (`AppSession`) so coming back to You
     /// shows them at once while they read again.
     let model: ProfileModel
+    /// What you hearted, the Liked tab's read (`AppSession.likes`).
+    let likes: YouModel
     @EnvironmentObject private var auth: AuthStore
     @Environment(\.authorizationController) private var authorization
     /// Where a tap goes: the shell's stack, and the map as the Town bar's yellow disc opens it.
@@ -69,44 +70,46 @@ struct ProfileView: View {
 
     var body: some View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
-                    business: business, canSwitch: owner.linked != nil) {
+                    liked: LikedList(model: likes), business: business, canSwitch: owner.linked != nil) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // A business account's tab bar has Create where Friends was: Messages comes here until Switch
                 // (Jesse, 2026-12-06, business-accounts 03 and 09).
                 if owner.business { MessagesPlane(circled: true) }
-                // Your code: only a real account can be found, so the quiet one's would lead nowhere.
-                if friendsBook.hasAccount() {
-                    ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share your profile", flat: true) {
-                        Haptics.selection()
-                        showingCode = true
-                    }
-                }
-                ProfileGlassButton(glyph: Image(systemName: "gearshape"), label: "Settings", flat: true) {
+                // Instagram's ☰ for Settings (you-tab 15).
+                ProfileGlassButton(glyph: Image(systemName: "line.3.horizontal"), label: "Settings", flat: true) {
                     Haptics.selection()
                     opener.push(SettingsRoute())
                 }
             }
-        } side: {
-            EmptyView()
+        } row: {
+            RelationButtons.rowButton("Edit profile", ink: false, label: "Edit profile") {
+                Haptics.selection()
+                editing = true
+            }
+            // Your code: only a real account can be found, so the quiet one's would lead nowhere.
+            if friendsBook.hasAccount() {
+                RelationButtons.rowButton("Share profile", ink: false, label: "Share your profile") {
+                    Haptics.selection()
+                    showingCode = true
+                }
+            }
         } edit: {
             Haptics.selection()
             editing = true
-        } openMap: {
-            opener.open(.townMap)
         } openEvent: { opener.open(.event($0)) } openGroup: { opener.open(.group($0)) }
         openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
         openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
         joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
-        // Room for the tab bar under your Groups, as every tab leaves.
+        // Room for the tab bar under the open tab, as every tab leaves.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
         }
         // On every visit, and for another account while You is open (`AppSession` has cleared the last one's).
         .visitTask(id: auth.accountKey) { await model.load() }
-        // A value on the shell's stack, as every page is, so Liked's and Following's pages push over it (codebase-health-3
+        // A value on the shell's stack, as every page is, so Following's page pushes over it (codebase-health-3
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
         // page is made here.
         .navigationDestination(for: SettingsRoute.self) { _ in settingsPage.timesOpen("settings") }
@@ -122,7 +125,7 @@ struct ProfileView: View {
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
     }
 
-    /// Your Place under your counts: your Claim, else your open Add your business request (business-accounts 19).
+    /// Your Place under your buttons: your Claim, else your open Add your business request (business-accounts 19).
     private var business: YourBusinessRow? {
         if let mine = owner.mine { return YourBusinessRow(mine: mine) }
         return owner.asked.map { YourBusinessRow(mine: nil, asked: $0) }
@@ -167,7 +170,6 @@ struct ProfileView: View {
 
     // MARK: - Settings
 
-    /// Today's rows, pushed from the gear under Liked's top (`LikedPage`), on the shell's stack.
     /// Settings off the stack: it is the top page when its back, Log out or Delete account is pressed.
     private func closeSettings() {
         if !opener.path.isEmpty { opener.path.removeLast() }
@@ -282,19 +284,10 @@ struct ProfileView: View {
 
     // MARK: - Rows
 
-    /// One group of rows, as in the mock, Liked at the top (ticket 04, inside-cards 16).
+    /// One group of rows, as in the mock (ticket 04); Liked left for its tab on your page (you-tab 15).
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
             GlassGroup {
-                // Apple's push, as Instagram's and Facebook's Saved open (Mobbin, BP app
-                // references/saved-in-profile). Instagram's word and the app's own heart, in ink as
-                // every row's icon is (BP app inside-cards 16).
-                // On the shell's stack, so a card's Event page pushes over it (codebase-health-3 06).
-                NavigationLink(value: LikedRoute()) {
-                    ProfileRow(icon: FeedActionGlyphView(glyph: .heart, size: 20), title: "Liked")
-                }
-                .buttonStyle(.press(.squish))
-                ProfileRowDivider()
                 ProfileRow(icon: "person.badge.plus", title: "Invite a neighbor",
                            action: { ShareCenter.shared.present(.appInvite()) })
                 ProfileRowDivider()
