@@ -201,12 +201,6 @@ struct FriendsFacebookPage: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
-        .confirmationDialog("Disconnect Facebook?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Disconnect", role: .destructive, action: unlink)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your Facebook friends list goes. Friends you added stay.")
-        }
     }
 
     /// While this launch holds Facebook's token (a connect or a Facebook sign-in), the server gets Facebook's answer
@@ -262,6 +256,13 @@ struct FriendsFacebookPage: View {
             }
             .buttonStyle(.press(.dim))
             .disabled(disconnecting)
+            // On the button, so iOS 26 opens it from there.
+            .confirmationDialog("Disconnect Facebook?", isPresented: $asking, titleVisibility: .visible) {
+                Button("Disconnect", role: .destructive, action: unlink)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Your Facebook friends list goes. Friends you added stay.")
+            }
             if let refusal {
                 Text(refusal)
                     .font(.sans(13))
