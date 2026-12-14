@@ -1079,8 +1079,10 @@ as $$
          n.heart_count, n.hearted, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
-         -- Big News you've looked at twice draws small at the third look (news 02).
-         case when n.big and n.looks >= 2 then coalesce(n.poster, '{}'::jsonb) || '{"small": true}'::jsonb else n.poster end,
+         -- Its comments' count, the pill's (news 03); Big News you've looked at twice draws small at the third look
+         -- (news 02).
+         coalesce(n.poster, '{}'::jsonb) || jsonb_build_object('comments', private.comment_count(n.id))
+           || case when n.big and n.looks >= 2 then '{"small": true}'::jsonb else '{}'::jsonb end,
          null::jsonb, s.spot
   from news_scored n
   join placed s on s.id = n.id

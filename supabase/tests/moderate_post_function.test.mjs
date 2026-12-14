@@ -390,6 +390,14 @@ test("a comment: read with its post's words; a yes shows it, a no declines it wi
     [502, failure, ['claim_comment']]);
 });
 
+test("a comment on a News: read with the News's headline (BP app news 03)", async () => {
+  const onNews = await comment([yes], { rows: { event_comments: { body: 'Dropping off cans', news_id: 'n1' },
+                                                board_items: { title: 'Annual Food Drive' } } });
+  assert.deepEqual(onNews.calls.slice(1, 3), [{ read: 'event_comments', where: { id: 'c1' } },
+                                              { read: 'board_items', where: { id: 'n1' } }]);
+  assert.deepEqual(onNews.asked[0].says, ['News: Annual Food Drive\nComment: Dropping off cans']);
+});
+
 test('a recheck: a reported posting read again once; no takes it out as reported, no answer hands the claim back', async () => {
   const recheck = (answers, rpc = { claim_recheck: { data: true, error: null } }, rows = { club_events: EVENT }) =>
     send({ recheck: 'e1' }, { rpc, rows, answers });

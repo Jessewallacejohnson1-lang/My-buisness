@@ -9,7 +9,9 @@
 --                            seen: it places by its score like all News (Jesse, 2026-12-09). Big News (board_items.
 --                            big_news_on, news 01), on its day and the next, takes the first News spot after the live
 --                            cards and the top five, and stays for your first three looks; at the third its poster
---                            says "small": true, so the app draws it small. The copy of supabase/town_feed.sql below.
+--                            says "small": true, so the app draws it small. A News row's poster also carries its
+--                            comments' count (`comments`, BP app news 03, 20261214162921_news_comments.sql). The copy
+--                            of supabase/town_feed.sql below.
 --
 -- Live on 2026-12-14: 0 must-know News in the last 30 days; 1 Big News ever (Dec 9).
 --
@@ -1115,8 +1117,10 @@ as $$
          n.heart_count, n.hearted, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
-         -- Big News you've looked at twice draws small at the third look (news 02).
-         case when n.big and n.looks >= 2 then coalesce(n.poster, '{}'::jsonb) || '{"small": true}'::jsonb else n.poster end,
+         -- Its comments' count, the pill's (news 03); Big News you've looked at twice draws small at the third look
+         -- (news 02).
+         coalesce(n.poster, '{}'::jsonb) || jsonb_build_object('comments', private.comment_count(n.id))
+           || case when n.big and n.looks >= 2 then '{"small": true}'::jsonb else '{}'::jsonb end,
          null::jsonb, s.spot
   from news_scored n
   join placed s on s.id = n.id
