@@ -89,7 +89,6 @@ struct InsightsOverview: View {
                     ForEach(Array(top)) { item in
                         NavigationLink(value: InsightsItemRoute(item: item)) { tile(item) }
                             .buttonStyle(.press(item.image != nil ? .picture(corner: M.tileCorner) : .squish))
-                            .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(item.title), \(item.views) views")
                     }
                 }
