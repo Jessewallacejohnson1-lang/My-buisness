@@ -115,8 +115,10 @@ export async function listen(games: Game[], rpc: Rpc, start = Date.now()) {
   }
   const school = (async () => {
     for (const r of schoolReads(feeds, start)) {
-      // A slot gone by while the list was read is skipped: read late, it would sit closer than 30 s to the next.
-      if (r.at < Date.now()) continue
+      // A slot gone by while the list was read is skipped: read late, it would sit closer than 30 s to the next. A
+      // second site's read in the same slot comes a moment after it and is not gone by (2026-12-12: SJU at St. Olaf,
+      // the second site beside CSB's game, read 3 times in 35 minutes and went dark).
+      if (r.at < Date.now() - 5_000) continue
       await new Promise((done) => setTimeout(done, r.at - Date.now()))
       record(r.id, "school", wholeFile(`${r.url}&detail=full`))
     }
