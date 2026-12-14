@@ -712,7 +712,7 @@ as $$
            case when c.going then null
                 else c.friend_pts + c.follow_pts + c.learned_pts > 0 end as yours,
            -- A real happening on right now that runs under 12 hours (town-feed 41, 56): it stays on top while it's on,
-           -- however often you've seen it.
+           -- however often you've seen it. The Event calendar's For you leads with the same (DailyEvent.leadsNow).
            p_only is null and not p_later and c.live_kind and c.starts_at <= p_now and p_now < c.leaves_at
              and c.final_score is null and c.hidden_x = 1
              and c.runs_for < make_interval(hours => (select (w->>'liveHours')::int from weights))

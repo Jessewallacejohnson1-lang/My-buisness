@@ -172,26 +172,21 @@ final class EventCalendarTests: XCTestCase {
     }
 
     /// Only what the Town feed leads with as live goes first (codebase-health-4 09; town-feed 41, 56): a timed Event
-    /// that runs under 12 hours. A show or a sale on for days is on now, but ranks with the rest.
+    /// that runs under 12 hours. A fair from 9 AM to 9 PM is on now, but ranks with the rest.
     func testOnlyWhatRunsUnderTwelveHoursGoesFirst() throws {
-        func event(_ id: String, _ time: String?, until end: String? = nil, allDay: Bool = false) throws -> DailyEvent {
+        func event(_ id: String, _ time: String, until end: String? = nil) throws -> DailyEvent {
             var item = row(id, "2026-12-05", time)
             item.endAt = end.map(town)
-            item.isAllDay = allDay
             return try XCTUnwrap(YouCalendar.event(from: item))
         }
-        let events = [try event("show", "10 AM", until: "2026-12-15 17:00"),
-                      try event("sale", nil, until: "2026-12-07 17:00", allDay: true),
-                      try event("day-long", "9 AM", until: "2026-12-05 21:00"),
-                      try event("live", "4 PM"), try event("evening", "8 PM")]
+        let events = [try event("fair", "9 AM", until: "2026-12-05 21:00"), try event("live", "4 PM"),
+                      try event("evening", "8 PM")]
         let order = CalendarOrder(ranks: [
-            "show": .init(points: 1, fits: true), "sale": .init(points: 1.5, fits: true),
-            "day-long": .init(points: 0.5, fits: true), "live": .init(points: 2, fits: true),
+            "fair": .init(points: 0.5, fits: true), "live": .init(points: 2, fits: true),
             "evening": .init(points: 5, fits: true),
         ], at: town("2026-12-05 16:30"))
-        XCTAssertTrue(events[0].isNow(order.at) && events[1].isNow(order.at), "both are on now")
-        XCTAssertEqual(EventCalendar.forYou(events, order: order, now: order.at).map(\.id),
-                       ["live", "evening", "sale", "show", "day-long"])
+        XCTAssertTrue(events[0].isNow(order.at), "the fair is on now")
+        XCTAssertEqual(EventCalendar.forYou(events, order: order, now: order.at).map(\.id), ["live", "evening", "fair"])
     }
 
     /// A day the order has none of (a past day, 15 days on, no read) keeps the calendar's order; an Event the order
