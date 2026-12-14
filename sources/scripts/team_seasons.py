@@ -1608,6 +1608,8 @@ Final Standings | Score | Scoring Order
                                                 "Cross Country (girls)", "Gymnastics - Girls", "Girls Golf",
                                                 "Football", "Volleyball (girls)", "Wrestling")],
           ["points", "points", "points", "score", "strokes", None, None, None])
+    check("a new meet sport is named in every meet list", (set(SPORT_WORDS) == set(MEETS), set(MEET_NAMES) == set(MEETS)),
+          (True, True))
     print("team_seasons selftest:", "ok" if ok else "FAILED")
     return ok
 
