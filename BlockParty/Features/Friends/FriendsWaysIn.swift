@@ -50,13 +50,42 @@ enum FriendsInvite {
 
 /// The card of round buttons under the Friends page's search: Messages, Copy link, Contacts
 /// (friends 06), Your code (friends 07, in More's place: taste/people-and-groups.md 2026-10-22).
-/// Messages shows only where the phone can send texts, as the share row's does.
+/// Messages shows only where the phone can send texts, as the share row's does. Under them, once
+/// Facebook is on, Instagram's Connect to Facebook row (friends 14, `FacebookWayRow`).
 struct FriendsWaysCard: View {
     @State private var copied = false
     @State private var showingCode = false
     @Environment(\.hostOpener) private var opener
 
     var body: some View {
+        VStack(spacing: 0) {
+            ways
+            if FacebookSignIn.isOn { FacebookWayRow() }
+        }
+        .background {
+            RoundedRectangle(cornerRadius: FriendsMetric.waysRadius, style: .continuous)
+                .fill(Hue.surface)
+                .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+                .overlay {
+                    RoundedRectangle(cornerRadius: FriendsMetric.waysRadius, style: .continuous)
+                        .strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline)
+                }
+        }
+        .padding(.horizontal, FriendsMetric.side)
+        .padding(.top, FriendsMetric.waysTop)
+        .sheet(isPresented: $showingCode) {
+            // A neighbour found by Scan a code opens on the shell's stack, as a host's page does.
+            YourCodeSheet { opener?.push($0) }
+        }
+        .animation(.easeInOut(duration: 0.18), value: copied)
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: FriendsMetric.copiedHold)
+            copied = false
+        }
+    }
+
+    private var ways: some View {
         HStack(spacing: 0) {
             if MessagesComposer.canSend {
                 way("Messages", fill: Color(uiColor: .systemGreen)) {
@@ -94,27 +123,6 @@ struct FriendsWaysCard: View {
         .padding(.top, FriendsMetric.waysPadTop)
         .padding(.bottom, FriendsMetric.waysPadBottom)
         .padding(.horizontal, FriendsMetric.waysPadSide)
-        .background {
-            RoundedRectangle(cornerRadius: FriendsMetric.waysRadius, style: .continuous)
-                .fill(Hue.surface)
-                .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
-                .overlay {
-                    RoundedRectangle(cornerRadius: FriendsMetric.waysRadius, style: .continuous)
-                        .strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline)
-                }
-        }
-        .padding(.horizontal, FriendsMetric.side)
-        .padding(.top, FriendsMetric.waysTop)
-        .sheet(isPresented: $showingCode) {
-            // A neighbour found by Scan a code opens on the shell's stack, as a host's page does.
-            YourCodeSheet { opener?.push($0) }
-        }
-        .animation(.easeInOut(duration: 0.18), value: copied)
-        .task(id: copied) {
-            guard copied else { return }
-            try? await Task.sleep(for: FriendsMetric.copiedHold)
-            copied = false
-        }
     }
 
     private func way(_ word: String, fill: Color = Hue.fill, @ViewBuilder glyph: () -> some View,
