@@ -30,6 +30,9 @@ final class InsightsTests: XCTestCase {
         XCTAssertNil(read.before, "the period before Nov 8 wasn't all counted")
         XCTAssertNil(read.audience, "one follower")
         XCTAssertEqual(InsightsWords.range(read), "Nov 8 – Dec 7")
+        // The change's "vs": the same number of days, ending the day before (business-accounts 25).
+        XCTAssertEqual(InsightsWords.before(read), "Oct 9 – Nov 7")
+        XCTAssertEqual(InsightsWords.before(try badHabit(7)), "Nov 24 – Nov 30")
         XCTAssertEqual(try badHabit(7).byDay.count, 7)
         XCTAssertEqual(try badHabit(90).byDay.count, 90)
     }

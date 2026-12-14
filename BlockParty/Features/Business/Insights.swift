@@ -2,7 +2,7 @@
 //  Insights.swift
 //  Block Party — a Place's or Organizer page's Insights, read by the account that runs it (BP app
 //  docs/plans/business-accounts, ticket 11): Instagram's professional dashboard (three tabs, the days pill, its
-//  numbers in its order) drawn in Shopify's analytics look (Jesse, 2026-12-08; `references/insights/shopify.html`).
+//  numbers in its order) in Block Party's look (Jesse, 2026-12-14, business-accounts 25).
 //  The numbers are the server's (`insights`, migration `*_insights.sql`): counts only, never who.
 //
 
@@ -123,8 +123,16 @@ enum InsightsWords {
     /// "Nov 28", in Town time.
     static func day(_ date: Date) -> String { short.string(from: date) }
 
-    /// "Nov 8 – Dec 7", Shopify's range beside the days pill.
+    /// "Nov 8 – Dec 7", the range beside the days pill.
     static func range(_ insights: Insights) -> String { "\(day(insights.start)) – \(day(insights.end))" }
+
+    /// "Oct 9 – Nov 7", the period before: as many days, ending the day before this one began. Noon, so a clock
+    /// change never moves a day.
+    static func before(_ insights: Insights) -> String {
+        guard let start = date(insights.start) else { return "" }
+        let noon = start.addingTimeInterval(43_200)
+        return "\(day(noon.addingTimeInterval(-Double(insights.days) * 86_400))) – \(day(noon.addingTimeInterval(-86_400)))"
+    }
 
     /// "Sat, Nov 28, 1 PM": an Event's day and its time without ":00"; a News story's day.
     static func when(_ item: Insights.Item) -> String {
@@ -133,7 +141,7 @@ enum InsightsWords {
         return shown.isEmpty ? time : "\(shown), \(time)"
     }
 
-    /// The change from the period before, as Shopify shows it: nil ("—") until there is a period before with
+    /// The change from the period before, as Instagram shows it: nil ("—") until there is a period before with
     /// something in it, else the whole percent, up or down.
     static func change(_ now: Int, _ before: Int?) -> Int? {
         guard let before, before > 0 else { return nil }
@@ -188,7 +196,7 @@ enum InsightsSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// The Overview's row of numbers (Instagram's five cards, Shopify's row): the picked one draws the line.
+/// The Overview's number cards (Instagram's five): the picked one draws the line.
 enum InsightsMetric: String, CaseIterable, Identifiable {
     case views = "Views", people = "People reached", interactions = "Interactions",
          netFollowers = "Net followers", pageVisits = "Page visits"

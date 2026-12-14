@@ -1,14 +1,14 @@
 //
 //  InsightsParts.swift
 //  Block Party — the three Insights tabs and one Event's or News story's numbers (BP app business-accounts 11), in
-//  Instagram's order and Shopify's look (`references/insights/shopify.html`).
+//  Instagram's order and parts, in Block Party's look (business-accounts 25, `references/insights-bp-look/mock.html`).
 //
 
 import SwiftUI
 
 private typealias M = InsightsSize
 
-/// Shopify's row of numbers under the days pill: the picked one is dark and the line below draws it.
+/// Instagram's number cards under the days pill: the picked one has an ink edge and the line below draws it.
 struct InsightsNumbers: View {
     let read: Insights
     @Binding var metric: InsightsMetric
@@ -16,19 +16,24 @@ struct InsightsNumbers: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 28) {
+                HStack(spacing: M.cardGap) {
                     ForEach(InsightsMetric.allCases) { m in
                         Button {
                             guard m != metric else { return }
                             Haptics.selection()
                             metric = m
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(m.rawValue).font(.inter(14, .semibold))
-                                Text(m.words(read.now)).font(.inter(17, .bold)).monospacedDigit()
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(m.rawValue).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                                Text(m.words(read.now)).font(.sansBold(24)).foregroundStyle(Hue.ink).monospacedDigit()
                             }
-                            .foregroundStyle(m == metric ? Hue.insightsInk : Hue.insightsFaint)
-                            .contentShape(Rectangle())
+                            .padding(.horizontal, 14)
+                            .frame(width: M.card.width, height: M.card.height, alignment: .leading)
+                            .background(Hue.fill, in: RoundedRectangle(cornerRadius: M.cardCorner))
+                            .overlay {
+                                if m == metric { RoundedRectangle(cornerRadius: M.cardCorner).strokeBorder(Hue.ink, lineWidth: 2) }
+                            }
+                            .contentShape(RoundedRectangle(cornerRadius: M.cardCorner))
                         }
                         .buttonStyle(.press(.squish))
                         .accessibilityAddTraits(m == metric ? .isSelected : [])
@@ -38,27 +43,17 @@ struct InsightsNumbers: View {
             }
             .padding(.horizontal, -M.inset)
             .padding(.top, M.inset)
+            InsightsChange(change: InsightsWords.change(metric.value(read.now), read.before.map(metric.value)), read: read)
+                .padding(.top, 14)
             InsightsLine(series: metric.series(read), before: metric.before(read),
                          start: InsightsWords.date(read.start), name: "\(metric.rawValue) by day")
-                .padding(.top, 10)
+                .padding(.top, 14)
                 .animation(.smooth(duration: 0.25), value: metric)
-            HStack(spacing: 16) {
-                legend(InsightsWords.range(read), opacity: 1)
-                legend("Period before", opacity: 0.45)
-            }
-            .padding(.top, 4)
-        }
-    }
-
-    private func legend(_ words: String, opacity: Double) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(Hue.insightsCyan.opacity(opacity)).frame(width: 8, height: 8)
-            Text(words).font(.inter(13)).foregroundStyle(Hue.insightsQuiet)
         }
     }
 }
 
-/// Overview: under the numbers, a card for each of Instagram's parts.
+/// Overview: the cards and the line, then each of Instagram's parts under a grey band.
 struct InsightsOverview: View {
     let read: Insights
     let place: SearchItem?
@@ -66,74 +61,77 @@ struct InsightsOverview: View {
     let seeAll: () -> Void
 
     private var now: Insights.Totals { read.now }
-    private var before: Insights.Totals? { read.before }
 
     var body: some View {
-        VStack(spacing: 0) {
-            InsightsCard(title: "Views by content type") {
-                InsightsValue(words: "\(now.views)", change: InsightsWords.change(now.views, before?.views))
-                let most = Double(max(now.eventViews, now.newsViews, 1))
-                InsightsBar(label: "Events", value: Double(now.eventViews), of: most, words: "\(now.eventViews)")
-                InsightsBar(label: "News", value: Double(now.newsViews), of: most, words: "\(now.newsViews)",
-                            tint: Hue.insightsPurple)
+        VStack(alignment: .leading, spacing: 0) {
+            InsightsNumbers(read: read, metric: $metric)
+            InsightsPart(title: "Views by content type") {
+                InsightsRow(label: "People reached", value: "\(now.people)")
+                Hue.hairline.frame(height: 1).padding(.bottom, 6)
+                let all = Double(max(now.views, 1))
+                InsightsBar(label: "Events", share: Double(now.eventViews) / all, words: "\(now.eventViews)")
+                InsightsBar(label: "News", share: Double(now.newsViews) / all, words: "\(now.newsViews)",
+                            tint: Hue.inkSecondary)
             }
-            InsightsCard(title: "Top content by views") {
+            InsightsPart(title: "Top content by views") {
+                Button("See all", action: seeAll)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .buttonStyle(.press(.dim))
+                    .frame(minHeight: PageMetric.tapMin)
+            } content: {
                 let top = read.items.filter { $0.views > 0 }.prefix(4)
                 if top.isEmpty {
                     Text("Nothing seen in these days yet.")
-                        .font(.inter(15)).foregroundStyle(Hue.insightsQuiet).padding(.top, 12)
+                        .font(.sans(15)).foregroundStyle(Hue.inkSecondary).padding(.top, 6)
                 }
-                ForEach(Array(top)) { item in
-                        NavigationLink(value: InsightsItemRoute(item: item)) {
-                            HStack(spacing: 12) {
-                                InsightsThumb(image: item.image, place: place)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title).font(.inter(15, .medium)).foregroundStyle(Hue.insightsInk)
-                                        .lineLimit(1)
-                                    Text("\(InsightsWords.day(item.day)) · \(item.isEvent ? "Event" : "News")")
-                                        .font(.inter(13)).foregroundStyle(Hue.insightsQuiet)
-                                }
-                                Spacer(minLength: 8)
-                                Text("\(item.views)").font(.inter(15, .semibold)).foregroundStyle(Hue.insightsInk)
-                                    .monospacedDigit()
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.press(.row))
-                        .padding(.top, 12)
+                HStack(spacing: 8) {
+                    ForEach(Array(top)) { item in
+                        NavigationLink(value: InsightsItemRoute(item: item)) { tile(item) }
+                            .buttonStyle(.press(item.image != nil ? .picture(corner: M.tileCorner) : .squish))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(item.title), \(item.views) views")
+                    }
                 }
-                Button(action: seeAll) {
-                    Text("See all")
-                        .font(.inter(15, .medium))
-                        .foregroundStyle(Hue.insightsInk)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: M.pill)
-                        .background(Hue.insightsFill, in: RoundedRectangle(cornerRadius: M.pillCorner))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.squish))
-                .padding(.top, 14)
+                .padding(.top, 6)
             }
-            InsightsCard(title: "Interactions") {
-                InsightsValue(words: "\(now.interactions)",
-                              change: InsightsWords.change(now.interactions, before?.interactions))
-                InsightsBreakdown(rows: [("Hearts", "\(now.hearts)"), ("Comments", "\(now.comments)"),
-                                         ("Shares", "\(now.shares)"), ("Going", "\(now.going)"),
-                                         ("People who interacted", "\(now.engaged)")])
+            InsightsPart(title: "Interactions") {
+                Text("\(now.interactions)").font(.displaySemi(17)).foregroundStyle(Hue.ink).monospacedDigit()
+            } content: {
+                InsightsRow(label: "Hearts", value: "\(now.hearts)", symbol: "heart")
+                InsightsRow(label: "Comments", value: "\(now.comments)", symbol: "bubble.right")
+                InsightsRow(label: "Shares", value: "\(now.shares)", symbol: "paperplane")
+                InsightsRow(label: "Going", value: "\(now.going)", symbol: "calendar.badge.checkmark")
+                InsightsRow(label: "People who interacted", value: "\(now.engaged)")
             }
-            InsightsCard(title: "Page activity") {
-                let total = now.pageVisits + now.linkTaps + now.directions
-                InsightsValue(words: "\(total)", change: InsightsWords.change(total, before.map {
-                    $0.pageVisits + $0.linkTaps + $0.directions }))
-                InsightsBreakdown(rows: [("Page visits", "\(now.pageVisits)"), ("Link taps", "\(now.linkTaps)"),
-                                         ("Directions", "\(now.directions)")])
+            InsightsPart(title: "Page activity") {
+                Text("\(now.pageVisits + now.linkTaps + now.directions)")
+                    .font(.displaySemi(17)).foregroundStyle(Hue.ink).monospacedDigit()
+            } content: {
+                InsightsRow(label: "Page visits", value: "\(now.pageVisits)")
+                InsightsRow(label: "Link taps", value: "\(now.linkTaps)")
+                InsightsRow(label: "Directions", value: "\(now.directions)")
             }
         }
     }
+
+    /// Instagram's top content picture: its views on it, under an eye.
+    private func tile(_ item: Insights.Item) -> some View {
+        InsightsThumb(image: item.image, place: place, size: M.tile, corner: M.tileCorner)
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 3) {
+                    Image(systemName: "eye")
+                    Text("\(item.views)").monospacedDigit()
+                }
+                .font(.sansSemibold(13))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                .padding(6)
+            }
+    }
 }
 
-/// Content: every Event and News seen or acted on, as Shopify's table rows, in the chip's order.
+/// Content: every Event and News seen or acted on, Instagram's rows, in the chip's order.
 struct InsightsContent: View {
     let read: Insights
     let place: SearchItem?
@@ -142,28 +140,18 @@ struct InsightsContent: View {
     var body: some View {
         let rows = sort.sorted(read.items)
         VStack(spacing: 0) {
-            HStack {
-                Text("Event or News")
-                Spacer()
-                Text(sort == .latest || sort == .views ? "Views" : sort.rawValue)
-            }
-            .font(.inter(13, .medium))
-            .foregroundStyle(Hue.insightsQuiet)
-            .padding(.horizontal, M.inset)
-            .padding(.top, M.inset)
-            .padding(.bottom, 6)
             if rows.isEmpty {
                 Text("Nothing seen in these days yet.")
-                    .font(.inter(15)).foregroundStyle(Hue.insightsQuiet).padding(.top, 24)
+                    .font(.sans(15)).foregroundStyle(Hue.inkSecondary).padding(.top, 24)
             }
             LazyVStack(spacing: 0) {
                 ForEach(rows) { item in
                     NavigationLink(value: InsightsItemRoute(item: item)) { row(item) }
-                        .buttonStyle(.press(.row))
+                        // A row keeps its size and only its picture grows (taste.md 2026-12-02).
+                        .buttonStyle(.press(item.image != nil ? .picture(corner: 0) : .row))
                 }
             }
-            .background(Hue.insightsCard)
-            .clipShape(RoundedRectangle(cornerRadius: M.card))
+            .padding(.top, 6)
         }
         .sensoryFeedback(.selection, trigger: sort)
     }
@@ -171,29 +159,32 @@ struct InsightsContent: View {
     private func row(_ item: Insights.Item) -> some View {
         HStack(spacing: 12) {
             InsightsThumb(image: item.image, place: place)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.inter(15, .semibold)).foregroundStyle(Hue.insightsInk).lineLimit(1)
-                HStack(spacing: 10) {
-                    Text(InsightsWords.day(item.day))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(.sansSemibold(15)).foregroundStyle(Hue.ink).lineLimit(1)
+                Text("\(InsightsWords.day(item.day)) · \(item.isEvent ? "Event" : "News")")
+                    .font(.sans(14)).foregroundStyle(Hue.inkSecondary)
+                HStack(spacing: 12) {
                     count("heart", item.hearts)
                     count("bubble.right", item.comments)
+                    count("paperplane", item.shares)
                     if item.isEvent { count("calendar.badge.checkmark", item.going) }
                 }
-                .font(.inter(13))
-                .foregroundStyle(Hue.insightsQuiet)
+                .font(.sans(14))
+                .foregroundStyle(Hue.ink)
+                .padding(.top, 3)
             }
             Spacer(minLength: 8)
-            Text("\(column(item))")
-                .font(.inter(15, .semibold)).foregroundStyle(Hue.insightsInk).monospacedDigit()
-                .frame(minWidth: 44, alignment: .trailing)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("\(column(item))").font(.sansBold(20)).foregroundStyle(Hue.ink).monospacedDigit()
+                Text(sort == .latest ? InsightsSort.views.rawValue : sort.rawValue)
+                    .font(.sans(14)).foregroundStyle(Hue.inkSecondary)
+            }
         }
-        .padding(.horizontal, M.inset)
         .frame(minHeight: M.contentRow)
-        .overlay(alignment: .bottom) { Hue.insightsHair.frame(height: 1) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(item.title), \(InsightsWords.day(item.day)), \(item.views) views, \(item.hearts) hearts, "
-                            + "\(item.comments) comments" + (item.isEvent ? ", \(item.going) going" : ""))
+                            + "\(item.comments) comments, \(item.shares) shares" + (item.isEvent ? ", \(item.going) going" : ""))
     }
 
     private func column(_ item: Insights.Item) -> Int {
@@ -206,7 +197,7 @@ struct InsightsContent: View {
     }
 
     private func count(_ symbol: String, _ n: Int) -> some View {
-        HStack(spacing: 3) { Image(systemName: symbol).font(.inter(11, .medium)); Text("\(n)").monospacedDigit() }
+        HStack(spacing: 3) { Image(systemName: symbol); Text("\(n)").monospacedDigit() }
     }
 }
 
@@ -216,72 +207,75 @@ struct InsightsAudience: View {
 
     var body: some View {
         let audience = read.audience
-        VStack(spacing: 0) {
-            InsightsCard(title: "Followers") {
-                InsightsValue(words: "\(read.followers)",
-                              change: audience == nil ? nil : InsightsWords.change(
-                                read.now.netFollowers, read.before?.netFollowers))
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Followers")
+                .font(.display(22))
+                .foregroundStyle(Hue.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, M.partGap)
+            Text("\(read.followers)")
+                .font(.sansBold(34)).foregroundStyle(Hue.ink).monospacedDigit()
+                .padding(.top, 6)
+            if audience != nil {
+                InsightsChange(change: InsightsWords.change(read.now.netFollowers, read.before?.netFollowers), read: read)
+            } else {
                 Text("\(InsightsWords.signed(read.now.netFollowers)) in the last \(read.days) days")
-                    .font(.inter(13)).foregroundStyle(Hue.insightsQuiet).padding(.top, 2)
+                    .font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                HStack(spacing: 12) {
+                    Image(systemName: "lock")
+                        .font(.sans(15))
+                        .frame(width: M.lockCircle, height: M.lockCircle)
+                        .background(Hue.paper, in: Circle())
+                    Text("Shows at 100 followers. You have \(read.followers).").font(.sans(15))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Hue.ink)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
+                .background(Hue.fill, in: RoundedRectangle(cornerRadius: M.cardCorner))
+                .padding(.top, 14)
+            }
+            InsightsPart(title: "Follower growth over time", band: false) {
                 if let audience {
-                    // At 100 followers the growth line and the follows sit here, as the approved page drew them.
                     InsightsLine(series: InsightsWords.growth(audience, followers: read.followers), before: nil,
-                                 start: InsightsWords.date(read.start), height: 90, axes: false, tight: true,
+                                 start: InsightsWords.date(read.start), height: 110, axes: false, tight: true,
                                  name: "Follower growth over time")
-                        .padding(.top, 10)
-                    InsightsBreakdown(rows: [("Follows", "\(audience.follows)"), ("Unfollows", "\(audience.unfollows)")])
+                        .padding(.top, 6)
+                    HStack(spacing: 18) {
+                        Text("Follows \(Text("\(audience.follows)").fontWeight(.semibold))")
+                        Text("Unfollows \(Text("\(audience.unfollows)").fontWeight(.semibold))")
+                    }
+                    .font(.sans(15)).foregroundStyle(Hue.ink).monospacedDigit()
+                    .padding(.top, 10)
                 } else {
-                    HStack(spacing: 10) {
-                        Image(systemName: "lock").font(.inter(15, .medium))
-                        Text("The parts below show at 100 followers. You have \(read.followers).")
-                    }
-                    .font(.inter(13))
-                    .foregroundStyle(Hue.insightsQuiet)
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Hue.insightsFill, in: RoundedRectangle(cornerRadius: M.pillCorner))
-                    .padding(.top, 12)
-                }
-            }
-            if audience == nil {
-                InsightsCard(title: "Follower growth over time") {
-                    InsightsValue(words: "", big: false)
                     InsightsLine(series: Array(repeating: 0, count: read.byDay.count), before: nil, start: nil,
-                                 height: 90, axes: false, empty: true)
+                                 height: 110, axes: false, empty: true, name: "Follower growth over time")
+                        .padding(.top, 6)
                 }
             }
-            InsightsCard(title: "Gender") {
-                HStack(spacing: 22) {
-                    ring(women: audience?.women, men: audience?.men)
-                    VStack(alignment: .leading, spacing: 4) {
-                        key("Women", audience?.women, Hue.insightsCyan)
-                        key("Men", audience?.men, Hue.insightsPurple)
-                    }
-                    .font(.inter(13))
-                }
-                .padding(.top, 12)
+            InsightsPart(title: "Gender", band: false) {
+                InsightsBar(label: "Women", share: (audience?.women ?? 0) / 100, words: percent(audience?.women))
+                InsightsBar(label: "Men", share: (audience?.men ?? 0) / 100, words: percent(audience?.men))
             }
-            InsightsCard(title: "Age range") {
+            InsightsPart(title: "Age range", band: false) {
                 ForEach(Array(InsightsWords.ages.enumerated()), id: \.offset) { i, age in
                     let share = audience?.ages[safe: i]
-                    InsightsBar(label: age, value: share ?? 0, of: max(audience?.ages.max() ?? 1, 1),
-                                words: share.map { "\(Int($0))%" } ?? "—")
+                    InsightsBar(label: age, share: (share ?? 0) / 100, words: percent(share))
                 }
             }
-            InsightsCard(title: "Follower active times") {
+            InsightsPart(title: "Follower active times", band: false) {
                 if let audience, let busiest = InsightsWords.busiest(audience.activeTimes, days: audience.activeDays) {
-                    Text(busiest).font(.inter(15, .semibold)).foregroundStyle(Hue.insightsInk).padding(.top, 8)
-                    let most = Double(audience.activeTimes.max() ?? 1)
+                    let most = Double(max(audience.activeTimes.max() ?? 1, 1))
                     HStack(alignment: .bottom, spacing: 6) {
                         ForEach(Array(audience.activeTimes.enumerated()), id: \.offset) { _, n in
-                            UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3)
-                                .fill(Hue.insightsCyan)
-                                .frame(height: max(2, 90 * Double(n) / most))
+                            UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
+                                .fill(Hue.ink)
+                                .frame(height: max(2, 100 * Double(n) / most))
                         }
                     }
-                    .frame(height: 90, alignment: .bottom)
-                    .padding(.top, 10)
+                    .frame(height: 100, alignment: .bottom)
+                    .padding(.top, 6)
+                    .accessibilityHidden(true)
                     // Each label under the bar its hour starts: 12 AM, 6 AM, 12 PM and 6 PM are bars 1, 3, 5 and 7.
                     HStack(spacing: 6) {
                         ForEach(0..<8, id: \.self) { i in
@@ -290,43 +284,18 @@ struct InsightsAudience: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .font(.inter(12)).foregroundStyle(Hue.insightsQuiet).padding(.top, 4)
+                    .font(.sans(13)).foregroundStyle(Hue.inkSecondary).padding(.top, 4)
+                    .accessibilityHidden(true)
+                    Text("Most active: \(busiest)").font(.sans(15)).foregroundStyle(Hue.inkSecondary).padding(.top, 6)
                 } else {
-                    InsightsValue(words: "", big: false)
+                    Text("—").font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                        .accessibilityLabel("Shows at 100 followers")
                 }
             }
         }
     }
 
-    private func ring(women: Double?, men: Double?) -> some View {
-        ZStack {
-            ZStack {
-                Circle().stroke(Hue.insightsHair, lineWidth: M.ringLine)
-                if let women, let men {
-                    Circle().trim(from: 0, to: max(0, women / 100 - 0.005))
-                        .stroke(Hue.insightsCyan, lineWidth: M.ringLine)
-                    Circle().trim(from: women / 100, to: max(women / 100, (women + men) / 100 - 0.005))
-                        .stroke(Hue.insightsPurple, lineWidth: M.ringLine)
-                }
-            }
-            // From twelve o'clock, as Shopify's ring starts.
-            .rotationEffect(.degrees(-90))
-            Text(women == nil ? "—" : "\(read.followers)")
-                .font(.inter(17, .bold))
-                .foregroundStyle(women == nil ? Hue.insightsFaint : Hue.insightsInk)
-        }
-        .frame(width: M.ring - M.ringLine, height: M.ring - M.ringLine)
-        .padding(M.ringLine / 2)
-        .accessibilityHidden(true)
-    }
-
-    private func key(_ words: String, _ share: Double?, _ tint: Color) -> some View {
-        HStack(spacing: 6) {
-            if share != nil { RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 9, height: 9) }
-            Text("\(words) \(share.map { "\(Int($0))%" } ?? "—")")
-                .foregroundStyle(share == nil ? Hue.insightsQuiet : Hue.insightsInk)
-        }
-    }
+    private func percent(_ share: Double?) -> String { share.map { "\(Int($0))%" } ?? "—" }
 }
 
 private extension Array {
@@ -337,7 +306,6 @@ private extension Array {
 /// Opens).
 struct InsightsItemPage: View {
     let item: Insights.Item
-    @Environment(\.dismiss) private var dismiss
     @Environment(OwnerModel.self) private var owner
     @Environment(SearchModel.self) private var search
 
@@ -347,35 +315,50 @@ struct InsightsItemPage: View {
     }
 
     var body: some View {
-        InsightsFrame(title: item.isEvent ? "Event insights" : "News insights", back: { dismiss() }) {
+        InsightsFrame(title: item.isEvent ? "Event insights" : "News insights", back: true) {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 14) {
-                        InsightsThumb(image: item.image, place: place, side: 64, corner: 10)
+                        InsightsThumb(image: item.image, place: place, size: CGSize(width: 72, height: 90), corner: M.tileCorner)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).font(.inter(17, .semibold)).foregroundStyle(Hue.insightsInk)
-                            Text("\(InsightsWords.when(item)) · All time")
-                                .font(.inter(13)).foregroundStyle(Hue.insightsQuiet)
+                            Text(item.title).font(.sansSemibold(17)).foregroundStyle(Hue.ink)
+                            Text(InsightsWords.when(item)).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(M.inset)
-                    .background(Hue.insightsCard,
-                                in: UnevenRoundedRectangle(bottomLeadingRadius: M.card, bottomTrailingRadius: M.card))
-                    InsightsCard(title: "Views") { InsightsValue(words: "\(item.viewsAll)") }
-                    InsightsCard(title: "People reached") { InsightsValue(words: "\(item.peopleAll)") }
-                    InsightsCard(title: "Interactions") {
-                        InsightsValue(words: "\(item.hearts + item.comments + item.shares + item.going)")
-                        InsightsBreakdown(rows: [("Hearts", "\(item.hearts)"), ("Comments", "\(item.comments)"),
-                                                 ("Shares", "\(item.shares)")]
-                                          + (item.isEvent ? [("Going", "\(item.going)")] : []))
+                    .padding(.top, 10)
+                    HStack(spacing: 0) {
+                        icon("heart", item.hearts, "hearts")
+                        icon("bubble.right", item.comments, "comments")
+                        icon("paperplane", item.shares, "shares")
+                        if item.isEvent { icon("calendar.badge.checkmark", item.going, "going") }
                     }
-                    InsightsCard(title: "Opens") { InsightsValue(words: "\(item.opens)") }
+                    .padding(.top, M.partGap)
+                    Hue.hairline.frame(height: 1).padding(.top, 18).padding(.bottom, 12)
+                    Text("Overview").font(.displaySemi(17)).foregroundStyle(Hue.ink)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 6)
+                    InsightsRow(label: "Views", value: "\(item.viewsAll)")
+                    InsightsRow(label: "People reached", value: "\(item.peopleAll)")
+                    InsightsRow(label: "Interactions", value: "\(item.hearts + item.comments + item.shares + item.going)")
+                    InsightsRow(label: "Opens", value: "\(item.opens)")
+                    Text("All time").font(.sans(14)).foregroundStyle(Hue.inkSecondary).padding(.top, 10)
                 }
+                .padding(.horizontal, M.inset)
                 .padding(.bottom, 40)
             }
         }
-        .onAppear { AppearanceStore.shared.releaseClock() }
+    }
+
+    private func icon(_ symbol: String, _ n: Int, _ words: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.sans(20))
+            Text("\(n)").font(.sans(16)).monospacedDigit()
+        }
+        .foregroundStyle(Hue.ink)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(n) \(words)")
     }
 }
 
