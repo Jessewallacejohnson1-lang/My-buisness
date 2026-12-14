@@ -180,6 +180,7 @@ struct FriendsFacebookPage: View {
                         .foregroundStyle(Hue.ink)
                         .frame(height: FriendsMetric.titleLine)
                         .padding(.horizontal, FriendsMetric.side)
+                        .padding(.bottom, FriendsMetric.sectionBottom)
                         .accessibilityAddTraits(.isHeader)
                     content
                     if auth.facebookCanDisconnect { disconnect }

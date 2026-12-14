@@ -359,8 +359,9 @@ nonisolated enum LaunchFlags {
         /// sign-up) before Meta approves the app (BP app friends 09). Only the Meta app's testers get past Facebook.
         case facebookSignIn = "-facebook-sign-in"
         /// `-facebook-linked` (with `-facebook-sign-in`) reads the account as connected to Facebook (BP app friends 14):
-        /// the Friends page's row says Facebook friends and opens that page, read live, and onboarding skips the
-        /// Facebook step. For a proof account, which has no Facebook; Disconnect there answers with an error.
+        /// the Friends page's row says Facebook friends and opens that page, read live, with Disconnect Facebook at its
+        /// foot, and onboarding skips the Facebook step. For a proof account, which has no Facebook: Disconnect there
+        /// answers with an error.
         case facebookLinked = "-facebook-linked"
         /// `-pill-cycle` (with `-open-tab search`) taps Search's pills in turn every 2.5 s, from the second pill and
         /// wrapping, so the phone can be measured with no hand on it (BP app tab-lag 02). Each is timed as

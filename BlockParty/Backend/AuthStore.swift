@@ -40,7 +40,12 @@ final class AuthStore: ObservableObject, TokenProviding {
         return session?.user.facebook != nil
     }
     /// Disconnect Facebook is offered only when another way in stays: GoTrue refuses to take an account's last one.
-    var facebookCanDisconnect: Bool { (session?.user.identities?.count ?? 0) > 1 }
+    var facebookCanDisconnect: Bool {
+        #if DEBUG
+        if LaunchFlags.has(.facebookLinked) { return true }
+        #endif
+        return (session?.user.identities?.count ?? 0) > 1
+    }
 
     /// Facebook's access token from this launch's Facebook sign-in or link (BP app friends 09): it fills the steps and
     /// finds Facebook friends here. In memory only, never kept on the phone.
