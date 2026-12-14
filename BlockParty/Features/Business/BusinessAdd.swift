@@ -204,35 +204,126 @@ struct AddQuestion: View {
     // MARK: - 5. Add its links
 
     private var links: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ArtSpace(width: nil, height: 130).padding(.top, 4)
-            AddTitle(words: "Add its links").padding(.top, 10)
+        VStack(spacing: 0) {
+            ArtSpace(width: nil, height: 304).padding(.top, 6)
+            AddTitle(words: "Add its links", size: 34).multilineTextAlignment(.center).padding(.top, 38)
             Text("Optional. Neighbors tap them on its page.")
-                .font(.sans(16))
+                .font(.apple(17))
                 .foregroundStyle(Hue.ink)
-                .padding(.top, 8)
-            linkField("Website", symbol: "globe", text: $flow.addWebsite).padding(.top, 6)
-            linkField("Instagram", symbol: "camera", text: $flow.addInstagram)
-            linkField("Facebook", symbol: "person.2", text: $flow.addFacebook)
+                .multilineTextAlignment(.center)
+                .padding(.top, 13)
+            AddLinkPills(flow: flow).padding(.top, 26).padding(.bottom, 20)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// 5's links as DICE's "Connect your music" pills (BP app business-accounts 22, board A): Website, Instagram and
+/// Facebook, black 45 pt capsules of logos alone, 15 pt apart. A tapped pill opens in place into a box with the link
+/// field and Apple's Paste; another pill closes it. A link in its field puts a green check beside its logo.
+private struct AddLinkPills: View {
+    @Bindable var flow: ClaimFlow
+    @State private var open: Kind?
+    @Namespace private var room
+
+    enum Kind: CaseIterable { case website, instagram, facebook }
+
+    var body: some View {
+        VStack(spacing: 15) {
+            ForEach(Kind.allCases, id: \.self) { kind in
+                if open == kind { box(kind) } else { pill(kind) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func text(_ kind: Kind) -> Binding<String> {
+        switch kind {
+        case .website: $flow.addWebsite
+        case .instagram: $flow.addInstagram
+        case .facebook: $flow.addFacebook
         }
     }
 
-    private func linkField(_ prompt: String, symbol: String, text: Binding<String>) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.glyph(17, weight: .regular)).foregroundStyle(Hue.inkSecondary)
-                .accessibilityHidden(true)
-            TextField("", text: text, prompt: Text(prompt).foregroundStyle(Hue.inkSecondary))
+    private func name(_ kind: Kind) -> String {
+        switch kind {
+        case .website: "Website"
+        case .instagram: "Instagram"
+        case .facebook: "Facebook"
+        }
+    }
+
+    /// Meta's own files, unchanged; the website's globe in the pill's ink.
+    @ViewBuilder private func logo(_ kind: Kind, side: CGFloat, ink: Color) -> some View {
+        switch kind {
+        case .website: Image(systemName: "globe").resizable().scaledToFit().foregroundStyle(ink).frame(width: side, height: side)
+        case .instagram: Image("InstagramGlyph").resizable().scaledToFit().frame(width: side, height: side)
+        case .facebook: Image("FacebookLogo").resizable().scaledToFit().frame(width: side, height: side)
+        }
+    }
+
+    private func pill(_ kind: Kind) -> some View {
+        let done = !text(kind).wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty
+        return Button {
+            Haptics.selection()
+            withAnimation(.snappy(duration: 0.3)) { open = kind }
+        } label: {
+            HStack(spacing: 8) {
+                logo(kind, side: 24, ink: .white)
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.glyph(8, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 16, height: 16)
+                        .background(Hue.now, in: Circle())
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 45)
+            .background { Capsule().fill(Hue.ink).matchedGeometryEffect(id: kind, in: room) }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityLabel(name(kind))
+        .accessibilityValue(done ? "Added" : "")
+        .accessibilityHint("Opens a box for its link")
+    }
+
+    private func box(_ kind: Kind) -> some View {
+        HStack(spacing: 10) {
+            logo(kind, side: 17, ink: Hue.ink).accessibilityHidden(true)
+            TextField("", text: text(kind), prompt: Text(name(kind)).foregroundStyle(Hue.inkSecondary))
                 .textContentType(.URL)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.done)
+                .onSubmit { withAnimation(.snappy(duration: 0.3)) { open = nil } }
                 .font(.apple(16))
-                .accessibilityLabel(prompt)
+                .foregroundStyle(Hue.ink)
+                .accessibilityLabel("\(name(kind)) link")
+            PasteButton(payloadType: String.self) { strings in
+                let link = (strings.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                Task { @MainActor in
+                    guard !link.isEmpty else { return }
+                    Haptics.success()
+                    text(kind).wrappedValue = link
+                    withAnimation(.snappy(duration: 0.3)) { open = nil }
+                }
+            }
+            .buttonBorderShape(.capsule)
+            .labelStyle(.titleOnly)
+            .tint(Hue.ink)
         }
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(Hue.onboardingField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(.top, 12)
+        .padding(.leading, 19)
+        .padding(.trailing, 6)
+        .frame(maxWidth: .infinity, minHeight: 45, maxHeight: 45)
+        .background {
+            Capsule().fill(Hue.onboardingField)
+                .overlay(Capsule().strokeBorder(Hue.ink, lineWidth: 2))
+                .matchedGeometryEffect(id: kind, in: room)
+        }
     }
 }
 
@@ -460,9 +551,11 @@ private final class StreetHints: NSObject, MKLocalSearchCompleterDelegate {
 /// A question's title, Airbnb's big display words.
 private struct AddTitle: View {
     let words: String
+    /// 28 on every question; 34 on the links, as board A draws it (business-accounts 22).
+    var size: CGFloat = 28
     var body: some View {
         Text(words)
-            .font(.display(28))
+            .font(.display(size))
             .foregroundStyle(Hue.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 8)

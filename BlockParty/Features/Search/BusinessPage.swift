@@ -63,6 +63,23 @@ struct BusinessPage: View {
         }
     }
 
+    /// A link's mark in its 21 pt box: Facebook's and Instagram's own logos in colour (Meta's files, unchanged;
+    /// business-accounts 22), the website's globe in the page's grey.
+    @ViewBuilder static func mark(_ link: LinkRow) -> some View {
+        switch link.kind {
+        case .facebook, .instagram:
+            Image(link.kind == .facebook ? "FacebookLogo" : "InstagramGlyph")
+                .resizable()
+                .scaledToFit()
+                .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+        default:
+            Image(systemName: link.glyph)
+                .font(.glyph(SearchMetric.bizIconGlyph))
+                .foregroundStyle(Hue.weekday)
+                .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+        }
+    }
+
     /// A line's glyph in the glyph column, in the middle of its first line however large the text,
     /// so a line that wraps keeps its dot or pin beside its first words.
     static func onFirstLine(@ViewBuilder _ glyph: () -> some View) -> some View {
@@ -441,7 +458,7 @@ private struct BusinessPageContent: View {
         .accessibilityHint("Opens in Maps")
     }
 
-    /// Website, Facebook, Instagram as small grey icons (the mock's `.ics`), each its link in its own 44 pt
+    /// Website, Facebook, Instagram as small icons (the mock's `.ics`), each its link in its own 44 pt
     /// box round its 21 pt glyph, the boxes side by side, and named for VoiceOver ("badhabitbeer.com", "Facebook").
     private func linkIcons(_ links: [BusinessPage.LinkRow]) -> some View {
         HStack(spacing: 0) {
@@ -450,11 +467,7 @@ private struct BusinessPageContent: View {
                     if let place = item.placeID { taps?.insight(place, .place, link.kind) }
                     openURL(link.url)
                 } label: {
-                    // The mock's Facebook mark is the filled one.
-                    Image(systemName: link.glyph == "f.circle" ? "f.circle.fill" : link.glyph)
-                        .font(.glyph(SearchMetric.bizIconGlyph))
-                        .foregroundStyle(Hue.weekday)
-                        .frame(width: SearchMetric.bizIcon, height: SearchMetric.bizIcon)
+                    BusinessPage.mark(link)
                         .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
                         .contentShape(Rectangle())
                 }
