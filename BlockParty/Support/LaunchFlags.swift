@@ -306,6 +306,10 @@ nonisolated enum LaunchFlags {
         /// its first, as a neighbour's Event at several places shows them, without reading them from the server
         /// (town-feed 54).
         case eventMorePlaces = "-event-more-places"
+        /// `-event-weather` gives the Location of any Event page that would show weather a sample hour (snow, 22°) and a
+        /// drawn Apple Weather mark without asking WeatherKit, which a simulator build without the app's signature can't
+        /// reach (BP app inside-cards 38): for frames of the look only, never for the number.
+        case eventWeather = "-event-weather"
         /// `-open-friends` opens the Friends tab, the middle tab. For a real account it finds neighbours on the live
         /// database; `-town-samples` gives it sample neighbours on town photos instead (two asking you, three friends,
         /// one you asked, and a BP-yellow dot on the Friends tab), and `-town-offline` makes every search and friends

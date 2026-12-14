@@ -95,6 +95,8 @@ struct EventPage: View {
     @State private var mapShot: UIImage?
     /// The still was asked for and came back, made or not: with none (offline, no style), the pin lands on the plain ground.
     @State private var mapTried = false
+    /// Location's weather for the Event's hour and Apple's mark, read as the page opens (inside-cards 38).
+    @State private var weather: EventWeather?
     /// A neighbour's Event's places after the first (BP app town-feed 54), read as the page opens.
     @State private var morePlaces: [String] = []
     /// A long Event's parts (BP app happening-now 06), read as the page opens: its Schedule under Map.
@@ -278,6 +280,15 @@ struct EventPage: View {
             // Only a neighbour's own Event can have more (a found one or a game never does).
             guard game == nil, !item.found else { return }
             morePlaces = await CommunityAPI(.app).morePlaces(event: item.id)
+        }
+        // Location's weather, on the no-photo page with a spot (inside-cards 38); again when its hour turns.
+        .task(id: sun ? weatherHour : nil) {
+            guard sun, let hour = weatherHour, case .ourMap(let at)? = EventMapRoute.route(item) else { return }
+            #if DEBUG
+            if LaunchFlags.has(.eventWeather) { weather = .sample; return }
+            #endif
+            let read = await EventWeather.load(at: at, hour: hour)
+            withAnimation(reduceMotion ? nil : Motion.smooth) { weather = read }
         }
         .task(id: item.id) {
             #if DEBUG
@@ -1150,27 +1161,34 @@ struct EventPage: View {
 
     /// Luma's Location (round 3: "copy the where it says location", "then our block party map"): the place in bold over the
     /// rest of its line, each place a neighbour's Event names, then our map over its spot, always open; a tap raises the
-    /// full map. With no spot, the place opens Apple Maps. The weather waits for inside-cards 38.
+    /// full map. The place and its map are one card, as Apple Invites' Directions (Jesse, 2026-12-14, inside-cards 38),
+    /// with the weather for the Event's hour at the first place's right and Apple's Weather mark on the map. With no
+    /// spot, the place alone, which opens Apple Maps.
     @ViewBuilder private func location(place: String?, map: EventMapRoute?) -> some View {
-        if let place {
-            let rows = VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { _, line in
-                    let lines = Self.placeLines(line)
-                    Text(lines.first)
-                        .appleFont(EventLook.lumaPlace, weight: .bold)
-                        .foregroundStyle(.white)
-                        .padding(.top, EventLook.lumaPlaceTop)
-                    if let rest = lines.second {
-                        Text(rest)
-                            .appleFont(EventLook.lumaAddress, weight: .semibold)
-                            .foregroundStyle(.white.opacity(EventLook.lumaGrey))
-                            .padding(.top, EventLook.lumaAddressGap)
-                    }
+        if case .ourMap(let at)? = map {
+            let shape = RoundedRectangle(cornerRadius: EventLook.musicCardCorner, style: .continuous)
+            VStack(spacing: 0) {
+                if let place {
+                    placeRows(place, weather: weatherHour != nil)
+                        .padding(.horizontal, EventLook.musicRowInset)
+                        .padding(.top, EventLook.lumaCardTop)
+                        .padding(.bottom, EventLook.lumaCardMap)
+                        .accessibilityElement(children: .combine)
+                }
+                EventSmallMap(item: item, shot: mapShot, tried: mapTried, corner: 0, height: EventLook.lumaMap, rim: false) {
+                    openFullMap(at)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if let weather { weatherCredit(weather) }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
+            .background(.black.opacity(EventLook.musicCardFill), in: shape)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(EventLook.musicCardRim), lineWidth: 0.5).allowsHitTesting(false) }
+            .padding(.top, EventLook.lumaPlaceTop)
+            .padding(.bottom, EventLook.lumaMapFoot - EventLook.lumaHeadTop)
+        } else if let place {
+            let rows = placeRows(place, weather: false).padding(.top, EventLook.lumaPlaceTop)
             if case .appleMaps(let url)? = map {
                 Button {
                     tapped(.map)
@@ -1182,11 +1200,98 @@ struct EventPage: View {
                 rows.accessibilityElement(children: .combine)
             }
         }
-        if case .ourMap(let at)? = map {
-            EventSmallMap(item: item, shot: mapShot, tried: mapTried, corner: EventLook.lumaMapCorner, height: EventLook.lumaMap) { openFullMap(at) }
-                .padding(.top, place == nil ? EventLook.lumaPlaceTop : EventLook.lumaMapTop)
-                .padding(.bottom, EventLook.lumaMapFoot - EventLook.lumaHeadTop)
+    }
+
+    /// The place in bold over the rest of its line, each place a neighbour's Event names. With `weather` (an hour to
+    /// show), the first place keeps a column at its right from the first frame, the hour's icon over its temperature,
+    /// as Luma's, which fade in when they come, so nothing wraps or moves (inside-cards 38).
+    private func placeRows(_ place: String, weather shows: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { index, line in
+                let lines = Self.placeLines(line)
+                let column = shows && index == 0
+                HStack(spacing: EventLook.lumaWeatherGap) {
+                    Text(lines.first)
+                        .appleFont(EventLook.lumaPlace, weight: .bold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if column { weatherIcon }
+                }
+                .padding(.top, index == 0 ? 0 : EventLook.lumaPlaceTop)
+                if let rest = lines.second {
+                    HStack(alignment: .firstTextBaseline, spacing: EventLook.lumaWeatherGap) {
+                        Text(rest)
+                            .appleFont(EventLook.lumaAddress, weight: .semibold)
+                            .foregroundStyle(.white.opacity(EventLook.lumaGrey))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if column { temperature }
+                    }
+                    .padding(.top, EventLook.lumaAddressGap)
+                } else if column {
+                    temperature
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, EventLook.lumaAddressGap)
+                }
+            }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
+    }
+
+    /// The hour's icon, WeatherKit's own SF Symbol, held at the place line's height so a tall one moves nothing.
+    private var weatherIcon: some View {
+        Image(systemName: weather?.symbol ?? "cloud")
+            .font(.glyph(EventLook.lumaWeather))
+            .foregroundStyle(.white)
+            .opacity(weather == nil ? 0 : 1)
+            .frame(width: EventLook.lumaWeatherColumn, height: EventLook.lumaPlace, alignment: .trailing)
+            .accessibilityHidden(true)
+    }
+
+    /// "22°" in the address's look; VoiceOver says the hour whole, "Snow, 22 degrees Fahrenheit".
+    private var temperature: some View {
+        Text(weather?.temperature ?? "00°")
+            .appleFont(EventLook.lumaAddress, weight: .semibold)
+            .foregroundStyle(.white.opacity(EventLook.lumaGrey))
+            .lineLimit(1)
+            .opacity(weather == nil ? 0 : 1)
+            .frame(width: EventLook.lumaWeatherColumn, alignment: .trailing)
+            .accessibilityLabel(weather?.spoken ?? "")
+            .accessibilityHidden(weather == nil)
+    }
+
+    /// Apple's Weather mark and "Legal" on the map's bottom left, where Luma's map has Apple's "Maps Legal": Apple asks
+    /// every app that shows its weather to show both. One 44 pt tall button to Apple's legal page.
+    private func weatherCredit(_ weather: EventWeather) -> some View {
+        Button {
+            InAppBrowser.open(weather.legal)
+        } label: {
+            HStack(alignment: .bottom, spacing: EventLook.weatherLegalGap) {
+                Image(uiImage: weather.mark)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: EventLook.weatherMark)
+                Text("Legal")
+                    .appleFont(EventLook.weatherLegal, weight: .medium)
+                    .underline()
+                    .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+            }
+            .padding(.leading, EventLook.weatherMarkInset)
+            .padding(.trailing, EventLook.weatherMarkInset)
+            .padding(.bottom, EventLook.weatherMarkFoot)
+            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.dim))
+        .accessibilityLabel("Apple Weather, Legal")
+        .transition(.opacity)
+    }
+
+    /// The hour Location's weather is for (inside-cards 38): none for a game or an Event called off.
+    private var weatherHour: Date? {
+        guard !current.cancelled, game == nil else { return nil }
+        return current.when?.weatherHour(.now, allDay: current.allDay)
     }
 
     // MARK: The map (inside-cards 19)
