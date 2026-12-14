@@ -7,8 +7,9 @@
 //  at the foot, under a big centred title and the facts in a light tint of that colour; two big round-ended
 //  buttons (Map and the page it was found on), the host's row with Follow, and About in Apple's font. A
 //  flyer stays whole, and with no photo the page is Apple Music's concert page (inside-cards 39): the host's
-//  picture in a big circle with a glossy date tile, the title, Website and the Going chat, the date card, then
-//  Luma's Location with our map, the host, Schedule and About, on the host's colour at Apple Music's darkness.
+//  picture in a big circle with a glossy date tile, the title, Website and the Going chat, About, the date card,
+//  then Luma's Location with our map, the host, Schedule and who's going, on the host's colour at Apple Music's
+//  darkness.
 //  The sizes are `EventLook`'s, off Apple's and Luma's screens. The Attend bar is Meetup's floating
 //  capsule (rsvp-and-groups 02) holding friends' faces, the send and a white "Attend?" (`EventBar`, ticket 18).
 //
