@@ -14,6 +14,10 @@ struct AddQuestion: View {
     let question: ClaimFlow.AddStep
     /// "See your request", under a second Send's line.
     var seeRequest: () -> Void = {}
+    /// The links step's room: the scroll's height without the keyboard (the most it has been), and the height under
+    /// its art, so the art can give up just enough on a short phone (business-accounts 22).
+    @State private var room: CGFloat = 0
+    @State private var underArt: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -33,6 +37,7 @@ struct AddQuestion: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = max(room, $0) }
         }
         .padding(.horizontal, 20)
         .safeAreaInset(edge: .bottom, spacing: 12) { foot }
@@ -204,17 +209,23 @@ struct AddQuestion: View {
     // MARK: - 5. Add its links
 
     private var links: some View {
-        VStack(spacing: 0) {
-            ArtSpace(width: nil, height: 304).padding(.top, 6)
-            // Board A's lines: the title on 42 pt, the line on 23.
-            AddTitle(words: "Add its links", size: 34).multilineTextAlignment(.center).frame(minHeight: 42).padding(.top, 38)
-            Text("Optional. Neighbors tap them on its page.")
-                .font(.apple(17))
-                .foregroundStyle(Hue.ink)
-                .multilineTextAlignment(.center)
-                .frame(minHeight: 23)
-                .padding(.top, 13)
-            AddLinkPills(flow: flow).padding(.top, 26).padding(.bottom, 20)
+        // Board A's 304 pt art; on a phone shorter than the mock's it gives up just enough that the Facebook pill
+        // keeps the mock's 34 pt over "By sending" (20 here, 12 of the foot's spacing, 2 left over).
+        let art = room > 0 ? min(304, max(0, room - 6 - underArt - 2)) : 304
+        return VStack(spacing: 0) {
+            ArtSpace(width: nil, height: art).padding(.top, 6)
+            VStack(spacing: 0) {
+                // Board A's lines: the title on 42 pt, the line on 23.
+                AddTitle(words: "Add its links", size: 34).multilineTextAlignment(.center).frame(minHeight: 42).padding(.top, 38)
+                Text("Optional. Neighbors tap them on its page.")
+                    .font(.apple(17))
+                    .foregroundStyle(Hue.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(minHeight: 23)
+                    .padding(.top, 13)
+                AddLinkPills(flow: flow).padding(.top, 26).padding(.bottom, 20)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { underArt = $0 }
         }
         .frame(maxWidth: .infinity)
     }
