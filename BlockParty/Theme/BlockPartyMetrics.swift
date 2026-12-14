@@ -44,9 +44,6 @@ enum Radius {
     static let shareFace: CGFloat = 14
     /// A small card's host face, Luma's rounded square (BP app town-feed 87, measured off `references/small-cards/luma-upcoming.jpg`).
     static let hostSquare: CGFloat = 3.5
-    /// Onboarding's Name box, measured off Clubhouse's (BP app onboarding 55, `references/profile-clubhouse/SPEC.md`),
-    /// and a face's grey loading block's corner as a share of its side: half, round as every face is (BP app circle-faces).
-    static let nameBox: CGFloat = 4.8
     /// The Phone and Code steps' boxes, measured off Hinge's (BP app onboarding 44 and 45,
     /// `references/phone-hinge/SPEC.md`, `references/code-hinge/SPEC.md`).
     static let hingeBox: CGFloat = 20.3

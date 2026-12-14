@@ -249,9 +249,6 @@ nonisolated enum Hue {
     /// The grey words on a Big art step: its line under the question, the labels over its boxes (mock v2
     /// `--ink2`). A step darker than `inkSecondary`, which fell to 4.4:1 on Birthday's lilac.
     static let bigArtWords    = Color(light: 0x63636A, dark: 0x9C9A93)
-    /// The hint inside an empty box on a Big art step (mock v2 `.field .ph`): lighter than its label, so
-    /// it reads as a hint and not as an answer.
-    static let bigArtHint     = Color(light: 0xA9A9B0, dark: 0x6E6E6E)
 
     // MARK: Onboarding's Phone and Code steps, copies of Hinge's (BP app onboarding 44 and 45)
 
