@@ -967,14 +967,20 @@ struct EventPage: View {
     // MARK: No photo: Apple Music's top, Luma's sections (inside-cards 39)
 
     /// The no-photo page (Jesse, 2026-12-10 and 11, four rounds of the mock, BP app `references/event-page-apple-music`):
-    /// Apple Music's concert page at the top, then Luma's Location with our map always open (no Map button), the host
-    /// right under it, Schedule, who's going, About and More this week, each under Luma's head.
+    /// Apple Music's concert page at the top, About right under its buttons and over the date card (Jesse, 2026-12-14:
+    /// "move the about right below instagram and above the date", BP app inside-cards 43), then Luma's Location with our
+    /// map always open (no Map button), the host right under it, Schedule, who's going and More this week, each under
+    /// Luma's head.
     private var musicWords: some View {
         let place = Self.placeText(item)
         let map = EventMapRoute.route(item)
         let hosts = EventHostRow.carried(item)
         return VStack(alignment: .leading, spacing: 0) {
             musicTop
+            if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
+                EventAbout(text: about, sun: true)
+            }
+            musicCard
             if place != nil || map != nil {
                 EventSectionHead(word: "Location")
                 location(place: place, map: map)
@@ -989,9 +995,6 @@ struct EventPage: View {
                 .animation(reduceMotion ? nil : Motion.smooth, value: parts)
             // Who's going, as Luma's (inside-cards 36).
             if !reviewing { EventGoingSection(item: current, sun: true) }
-            if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
-                EventAbout(text: about, sun: true)
-            }
             // Somewhere to go next, never a dead end (first-look 08). None: no section.
             let more = reviewing ? [] : Self.moreThisWeek(item, cards: townFeed?.cards ?? [], now: .now)
             if !more.isEmpty { EventMoreThisWeek(events: more, sun: true) }
@@ -1004,7 +1007,7 @@ struct EventPage: View {
     /// Apple Music's top (Jesse, 2026-12-10: "the Bruno Mars in the circle, that could be any logo, that could be any
     /// person", "I love the shadows around that, and then I love the calendar right next on the bottom right of it"):
     /// the host's picture in the big circle with the date tile on its corner, else the tile alone; the title in Apple's
-    /// font (round 3); Website and the Going chat; the date card.
+    /// font (round 3); Website and the Going chat. The date card follows About in `musicWords`.
     private var musicTop: some View {
         let tile = Self.dateTile(current).map { EventDateTile(month: $0.month, day: $0.day) }
         return VStack(spacing: 0) {
@@ -1040,7 +1043,6 @@ struct EventPage: View {
                 .accessibilityValue(item.cancelled ? "Canceled" : "")
                 .padding(.top, EventLook.musicTitleTop)
             musicButtons
-            musicCard
         }
     }
 
