@@ -43,7 +43,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .facebookFriends: "Facebook friends here"
         case .profile:   "What's your name?"
         case .called:    "What Mom calls you"
-        case .photo:     "Add a profile pic"
+        case .photo:     "Add a profile picture"
         case .birthday:  "When's your birthday?"
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."

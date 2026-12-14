@@ -355,10 +355,10 @@ nonisolated enum Hue {
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).
     static let blankAvatar   = Color(hex: 0xCBD2DA)
     static let blankAvatarFigure = Color(hex: 0xF4F5F9)
-    /// Onboarding's "Add a profile pic" (onboarding 57): the empty face's light blue and its lighter figure, Jesse's
-    /// pick A (BP app launch-ready 26, references/photo-step-fixes/mock.html). For that step only.
-    static let profilePicBlue   = Color(hex: 0xA9CBFF)
-    static let profilePicFigure = Color(hex: 0xDBE8FF)
+    /// Onboarding's Name lines (BP app onboarding 66, `references/name-photo-today/index.html`): the line under an
+    /// empty name and the grey word in it. For those steps only.
+    static let nameLine     = Color(hex: 0xC9C9CC)
+    static let nameLineHint = Color(hex: 0xA3A3A8)
     /// The circle behind Jesse's birthday cake on "When's your birthday?" (Jesse, 2026-11-08, BP app
     /// references/birthday-icon): a pale lilac, the frame he drew around it. For that cake only.
     static let birthdayDisc  = Color(hex: 0xF1EAFC)
