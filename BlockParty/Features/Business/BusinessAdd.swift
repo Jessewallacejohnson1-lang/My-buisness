@@ -255,6 +255,15 @@ private struct AddLinkPills: View {
         }
     }
 
+    /// Board A's grey hint in an open box.
+    private func hint(_ kind: Kind) -> String {
+        switch kind {
+        case .website: "yourbusiness.com"
+        case .instagram: "instagram.com/\u{2026}"
+        case .facebook: "facebook.com/\u{2026}"
+        }
+    }
+
     /// Meta's own files, unchanged; the website's globe in the pill's ink.
     @ViewBuilder private func logo(_ kind: Kind, side: CGFloat, ink: Color) -> some View {
         switch kind {
@@ -295,7 +304,7 @@ private struct AddLinkPills: View {
     private func box(_ kind: Kind) -> some View {
         HStack(spacing: 10) {
             logo(kind, side: 17, ink: Hue.ink).accessibilityHidden(true)
-            TextField("", text: text(kind), prompt: Text(name(kind)).foregroundStyle(Hue.inkSecondary))
+            TextField("", text: text(kind), prompt: Text(hint(kind)).foregroundStyle(Hue.inkSecondary))
                 .textContentType(.URL)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
