@@ -16,7 +16,7 @@ enum InsightsSize {
     static let inset: CGFloat = 16
     /// The title's row on the tab: Font Dubai 34.
     static let titleRow: CGFloat = 52
-    static let tabHeight: CGFloat = 43
+    static let tabHeight: CGFloat = 44
     /// The ink line under the picked tab.
     static let tabLine = CGSize(width: 91, height: 2)
     /// The days pill and the Content chips: capsules, as Instagram's.
@@ -94,6 +94,8 @@ struct InsightsTab: View {
                 .padding(.top, 6)
         }
         .padding(.horizontal, 40)
+        // A little above the middle, as the mock: the tab bar covers the foot.
+        .padding(.bottom, M.foot)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -176,6 +178,7 @@ private struct InsightsBody: View {
     enum Part: String, CaseIterable { case overview = "Overview", content = "Content", audience = "Audience" }
 
     @State private var part = Part.overview
+    @Namespace private var tabLine
     @State private var days = 30
     @State private var metric = InsightsMetric.views
     @State private var sort = InsightsSort.views
@@ -248,7 +251,9 @@ private struct InsightsBody: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .overlay(alignment: .bottom) {
                             if p == part {
+                                // One line that slides to the picked tab, as Instagram's.
                                 Capsule().fill(Hue.ink).frame(width: M.tabLine.width, height: M.tabLine.height)
+                                    .matchedGeometryEffect(id: "tabLine", in: tabLine)
                             }
                         }
                         .contentShape(Rectangle())
@@ -258,6 +263,7 @@ private struct InsightsBody: View {
             }
         }
         .frame(height: M.tabHeight)
+        .animation(Motion.snappy, value: part)
         .overlay(alignment: .bottom) { Hue.hairline.frame(height: 1) }
     }
 
@@ -306,7 +312,8 @@ private struct InsightsBody: View {
                                     .frame(height: M.chip)
                                     .background(s == sort ? Hue.fill : .clear, in: Capsule())
                                     .overlay(Capsule().strokeBorder(s == sort ? Hue.fill : Hue.hairline, lineWidth: 1))
-                                    .contentShape(Capsule())
+                                    .frame(minHeight: PageMetric.tapMin)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.press(.squish))
                             .accessibilityAddTraits(s == sort ? .isSelected : [])
@@ -480,6 +487,7 @@ struct InsightsBar: View {
                 Text(label)
                 Spacer(minLength: 8)
                 Text(words).font(.sansSemibold(16)).monospacedDigit()
+                    .foregroundStyle(words == "—" ? Hue.inkSecondary : Hue.ink)
             }
             .font(.sans(16))
             .foregroundStyle(Hue.ink)

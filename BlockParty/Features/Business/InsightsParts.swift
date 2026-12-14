@@ -28,7 +28,7 @@ struct InsightsNumbers: View {
                                 Text(m.words(read.now)).font(.sansBold(24)).foregroundStyle(Hue.ink).monospacedDigit()
                             }
                             .padding(.horizontal, 14)
-                            .frame(width: M.card.width, height: M.card.height, alignment: .leading)
+                            .frame(minWidth: M.card.width, minHeight: M.card.height, alignment: .leading)
                             .background(Hue.fill, in: RoundedRectangle(cornerRadius: M.cardCorner))
                             .overlay {
                                 if m == metric { RoundedRectangle(cornerRadius: M.cardCorner).strokeBorder(Hue.ink, lineWidth: 2) }
@@ -85,13 +85,19 @@ struct InsightsOverview: View {
                     Text("Nothing seen in these days yet.")
                         .font(.sans(15)).foregroundStyle(Hue.inkSecondary).padding(.top, 6)
                 }
-                HStack(spacing: 8) {
-                    ForEach(Array(top)) { item in
-                        NavigationLink(value: InsightsItemRoute(item: item)) { tile(item) }
-                            .buttonStyle(.press(item.image != nil ? .picture(corner: M.tileCorner) : .squish))
-                            .accessibilityLabel("\(item.title), \(item.views) views")
+                // Scrolls, as the cards do: four tiles are wider than a 393 pt phone's column.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(top)) { item in
+                            NavigationLink(value: InsightsItemRoute(item: item)) { tile(item) }
+                                .buttonStyle(.press(item.image != nil ? .picture(corner: M.tileCorner) : .squish))
+                                .accessibilityLabel("\(item.title), \(item.views) views")
+                        }
                     }
+                    .padding(.horizontal, M.inset)
                 }
+                .scrollClipDisabled()
+                .padding(.horizontal, -M.inset)
                 .padding(.top, 6)
             }
             InsightsPart(title: "Interactions") {
@@ -123,8 +129,9 @@ struct InsightsOverview: View {
                     Text("\(item.views)").monospacedDigit()
                 }
                 .font(.sansSemibold(13))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                // Ink on the logo's white tile; white with a shade on a photo.
+                .foregroundStyle(item.image == nil ? Hue.ink : .white)
+                .shadow(color: .black.opacity(item.image == nil ? 0 : 0.6), radius: 3, y: 1)
                 .padding(6)
             }
     }
