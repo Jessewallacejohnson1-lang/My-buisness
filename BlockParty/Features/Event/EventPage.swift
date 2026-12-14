@@ -97,6 +97,8 @@ struct EventPage: View {
     @State private var mapTried = false
     /// Location's weather for the Event's hour and Apple's mark, read as the page opens (inside-cards 38).
     @State private var weather: EventWeather?
+    /// WeatherKit or Apple's mark failed for this hour: the place gets its full width back.
+    @State private var weatherFailed = false
     /// A neighbour's Event's places after the first (BP app town-feed 54), read as the page opens.
     @State private var morePlaces: [String] = []
     /// A long Event's parts (BP app happening-now 06), read as the page opens: its Schedule under Map.
@@ -283,12 +285,19 @@ struct EventPage: View {
         }
         // Location's weather, on the no-photo page with a spot (inside-cards 38); again when its hour turns.
         .task(id: sun ? weatherHour : nil) {
-            guard sun, let hour = weatherHour, case .ourMap(let at)? = EventMapRoute.route(item) else { return }
+            // Its hour gone (over while open): no weather, so no mark either.
+            weather = nil
+            weatherFailed = false
+            guard sun, let hour = weatherHour, Self.placeText(item) != nil,
+                  case .ourMap(let at)? = EventMapRoute.route(item) else { return }
             #if DEBUG
             if LaunchFlags.has(.eventWeather) { weather = .sample; return }
             #endif
             let read = await EventWeather.load(at: at, hour: hour)
-            withAnimation(reduceMotion ? nil : Motion.smooth) { weather = read }
+            withAnimation(reduceMotion ? nil : Motion.smooth) {
+                weather = read
+                weatherFailed = read == nil
+            }
         }
         .task(id: item.id) {
             #if DEBUG
@@ -1169,7 +1178,7 @@ struct EventPage: View {
             let shape = RoundedRectangle(cornerRadius: EventLook.musicCardCorner, style: .continuous)
             VStack(spacing: 0) {
                 if let place {
-                    placeRows(place, weather: weatherHour != nil)
+                    placeRows(place, weather: weatherHour != nil && !weatherFailed)
                         .padding(.horizontal, EventLook.musicRowInset)
                         .padding(.top, EventLook.lumaCardTop)
                         .padding(.bottom, EventLook.lumaCardMap)

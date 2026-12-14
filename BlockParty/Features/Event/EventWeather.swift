@@ -33,7 +33,7 @@ struct EventWeather {
             let (data, _) = try await URLSession.shared.data(from: attribution.combinedMarkLightURL)
             guard let mark = UIImage(data: data) else { return nil }
             return EventWeather(symbol: forecast.symbolName, temperature: degrees(forecast.temperature),
-                                spoken: "\(forecast.condition.description), \(forecast.temperature.formatted(.measurement(width: .wide, usage: .weather)))",
+                                spoken: "\(forecast.condition.description), \(forecast.temperature.formatted(.measurement(width: .wide, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))",
                                 mark: mark, legal: attribution.legalPageURL)
         } catch {
             Log.network("EventWeather: \(error)")
