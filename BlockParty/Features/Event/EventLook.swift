@@ -234,8 +234,8 @@ enum EventLook {
     /// Invites' Directions, `references/event-weather/`): the date card's fill, rim and corners, the place's letters 31
     /// under the card's top and the map 20.7 under the address's baseline, as Apple Invites measures, 20 in from the
     /// sides as the date card's rows; the map flush to the card's sides and foot.
-    static let lumaCardTop: CGFloat = 26
-    static let lumaCardMap: CGFloat = 17
+    static let lumaCardTop: CGFloat = 27.5
+    static let lumaCardMap: CGFloat = 16.7
     /// The weather (inside-cards 38), Luma's: its icon about 23 x 17 at the place's right, the temperature in the
     /// address's look at its right, in a 40 pt column kept from the first frame so nothing wraps when it comes in.
     static let lumaWeather: CGFloat = 17
