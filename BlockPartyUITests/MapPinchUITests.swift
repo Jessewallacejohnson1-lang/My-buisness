@@ -30,8 +30,18 @@ final class MapPinchUITests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 10), "the full map didn't open")
         sleep(2)
 
+        keep("before the pinch")
         app.windows.firstMatch.pinch(withScale: 0.4, velocity: -1)
         sleep(2)
+        keep("after the pinch")
         XCTAssertTrue(close.exists && close.isHittable, "a pinch in closed the full map")
+    }
+
+    /// The screen, kept in the result even when the test passes: the proof for Jesse's look.
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }
