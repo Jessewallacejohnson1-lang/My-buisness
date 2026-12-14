@@ -241,9 +241,10 @@ enum EventLook {
     static let lumaWeather: CGFloat = 17
     static let lumaWeatherColumn: CGFloat = 40
     static let lumaWeatherGap: CGFloat = 12
-    /// Apple's Weather mark on the map's bottom left, where Luma's map has Apple's "Maps Legal": 12 tall (Apple
-    /// Invites' mark), 10.5 in and 9 up, "Legal" 10 pt 9 to its right, in one 44 pt tall button.
-    static let weatherMark: CGFloat = 12
+    /// Apple's Weather mark on the map's bottom left, where Luma's map has Apple's "Maps Legal": 47 wide as Apple
+    /// Invites' mark (Apple's image is 5.45 to 1 with no margin, so 8.6 tall), 10.5 in and 9 up, "Legal" 10 pt 9 to
+    /// its right, in one 44 pt tall button.
+    static let weatherMark: CGFloat = 8.6
     static let weatherMarkInset: CGFloat = 10.5
     static let weatherMarkFoot: CGFloat = 9
     static let weatherLegal: CGFloat = 10
