@@ -687,10 +687,9 @@ struct MainTabsView: View {
             .onPreferenceChange(TabBarCompactKey.self) { tabBarCompact = $0 }
 
             ReadTab(tabs) { tabs in
-                // The Post button beside the bar on Town and on your Profile (you-tab 15), not over your Place, which has its
-                // own Post; elsewhere it shrinks away and the bar takes its room (BP app backlog 45). The launch's yellow
-                // lands on it (five-tabs 17).
-                let posting = tabs.tab == .town || (tabs.tab == .you && !session.owner.asPlace)
+                // The Post button beside the bar (`PostButton.shows`); elsewhere it shrinks away and the bar takes its room
+                // (BP app backlog 45). The launch's yellow lands on it (five-tabs 17).
+                let posting = PostButton.shows(on: tabs.tab, asPlace: session.owner.asPlace)
                 ZStack(alignment: .bottomTrailing) {
                     BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select,
                                      avatarURL: profile.avatarUrl, place: youPlace, compact: tabBarCompact,

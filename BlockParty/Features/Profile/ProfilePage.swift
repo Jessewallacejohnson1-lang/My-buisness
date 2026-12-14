@@ -86,14 +86,13 @@ enum ProfileMetric {
     static let pictureTop: CGFloat = 56
     /// The buttons beside the picture, at the right, 20 pt in (`pictureSide`): 36 pt drawn and 44 to
     /// the finger (the agent's pick; Luma's are 32), 10 pt apart. A capsule's words 16 pt in, its icon
-    /// 7 pt after them and 15 pt tall; the round one's glyph 16 pt.
+    /// 7 pt after them; the round one's glyph 16 pt.
     static let side: CGFloat = 36
     static let sideGap: CGFloat = 10
     static let sidePad: CGFloat = 16
     /// At least 6 pt above and below its words, so it grows with large text (picked).
     static let sideTextPad: CGFloat = 6
     static let sideIconGap: CGFloat = 7
-    static let sideIcon: CGFloat = 15
     static let sideGlyph: CGFloat = 16
     /// The round one's lift, the mock's: black at 8%, 4 pt down with a 16 pt blur (SwiftUI's radius is half).
     static let sideShadow: Double = 0.08
@@ -251,15 +250,26 @@ struct ProfilePage<Buttons: View, Row: View>: View {
 
                 if let calendar {
                     tabStrip
-                    // A tap swaps the page under the strip at once; only the strip's line travels.
+                    // A tap swaps the page under the strip at once; only the strip's line travels. Going stays
+                    // built under the others, folded to nothing, so its picked day, its fold and its reads (your
+                    // Groups' among them) carry on, as Instagram's grid keeps its place.
+                    let going = tab == .going
+                    // Edge to edge: the Calendar keeps Lapse's 18.5 pt sides, and the Agenda swipes across the
+                    // whole width. The weekdays 18 pt under the strip (the mock's), the Calendar's own 12 in it.
+                    calendar
+                        .padding(.horizontal, -ProfileMetric.pictureSide)
+                        .padding(.top, ProfileMetric.tabsToPage - YouMetric.calendarTop)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(height: going ? nil : 0, alignment: .top)
+                        // Unclipped, so the Agenda's shadows stay whole; folded, it's see-through and takes no touch.
+                        .opacity(going ? 1 : 0)
+                        .allowsHitTesting(going)
+                        .accessibilityHidden(!going)
+                        .animation(nil, value: tab)
                     Group {
                         switch tab {
                         case .going:
-                            // Edge to edge: the Calendar keeps Lapse's 18.5 pt sides, and the Agenda swipes
-                            // across the whole width.
-                            calendar
-                                .padding(.horizontal, -ProfileMetric.pictureSide)
-                                .padding(.top, ProfileMetric.tabsToPage)
+                            EmptyView()
                         case .groups:
                             groupsCard(top: ProfileMetric.tabsToPage)
                         case .liked:
@@ -491,6 +501,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // Beside an 80 pt picture three words fit only up to the largest standard size (picked).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     /// Instagram's columns: each count its number over its word, sharing the room evenly. On your own page each

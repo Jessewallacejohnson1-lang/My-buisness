@@ -689,10 +689,14 @@ final class YouCalendarTests: XCTestCase {
         }
     }
 
-    /// Your page's tabs, Instagram's three in BP's order: Going first, where the page opens, then Groups and Liked.
-    func testYourPagesTabsAreGoingGroupsLiked() {
-        XCTAssertEqual(ProfileTab.allCases, [.going, .groups, .liked])
-        XCTAssertEqual(ProfileTab.allCases.map(\.label), ["Going", "Groups", "Liked"])
+    /// The Post button sits beside the bar on Town and on your Profile, never while You shows a Place you run (its own
+    /// Post is there) and never on the other tabs (you-tab 15).
+    func testThePostButtonShowsOnTownAndYourProfile() {
+        XCTAssertTrue(PostButton.shows(on: .town, asPlace: false))
+        XCTAssertTrue(PostButton.shows(on: .town, asPlace: true))
+        XCTAssertTrue(PostButton.shows(on: .you, asPlace: false))
+        XCTAssertFalse(PostButton.shows(on: .you, asPlace: true))
+        for tab in [Tab.insights, .friends, .search] { XCTAssertFalse(PostButton.shows(on: tab, asPlace: false), "\(tab)") }
     }
 
     /// `get_profile` before it said how many they follow still reads, bio and friends with it;

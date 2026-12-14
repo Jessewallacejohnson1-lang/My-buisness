@@ -813,10 +813,13 @@ struct NeighborPage: View {
                                        label: "More options, \(neighbor.displayName)", flat: true) { book.menu = neighbor }
                 }
             } row: {
-                // Where you stand fades in once it is read (`settled`); Message keeps its place meanwhile.
+                // Where you stand fades in once it is read (`settled`); its room is kept meanwhile, so Message
+                // never moves.
                 if settled {
                     RelationButtons(person: neighbor, side: true)
                         .transition(.opacity)
+                } else {
+                    Color.clear.frame(maxWidth: .infinity, minHeight: FriendsMetric.button)
                 }
                 // Message: a friend's chat, or to anyone else a request (five-tabs 05).
                 if book.relation(neighbor) != .blocked, book.hasAccount() {
