@@ -1,7 +1,8 @@
 // Fixed stories for the Facebook friends kept (supabase/migrations/*_facebook_friends_kept.sql, BP app
 // docs/plans/friends, ticket 14): the edge function's write makes the caller's pairs exactly Facebook's answer, both
-// people see each other, blocked and unnamed people never show, Disconnect forgets, a deleted account leaves no pair,
-// and nobody but the service key writes. Run in PGlite like the others: `npm install && npm test` in this folder.
+// people see each other, blocked and unnamed people never show, nor anyone who took Facebook off, Disconnect
+// forgets, a deleted account leaves no pair, and nobody but the service key writes. Run in PGlite like the others:
+// `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
@@ -18,6 +19,7 @@ async function reset() {
   for (const [who, name] of [[ANA, 'Ana Lee'], [BEN, 'Ben Ortiz'], [CAL, 'Cal Ruiz'], [DEE, 'Dee Moss'], [NONAME, '  ']]) {
     await db.query('insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())', [who, `${who}@example.com`]);
     await db.query('insert into public.town_profiles (user_id, display_name) values ($1, $2)', [who, name]);
+    await db.query("insert into auth.identities (user_id, provider, provider_id) values ($1, 'facebook', $2)", [who, who]);
   }
 }
 
@@ -62,6 +64,13 @@ test('Disconnect forgets the caller\'s pairs, both ways', async () => {
   await as(ANA, 'select public.forget_facebook_friends()');
   assert.deepEqual(await names(ANA), []);
   assert.deepEqual(await names(BEN), []);
+});
+
+test('someone who took Facebook off never shows, even when their pairs stayed', async () => {
+  await reset();
+  await save(ANA, [BEN, CAL]);
+  await db.query("delete from auth.identities where user_id = $1 and provider = 'facebook'", [BEN]);
+  assert.deepEqual(await names(ANA), ['Cal Ruiz'], 'Ben unlinked Facebook and his forget never landed');
 });
 
 test('a deleted account leaves no pair', async () => {

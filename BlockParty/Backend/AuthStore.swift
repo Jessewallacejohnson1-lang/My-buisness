@@ -425,7 +425,13 @@ final class AuthStore: ObservableObject, TokenProviding {
             if session?.user.facebook?.identityID == nil { try await refresh() }
             guard let id = session?.user.facebook?.identityID else { return Words.other }
             _ = try await gotrue("user/identities/\(id)", method: "DELETE", bearer: try await validAccessToken())
-            // It went: offline now only delays the session's new list until the next refresh.
+            // It went: off the list here at once, so a refresh that fails offline can't leave Facebook showing on.
+            if let s = session {
+                var user = s.user
+                user.identities?.removeAll { $0.provider == "facebook" }
+                session = Session(accessToken: s.accessToken, refreshToken: s.refreshToken, expiresAt: s.expiresAt,
+                                  user: user)
+            }
             try? await refresh()
             facebookToken = nil
             return nil

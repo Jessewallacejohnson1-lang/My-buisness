@@ -149,6 +149,21 @@ final class FacebookSignInTests: XCTestCase {
         XCTAssertNil(none.facebook)
     }
 
+    func testDisconnectTakesFacebookOffAtOnceEvenWhenTheRefreshAfterFails() async throws {
+        let json = #"{"access_token":"a","refresh_token":"r","expires_at":2000000000,"user":{"id":"u1","email":"a@b.co","identities":[{"provider":"email","identity_id":"e-1"},{"provider":"facebook","identity_id":"f-9"}]}}"#
+        let server = FakeServer()
+        server.answers["user/identities"] = .init(body: "{}")
+        server.answers["token"] = .init(status: 500, body: "{}")
+        let auth = AuthStore(send: server.send, session: try JSONDecoder().decode(Session.self, from: Data(json.utf8)))
+        XCTAssertTrue(auth.facebookLinked)
+
+        let line = await auth.unlinkFacebook()
+        XCTAssertNil(line)
+        XCTAssertEqual(server.requests.first?.httpMethod, "DELETE")
+        XCTAssertEqual(server.requests.first?.url?.lastPathComponent, "f-9", "Facebook's own way in, not the email's")
+        XCTAssertFalse(auth.facebookLinked, "the row says Connect again, though the account wasn't read again")
+    }
+
     func testAFacebookAnotherAccountUsesGetsItsOwnLine() {
         let taken = SupabaseError(message: "Facebook's page: Identity is already linked to another user", status: nil,
                                   code: "identity_already_exists")

@@ -44,10 +44,6 @@ struct AuthUser: Codable, Equatable {
 
         enum CodingKeys: String, CodingKey { case provider, id, identityID = "identity_id" }
 
-        init(provider: String? = nil, id: String? = nil, identityID: String? = nil) {
-            (self.provider, self.id, self.identityID) = (provider, id, identityID)
-        }
-
         /// A field that isn't a string reads as missing, rather than failing the session's decode and signing out.
         init(from decoder: Decoder) throws {
             let fields = try? decoder.container(keyedBy: CodingKeys.self)

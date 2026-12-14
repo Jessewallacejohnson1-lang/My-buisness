@@ -55,7 +55,8 @@ Deno.serve(async (req) => {
     next = more ? more.replace(GRAPH, '') : null
   }
   // The caller's kept pairs become exactly this answer, none included. A failed write still answers the list: the
-  // sign-up's step needs only the answer, and the next Connect writes again.
+  // sign-up's step needs only the answer, and the Facebook friends page sends the token again each time it opens
+  // while the app still holds it.
   const keep = async (ids: string[]) => {
     const { error } = await admin.rpc('save_facebook_friends', { p_user: caller, p_friends: ids })
     if (error) console.error('save_facebook_friends', error.message)

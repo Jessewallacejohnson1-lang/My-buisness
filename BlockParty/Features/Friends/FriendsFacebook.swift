@@ -6,8 +6,8 @@
 //  references/link-facebook-later/mobbin/ig-1.jpg). Mock Jesse said yes to on 2026-12-14 ("yes to all 3"):
 //  https://claude.ai/artifact/PSTpDtaCBNWxfXKj9xyfKe
 //
-//  The server keeps who is Facebook friends with whom here (`facebook-friends` writes the pairs on every connect,
-//  `get_facebook_friends` reads them), so the list grows as friends connect, with no Facebook token kept.
+//  The server keeps who is Facebook friends with whom here (`facebook-friends` writes the pairs each time it gets a
+//  token, `get_facebook_friends` reads them), so the list grows as friends connect, with no Facebook token kept.
 //
 
 import AuthenticationServices
@@ -62,7 +62,9 @@ struct FacebookWayRow: View {
                 .accessibilityHint(refusal ?? "Find your friends")
             }
         }
-        .buttonStyle(.press(.dim))
+        .buttonStyle(.press(.row))
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: FriendsMetric.waysRadius,
+                                          bottomTrailingRadius: FriendsMetric.waysRadius, style: .continuous))
         .task(id: refusal) {
             guard refusal != nil else { return }
             try? await Task.sleep(for: FriendsMetric.facebookLineHold)
@@ -98,7 +100,7 @@ struct FacebookWayRow: View {
         .overlay(alignment: .top) { Rectangle().fill(Hue.hairline).frame(height: FriendsMetric.hairline) }
     }
 
-    /// Friends 09's link in Apple's sheet; then the server keeps the Facebook friends here, and their page opens.
+    /// Friends 09's link in Apple's sheet, then the Facebook friends page, which hands the server Facebook's answer.
     private func connect() {
         busy = true
         refusal = nil
@@ -114,10 +116,6 @@ struct FacebookWayRow: View {
             }
             switch answer {
             case .signedIn:
-                // Writes the pairs; the page reads them. A failed write still opens the page, which reads what's kept.
-                if let token = auth.facebookToken {
-                    _ = try? await Supabase.app.invoke("facebook-friends", ["facebook_token": token])
-                }
                 busy = false
                 Haptics.success()
                 opener?.push(FriendsRoute.facebook)
@@ -128,6 +126,7 @@ struct FacebookWayRow: View {
                 refusal = line
                 shakes += 1
                 Haptics.error()
+                AccessibilityNotification.Announcement(line).post()
             }
         }
     }
@@ -159,13 +158,15 @@ final class FacebookFriendsList {
 }
 
 /// Facebook friends: the Contacts page's rows (Add friend, Request sent, Confirm, Friends), A to Z. None yet: the
-/// Facebook "f", a line and Invite friends. Disconnect Facebook at the foot, for an account with another way in.
+/// Facebook "f", a line and Invite friends. Disconnect Facebook under the list, or at the screen's foot when nobody
+/// shows, for an account with another way in.
 struct FriendsFacebookPage: View {
     @State private var list = FacebookFriendsList()
     @State private var titleUnder = false
     @State private var asking = false
     @State private var disconnecting = false
     @State private var refusal: String?
+    @State private var shakes = 0
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
     @Environment(\.dismiss) private var dismiss
@@ -183,11 +184,14 @@ struct FriendsFacebookPage: View {
                         .padding(.bottom, FriendsMetric.sectionBottom)
                         .accessibilityAddTraits(.isHeader)
                     content
-                    if auth.facebookCanDisconnect { disconnect }
+                    if auth.facebookCanDisconnect && !empty { disconnect }
                 }
                 .padding(.top, PageMetric.bar)
             }
-            .refreshable { await list.load() }
+            .safeAreaInset(edge: .bottom) {
+                if auth.facebookCanDisconnect && empty { disconnect }
+            }
+            .refreshable { await load() }
             .onScrollGeometryChange(for: Bool.self) { geo in
                 geo.contentOffset.y + geo.contentInsets.top > FriendsMetric.titleLine
             } action: { _, under in
@@ -196,7 +200,7 @@ struct FriendsFacebookPage: View {
             FriendsTitleBar(title: "Facebook friends", titleUnder: titleUnder).accessibilitySortPriority(1)
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task { await list.load() }
+        .task { await load() }
         .confirmationDialog("Disconnect Facebook?", isPresented: $asking, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive, action: unlink)
             Button("Cancel", role: .cancel) {}
@@ -205,21 +209,38 @@ struct FriendsFacebookPage: View {
         }
     }
 
+    /// While this launch holds Facebook's token (a connect or a Facebook sign-in), the server gets Facebook's answer
+    /// again first, so one failed write never leaves the list short for good; then what's kept is read.
+    private func load() async {
+        if let token = auth.facebookToken {
+            _ = try? await Supabase.app.invoke("facebook-friends", ["facebook_token": token])
+        }
+        await list.load()
+    }
+
+    /// Read, and nobody to show: Disconnect sits at the screen's foot, as on the mock.
+    private var empty: Bool { people?.isEmpty == true }
+
+    /// The people read, less anyone you just blocked; nil until read.
+    private var people: [Neighbor]? {
+        guard case .ready(let found) = list.state else { return nil }
+        if case .found(let people) = book.visible(.found(found)) { return people }
+        return []
+    }
+
     @ViewBuilder private var content: some View {
         switch list.state {
         case .loading:
             LoadingRows()
         case .failed:
             ContactsNote(title: nil, line: FeedStateCopy.retryMessage, button: "Try again") {
-                Task { await list.load() }
+                Task { await load() }
             }
-        case .ready(let found):
-            // Less anyone you just blocked.
-            let people: [Neighbor] = if case .found(let people) = book.visible(.found(found)) { people } else { [] }
-            if people.isEmpty {
-                FacebookFriendsEmpty()
-            } else {
+        case .ready:
+            if let people, !people.isEmpty {
                 ForEach(people) { ResultRow(person: $0) }
+            } else {
+                FacebookFriendsEmpty()
             }
         }
     }
@@ -237,6 +258,7 @@ struct FriendsFacebookPage: View {
                 .foregroundStyle(Hue.canceled)
                 .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
+                .noShake(shakes)
             }
             .buttonStyle(.press(.dim))
             .disabled(disconnecting)
@@ -259,7 +281,9 @@ struct FriendsFacebookPage: View {
             if let line = await auth.unlinkFacebook() {
                 refusal = line
                 disconnecting = false
+                shakes += 1
                 Haptics.error()
+                AccessibilityNotification.Announcement(line).post()
                 return
             }
             try? await CommunityAPI(.app).forgetFacebookFriends()
