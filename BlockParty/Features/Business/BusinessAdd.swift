@@ -206,11 +206,13 @@ struct AddQuestion: View {
     private var links: some View {
         VStack(spacing: 0) {
             ArtSpace(width: nil, height: 304).padding(.top, 6)
-            AddTitle(words: "Add its links", size: 34).multilineTextAlignment(.center).padding(.top, 38)
+            // Board A's lines: the title on 42 pt, the line on 23.
+            AddTitle(words: "Add its links", size: 34).multilineTextAlignment(.center).frame(minHeight: 42).padding(.top, 38)
             Text("Optional. Neighbors tap them on its page.")
                 .font(.apple(17))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.center)
+                .frame(minHeight: 23)
                 .padding(.top, 13)
             AddLinkPills(flow: flow).padding(.top, 26).padding(.bottom, 20)
         }
