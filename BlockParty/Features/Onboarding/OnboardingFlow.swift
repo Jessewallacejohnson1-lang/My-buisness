@@ -1038,7 +1038,8 @@ struct OnboardingFlow: View {
 
     /// The icon circle and the question under it (Luma's, onboarding 34).
     private var heading: some View {
-        OnboardingHeading(symbol: store.account.map(\.symbol) ?? store.step.symbol,
+        // Facebook friends here starts on its title, as in the mock: no circle (Jesse, friends 09 Check-in 2).
+        OnboardingHeading(symbol: store.account.map(\.symbol) ?? (store.step == .facebookFriends ? nil : store.step.symbol),
                           wordmark: store.account?.wordmark == true,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
                           focused: $questionFocused)
@@ -1093,8 +1094,11 @@ struct OnboardingFlow: View {
         let profilePart = screen.profilePart
         let onWheel = screen == .step(.birthday)
         return VStack(spacing: 6) {
-            OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed, glass: true,
-                              action: act(next.action))
+            // The Facebook step's link spins on its pill and shakes it on a no, as the Welcome's pills do.
+            let linking = screen == .step(.facebook)
+            OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
+                              busy: linking && form.asking == .facebook, refused: linking ? form.facebookRefusals : 0,
+                              glass: true, action: act(next.action))
             if !keyboardUp && !onWheel && !profilePart { slot.frame(height: 44) }
         }
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
@@ -1168,9 +1172,11 @@ struct OnboardingFlow: View {
 
     /// Logged in (an email, a new password, a texted code or Google, which has a name): Your profile's onboarded stamp
     /// sends the account straight in or to the first question. A line when the read had no answer, to try again.
-    private func loggedIn(name: String? = nil) async -> String? {
+    private func loggedIn(name: String? = nil, facebook: Bool = false) async -> String? {
         guard await profile.read() else { return AuthStore.Words.offline }
         let onboarded = profile.onboardedAt != nil
+        // Facebook fills a new account's steps only: someone logging back in waits on no Graph read.
+        if facebook, !onboarded { await fillFromFacebook() }
         go { [store] in
             phone = nil
             store.loggedIn(onboarded: onboarded, name: name)
@@ -1211,11 +1217,10 @@ struct OnboardingFlow: View {
                         try await webSignIn.authenticate(using: page, callback: .customScheme(FacebookSignIn.scheme),
                                                          additionalHeaderFields: [:])
                     }
-                    if case .signedIn = answer { await fillFromFacebook() }
                     return answer
                 }
             } then: { name in
-                let stuck = await loggedIn(name: name)
+                let stuck = await loggedIn(name: name, facebook: way == .facebook)
                 if stuck != nil { Task { await AuthStore.shared.signOut() } }
                 return stuck
             }
@@ -1252,6 +1257,8 @@ struct OnboardingFlow: View {
         Task { [store] in
             guard let data = try? await Supabase.app.invoke("facebook-friends", ["facebook_token": token]) else { return }
             struct Answer: Decodable { let friends: [FacebookFriend] }
+            // An answer after Birthday would add a dash mid-flow: too late, the step is skipped.
+            guard store.step.rawValue < OnboardingStep.birthday.rawValue else { return }
             store.facebookFriends = (try? JSONDecoder().decode(Answer.self, from: data).friends) ?? []
         }
     }

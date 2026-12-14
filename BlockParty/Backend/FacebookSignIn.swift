@@ -44,8 +44,7 @@ nonisolated struct FacebookSignIn {
     /// Adding Facebook to the account that is signed in: GoTrue answers the page to open (`skip_http_redirect`).
     var linkPath: String {
         var page = URLComponents()
-        page.queryItems = query.filter { $0.name != "provider" } + [.init(name: "provider", value: "facebook"),
-                                                                     .init(name: "skip_http_redirect", value: "true")]
+        page.queryItems = query + [.init(name: "skip_http_redirect", value: "true")]
         return "user/identities/authorize?" + (page.percentEncodedQuery ?? "")
     }
 
