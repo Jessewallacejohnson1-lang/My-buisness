@@ -39,17 +39,28 @@ struct AuthUser: Codable, Equatable {
         var provider: String? = nil
         /// The sign-in's own id for this person: for Apple, the user id Apple's sheet answers.
         var id: String? = nil
+        /// GoTrue's own id for this way in: what unlinking it names (BP app friends 14).
+        var identityID: String? = nil
+
+        enum CodingKeys: String, CodingKey { case provider, id, identityID = "identity_id" }
+
+        init(provider: String? = nil, id: String? = nil, identityID: String? = nil) {
+            (self.provider, self.id, self.identityID) = (provider, id, identityID)
+        }
 
         /// A field that isn't a string reads as missing, rather than failing the session's decode and signing out.
         init(from decoder: Decoder) throws {
             let fields = try? decoder.container(keyedBy: CodingKeys.self)
             provider = try? fields?.decode(String.self, forKey: .provider)
             id = try? fields?.decode(String.self, forKey: .id)
+            identityID = try? fields?.decode(String.self, forKey: .identityID)
         }
     }
 
     /// Apple's user id for this person, when the account signs in with Apple.
     var appleID: String? { identities?.first { $0.provider == "apple" }?.id }
+    /// Facebook, when it is one of this account's ways in (signed up with it, or connected it: friends 09, 14).
+    var facebook: Identity? { identities?.first { $0.provider == "facebook" } }
 
     enum CodingKeys: String, CodingKey {
         case id, email, phone, identities

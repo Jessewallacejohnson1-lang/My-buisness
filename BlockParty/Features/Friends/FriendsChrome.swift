@@ -32,6 +32,8 @@ enum FriendsRoute: Hashable {
     case requests
     /// Your Profile's followers count: the people who follow you (BP app backlog 34).
     case followers
+    /// Your Facebook friends already here, from the ways-in card's Facebook row (friends 14).
+    case facebook
 }
 
 /// A pushed Friends page's own top: Search's back chevron, and the small title once the large

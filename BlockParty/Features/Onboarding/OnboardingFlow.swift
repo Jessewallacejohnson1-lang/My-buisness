@@ -233,6 +233,9 @@ final class OnboardingStore {
     var facebookFriends: [FacebookFriend] = []
     /// Continue with Facebook is offered (Meta approved, or DEBUG `-facebook-sign-in`).
     var facebookOffered = FacebookSignIn.isOn
+    /// The account already has Facebook as a way in, as the server says: back in after a Log out, the step stays
+    /// skipped though this phone's answers went (BP app friends 14).
+    var facebookOnAccount: () -> Bool = { AuthStore.shared.facebookLinked }
     /// An answer changed since the last save reached the server.
     private(set) var answersPending: Bool
     /// A save is out, so a second caller doesn't upload the photo again.
@@ -346,7 +349,7 @@ final class OnboardingStore {
     /// Facebook friends with none found (friends 09).
     func skips(_ step: OnboardingStep) -> Bool {
         switch step {
-        case .facebook: facebookLinked || !facebookOffered
+        case .facebook: facebookLinked || !facebookOffered || facebookOnAccount()
         case .facebookFriends: facebookFriends.isEmpty
         default: false
         }

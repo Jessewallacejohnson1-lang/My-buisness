@@ -120,6 +120,8 @@ extension AuthStore {
         guard let failure = error as? SupabaseError else { return line(for: error) }
         switch failure.code {
         case "validation_failed", "email_address_invalid", "invalid_credentials": return Words.other
+        // Connect on the Friends page with a Facebook another account signs in with (friends 14).
+        case "identity_already_exists": return Words.facebookTaken
         default: return line(for: failure)
         }
     }

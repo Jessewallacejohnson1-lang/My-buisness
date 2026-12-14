@@ -369,7 +369,7 @@ struct OnboardingNextBar: View {
 
 extension View {
     /// A pill's "no": 6 pt each way, settling over 0.3 s, each time `count` goes up.
-    fileprivate func noShake(_ count: Int) -> some View {
+    func noShake(_ count: Int) -> some View {
         keyframeAnimator(initialValue: CGFloat(0), trigger: count) { pill, x in
             pill.offset(x: x)
         } keyframes: { _ in

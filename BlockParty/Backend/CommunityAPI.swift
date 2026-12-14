@@ -995,6 +995,16 @@ struct CommunityAPI {
         return zip(codes, people).map { ($0.code, $1) }
     }
 
+    /// Your Facebook friends already here, A to Z, as a search row reads them (friends 14).
+    func facebookFriends() async throws -> [Neighbor] {
+        try Supabase.decode(await db.rpc("get_facebook_friends"))
+    }
+
+    /// Disconnect Facebook: your Facebook friends list goes at once (friends 14).
+    func forgetFacebookFriends() async throws {
+        try await db.rpc("forget_facebook_friends")
+    }
+
     /// People you may know, strongest first, at most 20 (daily-tab 22).
     func peopleYouMayKnow() async throws -> [Neighbor] {
         try Supabase.decode(await db.rpc("get_people_you_may_know"))

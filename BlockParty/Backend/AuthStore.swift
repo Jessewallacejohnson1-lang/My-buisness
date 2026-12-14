@@ -30,6 +30,17 @@ final class AuthStore: ObservableObject, TokenProviding {
     var userId: String? { session?.user.id }
     /// Apple's user id for this account, when it signs in with Apple (BP app onboarding 59).
     var appleID: String? { session?.user.appleID }
+    /// Facebook is one of this account's ways in: the Friends page's row opens Facebook friends rather than Connect,
+    /// and onboarding skips its Facebook step (BP app friends 14). The account says it, so it holds after a Log out.
+    var facebookLinked: Bool {
+        #if DEBUG
+        // `-facebook-linked`: the row and page as for a connected account, on a proof account with no Facebook.
+        if LaunchFlags.has(.facebookLinked) { return true }
+        #endif
+        return session?.user.facebook != nil
+    }
+    /// Disconnect Facebook is offered only when another way in stays: GoTrue refuses to take an account's last one.
+    var facebookCanDisconnect: Bool { (session?.user.identities?.count ?? 0) > 1 }
 
     /// Facebook's access token from this launch's Facebook sign-in or link (BP app friends 09): it fills the steps and
     /// finds Facebook friends here. In memory only, never kept on the phone.
@@ -394,9 +405,28 @@ final class AuthStore: ObservableObject, TokenProviding {
         static let badPhone = "Check your phone number."
         static let notTexted = "We couldn't text that number. Check it and try again."
         static let phoneTaken = "That number is on another account."
+        /// Connect on the Friends page, with a Facebook already linked to another account (friends 14).
+        static let facebookTaken = "That Facebook is on another account."
         static let samePhone = "That's already your number."
         /// The Code step's, in the pencil line's place (BP app onboarding 45).
         static let wrongCode = "That code didn't work. Try again."
+    }
+
+    /// Disconnect Facebook (friends 14): GoTrue takes Facebook off this account, then the session is read again so it
+    /// no longer lists Facebook. A session kept from before the app read GoTrue's identity ids is read first. Answers
+    /// the line to show, nil when it went.
+    func unlinkFacebook() async -> String? {
+        do {
+            if session?.user.facebook?.identityID == nil { try await refresh() }
+            guard let id = session?.user.facebook?.identityID else { return Words.other }
+            _ = try await gotrue("user/identities/\(id)", method: "DELETE", bearer: try await validAccessToken())
+            // It went: offline now only delays the session's new list until the next refresh.
+            try? await refresh()
+            facebookToken = nil
+            return nil
+        } catch {
+            return Self.line(for: error)
+        }
     }
 
     func signOut() async {

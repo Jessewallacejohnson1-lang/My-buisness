@@ -18,6 +18,7 @@ final class FacebookSignInTests: XCTestCase {
     private func store(offered: Bool = true) -> OnboardingStore {
         let store = OnboardingStore(defaults: defaults)
         store.facebookOffered = offered
+        store.facebookOnAccount = { false }
         return store
     }
 
@@ -132,5 +133,43 @@ final class FacebookSignInTests: XCTestCase {
         store.toggleRequest("c1")
         XCTAssertEqual(store.contactsButton, "Add 1 friend")
         XCTAssertEqual(store.requests, ["u1", "c1"], "both still go")
+    }
+
+    // MARK: Connecting later, from the Friends page (friends 14)
+
+    func testTheAccountSaysWhetherFacebookIsAWayInAndKeepsItsIdentityID() throws {
+        let json = Data(#"{"id":"u1","email":"a@b.co","identities":[{"provider":"email","id":"u1","identity_id":"e-1"},{"provider":"facebook","id":"10223","identity_id":"f-9"}]}"#.utf8)
+        let user = try JSONDecoder().decode(AuthUser.self, from: json)
+        XCTAssertEqual(user.facebook?.identityID, "f-9", "the id GoTrue's unlink names")
+        XCTAssertEqual(user.facebook?.id, "10223")
+        let kept = try JSONDecoder().decode(AuthUser.self, from: JSONEncoder().encode(user))
+        XCTAssertEqual(kept.facebook?.identityID, "f-9", "kept on the phone with the session")
+
+        let none = try JSONDecoder().decode(AuthUser.self, from: Data(#"{"id":"u1","email":null,"identities":[{"provider":"apple"}]}"#.utf8))
+        XCTAssertNil(none.facebook)
+    }
+
+    func testAFacebookAnotherAccountUsesGetsItsOwnLine() {
+        let taken = SupabaseError(message: "Facebook's page: Identity is already linked to another user", status: nil,
+                                  code: "identity_already_exists")
+        XCTAssertEqual(AuthStore.signInLine(for: taken), AuthStore.Words.facebookTaken)
+    }
+
+    func testTheFacebookStepIsSkippedWhenTheAccountAlreadyHasFacebook() {
+        let store = store()
+        store.facebookOnAccount = { true }
+        store.next()
+        XCTAssertEqual(store.step, .profile, "back in after a Log out: no offer again")
+    }
+
+    func testTheFacebookFriendsPageReadsAgainAfterAFailure() async {
+        var answers: [Result<[Neighbor], Error>] = [.failure(SupabaseError(message: "down", status: 503)),
+                                                    .success(Array(Neighbor.samples.prefix(2)))]
+        let list = FacebookFriendsList { try answers.removeFirst().get() }
+        XCTAssertEqual(list.state, .loading)
+        await list.load()
+        XCTAssertEqual(list.state, .failed)
+        await list.load()
+        XCTAssertEqual(list.state, .ready(Array(Neighbor.samples.prefix(2))))
     }
 }
