@@ -72,13 +72,13 @@ extension CommunityAPI {
         }
     }
 
-    /// Sends your comment `id` on `post`, pending, then asks the check. A comment that isn't shown or turned down
+    /// Sends your comment `id` on `post` (a News's id when `news`, BP app news 03), pending, then asks the check. A comment that isn't shown or turned down
     /// comes back down, so the words can go back in the box: an insert whose answer was lost, the day's 50 used, or a
     /// check that never answered. That last one is read once first, since a lost answer may have followed a yes.
-    func sendComment(id: String, post: String, body: String, atNames: [AtName]) async -> CommentCheck {
+    func sendComment(id: String, post: String, body: String, atNames: [AtName], news: Bool = false) async -> CommentCheck {
         do {
             let row: [String: Any] = [
-                "id": id, "event_id": post, "user_id": try db.userID, "body": body,
+                "id": id, (news ? "news_id" : "event_id"): post, "user_id": try db.userID, "body": body,
                 "at_names": atNames.isEmpty ? NSNull() : atNames.map { ["kind": $0.kind.rawValue, "id": $0.id, "name": $0.name] },
             ]
             try await db.rest("event_comments", method: "POST", body: row, prefer: "return=minimal")
@@ -128,8 +128,8 @@ extension CommunityAPI {
         try Self.commentNoticeRows(from: await db.rpc("get_my_comment_notices"))
     }
 
-    /// Each a post as the Town feed sends it, how it reaches you, its newest writer, how many others wrote and when.
-    /// One that doesn't read is left out, never the bell.
+    /// Each a post or a News as the Town feed sends it (BP app news 03), how it reaches you, its newest writer, how many
+    /// others wrote and when. One that doesn't read is left out, never the bell.
     nonisolated static func commentNoticeRows(from data: Data) throws -> [NamedNotice] {
         struct Row: Decodable {
             struct Who: Decodable { let id: String; let name: String; let photo: String? }
@@ -149,15 +149,20 @@ extension CommunityAPI {
             }
         }
         return try Supabase.decode(data, as: [Row].self).compactMap { row in
-            guard case .post(let post)? = row.row.line, let who = row.who, !who.name.isEmpty,
-                  let at = row.at.flatMap({ DateHelpers.timestamp($0) }) else { return nil }
+            guard let who = row.who, !who.name.isEmpty, let at = row.at.flatMap({ DateHelpers.timestamp($0) }) else { return nil }
+            let post: TownPost?, news: TownNews?
+            switch row.row.line {
+            case .post(let item)?: (post, news) = (item, nil)
+            case .news(let item)?: (post, news) = (nil, item)
+            default: return nil
+            }
             let how: NamedNotice.How
             switch row.how {
             case "commented": how = .commented
             case "replied": how = .replied
             default: return nil
             }
-            return NamedNotice(post: post, how: how, who: .init(id: who.id, name: who.name),
+            return NamedNotice(post: post, news: news, how: how, who: .init(id: who.id, name: who.name),
                                whoPhoto: who.photo.flatMap(URL.init(string:)), others: max(row.others ?? 0, 0), at: at)
         }
     }

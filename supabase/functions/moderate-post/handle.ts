@@ -23,7 +23,7 @@ Reject a note that is abusive, hateful, harassing, threatening, sexual, spam or 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
 // A comment on a neighbour's post (BP app backlog 38): read before anyone else sees it.
-const COMMENT_RULE = `You read comments neighbors leave on each other's posts on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You get the post's words for context, then the comment.
+const COMMENT_RULE = `You read comments neighbors leave on each other's posts on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You get the post's words, or a town News story's headline, for context, then the comment.
 
 Approve a comment that is a plausible reply between neighbors, even when it is short, blunt, joking, only emoji, misspelled or off topic. Reject a comment that is abusive, hateful, harassing, bullying, threatening, sexual, spam, advertising or a scam, or that gives a person's private details (a phone number, a home address, an email).
 
@@ -364,9 +364,12 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (claimed === 'limit') return reply({ ok: false, reason: 'Not checked.' }, 429)
     if (claimed !== 'claimed') return reply({ ok: false, reason: 'Not checked.' }, 409)
-    const { data: c } = await admin.from('event_comments').select('body, event_id').eq('id', id).single()
-    const { data: e } = c ? await admin.from('club_events').select('title').eq('id', c.event_id).single() : { data: null }
-    const said = c ? await verdict(COMMENT_RULE, `Post: ${e?.title || '(just a photo)'}\nComment: ${c.body}`) : null
+    const { data: c } = await admin.from('event_comments').select('body, event_id, news_id').eq('id', id).single()
+    // A comment on a News (BP app news 03) reads with the News's headline.
+    const { data: e } = !c ? { data: null }
+      : c.news_id ? await admin.from('board_items').select('title').eq('id', c.news_id).single()
+      : await admin.from('club_events').select('title').eq('id', c.event_id).single()
+    const said = c ? await verdict(COMMENT_RULE, `${c.news_id ? 'News' : 'Post'}: ${e?.title || '(just a photo)'}\nComment: ${c.body}`) : null
     if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     const { error: up } = await admin.from('event_comments').update({ status: said.ok ? 'shown' : 'declined' })
       .eq('id', id).eq('status', 'pending')

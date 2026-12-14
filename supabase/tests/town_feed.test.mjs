@@ -5077,34 +5077,70 @@ test('level 1 News reaches only those who follow its place (feed-learns 05)', as
   await db.exec('reset role; delete from public.town_follows; delete from public.places;');
 });
 
-test('a must-know leads every Feed for 24 hours, newest first, outside the cap, until hidden (feed-learns 05)', async () => {
+test('a must-know places by its score inside the 1-in-5 cap, and leaves once seen, as all News (news 02)', async () => {
   await reset();
   await eightShows();
   await news('Snow emergency', '2026-10-08 06:00', { source_name: CITY, category: 'announcement' });
-  await news('Boil-water notice', '2026-10-08 09:00', { source_name: CITY, category: 'announcement' });
-  await news('Fresh deal', '2026-10-08 17:30', { source_name: 'Shop' });
+  await news('Boil-water notice', '2026-10-08 09:00', { source_name: 'Stearns County', category: 'announcement' });
   await rateNews('Snow emergency', 4, true);
   await rateNews('Boil-water notice', 4, true);
-  const lead = ['Boil-water notice', 'Snow emergency', 'Fresh deal'];
-  // Signed out (a silent id) and signed in alike; seen does not take it out.
   await db.exec('set role anon');
-  assert.deepEqual((await newsTitles('2026-10-08 18:00')).slice(0, 3), lead);
+  const t = await newsTitles('2026-10-08 18:00');
+  const at = [t.indexOf('Boil-water notice'), t.indexOf('Snow emergency')].sort((a, b) => a - b);
+  assert.ok(at[0] >= 0 && at[1] - at[0] >= 5, `never two together, nor first outside the cap: ${t}`);
   await signIn(ME);
-  const { rows: ids } = await db.query(`select id, title from public.board_items`);
-  const id = Object.fromEntries(ids.map((r) => [r.title, r.id]));
-  await db.query(`select public.see_news($1::uuid[])`, [[id['Snow emergency']]]);
-  assert.deepEqual((await newsTitles('2026-10-08 18:00')).slice(0, 3), lead, 'seen, it stays its 24 hours');
-  // 24 hours after it went up, the snow emergency leaves the top; seen, it is out of the feed.
-  const later = await newsTitles('2026-10-09 06:30');
-  assert.equal(later[0], 'Boil-water notice');
-  assert.ok(!later.includes('Snow emergency'), `${later}`);
-  // Unseen, past its 24 hours, it is a normal story placed by its score: no longer first.
-  const after = await newsTitles('2026-10-09 09:30');
-  assert.ok(after.indexOf('Boil-water notice') > 0, `${after}`);
-  // A hide takes it out at once.
-  await db.query('select public.set_not_interested($1)', [id['Boil-water notice']]);
-  assert.ok(!(await newsTitles('2026-10-08 18:00')).includes('Boil-water notice'));
-  await db.exec('reset role; delete from public.news_views; delete from public.news_hides;');
+  const { rows: [{ id }] } = await db.query(`select id from public.board_items where title = 'Snow emergency'`);
+  await db.query(`select public.see_news($1::uuid[])`, [[id]]);
+  assert.ok(!(await newsTitles('2026-10-08 18:00')).includes('Snow emergency'), 'seen, it is out of the feed');
+  await db.exec('reset role; delete from public.news_views;');
+});
+
+test('Big News takes the first News spot and stays for your first three looks: big, big, small (news 02)', async () => {
+  await reset();
+  await eightShows();
+  await news('Fresh deal', '2026-10-08 17:30', { source_name: 'Shop' });
+  await news('Annual Food Drive', '2026-10-07 09:00', { source_name: 'Minnesota Street Market' });
+  await rateNews('Fresh deal', 5);
+  await db.query(`update public.board_items set big_news_on = '2026-10-08' where title = 'Annual Food Drive'`);
+  const { rows: [{ id }] } = await db.query(`select id from public.board_items where title = 'Annual Food Drive'`);
+  const firstNews = async (who, at = '2026-10-08 18:00') => {
+    await signIn(who);
+    const { rows } = await db.query(`select title, kind, poster from public.get_town_feed(
+      ($1::timestamp at time zone 'America/Chicago'), true)`, [at]);
+    return rows.find((r) => r.kind === 'news' && r.title === 'Annual Food Drive') ?? rows.find((r) => r.kind === 'news');
+  };
+  const isFirst = async (who, at) => {
+    await signIn(who);
+    const { rows } = await db.query(`select title from public.get_town_feed(
+      ($1::timestamp at time zone 'America/Chicago'), true) where kind = 'news'`, [at]);
+    return rows[0]?.title === 'Annual Food Drive';
+  };
+  // A look, `ago` minutes after the last one.
+  const look = async (ago = 0) => {
+    await db.exec('reset role');
+    await db.query(`update public.news_views set at = at - make_interval(mins => $1),
+                      last_at = coalesce(last_at, at) - make_interval(mins => $1)`, [ago]);
+    await signIn(ME);
+    await db.query(`select public.see_news($1::uuid[])`, [[id]]);
+    await db.exec('reset role');
+    return (await db.query(`select times from public.news_views where item_id = $1`, [id])).rows[0].times;
+  };
+  assert.ok(await isFirst(ME, '2026-10-08 18:00'), 'first of the News, over a better story');
+  assert.equal((await firstNews(ME)).poster?.small, undefined, 'big at the first look');
+  assert.equal(await look(), 1);
+  assert.equal(await look(), 1, 'a look within 10 minutes of the last is the same look');
+  assert.equal((await firstNews(ME)).poster?.small, undefined, 'big at the second look');
+  assert.equal(await look(11), 2);
+  const third = await firstNews(ME);
+  assert.equal(third.title, 'Annual Food Drive', 'still there');
+  assert.equal(third.poster?.small, true, 'small at the third look');
+  assert.equal(await look(11), 3);
+  assert.notEqual((await firstNews(ME)).title, 'Annual Food Drive', 'after three looks it leaves');
+  // Big on its day and the next only; then it is ordinary News.
+  const OTHER_ = '00000000-0000-0000-0000-0000000002b1';
+  assert.ok(await isFirst(OTHER_, '2026-10-09 17:00'), 'the next day too');
+  assert.ok(!(await isFirst(OTHER_, '2026-10-10 12:00')), 'two days on, by its score');
+  await db.exec('reset role; delete from public.news_views;');
 });
 
 test('a must-know older than 24 hours is never put on top (feed-learns 05)', async () => {
@@ -5148,7 +5184,7 @@ test("a place's better story leads its others, whatever came first, and a must-k
   await news('Water main break', '2026-10-08 17:30', { source_name: 'Church of Saint Joseph', category: 'announcement' });
   await rateNews('Water main break', 1, true);
   await db.exec('set role anon');
-  assert.equal((await newsTitles('2026-10-08 18:00'))[0], 'Water main break', 'a must-know is never held back as level 1');
+  assert.ok((await newsTitles('2026-10-08 18:00')).includes('Water main break'), 'a must-know is never held back as level 1');
 });
 
 // BP app owner-judge 06: the age lift.

@@ -101,7 +101,7 @@ struct ShellPages: ViewModifier {
             }
             .navigationDestination(for: TagRoute.self) { TagPage(tag: $0.tag).modifier(ShellPage(session: session)) }
             // A News with its post's own words, from its card or the hello pill (town-feed 65).
-            .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news).timesOpen("news").modifier(ShellPage(session: session)) }
+            .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news, comments: $0.comments).timesOpen("news").modifier(ShellPage(session: session)) }
             #if DEBUG
             // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
             .navigationDestination(for: MainTabsView.BlankRoute.self) { _ in

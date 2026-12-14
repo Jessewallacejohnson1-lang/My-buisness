@@ -214,3 +214,85 @@ test('the Town feed\'s post row carries the pill\'s count', async () => {
   const row = (await db.query(`select poster from public.get_town_feed(now(), true) where id = $1`, [p])).rows[0];
   assert.equal(row.poster.comments, 1);
 });
+
+// Comments on News (BP app news 03): the same table, by its news_id.
+/** A published News, posted an hour ago. */
+async function news(extra = {}) {
+  await asAdmin();
+  const row = { id: id(), title: 'Annual Food Drive', blurb: 'Donate at the register.', category: 'business',
+                source_name: 'Minnesota Street Market', source_url: `https://www.facebook.com/msm/posts/${n}`, status: 'published',
+                published_at: new Date(Date.now() - 3600e3).toISOString(), ...extra };
+  const cols = Object.keys(row);
+  await db.query(`insert into public.board_items (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})`,
+                 Object.values(row));
+  return row.id;
+}
+async function newsComment(who, newsId, body, { names = null } = {}) {
+  await as(who);
+  const cid = id();
+  await db.query(`insert into public.event_comments (id, news_id, user_id, body, at_names) values ($1, $2, $3, $4, $5)`,
+                 [cid, newsId, who, body, names && JSON.stringify(names)]);
+  await asAdmin();
+  const claimed = (await db.query(`select public.claim_comment($1, $2) as ok`, [cid, who])).rows[0].ok;
+  if (claimed === 'claimed') await db.query(`update public.event_comments set status = 'shown' where id = $1`, [cid]);
+  return { cid, claimed };
+}
+const takeOut = async (who, cid) => { await as(who);
+  await db.query(`delete from public.event_comments where id = $1`, [cid]); };
+
+test('a News takes comments: everyone reads its shown ones, the pill counts them, only the writer deletes (news 03)', async () => {
+  const n = await news();
+  const { cid, claimed } = await newsComment(ANA, n, 'Dropping off cans tomorrow');
+  assert.equal(claimed, 'claimed');
+  const rows = await read(STRANGER, n);
+  assert.deepEqual(rows.map((r) => [r.body, r.can_delete]), [['Dropping off cans tomorrow', false]]);
+  assert.equal(await count(STRANGER, n), 1);
+  assert.equal((await read(ANA, n))[0].can_delete, true, 'the writer');
+  await takeOut(STRANGER, cid);
+  assert.equal(await count(STRANGER, n), 1, 'nobody else takes it out: a News has no poster');
+  await takeOut(ANA, cid);
+  assert.equal(await count(STRANGER, n), 0);
+});
+
+test('a comment is on a post or a News, never both, never on a News taken down, and a block hides it (news 03)', async () => {
+  const n = await news({ title: 'Toy drive' });
+  const p = await post(POSTER);
+  await as(SAM);
+  await assert.rejects(db.query(`insert into public.event_comments (event_id, news_id, user_id, body) values ($1, $2, $3, 'hi')`,
+                                [p, n, SAM]), /event_comments_one_subject|row-level security/);
+  const gone = await news({ status: 'archived', title: 'Old sale' });
+  await as(SAM);
+  await denied(db.query(`insert into public.event_comments (news_id, user_id, body) values ($1, $2, 'hi')`, [gone, SAM]));
+  await newsComment(BLOCKED, n, 'Great cause');
+  assert.equal((await read(POSTER, n)).length, 0, 'blocked: hidden from the one blocked');
+  assert.equal((await read(STRANGER, n)).length, 1);
+});
+
+test('an @ of you on a News: the bell says "replied to you" as that News, the push reaches you, Report works (news 03)', async () => {
+  const n = await news({ title: 'Coat drive', source_url: 'https://www.facebook.com/msm/posts/coats' });
+  await newsComment(SAM, n, 'Where do I drop off?');
+  const { cid } = await newsComment(ANA, n, '@Sam Rivera at the front register',
+    { names: [{ kind: 'user', id: SAM, name: 'Sam Rivera' }] });
+  await as(SAM);
+  const row = (await db.query(`select kind, how, who->>'name' as who, source_url, title, poster
+                               from public.get_my_comment_notices() where id = $1`, [n])).rows[0];
+  assert.deepEqual([row.kind, row.how, row.who, row.title], ['news', 'replied', 'Ana Nguyen', 'Coat drive']);
+  assert.equal(row.source_url, 'https://www.facebook.com/msm/posts/coats');
+  assert.equal(row.poster.comments, 2);
+  await asAdmin();
+  assert.deepEqual((await db.query(`select private.comment_readers($1, $2) as r`, [cid, [SAM, ANA]])).rows[0].r, [SAM],
+                   'the push: Sam, never the writer');
+  await as(STRANGER);
+  await db.query(`select public.report_comment($1, 'bullying')`, [cid]);
+  await asAdmin();
+  assert.equal((await db.query(`select post_words from private.comment_reports where comment_id = $1`, [cid])).rows[0].post_words,
+               'Coat drive');
+});
+
+test('the Town feed\'s News row carries the pill\'s count (news 03)', async () => {
+  const n = await news({ title: 'Holiday hours', source_name: 'Bad Habit Brewing' });
+  await newsComment(ANA, n, 'Thanks!');
+  await as(STRANGER);
+  const row = (await db.query(`select poster from public.get_town_feed(now(), true) where id = $1`, [n])).rows[0];
+  assert.equal(row.poster.comments, 1);
+});
