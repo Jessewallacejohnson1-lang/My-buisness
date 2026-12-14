@@ -77,9 +77,10 @@ extension TownFeedItem {
             return .of(event.item, width: cardWidth, aspect: 1)
         case .news(let news), .again(.news(let news), _):
             var pictures = FeedPictures()
-            // The large card's photo, at the white card's width in 16:9 (BP app news 02); the small card has none.
+            // The large card's photo, at the white card's width in 16:9, a flyer in its own shape (BP app news 02); the
+            // small card has none.
             if news.large, let url = news.photo {
-                let box = CGSize(width: cardWidth, height: cardWidth / NewsCardMetric.photoAspect)
+                let box = CGSize(width: cardWidth, height: cardWidth / NewsCardMetric.photoAspect(news))
                 pictures.photos.append(.init(url: url, box: box, fit: news.photoIsFlyer))
                 pictures.height = box.height + 160
             }

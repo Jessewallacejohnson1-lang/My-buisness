@@ -235,6 +235,17 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertFalse(plain.large, "no photo: the small card")
     }
 
+    /// A large News's photo is 16:9, but a flyer keeps its own shape up to 4:5 tall (news 02's Check-in 2).
+    func testAFlyerNewsKeepsItsOwnShapeUpTo4By5() {
+        var news = TownNews(id: "n1", place: "WELL & Company", words: "Black Friday", post: URL(string: "https://x")!,
+                            leavesAt: Date(), photo: URL(string: "https://x/1.webp"), photoAspect: 0.5)
+        XCTAssertEqual(NewsCardMetric.photoAspect(news), 16.0 / 9.0, "a photo: 16:9")
+        news.photoIsFlyer = true
+        XCTAssertEqual(NewsCardMetric.photoAspect(news), 0.8, "a very tall flyer: 4:5")
+        news.photoAspect = 3
+        XCTAssertEqual(NewsCardMetric.photoAspect(news), 3, "a wide banner flyer: its own shape")
+    }
+
     /// A News whose photo is its post's own graphic (town-feed 77) says so in poster's flyer, and every picture of
     /// its post rides in poster's photos, in order; under the graphic its words show whole, as no headline says them.
     func testNewsWithItsPostsGraphicCarriesItAndEveryPicture() throws {

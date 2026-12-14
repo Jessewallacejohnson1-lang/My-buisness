@@ -811,8 +811,9 @@ as $$
   news_scored as (
     -- News on the Events' scale (feed-learns 05; Jesse, 2026-11-29): a post's recipe by age, 1 plus your interest, its
     -- importance and what your taps taught (no lower than × 0.8), the whole halving every 24 hours. A place's stories are
-    -- placed best first, each further one counting half, as a host's Events are. One you've seen is out of the feed, a
-    -- must-know too (news 02); Big News stays for your first three looks (`looks`, public.see_news): big, big, then small.
+    -- placed best first, each further one counting half, as a host's Events are. One you've seen is out of the feed
+    -- (news 02), but Big News stays for your first three looks (`looks`, public.see_news): big, big, then small;
+    -- a must-know for two, so a fast scroll past an alert gets it once more (news 02's Check-in 2).
     select n.*, n.raw * power((w->>'repeatHost')::float8, n.of_place - 1) as score
     from (select n.*, row_number() over (partition by n.source_name order by n.raw desc, n.published_at desc, n.id) as of_place
           from (select n.*, coalesce(v.times, 0) as looks,
@@ -826,7 +827,7 @@ as $$
                 cross join weights
                 left join learned_rest ln on ln.item_id = n.id
                 left join public.news_views v on v.item_id = n.id and v.user_id = auth.uid()
-                where v.item_id is null or (n.big and v.times < 3)) n) n
+                where v.item_id is null or (n.big and v.times < 3) or (n.must_know and v.times < 2)) n) n
     cross join weights
   ),
   posts_scored as (
