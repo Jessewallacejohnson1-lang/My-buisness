@@ -32,6 +32,7 @@ final class LoadingGuardTests: XCTestCase {
         "Features/Groups/StartGroup.swift",       // Create, mid-create, in its own toolbar spot
         "Features/Groups/EditGroup.swift",        // Save, mid-save, in its own toolbar spot
         "Features/Groups/GroupCalendar.swift",    // Add when you meet's Save, mid-save, in its own toolbar spot
+        "Features/Friends/FriendsFacebook.swift", // Connect and Disconnect Facebook, mid-request, in the button tapped
     ]
 
     func testNoSpinnersOutsideTappedControls() throws {
