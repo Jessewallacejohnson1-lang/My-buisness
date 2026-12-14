@@ -1,18 +1,20 @@
 //
 //  ProfilePage.swift
-//  Block Party — a profile's page, yours (the You tab, five-tabs 03) and a neighbour's, laid out
-//  as Luma's (BP app references/profile-left, agreed 2026-11-25): no cover, on the light grey, the
-//  picture at the top left with your Edit profile and map beside it, the name, the bio and the
-//  counts on one line under it on the left, then Going as the Group page's "Coming up" date tiles
-//  and Groups, each list in a white card on the grey. The top buttons are flat white circles. The
-//  text under the name is SF Pro (`Font.apple`).
+//  Block Party — a profile's page, yours (the You tab, five-tabs 03) and a neighbour's, with
+//  Instagram's own profile head (BP app references/profile-simple, you-tab 15, Jesse 2026-12-14): no
+//  cover, the picture at the top left with the counts beside it, the name and the bio under it, then
+//  two equal buttons (yours: Edit profile and Share profile; a neighbour's: where you stand and
+//  Message). Under yours, Instagram's tab strip: Going (your Calendar and Agenda), Groups and Liked,
+//  one at a time; under a neighbour's, Going as the Group page's "Coming up" date tiles and Groups,
+//  each list in a white card. The top buttons are flat white circles. The text under the name is SF
+//  Pro (`Font.apple`).
 //
 //  Going is per Event, never a person's agenda (friends spec, 2026-10-13): your own is your full
 //  Calendar and Agenda, which only you see; a friend's only the Events you're both Going to, a
 //  stranger's not at all.
 //
-//  PRODUCT RULE, as the Group page's: never a zero count or a placeholder. Every row is absent
-//  when its data is.
+//  Once read, the three counts show, a zero too ("0 followers"), so the columns never jump (Jesse,
+//  you-tab 15). Every list is absent when its data is.
 //
 
 import SwiftUI
@@ -43,13 +45,13 @@ struct ProfileFace {
     var now = Date()
 
     /// The counts' parts, "24 friends", "9 following", "3 followers": three numbers at most, the
-    /// same on every Profile (Jesse, 2026-11-17, BP app references/followers-count). A zero or an
-    /// unknown is left out, never said.
+    /// same on every Profile (Jesse, 2026-11-17, BP app references/followers-count). A zero shows, as
+    /// Instagram's does (Jesse, you-tab 15); an unknown (not read yet, or an older server) is left out.
     static func counts(friends: Int?, following: Int?, followers: Int?) -> [(number: Int, word: String)] {
         var parts: [(number: Int, word: String)] = []
-        if let friends, friends > 0 { parts.append((friends, friends == 1 ? "friend" : "friends")) }
-        if let following, following > 0 { parts.append((following, "following")) }
-        if let followers, followers > 0 { parts.append((followers, followers == 1 ? "follower" : "followers")) }
+        if let friends { parts.append((friends, friends == 1 ? "friend" : "friends")) }
+        if let following { parts.append((following, "following")) }
+        if let followers { parts.append((followers, followers == 1 ? "follower" : "followers")) }
         return parts
     }
 
@@ -84,14 +86,13 @@ enum ProfileMetric {
     static let pictureTop: CGFloat = 56
     /// The buttons beside the picture, at the right, 20 pt in (`pictureSide`): 36 pt drawn and 44 to
     /// the finger (the agent's pick; Luma's are 32), 10 pt apart. A capsule's words 16 pt in, its icon
-    /// 7 pt after them and 15 pt tall; the round one's glyph 16 pt.
+    /// 7 pt after them; the round one's glyph 16 pt.
     static let side: CGFloat = 36
     static let sideGap: CGFloat = 10
     static let sidePad: CGFloat = 16
     /// At least 6 pt above and below its words, so it grows with large text (picked).
     static let sideTextPad: CGFloat = 6
     static let sideIconGap: CGFloat = 7
-    static let sideIcon: CGFloat = 15
     static let sideGlyph: CGFloat = 16
     /// The round one's lift, the mock's: black at 8%, 4 pt down with a 16 pt blur (SwiftUI's radius is half).
     static let sideShadow: Double = 0.08
@@ -110,28 +111,39 @@ enum ProfileMetric {
     /// with large text, and the row grows with them, so they never cover the name.
     static let sideOverhang: CGFloat = side / 2 - sideRise
 
-    /// The name 16 pt under the picture, Inter Tight SemiBold 26 a touch tight, the mock's -0.2.
-    static let nameUnder: CGFloat = 16
+    /// The name 12 pt under the picture, Inter Tight SemiBold 26 a touch tight, the mock's -0.2.
+    static let nameUnder: CGFloat = 12
     static let nameTracking: CGFloat = -0.2
-    /// The bio 6 pt under the name, Apple 16 on 22: SF's own line at 16 is about 19, so 3 between lines.
-    static let bioTop: CGFloat = 6
+    /// The bio 4 pt under the name, Apple 16 on 22: SF's own line at 16 is about 19, so 3 between lines.
+    static let bioTop: CGFloat = 4
     static let bioLineSpacing: CGFloat = 3
     /// "+ Add bio": its 44 pt tap box 4 pt under the name.
     static let addBioTop: CGFloat = 4
-    /// The counts on one line 12 pt under the bio, 16 pt apart, the mock's. Too long for the line (the
-    /// largest text), each takes its own line, 4 pt apart (picked).
-    static let countsTop: CGFloat = 12
+    /// The counts beside the picture, Instagram's own profile (BP app references/profile-simple, Mobbin
+    /// q09-1): three columns sharing the room right of the picture, 10 pt from it, each its number (Apple 17
+    /// semibold) 2 pt over its word (Apple 15, grey), the mock's.
+    static let countsGap: CGFloat = 10
+    static let countWordGap: CGFloat = 2
     /// The LinkedIn pill under the bio (mock v3 `.lpill`): 34 pt tall, 12 in, its 18 pt logo; 44 to the finger.
     static let linkedinTop: CGFloat = 10
     static let linkedinPill: CGFloat = 34
     static let linkedinPad: CGFloat = 12
     static let linkedinLogo: CGFloat = 18
-    static let countGap: CGFloat = 16
-    static let countLines: CGFloat = 4
-    /// Their skeleton while the read is out (picked): three blocks 12 pt tall, each as wide as
-    /// "24 following", on the line they stand in for.
-    static let countSkeletons = 3
+    /// Their skeleton while the read is out (picked): a block 12 pt tall where each number will be.
     static let countSkeletonHeight: CGFloat = 12
+    /// The two equal buttons 14 pt under the bio, 8 pt apart: the Friends buttons' 36 pt with 12 pt corners
+    /// (`RelationButtons.rowButton`), Instagram's Edit profile and Share profile (the mock's).
+    static let buttonsTop: CGFloat = 14
+    static let buttonsGap: CGFloat = 8
+    /// Your tab strip 22 pt under the buttons, edge to edge, 46 pt tall: its 22 pt glyphs ink when picked, grey
+    /// else; an ink line 1.5 pt tall under the picked third, over a 1 pt rule; the tab's page 18 pt under it (the
+    /// mock's).
+    static let tabsTop: CGFloat = 22
+    static let tabHeight: CGFloat = 46
+    static let tabGlyph: CGFloat = 22
+    static let tabLine: CGFloat = 1.5
+    static let tabRule: CGFloat = 1
+    static let tabsToPage: CGFloat = 18
 
     /// A Place's logo disc keeps a 4 pt ring of the page's colour round it.
     static let ring: CGFloat = 4
@@ -163,26 +175,39 @@ enum ProfileMetric {
     static let glassDrop: CGFloat = 2
 }
 
-struct ProfilePage<Buttons: View, Side: View>: View {
+/// Your page's three tabs, Instagram's grid and Tagged in BP's words (you-tab 15): Going opens first.
+enum ProfileTab: CaseIterable {
+    case going, groups, liked
+
+    /// What VoiceOver says for each; the strip itself shows glyphs only, as Instagram's.
+    var label: String {
+        switch self {
+        case .going: "Going"
+        case .groups: "Groups"
+        case .liked: "Liked"
+        }
+    }
+}
+
+struct ProfilePage<Buttons: View, Row: View>: View {
     let face: ProfileFace
-    /// Your own page: your full Calendar and Agenda under "Going", where a neighbour's page has
-    /// its Going rows (five-tabs 03). Nil on a neighbour's.
+    /// Your own page: your full Calendar and Agenda, the Going tab, where a neighbour's page has
+    /// its Going rows (five-tabs 03). Nil on a neighbour's, which has no tabs.
     var calendar: YouPage?
-    /// Your own page, as a business account: your Place's row under your counts (business-accounts 03).
+    /// Your own page: what you hearted, the Liked tab (it left Settings, you-tab 15).
+    var liked: LikedList? = nil
+    /// Your own page, as a business account: your Place's row under the buttons (business-accounts 03).
     var business: YourBusinessRow? = nil
     /// Your name opens Switch (`switchName`): your own page once a Place is yours (business-accounts 09).
     var canSwitch = false
-    /// The flat white circles at the top (`ProfileGlassButton`): your share and gear, or a
-    /// neighbour's Back, Message and •••.
+    /// The flat white circles at the top (`ProfileGlassButton`): your ☰ (and an Owner's paper plane), or a
+    /// neighbour's Back and •••.
     @ViewBuilder let buttons: () -> Buttons
-    /// A neighbour's one button beside the picture, in your Edit profile's spot (`RelationButtons`,
-    /// profile-left 02); unused on your own page.
-    @ViewBuilder let side: () -> Side
-    /// Your own page: Edit profile, from "+ Add bio" and the button beside your picture; nil on a
-    /// neighbour's, which has neither.
+    /// The equal buttons under the bio: your Edit profile and Share profile, or a neighbour's
+    /// `RelationButtons` and Message.
+    @ViewBuilder let row: () -> Row
+    /// Your own page: Edit profile, from "+ Add bio"; nil on a neighbour's.
     var edit: (() -> Void)? = nil
-    /// Your own page's round map button: the town map, as the Town bar's yellow disc opens it.
-    var openMap: () -> Void = {}
     /// A row's tap: the page that holds this one pushes the Event or the Group page.
     var openEvent: (FeedCardItem) -> Void = { _ in }
     var openGroup: (TownGroup) -> Void = { _ in }
@@ -199,6 +224,9 @@ struct ProfilePage<Buttons: View, Side: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
+    @Namespace private var tabLine
+    /// Your page's open tab: Going on every open of the app (picked), a tap away from the others.
+    @State private var tab: ProfileTab = .going
 
     private var nameText: some View {
         Text(face.name)
@@ -221,42 +249,51 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                 business
 
                 if let calendar {
-                    section("Going")
-                    // Edge to edge: the Calendar keeps Lapse's 18.5 pt sides, and the Agenda swipes
-                    // across the whole width.
-                    calendar.padding(.horizontal, -ProfileMetric.pictureSide)
-                }
-
-                if let going = face.going, !going.isEmpty {
-                    section("Going")
-                    card {
-                        ForEach(going) { event in
-                            Button { openEvent(event.item) } label: { goingRow(event) }
-                                .buttonStyle(.press(.squish))
-                                .padding(.top, Sizes.rowTop)
+                    tabStrip
+                    // A tap swaps the page under the strip at once; only the strip's line travels. Going stays
+                    // built under the others, folded to nothing, so its picked day, its fold and its reads (your
+                    // Groups' among them) carry on, as Instagram's grid keeps its place.
+                    let going = tab == .going
+                    // Edge to edge: the Calendar keeps Lapse's 18.5 pt sides, and the Agenda swipes across the
+                    // whole width. The weekdays 18 pt under the strip (the mock's), the Calendar's own 12 in it.
+                    calendar
+                        .padding(.horizontal, -ProfileMetric.pictureSide)
+                        .padding(.top, ProfileMetric.tabsToPage - YouMetric.calendarTop)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(height: going ? nil : 0, alignment: .top)
+                        // Unclipped, so the Agenda's shadows stay whole; folded, it's see-through and takes no touch.
+                        .opacity(going ? 1 : 0)
+                        .allowsHitTesting(going)
+                        .accessibilityHidden(!going)
+                        .animation(nil, value: tab)
+                    Group {
+                        switch tab {
+                        case .going:
+                            EmptyView()
+                        case .groups:
+                            groupsCard(top: ProfileMetric.tabsToPage)
+                        case .liked:
+                            liked
+                                .padding(.horizontal, -ProfileMetric.pictureSide)
+                                .padding(.top, ProfileMetric.tabsToPage)
                         }
                     }
-                }
-
-                if !face.groups.isEmpty || startGroup != nil {
-                    section("Groups")
-                    card {
-                        ForEach(face.groups) { group in
-                            Button { openGroup(group) } label: { groupRow(group) }
-                                // A logo or the glyph keeps its squish (framed-card 04).
-                                .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .picture(corner: 0) : .squish))
-                                .padding(.top, Sizes.rowTop)
-                        }
-                        if let startGroup {
-                            StartGroupRow(tile: Sizes.tile, corner: Sizes.tileCorner, font: .apple(16, weight: .semibold),
-                                          action: startGroup)
-                                .padding(.top, Sizes.rowTop)
-                            ForEach(face.toJoin) { group in
-                                GroupJoinRow(group: group, joined: joined, tile: Sizes.tile, corner: Sizes.tileCorner,
-                                             font: .apple(16, weight: .semibold), side: 0, height: nil)
+                    .transition(.identity)
+                } else {
+                    if let going = face.going, !going.isEmpty {
+                        section("Going")
+                        card {
+                            ForEach(going) { event in
+                                Button { openEvent(event.item) } label: { goingRow(event) }
+                                    .buttonStyle(.press(.squish))
                                     .padding(.top, Sizes.rowTop)
                             }
                         }
+                    }
+
+                    if !face.groups.isEmpty {
+                        section("Groups")
+                        groupsCard(top: ProfileMetric.cardTop)
                     }
                 }
             }
@@ -286,24 +323,13 @@ struct ProfilePage<Buttons: View, Side: View>: View {
 
     // MARK: The head
 
-    /// The picture at the left with your buttons beside it, then the name, the bio or "+ Add bio" and
-    /// the counts under it, all on the left (Luma's).
+    /// Instagram's own profile head: the picture at the left with the counts beside it, then the name, the bio
+    /// or "+ Add bio", and the equal buttons, all on the left.
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Beside the picture, or under it once they no longer fit (the largest text sizes).
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 0) {
-                    photo
-                    Spacer(minLength: ProfileMetric.sideGap)
-                    sideButtons
-                        .padding(.top, ProfileMetric.sideMiddle(pictureTop: 0, coverFoot: nil) - ProfileMetric.side / 2)
-                        .frame(minHeight: ProfileMetric.picture + ProfileMetric.sideOverhang, alignment: .top)
-                        .padding(.bottom, -ProfileMetric.sideOverhang)
-                }
-                VStack(alignment: .leading, spacing: ProfileMetric.sideUnder) {
-                    photo
-                    sideButtons
-                }
+            HStack(spacing: ProfileMetric.countsGap) {
+                photo
+                counts
             }
 
             Group {
@@ -347,24 +373,76 @@ struct ProfilePage<Buttons: View, Side: View>: View {
 
             if let link = face.linkedin { linkedinPill(link) }
 
-            let counts = ProfileFace.counts(friends: face.friends, following: face.following,
-                                            followers: face.followers)
-            // The counts, or their skeleton while the read is out, in one place, cross-fading, so the
-            // lists under them never move when the counts land (docs/rules/design.md, "Loading"). No
-            // counts, a failed read or the quiet account: no row and no gap.
-            if !counts.isEmpty || face.countsLoading {
-                ZStack(alignment: .leading) {
-                    if counts.isEmpty {
-                        countsSkeleton.transition(.opacity)
-                    } else {
-                        countsRow(counts).transition(.opacity)
-                    }
-                }
-                .padding(.top, ProfileMetric.countsTop)
-                .transition(.opacity)
-            }
+            HStack(spacing: ProfileMetric.buttonsGap) { row() }
+                .padding(.top, ProfileMetric.buttonsTop)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Your tab strip, Instagram's: three glyphs edge to edge, the picked one ink with the line under it, which
+    /// slides to the next on a tap. Taps only, so the Agenda keeps its sideways swipe (Jesse, you-tab 15).
+    private var tabStrip: some View {
+        HStack(spacing: 0) {
+            ForEach(ProfileTab.allCases, id: \.self) { item in
+                Button {
+                    guard tab != item else { return }
+                    Haptics.selection()
+                    withAnimation(reduceMotion ? nil : Motion.smooth) { tab = item }
+                } label: {
+                    tabGlyph(item)
+                        .foregroundStyle(tab == item ? Hue.ink : Hue.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: ProfileMetric.tabHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.squish))
+                // Outside the press, so the line holds still while the glyph squishes.
+                .overlay(alignment: .bottom) {
+                    if tab == item {
+                        Hue.ink
+                            .frame(height: ProfileMetric.tabLine)
+                            .matchedGeometryEffect(id: "line", in: tabLine)
+                    }
+                }
+                .accessibilityLabel(item.label)
+                .accessibilityAddTraits(tab == item ? .isSelected : [])
+            }
+        }
+        .background(alignment: .bottom) { Hue.hairline.frame(height: ProfileMetric.tabRule) }
+        .padding(.horizontal, -ProfileMetric.pictureSide)
+        .padding(.top, ProfileMetric.tabsTop)
+    }
+
+    @ViewBuilder
+    private func tabGlyph(_ item: ProfileTab) -> some View {
+        switch item {
+        case .going: Image(systemName: "calendar").font(.glyph(ProfileMetric.tabGlyph))
+        // Search's group icon, as a Group with no logo shows.
+        case .groups: Image(systemName: "person.2").font(.glyph(ProfileMetric.tabGlyph))
+        // The app's own heart, as the Liked row had it.
+        case .liked: FeedActionGlyphView(glyph: .heart, size: ProfileMetric.tabGlyph)
+        }
+    }
+
+    /// Your Groups, Start a group and, until you're in one, Groups to join; a neighbour's Groups.
+    private func groupsCard(top: CGFloat) -> some View {
+        card(top: top) {
+            ForEach(face.groups) { group in
+                Button { openGroup(group) } label: { groupRow(group) }
+                    // A logo or the glyph keeps its squish (framed-card 04).
+                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .picture(corner: 0) : .squish))
+                    .padding(.top, Sizes.rowTop)
+            }
+            if let startGroup {
+                StartGroupRow(tile: Sizes.tile, corner: Sizes.tileCorner, font: .apple(16, weight: .semibold),
+                              action: startGroup)
+                    .padding(.top, Sizes.rowTop)
+                ForEach(face.toJoin) { group in
+                    GroupJoinRow(group: group, joined: joined, tile: Sizes.tile, corner: Sizes.tileCorner,
+                                 font: .apple(16, weight: .semibold), side: 0, height: nil)
+                        .padding(.top, Sizes.rowTop)
+                }
+            }
+        }
     }
 
     /// LinkedIn's logo alone in a grey pill (LinkedIn's rules: never beside words). A tap opens their page in
@@ -410,65 +488,56 @@ struct ProfilePage<Buttons: View, Side: View>: View {
         .accessibilityHint(face.avatarUrl == nil ? "" : "Opens it larger")
     }
 
-    /// The buttons beside the picture: on your own page Edit profile with Jesse's palette, then the round
-    /// map; on a neighbour's their one button.
-    @ViewBuilder
-    private var sideButtons: some View {
-        if let edit {
-            HStack(spacing: ProfileMetric.sideGap) {
-                Button(action: edit) {
-                    SideCapsule {
-                        Text("Edit profile")
-                        Image(decorative: "Palette")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(height: ProfileMetric.sideIcon)
-                    }
-                }
-                .buttonStyle(.press(.squish))
-                // The squish without a haptic, as the Town bar's disc: opening the map is not a commit.
-                Button(action: openMap) {
-                    SideCircle { Image(systemName: "map") }
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel("Map")
+    /// The counts beside the picture, or their skeleton while the read is out, in one place, cross-fading, so
+    /// nothing under them moves when they land (docs/rules/design.md, "Loading"). A failed read or the quiet
+    /// account: the room stays empty.
+    private var counts: some View {
+        let counts = ProfileFace.counts(friends: face.friends, following: face.following, followers: face.followers)
+        return ZStack {
+            if !counts.isEmpty {
+                countColumns(counts).transition(.opacity)
+            } else if face.countsLoading {
+                countsSkeleton.transition(.opacity)
             }
-        } else {
-            side()
+        }
+        .frame(maxWidth: .infinity)
+        // Beside an 80 pt picture three words fit only up to the largest standard size (picked).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// Instagram's columns: each count its number over its word, sharing the room evenly. On your own page each
+    /// opens its list, one button each to VoiceOver; on a neighbour's each reads as one line. Each is known by
+    /// its word, so a count that arrives slides the others over.
+    private func countColumns(_ counts: [(number: Int, word: String)]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(counts, id: \.word) { part in
+                let column = countColumn(number: Text("\(part.number)"), word: part.word)
+                    .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)
+                if let open = opens(part.word) {
+                    Button(action: open) { column.contentShape(Rectangle()) }
+                        .buttonStyle(.press(.squish))
+                        .accessibilityLabel("\(part.number) \(part.word)")
+                } else {
+                    column
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(part.number) \(part.word)")
+                }
+            }
         }
     }
 
-    /// The counts on one line, "24 friends  9 following  3 followers", the numbers in ink, the words grey,
-    /// or one under another when the line won't hold them. VoiceOver reads them as one line, or, on your own
-    /// page where each opens its list (Instagram's counts), one button each. Each is known by its word, so
-    /// a count that arrives slides the others over, never cross-fading one into its neighbour's place.
-    private func countsRow(_ counts: [(number: Int, word: String)]) -> some View {
-        let tappable = counts.contains { opens($0.word) != nil }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: ProfileMetric.countGap) { countParts(counts) }
-            VStack(alignment: .leading, spacing: ProfileMetric.countLines) { countParts(counts) }
-        }
-        .accessibilityElement(children: tappable ? .contain : .ignore)
-        .accessibilityLabel(tappable ? "" : counts.map { "\($0.number) \($0.word)" }.joined(separator: ", "))
-    }
-
-    @ViewBuilder
-    private func countParts(_ counts: [(number: Int, word: String)]) -> some View {
-        ForEach(counts, id: \.word) { part in
-            let words = Text("\(Text("\(part.number)").fontWeight(.semibold).foregroundStyle(Hue.ink)) \(part.word)")
-                .font(.apple(16))
+    private func countColumn(number: Text, word: String) -> some View {
+        VStack(spacing: ProfileMetric.countWordGap) {
+            number
+                .font(.apple(17, weight: .semibold))
                 .monospacedDigit()
+                .foregroundStyle(Hue.ink)
+            Text(word)
+                .font(.apple(15))
                 .foregroundStyle(Hue.inkSecondary)
-                .lineLimit(1)
-                .fixedSize()
-            if let open = opens(part.word) {
-                Button(action: open) { words.contentShape(TapArea()) }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel("\(part.number) \(part.word)")
-            } else {
-                words
-            }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 
     /// The list a count opens: your friends, your follows and your followers, on your own page only.
@@ -481,21 +550,18 @@ struct ProfilePage<Buttons: View, Side: View>: View {
         }
     }
 
-    /// The counts' place while their read is out: three short blocks on the line, each as wide as a count
-    /// and the line as tall as the text it stands in for (the text is there, hidden), so the row that lands
-    /// takes exactly this height.
+    /// The counts' place while their read is out: the three columns with a short block where each number will
+    /// be, the words already there, so the columns that land take exactly this room.
     private var countsSkeleton: some View {
-        HStack(spacing: ProfileMetric.countGap) {
-            ForEach(0..<ProfileMetric.countSkeletons, id: \.self) { _ in
-                Text(verbatim: "24 following")
-                    .font(.apple(16))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .hidden()
-                    .overlay {
+        HStack(spacing: 0) {
+            ForEach(["friends", "following", "followers"], id: \.self) { word in
+                countColumn(number: Text(verbatim: "24"), word: word)
+                    .overlay(alignment: .top) {
                         SkeletonBlock(cornerRadius: ProfileMetric.countSkeletonHeight / 2, color: Hue.onboardingField)
-                            .frame(height: ProfileMetric.countSkeletonHeight)
+                            .frame(width: 2 * ProfileMetric.picture / 5, height: ProfileMetric.countSkeletonHeight)
+                            .padding(.top, ProfileMetric.countSkeletonHeight / 2)
                     }
+                    .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)
             }
         }
         .shimmering()
@@ -512,7 +578,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
     }
 
     /// A list's rows in a white card on the grey, the Agenda card's: its corners, shadow and hairline.
-    private func card<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+    private func card<Rows: View>(top: CGFloat = ProfileMetric.cardTop, @ViewBuilder _ rows: () -> Rows) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) { rows() }
             .padding(.horizontal, ProfileMetric.cardInset)
@@ -522,7 +588,7 @@ struct ProfilePage<Buttons: View, Side: View>: View {
                     .modifier(CardShadow())
                     .overlay { shape.strokeBorder(Hue.hairline, lineWidth: ProfileMetric.cardLine) }
             }
-            .padding(.top, ProfileMetric.cardTop)
+            .padding(.top, top)
     }
 
     /// The Group page's date tile ("OCT" over "31"), then the Event and when.
@@ -626,10 +692,10 @@ private struct ProfilePhotoView: View {
     }
 }
 
-/// A button beside the picture (profile-left), drawn 36 pt tall (taller only with large text) and 44 to
-/// the finger, with round ends, as wide as its words, 16 pt in: white words on ink (your Edit profile, a
-/// neighbour's Add friend and Confirm), or `light`, ink words on white with a hairline round it (Cancel
-/// request, Delete and Friends), the mock's `.bk` and `.wt`.
+/// A button beside a Place's logo (profile-left), drawn 36 pt tall (taller only with large text) and 44 to
+/// the finger, with round ends, as wide as its words, 16 pt in: white words on ink (Post, Follow), or
+/// `light`, ink words on white with a hairline round it (Waiting for approval, Following), the mock's `.bk`
+/// and `.wt`.
 struct SideCapsule<Content: View>: View {
     var light = false
     @ViewBuilder let content: () -> Content
@@ -654,7 +720,7 @@ struct SideCapsule<Content: View>: View {
 }
 
 /// The round button beside the picture: an ink glyph on a white disc with a hairline and a soft lift,
-/// 36 pt drawn and 44 to the finger. Your map, and a Place's (profile-left 03).
+/// 36 pt drawn and 44 to the finger. A Place's map (profile-left 03).
 struct SideCircle<Glyph: View>: View {
     @ViewBuilder let glyph: () -> Glyph
 

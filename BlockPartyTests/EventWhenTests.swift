@@ -80,4 +80,27 @@ final class EventWhenTests: XCTestCase {
         XCTAssertNil(EventWhen(date: "2026-10-23", time: "9 AM", endAt: nil)?.dayWord(now))
         XCTAssertNil(EventWhen(date: "Oct 21", time: "9 AM", endAt: nil))
     }
+
+    /// Location's weather hour (BP app inside-cards 38): the start's, on the hour; the hour now while it's on; noon on an
+    /// all-day one's day; none once over, past Apple Weather's 10 days, or with a time we can't read.
+    func testTheWeatherHourIsTheStartsTheHourNowOrNoon() {
+        NSTimeZone.default = TimeZone(identifier: "America/Los_Angeles")!
+        defer { NSTimeZone.default = TimeZone.current }
+        let now = at(10, 42)
+        let evening = EventWhen(date: "2026-10-23", time: "7:30 PM", endAt: nil)!
+        XCTAssertEqual(evening.weatherHour(now, allDay: false), at(19, plusDays: 2), "7:30 PM asks for 7 PM's hour, Town time")
+        XCTAssertEqual(EventWhen(date: "2026-10-21", time: "9 AM", endAt: at(12))!.weatherHour(now, allDay: false), at(10),
+                       "on now: the hour now")
+        XCTAssertNil(EventWhen(date: "2026-10-21", time: "8 AM", endAt: at(10))!.weatherHour(now, allDay: false), "over")
+        XCTAssertNotNil(EventWhen(date: "2026-10-30", time: "9 AM", endAt: nil)!.weatherHour(now, allDay: false), "9 days on")
+        XCTAssertNil(EventWhen(date: "2026-11-01", time: "9 AM", endAt: nil)!.weatherHour(now, allDay: false), "11 days on")
+        XCTAssertNil(EventWhen(date: "2026-10-23", time: "after dark", endAt: nil)!.weatherHour(now, allDay: false),
+                     "no time we can read")
+        let fair = EventWhen(date: "2026-10-23", time: nil, endAt: nil, allDay: true)!
+        XCTAssertEqual(fair.weatherHour(now, allDay: true), at(12, plusDays: 2), "all day: noon")
+        let today = EventWhen(date: "2026-10-21", time: nil, endAt: nil, allDay: true)!
+        XCTAssertEqual(today.weatherHour(at(15, 20), allDay: true), at(15), "all day, past noon: the hour now")
+        let exhibit = EventWhen(date: "2026-10-16", time: nil, endAt: at(0, plusDays: 4))!
+        XCTAssertEqual(exhibit.weatherHour(now, allDay: false), at(10), "on over days: the hour now")
+    }
 }

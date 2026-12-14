@@ -159,10 +159,7 @@ struct BlockPartyTabBar: View {
     var friendsDot = false
     /// What VoiceOver reads for Friends when the dot says something.
     var friendsLabel: String? = nil
-    /// A business account's bar: Create, Instagram's plus in a square, in Friends' slot; a tap opens New post
-    /// (Jesse, 2026-12-06, business-accounts 03).
-    var create = false
-    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town;
+    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town and You;
     /// 0 elsewhere, where the bar stretches back into it (BP app backlog 45).
     var room: CGFloat = 0
 
@@ -219,7 +216,7 @@ struct BlockPartyTabBar: View {
                 Items(tabs: tabs, selection: selection, capsuleWidth: width, onSelect: onSelect,
                       avatarURL: avatarURL, place: place, lensX: lens == nil ? nil : bubbleX,
                       searchSwoops: searchSwoops, friendsDot: friendsDot, friendsLabel: friendsLabel,
-                      create: create, dark: colorScheme == .dark)
+                      dark: colorScheme == .dark)
             }
             .contentShape(Rectangle())
             .gesture(
@@ -370,8 +367,6 @@ struct BlockPartyTabBar: View {
         /// A new friend request's dot on the Friends icon.
         var friendsDot = false
         var friendsLabel: String? = nil
-        /// Create in Friends' slot (`BlockPartyTabBar.create`).
-        var create = false
         /// Dark mode: the glass is dark, so the icons take the dark ramp's light ink, as
         /// Instagram's dark bar draws white icons (BP app backlog 36).
         var dark = false
@@ -400,11 +395,7 @@ struct BlockPartyTabBar: View {
                         .frame(width: TabBarMetric.bubbleWidth(capsuleWidth: capsuleWidth, tabs: tabs), height: TabBarMetric.height)
                         .contentShape(Rectangle())
                         .accessibilityShowsLargeContentViewer {
-                            if tab == .friends, create {
-                                Label("New post", systemImage: Self.createSymbol)
-                            } else {
-                                Label(tab.title, systemImage: selection == tab ? tab.selectedSymbol : tab.symbol)
-                            }
+                            Label(tab.title, systemImage: selection == tab ? tab.selectedSymbol : tab.symbol)
                         }
                         .position(x: centreX(tab), y: TabBarMetric.height / 2)
                 }
@@ -434,7 +425,7 @@ struct BlockPartyTabBar: View {
                 symbol(tab, selected: selected)
                     // Outside the symbol's no-animation transaction, so the dot grows in.
                     .overlay(alignment: .topTrailing) {
-                        if tab == .friends, friendsDot, !create {
+                        if tab == .friends, friendsDot {
                             UnreadDot(ring: Hue.surface.onLightCanvas,
                                       inkRight: TabBarMetric.friendsInkRight, inkTop: TabBarMetric.friendsInkTop)
                         }
@@ -449,9 +440,6 @@ struct BlockPartyTabBar: View {
                     MagnifierGlyph(size: TabBarMetric.searchGlyphSize, bold: selected, swoops: searchSwoops)
                 } else if tab == .town {
                     HouseGlyph(filled: selected)
-                } else if tab == .friends, create {
-                    Image(systemName: Self.createSymbol)
-                        .font(.glyph(TabBarMetric.iconSize))
                 } else {
                     Image(systemName: selected ? tab.selectedSymbol : tab.symbol)
                         .font(.glyph(TabBarMetric.iconSize))
@@ -472,13 +460,10 @@ struct BlockPartyTabBar: View {
                 .position(x: centreX(tab), y: TabBarMetric.height / 2)
                 .accessibilityElement(children: .ignore)
                 // The bar shows no words; VoiceOver still names each tab, Friends too (five-tabs 17).
-                .accessibilityLabel(tab == .friends ? create ? "New post" : friendsLabel ?? tab.title : tab.title)
+                .accessibilityLabel(tab == .friends ? friendsLabel ?? tab.title : tab.title)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { onSelect(tab) }
         }
-
-        /// Instagram's Create: a plus in a rounded square, never filled (it opens New post, it is never the tab up).
-        static let createSymbol = "plus.app"
 
         private func centreX(_ tab: Tab) -> CGFloat {
             TabBarMetric.centreX(of: tab, capsuleWidth: capsuleWidth, tabs: tabs)

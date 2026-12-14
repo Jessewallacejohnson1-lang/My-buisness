@@ -49,6 +49,25 @@ nonisolated struct EventWhen: Hashable {
         }
     }
 
+    /// The hour whose weather an Event page's Location shows (BP app inside-cards 38), on the hour in the Town's time:
+    /// the hour now while it's on, else its start's; an all-day one noon on its day, or the hour now once past noon.
+    /// nil once over, with no time we can read ("after dark"), or past Apple Weather's 10 days of hours.
+    func weatherHour(_ now: Date, allDay: Bool) -> Date? {
+        guard now < end else { return nil }
+        let at: Date
+        if isOn(now) {
+            at = now
+        } else if timed {
+            at = start
+        } else if allDay, let noon = Town.gregorian.date(bySettingHour: 12, minute: 0, second: 0, of: start) {
+            at = max(noon, now)
+        } else {
+            return nil
+        }
+        guard at.timeIntervalSince(now) < 10 * 86400 else { return nil }
+        return Town.gregorian.dateInterval(of: .hour, for: at)?.start
+    }
+
     /// "Today", "Tonight" (from 5 PM) or "Tomorrow"; nil any other day.
     func dayWord(_ now: Date) -> String? {
         switch Town.days(from: now, to: start) {

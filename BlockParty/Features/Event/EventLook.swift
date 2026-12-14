@@ -216,8 +216,8 @@ enum EventLook {
     static let fades: [UInt32] = [0x618DBE, 0xAD776D]
     /// Luma's sections (`luma-event-location.jpg`, measured): the head Semibold 17 in white at 60%, 29.2 under what's
     /// above it and a hairline (white at 16%) 8.8 under its frame; the place Bold 20 11.5 under the line over the address
-    /// Semibold 16 in the head's grey; the map 11.4 under it, 160 pt with 16 pt corners; the next head 23.9 under the
-    /// map. The host: a 36 pt picture 17.8 under the line, the name Bold 19 starting 4 above it, 12.7 to its right,
+    /// Semibold 16 in the head's grey; the map 160 pt (in Location's card since inside-cards 38); the next head 23.9 under
+    /// the map. The host: a 36 pt picture 17.8 under the line, the name Bold 19 starting 4 above it, 12.7 to its right,
     /// over the kind Semibold 16; Follow 70 x 32, 2 under the picture's top. About's words 14.9 under its line.
     static let lumaHead: CGFloat = 17
     static let lumaGrey: Double = 0.6
@@ -228,10 +228,27 @@ enum EventLook {
     static let lumaPlaceTop: CGFloat = 11.5
     static let lumaAddress: CGFloat = 16
     static let lumaAddressGap: CGFloat = 1
-    static let lumaMapTop: CGFloat = 11.4
     static let lumaMap: CGFloat = 160
-    static let lumaMapCorner: CGFloat = 16
     static let lumaMapFoot: CGFloat = 23.9
+    /// The place and its map are one card (Jesse, 2026-12-14: "make the top of it connect like this photo", Apple
+    /// Invites' Directions, `references/event-weather/`): the date card's fill, rim and corners, the place's letters 31
+    /// under the card's top and the map 20.7 under the address's baseline, as Apple Invites measures, 20 in from the
+    /// sides as the date card's rows; the map flush to the card's sides and foot.
+    static let lumaCardTop: CGFloat = 27.5
+    static let lumaCardMap: CGFloat = 16.7
+    /// The weather (inside-cards 38), Luma's: its icon about 23 x 17 at the place's right, the temperature in the
+    /// address's look at its right, in a 40 pt column kept from the first frame so nothing wraps when it comes in.
+    static let lumaWeather: CGFloat = 17
+    static let lumaWeatherColumn: CGFloat = 40
+    static let lumaWeatherGap: CGFloat = 12
+    /// Apple's Weather mark on the map's bottom left, where Luma's map has Apple's "Maps Legal": 47 wide as Apple
+    /// Invites' mark (Apple's image is 5.45 to 1 with no margin, so 8.6 tall), 10.5 in and 9 up, "Legal" 10 pt 9 to
+    /// its right, in one 44 pt tall button.
+    static let weatherMark: CGFloat = 8.6
+    static let weatherMarkInset: CGFloat = 10.5
+    static let weatherMarkFoot: CGFloat = 9
+    static let weatherLegal: CGFloat = 10
+    static let weatherLegalGap: CGFloat = 9
     static let lumaHostTop: CGFloat = 17.8
     static let lumaHostFace: CGFloat = 36
     static let lumaHostGap: CGFloat = 12.7
@@ -850,9 +867,11 @@ struct EventSmallMap: View {
     let shot: UIImage?
     /// The still came back, made or not, so the no-picture pin lands even with none.
     var tried = false
-    /// Luma's map on the no-photo page: 160 pt with 16 pt corners.
+    /// Luma's map on the no-photo page: 160 pt, its corners Location's card's.
     var corner: CGFloat = EventLook.smallMapCorner
     var height: CGFloat = EventLook.smallMap
+    /// Its own hairline edge; off inside Location's card, whose rim goes round the map too.
+    var rim = true
     let action: () -> Void
 
     var body: some View {
@@ -872,7 +891,7 @@ struct EventSmallMap: View {
             .frame(height: height)
             .pictureGrows()
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) }
+            .overlay { if rim { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) } }
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.glyph(EventLook.smallMapGrowGlyph, weight: .semibold))
