@@ -457,13 +457,16 @@ struct InsightsRow: View {
 
 /// The change on the period before: "—" until there is one, then Apple's green ↗ or a grey ↘; "vs" its dates.
 struct InsightsChange: View {
-    let change: Int?
+    /// In percent; nil shows "—".
+    let change: Double?
     let read: Insights
+    /// Followers' "9.2%" (business-accounts 26); the cards keep the whole percent.
+    var tenths = false
 
     var body: some View {
         HStack(spacing: 5) {
             if let change {
-                Text("\(change >= 0 ? "↗" : "↘") \(abs(change))%")
+                Text("\(change >= 0 ? "↗" : "↘") \(tenths ? InsightsWords.percent(change) : "\(Int(abs(change).rounded()))%")")
                     .foregroundStyle(change >= 0 ? Hue.now : Hue.inkSecondary)
             } else {
                 Text("—").font(.sansSemibold(16)).foregroundStyle(Hue.ink)
