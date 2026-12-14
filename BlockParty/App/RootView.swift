@@ -57,10 +57,11 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's has Insights second (and Create in Friends' slot); a
-    /// neighbour's is Town, Friends, Search and You (five-tabs 17).
+    /// The tabs a bar shows, in order: an Owner's is Town, Insights, Search and You (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends, Search and You
+    /// (five-tabs 17).
     static func bar(business: Bool) -> [Tab] {
-        business ? allCases : allCases.filter { $0 != .insights }
+        allCases.filter { $0 != (business ? .friends : .insights) }
     }
 }
 
@@ -696,7 +697,6 @@ struct MainTabsView: View {
                                      friendsDot: friendsBook.dot || chats.unread,
                                      friendsLabel: friendsBook.dot ? "Friends, new friend request"
                                          : chats.unread ? "Friends, unread message" : nil,
-                                     create: session.owner.business,
                                      room: posting ? PostButtonMetric.room : 0)
                     PostButton(shown: posting, compact: tabBarCompact, reveal: reveal, action: openPost)
                         .padding(.trailing, TabBarMetric.margin)
@@ -889,12 +889,6 @@ struct MainTabsView: View {
     /// real change. Town tapped again goes to its top, then reads again, as Instagram's
     /// Home does (BP app town-feed 61); the other tabs' second tap is a no-op.
     private func select(_ newTab: Tab) {
-        // A business account's Create, in Friends' slot: New post, and the tab stays (business-accounts 03).
-        if newTab == .friends, session.owner.business {
-            Haptics.selection()
-            creating = true
-            return
-        }
         guard newTab != tabs.going else {
             if newTab == .town {
                 Haptics.selection()

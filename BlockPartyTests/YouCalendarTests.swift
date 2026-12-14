@@ -699,6 +699,13 @@ final class YouCalendarTests: XCTestCase {
         for tab in [Tab.insights, .friends, .search] { XCTAssertFalse(PostButton.shows(on: tab, asPlace: false), "\(tab)") }
     }
 
+    /// Four tabs each: a neighbour's Town, Friends, Search and You; an Owner's Insights in Friends' place, with no Create
+    /// tab, since the Post button posts (Jesse, 2026-12-14, you-tab 15).
+    func testANeighboursBarAndAnOwnersHaveFourTabs() {
+        XCTAssertEqual(Tab.bar(business: false), [.town, .friends, .search, .you])
+        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .search, .you])
+    }
+
     /// `get_profile` before it said how many they follow still reads, bio and friends with it;
     /// after, it carries the count (BP app references/profile-middle).
     func testProfileExtrasReadWithAndWithoutFollowing() throws {

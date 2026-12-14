@@ -73,7 +73,7 @@ struct ProfileView: View {
                     liked: LikedList(model: likes), business: business, canSwitch: owner.linked != nil) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
-                // A business account's tab bar has Create where Friends was: Messages comes here until Switch
+                // A business account's tab bar has no Friends tab: Messages comes here until Switch
                 // (Jesse, 2026-12-06, business-accounts 03 and 09).
                 if owner.business { MessagesPlane(circled: true) }
                 // Instagram's ☰ for Settings (you-tab 15).
