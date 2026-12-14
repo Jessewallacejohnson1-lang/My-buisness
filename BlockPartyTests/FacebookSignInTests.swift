@@ -123,4 +123,14 @@ final class FacebookSignInTests: XCTestCase {
         store.skipFriends()
         XCTAssertEqual(store.requests, ["u1"], "Not now on Contacts keeps the Facebook picks")
     }
+
+    func testContactsCountsOnlyItsOwnTicks() {
+        let store = store(offered: false)
+        store.facebookFriends = [FacebookFriend(id: "u1", name: "Ann Lee", avatarUrl: nil, town: nil)]
+        store.toggleRequest("u1")
+        XCTAssertEqual(store.contactsButton, "Next", "a Facebook pick isn't counted on Contacts")
+        store.toggleRequest("c1")
+        XCTAssertEqual(store.contactsButton, "Add 1 friend")
+        XCTAssertEqual(store.requests, ["u1", "c1"], "both still go")
+    }
 }

@@ -32,25 +32,27 @@ struct OnboardingFacebookAsk: View {
 
     var body: some View {
         GeometryReader { geo in
-            // The 402 pt mock's spots, centred on a wider or narrower phone.
-            let shift = (geo.size.width - 402) / 2
+            // The 402 pt mock's spots, centred on a wider or narrower phone; a phone shorter than the mock's 874 pt
+            // draws the faces smaller and higher, so the words stay clear of Next (as Find your friends does).
+            let k = min(1, geo.size.height / 874)
+            let shift = (geo.size.width - 402 * k) / 2
             ZStack(alignment: .topLeading) {
                 // The faces are decoration: at the accessibility text sizes they step aside for the words.
                 if !textSize.isAccessibilitySize {
                     ForEach(Array(FacebookMetric.faces.enumerated()), id: \.offset) { index, face in
-                        photo(face.photo, size: face.size)
-                            .offset(x: face.x + shift, y: face.y)
+                        photo(face.photo, size: face.size * k)
+                            .offset(x: face.x * k + shift, y: face.y * k)
                             .scaleEffect(shown || reduceMotion ? 1 : 0.9)
                             .opacity(shown ? 1 : 0)
                             .animation(rise(delay: 0.04 * Double(index), duration: 0.5), value: shown)
                     }
                     Image(.facebookF)
                         .resizable()
-                        .frame(width: FacebookMetric.badge.size - 2 * FacebookMetric.ring,
-                               height: FacebookMetric.badge.size - 2 * FacebookMetric.ring)
+                        .frame(width: FacebookMetric.badge.size * k - 2 * FacebookMetric.ring,
+                               height: FacebookMetric.badge.size * k - 2 * FacebookMetric.ring)
                         .padding(FacebookMetric.ring)
                         .background(Circle().fill(Hue.bigArtCanvas))
-                        .offset(x: FacebookMetric.badge.x + shift, y: FacebookMetric.badge.y)
+                        .offset(x: FacebookMetric.badge.x * k + shift, y: FacebookMetric.badge.y * k)
                         .scaleEffect(shown || reduceMotion ? 1 : 0.6)
                         .opacity(shown ? 1 : 0)
                         .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.62).delay(0.22),
@@ -59,7 +61,7 @@ struct OnboardingFacebookAsk: View {
                 }
                 words
                     .frame(width: geo.size.width - 2 * FollowGridMetric.gutter)
-                    .offset(x: FollowGridMetric.gutter, y: textSize.isAccessibilitySize ? 140 : FacebookMetric.wordsTop)
+                    .offset(x: FollowGridMetric.gutter, y: textSize.isAccessibilitySize ? 140 : FacebookMetric.wordsTop * k)
             }
         }
         .ignoresSafeArea(.container)

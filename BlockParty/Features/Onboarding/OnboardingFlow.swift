@@ -58,8 +58,7 @@ enum OnboardingStep: Int, CaseIterable {
     /// Welcome draws no circle, nor do the Name and Photo steps, Birthday (its art is the cake) or Follow 3.
     var symbol: String {
         switch self {
-        case .welcome, .facebook, .profile, .called, .photo: "person"
-        case .facebookFriends: "person.2"
+        case .welcome, .facebook, .profile, .called, .photo, .facebookFriends: "person"
         case .birthday:  "birthday.cake"
         case .interests: "heart"
         case .follow:    "mappin.and.ellipse"
@@ -303,9 +302,16 @@ final class OnboardingStore {
         if let i = requests.firstIndex(of: id) { requests.remove(at: i) } else { requests.append(id) }
     }
 
+    /// The people ticked on Contacts: the Facebook friends picked a step before go too, but aren't counted here
+    /// (BP app friends 09).
+    var contactRequests: [String] {
+        let facebook = Set(facebookFriends.map(\.id))
+        return requests.filter { !facebook.contains($0) }
+    }
+
     /// Contacts' one button (onboarding 37, mock v8): "Add 2 friends" as people are ticked, "Next" with none.
     var contactsButton: String {
-        switch requests.count {
+        switch contactRequests.count {
         case 0: "Next"
         case 1: "Add 1 friend"
         case let n: "Add \(n) friends"
@@ -422,7 +428,7 @@ final class OnboardingStore {
             let any = follows.contains { $0.type == .activity || schools.contains($0) }
             return OnboardingNext(title: any ? "Next" : "Skip", allowed: true)
         case .friends: return OnboardingNext(title: "Next", allowed: true, action: .askContacts)
-        case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: requests.count)
+        case .contacts: return OnboardingNext(title: contactsButton, allowed: true, count: contactRequests.count)
         case .alerts: return OnboardingNext(title: "Next", allowed: true, action: .askAlerts)
         }
     }
@@ -1252,10 +1258,7 @@ struct OnboardingFlow: View {
     /// gives up quietly (no signal, a refusal): that step is asked, or skipped (friends 09).
     private func fillFromFacebook() async {
         guard let token = AuthStore.shared.facebookToken else { store.facebookLinked = true; return }
-        let profile = await FacebookGraph.profile(token: token) ?? FacebookProfile()
-        var picture: Data?
-        if let url = profile.picture { picture = await FacebookGraph.photo(url) }
-        store.fill(from: profile, photo: picture)
+        // The friends read starts first, beside the profile's, so it lands before Birthday more often.
         Task { [store] in
             guard let data = try? await Supabase.app.invoke("facebook-friends", ["facebook_token": token]) else { return }
             struct Answer: Decodable { let friends: [FacebookFriend] }
@@ -1263,6 +1266,10 @@ struct OnboardingFlow: View {
             guard store.step.rawValue < OnboardingStep.birthday.rawValue else { return }
             store.facebookFriends = (try? JSONDecoder().decode(Answer.self, from: data).friends) ?? []
         }
+        let profile = await FacebookGraph.profile(token: token) ?? FacebookProfile()
+        var picture: Data?
+        if let url = profile.picture { picture = await FacebookGraph.photo(url) }
+        store.fill(from: profile, photo: picture)
     }
 
     /// Find your friends' Next: Apple's contacts prompt, which answers at once when it was settled
