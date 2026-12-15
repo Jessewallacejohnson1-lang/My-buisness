@@ -296,9 +296,12 @@ struct EditPlaceSheet: View {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
             }
         }
+        // A filled photo spills past its tile: it would take the next tile's ✕ tap.
+        .allowsHitTesting(false)
         .frame(width: Metric.tile.width, height: Metric.tile.height)
         .background(Hue.fill)
         .clipShape(RoundedRectangle(cornerRadius: Metric.tileCorner, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Metric.tileCorner, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             if cover {
                 Text("Cover")
