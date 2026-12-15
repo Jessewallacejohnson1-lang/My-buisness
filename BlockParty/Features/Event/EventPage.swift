@@ -1191,7 +1191,7 @@ struct EventPage: View {
                     openFullMap(at)
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if let weather { weatherCredit(weather) }
+                    if let weather { WeatherCredit(weather: weather) }
                 }
             }
             .background(.black.opacity(EventLook.musicCardFill), in: shape)
@@ -1273,32 +1273,6 @@ struct EventPage: View {
             .accessibilityHidden(weather == nil)
     }
 
-    /// Apple's Weather mark and "Legal" on the map's bottom left, where Luma's map has Apple's "Maps Legal": Apple asks
-    /// every app that shows its weather to show both. One 44 pt tall button to Apple's legal page.
-    private func weatherCredit(_ weather: EventWeather) -> some View {
-        Button {
-            InAppBrowser.open(weather.legal)
-        } label: {
-            HStack(alignment: .bottom, spacing: EventLook.weatherLegalGap) {
-                Image(uiImage: weather.mark)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: EventLook.weatherMark)
-                Text("Legal")
-                    .appleFont(EventLook.weatherLegal, weight: .medium)
-                    .underline()
-                    .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
-            }
-            .padding(.leading, EventLook.weatherMarkInset)
-            .padding(.trailing, EventLook.weatherMarkInset)
-            .padding(.bottom, EventLook.weatherMarkFoot)
-            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Apple Weather, Legal")
-        .transition(.opacity)
-    }
 
     /// The hour Location's weather is for (inside-cards 38): none for a game or an Event called off.
     private var weatherHour: Date? {

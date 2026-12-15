@@ -2,7 +2,8 @@
 //  EventWeather.swift
 //  Block Party — the weather an Event page's Location shows (BP app inside-cards 38): Apple Weather's forecast for
 //  one hour at the Event's spot (`EventWhen.weatherHour`), as Luma shows it, with Apple's Weather mark and its legal
-//  page, which Apple asks every app that shows its weather to show. No mark, no weather.
+//  page, which Apple asks every app that shows its weather to show. No mark, no weather. Search's map card shows the
+//  Town's weather now the same way (happening-now 12).
 //
 
 import CoreLocation
@@ -23,17 +24,41 @@ struct EventWeather {
     /// The hour's forecast and Apple's mark, or nil when either fails (logged: a page that quietly shows no weather
     /// would go unnoticed).
     static func load(at spot: CLLocationCoordinate2D, hour: Date) async -> EventWeather? {
+        await read(at: spot) { service, place in
+            guard let forecast = try await service.weather(for: place, including: .hourly(startDate: hour, endDate: hour.addingTimeInterval(3600))).first
+            else { return nil }
+            return (forecast.symbolName, forecast.temperature, forecast.condition)
+        }
+    }
+
+    /// Search's map card (happening-now 12): the weather now at `spot`, or tomorrow's high once the card says
+    /// "Happening tomorrow".
+    static func town(at spot: CLLocationCoordinate2D, tomorrow: Bool) async -> EventWeather? {
+        await read(at: spot) { service, place in
+            if tomorrow {
+                let days = try await service.weather(for: place, including: .daily)
+                guard let day = days.first(where: { Calendar.current.isDateInTomorrow($0.date) }) else { return nil }
+                return (day.symbolName, day.highTemperature, day.condition)
+            }
+            let now = try await service.weather(for: place, including: .current)
+            return (now.symbolName, now.temperature, now.condition)
+        }
+    }
+
+    /// One forecast (symbol, temperature, condition) at `spot`, with Apple's mark; nil when either fails, logged.
+    private static func read(at spot: CLLocationCoordinate2D,
+                             _ forecast: (WeatherService, CLLocation) async throws -> (String, Measurement<UnitTemperature>, WeatherCondition)?)
+        async -> EventWeather? {
         let service = WeatherService.shared
-        let place = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
         do {
-            async let hours = service.weather(for: place, including: .hourly(startDate: hour, endDate: hour.addingTimeInterval(3600)))
             async let credit = service.attribution
-            guard let forecast = try await hours.first else { return nil }
+            guard let (symbol, temperature, condition) = try await forecast(service, CLLocation(latitude: spot.latitude, longitude: spot.longitude))
+            else { return nil }
             let attribution = try await credit
             let (data, _) = try await URLSession.shared.data(from: attribution.combinedMarkLightURL)
             guard let mark = UIImage(data: data) else { return nil }
-            return EventWeather(symbol: forecast.symbolName, temperature: degrees(forecast.temperature),
-                                spoken: "\(forecast.condition.description), \(forecast.temperature.formatted(.measurement(width: .wide, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))",
+            return EventWeather(symbol: symbol, temperature: degrees(temperature),
+                                spoken: "\(condition.description), \(temperature.formatted(.measurement(width: .wide, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))",
                                 mark: mark, legal: attribution.legalPageURL)
         } catch {
             Log.network("EventWeather: \(error)")
@@ -59,5 +84,38 @@ struct EventWeather {
     static func degrees(_ temperature: Measurement<UnitTemperature>, locale: Locale = .current) -> String {
         temperature.formatted(.measurement(width: .narrow, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))
             .locale(locale))
+    }
+}
+
+/// Apple's Weather mark and its Legal link, on a map's bottom left wherever its weather shows (Event page, Search's map
+/// card): Apple asks every app that shows its weather to show both.
+struct WeatherCredit: View {
+    let weather: EventWeather
+    /// In from the map's left: the Event page's 10.5; none after the map card's ⓘ.
+    var lead: CGFloat = EventLook.weatherMarkInset
+
+    var body: some View {
+        Button {
+            InAppBrowser.open(weather.legal)
+        } label: {
+            HStack(alignment: .bottom, spacing: EventLook.weatherLegalGap) {
+                Image(uiImage: weather.mark)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: EventLook.weatherMark)
+                Text("Legal")
+                    .appleFont(EventLook.weatherLegal, weight: .medium)
+                    .underline()
+                    .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+            }
+            .padding(.leading, lead)
+            .padding(.trailing, EventLook.weatherMarkInset)
+            .padding(.bottom, EventLook.weatherMarkFoot)
+            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.dim))
+        .accessibilityLabel("Apple Weather, Legal")
+        .transition(.opacity)
     }
 }

@@ -24,6 +24,9 @@ nonisolated enum NowMapFrame {
     static let pillWords: CGFloat = 15
     static let pillPad: CGFloat = 13
     static let growGlyph: CGFloat = 13
+    /// The weather pill's symbol and its gap to the temperature (the mock's 22 pt icon, 6 pt gap).
+    static let weatherGlyph: CGFloat = 15
+    static let weatherGap: CGFloat = 6
     /// Under Search's pills, before the day's row.
     static let top: CGFloat = 14
 
@@ -51,6 +54,9 @@ struct SearchNowMap: View {
     @State private var width: CGFloat = 0
     @State private var shot: UIImage? = SearchNowMap.lastShot?.image
     @State private var open = false
+    /// The Town's weather on the card's top right (happening-now 12): now, or tomorrow's high on "Happening tomorrow".
+    /// Nil until it reads, or when WeatherKit or Apple's mark fails: no pill and no mark.
+    @State private var weather: EventWeather?
     /// Where the small map sits on screen: the full map's swipe down shrinks it back into here. A plain box, so
     /// Search's scroll moving it never redraws the page; the cover reads it as it opens.
     @State private var slot = Slot()
@@ -76,6 +82,14 @@ struct SearchNowMap: View {
             card(bubbles(shown.events), title: shown.tomorrow ? "Happening tomorrow" : "Happening today")
                 .padding(.horizontal, SearchMetric.side)
                 .padding(.top, NowMapFrame.top)
+                // Read again each hour, and when the card turns to tomorrow.
+                .task(id: "\(shown.tomorrow) \(Calendar.current.component(.hour, from: now))") {
+                    #if DEBUG
+                    if LaunchFlags.has(.eventWeather) { weather = .sample; return }
+                    #endif
+                    let read = await EventWeather.town(at: NowMapFrame.center, tomorrow: shown.tomorrow)
+                    if !Task.isCancelled { withAnimation(Motion.smooth) { weather = read } }
+                }
         }
     }
 
@@ -153,6 +167,24 @@ struct SearchNowMap: View {
             .accessibilityHidden(true)
         }
         .overlay(alignment: .topTrailing) {
+            // The weather in the Happening pill's own look: its charcoal, height and words.
+            if let weather {
+                Button { show(nil) } label: {
+                    HStack(spacing: NowMapFrame.weatherGap) {
+                        Image(systemName: weather.symbol)
+                            .symbolRenderingMode(.multicolor)
+                            .font(.glyph(NowMapFrame.weatherGlyph))
+                        Text(weather.temperature).font(.displaySemi(NowMapFrame.pillWords))
+                    }
+                }
+                .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
+                .padding(NowMapFrame.inset)
+                .accessibilityLabel(weather.spoken)
+                .accessibilityHint("Opens the map")
+                .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
             Button { show(nil) } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.glyph(NowMapFrame.growGlyph, weight: .semibold))
@@ -161,7 +193,13 @@ struct SearchNowMap: View {
             .padding(NowMapFrame.inset)
             .accessibilityHidden(true)
         }
-        .overlay(alignment: .bottomTrailing) { MapCredit() }
+        // Mapbox's ⓘ, and Apple's Weather mark and Legal beside it whenever the weather shows.
+        .overlay(alignment: .bottomLeading) {
+            HStack(alignment: .bottom, spacing: 0) {
+                MapCredit()
+                if let weather { WeatherCredit(weather: weather, lead: 0) }
+            }
+        }
         .animation(Motion.smooth, value: shot != nil)
         // Never past the screen's: Search's page first measures far wider (SearchAtRest).
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
