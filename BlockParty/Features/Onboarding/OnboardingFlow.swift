@@ -7,7 +7,7 @@
 //  Next pill 84 pt from the bottom with its slot under it. Only the question moves between
 //  steps. Phone and its texted code are a screen of their own over it (`PhoneSignInScreen`, onboarding 17), behind
 //  `PhoneSignIn`. Profile, Birthday and Find your friends wear the Big art look (onboarding 43, 51), and Interests its
-//  photo circles on the deep Dusk backdrop with white chrome (48); the other steps take theirs in tickets of their own.
+//  photo circles on the blue day sky with white chrome (48, 67); the other steps take theirs in tickets of their own.
 //
 
 import AuthenticationServices
@@ -79,7 +79,7 @@ enum OnboardingStep: Int, CaseIterable {
         }
     }
 
-    /// Interests sits on the deep Dusk backdrop with white words and chrome (onboarding 48), Follow 3 and Schools on
+    /// Interests sits on the blue day sky with white words and chrome (onboarding 48, 67), Follow 3 and Schools on
     /// its night (onboarding 50, 61); the others stay light.
     var deep: Bool { self == .interests || night }
     var night: Bool { self == .follow || self == .schools }
@@ -737,6 +737,11 @@ struct OnboardingFlow: View {
         return keyboardUp ? Self.keyboardClear : Self.slotClear
     }
 
+    /// The scheme the phone, or the app's own setting, asks for: what `colorScheme` was before Interests' white clock.
+    private var ownScheme: ColorScheme {
+        AppearanceStore.shared.choice.colorScheme ?? AppearanceStore.shared.phoneScheme
+    }
+
     /// Out-quint over 0.34 s, the mock's question slide.
     private static let slide: Animation = Motion.outQuint(0.34)
 
@@ -745,8 +750,9 @@ struct OnboardingFlow: View {
         // the chrome rather than off a blank screen, and only the question slides in.
         ZStack {
             questions
-                // Dark words on the account screens' and the Photo step's white, whatever the phone is set to.
-                .environment(\.colorScheme, screen.white ? .light : colorScheme)
+                // Dark words on the account screens' and the Photo step's white, whatever the phone is set to. The
+                // white clock's dark request on Interests stays out of the words: they keep the phone's own scheme.
+                .environment(\.colorScheme, screen.white ? .light : screen == .step(.interests) ? ownScheme : colorScheme)
                 .accessibilityHidden(screen == .step(.welcome) || phone != nil)
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
@@ -779,6 +785,9 @@ struct OnboardingFlow: View {
             AppearanceStore.shared.holdClock("account", white)
         }
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
+        // A white clock over Interests' blue day sky (onboarding 67), which iOS inked black.
+        .onChange(of: screen == .step(.interests), initial: true) { _, sky in AppearanceStore.shared.holdWhiteClock(sky) }
+        .onDisappear { AppearanceStore.shared.holdWhiteClock(false) }
         #if DEBUG
         .onAppear {
             guard let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) else { return }

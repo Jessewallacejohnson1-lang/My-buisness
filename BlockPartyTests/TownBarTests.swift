@@ -433,6 +433,16 @@ final class AppearancePreferenceTests: XCTestCase {
             XCTAssertEqual(store.requestedScheme, .dark)
         }
 
+        // Interests' white clock (onboarding 67): System asks for dark, over any hold; Light and Dark keep theirs.
+        store.choice = .system
+        store.holdWhiteClock(true)
+        XCTAssertEqual(store.requestedScheme, .dark)
+        store.choice = .light
+        XCTAssertEqual(store.requestedScheme, .light)
+        store.choice = .system
+        store.holdWhiteClock(false)
+        XCTAssertEqual(store.requestedScheme, store.phoneScheme, "the Town hold is back")
+
         XCTAssertEqual(AppearanceStore.scheme(of: UITraitCollection(userInterfaceStyle: .dark)), .dark)
         XCTAssertEqual(AppearanceStore.scheme(of: UITraitCollection(userInterfaceStyle: .light)), .light)
         XCTAssertEqual(AppearanceStore.scheme(of: UITraitCollection(userInterfaceStyle: .unspecified)), .light)
