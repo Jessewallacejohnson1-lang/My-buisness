@@ -689,7 +689,12 @@ struct OnboardingFlow: View {
     /// The Name step's box has the keyboard. Every move drops it first, so the keyboard slides down and the
     /// pill rides it, rather than the keyboard vanishing under the step change.
     @FocusState private var naming: NameBox?
-    @State private var keyboardUp = false
+    /// The keyboard's top edge on screen, nil while it is down. The Next pill sits 12 pt over it, measured, not
+    /// carried by the keyboard's safe area: on iOS 27 that left the pill under the keyboard (onboarding-fixes 09).
+    @State private var keyboardTop: CGFloat?
+    /// Where the Next pill's bottom edge sits on screen with no keyboard: the home indicator's safe area.
+    @State private var barFloor: CGFloat = 0
+    private var keyboardUp: Bool { keyboardTop != nil }
     @State private var screenHeight: CGFloat = 874
     @State private var screenWidth: CGFloat = 402
     @Environment(\.displayScale) private var displayScale
@@ -731,6 +736,18 @@ struct OnboardingFlow: View {
     /// What any other step keeps clear: the pill and its slot, or the pill over the keyboard, and 16.
     private static let slotClear: CGFloat = OnboardingNextBar.height + 6 + 44 + 16
     private static let keyboardClear: CGFloat = 12 + OnboardingNextBar.height + 16
+
+    /// The keyboard's top from its end frame, nil when it ends off the screen's bottom (going down, or undocked).
+    static func keyboardTop(_ end: CGRect, screenHeight: CGFloat) -> CGFloat? {
+        guard !end.isNull, end.height > 0, end.minY < screenHeight - 1 else { return nil }
+        return end.minY
+    }
+
+    /// The pill's lift from its floor: 12 pt over the keyboard's top, or none while it is down.
+    static func keyboardLift(top: CGFloat?, floor: CGFloat) -> CGFloat? {
+        guard let top else { return nil }
+        return max(floor - top, 0) + 12
+    }
 
     private var bottomClear: CGFloat {
         if screen == .step(.birthday) { return Self.birthdayClear }
@@ -805,11 +822,12 @@ struct OnboardingFlow: View {
         }
         // A pick lifts places into the first rows.
         .onChange(of: store.interests) { readAhead() }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation(Motion.sheet) { keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .null
+            withAnimation(Motion.sheet) { keyboardTop = Self.keyboardTop(end, screenHeight: screenHeight) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            withAnimation(Motion.sheet) { keyboardUp = false }
+            withAnimation(Motion.sheet) { keyboardTop = nil }
         }
     }
 
@@ -906,7 +924,18 @@ struct OnboardingFlow: View {
             }
         }
         // The account screens' Next sits under their boxes, as Instagram's (launch-ready 30).
-        .overlay(alignment: .bottom) { if store.account == nil { bottom } }
+        .overlay(alignment: .bottom) {
+            if store.account == nil {
+                bottom
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .background(alignment: .bottom) {
+                        Color.clear.frame(height: 0)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { barFloor = $0 }
+                    }
+                    // Placed from the keyboard's measured top, not its safe area (onboarding-fixes 09).
+                    .ignoresSafeArea(.keyboard)
+            }
+        }
     }
 
     /// The wheel's date: today until it turns, as Instagram's starts.
@@ -1124,9 +1153,9 @@ struct OnboardingFlow: View {
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
         // Over the birthday wheel as over a keyboard.
         .padding(.bottom, onWheel ? Self.overWheel : 0)
-        // The home indicator's 34 pt safe area is the mock's 34 under the slot; the keyboard's
-        // safe area carries the bar up with it.
-        .padding(.bottom, keyboardUp ? 12 : (profilePart ? ProfilePicStep.nextLift : 0))
+        // The home indicator's 34 pt safe area is the mock's 34 under the slot; over an open keyboard,
+        // 12 pt above its measured top.
+        .padding(.bottom, Self.keyboardLift(top: keyboardTop, floor: barFloor) ?? (profilePart ? ProfilePicStep.nextLift : 0))
     }
 
     /// No thanks on the business page, Not now on Find your friends (which skips Contacts too), else empty.
