@@ -876,7 +876,7 @@ def tidy_place(place, home=HOME):
     name = re.sub(r"\s+MN$", "", home)
     rest = re.sub(r"^(?:St\.?|Saint)\s+", "", name)
     lead = r"(?:St\.?|Saint)\s+" if rest != name else ""
-    trailing = re.compile(r"[\s,]+" + lead + re.escape(rest) + "$", re.I)
+    trailing = re.compile(r"[\s,]+(?:in\s+)?" + lead + re.escape(rest) + "$", re.I)  # "The House in Saint Joseph"
     p = ", ".join(parts)
     left = trailing.sub("", p)
     return p if re.search(r"\b(?:of|in|at)$", left, re.I) else left or p  # "Church of Saint Joseph" keeps its name
@@ -1100,6 +1100,11 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     title, place = own_day(tidy_title(it["title"], it["source_name"]), day), tidy_place(place, home)
     title = (titles or {}).get(title, title)
     place = meets_at(place, it["source_name"], title, home)
+    # A `home_only` place's day at one of the home town's Places: its venue is looked up by name first, then in the
+    # judge's town, which can be the poster's own (Hops and History, Nov 19: "Bad Habit Brewing, St. Cloud").
+    if it["area"] == "announced" and (names().get(place_key(it["source_name"])) or [None])[0] in home_only() \
+            and place_of(place, it["source_name"], None, home)[1]:
+        it = dict(it, town=None)
     # True, False when its source says sign-ups are open (the catalog does), else None: it says nothing either way.
     closed = True if it.get("closed") is True or signup and signup < today else False if it.get("closed") is False else None
     shows = show_from(day, size, None if closed else signup)
@@ -3137,6 +3142,9 @@ def t_area():
     assert [o[0] for o in r["outcomes"]][:2] == ["skipped", "skipped"] and "counts only" in r["outcomes"][0][1], r["outcomes"]
     assert [g["row"]["title"] for g in r["events"]] == ["Hops and History", "Gingerbread Architecture", "Family Zoo Day"], \
         [g["row"]["title"] for g in r["events"]]
+    # The judge gave Bad Habit Brewing the museum's town: the card says St. Joseph's Bad Habit, not "…, St. Cloud".
+    hops = r["events"][0]["row"]
+    assert (hops["location"], hops["place_entry_id"]) == ("Bad Habit Brewing", "bad-habit-brewing"), hops
 
 
 def t_past_and_invalid_skipped():
@@ -3383,6 +3391,9 @@ WORDING = [  # (title, host, place) as read on 2026-10-14 -> (title, place) on t
     ("Fare for All", "City of St. Joseph", "610 County Rd 2 St. Joseph MN 56374", "Fare for All", "610 County Rd 2"),
     ("Christmas Treasure Sale", "Church of Saint Joseph", "Church of Saint Joseph", "Christmas Treasure Sale",
      "Church of Saint Joseph"),
+    # Kennedy's title names the place in the town (inside-cards 44).
+    ("PTO Meeting at The House in Saint Joseph", "Kennedy Community School", "The House in Saint Joseph",
+     "PTO Meeting at The House in Saint Joseph", "The House"),
     ("The Nolan Lecture", "Saint John's School of Theology", "Saint John's University, Abbey Plaza, Collegeville, MN",
      "The Nolan Lecture", "SJU, Collegeville"),
 ]
