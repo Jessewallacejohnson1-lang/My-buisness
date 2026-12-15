@@ -1704,7 +1704,8 @@ struct EventPage: View {
             .filter { !$0.isOver(now) && $0.starts < end }
         let steps: [(FeedCardItem) -> Bool] = [
             { !item.hostName.isEmpty && $0.hostName == item.hostName },
-            { item.location != nil && $0.location == item.location },
+            // The same map spot, not the same words: "Online" or a bare town is no place (first-look 13).
+            { item.spot?.coordinate != nil && $0.spot == item.spot },
             { item.category != nil && $0.category == item.category }]
         var more: [DailyEvent] = []
         for step in steps {
