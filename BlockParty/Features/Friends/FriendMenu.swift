@@ -3,7 +3,7 @@
 //  Block Party — the friend sheet (BP app docs/plans/friends, ticket 04), from the ••• on a
 //  friend's row, the ••• at the top right of anyone's page, and the Friends button: their
 //  photo, name and since when, then Unfollow, Unfriend and Block for a friend, Block for anyone
-//  else. Unfollow (follows 02) keeps the friendship and asks nothing: one tap, and the sheet
+//  else, and Report for anyone (BP app launch-ready 38). Unfollow (follows 02) keeps the friendship and asks nothing: one tap, and the sheet
 //  closes. Unfriend and Block each ask once in Apple's alert over the sheet; saying yes closes
 //  the sheet and `FriendsBook` acts. Nobody is told.
 //
@@ -40,6 +40,10 @@ struct FriendMenu: View {
     @State private var asking: FriendsBook.Action?
     @State private var asked = FriendsBook.Action.block
     @State private var height: CGFloat = 240
+    /// Report's reasons up; then the answer: true sent, false failed. `lastSent` keeps the alert's words while it fades.
+    @State private var reportAsked = false
+    @State private var sent: Bool?
+    @State private var lastSent = true
 
     init(person: Neighbor, relation: Neighbor.Relation) {
         self.person = person
@@ -79,6 +83,7 @@ struct FriendMenu: View {
             VStack(spacing: 0) {
                 if relation != .blocked { followRow }
                 ForEach(FriendsBook.menuChoices(for: relation), id: \.self) { row($0) }
+                reportRow
             }
             .padding(.vertical, FriendsMetric.menuRowsPad)
         }
@@ -142,6 +147,65 @@ struct FriendMenu: View {
         .buttonStyle(.press(.row))
         .onAppear { actions.followOpened(follow) }
         .onDisappear { actions.followClosed(follow) }
+    }
+
+    /// `friend-report` (BP app launch-ready 38, mock https://claude.ai/artifact/9SxntgFmZbA4xTV1ggGSDc): "Report Sam",
+    /// last and in ink as the rows above (Jesse's pick). The chat's six reasons in Apple's dialog over the sheet, then the
+    /// chat's thanks with Block one tap away; OK closes the sheet. Someone already blocked can be reported too.
+    private var reportRow: some View {
+        Button { reportAsked = true } label: {
+            HStack(spacing: FriendsMetric.menuGap) {
+                Image(systemName: "exclamationmark.bubble.fill")
+                    .font(.glyph(17, weight: .semibold))
+                    .foregroundStyle(Hue.ink)
+                    .frame(width: FriendsMetric.menuCircle, height: FriendsMetric.menuCircle)
+                    .background(Hue.fill, in: Circle())
+                    .accessibilityHidden(true)
+                Text("Report \(person.firstName)")
+                    .font(.sans(17))
+                    .foregroundStyle(Hue.ink)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, FriendsMetric.side)
+            .frame(height: FriendsMetric.menuRow)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.row))
+        .confirmationDialog("Why are you reporting \(person.firstName)?", isPresented: $reportAsked,
+                            titleVisibility: .visible) {
+            ForEach(ReportReason.allCases.filter(\.hides)) { reason in
+                Button(reason.label) { report(reason) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert(lastSent ? "Thanks for telling us" : "Couldn't send the report",
+               isPresented: Binding(get: { sent != nil }, set: { if !$0 { sent = nil } }),
+               presenting: sent) { ok in
+            if ok && relation != .blocked {
+                Button("Block \(person.firstName)", role: .destructive) {
+                    book.act(.block, person)
+                    dismiss()
+                }
+            }
+            Button("OK", role: .cancel) { if ok { dismiss() } }
+        } message: { ok in
+            Text(ok ? "We'll look at it. Nobody is told you reported it." : FeedStateCopy.retryMessage)
+        }
+    }
+
+    private func report(_ reason: ReportReason) {
+        Task {
+            let ok: Bool
+            do {
+                try await CommunityAPI(.app).reportPerson(person.id, reason: reason)
+                ok = true
+            } catch {
+                Log.network("FriendMenu.report: \(error)")
+                ok = false
+            }
+            lastSent = ok
+            sent = ok
+        }
     }
 
     /// One choice: Facebook's grey circle and title, the whole row to the finger.

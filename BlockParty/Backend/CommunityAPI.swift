@@ -991,6 +991,22 @@ struct CommunityAPI {
         return rows.first
     }
 
+    /// Report a person from their sheet (BP app launch-ready 38): their name, photo and bio as they stand go to the
+    /// Review queue, never who reported.
+    func reportPerson(_ userId: String, reason: ReportReason) async throws {
+        try await db.rpc("report_person", ["p_user": userId, "p_reason": reason.rawValue])
+    }
+
+    /// The Review queue's Reported people: one row a person with open reports, oldest first. Admins only.
+    func reportedPeople() async throws -> [ReportedPerson] {
+        try Supabase.decode(await db.rpc("get_person_reports"))
+    }
+
+    /// Keep (the reports go) or Remove (their photo and bio are cleared, then the reports go).
+    func settlePersonReport(_ userId: String, remove: Bool) async throws {
+        try await db.rpc("settle_person_report", ["p_person": userId, "p_remove": remove])
+    }
+
     /// Neighbours whose name, or a later word of it, starts with `words`: `search_neighbors`,
     /// which answers a real account only and never returns Anonymous or nameless accounts.
     func searchNeighbors(_ words: String) async throws -> [Neighbor] {
