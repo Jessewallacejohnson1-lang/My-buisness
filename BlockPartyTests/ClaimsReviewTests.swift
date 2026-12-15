@@ -75,13 +75,17 @@ final class ClaimsReviewTests: XCTestCase {
             [{"id":"c1","kind":"place","target":"cedar-street-salon-spa","state":"linked","decided_at":"2026-12-07T17:58:00+00:00"}]
             """)
         server.answers["places"] = .init(body: """
-            [{"entry_id":"cedar-street-salon-spa","name":"Cedar Street Salon & Spa","logo_url":"https://example.com/l.png"}]
+            [{"entry_id":"cedar-street-salon-spa","name":"Cedar Street Salon & Spa"}]
             """)
+        // Its mark by the one rule (codebase-health-4 01), not the map pin's `logo_url`.
+        server.answers["rpc/place_mark"] = .init(body: #"{"url":"https://example.com/room.jpg","kind":"photo"}"#)
         let api = ClaimAPI(db: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
         let read = try await api.decided(now: DateHelpers.timestamp("2026-12-07T18:00:00Z")!)
         XCTAssertEqual(read.map(\.place), ["Cedar Street Salon & Spa"])
         XCTAssertEqual(read.first?.entry, "cedar-street-salon-spa")
         XCTAssertEqual(read.first?.linked, true)
+        XCTAssertEqual(read.first?.logo, URL(string: "https://example.com/room.jpg"))
+        XCTAssertEqual(read.first?.photo, true)
         let asked = server.requests.first?.url?.query?.removingPercentEncoding ?? ""
         XCTAssertTrue(asked.contains("state=in.(linked,turned_down)"), asked)
         XCTAssertTrue(asked.contains("or=(proof.is.null,proof.eq.jesse)"), "an email code's link is never news: \(asked)")
@@ -107,6 +111,16 @@ final class ClaimsReviewTests: XCTestCase {
         XCTAssertEqual(down.lead, "We couldn't confirm you run")
         XCTAssertEqual(down.row().words, ". Write to blockparty.mn.app@gmail.com")
         XCTAssertNotEqual(linked.id, down.id)
+
+        // codebase-health-4 01: its picture by the one rule, a photo round and filled, a logo on white.
+        let url = URL(string: "https://x/p.jpg")!
+        let photo = HelloItem(what: .claim(HelloItem.Claim(id: "c2", entry: "e", place: "P", logo: url, linked: true,
+                                                            at: at, photo: true)), at: at)
+        XCTAssertEqual(photo.row().picture, .place(url))
+        XCTAssertEqual(photo.message(town: [])?.photo, true)
+        let logo = HelloItem(what: .claim(HelloItem.Claim(id: "c3", entry: "e", place: "P", logo: url, linked: true, at: at)),
+                             at: at)
+        XCTAssertEqual(logo.row().picture, .logo(url), "saved before it: a logo, as it was")
 
         let inbox = HelloInbox(keep: UserDefaults(suiteName: "ClaimsReviewTests") ?? .standard)
         defer { UserDefaults().removePersistentDomain(forName: "ClaimsReviewTests") }

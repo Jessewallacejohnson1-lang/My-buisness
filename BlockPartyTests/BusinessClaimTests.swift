@@ -108,10 +108,26 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertNil(owner.mark, "waiting: never posts as it")
         XCTAssertEqual(owner.mine?.face, logo, "but You shows it while Jesse checks")
 
+        // codebase-health-4 01: a page you run reads its mark by the one rule too (`page_mark`), a logo or a photo.
         server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
-        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival","picture":"https://x/fest.jpg"}]"#)
+        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival"}]"#)
+        server.answers["rpc/page_mark"] = .init(body: #"{"url":"https://x/fest-logo.png","kind":"logo","hue":30}"#)
         await owner.refresh()
-        XCTAssertEqual(owner.mark, PlacePicture(url: URL(string: "https://x/fest.jpg")!, kind: .photo))
+        XCTAssertEqual(owner.mark?.url, URL(string: "https://x/fest-logo.png"))
+        XCTAssertEqual(owner.mark?.kind, .logo)
+        XCTAssertEqual((server.lastBody as? [String: String])?["p_page"], "9f0c")
+        XCTAssertEqual(owner.linked?.name, "Millstream Arts Festival")
+        server.answers["rpc/page_mark"] = .init(body: #"{"url":null,"kind":null}"#)
+        await owner.refresh()
+        XCTAssertNil(owner.mark, "no picture: its letter")
+    }
+
+    /// codebase-health-4 01: the setup's Find draws a match's picture by its kind, so a logo only in a Place's photos is
+    /// a logo, not a photo cut to a circle; no picture, its letter.
+    func testAMatchsPictureKeepsItsKind() throws {
+        let rows = try Supabase.decode(Data(#"[{"entry_id":"a","name":"A","logo_url":"https://x/a.png","picture_kind":"logo"},{"entry_id":"b","name":"B","logo_url":"https://x/b.jpg","picture_kind":"photo"},{"entry_id":"c","name":"C","logo_url":null,"picture_kind":null}]"#.utf8), as: [PlaceMatch].self)
+        XCTAssertEqual(rows.map { $0.picture?.kind }, [.logo, .photo, nil])
+        XCTAssertEqual(rows[0].picture?.url, URL(string: "https://x/a.png"))
     }
 
     /// business-accounts 14: switched to your Place, You is its page; switched back or waiting, your Profile; a Place

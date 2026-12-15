@@ -841,10 +841,12 @@ private struct MatchMark: View {
                     // Its letter until the logo is in (or when it can't load), as Search's letter disc.
                     .background { if logos.image(for: logo.url) == nil { LetterDisc(initial: item.initial, side: side) } else { Hue.fill } }
                     .clipShape(Circle())
-            } else if let item {
+            } else if let item, item.logo != nil || place.picture == nil {
                 PlaceMark(item: item, side: side)
             } else {
-                Avatar(avatarUrl: place.logoUrl, size: side, blank: .initial(place.name, font: side * 0.4))
+                // No Search logo but a picture: the match's picture by the one rule (a logo only in its photos, else
+                // its photo; codebase-health-4 01), as a Town card's mark draws it.
+                HostMarkDisc(picture: place.picture, name: place.name, size: side, ringColor: .clear)
             }
         }
         .frame(width: side, height: side)

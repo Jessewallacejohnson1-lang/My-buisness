@@ -109,9 +109,16 @@ struct SearchNowMap: View {
                     }
                 }
                 .overlay {
-                    ForEach(bubbles, id: \.bubble.id) { b in
-                        TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
-                            .position(b.point)
+                    // The bubbles' glass in its own container, so it draws inside the card: loose, Liquid Glass
+                    // drew over Search's field and pills as the card scrolled under them (happening-now 11).
+                    // Spacing 0: two bubbles never melt into one.
+                    GlassEffectContainer(spacing: 0) {
+                        ZStack {
+                            ForEach(bubbles, id: \.bubble.id) { b in
+                                TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
+                                    .position(b.point)
+                            }
+                        }
                     }
                 }
             .pictureGrows()
@@ -181,6 +188,9 @@ struct SearchNowMap: View {
                 // Mapbox draws; Search shows behind it while it is pulled down.
                 .presentationBackground(.clear)
                 .navigationTransition(.zoom(sourceID: "map", in: zoomSpace))
+                // The zoom's own pinch-to-close took a pinch in before Mapbox could zoom out with it (happening-now
+                // 11). The map closes by its X and its own swipe down (`swipeStrip`), never the zoom's.
+                .interactiveDismissDisabled()
         }
     }
 

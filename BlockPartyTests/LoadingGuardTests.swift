@@ -31,6 +31,7 @@ final class LoadingGuardTests: XCTestCase {
         "Features/Town/NewPost.swift",            // Post, mid-post; a post on its way (as AddFormView's was)
         "Features/Groups/StartGroup.swift",       // Create, mid-create, in its own toolbar spot
         "Features/Groups/EditGroup.swift",        // Save, mid-save, in its own toolbar spot
+        "Features/Business/EditPlace.swift",      // Edit page's Save, mid-save, in its own toolbar spot
         "Features/Groups/GroupCalendar.swift",    // Add when you meet's Save, mid-save, in its own toolbar spot
         "Features/Friends/FriendsFacebook.swift", // Connect and Disconnect Facebook, mid-request, in the button tapped
     ]

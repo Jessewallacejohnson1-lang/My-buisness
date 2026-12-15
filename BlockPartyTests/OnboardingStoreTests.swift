@@ -196,7 +196,7 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertTrue(store.screen.white)
         store.next()
         XCTAssertEqual(store.step, .photo)
-        XCTAssertEqual(store.step.question, "Add a profile pic", "the Reference's words (onboarding 57)")
+        XCTAssertEqual(store.step.question, "Add a profile picture", "the mock's words (onboarding 66)")
         XCTAssertFalse(store.step.dashed)
         XCTAssertTrue(store.screen.white)
         store.next()

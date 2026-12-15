@@ -249,9 +249,6 @@ nonisolated enum Hue {
     /// The grey words on a Big art step: its line under the question, the labels over its boxes (mock v2
     /// `--ink2`). A step darker than `inkSecondary`, which fell to 4.4:1 on Birthday's lilac.
     static let bigArtWords    = Color(light: 0x63636A, dark: 0x9C9A93)
-    /// The hint inside an empty box on a Big art step (mock v2 `.field .ph`): lighter than its label, so
-    /// it reads as a hint and not as an answer.
-    static let bigArtHint     = Color(light: 0xA9A9B0, dark: 0x6E6E6E)
 
     // MARK: Onboarding's Phone and Code steps, copies of Hinge's (BP app onboarding 44 and 45)
 
@@ -282,10 +279,13 @@ nonisolated enum Hue {
 
     // MARK: Onboarding's deep step (BP app onboarding 48, mock v5)
 
-    /// Interests' Dusk backdrop (Jesse's pick, 2026-11-19): the top colour held for the top third, then down to the
-    /// bottom one. White words and chrome on it; in the dark it stays, as it is already dark.
-    static let deepTop    = Color(hex: 0x3D4877)
-    static let deepBottom = Color(hex: 0xA0707F)
+    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67): top, middle and bottom of a
+    /// full-screen gradient, real clouds banked low over it. White words and chrome on it; in the dark it stays.
+    static let daySkyTop    = Color(hex: 0x2F72BE)
+    static let daySkyMiddle = Color(hex: 0x4F95D8)
+    static let daySkyBottom = Color(hex: 0x8EC6F0)
+    /// The soft blue shadow under the white words on the sky, so a cloud behind them can't swallow them.
+    static let daySkyShadow = Color(hex: 0x143C6E, alpha: 0.45)
     /// The chrome on it: faint white words (white at 78%), and the dashes' track.
     static let deepOffWords = Color(hex: 0xFFFFFF, alpha: 0.78)
     static let deepTrack    = Color(hex: 0xFFFFFF, alpha: 0.28)
@@ -294,7 +294,7 @@ nonisolated enum Hue {
     /// A picked circle's check (mock v5 `.bd`): Google's green, not Apple's `now`.
     static let pickCheck    = Color(hex: 0x34A853)
     /// Follow 3's night, later the same evening (Jesse's pick, 2026-11-23, BP app onboarding 50): held and faded as
-    /// Dusk is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
+    /// the day sky is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
@@ -355,10 +355,10 @@ nonisolated enum Hue {
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).
     static let blankAvatar   = Color(hex: 0xCBD2DA)
     static let blankAvatarFigure = Color(hex: 0xF4F5F9)
-    /// Onboarding's "Add a profile pic" (onboarding 57): the empty face's light blue and its lighter figure, Jesse's
-    /// pick A (BP app launch-ready 26, references/photo-step-fixes/mock.html). For that step only.
-    static let profilePicBlue   = Color(hex: 0xA9CBFF)
-    static let profilePicFigure = Color(hex: 0xDBE8FF)
+    /// Onboarding's Name lines (BP app onboarding 66, `references/name-photo-today/index.html`): the line under an
+    /// empty name and the grey word in it. For those steps only.
+    static let nameLine     = Color(hex: 0xC9C9CC)
+    static let nameLineHint = Color(hex: 0xA3A3A8)
     /// The circle behind Jesse's birthday cake on "When's your birthday?" (Jesse, 2026-11-08, BP app
     /// references/birthday-icon): a pale lilac, the frame he drew around it. For that cake only.
     static let birthdayDisc  = Color(hex: 0xF1EAFC)

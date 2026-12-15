@@ -145,12 +145,13 @@ private final class PageState {
 }
 
 private struct BusinessPageBody: View {
-    let item: SearchItem
+    /// The page as last saved: an Owner's edit shows at once (business-accounts 17).
+    @State private var item: SearchItem
     @State private var page: PageState
     @Environment(\.dismiss) private var dismiss
 
     init(item: SearchItem) {
-        self.item = item
+        _item = State(initialValue: item)
         _page = State(initialValue: PageState(hasPhotos: !item.photos.isEmpty))
     }
 
@@ -163,7 +164,7 @@ private struct BusinessPageBody: View {
                               height: geo.size.height + insets.top + insets.bottom)
             ZStack(alignment: .topLeading) {
                 Hue.paper
-                BusinessPageContent(item: item, page: page, size: full, top: insets.top)
+                BusinessPageContent(item: item, page: page, size: full, top: insets.top) { item = $0 }
                 PlaceLogo(item: item, width: full.width, top: insets.top, page: page)
                 // Over the logo, which scrolls up under it.
                 TopButtons(item: item, page: page, top: insets.top) { dismiss() }
@@ -188,6 +189,8 @@ private struct BusinessPageContent: View {
     let size: CGSize
     /// The safe area's top: with no cover the sheet's edge sits under it.
     let top: CGFloat
+    /// The Owner saved the page (business-accounts 17).
+    let saved: (SearchItem) -> Void
 
     @State private var cover = CoverPhotos()
     /// A tap on the cover opens its photos whole.
@@ -208,6 +211,9 @@ private struct BusinessPageContent: View {
     /// Where this Place's Claim stands for you, and its own email domain (business-accounts 03); nil until read.
     @State private var claim: (state: ClaimState, emailDomain: String?)?
     @State private var cancelling = false
+    /// Edit page is open.
+    @State private var editing = false
+    @Environment(SearchModel.self) private var search
 
     /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
     private var state: ClaimState? {
@@ -239,6 +245,13 @@ private struct BusinessPageContent: View {
                 .navigationTransition(.zoom(sourceID: "cover", in: zoom))
         }
         .onChange(of: photos.isEmpty) { _, none in page.hasPhotos = !none }
+        .sheet(isPresented: $editing) {
+            EditPlaceSheet(item: item) { shown in
+                withAnimation(Motion.smooth) { saved(shown) }
+                // Search, the map and every other page read it fresh.
+                Task { await search.reloadPlaces() }
+            }
+        }
     }
 
     /// The cover, Luma's height with a straight foot. With no photo it is only the room above the logo's
@@ -481,6 +494,12 @@ private struct BusinessPageContent: View {
         .padding(.leading, -SearchMetric.bizTapOverhang)
     }
 
+    /// Edit page, at once.
+    private func openEdit() {
+        Haptics.light()
+        editing = true
+    }
+
     /// Apple Maps on the place, counted for its Insights as directions (business-accounts 10).
     private func openDirections(_ map: URL) {
         if let place = item.placeID { taps?.insight(place, .place, .directions) }
@@ -505,6 +524,14 @@ private struct BusinessPageContent: View {
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel("Post")
+                // Beside Post, as Instagram's Edit profile beside Share profile (business-accounts 17, mock frame 1).
+                if item.entryId != nil {
+                    Button { openEdit() } label: {
+                        SideCapsule(light: true) { Text("Edit") }
+                    }
+                    .buttonStyle(.press(.squish))
+                    .accessibilityLabel("Edit page")
+                }
             case .waiting?:
                 Button { cancelling = true } label: {
                     SideCapsule(light: true) { Image(systemName: "clock"); Text("Waiting for approval") }

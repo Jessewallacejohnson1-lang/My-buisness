@@ -43,7 +43,8 @@ struct InsightsNumbers: View {
             }
             .padding(.horizontal, -M.inset)
             .padding(.top, M.inset)
-            InsightsChange(change: InsightsWords.change(metric.value(read.now), read.before.map(metric.value)), read: read)
+            InsightsChange(change: InsightsWords.change(metric.value(read.now), read.before.map(metric.value)).map(Double.init),
+                           read: read)
                 .padding(.top, 14)
             InsightsLine(series: metric.series(read), before: metric.before(read),
                          start: InsightsWords.date(read.start), name: "\(metric.rawValue) by day")
@@ -226,7 +227,8 @@ struct InsightsAudience: View {
                 .font(.sansBold(34)).foregroundStyle(Hue.ink).monospacedDigit()
                 .padding(.top, 6)
             if audience != nil {
-                InsightsChange(change: InsightsWords.change(read.now.netFollowers, read.before?.netFollowers), read: read)
+                InsightsChange(change: InsightsWords.followerChange(read.followers, net: read.now.netFollowers),
+                               read: read, tenths: true)
             } else {
                 Text("\(InsightsWords.signed(read.now.netFollowers)) in the last \(read.days) days")
                     .font(.sans(15)).foregroundStyle(Hue.inkSecondary)

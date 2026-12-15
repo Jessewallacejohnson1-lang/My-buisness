@@ -17,9 +17,9 @@ no SDK. An Apple or Google email that already has an account signs into it (BP a
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
 a new account's First name and Last name boxes are filled with Google's name. Nine
-question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name side
-by side, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
-name), then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
+question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name on two
+stacked lines, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
+name), then "Add a profile picture" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
 left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
 and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at` with the
@@ -44,7 +44,7 @@ for the top 150 pt and fading to #FBFAFD by 440 pt, which glides to the next ste
 tall heads the step and pops in; the question is centred, 26 pt bold on a 31 pt line; boxes are white
 with a soft edge; the tracker is one 4 pt dash for each step, this step's filling as it arrives. Built so
 far (onboarding 43): the dashes on every step, and the whole look on Profile (sand, its photo as the art)
-and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle (a circle since 2026-12-09, BP app circle-faces) with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. Each other step keeps Luma's look below until its own ticket (48 to
+and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle (a circle since 2026-12-09, BP app circle-faces) with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. All three then took October's look with today's parts (onboarding 66, 2026-12-14; BP app `references/name-photo-today/`): the BlockParty. name top left, a 30 pt bold question, the names typed on underlined lines, "Add a profile picture" over October's 170 pt grey face, no badge; the white screen, back chevron, glass Next and Skip kept. Each other step keeps Luma's look below until its own ticket (48 to
 52), as do Log in and Create account. Where mock v2 and Luma's mock differ on a step that wears Big art,
 mock v2 wins. **Until then the look is Luma's** (Jesse,
 2026-11-08; approved 2026-11-09): the Reference for every screen is mock v8,

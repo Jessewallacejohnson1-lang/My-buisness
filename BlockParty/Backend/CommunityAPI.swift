@@ -327,6 +327,33 @@ struct CommunityAPI {
         return try await db.upload(bucket: "event-images", path: "\(uid)/group-\(id)-\(n).jpg", jpeg, type: "image/jpeg")
     }
 
+    /// An Owner's photo or logo for their Place, in their own avatars folder, where `edit_place` takes it from
+    /// (business-accounts 17).
+    func uploadPlaceFile(_ data: Data, entry: String, type: String) async throws -> URL {
+        let uid = try db.userID.lowercased()
+        let n = UUID().uuidString.prefix(8).lowercased()
+        #if DEBUG
+        // Showing samples nothing is sent: the file stays on the phone, so the page still draws it.
+        if db.mode != .live {
+            let file = FileManager.default.temporaryDirectory.appending(path: "place-\(n).\(type)")
+            try data.write(to: file)
+            return file
+        }
+        #endif
+        return try await db.upload(bucket: "avatars", path: "\(uid)/place-\(entry)-\(n).\(type)", data,
+                                   type: type == "png" ? "image/png" : "image/jpeg")
+    }
+
+    /// Saves what the Owner changed on their Place's page, live at once (`edit_place`, business-accounts 17).
+    func editPlace(_ entry: String, _ changes: [String: Any]) async throws {
+        try await db.rpc("edit_place", ["p_entry": entry, "p_changes": changes])
+    }
+
+    /// The phone the Edit page starts with; only the Place's Owner gets one.
+    func placePhone(_ entry: String) async -> String? {
+        try? Supabase.decode(await db.rpc("place_phone", ["p_entry": entry]), as: String?.self) ?? nil
+    }
+
     /// A Group's members but you, longest in first, and whether you picked each to add Events (`get_group_members`).
     func groupMembers(_ id: String) async throws -> [(person: Neighbor, editor: Bool)] {
         struct Row: Decodable { let editor: Bool? }

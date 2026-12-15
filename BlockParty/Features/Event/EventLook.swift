@@ -1149,7 +1149,7 @@ struct EventAbout: View {
     }
 }
 
-/// More this week, under About (first-look 08, Eventbrite's Upcoming events): each a Place page's Event row, its
+/// More this week, the page's last section (first-look 08, Eventbrite's Upcoming events): each a Place page's Event row, its
 /// picture, title and "Thu, Dec 10 · 7:30 PM"; a tap opens its Event page.
 struct EventMoreThisWeek: View {
     let events: [DailyEvent]

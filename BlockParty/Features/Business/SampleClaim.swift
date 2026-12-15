@@ -28,10 +28,11 @@ enum SampleClaim {
 
     /// The Places the samples know with an email of their own.
     static let domains = ["bad-habit-brewing": "badhabitbeer.com", festival: "millstreamartsfestival.org"]
-    /// The one sample Organizer page (business-accounts 08), with its live photo for its picture.
+    /// The one sample Organizer page (business-accounts 08), with its live logo for its picture (`page_mark`, the one
+    /// rule; codebase-health-4 01).
     static let festival = "00000000-0000-0000-0000-00000000f357"
-    private static let festivalPhoto =
-        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/photo-f47a61e3ef.webp"
+    private static let festivalLogo =
+        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/millstream-arts-festival/logo-e2b853848b.webp"
     static let code = "123456"
     /// The last "Add your business" Send's arguments.
     private static var asked: [String: Any] = [:]
@@ -74,15 +75,20 @@ enum SampleClaim {
                                                                                 "kind": $0.kind]] : nil } ?? []
         // Bad Habit Brewing's real Insights, read on Dec 8, 2026 (business-accounts 11), for 7, 30 or 90 days.
         case "rpc/insights": value = insights(days: args["p_days"] as? Int ?? 30) ?? NSNull()
-        // The sample Organizer page you run (`-claim page`): its name and photo, as `ClaimAPI.mine` reads them (14).
+        // The sample Organizer page you run (`-claim page`): its name and mark, as `ClaimAPI.mine` reads them (14).
         case "town_pages" where query.contains(festival):
-            value = [["name": "Millstream Arts Festival", "picture": festivalPhoto]]
+            value = [["name": "Millstream Arts Festival"]]
+        case "rpc/page_mark" where args["p_page"] as? String == festival:
+            value = ["url": festivalLogo, "kind": "logo", "hue": 30]
         // Its Town card's mark, as the live `place_mark` answers it: Switch, You and the tab bar show it (14).
         case "rpc/place_mark" where entry == "bad-habit-brewing":
             value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
+        // Bad Habit Brewing's phone for its Owner's Edit page (business-accounts 17); the save itself is kept on the phone.
+        case "rpc/place_phone" where entry == "bad-habit-brewing": value = "(320) 271-3108"
         case "rpc/insights_reach": value = (insights(days: 30)?["now"] as? [String: Any])?["people"] ?? NSNull()
-        case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
-            value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
+        // The bell's decided Claim (`ClaimAPI.decided`): its name here, its picture from `place_mark`.
+        case "places" where query.contains("entry_id,name") && query.contains("bad-habit-brewing"):
+            value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company"]]
         default: return nil
         }
         return try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
@@ -145,7 +151,7 @@ enum SampleClaim {
         let words = typed.lowercased().split(separator: " ")
         guard !words.isEmpty, words.allSatisfy({ name.lowercased().contains($0) }) else { return [] }
         return [["entry_id": festival, "name": name, "address": "Arts festival", "email_domain": domains[festival] ?? "",
-                 "logo_url": festivalPhoto,
+                 "logo_url": festivalLogo, "picture_kind": "logo",
                  "phone_match": false, "page": true]]
     }
 

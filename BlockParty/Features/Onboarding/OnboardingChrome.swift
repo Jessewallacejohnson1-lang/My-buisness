@@ -41,7 +41,7 @@ struct OnboardingHingeFade: View {
 /// passes its colour: solid for the top 150 pt, then fading into the near-white canvas by 440 pt.
 struct OnboardingBackdrop: View {
     var tint: Color? = nil
-    /// Interests' Dusk over everything (onboarding 48): fades in and out as the step comes and goes.
+    /// Interests' blue day sky over everything (onboarding 48, 67): fades in and out as the step comes and goes.
     var deep = false
     /// Follow 3's night over that (onboarding 50).
     var night = false
@@ -61,8 +61,8 @@ struct OnboardingBackdrop: View {
                                            .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
+            OnboardingDaySky(drifting: deep).opacity(deep ? 1 : 0)
             // Mock v5: the top colour to 32% down, then into the bottom one.
-            sky(Hue.deepTop, Hue.deepBottom).opacity(deep ? 1 : 0)
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
             // White in the dark too, as Hinge's fade was: these screens' words and boxes are the light ones.
             Hue.hingeWhite.opacity(white ? 1 : 0)
@@ -75,6 +75,69 @@ struct OnboardingBackdrop: View {
         LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: 0.32),
                                .init(color: bottom, location: 1)],
                        startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// Interests' blue day sky (BP app onboarding 67, Jesse's sky A and motion 2, Drift with depth): a three-stop gradient
+/// with one bank of real clouds low and to the right, 482 x 174 pt on a 402 pt screen, its left edge 40 pt off the
+/// screen's, resting on the bottom edge; other widths scale it. The bank is two copies under opposite masks: the far top
+/// drifts 12 pt each way over 70 s, the near bottom 26 pt over 44 s, eased in and out, from the centre, on under Follow 3's
+/// night so nothing jumps as it fades. Reduce Motion, and any time the sky is gone, hold both still at the centre.
+struct OnboardingDaySky: View {
+    var drifting = true
+
+    @State private var far: CGFloat = 0
+    @State private var near: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let width: CGFloat = 402
+    private static let clouds = CGSize(width: 482, height: 174)
+    private static let left: CGFloat = -40
+    /// Clouds: Thomas Bresson, Wikimedia Commons, CC BY 3.0 (credited on the Photo credits page).
+    private static let image = "InterestClouds"
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = geo.size.width / Self.width
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [Hue.daySkyTop, Hue.daySkyMiddle, Hue.daySkyBottom],
+                               startPoint: .top, endPoint: .bottom)
+                ZStack {
+                    bank(scale: scale, from: 0.25, to: 0.6, far: true).offset(x: far * scale)
+                    bank(scale: scale, from: 0.25, to: 0.6, far: false).offset(x: near * scale)
+                }
+                .offset(x: Self.left * scale)
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear { drift(drifting && !reduceMotion) }
+        .onChange(of: drifting && !reduceMotion) { _, on in drift(on) }
+    }
+
+    /// From the centre out to one side, then side to side forever, eased at each end; or still at the centre.
+    private func drift(_ on: Bool) {
+        withTransaction(Transaction(animation: nil)) { far = 0; near = 0 }
+        guard on else { return }
+        sway($far, reach: 12, each: 70)
+        sway($near, reach: 26, each: 44)
+    }
+
+    private func sway(_ layer: Binding<CGFloat>, reach: CGFloat, each: TimeInterval) {
+        withAnimation(.easeOut(duration: each / 2)) { layer.wrappedValue = reach } completion: {
+            withAnimation(.easeInOut(duration: each).repeatForever(autoreverses: true)) { layer.wrappedValue = -reach }
+        }
+    }
+
+    /// The far copy shows the bank's top (solid to `from`, gone by `to`), the near one its bottom (the reverse).
+    private func bank(scale: CGFloat, from: CGFloat, to: CGFloat, far: Bool) -> some View {
+        Image(Self.image)
+            .resizable()
+            .frame(width: Self.clouds.width * scale, height: Self.clouds.height * scale)
+            .mask {
+                LinearGradient(stops: [.init(color: far ? .black : .clear, location: from),
+                                       .init(color: far ? .clear : .black, location: to)],
+                               startPoint: .top, endPoint: .bottom)
+            }
     }
 }
 
