@@ -34,11 +34,12 @@ enum EventLook {
     static let pale: Double = 0.6
     /// An Event's picture is a rounded card on the page's colour, as Luma's (BP app card-opens-luma 01): 20 pt in from
     /// each side, 14 pt corners, its top 58 pt under the safe area (24 under the back button's foot, 120 on a 62 pt
-    /// safe area), the title 24 pt under it, and a soft shadow (the mock's black 35%, 30 pt blur, 8 down).
+    /// safe area), the title's caps 28.5 pt under it as the mock's (a 20 pt gap to a 32 on 39 title), and a soft
+    /// shadow (the mock's black 35%, 30 pt blur, 8 down).
     static let cardSide: CGFloat = 20
     static let cardCorner: CGFloat = 14
     static let cardTop: CGFloat = 58
-    static let cardBottom: CGFloat = 24
+    static let cardBottom: CGFloat = 21.5
     static let cardShadow: CGFloat = 15
     static let cardShadowY: CGFloat = 8
     static let cardShadowOpacity = 0.35
@@ -588,9 +589,6 @@ private struct EventMelt: View {
     let pale: Bool
     let ready: Bool
     let width: CGFloat
-    /// A flyer's own frame, smaller than the melt's: the copy is the flyer's decode stretched to fill `width`, so
-    /// one decode serves both (it's blurred anyway). Nil, the copy fills its frame, as the photo above it does.
-    var sharp: CGSize? = nil
 
     var body: some View {
         let reach = pale ? EventLook.meltToPale : EventLook.meltTo
@@ -618,21 +616,10 @@ private struct EventMelt: View {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var copy: some View {
-        if let sharp, sharp.width > 0, sharp.height > 0 {
-            FeedCardURLPhoto(url: url, loadingFill: Hue.gameNight)
-                .frame(width: sharp.width, height: sharp.height)
-                .scaleEffect(max(width / sharp.width, height / sharp.height))
-                // Moved toward its focus, as a photo filling this frame is.
-                .offset(FeedCardURLPhoto.offset(image: sharp, box: CGSize(width: width, height: height),
-                                                 focus: FeedCardImageLoader.shared.focus(for: url)))
-                .frame(width: width, height: height)
-                .clipped()
-        } else {
-            FeedCardURLPhoto(url: url, loadingFill: Hue.gameNight)
-                .frame(height: height)
-                .clipped()
-        }
+    private var copy: some View {
+        FeedCardURLPhoto(url: url, loadingFill: Hue.gameNight)
+            .frame(height: height)
+            .clipped()
     }
 }
 

@@ -795,7 +795,8 @@ struct EventPage: View {
 
     /// The picture's bitmap is on screen: its credit can show, and the page takes its colour.
     private func shown(_ url: URL) {
-        shownPhotos.insert(url)
+        // On a spring, so a card that takes its own shape as it lands moves the words under it smoothly.
+        withAnimation(reduceMotion ? nil : Motion.smooth) { _ = shownPhotos.insert(url) }
         guard let image = FeedCardImageLoader.shared.largest(for: url) else { return }
         // Each picture to swipe to keeps its own colour, which the page goes to as it comes in (town-feed 59).
         if heroPages.dropFirst().contains(where: { $0.url == url }) {
