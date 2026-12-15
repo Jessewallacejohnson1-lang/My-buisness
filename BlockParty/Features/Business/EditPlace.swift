@@ -612,6 +612,9 @@ private struct DayHoursSheet: View {
         .padding(.bottom, 12)
         .presentationDetents([.height(ranges.count > 1 ? 470 : 410)])
         .presentationDragIndicator(.visible)
+        // White as the mock's sheet, so the day pills' light fill shows.
+        .presentationBackground(Hue.surface)
+        .tint(Hue.ink)
     }
 
     /// One end of a range on Apple's time wheel, in 5-minute steps. A Closes before its Opens runs past midnight.
