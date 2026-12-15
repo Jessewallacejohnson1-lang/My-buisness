@@ -1191,6 +1191,47 @@ def judge_line(key, b, image):
             **({"flyer": True} if b["flyer"] else {}), **({"exhibit": True} if is_exhibit(e) else {})}
 
 
+# The Event page's top as the app draws it (iOS EventLook, EventPage.tooSmall): 402 x 410 pt at 3x, filled by a photo
+# stretched at most 1.10; past that it shows whole, at most 420 pt tall, over a blur of itself, as a flyer does.
+PAGE_PT, PAGE_SCALE, MOST_STRETCH, WHOLE_MAX_PT = (402, 410), 3, 1.10, 420
+
+
+def shown_whole(size):
+    """Whether the Event page shows a photo of `size` (w, h px) whole rather than filling its top."""
+    w, h = size
+    return max(PAGE_PT[0] * PAGE_SCALE / w, PAGE_PT[1] * PAGE_SCALE / h) > MOST_STRETCH
+
+
+def frames(src, dest, h=600):
+    """The photo as the Event page and the Daily (4:5) show it, side by side: the judge's Frame step (Jesse, 2026-12-14,
+    of a 1067 x 1600 pizza close-up the page showed whole, a narrow strip over a blur: "bad crop on Event page")."""
+    from PIL import Image, ImageFilter
+    im = Image.open(src).convert("RGB")
+    w, ih = im.size
+
+    def fill(a):
+        # ponytail: cut around the centre; the app cuts around the photo's focus (iOS FeedCardImageLoader), so a subject
+        # off centre reads better in the app than here. Pass the focus in if the judge's frame calls drift.
+        cw, ch = (ih * a, ih) if w / ih > a else (w, w / a)
+        x, y = (w - cw) / 2, (ih - ch) / 2
+        return im.crop((round(x), round(y), round(x + cw), round(y + ch))).resize((round(h * a), h))
+
+    page_a = PAGE_PT[0] / PAGE_PT[1]
+    if shown_whole(im.size):
+        page = fill(page_a).filter(ImageFilter.GaussianBlur(h / 20))
+        top, most = round(h * 62 / PAGE_PT[1]), round(h * WHOLE_MAX_PT / PAGE_PT[1])
+        pw = page.width
+        ph = min(round(pw * ih / w), most - top)
+        page.paste(im.resize((round(ph * w / ih), ph)), ((pw - round(ph * w / ih)) // 2, top))
+    else:
+        page = fill(page_a)
+    tiles = [page, fill(4 / 5)]
+    strip = Image.new("RGB", (sum(t.width for t in tiles) + 20, h), "white")
+    strip.paste(tiles[0], (0, 0))
+    strip.paste(tiles[1], (tiles[0].width + 20, 0))
+    strip.save(dest)
+
+
 def judge(out, now=None, db=None, grab=None):
     """The pictures to judge downloaded to judge/p<n>.png and laid out PER_JUDGE to a batch; the folder starts empty.
     look-N.txt lays the Events' photos out alone for a looker who never sees a title (event-photos 32); a News, a flyer
@@ -1209,6 +1250,12 @@ def judge(out, now=None, db=None, grab=None):
             failed.append(f"[judge]   p{i} would not download ({' '.join(str(e).split())[:80]})")
             continue
         line = judge_line(key, b, str(dest))
+        if not b.get("flyer"):  # a flyer shows whole in every frame
+            try:
+                frames(dest, folder / f"p{i}-frames.png")
+                line["frames"] = str(folder / f"p{i}-frames.png")
+            except Exception:  # judged on the photo alone
+                pass
         laid[key] = {"ids": b["ids"], "title": line["title"]}
         lines.append(json.dumps(line, ensure_ascii=False))
         if not any(line.get(k) for k in ("news", "flyer", "exhibit")):
@@ -2128,6 +2175,12 @@ def selftest():
               "judge: one line per picture with what it runs on and none of the picker's reasons, the soonest Event first, "
               "the photo alone for the looker (no flyer, exhibit or News), "
               f"one picture's dates together, a flyer and an exhibit marked, then the News ({lines})")
+        tall = out / "tall.png"
+        Image.new("RGB", (1067, 1600)).save(tall)
+        frames(tall, out / "tall-frames.png", h=100)
+        check(Image.open(out / "tall-frames.png").size == (98 + 20 + 80, 100) and "frames" not in lines[0]
+              and shown_whole((1067, 1600)) and shown_whole((1600, 1067)) and not shown_whole((2000, 1333)),
+              "judge: the Event page's top and the Daily side by side, none for a flyer; a 1067 x 1600 photo shows whole")
         check(all("judged=is.null" in p and "position=eq.0" in p and "status=eq.live" in p for m, p, b in db.calls),
               "judge: only live pictures no judge has seen, each card's lead")
         (out / "judge" / "verdicts.jsonl").write_text("\n".join([json.dumps({"photo": "p1", "verdict": "run", "why": "The show's art"}),
