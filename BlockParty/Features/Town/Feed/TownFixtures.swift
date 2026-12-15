@@ -156,6 +156,7 @@ enum TownFixtures {
     /// `postSamples`' rows, as `get_town_feed` sends a post.
     static func postRows(now: Date, posted: TimeInterval = 2 * 3600) -> [[String: Any]] {
         // Marlene's night in four photos (town-feed 46): it swipes, with "1/4" and the dots.
+        // Three comments, so the row shows a count beside the bubble (post-card 01).
         let more = ["farmers-market", "rocktoberfest", "millstream-arts-festival"].compactMap(bundled)
         return [
             ["id": "sample-post-1", "kind": "post", "created_at": stamp(now.addingTimeInterval(-posted)),
@@ -164,6 +165,7 @@ enum TownFixtures {
              "image_url": bundled("downtown") ?? NSNull(),
              "poster": ["id": "sample:Marlene Ostendorf", "name": "Marlene Ostendorf",
                         "photo": avatarURL("p1")?.absoluteString ?? NSNull(), "aspect": 4.0 / 3.0, "more_photos": more,
+                        "comments": 3,
                         "at_names": [["kind": "user", "id": "sample:Sam Rivera", "name": "Sam Rivera"],
                                      ["kind": "place", "id": "3f3c5259-67f9-491e-9af5-5c4b21a80b58",
                                       "name": "Bad Habit Brewing"]]] as [String: Any]],
