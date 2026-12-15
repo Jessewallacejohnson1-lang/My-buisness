@@ -20,9 +20,9 @@ final class StarredProgramsTests: XCTestCase {
         return try JSONDecoder().decode(TeamSeason.self, from: Data(json.utf8))
     }
 
-    private static func program(_ activity: String, kind: String = "sport", games: [DailyEvent]? = nil) throws
-        -> StarredProgram {
-        StarredProgram(id: "a1", season: try season(activity), kind: kind, games: games)
+    private static func program(_ activity: String, short: String = "Saint John's", kind: String = "sport",
+                                games: [DailyEvent]? = nil) throws -> StarredProgram {
+        StarredProgram(id: "a1", season: try season(activity, short: short), kind: kind, games: games)
     }
 
     private static func final(_ event: DailyEvent) throws -> DailyEvent {
