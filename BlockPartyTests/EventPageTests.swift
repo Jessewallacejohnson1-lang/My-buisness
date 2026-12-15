@@ -54,6 +54,7 @@ final class EventPageTests: XCTestCase {
                                     goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
                                     eventDate: day, startTime: time)
             (item.hostName, item.location, item.category, item.cancelled) = (host, place, kind, off)
+            if place == "Great Hall" { item.spot = .at(CLLocationCoordinate2D(latitude: 45.56, longitude: -94.32)) }
             return item
         }
         let page = card("Cabaret", host: "Chorale", place: "Great Hall", kind: .musicArts)
@@ -70,6 +71,33 @@ final class EventPageTests: XCTestCase {
         let brunch = card("Chorale brunch", day: "2026-12-11", host: "Chorale")
         XCTAssertEqual(EventPage.moreThisWeek(page, cards: cards + [brunch], now: now).map(\.item.title),
                        ["Chorale brunch", "Chorale party", "Hall talk"], "a step's by day: Fri before Sat")
+    }
+
+    /// The same place is the same map spot, not the same words (first-look 13): White Peony's "Online" reveal never
+    /// offers Saint John's "Online" certificate, nor two Events that name only a town; two games in one gym still match.
+    @MainActor
+    func testMoreThisWeekNeverMatchesOnlineAsAPlace() {
+        func card(_ title: String, host: String, place: String, kind: EventCategory? = nil,
+                  spot: EventSpot? = nil) -> FeedCardItem {
+            var item = FeedCardItem(id: title, title: title, dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                    goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
+                                    eventDate: "2026-12-15", startTime: "6:30 PM")
+            (item.hostName, item.location, item.category, item.spot) = (host, place, kind, spot)
+            return item
+        }
+        let now = Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 14))!
+        let certificate = card("Certificate", host: "Saint John's", place: "Online", kind: .faith, spot: .noPlace)
+        for spot: EventSpot? in [nil, .noPlace] {
+            let reveal = card("Reveal", host: "White Peony", place: "Online", kind: .food, spot: spot)
+            XCTAssertEqual(EventPage.moreThisWeek(reveal, cards: [certificate, reveal], now: now).map(\.item.title), [])
+            XCTAssertEqual(EventPage.moreThisWeek(certificate, cards: [certificate, reveal], now: now).map(\.item.title), [])
+        }
+        let town = [card("Fair", host: "A", place: "St. Cloud"), card("Run", host: "B", place: "St. Cloud")]
+        XCTAssertEqual(EventPage.moreThisWeek(town[0], cards: town, now: now).map(\.item.title), [])
+        let gym = EventSpot.at(CLLocationCoordinate2D(latitude: 45.15255, longitude: -95.00505))
+        let games = [card("Willmar vs Sartell", host: "Sartell High School", place: "WHS West Gym", spot: gym),
+                     card("Willmar vs Fergus", host: "Fergus Falls High School", place: "WHS West Gym", spot: gym)]
+        XCTAssertEqual(EventPage.moreThisWeek(games[0], cards: games, now: now).map(\.item.title), ["Willmar vs Fergus"])
     }
 
     func testUpcomingEventBecomesFeedCardItem() {
