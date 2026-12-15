@@ -374,22 +374,52 @@ def two_hosts(a, b):
       title can be a team's, so CSB Athletics' "CSB Soccer vs Hamline" and SJU Athletics' "SJU Soccer vs
       Hamline" stay two. On the host's grounds alone, the names must be the very same (the procession):
       most unknown spots are away games, and Apollo's "Girls JV" at Rush City is not Upsala at Apollo.
-    - Agreeing times: within an hour, or one all day (within_hour); the Event keeps the time (plan)."""
+    - Agreeing times: within an hour, or one all day (within_hour); the Event keeps the time (plan).
+    - A title that names the other copy's host is "maybe" wherever each says it is (BP app backlog 61; Jesse,
+      2026-12-15): Krewe's "Flour & Flower Pizza Night" at Krewe, from JoeTown's post, and Flour & Flower Bakery's
+      own "Pizza night" at the bakery, on Dec 14."""
     if a["day"] != b["day"] or not within_hour(a, b):
         return None
     mine, theirs = ({w for w in f["title"] if w not in host and w.removesuffix("s") not in host}
                     - FILLER - {"annual", "event", "vs"} for f, host in ((a, b["names"]), (b, a["names"])))
+    # Two thirds of a name it goes by, its own or its registry `aka`, the town's and a kind of spot's words aside:
+    # "Flour & Flower" is Flour & Flower Bakery. Never a game, a meet or a followers-only listing: a school's teams name
+    # the other school ("Boys Hockey vs Sartell", "CSB Track and Field vs CSB SJU Invite").
+    told = a["poster"] != b["poster"] and not (a["game"] or b["game"] or a["followers"] or b["followers"]
+                                               or "vs" in a["title"] | b["title"]) and any(
+        (host := words(name, PLACE_STOP)) and 3 * len(host & x["title"]) >= 2 * len(host)
+        for x, y in ((a, b), (b, a)) for name in [y["poster"], *aka(y["host"])])
     if not (a["place"] and b["place"]):
-        return "maybe" if a["entry"] and a["entry"] == b["entry"] and mine & theirs else None
+        return "maybe" if a["entry"] and a["entry"] == b["entry"] and mine & theirs or told else None
     named = bool(a["spots"] & b["spots"]) or same_place(a["place"], b["place"])
     # ponytail: an unknown spot is taken for its host's own grounds, so a school's away game reads as at the
     # school, and only the very same name merges on it. Use coordinates if that ever merges wrong.
     grounds = not a["spots"] and a["host"] in b["spots"] or not b["spots"] and b["host"] in a["spots"]
     if not (named or grounds):
-        return None
+        return "maybe" if told else None
     if same_title(mine, theirs) and (named or mine == theirs):
         return "one"
-    return "maybe" if named and mine & theirs else None
+    return "maybe" if named and mine & theirs or told else None
+
+
+def maybe_one(g, f):
+    """The same day, and one place, one title inside the other or two_hosts' "maybe": kept apart, both stay, and the
+    morning report asks Jesse ("Maybe the same")."""
+    return g["facts"]["day"] == f["day"] and (same_place(g["facts"]["place"], f["place"]) or same_title(g["facts"]["title"], f["title"])
+                                              or two_hosts(g["facts"], f) == "maybe")
+
+
+def kept_apart(listed, ids, home=HOME):
+    """plan()'s "kept apart" notes for the listed Events `ids` beside the other live ones that day. A social check's own
+    notes end in its answer, which no one reads: Krewe's "Flour & Flower Pizza Night", written by the Dec 8 evening
+    check, showed beside Flour & Flower Bakery's own "Pizza night" until it was taken out by hand (BP app backlog 61). A game
+    and an Event that is none are never asked about: at a school that is every game that evening."""
+    live = [group(r, home=home) for r in listed if r.get("status") == "approved" and not r.get("cancelled_at")]
+    return [f"kept apart: {g['old']['title']!r} and {o['old']['title']!r} on {g['old']['event_date']}; if they are one event, "
+            "Jesse settles it" for g in live if g["id"] in ids for o in live
+            if o is not g and (o["id"] not in ids or str(o["id"]) < str(g["id"])) and o["facts"]["game"] == g["facts"]["game"]
+            and maybe_one(o, g["facts"])
+            and not own_ids_differ(o, g["old"]["source_name"], g["old"]["source_uid"], g["facts"])]
 
 
 def joins(g, f):
@@ -983,7 +1013,7 @@ def local(stamp):
     return dt.replace(tzinfo=LOCAL) if dt.utcoffset() in CHICAGO else dt.astimezone(LOCAL)
 
 
-_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = None
+_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = _AKA = None
 _HOMES = {}
 
 
@@ -1002,6 +1032,14 @@ def person_page(url):
         _PERSON_PAGES = {s["url"]: s["page"] for e in entries() for s in e.get("sources") or []
                          if s.get("page") and s.get("url")}
     return _PERSON_PAGES.get(url.strip(), url.strip())
+
+
+def aka(entry):
+    """The other names a registry place goes by."""
+    global _AKA
+    if _AKA is None:
+        _AKA = {e["id"]: e.get("aka") or [] for e in entries()}
+    return _AKA.get(entry) or []
 
 
 def names():
@@ -1792,10 +1830,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                     out["ask_events"].append((ev["row"], [o["old"] or o["items"][0][1]["row"] for o in look]))
             if g is None:
                 # Two of one source's own ids are two events; nothing for Jesse to settle.
-                near = [g for g in groups if g["facts"]["day"] == ev["facts"]["day"] and (
-                    same_place(g["facts"]["place"], ev["facts"]["place"])
-                    or same_title(g["facts"]["title"], ev["facts"]["title"])
-                    or two_hosts(g["facts"], ev["facts"]) == "maybe") and not own_ids_differ(g, *key, ev["facts"]) and not run]
+                near = [g for g in groups if maybe_one(g, ev["facts"]) and not own_ids_differ(g, *key, ev["facts"]) and not run]
                 for o in near:
                     other = o["old"]["title"] if o["old"] else o["items"][0][1]["row"]["title"]
                     out["notes"].append(f"kept apart: {ev['row']['title']!r} and {other!r} on "
@@ -3593,6 +3628,41 @@ def t_two_hosts_maybe_the_same():
     assert len(r["events"]) == 2 and any("Splintered Harmony" in n for n in r["notes"] if n.startswith("kept apart")), r["notes"]
 
 
+def t_title_names_other_host():
+    """BP app backlog 61: JoeTown's post, written under Krewe as "Flour & Flower Pizza Night" (Dec 14, 5 PM, at Krewe),
+    and Flour & Flower Bakery's own "Pizza night" (Dec 14, all day, at the bakery): two places, so two_hosts said
+    nothing, and the Dec 8 evening check's note never reached the report. A title naming the other host is "maybe",
+    and the listed pair is kept apart again for the morning report."""
+    bakery = listed(id="7c530fce", title="Pizza night", event_date="2026-12-14", start_time=None, all_day=True,
+                    location="Flour & Flower Bakery", source_name="Flour & Flower Bakery", source_uid="page:2026-12-14:night-pizza")
+    krewe = dict(start="2026-12-14T17:00:00-06:00", end=None, place="Krewe", source_name="Krewe", interest=None,
+                 source_url="https://www.instagram.com/joetownmn")
+    party = item(title="Flour & Flower Pizza Party", **krewe)  # no title inside the other: only the host's name ties them
+    at_krewe = lambda title, host="Krewe": listed_facts(listed(title=title, event_date="2026-12-14", start_time="5 PM", location="Krewe",
+                                                             source_name=host, source_uid="page:x"))
+    assert two_hosts(listed_facts(bakery), at_krewe("Flour & Flower Pizza Night")) == "maybe"
+    r = run([party], [bakery])
+    assert outcome(r, 0) == "published" and any("'Flour & Flower Pizza Party' and 'Pizza night'" in n for n in r["notes"]), r["notes"]
+    assert two_hosts(listed_facts(dict(bakery, event_date="2026-12-15")), at_krewe("Flour & Flower Pizza Night")) is None, \
+        "another day: two"
+    cuts = listed_facts(dict(bakery, title="Toy Drive", location="2nd Avenue Cuts", source_name="2nd Avenue Cuts"))
+    assert two_hosts(cuts, at_krewe("Danzl's Barber Shop Toy Drive")) == "maybe" and two_hosts(cuts, at_krewe("Barber Toy Drive")) is None, \
+        "a name the registry knows it by (aka) names it too"
+    alone = item(title="Pizza Party", **krewe)
+    assert not any(n.startswith("kept apart") for n in run([alone], [bakery])["notes"]), "no name, no place, no title: two"
+    assert two_hosts(listed_facts(bakery), at_krewe("Flour & Flower Pizza Party", "Flour & Flower Bakery")) is None, \
+        "a host's own name in its own title is no other host"
+    copy = listed(id="1c9f53e5", title="Flour & Flower Pizza Night", event_date="2026-12-14", start_time="5 PM", location="Krewe",
+                  source_name="Krewe", source_uid="page:2026-12-14T1700:flour-flower-night-pizza")
+    other = listed(id="00000001", title="Trivia", event_date="2026-12-15", start_time="7 PM", location="Krewe", source_name="Krewe",
+                   source_uid="page:t")
+    notes = kept_apart([bakery, copy, other, listed(id="2", status="rejected", title="Flour & Flower Pizza Night",
+                                                    event_date="2026-12-14", location="Krewe", source_name="JoeTown")], {"1c9f53e5"})
+    assert notes == ["kept apart: 'Flour & Flower Pizza Night' and 'Pizza night' on 2026-12-14; if they are one event, Jesse settles it"], notes
+    assert len(kept_apart([bakery, copy], {"1c9f53e5", "7c530fce"})) == 1 and kept_apart([bakery, copy], set()) == [], \
+        "two written since: one line; none: none"
+
+
 def t_one_facebook_event_is_one():
     """The judge words a title anew on each read, so one Facebook event came back under two names that don't fit
     inside each other, and both showed: Stone Road's "Stone Road Live" and "Stone Road at The La Playette", Grey
@@ -4244,7 +4314,7 @@ def t_college_page_game():
 
 TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
-         t_two_hosts_maybe_the_same, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
+         t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
          t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
