@@ -332,6 +332,9 @@ final class TownFeed {
     /// The events still on, in the database's order.
     var cards: [FeedCardItem] { shown.compactMap(\.card) }
 
+    /// The same, timed: the hello pill's and the bell's "added" counts read these (added-pill 07).
+    var events: [DailyEvent] { cards.compactMap(YouCalendar.event(from:)) }
+
     /// The News still on, in the database's order: what Search's typing finds (search-helpful 07).
     var news: [TownNews] { shown.compactMap(\.news) }
 

@@ -770,9 +770,9 @@ def read_roads(src, entry, today):
 # Kennedy: Finalsite ----------------------------------------------------------------------
 
 OCCURRENCE = re.compile(r'<a [^>]*data-occur-id="([^"]+)"[^>]*>')
-# Where a title says it is: "Knowledge Bowl at Saint John's Prep 6-8 grades" is not at the school, "PTO Meeting at
-# Kennedy" is (BP app school-search 09). ponytail: the school's first word names it; a title naming the school
-# another way ("at the school") is read as held elsewhere and keeps no place, as before.
+# Where a title says it is: "PTO Meeting at Kennedy" is at the school (BP app school-search 09), "PTO Meeting at The
+# House in Saint Joseph" at the place it names, which is its place line (inside-cards 44): the morning's place steps
+# find its spot. ponytail: the school's first word or "the school" names it.
 HELD_AT = re.compile(r"\s(?:at|@)\s+(.+)", re.I)
 # A school's own gatherings reach those following it (Jesse, 2026-11-05: "following"): a banquet, a club's
 # meeting, an assembly, the PTO. Its concerts, shows and school board stay everyone's.
@@ -847,8 +847,11 @@ def finalsite_calendar_items(page, url, entry, src, today, words=None):
         # By `calendar`, either quote: the district writes double quotes since November 2026, and a single-quote match
         # left 13 of Kennedy's rows with no place (BP app school-search 09).
         away = HELD_AT.search(title)
-        if not place and calendar == src.get("own_calendar") and (
-                not away or entry["_name"].split()[0].lower() in away[1].lower()):
+        away = away and not re.fullmatch(r"(?:the )?school", away[1].strip(), re.I) \
+            and entry["_name"].split()[0].lower() not in away[1].lower() and away[1].strip()
+        if not place and away:
+            place = away
+        elif not place and calendar == src.get("own_calendar"):
             place = entry["_name"]
         news = is_news(title, "Start" not in times)
         about = (words or {}).get((title, start[:16])) or (words or {}).get(title)
@@ -2329,10 +2332,11 @@ def t_kennedy_calendar():
     read = lambda page: [i["place"] for i in finalsite_calendar_items(page, url, {"_name": "Kennedy Community School"},
                          {"own_calendar": "Kennedy Calendar"}, date(2026, 10, 1))]
     assert read(double) == [i["place"] for i in got], (read(double), got)
-    # A title that says it is held elsewhere keeps no place; one that names the school is at it.
-    assert pto["place"] == "", "PTO Meeting at the House is not at the school"
+    # A title that says it is held elsewhere is at the place it names (inside-cards 44); one that names the school is at it.
+    assert pto["place"] == "the House", "PTO Meeting at the House is at the House"
     assert read(double.replace("at the House", "at Kennedy"))[3] == "Kennedy Community School"
-    assert read(double.replace("at the House", "at Saint John's Prep 6-8 grades"))[3] == ""
+    assert read(double.replace("at the House", "at the school"))[3] == "Kennedy Community School"
+    assert read(double.replace("at the House", "at Saint John's Prep"))[3] == "Saint John's Prep"
     assert (pto["followers_only"], pto["activity_team"], pto["activity_name"]) == (True, "kennedy", "PTO"), \
         "the PTO is for those following the school, and is the PTO's"
     assert not forum.get("followers_only") and not trunk.get("followers_only"), "a forum and Trunk or Treat are everyone's"

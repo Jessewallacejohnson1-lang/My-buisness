@@ -17,7 +17,8 @@ place rule is one edit with one test.
     poster stands in for its picture.
   - The spot's Ladder, first rung that answers:
       1. sources/spots/*.yaml, the line matched whole with its town: a hand spot, or none (no one place);
-      2. an Online line or a bare town: no one place (NOWHERE);
+      2. an Online line or a bare town: no one place (NOWHERE); so is a blank line whose reader gave no venue
+         (no_venue, spots.fill's: the line alone can't tell it from an Event at its poster's);
       3. a venue the town file's `venue_at:` names: the line whole, else the longest venue inside it, from the
          poster's own Place or, 16 letters and up, anyone's ("City Hall" from another town's host is not ours);
       4. the Place the line names (its poster's own for an empty line): its `at:`, else its address where the Census
@@ -37,6 +38,15 @@ from pathlib import Path
 import yaml
 
 NOWHERE = "nowhere"  # a line that names no one place, as opposed to one nothing knows yet
+# Readers whose blank place line means "its source gave no venue", never "at the poster": Bound posts a meet, a
+# tournament or a show held elsewhere with no LOCATION ("MN State Tournament", BP app inside-cards 44), and its reader
+# reads no venue as far as an away game. Such an Event is at no one place, not on its poster's grounds.
+NO_VENUE = ("bound:",)
+
+
+def no_venue(line, uid):
+    """A blank place line from a reader whose blank means no venue given (NO_VENUE), by the Event's source_uid."""
+    return not (line or "").strip() and str(uid or "").startswith(NO_VENUE)
 
 # --- the place line -------------------------------------------------------------------------------------
 
