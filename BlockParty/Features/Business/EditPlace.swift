@@ -126,7 +126,10 @@ struct EditPlaceSheet: View {
     @State private var logoPick: PhotosPickerItem?
     @State private var saving = false
     @State private var failures = 0
-    @State private var dragging: String?
+    /// The tile held up to move, how far it is from its spot, and how far the tiles already swapped took it.
+    @State private var lifted: String?
+    @State private var shift: CGFloat = 0
+    @State private var moved: CGFloat = 0
 
     init(item: SearchItem, phone: String?, saved: @escaping (SearchItem) -> Void) {
         self.item = item
@@ -302,6 +305,25 @@ struct EditPlaceSheet: View {
         .background(Hue.fill)
         .clipShape(RoundedRectangle(cornerRadius: Metric.tileCorner, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Metric.tileCorner, style: .continuous))
+        // A long press lifts it and a drag moves it along, one tile at a time. Not Apple's drag and drop: inside a Form
+        // row it took the ✕'s tap.
+        .scaleEffect(lifted == photo.id ? 1.05 : 1)
+        .offset(x: lifted == photo.id ? shift : 0)
+        .zIndex(lifted == photo.id ? 1 : 0)
+        .gesture(LongPressGesture(minimumDuration: 0.3).sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if lifted != photo.id {
+                    Haptics.light()
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { lifted = photo.id }
+                }
+                guard let drag else { return }
+                moveLifted(photo.id, by: drag.translation.width)
+            }
+            .onEnded { _ in
+                withAnimation(reduceMotion ? nil : Motion.snappy) { lifted = nil; shift = 0 }
+                moved = 0
+            })
         .overlay(alignment: .bottomLeading) {
             if cover {
                 Text("Cover")
@@ -329,26 +351,25 @@ struct EditPlaceSheet: View {
             .buttonStyle(.press(.squish))
             .accessibilityLabel("Remove photo")
         }
-        .opacity(dragging == photo.id ? 0.5 : 1)
-        .draggable(photo.id) {
-            RoundedRectangle(cornerRadius: Metric.tileCorner).fill(Hue.fill)
-                .frame(width: Metric.tile.width, height: Metric.tile.height)
-                .onAppear { dragging = photo.id }
-        }
-        .dropDestination(for: String.self) { _, _ in
-            dragging = nil
-            return true
-        } isTargeted: { over in
-            guard over, let moving = dragging, moving != photo.id,
-                  let from = draft.photos.firstIndex(where: { $0.id == moving }),
-                  let to = draft.photos.firstIndex(where: { $0.id == photo.id }) else { return }
-            Haptics.selection()
-            withAnimation(reduceMotion ? nil : Motion.snappy) {
-                draft.photos.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-            }
-        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(cover ? "Cover photo" : "Photo")
+    }
+
+    /// Past half a tile either way, the held photo swaps with the one beside it.
+    private func moveLifted(_ id: String, by x: CGFloat) {
+        let step = Metric.tile.width + Metric.tileGap
+        guard let at = draft.photos.firstIndex(where: { $0.id == id }) else { return }
+        let off = x - moved
+        if off > step / 2, at < draft.photos.count - 1 {
+            Haptics.selection()
+            withAnimation(reduceMotion ? nil : Motion.snappy) { draft.photos.swapAt(at, at + 1) }
+            moved += step
+        } else if off < -step / 2, at > 0 {
+            Haptics.selection()
+            withAnimation(reduceMotion ? nil : Motion.snappy) { draft.photos.swapAt(at, at - 1) }
+            moved -= step
+        }
+        shift = x - moved
     }
 
     @ViewBuilder private var logoDisc: some View {
