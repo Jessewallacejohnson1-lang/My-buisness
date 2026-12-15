@@ -136,12 +136,12 @@ struct FeedEventCardActionRow: View {
         .buttonStyle(.press(.squish))
     }
 
-    /// A Tabler mark from the asset catalog (template), ink unless `tint` says otherwise.
-    private func icon(_ name: String, tint: Color = Hue.ink) -> some View {
+    /// A Tabler mark from the asset catalog (template), in ink.
+    private func icon(_ name: String) -> some View {
         Image(name)
             .resizable()
             .frame(width: Metric.box, height: Metric.box)
-            .foregroundStyle(tint)
+            .foregroundStyle(Hue.ink)
     }
 
     /// Instagram's counts: in full with a comma under 10,000 ("3,778"), then "12.4K",
