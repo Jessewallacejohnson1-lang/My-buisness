@@ -18,7 +18,7 @@ enum FeedActionKind {
 
 struct FeedEventCardActionRow: View {
     var kind: FeedActionKind = .posting
-    /// Shown inside the comment pill. 0 hides it.
+    /// Shown beside the comment icon. 0 hides it.
     var commentCount: Int = 0
     /// The heart and its count. Off while the person can't act yet (no account), as
     /// Join is (Jesse, 2026-10-11).
@@ -36,26 +36,31 @@ struct FeedEventCardActionRow: View {
     /// `heartFailures` at the last tap: a tap mid-shake stills it and acts at once.
     @State private var heartTappedAt = 0
 
-    /// Nextdoor's row in Tabler's thick icons (BP app like-comment-share, set C): each control
-    /// is a grey pill with its count inside, heart and comment together on the left, share
-    /// on the right. Sizes are the approved mock's.
+    /// Instagram's row, plain icons with no pill (BP app post-card 01, Jesse 2026-12-15: "remove the circles",
+    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). Heart and comment are Tabler's
+    /// on a 28 pt box (1.575 line on the 24 grid), share is Reddit's arrow traced 1:1; gaps measured off Instagram.
     private enum Metric {
-        static let glyph: CGFloat = 22
-        static let pillHeight: CGFloat = 40
-        static let pillPadding: CGFloat = 14
-        static let pillSpacing: CGFloat = 8
-        static let countGap: CGFloat = 6
+        static let box: CGFloat = 28
+        static let share = CGSize(width: 20.7, height: 18.4)
+        static let countGap: CGFloat = 2.4
+        static let afterCount: CGFloat = 11.5
         static let rowHeight: CGFloat = 44
+        /// Each icon answers a 44 pt touch: its 28 pt box and 8 pt around it.
+        static let touchOutset: CGFloat = 8
+        /// Where the first icon's ink starts inside its box: pulled back by this, its drawn edge lines up with the
+        /// card's words above, as the pills' edge did (the agent's pick in the ticket).
+        static let firstInk: CGFloat = 3.2
     }
 
     var body: some View {
-        HStack(spacing: Metric.pillSpacing) {
+        HStack(spacing: Metric.afterCount) {
             if showsHeart {
-                heartPill
+                heartButton
             }
             if kind == .posting {
-                pill(action: onComment) {
-                    icon("Tabler/message-circle")
+                control(action: onComment) {
+                    // Tail to the right, as Instagram's (Jesse: "invert the comment button").
+                    icon("Tabler/message-circle").scaleEffect(x: -1)
                     if commentCount > 0 { countText(commentCount) }
                 }
                 .accessibilityLabel(commentCount > 0 ? "Comment, \(commentCount)" : "Comment")
@@ -63,10 +68,15 @@ struct FeedEventCardActionRow: View {
 
             Spacer(minLength: 12)
 
-            // Share is the bare mark, no capsule (Jesse, 2026-11-18): the grey pair on the left stays the row's voice.
-            pill(filled: false, action: { onShare?() }) { icon("Tabler/share-3") }
-                .accessibilityLabel("Share")
+            control(action: { onShare?() }) {
+                Image("Tabler/reddit-share")
+                    .resizable()
+                    .frame(width: Metric.share.width, height: Metric.share.height)
+                    .foregroundStyle(Hue.ink)
+            }
+            .accessibilityLabel("Share")
         }
+        .padding(.leading, -Metric.firstInk)
         .frame(height: Metric.rowHeight)
         .onChange(of: autoplayStep) { _, step in
             switch step {
@@ -76,10 +86,10 @@ struct FeedEventCardActionRow: View {
         }
     }
 
-    private var heartPill: some View {
-        pill(action: performHeartTap) {
+    private var heartButton: some View {
+        control(action: performHeartTap) {
             // Red only when it is yours; the outline stays ink. It pumps on a like, as every heart does.
-            HeartPumpGlyph(hearted: state.isLiked, size: Metric.glyph, look: .tabler)
+            HeartPumpGlyph(hearted: state.isLiked, size: Metric.box, look: .tabler)
             if state.likeCount > 0 {
                 heartCount
             }
@@ -101,7 +111,8 @@ struct FeedEventCardActionRow: View {
 
     private func countText(_ value: Int) -> some View {
         Text(Self.shortCount(value))
-            .font(.sansSemibold(15))
+            // 14 exactly, Instagram's count: `.sansSemibold(14)` snaps up to the 15 pt subheadline.
+            .appleFont(14, weight: .semibold)
             .monospacedDigit()
             .foregroundStyle(Hue.ink)
             .animation(
@@ -113,16 +124,14 @@ struct FeedEventCardActionRow: View {
             .accessibilityHidden(true)
     }
 
-    /// One grey capsule, its count inside it as Nextdoor draws it; it squishes on touch-down.
-    private func pill<Label: View>(filled: Bool = true, action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+    /// A plain icon, and its count when it has one; it squishes on touch-down, and 8 pt around its box still take a tap.
+    private func control<Label: View>(action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
         Button(action: action) {
             HStack(spacing: Metric.countGap) { label() }
-                .padding(.horizontal, Metric.pillPadding)
-                .frame(height: Metric.pillHeight)
-                .background(filled ? Hue.actionPill : .clear, in: Capsule())
-                // The row's full 44 pt answers a tap, not just the 40 pt pill.
-                .padding(.vertical, (Metric.rowHeight - Metric.pillHeight) / 2)
+                .frame(minWidth: Metric.box, minHeight: Metric.box)
+                .padding(Metric.touchOutset)
                 .contentShape(Rectangle())
+                .padding(-Metric.touchOutset)
         }
         .buttonStyle(.press(.squish))
     }
@@ -131,7 +140,7 @@ struct FeedEventCardActionRow: View {
     private func icon(_ name: String, tint: Color = Hue.ink) -> some View {
         Image(name)
             .resizable()
-            .frame(width: Metric.glyph, height: Metric.glyph)
+            .frame(width: Metric.box, height: Metric.box)
             .foregroundStyle(tint)
     }
 
@@ -155,7 +164,7 @@ struct FeedEventCardActionRow: View {
 
     private func performHeartTap() {
         heartTappedAt = heartFailures
-        // The spring moves the count and the pill's width; the heart keeps its own clock.
+        // The spring moves the count; the heart keeps its own clock.
         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
             _ = state.toggleLike()
         }
