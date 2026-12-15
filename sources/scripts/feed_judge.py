@@ -38,7 +38,7 @@ MOST = 0.25         # of a check's items two judges may change; FEW always may
 FEW = 4
 SOCIAL = "or=(source_url.ilike.*facebook.com*,source_url.ilike.*instagram.com*)"
 EVENT = ("id,title,event_date,start_time,end_at,all_day,location,description,price,ages,source_name,source_url,moved_at,"
-         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category,source_uid")  # category: is_game reads Watch sports
+         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category,source_uid,followers_only")  # category: is_game reads Watch sports
 NEWS = "id,title,blurb,category,source_name,source_url,post_words,posted_at,ends_on,starts_at,created_at,published_at,status"
 REASONS = {"copy": "other", "over": "other", "not open": "not_event", "not an event or news": "not_event"}
 CHECK = re.compile(r"^\[check\] (.+) \((\d{4}-\d\d-\d\d)\): (.+)$", re.M)
@@ -104,7 +104,8 @@ def shown(kind, r):
         was = r.get("moved_from") or {}
         it = {"day": r["event_date"], "start": r["start_time"], "all_day": r["all_day"] or None, "end": chicago(r["end_at"]),
               "place": r["location"], "about": r["description"], "price": r["price"], "ages": r["ages"], "link": r["source_url"],
-              "card_says_moved_from": {k: was.get(k) for k in ("event_date", "start_time", "location")} if was else None}
+              "card_says_moved_from": {k: was.get(k) for k in ("event_date", "start_time", "location")} if was else None,
+              "followers_only": r.get("followers_only") is True or None}
     it = {"kind": kind, "title": r["title"], "host": r["source_name"], **it}
     return {k: v for k, v in it.items() if v not in (None, "", [])}
 
@@ -305,6 +306,8 @@ def decide(it, a, b, names, now):
     why = " ".join(str(a.get("why") or b.get("why") or "").split())[:280]
     if both == "fine":
         return "fine", None, None, None, None
+    if both == "take out" and a.get("reason") == b.get("reason") == "not open" and it["shown"].get("followers_only"):
+        return "fine", None, None, None, None  # only its host's followers see it: their own people (BP app backlog 60)
     if both == "take out" and a.get("reason") == b.get("reason") and a.get("reason") in REASONS:
         keep = names.get(a.get("keep"), {}).get("id") if a.get("keep") == b.get("keep") else None
         if a["reason"] != "copy" or keep and keep != it["id"]:
@@ -549,6 +552,18 @@ def selftest():
     check(decide(peony, over, over, {}, datetime(2026, 11, 28, 19, 30, tzinfo=LOCAL))[0] == "differ"
           and decide(peony, over, over, {}, datetime(2026, 11, 29, 8, tzinfo=LOCAL))[0] == "taken out",
           "a News is over once its shows-until is before today")
+    # backlog 60: Cathedral's Art Club, a followers-only club meeting, was taken out as "not open" on 2026-12-14.
+    club = ev(8, "Art Club", source_name="Cathedral High School", location="Classroom N117", followers_only=True)
+    shut = {"verdict": "take out", "reason": "not open", "why": "A school club meeting in a classroom is for the school's own students"}
+    art = {"id": "e8", "kind": "Event", "title": "Art Club", "host": "Cathedral High School", "said": "", "shown": shown("Event", club)}
+    check(art["shown"].get("followers_only") is True and "followers_only" not in shown("Event", ev(9, "Winter Concert", followers_only=False))
+          and "followers_only" in EVENT.split(","), "the judges read whether only its host's followers see an Event")
+    check(decide(art, shut, shut, {}, now)[0] == "fine", "a followers-only club meeting is never taken out as not open to all")
+    check(decide({**art, "shown": shown("Event", {**club, "followers_only": False})}, shut, shut, {}, now)[0] == "taken out",
+          "the same meeting shown to everyone still is")
+    check(decide(art, *[{"verdict": "take out", "reason": "not an event or news", "why": "junk"}] * 2, {}, now)[0] == "taken out"
+          and decide(art, *[{"verdict": "fix", "fix": {"day": "2026-12-17"}, "quote": "Dec 17"}] * 2, {}, now)[0] == "fixed",
+          "a followers-only Event is still judged for junk and wrong days")
     check(not showing([ev(7, "SJU Hockey vs. Bethel", category="watch_sports", source_name="SJU Athletic Activities")], date(2026, 11, 25))
           and "category" in EVENT.split(","), "a game told by its category is never judged, and the read brings it")
     it = {"id": "e1", "kind": "Event", "host": "SJU", "title": "Weckström MIAC Goalie of Week", "said": "named the MIAC Defensive Player of the Week. He stopped 54 of 55 shots",
