@@ -4520,9 +4520,10 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Google Maps lists it, not closed. Named by its own website, http://www.floorguy.net/ (ADR-016). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
-## Curtis Marketing Group
+## Curtis Group
 ```yaml
 id: curtis-marketing-group
+aka: ["Curtis Marketing Group"]
 status: proposed
 tier: listed
 place_type: "Business"
@@ -4538,6 +4539,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Same phone on live curtisgroup.com (dental marketing); site pages updated Sept 2026; now at a rural St. Joseph address.. Unreviewed — tier `listed`, so it publishes nothing until promoted.
 2026-12-04: moved within town to 9402 November Dr (its own site, curtisgroup.com); two agent checks agreed (BP app data-audit 03).
+2026-12-15: renamed from Curtis Marketing Group: its own site's title, header, text and Facebook link say Curtis Group ('Curtis Marketing Group, Inc.' only in the footer's legal line); the third check agreed with the second (BP app data-audit 03).
 
 ## Custom Vinyl Graphics and Signs
 ```yaml
@@ -9571,7 +9573,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## St. Joseph Blockhouse
 ```yaml
 id: st-joseph-blockhouse
-status: proposed
+status: retired
 tier: listed
 category: "monument"
 place_type: "Park / historic"
@@ -9584,6 +9586,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.95). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Retired 2026-12-15: the same spot as Monument Park: the 1862 blockhouse is gone, and only its early-1940s marker stands, in Monument Park (city facility page; 190 2nd Ave NW is about 25 m from 202 Birch St W). Its name is an aka on monument-park. Two of three agent checks agreed (BP app data-audit 03).
 
 ## St Joseph Manufactured Home Community
 ```yaml
@@ -9682,6 +9685,7 @@ Notes: Proposed on 2026-10-18 for BP app place-photos 04 (a picture for every ev
 ## Monument Park
 ```yaml
 id: monument-park
+aka: ["St. Joseph Blockhouse"]
 status: proposed
 tier: listed
 category: "leisure=park"
