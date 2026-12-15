@@ -81,8 +81,9 @@ look:
 - words, prices, dates, a QR code or a slogan laid over or around a photograph (a flyer comes in only by step 5, whole)
 - a collage under a title, a newsletter or catalog page, a screenshot, a logo, clip art
 - another app's or company's screen on the picture: a browser tab or its pop-up, a window's bar, a phone's status bar,
-  an app's buttons, another company's name. On the sheet it is small: a white or grey box, bar or strip with small text
-  across an edge or corner of the photo is one. Look along every edge before a caption (BP app backlog 62: another
+  an app's buttons, another company's name or web address on that screen. On the sheet it is small: a white or grey
+  box, bar or strip with small text laid across an edge or corner of the photo is one; a sign or banner in the scene
+  itself is not. Look along every edge before a caption (BP app backlog 62: another
   company's web page tab across the top of a shop's product photo ran on its News)
 - a stock-looking ad (a posed model, a product on a plain background), a menu or a dish close up, merch or a drink
   set out to sell it (a beer beside the bar's hats for its trivia night), a video still with a play button
