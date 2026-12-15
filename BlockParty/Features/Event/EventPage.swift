@@ -80,8 +80,9 @@ struct EventPage: View {
     @State private var calendarShown = false
     @State private var adding: CalendarEntry?
     /// A game's page scrolled off its top: its score slides under the clock and the round buttons, so a
-    /// fade of its dark comes in behind them (game-card 08).
-    @State private var scrolled = false
+    /// fade of its dark comes in behind them (game-card 08). A box only the fades read, so leaving the top doesn't
+    /// run the whole page's body again (card-opens-luma 02).
+    @State private var scrolled = Scrolled()
     /// How far down the page is, for coming back to it after a restart (`LeftOff`): its link row
     /// sits low, and that's the tap that leaves the app.
     @State private var position = ScrollPosition()
@@ -109,6 +110,8 @@ struct EventPage: View {
     /// own coordinates: whether opening it scrolls it clear of the bar.
     @State private var smallMapTop: CGFloat = 0
     @State private var visibleBottom: CGFloat = 0
+    /// The page is mid-fling, when the late rows landing mustn't move it (`holdStill`). Read only in closures.
+    @State private var flinging = false
     /// A game's scoring plays' top in the page's own coordinates, where "Show less" lands the page (game-card 34).
     @State private var playsTop: CGFloat = 0
     /// How far the page can scroll now, as its scroll offset counts it: "Show less" lands no lower than the shorter
@@ -246,7 +249,7 @@ struct EventPage: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > Metric.scrolledAfter } action: { _, now in
-            scrolled = now
+            scrolled.on = now
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             LeftOff.pageY[item.id] = y
@@ -265,7 +268,10 @@ struct EventPage: View {
             if room >= y { landAt = nil }
         }
         // A finger on the page ends the landing, and so does a second: "Read more" mustn't jump it later.
-        .onScrollPhaseChange { _, phase in if phase == .tracking { landAt = nil } }
+        .onScrollPhaseChange { _, phase in
+            if phase == .tracking { landAt = nil }
+            flinging = phase == .decelerating || phase == .animating
+        }
         .task {
             guard landAt != nil else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -363,16 +369,16 @@ struct EventPage: View {
             if game == nil || gamePhoto != nil {
                 // Near-black until the picture's colour is here, never a grey band (review).
                 let top = sun ? Color(hex: musicGround.top) : wash.map { Color(hex: $0.top) } ?? Hue.gameNight
-                Color.clear
-                    .overlay(alignment: .top) {
-                        LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: EventLook.topFadeSolid),
-                                               .init(color: top.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: EventLook.topFade)
-                    }
-                    .ignoresSafeArea(edges: .top)
-                    .opacity(scrolled ? 1 : 0)
-                    .animation(reduceMotion ? nil : Motion.smooth, value: scrolled)
-                    .allowsHitTesting(false)
+                ScrolledFade(scrolled: scrolled) {
+                    Color.clear
+                        .overlay(alignment: .top) {
+                            LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: EventLook.topFadeSolid),
+                                                   .init(color: top.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: EventLook.topFade)
+                        }
+                        .ignoresSafeArea(edges: .top)
+                }
+                .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
@@ -391,12 +397,12 @@ struct EventPage: View {
             // bottom bar's fade turned over.
             .background(alignment: .top) {
                 if game != nil {
-                    LinearGradient(colors: [Hue.gameNight, Hue.gameNight.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .padding(.bottom, -Metric.fadeBelowButtons)
-                        .ignoresSafeArea(edges: .top)
-                        .opacity(scrolled ? 1 : 0)
-                        .animation(reduceMotion ? nil : Motion.smooth, value: scrolled)
-                        .allowsHitTesting(false)
+                    ScrolledFade(scrolled: scrolled) {
+                        LinearGradient(colors: [Hue.gameNight, Hue.gameNight.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .padding(.bottom, -Metric.fadeBelowButtons)
+                            .ignoresSafeArea(edges: .top)
+                    }
+                    .allowsHitTesting(false)
                 }
             }
         }
@@ -847,21 +853,27 @@ struct EventPage: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).minY } action: { smallMapTop = $0 }
             }
 
-            // A long Event's parts (happening-now 06): none, no section.
-            EventScheduleSection(parts: parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
-                .animation(reduceMotion ? nil : Motion.smooth, value: parts)
+            // The rows a network read brings, held together so the page can keep what's read still as they land.
+            VStack(spacing: 0) {
+                // A long Event's parts (happening-now 06): none, no section.
+                EventScheduleSection(parts: parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
+                    .animation(reduceMotion ? nil : Motion.smooth, value: parts)
 
-            // Who hosts it, with Instagram's Follow, in a plain row (follows 02; inside-cards 09).
-            EventHostRow(item: item, top: EventLook.hostTop, plain: true)
+                // Who hosts it, with Instagram's Follow, in a plain row (follows 02; inside-cards 09).
+                EventHostRow(item: item, top: EventLook.hostTop, plain: true)
 
-            // Who's going, where Luma's is (inside-cards 36).
-            if !reviewing { EventGoingSection(item: current) }
+                // Who's going, where Luma's is (inside-cards 36).
+                if !reviewing { EventGoingSection(item: current) }
 
-            if goingChat {
-                ChatRoomRow(title: "Going chat", isIn: actions.going(current).isGoing,
-                            listed: { [id = current.id] in $0.chat(forEvent: id) },
-                            access: { [id = current.id] in try await $0.goingAccess(id) },
-                            route: { [current] in .going(current, isHost: $0) })
+                if goingChat {
+                    ChatRoomRow(title: "Going chat", isIn: actions.going(current).isGoing,
+                                listed: { [id = current.id] in $0.chat(forEvent: id) },
+                                access: { [id = current.id] in try await $0.goingAccess(id) },
+                                route: { [current] in .going(current, isHost: $0) })
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+                holdStill(old: old, new: new)
             }
 
             if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
@@ -880,6 +892,18 @@ struct EventPage: View {
         .padding(.horizontal, EventLook.side)
         .padding(.bottom, Metric.contentBottom)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The late rows changed height on a page scrolled down far enough that About shows: the page moves by the same
+    /// amount at once, so About and what's under it don't jump (card-opens-luma 02). At the page's top, or with About
+    /// still below the screen, they land as before. Not mid-fling: a jump there would stop it.
+    private func holdStill(old: CGRect, new: CGRect) {
+        let grew = new.height - old.height
+        guard abs(grew) > 0.5, abs(new.minY - old.minY) < 0.5, !flinging, landAt == nil,
+              let y = LeftOff.pageY[item.id], y > Metric.scrolledAfter, old.maxY < visibleBottom else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { position.scrollTo(y: max(0, y + grew)) }
     }
 
     /// A picture's words (inside-cards 17): a flyer's credit, the big centred title, the date and place in the tint, and
@@ -1951,5 +1975,23 @@ private struct AddToCalendar: UIViewControllerRepresentable {
                                      didCompleteWith action: EKEventEditViewAction) {
             dismiss()
         }
+    }
+}
+
+extension EventPage {
+    /// Whether the page has left its top (`Metric.scrolledAfter`).
+    @Observable final class Scrolled { var on = false }
+}
+
+/// A top fade that comes in once the page leaves its top. Its own view, so only it runs again at the switch.
+private struct ScrolledFade<Content: View>: View {
+    let scrolled: EventPage.Scrolled
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content
+            .opacity(scrolled.on ? 1 : 0)
+            .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.on)
     }
 }
