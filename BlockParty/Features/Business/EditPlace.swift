@@ -25,6 +25,8 @@ nonisolated struct EditPlaceDraft: Equatable {
     var kind: String
     var about: String
     var days: [[Range<Int>]]
+    /// A seasonal place's first and last day open: kept as it was, never edited here.
+    var season: PlaceHours.Season?
     var phone: String
     var website: String
     var instagram: String
@@ -35,6 +37,7 @@ nonisolated struct EditPlaceDraft: Equatable {
         self.kind = kind ?? ""
         self.about = about ?? ""
         days = hours?.days ?? Array(repeating: [], count: 7)
+        season = hours?.season
         self.phone = phone ?? ""
         func link(_ kind: String) -> String { Self.shown(links.first { $0.kind == kind }?.url ?? "") }
         website = link("website")
@@ -76,7 +79,7 @@ nonisolated struct EditPlaceDraft: Equatable {
         if newLogo, let logo { out["logo"] = logo.absoluteString }
         if clean(kind) != clean(start.kind) { out["category"] = clean(kind) }
         if clean(about) != clean(start.about) { out["about"] = clean(about) }
-        if days != start.days { out["hours"] = PlaceHours(days: days).json() }
+        if days != start.days { out["hours"] = PlaceHours(days: days, season: season).json() }
         if clean(phone) != clean(start.phone) { out["phone"] = clean(phone) }
         if links != start.links { out["links"] = links.map { ["kind": $0.kind, "url": $0.url] } }
         return out
@@ -126,16 +129,18 @@ struct EditPlaceSheet: View {
     @State private var logoPick: PhotosPickerItem?
     @State private var saving = false
     @State private var failures = 0
+    /// New photos already sent, by tile: a Save tried again doesn't send them twice.
+    @State private var uploaded: [String: URL] = [:]
     /// The tile held up to move, how far it is from its spot, and how far the tiles already swapped took it.
     @State private var lifted: String?
     @State private var shift: CGFloat = 0
     @State private var moved: CGFloat = 0
 
-    init(item: SearchItem, phone: String?, saved: @escaping (SearchItem) -> Void) {
+    init(item: SearchItem, saved: @escaping (SearchItem) -> Void) {
         self.item = item
         self.saved = saved
         let draft = EditPlaceDraft(photos: item.photos.map(\.url), kind: item.sub, about: item.about, hours: item.hours,
-                                   phone: phone, links: item.links)
+                                   phone: nil, links: item.links)
         _start = State(initialValue: draft)
         _draft = State(initialValue: draft)
     }
@@ -171,6 +176,9 @@ struct EditPlaceSheet: View {
                         } else {
                             Button("Save") { Task { await save() } }
                                 .fontWeight(.semibold)
+                                // Ink with white words once there's a change, as the mock's Save.
+                                .buttonStyle(.borderedProminent)
+                                .tint(Hue.ink)
                                 .disabled(!draft.canSave(from: start))
                         }
                     }
@@ -184,6 +192,12 @@ struct EditPlaceSheet: View {
                 }
         }
         .interactiveDismissDisabled(saving || draft != start)
+        // The phone lands in its row once read; one typed first is kept.
+        .task {
+            guard let entry = item.entryId, let phone = await CommunityAPI(.app).placePhone(entry) else { return }
+            if draft.phone == start.phone { draft.phone = phone }
+            start.phone = phone
+        }
         .onChange(of: picks) { _, items in
             guard !items.isEmpty else { return }
             Task {
@@ -248,6 +262,7 @@ struct EditPlaceSheet: View {
                 }
                 LabeledContent("Phone") {
                     TextField("Add", text: $draft.phone)
+                        .foregroundStyle(Hue.inkSecondary)
                         .keyboardType(.phonePad)
                         .textContentType(.telephoneNumber)
                         .multilineTextAlignment(.trailing)
@@ -346,6 +361,8 @@ struct EditPlaceSheet: View {
                     .frame(width: Metric.remove, height: Metric.remove)
                     .background(.black.opacity(0.55), in: Circle())
                     .padding(Metric.removeInset)
+                    // 44 pt to the finger, the drawn circle where the mock has it.
+                    .frame(width: 44, height: 44, alignment: .topTrailing)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.press(.squish))
@@ -353,6 +370,17 @@ struct EditPlaceSheet: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(cover ? "Cover photo" : "Photo")
+        .accessibilityAction(named: "Make cover") { move(photo.id, to: 0) }
+        .accessibilityAction(named: "Move left") { move(photo.id, by: -1) }
+        .accessibilityAction(named: "Move right") { move(photo.id, by: 1) }
+    }
+
+    /// VoiceOver's moves: a step either way, or to the front.
+    private func move(_ id: String, by step: Int = 0, to spot: Int? = nil) {
+        guard let at = draft.photos.firstIndex(where: { $0.id == id }) else { return }
+        let to = min(max(spot ?? at + step, 0), draft.photos.count - 1)
+        guard to != at else { return }
+        draft.photos.insert(draft.photos.remove(at: at), at: to)
     }
 
     /// Past half a tile either way, the held photo swaps with the one beside it.
@@ -412,8 +440,7 @@ struct EditPlaceSheet: View {
         defer { saving = false }
         let api = CommunityAPI(.app)
         do {
-            var uploaded: [String: URL] = [:]
-            for photo in draft.photos where photo.url == nil {
+            for photo in draft.photos where photo.url == nil && uploaded[photo.id] == nil {
                 if let image = images[photo.id], let jpeg = ProfileModel.coverJPEG(image) {
                     uploaded[photo.id] = try await api.uploadPlaceFile(jpeg, entry: entry, type: "jpg")
                 }
@@ -449,7 +476,7 @@ struct EditPlaceSheet: View {
         let kind = draft.clean(draft.kind), about = draft.clean(draft.about)
         if kind != draft.clean(start.kind) { shown.sub = kind.isEmpty ? nil : kind }
         shown.about = about.isEmpty ? nil : about
-        let hours = PlaceHours(days: draft.days, season: item.hours?.season)
+        let hours = PlaceHours(days: draft.days, season: draft.season)
         shown.hours = hours.days.allSatisfy(\.isEmpty) ? nil : hours
         shown.links = draft.links
         return shown
@@ -528,6 +555,8 @@ private struct DayHoursSheet: View {
     @State private var picked: Set<Int>
     @State private var ranges: [Range<Int>]
     @State private var closed: Bool
+    /// The field whose wheel is open: a range's index twice, plus one for Closes.
+    @State private var wheel: Int?
 
     init(day: Int, ranges: [Range<Int>], save: @escaping (Set<Int>, [Range<Int>]) -> Void) {
         self.day = day
@@ -545,6 +574,12 @@ private struct DayHoursSheet: View {
         static let pill: CGFloat = 44
         static let button: CGFloat = 52
         static let gap: CGFloat = 12
+        /// The time fields: 48 pt tall, 14 pt corners, words 14 pt in.
+        static let field: CGFloat = 48
+        static let fieldCorner: CGFloat = 14
+        static let fieldPad: CGFloat = 14
+        /// Apple's time wheel, open under a row.
+        static let wheel: CGFloat = 180
     }
 
     var body: some View {
@@ -579,15 +614,25 @@ private struct DayHoursSheet: View {
                     time("Closes", i, open: false)
                     Button {
                         Haptics.light()
+                        wheel = nil
                         if ranges.count > 1 { ranges.remove(at: i) } else { closed = true }
                     } label: {
                         Image(systemName: "xmark").font(.glyph(15, weight: .semibold)).foregroundStyle(Hue.inkSecondary)
-                            .frame(width: 32, height: 44)
+                            .frame(width: 44, height: 44)
                     }
                     .buttonStyle(.press(.squish))
                     .accessibilityLabel("Remove these hours")
                 }
                 .padding(.bottom, 12)
+                if let w = wheel, w / 2 == i {
+                    DatePicker("Time", selection: clock(i, open: w % 2 == 0), displayedComponents: .hourAndMinute)
+                        .datePickerStyle(.wheel)
+                        .labelsHidden()
+                        .environment(\.timeZone, Town.calendar.timeZone)
+                        .frame(height: Metric.wheel)
+                        .clipped()
+                        .transition(.opacity)
+                }
             }
             .disabled(closed)
             .opacity(closed ? 0.4 : 1)
@@ -634,32 +679,56 @@ private struct DayHoursSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
-        .presentationDetents([.height(ranges.count > 1 ? 470 : 410)])
+        .presentationDetents([.height((ranges.count > 1 ? 470 : 410) + (wheel == nil ? 0 : Metric.wheel))])
         .presentationDragIndicator(.visible)
         // White as the mock's sheet, so the day pills' light fill shows.
         .presentationBackground(Hue.surface)
         .tint(Hue.ink)
     }
 
-    /// One end of a range on Apple's time wheel, in 5-minute steps. A Closes before its Opens runs past midnight.
-    private func time(_ label: String, _ i: Int, open: Bool) -> some View {
-        let minutes = Binding<Date> {
+    /// One end of a range as a minute of the day, for Apple's time wheel. A Closes before its Opens runs past midnight.
+    private func clock(_ i: Int, open: Bool) -> Binding<Date> {
+        Binding {
             let m = open ? ranges[i].lowerBound : ranges[i].upperBound % PlaceHours.day
             return Town.calendar.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: .now) ?? .now
         } set: { date in
             let c = Town.calendar.dateComponents([.hour, .minute], from: date)
-            let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-            let start = open ? m : ranges[i].lowerBound
-            var end = open ? ranges[i].upperBound % PlaceHours.day : m
+            let picked = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            let start = open ? picked : ranges[i].lowerBound
+            var end = open ? ranges[i].upperBound % PlaceHours.day : picked
             if end == 0 { end = PlaceHours.day }
             ranges[i] = start ..< (end <= start ? end + PlaceHours.day : end)
         }
+    }
+
+    /// One end of a range: a wide field with its time, as the mock's. A tap opens Apple's time wheel under the row, and
+    /// closes it again.
+    private func time(_ label: String, _ i: Int, open: Bool) -> some View {
+        let m = open ? ranges[i].lowerBound : ranges[i].upperBound % PlaceHours.day
+        let hour = m / 60 % 12 == 0 ? 12 : m / 60 % 12
+        let words = String(format: "%d:%02d %@", hour, m % 60, m < 12 * 60 ? "AM" : "PM")
+        let key = i * 2 + (open ? 0 : 1), on = wheel == key
         return VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.sans(13)).foregroundStyle(Hue.inkSecondary).padding(.leading, 4)
-            DatePicker(label, selection: minutes, displayedComponents: .hourAndMinute)
-                .labelsHidden()
-                .environment(\.timeZone, Town.calendar.timeZone)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                Haptics.selection()
+                withAnimation(Motion.snappy) { wheel = on ? nil : key }
+            } label: {
+                Text(words)
+                    .font(.sans(17))
+                    .foregroundStyle(Hue.ink)
+                    .monospacedDigit()
+                    .padding(.horizontal, Metric.fieldPad)
+                    .frame(maxWidth: .infinity, minHeight: Metric.field, alignment: .leading)
+                    .background(Hue.fill, in: RoundedRectangle(cornerRadius: Metric.fieldCorner, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metric.fieldCorner, style: .continuous)
+                            .strokeBorder(Hue.ink, lineWidth: on ? 1.5 : 0)
+                    }
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel("\(label), \(words)")
+            .accessibilityHint(on ? "Closes the time wheel" : "Opens the time wheel")
         }
         .frame(maxWidth: .infinity)
     }

@@ -211,8 +211,8 @@ private struct BusinessPageContent: View {
     /// Where this Place's Claim stands for you, and its own email domain (business-accounts 03); nil until read.
     @State private var claim: (state: ClaimState, emailDomain: String?)?
     @State private var cancelling = false
-    /// Edit page is open, with the phone it starts with (only the Owner reads it).
-    @State private var editing: String??
+    /// Edit page is open.
+    @State private var editing = false
     @Environment(SearchModel.self) private var search
 
     /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
@@ -245,8 +245,8 @@ private struct BusinessPageContent: View {
                 .navigationTransition(.zoom(sourceID: "cover", in: zoom))
         }
         .onChange(of: photos.isEmpty) { _, none in page.hasPhotos = !none }
-        .sheet(isPresented: Binding { editing != nil } set: { if !$0 { editing = nil } }) {
-            EditPlaceSheet(item: item, phone: editing ?? nil) { shown in
+        .sheet(isPresented: $editing) {
+            EditPlaceSheet(item: item) { shown in
                 withAnimation(Motion.smooth) { saved(shown) }
                 // Search, the map and every other page read it fresh.
                 Task { await search.reloadPlaces() }
@@ -494,11 +494,10 @@ private struct BusinessPageContent: View {
         .padding(.leading, -SearchMetric.bizTapOverhang)
     }
 
-    /// Edit page, once the phone it starts with is read (a failed read starts it blank).
+    /// Edit page, at once.
     private func openEdit() {
         Haptics.light()
-        guard let entry = item.entryId else { return }
-        Task { editing = .some(await CommunityAPI(.app).placePhone(entry)) }
+        editing = true
     }
 
     /// Apple Maps on the place, counted for its Insights as directions (business-accounts 10).

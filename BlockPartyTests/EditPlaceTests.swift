@@ -69,6 +69,17 @@ final class EditPlaceTests: XCTestCase {
         XCTAssertEqual(again, read)
     }
 
+    func testASeasonalPlaceKeepsItsSeasonWhenItsHoursChange() throws {
+        let read = try JSONDecoder().decode(PlaceHours.self, from: Data("""
+        {"sat": [["10:00", "16:00"]], "season": ["05-08", "10-16"]}
+        """.utf8))
+        let start = EditPlaceDraft(photos: [], kind: nil, about: nil, hours: read, phone: nil, links: [])
+        var d = start
+        d.days[6] = [9 * 60 ..< 16 * 60]
+        let hours = try XCTUnwrap(d.changes(from: start)["hours"] as? [String: Any])
+        XCTAssertEqual(hours["season"] as? [String], ["05-08", "10-16"])
+    }
+
     func testLinksShowWithoutTheirStart() {
         XCTAssertEqual(draft().website, "badhabitbeer.com")
         XCTAssertEqual(draft().facebook, "facebook.com/badhabitbeer")
