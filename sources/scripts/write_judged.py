@@ -382,10 +382,13 @@ def two_hosts(a, b):
         return None
     mine, theirs = ({w for w in f["title"] if w not in host and w.removesuffix("s") not in host}
                     - FILLER - {"annual", "event", "vs"} for f, host in ((a, b["names"]), (b, a["names"])))
-    # Two thirds of its name, the town's and a kind of spot's words aside: "Flour & Flower" is Flour & Flower Bakery.
-    # Never a game or a followers-only listing: a school's teams name the other school ("Boys Hockey vs Sartell").
-    told = a["poster"] != b["poster"] and not (a["game"] or b["game"] or a["followers"] or b["followers"]) and any((host := words(y["poster"], PLACE_STOP)) and 3 * len(host & x["title"]) >= 2 * len(host)
-                                              for x, y in ((a, b), (b, a)))
+    # Two thirds of a name it goes by, its own or its registry `aka`, the town's and a kind of spot's words aside:
+    # "Flour & Flower" is Flour & Flower Bakery. Never a game, a meet or a followers-only listing: a school's teams name
+    # the other school ("Boys Hockey vs Sartell", "CSB Track and Field vs CSB SJU Invite").
+    told = a["poster"] != b["poster"] and not (a["game"] or b["game"] or a["followers"] or b["followers"]
+                                               or "vs" in a["title"] | b["title"]) and any(
+        (host := words(name, PLACE_STOP)) and 3 * len(host & x["title"]) >= 2 * len(host)
+        for x, y in ((a, b), (b, a)) for name in [y["poster"], *aka(y["host"])])
     if not (a["place"] and b["place"]):
         return "maybe" if a["entry"] and a["entry"] == b["entry"] and mine & theirs or told else None
     named = bool(a["spots"] & b["spots"]) or same_place(a["place"], b["place"])
@@ -1010,7 +1013,7 @@ def local(stamp):
     return dt.replace(tzinfo=LOCAL) if dt.utcoffset() in CHICAGO else dt.astimezone(LOCAL)
 
 
-_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = None
+_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = _AKA = None
 _HOMES = {}
 
 
@@ -1029,6 +1032,14 @@ def person_page(url):
         _PERSON_PAGES = {s["url"]: s["page"] for e in entries() for s in e.get("sources") or []
                          if s.get("page") and s.get("url")}
     return _PERSON_PAGES.get(url.strip(), url.strip())
+
+
+def aka(entry):
+    """The other names a registry place goes by."""
+    global _AKA
+    if _AKA is None:
+        _AKA = {e["id"]: e.get("aka") or [] for e in entries()}
+    return _AKA.get(entry) or []
 
 
 def names():
@@ -3632,6 +3643,11 @@ def t_title_names_other_host():
     assert two_hosts(listed_facts(bakery), at_krewe("Flour & Flower Pizza Night")) == "maybe"
     r = run([party], [bakery])
     assert outcome(r, 0) == "published" and any("'Flour & Flower Pizza Party' and 'Pizza night'" in n for n in r["notes"]), r["notes"]
+    assert two_hosts(listed_facts(dict(bakery, event_date="2026-12-15")), at_krewe("Flour & Flower Pizza Night")) is None, \
+        "another day: two"
+    cuts = listed_facts(dict(bakery, title="Toy Drive", location="2nd Avenue Cuts", source_name="2nd Avenue Cuts"))
+    assert two_hosts(cuts, at_krewe("Danzl's Barber Shop Toy Drive")) == "maybe" and two_hosts(cuts, at_krewe("Barber Toy Drive")) is None, \
+        "a name the registry knows it by (aka) names it too"
     alone = item(title="Pizza Party", **krewe)
     assert not any(n.startswith("kept apart") for n in run([alone], [bakery])["notes"]), "no name, no place, no title: two"
     assert two_hosts(listed_facts(bakery), at_krewe("Flour & Flower Pizza Party", "Flour & Flower Bakery")) is None, \

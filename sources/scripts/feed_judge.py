@@ -564,6 +564,8 @@ def selftest():
     check(decide(art, *[{"verdict": "take out", "reason": "not an event or news", "why": "junk"}] * 2, {}, now)[0] == "taken out"
           and decide(art, *[{"verdict": "fix", "fix": {"day": "2026-12-17"}, "quote": "Dec 17"}] * 2, {}, now)[0] == "fixed",
           "a followers-only Event is still judged for junk and wrong days")
+    twice = {"verdict": "take out", "reason": "copy", "keep": "o001", "why": "the same meeting twice"}
+    check(decide(art, twice, twice, {"o001": {"id": "e9"}}, now)[:5:4] == ("taken out", "e9"), "and a followers-only copy still comes out")
     check(not showing([ev(7, "SJU Hockey vs. Bethel", category="watch_sports", source_name="SJU Athletic Activities")], date(2026, 11, 25))
           and "category" in EVENT.split(","), "a game told by its category is never judged, and the read brings it")
     it = {"id": "e1", "kind": "Event", "host": "SJU", "title": "Weckström MIAC Goalie of Week", "said": "named the MIAC Defensive Player of the Week. He stopped 54 of 55 shots",
