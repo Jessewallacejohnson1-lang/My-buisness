@@ -262,14 +262,15 @@ extension HostOpener {
     /// follow of it, else the page kept on the item), whose Events card lists them, else its newest Event while the
     /// Town feed has it; "added an event: …" opens that Event, else the page. nil: neither is known, and the row
     /// stays still.
-    func bellRow(_ added: HelloItem.Added, feed: [FeedCardItem], follows: [FollowRow]?) -> (() -> Void)? {
-        let page = followed(added.name, in: feed.filter { added.ids.contains($0.id) }, page: added.page,
-                            follows: follows)
-        var newest: (() -> Void)?
-        if let card = feed.first(where: { $0.id == added.eventId }) {
-            newest = { push(NoticeEventRoute(item: card)) }
+    /// It counts as the row's words do, the item's Events still on the Town feed (`town`, added-pill 07): one left opens
+    /// that one.
+    func bellRow(_ added: HelloItem.Added, town: [DailyEvent], follows: [FollowRow]?) -> (() -> Void)? {
+        let shown = added.shown(in: town)
+        let page = followed(added.name, in: shown.map(\.item), page: added.page, follows: follows)
+        let newest: (() -> Void)? = (shown.first { $0.item.id == added.eventId } ?? shown.first).map { event in
+            { push(NoticeEventRoute(item: event.item)) }
         }
-        return added.count > 1 ? page ?? newest : newest ?? page
+        return shown.count > 1 ? page ?? newest : newest ?? page
     }
 }
 
@@ -290,7 +291,8 @@ private struct HelloItemRow: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let row = item.row(now: now)
+        let town = townFeed.events
+        let row = item.row(now: now, town: town)
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
             Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
@@ -347,7 +349,7 @@ private struct HelloItemRow: View {
             }
         // "ROCORI added 6 events." opens ROCORI's page; one Event, or no page known, its Event (added-pill 04).
         case .added(let added):
-            if let open = opener?.bellRow(added, feed: townFeed.cards, follows: HelloInbox.shared.follows) {
+            if let open = opener?.bellRow(added, town: town, follows: HelloInbox.shared.follows) {
                 Button { open() } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
