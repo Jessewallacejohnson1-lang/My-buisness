@@ -80,6 +80,8 @@ enum SampleClaim {
         // Its Town card's mark, as the live `place_mark` answers it: Switch, You and the tab bar show it (14).
         case "rpc/place_mark" where entry == "bad-habit-brewing":
             value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
+        // Bad Habit Brewing's phone for its Owner's Edit page (business-accounts 17); the save itself is kept on the phone.
+        case "rpc/place_phone" where entry == "bad-habit-brewing": value = "(320) 271-3108"
         case "rpc/insights_reach": value = (insights(days: 30)?["now"] as? [String: Any])?["people"] ?? NSNull()
         case "places" where query.contains("logo_url") && query.contains("bad-habit-brewing"):
             value = [["entry_id": "bad-habit-brewing", "name": "Bad Habit Brewing Company", "logo_url": badHabitLogo]]
