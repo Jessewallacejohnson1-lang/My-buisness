@@ -46,7 +46,9 @@ as $$
            'title', e.title,
            'event_date', e.event_date,
            'start_time', e.start_time,
-           'location', e.location,
+           -- Where, in its own words; blank, the name and address of the place it's at, when its spot is that place's
+           -- (inside-cards 40): "St. Joseph Catholic School, 32 W Minnesota St, St. Joseph", never a host somewhere else.
+           'location', coalesce(nullif(btrim(e.location), ''), at_place.line),
            'image_url', e.image_url,
            'category', e.category,
            'club_name', c.name,
@@ -113,6 +115,14 @@ as $$
   left join private.friends_going(p_events) fg on fg.event_id = e.id
   left join private.card_going(p_events) gc on gc.event_id = e.id
   left join private.series_repeats(p_events) sr on sr.id = e.id
+  left join lateral (
+    select p.name || coalesce(', ' || nullif(regexp_replace(p.address, '(,\s*(MN|Minnesota)(\s+\d{5}(-\d{4})?)?)?(,\s*USA)?\s*$', '', 'i'), ''), '') as line
+    from public.places p
+    where nullif(btrim(e.location), '') is null and e.no_place is not true
+      and p.entry_id = e.host_place
+      and abs(p.lat - e.lat) < 0.001 and abs(p.lon - e.lng) < 0.0015
+    limit 1
+  ) at_place on true
   cross join hosts h
   cross join host_pages hp
 $$;
