@@ -15,6 +15,10 @@ final class EventCalendarPageTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-tests", "-skip-onboarding", "-open-tab", "friends"]
         app.launch()
+        // The tab opens on Groups with no chats (friends 16): the Week is on its Friends page.
+        let friends = app.buttons["Friends"].firstMatch
+        XCTAssertTrue(friends.waitForExistence(timeout: 20), "the Friends tab's Friends picture tab isn't there")
+        friends.tap()
         let button = app.buttons["calendar"]
         XCTAssertTrue(button.waitForExistence(timeout: 20), "the Week's calendar button isn't on the Friends tab")
         button.tap()
