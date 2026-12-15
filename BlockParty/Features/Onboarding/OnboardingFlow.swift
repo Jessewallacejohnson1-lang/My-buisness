@@ -7,7 +7,7 @@
 //  Next pill 84 pt from the bottom with its slot under it. Only the question moves between
 //  steps. Phone and its texted code are a screen of their own over it (`PhoneSignInScreen`, onboarding 17), behind
 //  `PhoneSignIn`. Profile, Birthday and Find your friends wear the Big art look (onboarding 43, 51), and Interests its
-//  photo circles on the deep Dusk backdrop with white chrome (48); the other steps take theirs in tickets of their own.
+//  photo circles on the blue day sky with white chrome (48, 67); the other steps take theirs in tickets of their own.
 //
 
 import AuthenticationServices
@@ -79,7 +79,7 @@ enum OnboardingStep: Int, CaseIterable {
         }
     }
 
-    /// Interests sits on the deep Dusk backdrop with white words and chrome (onboarding 48), Follow 3 and Schools on
+    /// Interests sits on the blue day sky with white words and chrome (onboarding 48, 67), Follow 3 and Schools on
     /// its night (onboarding 50, 61); the others stay light.
     var deep: Bool { self == .interests || night }
     var night: Bool { self == .follow || self == .schools }

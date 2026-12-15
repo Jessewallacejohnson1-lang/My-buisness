@@ -279,10 +279,13 @@ nonisolated enum Hue {
 
     // MARK: Onboarding's deep step (BP app onboarding 48, mock v5)
 
-    /// Interests' Dusk backdrop (Jesse's pick, 2026-11-19): the top colour held for the top third, then down to the
-    /// bottom one. White words and chrome on it; in the dark it stays, as it is already dark.
-    static let deepTop    = Color(hex: 0x3D4877)
-    static let deepBottom = Color(hex: 0xA0707F)
+    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67): top, middle and bottom of a
+    /// full-screen gradient, real clouds banked low over it. White words and chrome on it; in the dark it stays.
+    static let daySkyTop    = Color(hex: 0x2F72BE)
+    static let daySkyMiddle = Color(hex: 0x4F95D8)
+    static let daySkyBottom = Color(hex: 0x8EC6F0)
+    /// The soft blue shadow under the white words on the sky, so a cloud behind them can't swallow them.
+    static let daySkyShadow = Color(hex: 0x143C6E, alpha: 0.45)
     /// The chrome on it: faint white words (white at 78%), and the dashes' track.
     static let deepOffWords = Color(hex: 0xFFFFFF, alpha: 0.78)
     static let deepTrack    = Color(hex: 0xFFFFFF, alpha: 0.28)
@@ -291,7 +294,7 @@ nonisolated enum Hue {
     /// A picked circle's check (mock v5 `.bd`): Google's green, not Apple's `now`.
     static let pickCheck    = Color(hex: 0x34A853)
     /// Follow 3's night, later the same evening (Jesse's pick, 2026-11-23, BP app onboarding 50): held and faded as
-    /// Dusk is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
+    /// the day sky is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
