@@ -44,6 +44,8 @@ struct FriendMenu: View {
     @State private var reportAsked = false
     @State private var sent: Bool?
     @State private var lastSent = true
+    /// A report on its way: a second pick waits, so a slow network can't send it twice.
+    @State private var sending = false
 
     init(person: Neighbor, relation: Neighbor.Relation) {
         self.person = person
@@ -194,7 +196,10 @@ struct FriendMenu: View {
     }
 
     private func report(_ reason: ReportReason) {
+        guard !sending else { return }
+        sending = true
         Task {
+            defer { sending = false }
             let ok: Bool
             do {
                 try await CommunityAPI(.app).reportPerson(person.id, reason: reason)
