@@ -43,6 +43,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
         let linked: Bool
         /// When it was decided.
         let at: Date
+        /// `logo` is a photo, drawn round and filled; nil (saved before it) or false: a logo on white.
+        var photo: Bool? = nil
 
         /// A turn-down's tap: an email to Jesse, naming the Place.
         var mail: URL {
@@ -243,9 +245,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
-                                    logo: claim.logo)
+                                    logo: claim.logo, photo: claim.photo == true)
                 : HelloDrop.Message(text: "We couldn't confirm you run \(claim.place)", target: .mail(claim.mail),
-                                    logo: claim.logo)
+                                    logo: claim.logo, photo: claim.photo == true)
         }
     }
 
@@ -276,7 +278,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
              posted.photo.map { Picture.place($0) } ?? Picture.tick)
         case .claim(let claim):
             (claim.place, claim.linked ? "is yours. You can post as it now." : ". Write to \(PhotoReport.address)",
-             .logo(claim.logo))
+             claim.photo == true ? .place(claim.logo) : .logo(claim.logo))
         }
     }
 }

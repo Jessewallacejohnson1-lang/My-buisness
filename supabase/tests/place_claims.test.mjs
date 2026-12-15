@@ -76,7 +76,7 @@ const claimOf = async (who) => (await db.query('select * from public.place_claim
 test('the match never returns a phone number, and nobody but Jesse reads one', async () => {
   await reset();
   const rows = await match(OWNER, 'own cafe');
-  assert.deepEqual(Object.keys(rows[0]).sort(), ['address', 'email_domain', 'entry_id', 'logo_url', 'name', 'phone_match']);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['address', 'email_domain', 'entry_id', 'logo_url', 'name', 'phone_match', 'picture_kind']);
   assert.equal(JSON.stringify(rows).includes('555'), false);
   assert.deepEqual(await as(OWNER, 'select * from public.place_facts'), [], 'a neighbour reads no facts');
   await assert.rejects(as(null, 'select * from public.place_facts'), /permission denied/);

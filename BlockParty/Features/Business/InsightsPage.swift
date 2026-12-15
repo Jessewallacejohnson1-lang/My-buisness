@@ -511,21 +511,32 @@ struct InsightsBar: View {
     }
 }
 
-/// An Event's or News story's picture, else the Place's logo on white.
+/// An Event's or News story's picture, else the mark of the Place or page you run (`OwnerModel.mark`, the one rule;
+/// codebase-health-4 01): its logo on white, its photo, else its letter.
 struct InsightsThumb: View {
     let image: String?
-    /// The Place's Search item, for its logo; nil for an Organizer's page.
+    /// The Place's Search item, for its letter; nil for an Organizer's page.
     let place: SearchItem?
     var size = M.thumb
     var corner = M.thumbCorner
+    @Environment(OwnerModel.self) private var owner
 
     var body: some View {
+        let side = min(size.width, size.height) * 0.8
         Group {
             if let url = image.flatMap(URL.init(string:)) {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
                     .pictureGrows()
-            } else if let place {
-                PlaceMark(item: place, side: min(size.width, size.height) * 0.8)
+            } else if let mark = owner.mark, mark.kind == .photo {
+                FeedCardURLPhoto(url: mark.url, loadingFill: Hue.fill)
+            } else if let mark = owner.mark {
+                LogoDisc(logo: mark.url, initial: name.initial, logoSide: side, letter: .sansSemibold((side * 0.42).rounded()),
+                         fits: true, disc: false)
+                    .frame(width: side, height: side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Hue.paper)
+            } else if !name.isEmpty {
+                LetterDisc(initial: name.initial, side: side)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Hue.paper)
             } else {
@@ -537,6 +548,8 @@ struct InsightsThumb: View {
         .overlay { if image == nil { RoundedRectangle(cornerRadius: corner).strokeBorder(Hue.hairline, lineWidth: 1) } }
         .accessibilityHidden(true)
     }
+
+    private var name: String { place?.name ?? owner.linked?.name ?? "" }
 }
 
 /// The line by day in ink, with the period before dotted grey under it, or flat when there is none.

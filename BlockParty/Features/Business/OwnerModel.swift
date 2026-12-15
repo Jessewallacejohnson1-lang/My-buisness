@@ -29,12 +29,18 @@ struct PlaceMatch: Decodable, Hashable, Identifiable {
     let name: String
     let address: String?
     let logoUrl: String?
+    /// `logo_url`'s kind, "logo" or "photo": the Place's or page's picture by the one rule (codebase-health-4 01).
+    var pictureKind: String? = nil
     /// Its own website domain, where the email code can go; nil when it has none of its own.
     let emailDomain: String?
     /// An Organizer's page (`match_pages`); nil for a Place.
     var page: Bool? = nil
     var id: String { entryId }
     var isPage: Bool { page == true }
+    /// Its picture as its Town card's mark shows it; nil, its letter.
+    var picture: PlacePicture? {
+        logoUrl.flatMap(URL.init(string:)).map { PlacePicture(url: $0, kind: pictureKind == "logo" ? .logo : .photo) }
+    }
 }
 
 /// The calls a Claim makes (migrations `*_place_claims.sql`, `*_organizers.sql`, `*_place_claim_state.sql`,
@@ -116,17 +122,24 @@ struct ClaimAPI {
             ("state", "in.(waiting,linked)")]))
         guard var mine = rows.first else { return nil }
         if mine.kind == "page" {
-            struct Page: Decodable { let name: String; let picture: String? }
+            struct Page: Decodable { let name: String }
             let page: [Page] = try Supabase.decode(await db.rest("town_pages", [
-                ("select", "name,picture"), ("id", "eq.\(mine.target)")]))
+                ("select", "name"), ("id", "eq.\(mine.target)")]))
             mine.name = page.first?.name
-            mine.picture = page.first?.picture
-        } else {
-            // Its card's mark, not Search's logo, which some Places lack (Holistic Flower Farm showed "H"). Extra: a
-            // failed read keeps the Claim, and the letter shows.
-            mine.mark = try? Supabase.decode(await db.rpc("place_mark", ["p_entry": mine.target]), as: PlacePicture.self)
         }
+        // Its card's mark, not Search's logo, which some Places lack (Holistic Flower Farm showed "H"). Extra: a
+        // failed read keeps the Claim, and the letter shows.
+        mine.mark = try? await Self.mark(db, kind: mine.kind, target: mine.target)
         return mine
+    }
+
+    /// A Place's or an Organizer page's picture as its Town card's mark shows it (`place_mark`, `page_mark`): the one
+    /// rule (BP app codebase-health-4 01). nil: none, and its letter shows.
+    static func mark(_ db: Supabase, kind: String, target: String) async throws -> PlacePicture? {
+        let read = kind == "page" ? try await db.rpc("page_mark", ["p_page": target])
+                                  : try await db.rpc("place_mark", ["p_entry": target])
+        // No picture (null, or a url-less kind): its letter.
+        return try? Supabase.decode(read, as: PlacePicture.self)
     }
 
     /// The name of your Add your business request the AI check left open for an agent (one at a time), if any.
@@ -176,17 +189,13 @@ final class OwnerModel {
         let state: ClaimState
         /// "place" or "page" (an Organizer's, business-accounts 08).
         var kind = "place"
-        /// An Organizer page's name and picture (a Place's name comes from Search).
+        /// An Organizer page's name (a Place's name comes from Search).
         var name: String? = nil
-        var picture: String? = nil
-        /// A Place's picture as its Town card's mark shows it (`place_mark`, BP app business-accounts 15).
+        /// Its picture as its Town card's mark shows it (`place_mark`, `page_mark`; BP app codebase-health-4 01).
         var mark: PlacePicture? = nil
 
-        /// Its picture wherever it shows as yours (You, Switch, New post, a post on its way): a Place's card mark, a
-        /// page's photo; nil, its letter.
-        var face: PlacePicture? {
-            kind == "page" ? picture.flatMap(URL.init(string:)).map { PlacePicture(url: $0, kind: .photo) } : mark
-        }
+        /// Its picture wherever it shows as yours (You, Switch, New post, Insights, a post on its way); nil, its letter.
+        var face: PlacePicture? { mark }
     }
 
     /// Where the business setup opens.
