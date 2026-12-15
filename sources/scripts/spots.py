@@ -28,7 +28,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 from towns import DEFAULT, TOWNS  # noqa: E402
-from where import NOWHERE, Where, geocode, hand_spots, line_key  # noqa: E402
+from where import NOWHERE, Where, geocode, hand_spots, line_key, no_venue  # noqa: E402
 from db import every_row  # noqa: E402
 
 LOCAL = ZoneInfo("America/Chicago")
@@ -47,11 +47,12 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
     given = {tuple(at) for at in [*places.ats.values(), *(v[1] for v in places.venues.values()), *places.hand.values()]
              if at != NOWHERE}
     found = {}  # place line -> the maps' answer: a line repeats on a team's whole season
-    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
+    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,source_uid,lat,lng,no_place,spot_looked_at"
                          f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
     changed, missing, nowhere, new = 0, [], 0, {}
     for r in rows:
-        at = places.where(r["location"], None, r["place_entry_id"])["spot"]
+        # A blank line is its poster's grounds, unless its reader's blank means no venue (Bound's; inside-cards 44).
+        at = NOWHERE if no_venue(r["location"], r.get("source_uid")) else places.where(r["location"], None, r["place_entry_id"])["spot"]
         why = "the registry" if at is None or at == NOWHERE or tuple(at) in given else "its Place's address (Census, Overture)"
         if at is None and r.get("spot_looked_at") and r.get("lat") is not None:
             # Placed by its street address (venue_spots.py): only the registry moves it. The maps neither empty it nor
@@ -170,6 +171,13 @@ def selftest():
     checks.append((db.patched == [("e11", {"lat": 45.59224, "lng": -94.14612, "no_place": False})]
                    and "  - Granite City Gymnastics (1): its Place's address (Census, Overture)" in lines,
                    f"a Place's address is a rung, named in the report: {db.patched} {lines}"))
+    # A blank line is its poster's grounds; Bound's blank is no venue given, so no one place (inside-cards 44).
+    db = FakeDb([dict(row("e13", "Christmas Program", None, "bar-grill-sals"), source_uid="page:2026-10-30"),
+                 dict(row("e14", "MN State Tournament", None, "bar-grill-sals", 45.56443, -94.32055), source_uid="bound:9")])
+    fill(db, date(2026, 10, 30), True, entries, FakeMaps(), hand)
+    checks.append((db.patched == [("e13", {"lat": 45.56443, "lng": -94.32055, "no_place": False}),
+                                  ("e14", {"lat": None, "lng": None, "no_place": True})],
+                   f"a blank line at its poster gets its spot, Bound's blank no venue gets none: {db.patched}"))
     for ok, why in checks:
         if not ok:
             failed += 1

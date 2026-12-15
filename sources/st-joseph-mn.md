@@ -2762,7 +2762,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm, www.joetown.org. Mapped at 
 ## The House
 ```yaml
 id: house
-status: active
+status: retired
 tier: listed
 address: "13 2nd Ave NW"
 at: [45.56413, -94.32193]  # Overture's The House Food and Tap at 13 2nd Ave NW; the Census geocoder's is 23 m off (two checks, watch-every-place 60)
@@ -2774,12 +2774,12 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56414, -94.32192. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted. Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: A duplicate of the watched food-house-tap entry; all its pages are already read there.
+Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56414, -94.32192. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted. Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: A duplicate of the watched food-house-tap entry; all its pages are already read there. Retired 2026-12-15 (BP app inside-cards 44): one place, so a place line "The House" lands on food-house-tap, the app's Place, through its `aka`.
 
 ## The House Food & Tap
 ```yaml
 id: food-house-tap
-aka: ["The House Food and Tap"]
+aka: ["The House Food and Tap", "The House"]
 status: active
 tier: watched
 address: "13 2nd Ave NW"

@@ -876,7 +876,7 @@ def tidy_place(place, home=HOME):
     name = re.sub(r"\s+MN$", "", home)
     rest = re.sub(r"^(?:St\.?|Saint)\s+", "", name)
     lead = r"(?:St\.?|Saint)\s+" if rest != name else ""
-    trailing = re.compile(r"[\s,]+" + lead + re.escape(rest) + "$", re.I)
+    trailing = re.compile(r"[\s,]+(?:in\s+)?" + lead + re.escape(rest) + "$", re.I)  # "The House in Saint Joseph"
     p = ", ".join(parts)
     left = trailing.sub("", p)
     return p if re.search(r"\b(?:of|in|at)$", left, re.I) else left or p  # "Church of Saint Joseph" keeps its name
@@ -3391,6 +3391,9 @@ WORDING = [  # (title, host, place) as read on 2026-10-14 -> (title, place) on t
     ("Fare for All", "City of St. Joseph", "610 County Rd 2 St. Joseph MN 56374", "Fare for All", "610 County Rd 2"),
     ("Christmas Treasure Sale", "Church of Saint Joseph", "Church of Saint Joseph", "Christmas Treasure Sale",
      "Church of Saint Joseph"),
+    # Kennedy's title names the place in the town (inside-cards 44).
+    ("PTO Meeting at The House in Saint Joseph", "Kennedy Community School", "The House in Saint Joseph",
+     "PTO Meeting at The House in Saint Joseph", "The House"),
     ("The Nolan Lecture", "Saint John's School of Theology", "Saint John's University, Abbey Plaza, Collegeville, MN",
      "The Nolan Lecture", "SJU, Collegeville"),
 ]
