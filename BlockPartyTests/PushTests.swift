@@ -91,18 +91,21 @@ final class PushTests: XCTestCase {
         let response = UNNotificationResponse.perform(NSSelectorFromString("responseWithNotification:actionIdentifier:"),
                                                       with: note, with: UNNotificationDefaultActionIdentifier)
             .takeUnretainedValue() as! UNNotificationResponse
-        nonisolated(unsafe) let delegate = PushDelegate(), unsafeNote = note, unsafeResponse = response
+        let delegate = PushDelegate()
+        nonisolated(unsafe) let unsafeNote = note, unsafeResponse = response
         let tapped = expectation(description: "tap answered"), shown = expectation(description: "alert answered")
         DispatchQueue.global().async {
             delegate.userNotificationCenter(.current(), didReceive: unsafeResponse) {
-                XCTAssertTrue(Thread.isMainThread); tapped.fulfill()
+                XCTAssertTrue(Thread.isMainThread)
+                // Read before the host app's shell takes it on its next turn (`RootView.openTap`).
+                MainActor.assumeIsolated { XCTAssertEqual(Push.taps.waiting, .you) }
+                tapped.fulfill()
             }
             delegate.userNotificationCenter(.current(), willPresent: unsafeNote) { _ in
                 XCTAssertTrue(Thread.isMainThread); shown.fulfill()
             }
         }
         await fulfillment(of: [tapped, shown], timeout: 2)
-        XCTAssertEqual(Push.taps.take(), .you)
     }
 
     func testTheLastTapIsTakenOnce() {
