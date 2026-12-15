@@ -300,6 +300,7 @@ struct EventPage: View {
         }
         .task(id: item.id) {
             #if DEBUG
+            if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
             if LaunchFlags.has(.townPartDay) { parts = EventSchedule.oneDaySamples(.now); return }
             if LaunchFlags.has(.townPart) { parts = EventSchedule.samples(.now); return }
             #endif
