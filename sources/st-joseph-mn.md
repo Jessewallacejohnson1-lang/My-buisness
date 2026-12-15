@@ -426,7 +426,7 @@ tier: watched
 category: college
 added_by: agent:claude
 sources:
-  - url: https://my.csbsju.edu/api/v2/events/unauthenticated/?calendar=2,165,166,193,212,224
+  - url: https://my.csbsju.edu/api/v2/events/unauthenticated/?calendar=2,193,212,224
     method: api
     trust: official
     reader: pathify
@@ -446,6 +446,10 @@ Library. Left out: 174 Academic Calendar, 169 Admission, 168 Alum, 195 Benedicti
 221 CSLE (student life) and 220 Study Abroad. The full list is at
 `/api/v2/events/unauthenticated/calendars/`. Home games only; the reader drops away games,
 rec-center classes and halftime shows, and shows a repeating event once, at its next date.
+2026-12-15 (BP app sourcing-costs 06, Jesse's yes 2026-11-30): 165 CSB Athletics and 166 SJU Athletics are out of the
+url; the SIDEARM reader (`activities-athletic-sju`, `-csb`) is the one source of games. Its first two weeks made no
+double game card, and each of the 35 games still listed under a portal id is in a SIDEARM feed on the same day, so
+its re-read keeps those rows current. The portal's ids aren't SIDEARM's, so its schedule line never calls them off.
 
 ## CSB SJU Music
 ```yaml
