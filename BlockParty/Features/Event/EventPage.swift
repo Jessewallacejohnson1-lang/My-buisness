@@ -66,8 +66,6 @@ struct EventPage: View {
     /// Each later picture's colour, when the page swipes from the Event's own photo through an exhibit's other pieces
     /// (event-photos 25) to its flyer (town-feed 59), as each lands.
     @State private var pageColors: [URL: UInt32] = [:]
-    /// Those pictures that are pale: their melt ends sooner, as a pale picture's does.
-    @State private var pagePales: [URL: Bool] = [:]
     /// How far the hero is swiped: 0 on its own photo, 1 on the next picture, and so on.
     @State private var heroSwipe: CGFloat = 0
     /// Which picture the hero rests on.
@@ -583,7 +581,7 @@ struct EventPage: View {
         guard let first = photos.first, let url = first.url else { return nil }
         if item.whole, item.image.url == url { return url }
         guard item.flyer == nil, item.pieces.isEmpty, case .placePhoto(_, _, let aspect?, let height?) = first,
-              Self.tooSmall(aspect: aspect, height: height, frame: CGSize(width: width, height: photoHeight),
+              Self.tooSmall(aspect: aspect, height: height, frame: EventLook.card(aspect: aspect, flyer: false, width: width),
                             scale: displayScale) else { return nil }
         return url
     }
@@ -599,82 +597,86 @@ struct EventPage: View {
         return max(frame.width * scale / pixels.width, frame.height * scale / pixels.height) > mostStretch
     }
 
-    /// A flyer's shape, width over height: as it decoded, so it never crops; before that as the database sent
+    /// A picture's shape, width over height: as it decoded, so a flyer never crops; before that as the database sent
     /// it, else square.
-    private var flyerAspect: CGFloat {
-        if let url = flyer, let image = FeedCardImageLoader.shared.largest(for: url), image.height > 0 {
+    private func aspect(of url: URL, _ picture: FeedCardImageSource) -> CGFloat {
+        if let image = FeedCardImageLoader.shared.largest(for: url), image.height > 0 {
             return CGFloat(image.width) / CGFloat(image.height)
         }
-        if case .placePhoto(_, _, let aspect?, _) = photos.first ?? .fallback { return aspect }
+        if case .placePhoto(_, _, let aspect?, _) = picture { return aspect }
         return 1
     }
 
     /// A photo's height at this width: edge to edge, 410 pt on the mock's phone.
     private var photoHeight: CGFloat { EventLook.photoHeight * width / EventLook.mockWidth }
 
-    /// The picture at the top: a photo melting into the page, a flyer whole over its melt, or a logo on its
-    /// disc. Town's heart sits on it, and a photo's credit beside the heart; a flyer's credit goes under it,
-    /// so it never covers the flyer's words. Pulling the page down past its top stretches it from its
-    /// bottom edge, as before (guessed, until Apple Invites' own motion is recorded). An Event with its own
-    /// photo swipes through an exhibit's other pieces and its flyer (`heroPager`, event-photos 25, town-feed 59).
+    /// The picture at the top, a rounded card under the back button, as Luma's (BP app card-opens-luma 01): a photo in its
+    /// own shape or a flyer whole. Town's heart sits on it, and a photo's credit beside the heart; a flyer's credit goes
+    /// under it, so it never covers the flyer's words. An Event with its own photo swipes through an exhibit's other
+    /// pieces and its flyer (`heroPager`, event-photos 25, town-feed 59).
     @ViewBuilder private var lookHero: some View {
         let pages = heroPages
-        if !pages.isEmpty {
-            heroPager(pages)
-        } else if let picture = photos.first, let url = picture.url {
-            heroPicture(url: url, picture: picture, isFlyer: flyer == url, aspect: flyerAspect)
+        Group {
+            if !pages.isEmpty {
+                heroPager(pages)
+            } else if let picture = photos.first, let url = picture.url {
+                heroPicture(url: url, picture: picture, isFlyer: flyer == url, aspect: aspect(of: url, picture))
+            }
         }
+        // Under the back button, which keeps to the safe area while the page runs under the clock: a plain read of the
+        // window's, never the scroll's own geometry (swift-traps).
+        .padding(.top, safeTop + EventLook.cardTop)
     }
 
-    /// One picture as the hero shows it, a photo melting into the page or a flyer whole, with its heart and credit.
-    /// In the pager (`chrome` false) the heart and credit sit over the set instead, still as the finger drags.
+    /// The window's safe area at the top, as `HelloDrop` reads it.
+    private var safeTop: CGFloat {
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.top ?? 62
+    }
+
+    /// The card's size for a picture in the hero.
+    private func card(_ isFlyer: Bool, aspect: CGFloat) -> CGSize {
+        EventLook.card(aspect: aspect, flyer: isFlyer, width: width)
+    }
+
+    /// One picture as the hero shows it, the rounded card centred with its gap to the title under it, its heart and credit
+    /// on it. In the pager (`chrome` false) the heart and credit sit over the set instead, still as the finger drags.
     private func heroPicture(url: URL, picture: FeedCardImageSource, isFlyer: Bool, aspect: CGFloat,
-                             pale: Bool? = nil, chrome: Bool = true) -> some View {
-        let pale = pale ?? self.pale
-        let height = isFlyer ? EventFlyerHero.height(aspect: aspect, width: width) : photoHeight
-        let flyerSize = EventFlyerHero.size(aspect: aspect, width: width)
-        return Group {
-            if isFlyer {
-                EventFlyerHero(url: url, aspect: aspect, width: width, pale: pale, cancelled: item.cancelled,
-                               ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
-            } else {
-                EventMeltHero(url: url, width: width, height: height, pale: pale, cancelled: item.cancelled,
-                              ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
+                             chrome: Bool = true) -> some View {
+        let size = card(isFlyer, aspect: aspect)
+        let shape = RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous)
+        return EventCardPhoto(url: url, size: size, cancelled: item.cancelled, onReady: { shown(url) }, onFailure: { drop(url) })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
+            .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
+            // A shimmer until the bitmap lands, as the carousel had.
+            .overlay {
+                if !PhotoPager.isShown(url, in: shownPhotos) {
+                    SkeletonBlock(cornerRadius: EventLook.cardCorner).shimmering().transition(.opacity)
+                }
             }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
-        .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
-        // A shimmer until the bitmap lands, as the carousel had.
-        .overlay(alignment: .top) {
-            if !PhotoPager.isShown(url, in: shownPhotos) {
-                SkeletonBlock(cornerRadius: 0).frame(height: height).shimmering().transition(.opacity)
+            .animation(Motion.smooth, value: shownPhotos)
+            // Two fingers lift the card alone where it sits (BP app photo-zoom): its heart and credit step aside till it
+            // lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The slot is clear: the page's colour is
+            // under it.
+            .contentShape(shape)
+            .pinchToZoom(corner: EventLook.cardCorner, slot: .clear, lifted: $heroLifted)
+            .overlay(alignment: .bottomTrailing) {
+                if chrome, !reviewing, !heroLifted {
+                    TownCardHeart(item: item)
+                        .padding(.trailing, isFlyer ? EventLook.heartFlyerInset : EventLook.heartInset)
+                        .padding(.bottom, isFlyer ? EventLook.heartFlyerInset : EventLook.heartAboveFoot - TownCardHeart.side)
+                }
             }
-        }
-        .animation(Motion.smooth, value: shownPhotos)
-        .pullStretch()
-        // Two fingers lift the picture alone where it sits (BP app photo-zoom): its heart and credit step aside
-        // till it lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The melt's ground is clear,
-        // so the whole picture takes the fingers.
-        .contentShape(Rectangle())
-        .pinchToZoom(slot: wash.map { Color(hex: $0.top) } ?? Hue.gameNight, lifted: $heroLifted)
-        // After the stretch, so they stay put, unscaled.
-        .overlay(alignment: .bottomTrailing) {
-            if chrome, !reviewing, !heroLifted {
-                TownCardHeart(item: item)
-                    .padding(.trailing, isFlyer ? (width - flyerSize.width) / 2 + EventLook.heartFlyerInset : EventLook.heartInset)
-                    .padding(.bottom, isFlyer ? EventLook.flyerBottom + EventLook.heartFlyerInset
-                                              : EventLook.heartAboveFoot - TownCardHeart.side)
+            .overlay(alignment: .bottomLeading) {
+                if chrome, !heroLifted, !isFlyer, let credit = picture.attribution, PhotoPager.isShown(url, in: shownPhotos) {
+                    PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
+                        .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
+                        .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
+                }
             }
-        }
-        .overlay(alignment: .bottomLeading) {
-            if chrome, !heroLifted, !isFlyer, let credit = picture.attribution, PhotoPager.isShown(url, in: shownPhotos) {
-                PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
-                    .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
-                    .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
-            }
-        }
-        .transition(.opacity)
+            .frame(width: width)
+            .padding(.bottom, EventLook.cardBottom)
+            .transition(.opacity)
     }
 
     // MARK: Its own photo, an exhibit's other pieces, then its flyer (event-photos 25, town-feed 59)
@@ -715,11 +717,13 @@ struct EventPage: View {
     /// height to the flyer's as the finger drags, so the flyer stays its full size, and the page's colour goes from one
     /// picture's to the next with it; both turn back if the finger does. Dots level with the heart say which is on show.
     private func heroPager(_ pages: [HeroPage]) -> some View {
-        let tall = EventFlyerHero.height(aspect: swipeAspect, width: width)
-        let heights = pages.map { $0.flyer ? tall : photoHeight }
+        let cards = pages.map { card($0.flyer, aspect: $0.flyer ? swipeAspect : aspect(of: $0.url, $0.picture)) }
+        let heights = cards.map { $0.height + EventLook.cardBottom }
         // Each heart's middle, down from the frame's top.
-        let dots = pages.map { $0.flyer ? tall - EventLook.flyerBottom - EventLook.heartFlyerInset - TownCardHeart.side / 2
-                                        : photoHeight - EventLook.heartAboveFoot + TownCardHeart.side / 2 }
+        let dots = zip(pages, cards).map { page, card in
+            page.flyer ? card.height - EventLook.heartFlyerInset - TownCardHeart.side / 2
+                       : card.height - EventLook.heartAboveFoot + TownCardHeart.side / 2
+        }
         let at = Self.between(heroSwipe, count: pages.count)
         let height = heights[at.page] + (heights[at.page + 1] - heights[at.page]) * at.toward
         let dot = dots[at.page] + (dots[at.page + 1] - dots[at.page]) * at.toward
@@ -727,9 +731,11 @@ struct EventPage: View {
         let shown = Int(swipe.rounded())
         // One heart and one credit over the set, as Instagram's post keeps its buttons still (the approved mock): the
         // heart moves only toward a flyer's corner, and the credit fades to the name of the picture nearest the finger.
-        let flyerWidth = EventFlyerHero.size(aspect: swipeAspect, width: width).width
-        let hearts = pages.map { $0.flyer ? ((width - flyerWidth) / 2 + EventLook.heartFlyerInset, EventLook.flyerBottom + EventLook.heartFlyerInset)
-                                          : (EventLook.heartInset, EventLook.heartAboveFoot - TownCardHeart.side) }
+        let hearts = zip(pages, cards).map { page, card in
+            page.flyer ? ((width - card.width) / 2 + EventLook.heartFlyerInset, EventLook.cardBottom + EventLook.heartFlyerInset)
+                       : ((width - card.width) / 2 + EventLook.heartInset,
+                          EventLook.cardBottom + EventLook.heartAboveFoot - TownCardHeart.side)
+        }
         let heart = (hearts[at.page].0 + (hearts[at.page + 1].0 - hearts[at.page].0) * at.toward,
                      hearts[at.page].1 + (hearts[at.page + 1].1 - hearts[at.page].1) * at.toward)
         let near = pages[shown]
@@ -737,8 +743,8 @@ struct EventPage: View {
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element.url) { index, page in
-                    heroPicture(url: page.url, picture: page.picture, isFlyer: page.flyer, aspect: page.flyer ? swipeAspect : 1,
-                                pale: index == 0 ? nil : pagePales[page.url] ?? false, chrome: false)
+                    heroPicture(url: page.url, picture: page.picture, isFlyer: page.flyer,
+                                aspect: page.flyer ? swipeAspect : aspect(of: page.url, page.picture), chrome: false)
                         .frame(width: width, height: height, alignment: .top)
                         .accessibilityHidden(index != shown)
                         .id(index)
@@ -747,7 +753,7 @@ struct EventPage: View {
             .scrollTargetLayout()
         }
         .scrollIndicators(.hidden)
-        // The photo's melt runs on below its frame into the page, as it does alone; only its sides meet the screen's.
+        // The card's shadow runs past the frame's top; only the cards' sides meet the screen's.
         .scrollClipDisabled()
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $heroPage)
@@ -773,8 +779,8 @@ struct EventPage: View {
         .overlay(alignment: .bottomLeading) {
             if !heroLifted, let credit {
                 PhotoCredit(names: [credit], report: near.picture.report(place: item.whereLine), spoken: false)
-                    .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
-                    .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
+                    .padding(.leading, EventLook.cardSide + EventLook.heartInset - PhotoCredit.edgeInset)
+                    .padding(.bottom, EventLook.cardBottom + EventLook.creditAboveFoot - PhotoCredit.edgeInset)
                     .opacity(Double(max(0, 1 - abs(swipe - CGFloat(shown)) * 2)))
                     .id(near.url)
             }
@@ -794,10 +800,8 @@ struct EventPage: View {
         // Each picture to swipe to keeps its own colour, which the page goes to as it comes in (town-feed 59).
         if heroPages.dropFirst().contains(where: { $0.url == url }) {
             let pixels = EventLook.pixels(of: image)
-            let pale = EventLook.brightness(pixels: pixels) > EventLook.pale
             let color = item.cancelled ? EventLook.grey : EventLook.dominant(pixels: pixels)
             withAnimation(reduceMotion ? nil : Motion.smooth) {
-                pagePales[url] = pale
                 pageColors[url] = color
             }
         } else {
@@ -885,7 +889,8 @@ struct EventPage: View {
                 Spacer(minLength: 0)
                 PhotoCredit(names: [credit], report: FeedCardImageSource.placePhoto(second, credit: credit)
                                 .report(place: item.whereLine))
-                    .padding(.trailing, -PhotoCredit.edgeInset)
+                    // Its right edge on the card's, 20 pt in where the words are 16.
+                    .padding(.trailing, EventLook.cardSide - EventLook.side - PhotoCredit.edgeInset)
             }
             .frame(height: EventLook.creditLine * flyerIn)
             .opacity(Double(flyerIn))
@@ -896,7 +901,8 @@ struct EventPage: View {
                 Spacer(minLength: 0)
                 // The picture's label already says it ("Photo, by givemn").
                 PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
-                    .padding(.trailing, -PhotoCredit.edgeInset)
+                    // Its right edge on the card's, 20 pt in where the words are 16.
+                    .padding(.trailing, EventLook.cardSide - EventLook.side - PhotoCredit.edgeInset)
             }
             .frame(height: EventLook.creditLine)
         }

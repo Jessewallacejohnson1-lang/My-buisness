@@ -1,6 +1,6 @@
 //
 //  EventMeltBitmapTests.swift
-//  BlockPartyTests — the Event page's photo and its melt, baked into one picture (BP app event-hero-foot).
+//  BlockPartyTests — a game page's Action photo and its melt, baked into one picture (BP app event-hero-foot).
 //
 
 import CoreGraphics
