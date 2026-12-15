@@ -93,9 +93,7 @@ enum Keychain {
     /// entitlement, so every save failed (-34018) and each launch made a new anonymous
     /// account on the live project. There, and only there, each blob lives in
     /// UserDefaults instead: it survives relaunches, not an uninstall.
-    private static func simulatorKey(_ account: String) -> String {
-        account == Self.account ? "bp.session.simulator" : "\(account).simulator"
-    }
+    private static func simulatorKey(_ account: String) -> String { "\(account).simulator" }
     #endif
 
     static func save(_ session: Session) {

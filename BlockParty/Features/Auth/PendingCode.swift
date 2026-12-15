@@ -23,13 +23,12 @@ struct PendingCode: Codable, Equatable {
     /// Create account's password, in the Keychain: after the code the app sets it again (`AccountForm.saveNewPassword`).
     static let passwordAccount = "bp.pendingPassword"
 
-    var isCodeScreen: Bool { way == .confirm || way == .code }
-
     /// The code still waiting, nil (and forgotten) once its hour is up.
     static func load(_ defaults: UserDefaults = .standard, now: Date = .now) -> PendingCode? {
+        // A password left in the Keychain, which outlives a delete of the app, goes with no code to wait for.
         guard let data = defaults.data(forKey: key), let kept = try? JSONDecoder().decode(PendingCode.self, from: data)
-        else { return nil }
-        guard kept.isCodeScreen, now.timeIntervalSince(kept.sentAt) < life, now >= kept.sentAt else {
+        else { clear(defaults); return nil }
+        guard kept.way.takesCode, now.timeIntervalSince(kept.sentAt) < life, now >= kept.sentAt else {
             clear(defaults)
             return nil
         }
@@ -38,7 +37,7 @@ struct PendingCode: Codable, Equatable {
 
     /// Kept with Create account's password, or with none (a Log in's or Forgot password's code saves no password).
     func save(password: String?, _ defaults: UserDefaults = .standard) {
-        guard isCodeScreen, let data = try? JSONEncoder().encode(self) else { return }
+        guard way.takesCode, let data = try? JSONEncoder().encode(self) else { return }
         defaults.set(data, forKey: Self.key)
         if codeFor == .create, let password, !password.isEmpty {
             Keychain.save(Data(password.utf8), as: Self.passwordAccount, thisDeviceOnly: true)

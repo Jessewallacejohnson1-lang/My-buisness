@@ -587,7 +587,7 @@ final class OnboardingStore {
         businessAnswered = false
         // Log in stays up: someone on it is there to log in, as after backing out of a new password. So does Enter the
         // code: someone there is waiting for an email (the launch with no account resets).
-        if account != .logIn && account != .confirm && account != .code { account = nil }
+        if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
         finished = false
         finishedHere = false
@@ -1202,7 +1202,7 @@ struct OnboardingFlow: View {
 
     /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
     private func keepPendingCode(_ way: OnboardingAccount?) {
-        guard let way, way == .confirm || way == .code else { return PendingCode.clear() }
+        guard let way, way.takesCode else { return PendingCode.clear() }
         PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail, sentAt: .now)
             .save(password: way == .confirm ? form.password : nil)
     }

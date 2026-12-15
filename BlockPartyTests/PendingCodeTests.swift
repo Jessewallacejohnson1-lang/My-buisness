@@ -72,6 +72,20 @@ final class PendingCodeTests: XCTestCase {
         XCTAssertNil(OnboardingStore(defaults: defaults).account)
     }
 
+    func testAfterARelaunchTheCodeSavesTheKeptPasswordAndGoesOn() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = AccountForm()
+        form.resume(kept(), password: "joetown!")
+        server.answers["verify"] = .init(body: #"{"access_token":"a","refresh_token":"r","expires_at":2000000000,"user":{"id":"u1","app_metadata":{}}}"#)
+        server.answers["user"] = .init(body: "{}")
+        form.code = "482916"
+        var wentOn = false
+        await form.submit(.confirm, auth: auth) { wentOn = true; return nil }
+        XCTAssertTrue(wentOn, "on to the Name step")
+        XCTAssertEqual(server.requests.map { $0.url!.lastPathComponent }, ["verify", "user"])
+        let sent = server.requests.last?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
+        XCTAssertEqual(sent, ["password": "joetown!"], "Create account's password, kept through the relaunch")
+    }
+
     func testResumeFillsTheFormForTheCode() {
         let form = AccountForm()
         form.resume(kept(), password: "joetown!")
