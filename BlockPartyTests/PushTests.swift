@@ -5,6 +5,7 @@
 //
 
 import XCTest
+import UserNotifications
 @testable import BlockParty
 
 @MainActor
@@ -76,6 +77,32 @@ final class PushTests: XCTestCase {
         // A Claim's alert (business-accounts 04): You, where Review and your Place are.
         XCTAssertEqual(Push.Tap(["kind": "claim"]), .you)
         XCTAssertNil(Push.Tap(["chat": "not a chat"]))
+    }
+
+    /// Apple calls the delegate off the main thread; UIKit stops the app when the answer comes back off it
+    /// (BP app backlog 58: a tap on an alert crashed TestFlight 1.0).
+    func testAppleGetsBothAnswersOnTheMainThread() async {
+        let content = UNMutableNotificationContent()
+        content.userInfo = ["kind": "claim"]
+        let request = UNNotificationRequest(identifier: "t", content: content, trigger: nil)
+        // Apple gives no public way to make these; the test target only.
+        let note = UNNotification.perform(NSSelectorFromString("notificationWithRequest:date:"), with: request, with: Date())
+            .takeUnretainedValue() as! UNNotification
+        let response = UNNotificationResponse.perform(NSSelectorFromString("responseWithNotification:actionIdentifier:"),
+                                                      with: note, with: UNNotificationDefaultActionIdentifier)
+            .takeUnretainedValue() as! UNNotificationResponse
+        nonisolated(unsafe) let delegate = PushDelegate(), unsafeNote = note, unsafeResponse = response
+        let tapped = expectation(description: "tap answered"), shown = expectation(description: "alert answered")
+        DispatchQueue.global().async {
+            delegate.userNotificationCenter(.current(), didReceive: unsafeResponse) {
+                XCTAssertTrue(Thread.isMainThread); tapped.fulfill()
+            }
+            delegate.userNotificationCenter(.current(), willPresent: unsafeNote) { _ in
+                XCTAssertTrue(Thread.isMainThread); shown.fulfill()
+            }
+        }
+        await fulfillment(of: [tapped, shown], timeout: 2)
+        XCTAssertEqual(Push.taps.take(), .you)
     }
 
     func testTheLastTapIsTakenOnce() {
