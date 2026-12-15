@@ -737,6 +737,11 @@ struct OnboardingFlow: View {
         return keyboardUp ? Self.keyboardClear : Self.slotClear
     }
 
+    /// The scheme the phone, or the app's own setting, asks for: what `colorScheme` was before Interests' white clock.
+    private var ownScheme: ColorScheme {
+        AppearanceStore.shared.choice.colorScheme ?? AppearanceStore.shared.phoneScheme
+    }
+
     /// Out-quint over 0.34 s, the mock's question slide.
     private static let slide: Animation = Motion.outQuint(0.34)
 
@@ -745,8 +750,9 @@ struct OnboardingFlow: View {
         // the chrome rather than off a blank screen, and only the question slides in.
         ZStack {
             questions
-                // Dark words on the account screens' and the Photo step's white, whatever the phone is set to.
-                .environment(\.colorScheme, screen.white ? .light : colorScheme)
+                // Dark words on the account screens' and the Photo step's white, whatever the phone is set to. The
+                // white clock's dark request on Interests stays out of the words: they keep the phone's own scheme.
+                .environment(\.colorScheme, screen.white ? .light : screen == .step(.interests) ? ownScheme : colorScheme)
                 .accessibilityHidden(screen == .step(.welcome) || phone != nil)
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
@@ -779,6 +785,9 @@ struct OnboardingFlow: View {
             AppearanceStore.shared.holdClock("account", white)
         }
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
+        // A white clock over Interests' blue day sky (onboarding 67), which iOS inked black.
+        .onChange(of: screen == .step(.interests), initial: true) { _, sky in AppearanceStore.shared.holdWhiteClock(sky) }
+        .onDisappear { AppearanceStore.shared.holdWhiteClock(false) }
         #if DEBUG
         .onAppear {
             guard let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) else { return }

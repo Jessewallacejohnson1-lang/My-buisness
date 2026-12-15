@@ -61,7 +61,7 @@ struct OnboardingBackdrop: View {
                                            .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
-            OnboardingDaySky(drifting: deep && !night).opacity(deep ? 1 : 0)
+            OnboardingDaySky(drifting: deep).opacity(deep ? 1 : 0)
             // Mock v5: the top colour to 32% down, then into the bottom one.
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
             // White in the dark too, as Hinge's fade was: these screens' words and boxes are the light ones.
@@ -81,11 +81,13 @@ struct OnboardingBackdrop: View {
 /// Interests' blue day sky (BP app onboarding 67, Jesse's sky A and motion 2, Drift with depth): a three-stop gradient
 /// with one bank of real clouds low and to the right, 482 x 174 pt on a 402 pt screen, its left edge 40 pt off the
 /// screen's, resting on the bottom edge; other widths scale it. The bank is two copies under opposite masks: the far top
-/// drifts 12 pt each way over 70 s, the near bottom 26 pt over 44 s, eased in and out, from the centre. Reduce Motion
-/// and any time the sky is hidden hold both still at the centre.
+/// drifts 12 pt each way over 70 s, the near bottom 26 pt over 44 s, eased in and out, from the centre, on under Follow 3's
+/// night so nothing jumps as it fades. Reduce Motion, and any time the sky is gone, hold both still at the centre.
 struct OnboardingDaySky: View {
     var drifting = true
 
+    @State private var far: CGFloat = 0
+    @State private var near: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let width: CGFloat = 402
@@ -100,24 +102,30 @@ struct OnboardingDaySky: View {
             ZStack(alignment: .bottomLeading) {
                 LinearGradient(colors: [Hue.daySkyTop, Hue.daySkyMiddle, Hue.daySkyBottom],
                                startPoint: .top, endPoint: .bottom)
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !drifting)) { time in
-                    let t = reduceMotion || !drifting ? 0 : time.date.timeIntervalSinceReferenceDate
-                    ZStack {
-                        bank(scale: scale, from: 0.25, to: 0.6, far: true)
-                            .offset(x: Self.sway(t, reach: 12, each: 70) * scale)
-                        bank(scale: scale, from: 0.25, to: 0.6, far: false)
-                            .offset(x: Self.sway(t, reach: 26, each: 44) * scale)
-                    }
+                ZStack {
+                    bank(scale: scale, from: 0.25, to: 0.6, far: true).offset(x: far * scale)
+                    bank(scale: scale, from: 0.25, to: 0.6, far: false).offset(x: near * scale)
                 }
                 .offset(x: Self.left * scale)
             }
         }
         .allowsHitTesting(false)
+        .onAppear { drift(drifting && !reduceMotion) }
+        .onChange(of: drifting && !reduceMotion) { _, on in drift(on) }
     }
 
-    /// Back and forth, eased at each end: `reach` pt either side of the centre, one way every `each` seconds.
-    static func sway(_ t: TimeInterval, reach: CGFloat, each: TimeInterval) -> CGFloat {
-        reach * CGFloat(sin(.pi * t / each))
+    /// From the centre out to one side, then side to side forever, eased at each end; or still at the centre.
+    private func drift(_ on: Bool) {
+        withTransaction(Transaction(animation: nil)) { far = 0; near = 0 }
+        guard on else { return }
+        sway($far, reach: 12, each: 70)
+        sway($near, reach: 26, each: 44)
+    }
+
+    private func sway(_ layer: Binding<CGFloat>, reach: CGFloat, each: TimeInterval) {
+        withAnimation(.easeOut(duration: each / 2)) { layer.wrappedValue = reach } completion: {
+            withAnimation(.easeInOut(duration: each).repeatForever(autoreverses: true)) { layer.wrappedValue = -reach }
+        }
     }
 
     /// The far copy shows the bank's top (solid to `from`, gone by `to`), the near one its bottom (the reverse).
