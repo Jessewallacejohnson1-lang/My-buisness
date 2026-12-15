@@ -1,0 +1,96 @@
+//
+//  StarredProgramsTests.swift
+//  BlockPartyTests — the Friends tab's starred programs and Find Groups! (BP app friends 18): which tabs the row has,
+//  what a program's card says, and what typing finds.
+//
+
+import XCTest
+@testable import BlockParty
+
+@MainActor
+final class StarredProgramsTests: XCTestCase {
+
+    private static func season(_ activity: String, short: String = "Saint John's") throws -> TeamSeason {
+        let json = """
+        {"activity": {"id": "a1", "name": "\(activity)"},
+         "team": {"id": "t1", "slug": "saint-johns", "name": "Saint John's University", "short": "\(short)",
+                  "logo": null, "colors": ["#C20430"]},
+         "photos": [], "season": null, "next": null, "results": [], "meets": null, "tabs": [], "players": []}
+        """
+        return try JSONDecoder().decode(TeamSeason.self, from: Data(json.utf8))
+    }
+
+    private static func program(_ activity: String, kind: String = "sport", games: [DailyEvent]? = nil) throws
+        -> StarredProgram {
+        StarredProgram(id: "a1", season: try season(activity), kind: kind, games: games)
+    }
+
+    private static func final(_ event: DailyEvent) throws -> DailyEvent {
+        var event = event
+        event.item.game = try JSONDecoder().decode(Game.self, from: Data("""
+            {"sport": "Basketball", "teams": [{"name": "Saint John's"}, {"name": "Bethel"}], "final": [72, 65]}
+            """.utf8))
+        return event
+    }
+
+    // MARK: Tabs
+
+    func testTheRowHasATabForEachOfUpToThreeStarredProgramsAfterGoingChatsElseOneStarred() {
+        let four: [FriendsPill] = [.chats, .friends, .groups, .going]
+        XCTAssertEqual(FriendsPill.tabs(starred: []), four, "none starred: no tab")
+        XCTAssertEqual(FriendsPill.tabs(starred: ["a", "b", "c"]), four + [.program("a"), .program("b"), .program("c")])
+        XCTAssertEqual(FriendsPill.tabs(starred: ["a", "b", "c", "d"]), four + [.starred])
+    }
+
+    // MARK: A program's card
+
+    func testAProgramIsNamedAsItsTeamPageAndFoundByNameOrSport() throws {
+        let program = try Self.program("Swim & Dive - Girls", short: "Cathedral")
+        XCTAssertEqual(program.name, "Cathedral Girls Swim & Dive")
+        XCTAssertEqual(program.label, "Girls Swim & Dive")
+        XCTAssertTrue(program.matches("cathedral"))
+        XCTAssertTrue(program.matches("swim"))
+        XCTAssertFalse(program.matches("hockey"))
+    }
+
+    func testACardSaysTheNextGameAndWhereThenSeasonOverOnceOnlyFinalsAreLeft() throws {
+        let morning = Town.gregorian.startOfDay(for: Date()).addingTimeInterval(6 * 3600)
+        let samples = DailyEvent.suggestionSamples(on: morning)
+        var later = samples[5]
+        later.starts = later.starts.addingTimeInterval(3 * 86_400)
+        later.ends = later.starts.addingTimeInterval(7200)
+        later.item.eventDate = Town.day(later.starts)
+
+        XCTAssertEqual(try Self.program("Basketball").lines(now: morning), [], "nothing until its games are read")
+        XCTAssertEqual(try Self.program("Basketball", games: []).lines(now: morning), [], "no games: no line")
+        let today = try XCTUnwrap(EventWhen.short(date: samples[5].item.eventDate, time: samples[5].item.startTime,
+                                                  now: morning))
+        XCTAssertTrue(today.hasPrefix("Today") || today.hasPrefix("Tonight"))
+        XCTAssertEqual(try Self.program("Basketball", games: [samples[5], later]).lines(now: morning),
+                       ["Plays " + today.prefix(1).lowercased() + today.dropFirst(), samples[5].item.location!],
+                       "the soonest game not over, its verb before a lowercase today")
+        XCTAssertEqual(try Self.program("Basketball", games: [Self.final(samples[5])]).lines(now: morning),
+                       ["Season over"])
+        XCTAssertEqual(try Self.program("Chamber Choir", kind: "arts", games: [samples[5]]).lines(now: morning), [],
+                       "a choir has no games")
+    }
+
+    // MARK: Find Groups!
+
+    func testFindGroupsShowsTheStarredProgramsThatMatchThenGroupsByNameOrKind() throws {
+        let groups = [TownGroup(id: "run", name: "St. Joe Run Club", kind: "Running"),
+                      TownGroup(id: "lions", name: "St. Joseph Lions Club", kind: "Service club")]
+        let programs = [try Self.program("Basketball"), try Self.program("Hockey")]
+
+        let all = GroupCardsList.found("  ", groups: groups, programs: programs)
+        XCTAssertEqual(all.groups.map(\.id), ["run", "lions"], "nothing typed: every Group")
+        XCTAssertTrue(all.programs.isEmpty, "and no programs")
+
+        XCTAssertEqual(GroupCardsList.found("service", groups: groups, programs: programs).groups.map(\.id), ["lions"])
+        let hockey = GroupCardsList.found("hock", groups: groups, programs: programs)
+        XCTAssertEqual(hockey.programs.map(\.label), ["Hockey"])
+        XCTAssertTrue(hockey.groups.isEmpty)
+        let club = GroupCardsList.found("CLUB", groups: groups, programs: programs)
+        XCTAssertEqual(club.groups.count, 2, "case aside")
+    }
+}

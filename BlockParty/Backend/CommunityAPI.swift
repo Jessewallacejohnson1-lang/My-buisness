@@ -974,12 +974,14 @@ struct CommunityAPI {
         return try Supabase.decode(await db.rpc("activities_next", ["p_teams": teams], anon: true))
     }
 
-    /// The activities you follow, by id: your own `town_follows` rows, which no one else can read. The stars on
-    /// Search's typed activities (school-search 01). No account throws.
+    /// The activities you follow, by id, in the order you starred them: your own `town_follows` rows, which no one
+    /// else can read. The stars on Search's typed activities (school-search 01), and the Friends tab's starred programs
+    /// (friends 18). No account throws.
     func followedActivities() async throws -> [String] {
         struct Row: Decodable { let targetId: String }
         let rows: [Row] = try Supabase.decode(await db.rest("town_follows", [("select", "target_id"),
-                                                                             ("target_type", "eq.activity")]))
+                                                                             ("target_type", "eq.activity"),
+                                                                             ("order", "created_at,id")]))
         return rows.map(\.targetId)
     }
 

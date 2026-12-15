@@ -112,6 +112,10 @@ struct FriendsHomePage: View {
     @State private var scrolled: CGFloat = 0
     /// Groups just joined, still in Groups to join showing Joined until `joinedHold` is up.
     @State private var holding: Set<String> = []
+    /// The programs you starred, their tabs after Going chats (friends 18).
+    @State private var starred = StarredPrograms()
+    /// What's typed in Find Groups! (friends 18).
+    @State private var groupWords = ""
     /// Start a group's sheet (BP app start-a-group 02).
     @State private var starting = LaunchFlags.value(.startGroup) != nil
     /// Opens the new Group's page on the shell's stack once the sheet is down.
@@ -120,12 +124,15 @@ struct FriendsHomePage: View {
     /// The tab on screen: the one tapped; before that, Chats while your chats are read and once there's one, else
     /// Groups (no account, or no chats; friends 16).
     private var shownPill: FriendsPill {
-        if let pill { return pill }
+        // A program unstarred since its tab was tapped: Groups, where the rest of what you belong to is.
+        if let pill { return tabs.contains(pill) ? pill : .groups }
         guard book.hasAccount() else { return .groups }
         // While they're read, the page the last read opened on, so a neighbour with no chats isn't moved off Chats.
         guard chats.chats != nil else { return hadChats ? .chats : .groups }
         return chats.messages.isEmpty ? .groups : .chats
     }
+
+    private var tabs: [FriendsPill] { FriendsPill.tabs(starred: starred.ids) }
 
     private var typing: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// What the search found, less anyone you just blocked.
@@ -152,7 +159,11 @@ struct FriendsHomePage: View {
                             FriendsWeek(top: week)
                             home(groups: groups, going: going)
                         case .groups:
-                            GroupCardsList(groups: groups.mine + groups.open)
+                            GroupCardsList(groups: groups.mine + groups.open, programs: starred.shown, words: groupWords)
+                        case .program(let id):
+                            if let program = starred.programs[id] { StarredProgramTab(program: program) }
+                        case .starred:
+                            StarredProgramsList(programs: starred.shown)
                         }
                         // Clear of the tab bar, and on Chats of + New chat too, on Groups of Create group.
                         Color.clear.frame(height: DailyMetric.tabBarClearance + (shownPill == .chats ? FriendsCardMetric.fab
@@ -259,6 +270,7 @@ struct FriendsHomePage: View {
         .onChange(of: auth.accountKey) {
             pill = nil
             search.search(words)
+            Task { await starred.read(signedIn: book.hasAccount()) }
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
         }
@@ -271,6 +283,7 @@ struct FriendsHomePage: View {
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
         .visitTask { if tab { await chats.refresh() } }
+        .visitTask { if tab { await starred.read(signedIn: book.hasAccount()) } }
         .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
@@ -286,7 +299,15 @@ struct FriendsHomePage: View {
                 .opacity(mastheadHeight > 0 ? 1 - gone / mastheadHeight : 1)
                 .allowsHitTesting(!topHidden)
                 .accessibilityHidden(topHidden)
-            FriendsPills(shown: Binding { shownPill } set: { pill = $0 }, chatsUnread: chats.unread)
+            FriendsPills(shown: Binding { shownPill } set: { pill = $0 }, chatsUnread: chats.unread, tabs: tabs,
+                         program: { starred.programs[$0] })
+            // Find Groups! stays with the tabs when the top leaves, on Groups only (friends 18).
+            if shownPill == .groups {
+                FriendsSearchField(words: $groupWords, prompt: "Find Groups!")
+                    .padding(.horizontal, FriendsCardMetric.findSide)
+                    .padding(.vertical, FriendsCardMetric.findY)
+                    .transition(.opacity)
+            }
         }
         .background(Hue.paper.ignoresSafeArea(edges: .top))
         .offset(y: -gone)
