@@ -445,10 +445,13 @@ final class SearchModel {
         }
     }
 
-    /// The Places read again: a page an owner just added (business-accounts 05) opens from See your page.
+    /// The Places and their photos read again: a page an owner just added (business-accounts 05) opens from See your page,
+    /// and one an Owner just edited (17) opens as saved.
     func reloadPlaces() async {
+        async let readPhotos = try? await api.getPlacePhotos()
         guard let newPlaces = try? await api.getPlaces() else { return }
         pois = newPlaces
+        if let newPhotos = await readPhotos { savedPhotos = newPhotos }
         show(pois, photos: savedPhotos)
     }
 
