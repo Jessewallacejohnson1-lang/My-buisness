@@ -527,16 +527,9 @@ struct InsightsThumb: View {
             if let url = image.flatMap(URL.init(string:)) {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
                     .pictureGrows()
-            } else if let mark = owner.mark, mark.kind == .photo {
-                FeedCardURLPhoto(url: mark.url, loadingFill: Hue.fill)
-            } else if let mark = owner.mark {
-                LogoDisc(logo: mark.url, initial: name.initial, logoSide: side, letter: .sansSemibold((side * 0.42).rounded()),
-                         fits: true, disc: false)
-                    .frame(width: side, height: side)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Hue.paper)
-            } else if !name.isEmpty {
-                LetterDisc(initial: name.initial, side: side)
+            } else if owner.mark != nil || !name.isEmpty {
+                // The Town card's mark drawing (`FollowRow.face`'s): its logo, else its photo, else its letter.
+                HostMarkDisc(picture: owner.mark, name: name, size: side, ringColor: .clear)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Hue.paper)
             } else {

@@ -520,8 +520,8 @@ private struct PageHead: View {
                 if page.claimable == true, owner.mine == nil, actions.hasAccount {
                     Button {
                         owner.setup = .place(PlaceMatch(entryId: page.id, name: page.name, address: page.kind,
-                                                        logoUrl: page.logo?.url, emailDomain: page.emailDomain,
-                                                        page: true))
+                                                        logoUrl: page.logo?.url, pictureKind: "logo",
+                                                        emailDomain: page.emailDomain, page: true))
                     } label: {
                         Text("Is this your page?")
                             .font(.sansSemibold(15))
