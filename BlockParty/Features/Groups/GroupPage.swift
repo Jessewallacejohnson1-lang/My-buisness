@@ -556,7 +556,8 @@ struct GroupPage: View {
                         .foregroundStyle(Hue.inkSecondary)
                         .padding(.horizontal, Metric.segmentPad)
                         .frame(height: Metric.segment)
-                        .contentShape(Capsule())
+                        // 44 pt to the finger without moving it.
+                        .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
                     }
                     .buttonStyle(.press(.dim))
                     .accessibilityHint("Opens the chat")
@@ -585,7 +586,9 @@ struct GroupPage: View {
                         if yellow {
                             YellowDiscStyle.lit(Circle()).meetupPillDepth(pressed: false, strength: 0.75)
                         } else {
-                            Circle().fill(Hue.groupedFill)
+                            // The mock's grey circle: a line of light inside its top and a faint shadow (kit .act).
+                            Circle().fill(Hue.groupedFill.shadow(.inner(color: .white.opacity(0.9), radius: 0, x: 0, y: 0.5)))
+                                .shadow(color: Hue.ink.opacity(0.05), radius: 7, y: 4)
                         }
                     }
                 Text(word)
@@ -706,6 +709,8 @@ struct GroupPage: View {
                                 .font(.sans(13))
                                 .foregroundStyle(Hue.inkSecondary)
                                 .lineLimit(1)
+                                // 44 pt to the finger without moving the line.
+                                .padding(.vertical, 14).contentShape(Rectangle()).padding(.vertical, -14)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Photo from \(sitePhoto.line)")
@@ -750,11 +755,12 @@ struct GroupPage: View {
     // MARK: Coming up
 
     private var upcoming: [DailyEvent] {
-        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: calendar.meetings, events: events), now: .now)
+        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: calendarRead ? calendar.meetings : group.meetings,
+                                                         events: events), now: .now)
     }
 
-    /// With something coming up, or for whoever may add to it, as the Calendar card was.
-    private var showsComingUp: Bool { !locked && (!upcoming.isEmpty || addsEvents) }
+    /// With something coming up, or for whoever may add to it once the read says nothing is, as the Calendar card was.
+    private var showsComingUp: Bool { !locked && (!upcoming.isEmpty || addsEvents && calendarRead) }
 
     /// Up to three rows, Events and get-togethers alike, each opening the Calendar; with none, the week and Plan an
     /// Event.
@@ -1165,11 +1171,6 @@ struct GroupPage: View {
     /// "Sam" of "Sam Rivera"; "" with no name.
     static func firstName(_ name: String?) -> String {
         name?.split(separator: " ").first.map(String.init) ?? ""
-    }
-
-    /// "Private group · 12 members", mock frame 7; "Private group" before anyone is in it.
-    static func privateLine(_ members: Int) -> String {
-        ["Private group", membersText(members)].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// "Book club · St. Joseph": the town alone when the group doesn't say what kind it is.

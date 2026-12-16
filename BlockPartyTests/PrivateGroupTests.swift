@@ -43,8 +43,6 @@ final class PrivateGroupTests: XCTestCase {
     }
 
     func testTheLockLineAndTheRowSayPrivate() {
-        XCTAssertEqual(GroupPage.privateLine(12), "Private group · 12 members")
-        XCTAssertEqual(GroupPage.privateLine(0), "Private group")
         XCTAssertEqual(GroupJoinRow.line(group(), members: 12, now: Date()), "Private · 12 members")
         XCTAssertEqual(GroupJoinRow.line(group(private: false), members: 12, now: Date()), "12 members")
     }
