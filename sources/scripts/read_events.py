@@ -1246,7 +1246,7 @@ BOUND_GENERIC = {"competition", "meet", "invitational", "invite", "triangular", 
 # A meet's name that lacks its sport ("Section Championship"; Jesse, 2026-11-04): the sport goes before the
 # word saying what kind of meet it is, else after the name.
 BOUND_SAID = re.compile(r"wrestl|swim|div(e|ing)|cross country|track|gymnast|\bski|nordic|golf|dance|kick|hockey|"
-                        r"basketball|soccer|football|baseball|softball|volleyball|tennis|lacrosse|bowling|trap|clay", re.I)
+                        r"basketball|soccer|football|baseball|softball|volleyball|tennis|lacrosse|bowling|trap|clay|\bsports\b", re.I)
 BOUND_KIND = re.compile(r" (invite|invitational|championships?|tournament|classic|jamboree|showcase|tri|quad|duals|"
                         r"duels|open|sprints|meet|scrimmages?|banquet|meeting)( \d{4})?$", re.I)
 # Bound joins a school and its room, and the two often repeat: "ROCORI High School High School Gym".
@@ -3102,7 +3102,11 @@ def t_gobound():
             ("Dance: Conference Kick (High Kick JV)", "Dance", "High Kick JV", "Conference Kick · JV"),
             ("Dance: Conference Kick (High Kick V)", "Dance", "High Kick V", "Conference Kick"),
             ("Dance: Junior Varsity Jazz Dance (Jazz JV)", "Dance", "Jazz JV", "Junior Varsity Jazz Dance"),
-            ("Wrestling: Wrestling Invitational (Girls JH)", "Wrestling", "Girls JH", "Wrestling Invitational")]:
+            ("Wrestling: Wrestling Invitational (Girls JH)", "Wrestling", "Girls JH", "Wrestling Invitational"),
+            # A meeting for all spring sports, filed under one of them, keeps its own name (Sartell, Mar 15 2027:
+            # it read "SMS Spring Sports Parent / Athlete Track & Field Meeting"; BP app ledger 147).
+            ("SMS Spring Sports Parent / Athlete Meeting", "Track & Field\\, Girls", "",
+             "SMS Spring Sports Parent / Athlete Meeting")]:
         assert one(summary, name.split("\\")[0].split()[0].lower(), level, name)["title"] == want, summary
     kb = one("Knowledge Bowl: North Branch vs Sartell (Varsity)", "knowledgebowl", "Varsity", "Knowledge Bowl")
     assert (kb["title"], kb["interest"], "game" in kb) == ("Sartell Knowledge Bowl vs North Branch", None, False), kb
