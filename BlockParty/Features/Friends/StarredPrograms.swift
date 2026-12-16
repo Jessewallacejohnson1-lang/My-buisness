@@ -34,7 +34,7 @@ struct StarredProgram: Identifiable {
     var photo: URL? { season.photos.first.flatMap { URL(string: $0.url) } }
     var team: Game.Team { Game.Team(season: season.team) }
 
-    /// Under its name: "Plays Sat 3 PM" and where; "Season over" once only finals are left; nothing before any game.
+    /// Under its name: "Plays Sat 3 PM" and where; nothing with no game coming (its finals say the season is over).
     func lines(now: Date) -> [String] {
         guard isSport, let games else { return [] }
         if let next = games.first(where: { $0.item.game?.final == nil && $0.ends > now }) {
@@ -43,7 +43,7 @@ struct StarredProgram: Identifiable {
             let place = next.item.location?.trimmingCharacters(in: .whitespaces)
             return [when, place?.isEmpty == false ? place : nil].compactMap { $0 }
         }
-        return games.isEmpty ? [] : ["Season over"]
+        return []
     }
 
     /// The games its tab shows: coming ones and finals; a past game with no score is neither, so it never reads as
@@ -164,7 +164,8 @@ struct StarredProgramCard: View {
                 NavigationLink(value: program.team) { card }
             }
         }
-        .buttonStyle(.press(.squish))
+        // A photo that opens something takes the Picture press (taste.md 2026-12-02).
+        .buttonStyle(.press(.picture(corner: 0)))
         .padding(.horizontal, GroupsTabCardMetric.side)
     }
 

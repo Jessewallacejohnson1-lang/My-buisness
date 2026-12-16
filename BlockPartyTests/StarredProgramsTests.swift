@@ -69,7 +69,7 @@ final class StarredProgramsTests: XCTestCase {
         XCTAssertEqual(ordered.map(\.starts), [eleven, one, old, older].map(\.starts))
     }
 
-    func testACardSaysTheNextGameAndWhereThenSeasonOverOnceOnlyFinalsAreLeft() throws {
+    func testACardSaysTheNextGameAndWhereAndNothingOnceOnlyFinalsAreLeft() throws {
         let morning = Town.gregorian.startOfDay(for: Date()).addingTimeInterval(6 * 3600)
         let samples = DailyEvent.suggestionSamples(on: morning)
         var later = samples[5]
@@ -85,8 +85,8 @@ final class StarredProgramsTests: XCTestCase {
         XCTAssertEqual(try Self.program("Basketball", games: [samples[5], later]).lines(now: morning),
                        ["Plays " + today.prefix(1).lowercased() + today.dropFirst(), samples[5].item.location!],
                        "the soonest game not over, its verb before a lowercase today")
-        XCTAssertEqual(try Self.program("Basketball", games: [Self.final(samples[5])]).lines(now: morning),
-                       ["Season over"])
+        XCTAssertEqual(try Self.program("Basketball", games: [Self.final(samples[5])]).lines(now: morning), [],
+                       "only finals: no line, its finals say the season is over")
         XCTAssertEqual(try Self.program("Chamber Choir", kind: "arts", games: [samples[5]]).lines(now: morning), [],
                        "a choir has no games")
 

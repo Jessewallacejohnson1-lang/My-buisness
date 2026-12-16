@@ -246,10 +246,10 @@ nonisolated enum GroupsTabCardMetric {
     static let membersTop: CGFloat = 12
     static let gap: CGFloat = 27
     static let listTop: CGFloat = 16
-    /// A starred program's school logo at its photo's bottom right (the mock's 48 pt, round 5), and its games' gap
-    /// under its card (picked, friends 18).
+    /// A starred program's school logo at its photo's bottom right, and its games' gap under its card (the mock's
+    /// 48 pt and 20 pt, round 5).
     static let programLogo: CGFloat = 48
-    static let gamesTop: CGFloat = 16
+    static let gamesTop: CGFloat = 20
     /// The label's star.
     static let star: CGFloat = 11
     static let starGap: CGFloat = 4
@@ -328,7 +328,8 @@ struct GroupsTabCard: View {
                 EmptyView()
             }
         }
-        .buttonStyle(.press(.squish))
+        // A photo that opens something takes the Picture press (taste.md 2026-12-02).
+        .buttonStyle(.press(.picture(corner: 0)))
         .padding(.horizontal, GroupsTabCardMetric.side)
     }
 
@@ -356,7 +357,8 @@ struct MeetupCard<Picture: View, Corner: View>: View {
         let m = GroupsTabCardMetric.self
         VStack(alignment: .leading, spacing: 0) {
             Hue.fill
-                .overlay { picture }
+                // Inside a Picture press it grows in its frame, under the clip (taste.md 2026-12-02).
+                .overlay { picture.pictureGrows() }
                 .overlay {
                     LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
                                            .init(color: Hue.ink.opacity(m.fadeDark), location: 1)],
