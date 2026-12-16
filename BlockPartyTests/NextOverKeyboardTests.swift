@@ -21,7 +21,6 @@ final class NextOverKeyboardTests: XCTestCase {
     func testThePillSits12OverTheKeyboard() {
         // Floor at the home indicator (874 - 34); the keyboard's top at 538: 302 up, plus 12.
         XCTAssertEqual(OnboardingFlow.keyboardLift(top: 538, floor: 840), 314)
-        XCTAssertEqual(840 - 314 + 0, 538 - 12)
     }
 
     func testNoKeyboardNoLift() {

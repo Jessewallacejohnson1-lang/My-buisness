@@ -826,9 +826,6 @@ struct OnboardingFlow: View {
             let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .null
             withAnimation(Motion.sheet) { keyboardTop = Self.keyboardTop(end, screenHeight: screenHeight) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            withAnimation(Motion.sheet) { keyboardTop = nil }
-        }
     }
 
     private func readSuggestions() async {
