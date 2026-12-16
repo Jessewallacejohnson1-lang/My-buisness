@@ -388,6 +388,9 @@ struct AccountFields: View {
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // A wrong code's line sits centred with the rest of Enter the code (onboarding-fixes 11).
+                    .multilineTextAlignment(way.takesCode ? .center : .leading)
+                    .frame(maxWidth: way.takesCode ? .infinity : nil)
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
