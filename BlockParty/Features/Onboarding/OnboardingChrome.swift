@@ -220,6 +220,8 @@ struct OnboardingHeading<Below: View>: View {
     /// How far the question and what's under it draw below their spot: Enter the code's block drops to the middle
     /// (onboarding-fixes 10). One offset, so they move as one, and the measured column stays the same.
     var drop: CGFloat = 0
+    /// Enter the code only: the question and what's under it move as one piece. Fixed for a screen's life.
+    var moves = false
     @ViewBuilder var below: Below
 
     var body: some View {
@@ -237,17 +239,25 @@ struct OnboardingHeading<Below: View>: View {
                     .background(Hue.onboardingField, in: Circle())
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                // Its words fade when they change (Contacts' "You're one of the first here"); what's under it doesn't.
-                OnboardingQuestion(question)
-                    .contentTransition(.opacity)
-                    .accessibilityFocused($focused)
-                below
+            if moves {
+                block
+                    // One piece: what's under the question settles inside it before the whole moves, so a line set as
+                    // the screen comes (Enter the code's email) doesn't slide on its own path.
+                    .geometryGroup()
+                    .offset(y: drop)
+            } else {
+                block
             }
-            // One piece: what's under the question settles inside it before the whole moves, so a line set as the
-            // screen comes (Enter the code's email) doesn't slide on its own path.
-            .geometryGroup()
-            .offset(y: drop)
+        }
+    }
+
+    private var block: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Its words fade when they change (Contacts' "You're one of the first here"); what's under it doesn't.
+            OnboardingQuestion(question)
+                .contentTransition(.opacity)
+                .accessibilityFocused($focused)
+            below
         }
     }
 }

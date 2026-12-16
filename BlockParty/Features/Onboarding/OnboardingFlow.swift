@@ -723,9 +723,9 @@ struct OnboardingFlow: View {
     /// Where the Next pill's bottom edge sits on screen with no keyboard: the home indicator's safe area.
     @State private var barFloor: CGFloat = 0
     private var keyboardUp: Bool { keyboardTop != nil }
-    /// Enter the code's column on screen: its top, and its block's height from the title to Send code again's words
-    /// (onboarding-fixes 10).
-    @State private var codeColumn: (top: CGFloat, block: CGFloat)?
+    /// Enter the code's block height, from the title to Send code again's letters (onboarding-fixes 10). Its own size,
+    /// not a reading on screen: the splash scales the whole screen as it hands over, which skews those.
+    @State private var codeBlock: CGFloat?
     @State private var screenHeight: CGFloat = 874
     @State private var screenWidth: CGFloat = 402
     @Environment(\.displayScale) private var displayScale
@@ -801,8 +801,8 @@ struct OnboardingFlow: View {
     private static let linkFoot: CGFloat = 9
 
     private var codeGap: CGFloat {
-        guard store.account?.takesCode == true, let codeColumn else { return 18 }
-        return Self.codeGap(top: codeColumn.top, block: codeColumn.block,
+        guard store.account?.takesCode == true, let codeBlock else { return 18 }
+        return Self.codeGap(top: headingTop, block: codeBlock,
                             floor: keyboardTop ?? screenHeight - (short ? 0 : 34))
     }
 
@@ -1129,9 +1129,16 @@ struct OnboardingFlow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Enter the code measures its block as laid out, 18 pt under the name; the drop is drawn, not laid out.
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { column in
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         guard store.account?.takesCode == true else { return }
-                        codeColumn = (column.minY, column.height - OnboardingHeadingRow.height - 18 - Self.linkFoot)
+                        let first = codeBlock == nil
+                        // A wrong code's line grows the block: it glides to its new middle with the line, not in one
+                        // jump. The first measure lands at once: the block was hidden till then.
+                        withAnimation(first || reduceMotion ? nil : .smooth(duration: 0.22)) {
+                            codeBlock = height - OnboardingHeadingRow.height - 18 - Self.linkFoot
+                        }
+                        // Its first frame was hidden, so VoiceOver lands on the title once it shows.
+                        if first { questionFocused = true }
                     }
                     .padding(.horizontal, FollowGridMetric.gutter)
                     .padding(.top, headingTop - scrollTop)
@@ -1168,12 +1175,12 @@ struct OnboardingFlow: View {
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? (store.step == .facebookFriends ? nil : store.step.symbol),
                           wordmark: store.account?.wordmark == true,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
-                          focused: $questionFocused, drop: codeDrop) {
+                          focused: $questionFocused, drop: codeDrop, moves: store.account?.takesCode == true) {
             // Enter the code's block moves as one under its title (onboarding-fixes 10).
             if store.account?.takesCode == true { answer }
         }
         // Enter the code's first frame, before its block is measured, would show it high, then jump.
-        .opacity(store.account?.takesCode == true && codeColumn == nil ? 0 : 1)
+        .opacity(store.account?.takesCode == true && codeBlock == nil ? 0 : 1)
         .animation(.easeInOut(duration: 0.2), value: firstHere)
     }
 
