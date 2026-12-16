@@ -137,6 +137,8 @@ struct StartGroupSheet: View {
     /// The sheet's own stack: its three pages, a like-named Group's page, and an Event from its Calendar.
     @State private var path = NavigationPath()
     @FocusState private var naming: Bool
+    /// The name takes the keys once, as the sheet comes up; not again on the way back from a page.
+    @State private var opened = false
 
     /// The pages pushed inside the sheet.
     enum Step: Hashable { case photo, kind, invite }
@@ -286,13 +288,19 @@ struct StartGroupSheet: View {
                             .font(.glyph(17, weight: .semibold))
                             .foregroundStyle(draft.ready ? Hue.onBrandDisc : Hue.surface)
                     }
-                    .tint(Hue.brandDisc)
+                    // A tint on the role alone stays Apple's blue (2026-12-16): the ticket's fallback, as OnboardingNextBar.
+                    .buttonStyle(.glassProminent)
+                    .buttonBorderShape(.circle)
+                    // Music's grey check until it's ready (mock 1a, measured #CDCDCB): disabled glass alone washes out.
+                    .tint(draft.ready ? Hue.brandDisc : Hue.control)
                     .disabled(!draft.ready)
                     .accessibilityLabel("Create")
                 }
             }
         }
         .onAppear {
+            guard !opened else { return }
+            opened = true
             #if DEBUG
             // `-start-group <name>`: typed and a photo picked, as nothing types on the simulator.
             if let name = LaunchFlags.value(.startGroup), draft.name.isEmpty {
