@@ -160,4 +160,28 @@ final class EmailCodeTests: XCTestCase {
     func testTheResendCarriesTheRobotCheck() {
         XCTAssertTrue(Captcha.guards("resend"))
     }
+
+    // Paste into the code box (BP app onboarding-fixes 02): whatever is pasted, the six digits land.
+
+    func testPastedCodeFillsTheSixDigits() {
+        XCTAssertEqual(AccountForm.codeDigits("123456"), "123456")
+    }
+
+    func testPastedCodeWithASpaceFillsTheSixDigits() {
+        XCTAssertEqual(AccountForm.codeDigits("123 456"), "123456")
+    }
+
+    func testPastedLineFromTheEmailFillsTheSixDigits() {
+        XCTAssertEqual(AccountForm.codeDigits("Your code is 123456"), "123456")
+    }
+
+    func testPastedCodeBesideOtherNumbersTakesTheCode() {
+        XCTAssertEqual(AccountForm.codeDigits("Sent 12/15: your code is 123456"), "123456")
+    }
+
+    func testTypingKeepsDigitsOnlyUpToSix() {
+        XCTAssertEqual(AccountForm.codeDigits("12"), "12")
+        XCTAssertEqual(AccountForm.codeDigits("1234567"), "123456")
+        XCTAssertEqual(AccountForm.codeDigits("12½٣"), "12", "only the digits the server reads")
+    }
 }

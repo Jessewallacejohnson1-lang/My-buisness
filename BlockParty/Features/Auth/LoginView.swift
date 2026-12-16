@@ -129,6 +129,14 @@ final class AccountForm {
 
     var mail: String { email.trimmingCharacters(in: .whitespaces) }
 
+    /// What the code box keeps of what's typed or pasted: a six-digit run when there is one ("Your code is 123456",
+    /// even beside a date), else the digits in order ("123 456", a code being typed), up to 6 (onboarding-fixes 02).
+    nonisolated static func codeDigits(_ text: String) -> String {
+        let digit = { (c: Character) in c.isASCII && c.isNumber }
+        if let code = text.split(whereSeparator: { !digit($0) }).first(where: { $0.count == 6 }) { return String(code) }
+        return String(text.filter(digit).prefix(6))
+    }
+
     nonisolated static func looksLikeEmail(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
     }
@@ -456,15 +464,16 @@ struct AccountFields: View {
                 .focused($focus, equals: .code)
                 .foregroundStyle(.clear)
                 .tint(.clear)
-                .padding(.horizontal, 18)
+                // The whole box is the field, so a touch and hold anywhere on it gets Paste (onboarding-fixes 02): a
+                // text field is as tall as its font's line, so its unseen font is the box's height, not the digits'.
+                .font(.glyph(44))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Code")
                 .onChange(of: form.code) { _, typed in
-                    let kept = String(typed.filter(\.isNumber).prefix(6))
+                    let kept = AccountForm.codeDigits(typed)
                     if kept != typed { form.code = kept }
                 }
         }
-        .contentShape(shape)
-        .onTapGesture { focus = .code }
         .padding(.top, 24)
     }
 
