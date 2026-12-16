@@ -151,9 +151,10 @@ struct StartGroupSheet: View {
         static let photoTop: CGFloat = 14
         /// The camera: 64 pt in the middle, 48 pt tucked 6 pt into the edge once a photo is in.
         static let camera: CGFloat = 64
-        static let cameraGlyph: CGFloat = 28
+        /// The mock's camera drawing fills 20 of its 24: about 23 pt across in the 64 pt disc, 18 in the 48.
+        static let cameraGlyph: CGFloat = 21
         static let cameraTucked: CGFloat = 48
-        static let cameraTuckedGlyph: CGFloat = 22
+        static let cameraTuckedGlyph: CGFloat = 16
         static let cameraEdge: CGFloat = 6
         static let nameTop: CGFloat = 32
         static let name: CGFloat = 56
@@ -337,7 +338,8 @@ struct StartGroupSheet: View {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFill()
                     } else {
-                        Hue.groupedFill
+                        // Music's empty artwork, measured #F5F5F5 with a faint rim (mock kit .photo-pick .empty).
+                        Hue.photoWell.overlay { Circle().strokeBorder(Hue.ink.opacity(0.08), lineWidth: 0.5) }
                     }
                 }
                 .frame(width: Metric.photo, height: Metric.photo)
@@ -353,7 +355,8 @@ struct StartGroupSheet: View {
             .frame(width: Metric.photo, height: Metric.photo)
             .contentShape(Circle())
         }
-        .buttonStyle(.press(.squish))
+        // A photo that opens something takes the Picture press (taste 2026-12-02); the empty circle squishes.
+        .buttonStyle(.press(image == nil ? .squish : .picture(corner: Metric.photo / 2)))
         .accessibilityLabel(image == nil ? "Add a photo" : "Change photo")
     }
 

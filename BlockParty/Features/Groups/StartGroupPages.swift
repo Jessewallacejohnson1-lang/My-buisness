@@ -149,6 +149,7 @@ struct GroupKindPage: View {
                                 Image(systemName: "chevron.right")
                                     .font(.glyph(15, weight: .semibold))
                                     .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isHeader)
@@ -186,7 +187,8 @@ struct GroupKindPage: View {
                 .frame(height: Metric.chip)
                 .background {
                     if on {
-                        YellowDiscStyle.lit(Capsule()).meetupPillDepth(pressed: false, strength: 0.5)
+                        // Near flat, as the mock's picked chip: lit, one small shadow (kit .chip.on).
+                        YellowDiscStyle.lit(Capsule()).shadow(color: Hue.ink.opacity(0.08), radius: 1, y: 1)
                     } else {
                         Capsule().fill(Hue.groupedFill)
                     }
@@ -215,6 +217,10 @@ struct GroupKindPage: View {
             .padding(.trailing, 12)
             .frame(height: Metric.chip)
             .background(Hue.ink, in: Capsule())
+            // 44 pt to the finger, as the chips.
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .padding(.vertical, -4)
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel("Remove \(kind)")
@@ -292,7 +298,9 @@ struct GroupPhotoPage: View {
                     .buttonStyle(.press(.squish))
                     .accessibilityLabel("Choose from Photos")
                     if let image {
-                        picked(image)
+                        PickedPhoto(image: image)
+                            .accessibilityLabel("Picked photo")
+                            .accessibilityAddTraits(.isSelected)
                     }
                     ForEach(GroupPhoto.town.filter { $0.name != town }, id: \.name) { photo in
                         Button {
@@ -327,12 +335,6 @@ struct GroupPhotoPage: View {
     }
 
     /// The picked photo, ringed, with the yellow check on its edge; a tap goes back with it.
-    private func picked(_ image: UIImage) -> some View {
-        PickedPhoto(image: image)
-            .accessibilityLabel("Picked photo")
-            .accessibilityAddTraits(.isSelected)
-    }
-
     private struct PickedPhoto: View {
         let image: UIImage
         @Environment(\.dismiss) private var dismiss
@@ -446,7 +448,18 @@ struct InviteFriendsView: View {
                     }
                     FriendsSearchField(words: $words, capsule: true)
                         .padding(.horizontal, Metric.side)
-                    if book.loaded, book.friends.isEmpty {
+                    if !book.loaded {
+                        // Friends still on their way, or their read failed: say so, and read again on a tap.
+                        if book.failed {
+                            Button("Couldn't load your friends. Try again") { Task { await book.refresh() } }
+                                .font(.sans(15))
+                                .foregroundStyle(Hue.inkSecondary)
+                                .padding(.horizontal, Metric.words)
+                                .padding(.top, 12)
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+                        }
+                    } else if book.friends.isEmpty {
                         footnote("Add friends on the Friends tab to invite them.")
                     } else if shown.isEmpty, !words.isEmpty {
                         footnote("No results")
