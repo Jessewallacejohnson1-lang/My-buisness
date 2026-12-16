@@ -10,19 +10,20 @@ import XCTest
 @MainActor
 final class StarredProgramsTests: XCTestCase {
 
-    private static func season(_ activity: String, short: String = "Saint John's") throws -> TeamSeason {
+    private static func season(_ activity: String, short: String = "Saint John's",
+                               slug: String = "saint-johns") throws -> TeamSeason {
         let json = """
         {"activity": {"id": "a1", "name": "\(activity)"},
-         "team": {"id": "t1", "slug": "saint-johns", "name": "Saint John's University", "short": "\(short)",
+         "team": {"id": "t1", "slug": "\(slug)", "name": "Saint John's University", "short": "\(short)",
                   "logo": null, "colors": ["#C20430"]},
          "photos": [], "season": null, "next": null, "results": [], "meets": null, "tabs": [], "players": []}
         """
         return try JSONDecoder().decode(TeamSeason.self, from: Data(json.utf8))
     }
 
-    private static func program(_ activity: String, short: String = "Saint John's", kind: String = "sport",
-                                games: [DailyEvent]? = nil) throws -> StarredProgram {
-        StarredProgram(id: "a1", season: try season(activity, short: short), kind: kind, games: games)
+    private static func program(_ activity: String, short: String = "Saint John's", slug: String = "saint-johns",
+                                kind: String = "sport", games: [DailyEvent]? = nil) throws -> StarredProgram {
+        StarredProgram(id: "a1", season: try season(activity, short: short, slug: slug), kind: kind, games: games)
     }
 
     private static func final(_ event: DailyEvent) throws -> DailyEvent {
@@ -44,13 +45,28 @@ final class StarredProgramsTests: XCTestCase {
 
     // MARK: A program's card
 
-    func testAProgramIsNamedAsItsTeamPageAndFoundByNameOrSport() throws {
-        let program = try Self.program("Swim & Dive - Girls", short: "Cathedral")
+    func testAProgramIsNamedAsTheTicketSaysAndFoundByNameSchoolOrSport() throws {
+        let program = try Self.program("Swim & Dive - Girls", short: "Cathedral", slug: "cathedral")
         XCTAssertEqual(program.name, "Cathedral Girls Swim & Dive")
         XCTAssertEqual(program.label, "Girls Swim & Dive")
         XCTAssertTrue(program.matches("cathedral"))
         XCTAssertTrue(program.matches("swim"))
         XCTAssertFalse(program.matches("hockey"))
+        let college = try Self.program("Football")
+        XCTAssertEqual(college.name, "SJU Football", "the ticket's words: a college by its letters")
+        XCTAssertTrue(college.matches("saint john"), "still found by the school's name")
+    }
+
+    func testGamesRunByTheirRealStartComingFirstThenNewestFinal() throws {
+        let morning = Town.gregorian.startOfDay(for: Date()).addingTimeInterval(6 * 3600)
+        let samples = DailyEvent.suggestionSamples(on: morning)
+        var eleven = samples[0], one = samples[1], old = try Self.final(samples[2]), older = try Self.final(samples[3])
+        eleven.starts = morning.addingTimeInterval(5 * 3600)
+        one.starts = morning.addingTimeInterval(7 * 3600)
+        old.starts = morning.addingTimeInterval(-86_400)
+        older.starts = morning.addingTimeInterval(-3 * 86_400)
+        let ordered = StarredProgram.ordered([older, one, old, eleven])
+        XCTAssertEqual(ordered.map(\.starts), [eleven, one, old, older].map(\.starts))
     }
 
     func testACardSaysTheNextGameAndWhereThenSeasonOverOnceOnlyFinalsAreLeft() throws {

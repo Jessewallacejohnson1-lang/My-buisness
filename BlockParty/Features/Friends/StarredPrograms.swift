@@ -19,8 +19,13 @@ struct StarredProgram: Identifiable {
     var games: [DailyEvent]?
 
     var isSport: Bool { kind == "sport" }
-    /// "Saint John's Basketball", as its Team page titles it.
-    var name: String { TeamSeasonWords.title(short: season.team.short, activity: season.activity.name) }
+    /// The ticket's "SJU Football": a college by the letters its fans use, a high school by its short name.
+    var name: String {
+        TeamSeasonWords.title(short: season.team.slug.flatMap { Self.letters[$0] } ?? season.team.short,
+                              activity: season.activity.name)
+    }
+    /// The Town's colleges (`TeamSeasonPage.colleges`) by their letters, `teams.aliases`' own. A new town adds its own.
+    static let letters = ["saint-johns": "SJU", "saint-benedict": "CSB"]
     /// The card's label after its star: "Basketball".
     var label: String { TeamSeasonWords.sportName(season.activity.name) }
     var logo: URL? { season.team.logo.flatMap(URL.init(string:)) }
@@ -47,8 +52,17 @@ struct StarredProgram: Identifiable {
         games?.filter { $0.item.game?.final != nil || $0.ends > now }
     }
 
-    /// Find Groups! finds it by its name or its sport.
-    func matches(_ words: String) -> Bool { "\(name) \(label)".localizedStandardContains(words) }
+    /// Find Groups! finds it by its name, its school or its sport.
+    func matches(_ words: String) -> Bool {
+        "\(name) \(season.team.short) \(label)".localizedStandardContains(words)
+    }
+
+    /// `activity_games`' order by the real start: coming games soonest first, then finals newest first. Its text
+    /// times would put "1 PM" before "11 AM" on a two-game day.
+    static func ordered(_ games: [DailyEvent]) -> [DailyEvent] {
+        games.filter { $0.item.game?.final == nil }.sorted { $0.starts < $1.starts }
+            + games.filter { $0.item.game?.final != nil }.sorted { $0.starts > $1.starts }
+    }
 }
 
 /// The programs you starred, read on each visit to the Friends tab, in the order you starred them.
@@ -77,14 +91,18 @@ final class StarredPrograms {
                 group.addTask { @MainActor [api] in
                     async let season = try? await api.teamSeason(id)?.season
                     async let games = try? await api.activityGames(id)
-                    return (id, await season, await games.map { $0.compactMap { YouCalendar.event(from: $0) } })
+                    return (id, await season,
+                            await games.map { StarredProgram.ordered($0.compactMap { YouCalendar.event(from: $0) }) })
                 }
             }
+            // All at once, so the tab row takes its programs' tabs together, not reflowing as each read lands.
+            var read = programs
             for await (id, season, games) in group {
-                guard let season = season ?? programs[id]?.season else { continue }
-                programs[id] = StarredProgram(id: id, season: season, kind: kinds[id] ?? programs[id]?.kind,
-                                              games: games ?? programs[id]?.games)
+                guard let season = season ?? read[id]?.season else { continue }
+                read[id] = StarredProgram(id: id, season: season, kind: kinds[id] ?? read[id]?.kind,
+                                          games: games ?? read[id]?.games)
             }
+            programs = read
         }
     }
 }

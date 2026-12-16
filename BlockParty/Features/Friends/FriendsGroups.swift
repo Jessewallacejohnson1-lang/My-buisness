@@ -284,7 +284,8 @@ struct GroupCardsList: View {
             if townGroups.all == nil {
                 SkeletonBlock(cornerRadius: m.corner).frame(height: m.photo)
                     .padding(.horizontal, m.side)
-            } else if found.groups.isEmpty, found.programs.isEmpty {
+            } else if found.groups.isEmpty, found.programs.isEmpty,
+                      !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 VStack(spacing: 4) {
                     Text("No Groups match \u{201C}\(words.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
                         .appleFont(17, weight: .semibold)

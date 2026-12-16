@@ -1,7 +1,6 @@
 -- A starred program's games for its tab on the Friends tab (BP app friends 18, Jesse's yes by name 2026-12-15):
 -- its coming games soonest first, then its last finals newest first, at most 5 in all, each as the card
 -- private.event_cards draws (its 'game' carries the teams, colours and score for AgendaGameCard). Adds only.
--- Draft written in the day for the night run: it still needs its database story and a run on PGlite.
 
 create function public.activity_games(p_activity uuid)
 returns jsonb
