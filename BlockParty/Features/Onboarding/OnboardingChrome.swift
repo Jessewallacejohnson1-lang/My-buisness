@@ -257,6 +257,9 @@ struct OnboardingHeading<Below: View>: View {
             OnboardingQuestion(question)
                 .contentTransition(.opacity)
                 .accessibilityFocused($focused)
+                // Enter the code's title is centred over its box (onboarding-fixes 11); every other step's stays left.
+                .multilineTextAlignment(moves ? .center : .leading)
+                .frame(maxWidth: moves ? .infinity : nil)
             below
         }
     }
