@@ -155,6 +155,8 @@ struct SmallEventCard: View {
     @Environment(Opener.self) private var opener: Opener?
     /// Report from the hold menu: the ••• sheet, opened at its reasons.
     @State private var menuPresented = false
+    /// This card's own zoom key: Going's card can show under the Going page too (card-opens-luma 03).
+    @State private var zoomKey = UUID()
 
     var body: some View {
         Group {
@@ -167,12 +169,17 @@ struct SmallEventCard: View {
                         }
                     }
                     .grayscale(item.cancelled ? 1 : 0)
+                    // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
+                    .cardZoomSource(zoomKey, corner: SmallCardMetric.corner)
             } words: {
                 words(now: now)
             }
             // A tap, not a button: a sideways drag across the row (an edge swipe back) lifted inside it and opened the
             // page. A tap fails once the finger moves.
-            .onTapGesture { opener?.open(.event(item)) }
+            .onTapGesture {
+                opener?.markZoom(zoomKey, for: item.id)
+                opener?.open(.event(item))
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken(now: now))
             .accessibilityAddTraits(.isButton)

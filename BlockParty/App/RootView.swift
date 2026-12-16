@@ -347,6 +347,8 @@ struct MainTabsView: View {
     private var profile: ProfileModel { session.profile }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Namespace private var eventZoom
+
     /// One stack over the whole shell, so a pushed event page covers the tab bar
     /// and the edge swipe brings the town back under the finger. The shell draws
     /// its own chrome, so the system bar is hidden with `.toolbar(.hidden)` —
@@ -362,6 +364,8 @@ struct MainTabsView: View {
         }
         // The doors the cards and pages read, made once by the opener (codebase-health-3 06).
         .environment(\.hostOpener, opener.hostDoor)
+        // The Town cards' pictures and the Event pages that zoom out of them (card-opens-luma 03).
+        .environment(\.eventZoom, eventZoom)
         .environment(\.openNews, opener.newsDoor)
         .environment(\.viewOnMap, opener.mapDoor)
         .environment(opener)

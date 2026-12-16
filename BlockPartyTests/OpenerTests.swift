@@ -657,4 +657,21 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 0)
         XCTAssertNil(opener.reopened)
     }
+
+    // MARK: The zoom out of a Town card (card-opens-luma 03)
+
+    /// The tapped card's key reaches its own Event's page only, only while fresh, and reading it leaves it there
+    /// (a page built twice zooms twice); a newer tap takes over.
+    func testATappedCardsZoomReachesOnlyItsOwnPageWhileFresh() async {
+        let (opener, _, _, _, _) = await made()
+        XCTAssertNil(opener.zoom(for: "e1"))
+        let first = UUID(), second = UUID()
+        opener.markZoom(first, for: "e1", at: now)
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(0.3)), first)
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(0.3)), first)
+        XCTAssertNil(opener.zoom(for: "e2", at: now.addingTimeInterval(0.3)))
+        XCTAssertNil(opener.zoom(for: "e1", at: now.addingTimeInterval(Opener.zoomFresh)))
+        opener.markZoom(second, for: "e1", at: now.addingTimeInterval(2))
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(2.1)), second)
+    }
 }

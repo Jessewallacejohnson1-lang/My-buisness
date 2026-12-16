@@ -12,11 +12,14 @@ struct ShellPages: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Out of the Town card tapped, its picture growing into the page (card-opens-luma 03).
             .navigationDestination(for: FeedCardItem.self) { item in
-                EventPage(item: item)
-                    .timesOpen("event")
-                    .onAppear { session.opener.eventPageAppeared(item.id) }
-                    .modifier(ShellPage(session: session))
+                ZoomedEventPage(id: item.id, opener: session.opener) {
+                    EventPage(item: item)
+                        .timesOpen("event")
+                        .onAppear { session.opener.eventPageAppeared(item.id) }
+                        .modifier(ShellPage(session: session))
+                }
             }
             // Messages and a chat (five-tabs 05).
             .navigationDestination(for: ChatRoute.self) { route in
