@@ -534,34 +534,36 @@ enum FollowCircleMetric {
     static func columns(_ side: CGFloat) -> [GridItem] { Array(repeating: GridItem(.fixed(side), spacing: gap, alignment: .top), count: 3) }
 }
 
-/// Spotify's search box: white, 44 pt, barely rounded, black words.
+/// Follow 3's search: a 44 pt capsule of Apple's clear glass over the night sky, white words, as the approved mock
+/// draws it (BP app onboarding-fixes 06), round like the Schools sheet's search.
 private struct FollowSearchField: View {
     @Binding var query: String
     @FocusState private var searching: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.glyph(18, weight: .regular))
                 .frame(width: 19)
                 .accessibilityHidden(true)
-            TextField("Search places", text: $query, prompt: Text("Search").foregroundStyle(Hue.deepPillWords))
-                .font(.apple(16))
+            TextField("Search places", text: $query, prompt: Text("Search").foregroundStyle(Hue.nameOnDark.opacity(0.85)))
+                .font(.apple(17))
+                .foregroundStyle(Hue.nameOnDark)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
                 .focused($searching)
         }
-        .foregroundStyle(Hue.deepPillWords)
-        .tint(Hue.deepPillWords)
-        .padding(.leading, 6)
-        .padding(.trailing, 12)
+        .foregroundStyle(Hue.nameOnDark.opacity(0.85))
+        .tint(Hue.nameOnDark)
+        .padding(.horizontal, 16)
         // 44 pt, growing with large text so its words aren't cut.
         .padding(.vertical, 6)
         .frame(minHeight: FollowCircleMetric.search)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: Radius.followSearch, style: .continuous))
+        // Apple's glass press answers the touch, as the Welcome's glass pills do (taste.md, 2026-11-04).
+        .glassEffect(.clear.interactive(), in: Capsule())
         // The whole box takes the tap, not only the line of text.
-        .contentShape(Rectangle())
+        .contentShape(Capsule())
         .onTapGesture { searching = true }
     }
 }
