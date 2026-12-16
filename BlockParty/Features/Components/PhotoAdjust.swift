@@ -179,7 +179,7 @@ struct PhotoAdjustView: View {
                     .accessibilityHidden(true)
                 if case .post = shape { shapeButton(frame) }
                 // The mock's: Cancel and Done centred 76 pt down on a 62 pt status inset; read first by VoiceOver.
-                bar.padding(.top, max(geo.safeAreaInsets.top - Metric.barLift, 0))
+                bar.padding(.top, max(max(geo.safeAreaInsets.top, Self.statusTop) - Metric.barLift, 0))
                     .accessibilitySortPriority(1)
                 if images.count > 1 {
                     strip
@@ -195,6 +195,13 @@ struct PhotoAdjustView: View {
         .preferredColorScheme(.dark)
         .statusBarHidden(false)
         .onChange(of: touching) { _, now in if now { touched = true } }
+    }
+
+    /// The window's own top inset. A cover opened from a screen that ignores the top safe area reads none in its
+    /// GeometryReader, which put Cancel and Done under the clock, where iOS keeps the touch (onboarding's Photo step,
+    /// BP app onboarding-fixes 05).
+    private static var statusTop: CGFloat {
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.top ?? 62
     }
 
     private func frameRect(in screen: CGSize) -> CGRect {
