@@ -151,10 +151,10 @@ struct PhotoAdjustView: View {
         /// The ✕: Apple's glass circle, 16 pt in from the left at the top of the safe area (the mock's 62 on 62).
         static let close: CGFloat = 44
         static let closeSide: CGFloat = 16
-        /// The strip sits this far over Done.
-        static let overDone: CGFloat = 16
-        /// A post's frame ends this far over the strip, or over Done, so the hint fits between (18 gap, 16 line, 16 clear).
-        static let hintRoom: CGFloat = 50
+        /// The strip sits this far over Done: onboarding Next's 12 over the keyboard (taste/onboarding.md 2026-11-09).
+        static let overDone: CGFloat = 12
+        /// A post's frame ends this far over the strip, or over Done, so the hint fits between (18 gap, 16 line, the same 12 clear).
+        static let hintRoom: CGFloat = 46
         /// The ✕'s glass: the mock's 22% white, so it shows on black.
         static let closeTint: Double = 0.22
         static let shapeButton: CGFloat = 36
