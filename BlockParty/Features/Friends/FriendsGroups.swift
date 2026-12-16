@@ -362,7 +362,7 @@ struct MeetupCard<Picture: View, Corner: View>: View {
                 .overlay { picture.pictureGrows() }
                 .overlay {
                     LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
-                                           .init(color: Hue.ink.opacity(m.fadeDark), location: 1)],
+                                           .init(color: Hue.ink.onLightCanvas.opacity(m.fadeDark), location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
                 .frame(height: m.photo)
