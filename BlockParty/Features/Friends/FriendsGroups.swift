@@ -235,9 +235,10 @@ nonisolated enum GroupsTabCardMetric {
     static let side: CGFloat = 20
     static let photo: CGFloat = 188
     static let corner: CGFloat = 17
-    /// The dark at the photo's foot: clear down to here, then up to `fadeDark`.
-    static let fadeFrom: CGFloat = 0.62
-    static let fadeDark: Double = 0.33
+    /// The dark at the photo's foot: clear down to here, then up to `fadeDark` (fade B, Jesse 2026-12-16, friends 19:
+    /// Meetup's 33% over a lower third barely showed on a busy photo).
+    static let fadeFrom: CGFloat = 0.45
+    static let fadeDark: Double = 0.6
     static let labelInset: CGFloat = 12
     static let labelHeight: CGFloat = 24
     static let labelSide: CGFloat = 10
