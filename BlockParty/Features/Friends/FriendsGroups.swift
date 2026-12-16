@@ -275,7 +275,7 @@ struct GroupCardsList: View {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return ([], groups) }
         return (programs.filter { $0.matches(words) },
-                groups.filter { "\($0.name) \($0.kind ?? "")".localizedStandardContains(words) })
+                groups.filter { "\($0.name) \($0.kind ?? "") \($0.kind2 ?? "")".localizedStandardContains(words) })
     }
 
     var body: some View {

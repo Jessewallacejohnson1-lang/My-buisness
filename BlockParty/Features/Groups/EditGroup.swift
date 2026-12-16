@@ -28,7 +28,10 @@ nonisolated struct EditGroupDraft: Equatable {
     }
 
     var name: String
-    var kind: String?
+    /// Its Kinds, up to two in the order picked (`GroupKind`): the first is `kind`, the second `kind2`.
+    var kinds: [String]
+    var kind: String? { kinds.first }
+    var kind2: String? { kinds.dropFirst().first }
     var about: String
     var isPrivate: Bool
     var eventsBy: EventsBy
@@ -44,7 +47,7 @@ nonisolated struct EditGroupDraft: Equatable {
         colour = look.colour ?? .cream
         pinned = look.pinned ?? ""
         name = group.name
-        kind = group.kind
+        kinds = [group.kind, group.kind2].compactMap { $0 }
         about = group.about ?? ""
         isPrivate = group.isPrivate
         eventsBy = group.eventsBy.flatMap(EventsBy.init(rawValue:)) ?? .admin
@@ -70,7 +73,7 @@ nonisolated struct EditGroupDraft: Equatable {
 
     /// A change everyone would see: it waits on the two checks before it shows.
     func needsCheck(from start: EditGroupDraft) -> Bool {
-        newPhoto || cleanName != start.cleanName || kind != start.kind || cleanAbout != start.cleanAbout
+        newPhoto || cleanName != start.cleanName || kinds != start.kinds || cleanAbout != start.cleanAbout
     }
 
     /// Save: something changed, and the name is one the server takes.
@@ -104,6 +107,12 @@ extension TownGroup {
     }
 }
 #endif
+
+/// The member rows (start-a-group's frame 5): a 48 pt face, 17 pt name, 66 pt apart.
+enum InviteMetric {
+    static let face: CGFloat = 48
+    static let row: CGFloat = 66
+}
 
 /// One member as the Admin's lists show them.
 struct GroupMember: Identifiable, Hashable {
@@ -173,7 +182,7 @@ struct EditGroupSheet: View {
     /// Fixed on by who started the Group, never by who runs it now (`group_held`).
     private var alwaysPrivate: Bool { group.alwaysPrivate }
 
-    private enum Route: Hashable { case about, pick, admin }
+    private enum Route: Hashable { case about, kind, pick, admin }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -197,10 +206,13 @@ struct EditGroupSheet: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .about: AboutEditor(about: $draft.about)
+                    case .kind: GroupKindPage(kinds: $draft.kinds, own: ownKinds)
                     case .pick: PickMembersPage(members: members ?? [], picked: $draft.editors)
                     case .admin: HandOverPage(group: group, members: members) { handOver() }
                     }
                 }
+                // The Kind page hides the bar, which turns the swipe back off.
+                .background { SwipeBack().frame(width: 0, height: 0) }
         }
         .interactiveDismissDisabled(saving || draft != start)
         .task { await load() }
@@ -253,11 +265,9 @@ struct EditGroupSheet: View {
                         // there (BP app backlog 20). The reason shows under the name.
                         .turnBackShake(failures: failures, shakes: !reduceMotion)
                 }
-                Picker("Kind", selection: $draft.kind) {
-                    Text("None").tag(String?.none)
-                    ForEach(kinds, id: \.self) { Text($0).tag(Optional($0)) }
+                NavigationLink(value: Route.kind) {
+                    LabeledContent("Kind", value: draft.kinds.isEmpty ? "None" : draft.kinds.joined(separator: ", "))
                 }
-                .pickerStyle(.navigationLink)
                 NavigationLink(value: Route.about) {
                     LabeledContent("About") {
                         Text(draft.cleanAbout.isEmpty ? "Add" : draft.cleanAbout).lineLimit(1)
@@ -392,10 +402,9 @@ struct EditGroupSheet: View {
         .animation(reduceMotion ? nil : Motion.snappy, value: draft.colour)
     }
 
-    /// New group's eight, and the Group's own kind when it isn't one of them.
-    private var kinds: [String] {
-        StartGroupDraft.kinds + [start.kind].compactMap { $0 }.filter { !StartGroupDraft.kinds.contains($0) }
-    }
+    /// The Group's own Kinds that aren't among the Kind page's chips (Veterans, Faith and service): kept as picked
+    /// chips at the end of Community.
+    private var ownKinds: [String] { GroupKind.own(start.kinds) }
 
     private func load() async {
         #if DEBUG
@@ -462,6 +471,7 @@ struct EditGroupSheet: View {
             }
             shown.name = draft.cleanName
             shown.kind = draft.kind
+            shown.kind2 = draft.kind2
             shown.about = draft.cleanAbout.isEmpty ? nil : draft.cleanAbout
             if let photo {
                 shown.imageUrl = photo

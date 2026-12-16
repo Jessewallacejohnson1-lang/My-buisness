@@ -87,7 +87,12 @@ struct FriendsSearchField: View {
     @Binding var words: String
     /// The grey words before anything is typed (the Groups tab's "Find Groups!", friends 18).
     var prompt = "Search"
+    /// iOS 26's 40 pt capsule, on the pages inside Start a group (BP app start-a-group 12, mock 2 and 4).
+    var capsule = false
     @FocusState private var focused: Bool
+
+    /// The capsule's height.
+    static let capsuleHeight: CGFloat = 40
 
     var body: some View {
         HStack(spacing: 0) {
@@ -121,10 +126,12 @@ struct FriendsSearchField: View {
                 .accessibilityLabel("Clear")
             }
         }
-        .frame(height: SearchMetric.fieldHeight)
-        .background(Hue.searchField, in: RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
+        .frame(height: capsule ? Self.capsuleHeight : SearchMetric.fieldHeight)
+        .background(Hue.searchField, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
         // The whole grey field takes the tap, not only the text line (Clear keeps its own).
-        .contentShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .onTapGesture { focused = true }
     }
+
+    private var corner: CGFloat { capsule ? Self.capsuleHeight / 2 : Radius.searchField }
 }

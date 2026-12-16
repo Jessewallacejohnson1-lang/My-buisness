@@ -259,9 +259,12 @@ struct CommunityAPI {
     }
 
     /// A new Group (`start_group`, BP app start-a-group 02): pending, with you in it, until its checks say yes.
-    /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it.
-    func startGroup(id: String, name: String, kind: String?, photo: URL?, isPrivate: Bool = false) async throws {
+    /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it. Its About and second Kind since
+    /// start-a-group 11.
+    func startGroup(id: String, name: String, kind: String?, kind2: String? = nil, about: String = "", photo: URL?,
+                    isPrivate: Bool = false) async throws {
         _ = try await db.rpc("start_group", ["p_id": id, "p_name": name, "p_kind": kind ?? NSNull(),
+                                             "p_kind2": kind2 ?? NSNull(), "p_about": about.isEmpty ? NSNull() : about,
                                              "p_photo": photo?.absoluteString ?? NSNull(), "p_private": isPrivate])
     }
 
@@ -308,6 +311,7 @@ struct CommunityAPI {
             "p_club": id, "p_name": checks ? draft.cleanName : NSNull(), "p_kind": draft.kind ?? NSNull(), "p_about": draft.about,
             "p_photo": photo?.absoluteString ?? NSNull(), "p_private": draft.isPrivate,
             "p_events_by": draft.eventsBy.rawValue, "p_editors": editors.map { Array($0) } ?? NSNull(),
+            "p_kind2": draft.kind2 ?? NSNull(),
         ])
         return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) as? Bool) ?? false
     }

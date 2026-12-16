@@ -490,6 +490,11 @@ nonisolated enum Hue {
     static let groupMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
     /// A swatch's edge in Edit group, and the picked one's ring.
     static let groupSwatchEdge = Color(light: 0xDAD9D3, dark: 0x45443D)
+    /// Start a group's grey cards (About, Kind, Private, the friends): Apple's tertiary fill, measured #EEF0EF on
+    /// white in Messages' group details (BP app start-a-group 12).
+    static let groupedFill   = Color(uiColor: .tertiarySystemFill)
+    /// The hairline under Start a group's name: Apple's opaque separator, #C6C6C8 on white (Music's New Playlist).
+    static let fieldRule     = Color(uiColor: .opaqueSeparator)
 
     /// Your bubble's colour at a height on Instagram's 852 pt screen: violet at the top to blue at the bottom.
     /// Measured at 338, 586, 714 and 790; the two ends are guessed.

@@ -945,11 +945,13 @@ final class SearchModel {
     /// its backdrop, else what kind of thing it is.
     static func groups(from groups: [TownGroup]) -> [SearchItem] {
         ranked(groups.map { group in
-            SearchItem(id: "g:\(group.id)", kind: .club, name: group.name, sub: group.kind,
-                       logo: group.photos.isEmpty ? group.logo.flatMap { FeedCardImageSource($0).logo } : nil,
-                       photo: group.photos.first.map { .saved($0) },
-                       keywords: ["group"] + [group.kind].compactMap { $0 },   // its place finds it lower (`results`)
-                       townGroup: group)
+            let kinds = [group.kind, group.kind2].compactMap { $0 }
+            return SearchItem(id: "g:\(group.id)", kind: .club, name: group.name,
+                              sub: kinds.isEmpty ? nil : kinds.joined(separator: ", "),
+                              logo: group.photos.isEmpty ? group.logo.flatMap { FeedCardImageSource($0).logo } : nil,
+                              photo: group.photos.first.map { .saved($0) },
+                              keywords: ["group"] + kinds,   // its place finds it lower (`results`)
+                              townGroup: group)
         })
     }
 

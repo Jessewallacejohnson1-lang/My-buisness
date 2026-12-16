@@ -133,10 +133,10 @@ nonisolated enum LaunchFlags {
         /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every
         /// search fails under `-town-offline`.
         case friendsWords = "-friends-words"
-        /// `-start-group <name>` opens the Friends tab's New group sheet with that name typed and a bundled photo
-        /// picked, since nothing types on the simulator (BP app start-a-group 02); add `-open-friends` to start on that
-        /// tab. Add `-group-invite` to land past Create on Invite friends, or `-group-admin` to open the sample Group's
-        /// page inside the sheet.
+        /// `-start-group <name>` opens the Friends tab's Start a group sheet with that name typed and a bundled photo
+        /// picked, since nothing types on the simulator (BP app start-a-group 02, 12); add `-open-friends` to start on
+        /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
+        /// Group's page inside it.
         case startGroup = "-start-group"
         /// `-group-admin admin|member|private|waiting|edit|hand|close|event|meets` opens a sample Group's page (Joetown
         /// Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that sheet once New group is up):
@@ -149,9 +149,9 @@ nonisolated enum LaunchFlags {
         /// Tuesdays at 6:30 PM. As `admin`, a long press on an Event in the picked day's list offers Remove event,
         /// which takes it off the page only.
         case groupAdmin = "-group-admin"
-        /// `-group-invite list|code` (with `-start-group`) lands past Create on Invite friends (Share link, Copy link,
-        /// Code) for an invented Group with the `-start-group` name, nothing written; `code` opens its Code sheet too
-        /// (start-a-group 07).
+        /// `-group-invite list|code` (with `-start-group`) pushes Invite friends inside the Start a group sheet, nothing
+        /// sent (start-a-group 12). `code` also opens Code at once wherever the Group page's invite ways show
+        /// (`GroupInviteWays`, start-a-group 07).
         case groupInvite = "-group-invite"
         /// `-header-collapsed` pins the Town bar to its scrolled-away state: the wordmark, the map disc and the bell
         /// gone, the band left to the feed and its soft edge gradient, and the tab bar resting small as on a scroll
