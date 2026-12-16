@@ -376,25 +376,30 @@ final class OpenerTests: XCTestCase {
     }
 
     /// The bell's "ROCORI added 2 events." opens ROCORI's page; with no page known, its newest Event while the Town
-    /// feed has it, else nothing. "added an event: …" opens its Event, though ROCORI's page is known.
+    /// feed has it; one left on the feed opens it (added-pill 07). "added an event: …" opens its Event, though ROCORI's
+    /// page is known.
     func testTheBellsAddedRowOpensWhatItNames() async throws {
         let (opener, _, _, _, _) = await made()
         let away = hosted("away", host: "Albany High School", game: awayGame)
         let concert = hosted("concert", host: "Paramount Center")
-        let feed = [concert, away]
+        let feed = [concert, away].compactMap(YouCalendar.event(from:))
         func added(_ name: String, _ ids: [String]) -> HelloItem.Added {
             HelloItem.Added(name: name, day: "2026-12-01", eventId: ids[0], title: "", eventDate: nil, startTime: nil,
                             count: ids.count, picture: nil, pictureIsPhoto: false, photo: nil, eventIds: ids)
         }
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), feed: feed, follows: [rocori]))()
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), town: feed, follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
         let unknown = [row(.place, "place-unknown", "Paramount Center")]
-        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), feed: feed,
+        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), town: feed,
                                               follows: unknown))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)), "no page known: the newest Event")
-        XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), feed: feed, follows: unknown),
-                     "the newest has left the Town feed: nothing")
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), feed: feed, follows: [rocori]))()
+        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), town: feed,
+                                              follows: unknown))()
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)),
+                       "the newest has left the Town feed: the one left, as the row's \"added an event\" says")
+        XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone"]), town: feed, follows: unknown),
+                     "none left and no page known: nothing")
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), town: feed, follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: away)), "one Event: that Event")
     }
 
@@ -408,17 +413,17 @@ final class OpenerTests: XCTestCase {
         concert.followed = "ROCORI"
         let rocoriItem = try XCTUnwrap(HelloItem.Added.found([away, concert], now: now).first)
         XCTAssertEqual(rocoriItem.count, 2)
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: nil))()
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, town: [], follows: nil))()
         let side = try XCTUnwrap(awayGame.teams.last)
         XCTAssertEqual(opener.last, .push(side), "gone from the feed: ROCORI's page, kept")
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: [rocori]))()
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, town: [], follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)), "your own follow first")
 
         var knit = hosted("knit", host: sewing.name)
         knit.followed = sewing.name
         knit.groupID = sewing.id
         let sewingItem = try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)
-        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, feed: [], follows: []))()
+        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, town: [], follows: []))()
         XCTAssertEqual(opener.last, .push(sewing), "one Event gone from the feed: its Group's page")
     }
 
