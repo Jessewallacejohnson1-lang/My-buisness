@@ -738,11 +738,19 @@ struct MainTabsView: View {
                 let wanted: (FeedCardItem) -> Bool = { card in
                     SharePayload.photo(card.image) != nil && (words.map { card.title.localizedCaseInsensitiveContains($0) } ?? true)
                 }
+                // A News whose headline holds the words, photo or not (framed-card 07: its logo, never the yellow).
+                let story: () -> TownNews? = { [townFeed] in
+                    guard let words else { return nil }
+                    return ((townFeed.entries ?? []) + townFeed.later).lazy.compactMap(\.news)
+                        .first { $0.headline.localizedCaseInsensitiveContains(words) }
+                }
                 Task {
-                    for _ in 0..<40 where !townFeed.cards.contains(where: wanted) {
+                    for _ in 0..<40 where !townFeed.cards.contains(where: wanted) && story() == nil {
                         try? await Task.sleep(for: .milliseconds(250))
                     }
-                    if let card = townFeed.cards.first(where: wanted) {
+                    if let news = story() {
+                        TownNewsCard.share(news)
+                    } else if let card = townFeed.cards.first(where: wanted) {
                         ShareCenter.shared.present(.event(card))
                     } else {
                         ShareCenter.shared.present(.event(title: "Farmers Market", dateLabel: "Saturday, Jul 12",

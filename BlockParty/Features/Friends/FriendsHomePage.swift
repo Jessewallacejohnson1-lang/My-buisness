@@ -226,12 +226,15 @@ struct FriendsHomePage: View {
                     .accessibilitySortPriority(1)
             }
         }
-        // Create group floats over Groups, as Fable's Create club (friends 16, `refs/jesse-fable-create.png`).
+        // Create group floats over Groups, as Fable's Create club (friends 16, `refs/jesse-fable-create.png`). Its height
+        // counts from the screen's bottom, as + New chat's: a bare padding before `ignoresSafeArea` counted from the
+        // safe area on iOS 26.5 but from the screen's edge on iOS 27, under the tab bar (friends 19).
         .overlay(alignment: .bottomTrailing) {
             if tab, shownPill == .groups, book.hasAccount() {
                 FriendsNewChatPill(words: "Create group", height: FriendsCardMetric.createPill) { starting = true }
                     .padding(.trailing, FriendsCardMetric.createSide)
                     .padding(.bottom, FriendsCardMetric.createBottom)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(edges: .bottom)
                     .transition(.opacity)
             }

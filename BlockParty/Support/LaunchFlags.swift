@@ -450,7 +450,7 @@ nonisolated enum LaunchFlags {
         /// `-share-demo [<words>]` opens the share sheet (BP app share-sheet 01) on the Town feed's first Event with a
         /// photo, once the feed is in (it waits about 10 s at most), else on a plain Farmers Market. With words after
         /// it, it takes the first Event with a photo whose title holds them, for each picture shape (BP app framed-card
-        /// 05).
+        /// 05), or first a News whose headline holds them, photo or not (framed-card 07).
         case shareDemo = "-share-demo"
         /// `-show-skeletons` shows the loading skeletons full-screen, past the sign-in gate: Comments, the Review queue
         /// and Edit profile, the ones a screen shows while it reads. Loading is a skeleton, never a spinner, and this
