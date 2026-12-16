@@ -117,6 +117,8 @@ struct EventPage: View {
     @State private var moving = false
     /// The Schedule's parts, read while the page moved: they land once it rests, with what's read held still.
     @State private var waitingParts: [EventPart]?
+    /// The Schedule's read has just landed, so its next change in height is held still (a picked day's isn't).
+    @State private var partsLanding = false
     /// A game's scoring plays' top in the page's own coordinates, where "Show less" lands the page (game-card 34).
     @State private var playsTop: CGFloat = 0
     /// How far the page can scroll now, as its scroll offset counts it: "Show less" lands no lower than the shorter
@@ -278,7 +280,7 @@ struct EventPage: View {
             moving = phase != .idle
             if !moving, let waiting = waitingParts {
                 waitingParts = nil
-                parts = waiting
+                land(waiting)
             }
         }
         .task {
@@ -815,7 +817,7 @@ struct EventPage: View {
     private func shown(_ url: URL) {
         // On a spring, so a card that takes its own shape as it lands moves the words under it smoothly; at once on a page
         // read further down, which `holdStill` keeps where it is (an Event's own photo has no stored shape, card-opens-luma 02).
-        if (LeftOff.pageY[item.id] ?? 0) > Metric.scrolledAfter {
+        if !moving, (LeftOff.pageY[item.id] ?? 0) > Metric.scrolledAfter {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { _ = shownPhotos.insert(url) }
@@ -871,12 +873,18 @@ struct EventPage: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).minY } action: { smallMapTop = $0 }
             }
 
+            // A long Event's parts (happening-now 06): none, no section. Held still as the read lands (`land`), never as a
+            // day is picked: that row is under the finger.
+            EventScheduleSection(parts: parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
+                .animation(reduceMotion ? nil : Motion.smooth, value: parts)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+                    guard partsLanding else { return }
+                    partsLanding = false
+                    holdStill(old: old, new: new)
+                }
+
             // The rows a network read brings, held together so the page can keep what's read still as they land.
             VStack(spacing: 0) {
-                // A long Event's parts (happening-now 06): none, no section.
-                EventScheduleSection(parts: parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
-                    .animation(reduceMotion ? nil : Motion.smooth, value: parts)
-
                 // Who hosts it, with Instagram's Follow, in a plain row (follows 02; inside-cards 09).
                 EventHostRow(item: item, top: EventLook.hostTop, plain: true)
 
@@ -914,7 +922,7 @@ struct EventPage: View {
 
     /// The Schedule's parts are here: now, or once the page rests (`waitingParts`).
     private func land(_ read: [EventPart]) {
-        if moving { waitingParts = read } else { parts = read }
+        if moving { waitingParts = read } else if read != parts { partsLanding = true; parts = read }
     }
 
     /// The late rows (or the photo card, taking its shape) changed height on a page scrolled down far enough that what's
@@ -1001,6 +1009,10 @@ struct EventPage: View {
             .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
             .frame(maxWidth: .infinity)
             .padding(.top, EventLook.linesTop)
+            // More places come with a read: on a page read further down, what's under them holds still (card-opens-luma 02).
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+                holdStill(old: old, new: new)
+            }
         }
 
         if map != nil || link != nil {
