@@ -250,8 +250,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
 
                 business
 
-                linkedIn
-                    .transition(.opacity)
+                if let linkedIn { linkedIn.transition(.opacity) }
 
                 if let calendar {
                     tabStrip

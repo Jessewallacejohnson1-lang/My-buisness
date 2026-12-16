@@ -271,7 +271,6 @@ struct MainTabsView: View {
     private let welcoming: Bool
     private let launch = LaunchStage.shared
 
-
     init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool) {
         _waiting = waiting
         self.welcoming = welcoming
