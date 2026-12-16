@@ -138,10 +138,13 @@ nonisolated enum LaunchFlags {
         /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
         /// Group's page inside it.
         case startGroup = "-start-group"
-        /// `-group-admin admin|member|private|waiting|edit|hand|close|event|meets` opens a sample Group's page (Joetown
-        /// Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that sheet once New group is up):
-        /// `admin` yours to run (the ••• beside Share); `member` a member's (none); `private` a private Group's;
-        /// `waiting` one still on its checks, which ask before you leave; `edit` Edit group open over it; `hand` Edit
+        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets` opens a
+        /// sample Group's page (Joetown Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that
+        /// sheet once New group is up): `admin` yours to run, its two Invited faces shown (start-a-group 13); `member` a
+        /// member's, its Admin the first sample neighbour; `private` a member's private Group; `waiting` one still on its
+        /// checks, which ask before you leave; `requests` yours, private, with 2 Join requests; `empty` yours with nothing
+        /// planned (Coming up's week); `outsider` a public one you're not in (Join group); `asker` a private one you're
+        /// not in (Ask to join); `edit` Edit group open over it; `hand` Edit
         /// group on the Admin row's hand-over question; `close` on Close group's question. The sample neighbours are
         /// its members, two of them (Junie and Dale) picked under Members I pick. Its Calendar (start-a-group 05) has
         /// invented Tuesday get-togethers at 6:30 PM for four months and two Events (Holiday quilt swap and Mending

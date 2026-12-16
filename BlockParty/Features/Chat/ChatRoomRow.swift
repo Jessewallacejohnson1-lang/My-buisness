@@ -1,8 +1,8 @@
 //
 //  ChatRoomRow.swift
-//  Block Party — a room's row on its own page (BP app five-tabs 06 and 07): the Going chat's under an Event's place, the
-//  Group chat's under a Group's members. Once you're in, the chat's newest word. With no birthday yet it asks once;
-//  under 18, it stays away.
+//  Block Party — a room's row on its own page (BP app five-tabs 06 and 07): the Going chat's under an Event's place; on a
+//  Group page, its round Chat button and Details | Group chat (start-a-group 13), which the page draws. Once you're in,
+//  the chat's newest word. With no birthday yet it asks once; under 18, it stays away.
 //
 
 import SwiftUI
@@ -22,10 +22,10 @@ struct ChatRoomRow: View {
     var pill = false
     /// Told whether it shows, so the pill beside it gives it half the row.
     var shown: Binding<Bool>? = nil
-    /// A Group page's card in this colour (BP app start-a-group 10), in place of the row: the last word, when, and the
-    /// faces of who wrote last.
-    var card: Color? = nil
-    var faces: [GroupFace] = []
+    /// A Group page's Chat button and Details | Group chat (BP app start-a-group 13), in place of the row: the page draws
+    /// them from the chat on your list, and `open` (nil while the chat doesn't show for you) opens it, or the birthday
+    /// ask first.
+    var buttons: ((_ chat: Chat?, _ open: (() -> Void)?) -> AnyView)? = nil
 
     @Environment(ChatBook.self) private var chats: ChatBook?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -52,7 +52,9 @@ struct ChatRoomRow: View {
         let m = EventPage.Metric.self
         // A stack, not a Group: a Group with nothing in it runs no `.task`, and the read is what brings the row.
         VStack(spacing: 0) {
-            if shows, pill {
+            if let buttons {
+                buttons(chat, opener)
+            } else if shows, pill {
                 Group {
                     // No birthday yet: the ask first, as the row's.
                     if read?.state == .ask {
@@ -65,17 +67,6 @@ struct ChatRoomRow: View {
                 .accessibilityHint("Opens the chat")
                 // It comes in as the mock's did, from 85% and faded.
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
-            } else if shows, let card {
-                Group {
-                    if read?.state == .ask {
-                        Button { asking = true } label: { chatCard(card) }
-                    } else {
-                        NavigationLink(value: opens) { chatCard(card) }
-                    }
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityHint("Opens the chat")
-                .transition(.opacity)
             } else if shows {
                 VStack(spacing: 0) {
                     if ruled {
@@ -124,25 +115,15 @@ struct ChatRoomRow: View {
 }
 
 extension ChatRoomRow {
-    /// The Group chat card (frame 4): "Group chat" with the unread dot, the last word in the title's type, how long
-    /// ago, and the faces of the last three who wrote. Nothing said yet: one quiet line.
-    fileprivate func chatCard(_ fill: Color) -> some View {
-        GroupCard(label: title, dot: chat?.unread == true, fill: fill) {
-            if let chat {
-                GroupCardTitle(text: ChatWords.preview(chat))
-                Text(DateHelpers.ago(chat.lastDate))
-                    .font(.sans(GroupCardMetric.quiet))
-                    .foregroundStyle(Hue.groupQuiet)
-                    .padding(.top, GroupCardMetric.quietTop)
-            } else {
-                Text("No messages yet")
-                    .font(.sans(GroupCardMetric.quiet))
-                    .foregroundStyle(Hue.groupQuiet)
-            }
-        } side: {
-            if !faces.isEmpty { FaceHeap(faces: faces, ring: fill) }
-        }
-        .accessibilityElement(children: .combine)
+    /// What the Group page's buttons open: nil while the chat doesn't show for you.
+    fileprivate var opener: (() -> Void)? {
+        guard shows else { return nil }
+        return { open() }
+    }
+
+    /// No birthday yet: the ask first, then the chat; else the chat, on the shell's stack.
+    fileprivate func open() {
+        if read?.state == .ask { asking = true } else { chats?.push?(opens) }
     }
 }
 
