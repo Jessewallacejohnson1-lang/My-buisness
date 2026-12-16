@@ -1,7 +1,8 @@
 //
 //  GroupCardsTests.swift
-//  BlockPartyTests — a Group page's cards (BP app docs/plans/start-a-group, ticket 10): the look and faces as the server
-//  sends them, the +N, the Next card's get-together and who added it, the head line, and Edit group's colour and Pinned.
+//  BlockPartyTests — a Group page (BP app docs/plans/start-a-group, tickets 10 and 13): the faces as the server sends
+//  them, the get-together next, Coming up's rows of three, the Started line, the meta line and the Members title, and
+//  the day a week's tap opens New event on.
 //
 
 import XCTest
@@ -10,30 +11,17 @@ import XCTest
 @MainActor
 final class GroupCardsTests: XCTestCase {
 
-    func testLookReadsTheColourAndPinnedAndForgivesAnUnknownColour() throws {
-        let look = try Supabase.decode(Data(#"{"colour": "lilac", "pinned": "  Headlamps on.  "}"#.utf8), as: GroupLook?.self)
-        XCTAssertEqual(look, GroupLook(colour: .lilac, pinned: "Headlamps on."))
-        let odd = try Supabase.decode(Data(#"{"colour": "orange", "pinned": "   "}"#.utf8), as: GroupLook?.self)
-        XCTAssertEqual(odd, GroupLook(), "a colour the app doesn't know and a blank Pinned read as none")
-        XCTAssertNil(try Supabase.decode(Data("null".utf8), as: GroupLook?.self), "a Group you may not see")
-        XCTAssertEqual(GroupCardColour.allCases.map(\.rawValue), ["cream", "green", "blue", "pink", "lilac", "sand"],
-                       "the mock's six, in order, as set_group_look takes them")
-    }
-
-    func testFacesSkipAFaceThatWontDecode() throws {
+    func testFacesReadTheInvitedAndTheAdminAndSkipAFaceThatWontDecode() throws {
         let json = #"{"members": [{"user_id": "a", "display_name": "Ana", "avatar_url": null}, {"display_name": "no id"}],"#
-            + #" "chat": [], "next": [{"user_id": "b"}], "next_count": 7, "friends_in": ["C9"]}"#
+            + #" "friends_in": ["C9"], "invited": [{"user_id": "i1", "display_name": "Ivy"}, {}], "admin": "AD-1"}"#
         let faces = try XCTUnwrap(try Supabase.decode(Data(json.utf8), as: GroupFaces?.self))
         XCTAssertEqual(faces.members.map(\.id), ["a"])
-        XCTAssertEqual(faces.next.map(\.id), ["b"])
-        XCTAssertEqual(faces.nextCount, 7)
         XCTAssertEqual(faces.friendsIn, ["c9"], "friends in the Group, as the app's ids are written")
-    }
-
-    func testMoreIsTheRestAndNeverZero() {
-        XCTAssertEqual(GroupCards.more(total: 42, shown: 6), 36)
-        XCTAssertNil(GroupCards.more(total: 4, shown: 4))
-        XCTAssertNil(GroupCards.more(total: 0, shown: 0))
+        XCTAssertEqual(faces.invited.map(\.id), ["i1"], "a face with no id is left out")
+        XCTAssertEqual(faces.admin, "ad-1")
+        let seeded = try XCTUnwrap(try Supabase.decode(Data(#"{"members": [], "admin": null}"#.utf8), as: GroupFaces?.self))
+        XCTAssertNil(seeded.admin, "a Group from the town's list has no Admin")
+        XCTAssertEqual(seeded.invited, [], "only the Admin is sent the invited")
     }
 
     func testNextIsTheFirstGetTogetherStillToComeThatIsntAway() {
@@ -48,37 +36,52 @@ final class GroupCardsTests: XCTestCase {
         XCTAssertNil(GroupCards.next([], now: now))
     }
 
-    func testYourAddPutsYouFirstAndCountsYou() {
-        let others = [GroupFace(userId: "a"), GroupFace(userId: "b")]
-        let none = GroupCards.nextFaces(others: others, othersCount: 9, me: nil)
-        XCTAssertEqual(none.faces.map(\.id), ["a", "b"])
-        XCTAssertEqual(none.count, 9)
-        let mine = GroupCards.nextFaces(others: others, othersCount: 9, me: GroupFace(userId: "me"))
-        XCTAssertEqual(mine.faces.map(\.id), ["me", "a", "b"])
-        XCTAssertEqual(mine.count, 10)
-        XCTAssertEqual(GroupCards.nextFaces(others: [], othersCount: 0, me: nil).count, 0, "nobody: no faces, never 0")
+    func testComingUpShowsTheNextThreeSoonestFirst() {
+        let now = Town.midnight("2026-12-15")!.addingTimeInterval(20 * 3600)  // Tue 8 PM
+        let group = TownGroup(id: "g", name: "Run Club")
+        let meetings = ["2026-12-14", "2026-12-22", "2026-12-17", "2026-12-29", "2027-01-05"]
+            .map { TownGroup.Meeting(what: "Run", day: $0, time: "18:00", place: "Millstream Park") }
+        let plans = GroupCalendar.plans(group, meetings: meetings, events: [])
+        let rows = GroupPage.comingUp(plans, now: now)
+        XCTAssertEqual(rows.map { Town.day($0.starts) }, ["2026-12-17", "2026-12-22", "2026-12-29"],
+                       "the past one left out, three at most, soonest first")
+        XCTAssertEqual(GroupPage.planLine(rows[0]), "6 PM · Millstream Park", "the time and the place, no date")
+        XCTAssertEqual(GroupPage.comingUp([], now: now).count, 0)
     }
 
-    func testHeadLineSaysTheMembersOnlyFromOne() {
-        let group = TownGroup(id: "g", name: "St. Joe Run Club", kind: "Running")
-        XCTAssertEqual(GroupPage.headLine(group, members: 42), "Running · \(Town.everyday) · 42 members")
-        XCTAssertEqual(GroupPage.headLine(group, members: 0), "Running · \(Town.everyday)")
+    func testStartedIsLeftOutWithoutCreated() {
+        XCTAssertNil(GroupPage.startedLine(nil))
+        XCTAssertNil(GroupPage.startedLine("not a date"))
+        XCTAssertEqual(GroupPage.startedLine("2026-12-16T18:00:00Z"), "Started Dec 16, 2026")
     }
 
-    func testEditGroupSavesAColourOrPinnedChangeAlone() {
+    func testTheMetaLineGivesTheCountOnlyToThoseOutsideAndFromThree() {
+        var group = TownGroup(id: "g", name: "Lions")
+        XCTAssertEqual(GroupPage.metaWords(group, members: 12, inside: false), [Town.everyday, "12 members"])
+        XCTAssertEqual(GroupPage.metaWords(group, members: 12, inside: true), [Town.everyday], "inside: on Members")
+        XCTAssertEqual(GroupPage.metaWords(group, members: 2, inside: false), [Town.everyday], "a count shows from 3")
+        group.isPrivate = true
+        XCTAssertEqual(GroupPage.metaWords(group, members: 3, inside: false), [Town.everyday, "Private", "3 members"])
+        XCTAssertEqual(GroupPage.membersTitle(7), "Members · 7")
+        XCTAssertEqual(GroupPage.membersTitle(2), "Members")
+    }
+
+    func testAWeekDayOpensNewEventAtSevenThatEvening() {
+        let now = Town.midnight("2026-12-16")!.addingTimeInterval(10 * 3600)  // Wed 10 AM
+        let week = GroupPage.week(from: now)
+        XCTAssertEqual(week.map { Town.day($0) },
+                       ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"])
+        XCTAssertEqual(NewEventDraft.defaultWhen(on: week[3], now: now), Town.midnight("2026-12-19")!.addingTimeInterval(19 * 3600))
+        let late = Town.midnight("2026-12-16")!.addingTimeInterval(21 * 3600)  // today, 9 PM: 7 is past
+        XCTAssertEqual(NewEventDraft.defaultWhen(on: week[0], now: late), NewEventDraft.defaultWhen(now: late))
+    }
+
+    func testEditGroupSavesNothingUnchanged() {
         let group = TownGroup(id: "g", name: "Joetown Sewing Circle")
-        let start = EditGroupDraft(group, editors: [], look: GroupLook(colour: nil, pinned: "Tea at 6"))
-        XCTAssertEqual(start.colour, .cream, "none picked shows cream")
+        let start = EditGroupDraft(group, editors: [])
         var draft = start
         XCTAssertFalse(draft.canSave(from: start))
-        draft.colour = .green
+        draft.isPrivate = true
         XCTAssertTrue(draft.canSave(from: start))
-        XCTAssertTrue(draft.lookChanged(from: start))
-        XCTAssertFalse(draft.groupChanged(from: start), "nothing for edit_group or its check")
-        draft.colour = .cream
-        draft.pinned = "  Tea at 6 "
-        XCTAssertFalse(draft.canSave(from: start), "the same Pinned, spaces aside")
-        draft.pinned = "   "
-        XCTAssertEqual(draft.look, GroupLook(colour: .cream, pinned: nil), "a blank Pinned clears it")
     }
 }
