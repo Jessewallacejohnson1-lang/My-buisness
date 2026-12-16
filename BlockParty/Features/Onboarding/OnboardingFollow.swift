@@ -3,7 +3,7 @@
 //  Block Party — "Follow 3 or more places you like.", onboarding's step 8 (BP app onboarding 22, 26, 50): Spotify's
 //  "Choose 3 or more artists" grid of the Town's Places and pages in rows of 3, on a night sky (measures in
 //  BP app `references/follow-spotify/SPEC.md`). The ones with a spot in line (`follow_spot`) lead, further up when they
-//  fit the interests just picked; then the rest that fit, busiest first. Following one pulls places like it up to right after it. The picks wait on the phone (`OnboardingStore.follows`) and go up once a signed-up account can
+//  fit the interests just picked; then the rest that fit, busiest first. Following one pulls places like it up to just below the screen, so nothing in sight moves (BP app backlog 63). The picks wait on the phone (`OnboardingStore.follows`) and go up once a signed-up account can
 //  take them (`RealLifeActions.followOn`), as following needs one (follows spec).
 //
 
@@ -78,9 +78,10 @@ enum FollowSuggestions {
 
     /// How many places like it a follow pulls up, as Spotify adds about three artists.
     static let likeIt = 3
-    /// The two rows under the one followed are already in sight: places like it come from further down,
-    /// so a follow always shows something new rather than reshuffling what's on screen.
-    static let rowsInSight = 2
+    /// The rows under the one followed that a phone can show (4.6 rows of 168 pt under the search on any phone):
+    /// places like it go in after them, so a follow never moves a tile in sight and the next tap lands on the
+    /// tile tapped (BP app backlog 63).
+    static let rowsInSight = 4
 
     static func interests(ofKind type: String?) -> [String] {
         guard let type else { return [] }
@@ -219,15 +220,16 @@ enum FollowSuggestions {
     }
 
     /// Following `target` pulls up to `likeIt` places like it (sharing a category, most in common first,
-    /// then busiest) from below the two rows in sight to right after it, as Spotify adds artists after
+    /// then busiest) from further down to the top of the first row out of sight, as Spotify adds artists after
     /// the one you pick. Places above it, in sight and already followed stay put. `moved` is what was
     /// pulled.
     static func pull(_ order: [FollowSuggestion], after target: FollowTarget,
                      follows: Set<FollowTarget>) -> (order: [FollowSuggestion], moved: [FollowTarget]) {
         guard let i = order.firstIndex(where: { $0.target == target }) else { return (order, []) }
         let tapped = order[i].categories
-        // From the row after the rows in sight under the followed one's row (3 to a row).
-        let picks = order.indices.dropFirst((i / 3 + 1 + rowsInSight) * 3)
+        // From the row after the rows in sight under the followed one's row (3 to a row), and back to its top.
+        let start = (i / 3 + 1 + rowsInSight) * 3
+        let picks = order.indices.dropFirst(start)
             .filter { !follows.contains(order[$0].target) && !order[$0].categories.isDisjoint(with: tapped) }
             .sorted { a, b in
                 let sa = order[a].categories.intersection(tapped).count, sb = order[b].categories.intersection(tapped).count
@@ -239,7 +241,7 @@ enum FollowSuggestions {
         let pulled = picks.map { order[$0] }
         let ids = Set(pulled.map(\.target))
         var next = order.filter { !ids.contains($0.target) }
-        next.insert(contentsOf: pulled, at: i + 1)
+        next.insert(contentsOf: pulled, at: min(start, next.count))
         return (next, pulled.map(\.target))
     }
 
@@ -314,27 +316,18 @@ struct OnboardingFollowGrid: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var scroll = ScrollPosition()
-    /// The grid's order once read, which follows rearrange: its circles, so no Thin place taken out is pulled up.
+    /// The grid's order once read, which follows rearrange out of sight: its circles, so no Thin place taken out is pulled up.
     @State private var order: [FollowSuggestion]?
-    /// Bumped for a place a follow pulls up, so it arrives as a new tile growing out of the one
-    /// followed instead of sliding up from far down the grid.
-    @State private var showing: [FollowTarget: Int] = [:]
-    @State private var arrivals: [FollowTarget: Arrival] = [:]
     /// The search field's top in the scroll, read only down to just past the pin line (`scrollTop`), so
     /// scrolling further doesn't redraw the grid every frame.
     @State private var searchTop: CGFloat = FollowGridMetric.scrollTop + FollowCircleMetric.heading
 
-    /// One spring for every move (the mock's: 0.42 s, a little bounce), 44 ms between arrivals
-    /// (Search's logo stagger).
-    private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.72)
-    private static let stagger = 0.044
     private static let space = "follow-grid"
 
     private func reorder() {
         order = suggestions.map {
             FollowSuggestions.circles(FollowSuggestions.ordered($0, picked: interests, under18: under18))
         }
-        showing = [:]
     }
 
     var body: some View {
@@ -391,9 +384,7 @@ struct OnboardingFollowGrid: View {
         .onChange(of: suggestions, initial: true) { reorder() }
         // A birthday changed behind the grid takes the bars out, or puts them back (BP app backlog 20).
         .onChange(of: under18) { reorder() }
-        // A tile a search hid and brought back doesn't grow out of an old follow again.
         .onChange(of: query) { old, new in
-            arrivals = [:]
             // The first letter takes the field up under the dashes, so the results have the room. A point short of
             // the pin: the field being typed in stays the one in sight, with its caret.
             if old.isEmpty, !new.isEmpty, searchTop > FollowGridMetric.scrollTop {
@@ -429,11 +420,8 @@ struct OnboardingFollowGrid: View {
                     .padding(.top, 4)
             }
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
-                ForEach(shown.map { Tile(suggestion: $0, showing: showing[$0.target, default: 0]) }) { tile in
-                    FollowCircle(suggestion: tile.suggestion, on: follows.contains(tile.suggestion.target), side: side) {
-                        follow(tile.suggestion, side: side)
-                    }
-                    .transition(arrival(tile.suggestion.target))
+                ForEach(shown) { s in
+                    FollowCircle(suggestion: s, on: follows.contains(s.target), side: side) { follow(s) }
                 }
             }
         } else if suggestions != nil {
@@ -449,60 +437,13 @@ struct OnboardingFollowGrid: View {
         }
     }
 
-    /// A tap on a tile: follow or unfollow, and a follow pulls places like it up to right after it.
-    private func follow(_ s: FollowSuggestion, side: CGFloat) {
+    /// A tap on a tile: follow or unfollow; a follow pulls places like it in just out of sight, so the tile under
+    /// the next tap is the one the person sees (BP app backlog 63).
+    private func follow(_ s: FollowSuggestion) {
         let following = follows.contains(s.target)
         toggle(s.target)
         guard !following, let order else { return }
-        let (next, moved) = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target]))
-        guard !moved.isEmpty, let at = next.firstIndex(where: { $0.target == s.target }) else { return }
-        // Followed from a search: the grid behind it reorders unseen, and the results stay as they are.
-        guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { self.order = next; return }
-        // Each grows out of the tile followed: from its own new spot, how far that tile is.
-        let pitch = CGSize(width: side + FollowCircleMetric.gap, height: FollowCircleMetric.tile(side) + FollowCircleMetric.rowGap)
-        var arriving: [FollowTarget: Arrival] = [:]
-        for (k, target) in moved.enumerated() {
-            guard let i = next.firstIndex(where: { $0.target == target }) else { continue }
-            arriving[target] = Arrival(offset: CGSize(width: CGFloat(at % 3 - i % 3) * pitch.width,
-                                                      height: CGFloat(at / 3 - i / 3) * pitch.height),
-                                       delay: Self.stagger * Double(k))
-        }
-        arrivals = arriving
-        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.spring) {
-            for target in moved { showing[target, default: 0] += 1 }
-            self.order = next
-        }
-    }
-
-    /// A pulled place grows out of the tile followed; anything else fades. Reduce Motion: only fades.
-    private func arrival(_ target: FollowTarget) -> AnyTransition {
-        guard let a = arrivals[target], !reduceMotion else { return .opacity }
-        return .asymmetric(
-            insertion: .modifier(active: Arrive(offset: a.offset, scale: 0.35, opacity: 0),
-                                 identity: Arrive(offset: .zero, scale: 1, opacity: 1))
-                .animation(Self.spring.delay(a.delay)),
-            removal: .opacity)
-    }
-
-    private struct Tile: Identifiable {
-        let suggestion: FollowSuggestion
-        let showing: Int
-        var id: String { "\(suggestion.target.type.rawValue)|\(suggestion.target.id)|\(showing)" }
-    }
-
-    private struct Arrival {
-        let offset: CGSize
-        let delay: Double
-    }
-}
-
-private struct Arrive: ViewModifier {
-    let offset: CGSize
-    let scale: CGFloat
-    let opacity: Double
-
-    func body(content: Content) -> some View {
-        content.scaleEffect(scale).offset(offset).opacity(opacity)
+        self.order = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target])).order
     }
 }
 
