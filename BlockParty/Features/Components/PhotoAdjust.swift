@@ -115,7 +115,7 @@ enum PhotoAdjustCopy {
 /// Full screen on black, Instagram's and Photos' crop: a glass ✕ at the top left, onboarding Next's yellow glass Done
 /// at the bottom (BP app onboarding-fixes 05, Jesse's pick A on `references/bp-taste-report-adjust/mock.html`), the
 /// frame clear and the rest of the photo dimmed, a grid while a finger is down, one hint that fades at the first touch. A post's several photos
-/// sit in a strip under it, a tap choosing which to adjust; each keeps where it was left.
+/// sit in a strip over Done, a tap choosing which to adjust; each keeps where it was left.
 struct PhotoAdjustView: View {
     let images: [UIImage]
     let shape: PhotoAdjustShape
@@ -141,7 +141,7 @@ struct PhotoAdjustView: View {
     }
 
     private enum Metric {
-        /// The post's frame starts here from the screen's top (the mock's 130 pt), the bar above it.
+        /// The post's frame starts here from the screen's top (the mock's 130 pt), the ✕ above it.
         static let postTop: CGFloat = 130
         /// The circle leaves 20 pt each side.
         static let faceInset: CGFloat = 20
@@ -153,6 +153,10 @@ struct PhotoAdjustView: View {
         static let closeSide: CGFloat = 16
         /// The strip sits this far over Done.
         static let overDone: CGFloat = 16
+        /// A post's frame ends this far over the strip, or over Done, so the hint fits between (18 gap, 16 line, 16 clear).
+        static let hintRoom: CGFloat = 50
+        /// The ✕'s glass: the mock's 22% white, so it shows on black.
+        static let closeTint: Double = 0.22
         static let shapeButton: CGFloat = 36
         static let shapeInset: CGFloat = 12
         static let thumb: CGFloat = 56
@@ -163,7 +167,12 @@ struct PhotoAdjustView: View {
     var body: some View {
         GeometryReader { geo in
             let screen = CGSize(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-            let frame = frameRect(in: screen)
+            let insets = Self.windowInsets
+            // Onboarding Next's size and spot on the Photo step, 58 pt from the bottom, so it lands where the thumb
+            // already is; the strip above it.
+            let doneTop = screen.height - insets.bottom - ProfilePicStep.nextLift - OnboardingNextBar.height
+            let stripTop = doneTop - Metric.overDone - Metric.thumb
+            let frame = frameRect(in: screen, above: (images.count > 1 ? stripTop : doneTop) - Metric.hintRoom)
             ZStack(alignment: .topLeading) {
                 Color.black
                 PhotoAdjustScroll(image: images[on], index: on, frame: frame, crop: stage.crop(on),
@@ -181,21 +190,17 @@ struct PhotoAdjustView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 if case .post = shape { shapeButton(frame) }
-                // Onboarding Next's size and spot on the Photo step, 58 pt from the bottom, so it lands where the
-                // thumb already is; the strip above it.
-                let bottom = max(geo.safeAreaInsets.bottom, Self.windowInsets.bottom)
-                let doneTop = screen.height - bottom - ProfilePicStep.nextLift - OnboardingNextBar.height
                 if images.count > 1 {
                     strip
                         .frame(width: screen.width)
-                        .offset(y: doneTop - Metric.overDone - Metric.thumb)
+                        .offset(y: stripTop)
                 }
                 doneButton
                     .padding(.horizontal, ProfilePicStep.nextSide)
                     .frame(width: screen.width)
                     .offset(y: doneTop)
                 closeButton
-                    .offset(x: Metric.closeSide, y: max(geo.safeAreaInsets.top, Self.windowInsets.top))
+                    .offset(x: Metric.closeSide, y: insets.top)
                     .accessibilitySortPriority(1)
             }
             .ignoresSafeArea()
@@ -208,19 +213,22 @@ struct PhotoAdjustView: View {
         .onChange(of: touching) { _, now in if now { touched = true } }
     }
 
-    /// The window's own insets. A cover opened from a screen that ignores the safe area reads none in its
-    /// GeometryReader, which once put the ✕ under the clock, where iOS keeps the touch (onboarding's Photo step,
+    /// The window's own insets, read in place of the GeometryReader's: a cover opened from a screen that ignores the
+    /// safe area reads none there, which once put Cancel and Done under the clock, where iOS keeps the touch (onboarding's Photo step,
     /// BP app onboarding-fixes 05).
     private static var windowInsets: UIEdgeInsets {
         (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets
             ?? UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0)
     }
 
-    private func frameRect(in screen: CGSize) -> CGRect {
+    /// The frame, a post's ending by `floor`: on a short phone (an SE) a tall post narrows, centred, rather than run
+    /// under the strip and Done.
+    private func frameRect(in screen: CGSize, above floor: CGFloat) -> CGRect {
         switch shape {
         case .post(let own):
             let aspect = isSquare ? 1 : max(own, 0.1)
-            return CGRect(x: 0, y: Metric.postTop, width: screen.width, height: screen.width / aspect)
+            let h = min(screen.width / aspect, floor - Metric.postTop)
+            return CGRect(x: (screen.width - h * aspect) / 2, y: Metric.postTop, width: h * aspect, height: h)
         case .face:
             let side = screen.width - Metric.faceInset * 2
             return CGRect(x: Metric.faceInset, y: (screen.height - side) / 2, width: side, height: side)
@@ -270,18 +278,17 @@ struct PhotoAdjustView: View {
         .allowsHitTesting(false)
     }
 
-    /// Apple's glass circle with a white ✕: closes, and the pick is dropped.
+    /// Apple's glass circle, lit with the mock's 22% white, a white ✕: closes, and the pick is dropped.
     private var closeButton: some View {
         Button { dismiss() } label: {
             Image(systemName: "xmark")
                 .font(.glyph(17, weight: .semibold))
                 .foregroundStyle(.white)
-                // The glass draws its own margins round the label (OnboardingNextBar's 14), to 44 pt in all.
-                .frame(width: Metric.close - 14, height: Metric.close - 14)
+                .frame(width: Metric.close, height: Metric.close)
+                .glassEffect(.regular.tint(.white.opacity(Metric.closeTint)).interactive(), in: Circle())
+                .contentShape(Circle())
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .frame(width: Metric.close, height: Metric.close)
+        .buttonStyle(.plain)
         .accessibilityLabel(PhotoAdjustCopy.close)
     }
 
@@ -516,7 +523,7 @@ struct PhotoAdjustScroll: UIViewRepresentable {
 
 extension View {
     /// Adjust over everything once `image` is set (the profile photo, the cover): Done hands back the photo cut to the
-    /// frame, Cancel hands back nothing and the pick is dropped.
+    /// frame, the ✕ hands back nothing and the pick is dropped.
     func photoAdjust(_ image: Binding<UIImage?>, shape: PhotoAdjustShape, done: @escaping (UIImage) -> Void) -> some View {
         fullScreenCover(isPresented: Binding { image.wrappedValue != nil } set: { if !$0 { image.wrappedValue = nil } }) {
             if let picked = image.wrappedValue {
