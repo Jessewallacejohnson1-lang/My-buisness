@@ -63,7 +63,8 @@ test('the check\'s two yeses put the new name, About and photo live; a no leaves
   const e = await claim(club, SAM);
   const { check, ...fields } = e;
   assert.equal(typeof check, 'number', 'its check\'s number, which apply asks for');
-  assert.deepEqual(fields, { name: 'Joetown Quilters', kind: null, about: 'Quilts too.', photo: PHOTO(SAM, club, 'a1') });
+  assert.deepEqual(fields, { name: 'Joetown Quilters', kind: null, kind2: null, about: 'Quilts too.',
+                           photo: PHOTO(SAM, club, 'a1') });
   assert.equal(await claim(club, SAM), null, 'read once');
   assert.equal(await apply(club, SAM, e), true);
   const row = await seen(ANA, club);
