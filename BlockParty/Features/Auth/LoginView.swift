@@ -486,10 +486,11 @@ struct AccountFields: View {
                     let kept = AccountForm.code(after: old, typed: typed)
                     if kept != typed { form.code = kept }
                 }
-                // A tap on the box mustn't move where the next digit goes.
+                // A tap on the box mustn't move where the next digit goes; Select and Select All still select.
                 .onChange(of: codeCaret) { _, caret in
-                    let end = TextSelection(insertionPoint: form.code.endIndex)
-                    if caret != nil, caret != end { codeCaret = end }
+                    guard case let .selection(range)? = caret?.indices, range.isEmpty,
+                          range.lowerBound != form.code.endIndex else { return }
+                    codeCaret = TextSelection(insertionPoint: form.code.endIndex)
                 }
         }
         .padding(.top, 24)
