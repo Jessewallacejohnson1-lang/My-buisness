@@ -363,7 +363,9 @@ final class AppSessionTests: XCTestCase {
         await model.load()
         await model.signOut()
 
-        XCTAssertEqual(functions(from: 0), ["town_profiles", "get_profile"])
+        // Its row first, then the counts and the Business & networking Going together (onboarding-fixes 08).
+        XCTAssertEqual(functions(from: 0).first, "town_profiles")
+        XCTAssertEqual(Set(functions(from: 0)), ["town_profiles", "get_profile", "event_rsvps"])
         XCTAssertEqual(Set(server.requests.map { $0.value(forHTTPHeaderField: "Authorization") }), ["Bearer token-b"])
         XCTAssertTrue(signedOut)
     }
