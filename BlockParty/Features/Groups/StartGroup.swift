@@ -136,7 +136,9 @@ struct StartGroupSheet: View {
     @State private var invited: Set<String> = []
     /// The sheet's own stack: its three pages, a like-named Group's page, and an Event from its Calendar.
     @State private var path = NavigationPath()
-    @FocusState private var naming: Bool
+    /// Name or About; nil puts the keys down, so a pushed page never brings them back on the way back.
+    @FocusState private var typing: Field?
+    private enum Field { case name, about }
     /// The name takes the keys once, as the sheet comes up; not again on the way back from a page.
     @State private var opened = false
 
@@ -319,7 +321,7 @@ struct StartGroupSheet: View {
                 return
             }
             #endif
-            naming = true
+            typing = .name
         }
     }
 
@@ -327,7 +329,7 @@ struct StartGroupSheet: View {
     private var photoButton: some View {
         Button {
             Haptics.selection()
-            naming = false
+            typing = nil
             path.append(Step.photo)
         } label: {
             ZStack(alignment: image == nil ? .center : .bottomTrailing) {
@@ -361,7 +363,7 @@ struct StartGroupSheet: View {
             .font(.display(26))
             .foregroundStyle(Hue.ink)
             .multilineTextAlignment(.center)
-            .focused($naming)
+            .focused($typing, equals: .name)
             .submitLabel(.done)
             .textInputAutocapitalization(.words)
             .frame(height: Metric.name)
@@ -397,6 +399,7 @@ struct StartGroupSheet: View {
 
     private var aboutField: some View {
         TextField("About", text: $draft.about, axis: .vertical)
+            .focused($typing, equals: .about)
             .font(.sans(17))
             .foregroundStyle(Hue.ink)
             .lineLimit(Metric.aboutLines...)
@@ -412,7 +415,7 @@ struct StartGroupSheet: View {
     private var kindRow: some View {
         Button {
             Haptics.selection()
-            naming = false
+            typing = nil
             path.append(Step.kind)
         } label: {
             HStack(spacing: 8) {
@@ -474,7 +477,7 @@ struct StartGroupSheet: View {
                     }
                     Button {
                         Haptics.selection()
-                        naming = false
+                        typing = nil
                         path.append(Step.invite)
                     } label: {
                         VStack(spacing: Metric.faceName) {
@@ -519,7 +522,7 @@ struct StartGroupSheet: View {
     /// a photo sent before a failed start is never sent again over itself.
     private func create() async {
         guard draft.ready, !saving else { return }
-        naming = false
+        typing = nil
         saving = true
         defer { saving = false }
         let api = CommunityAPI(.app)
