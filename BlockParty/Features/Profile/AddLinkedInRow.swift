@@ -36,8 +36,9 @@ struct AddLinkedInRow: View {
                 Text("Add your LinkedIn")
                     .font(.sansSemibold(16))
                     .foregroundStyle(Hue.ink)
+                // The mock's 14 pt, between Apple's steps: `.sans(14)` snaps to 15 and cut the line short.
                 Text("For neighbors into networking")
-                    .font(.sans(14))
+                    .appleFont(14)
                     .foregroundStyle(Hue.inkSecondary)
             }
             .lineLimit(1)
