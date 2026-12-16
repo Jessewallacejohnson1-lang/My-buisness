@@ -50,7 +50,7 @@ struct PostingCard: View {
             // not reading off the bezel.
             imageSection
 
-            // A debug sample, never a real post (`-town-feed postings`): no comments to open, so no comment pill
+            // A debug sample, never a real post (`-town-feed postings`): no comments to open, so no comment icon
             // (backlog 38; a real post's is FeedPostCard's).
             FeedEventCardActionRow(
                 kind: .event,

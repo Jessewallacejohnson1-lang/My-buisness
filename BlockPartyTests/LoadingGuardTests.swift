@@ -34,6 +34,7 @@ final class LoadingGuardTests: XCTestCase {
         "Features/Business/EditPlace.swift",      // Edit page's Save, mid-save, in its own toolbar spot
         "Features/Groups/GroupCalendar.swift",    // Add when you meet's Save, mid-save, in its own toolbar spot
         "Features/Friends/FriendsFacebook.swift", // Connect and Disconnect Facebook, mid-request, in the button tapped
+        "Features/Onboarding/NoAccountSheet.swift", // Log in another way, mid-delete, in the button tapped
     ]
 
     func testNoSpinnersOutsideTappedControls() throws {

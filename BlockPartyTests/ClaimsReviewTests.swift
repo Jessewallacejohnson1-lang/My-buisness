@@ -98,7 +98,7 @@ final class ClaimsReviewTests: XCTestCase {
         let linked = HelloItem(what: .claim(yours), at: at)
         XCTAssertEqual(linked.message(town: [])?.text, "Cedar Street Salon & Spa is yours")
         XCTAssertEqual(linked.message(town: [])?.target, .place("cedar-street-salon-spa"))
-        XCTAssertEqual(linked.row().words, "is yours. You can post as it now.")
+        XCTAssertEqual(linked.row(town: []).words, "is yours. You can post as it now.")
         XCTAssertNil(linked.lead)
         XCTAssertEqual(linked.rank, 0, "it comes before finals and what you follow added")
 
@@ -109,18 +109,18 @@ final class ClaimsReviewTests: XCTestCase {
         guard case .mail(let mail)? = down.message(town: [])?.target else { return XCTFail("a turn-down opens an email") }
         XCTAssertEqual(mail.scheme, "mailto")
         XCTAssertEqual(down.lead, "We couldn't confirm you run")
-        XCTAssertEqual(down.row().words, ". Write to blockparty.mn.app@gmail.com")
+        XCTAssertEqual(down.row(town: []).words, ". Write to blockparty.mn.app@gmail.com")
         XCTAssertNotEqual(linked.id, down.id)
 
         // codebase-health-4 01: its picture by the one rule, a photo round and filled, a logo on white.
         let url = URL(string: "https://x/p.jpg")!
         let photo = HelloItem(what: .claim(HelloItem.Claim(id: "c2", entry: "e", place: "P", logo: url, linked: true,
                                                             at: at, photo: true)), at: at)
-        XCTAssertEqual(photo.row().picture, .place(url))
+        XCTAssertEqual(photo.row(town: []).picture, .place(url))
         XCTAssertEqual(photo.message(town: [])?.photo, true)
         let logo = HelloItem(what: .claim(HelloItem.Claim(id: "c3", entry: "e", place: "P", logo: url, linked: true, at: at)),
                              at: at)
-        XCTAssertEqual(logo.row().picture, .logo(url), "saved before it: a logo, as it was")
+        XCTAssertEqual(logo.row(town: []).picture, .logo(url), "saved before it: a logo, as it was")
 
         let inbox = HelloInbox(keep: UserDefaults(suiteName: "ClaimsReviewTests") ?? .standard)
         defer { UserDefaults().removePersistentDomain(forName: "ClaimsReviewTests") }

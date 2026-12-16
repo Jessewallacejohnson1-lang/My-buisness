@@ -22,7 +22,13 @@ nonisolated enum FriendsCardMetric {
     static let pillsBottom: CGFloat = 12
     // The picture tabs (friends 16), off Meetup's at 1179 px = 393 pt: 13 pt words, a 2 pt line, a 1 pt rule.
     static let tabGap: CGFloat = 19
-    static let tabsLead: CGFloat = 28
+    /// The row shares the width among at most this many tabs; more scroll sideways (the mock's 402 / 5, friends 18).
+    static let tabsShared = 5
+    /// A starred program's school logo in its tab (the mock's 29 pt, round 5).
+    static let tabLogo: CGFloat = 29
+    /// Find Groups! under the tabs (the mock's `.find`: 10 pt over and under, 16 pt in).
+    static let findSide: CGFloat = 16
+    static let findY: CGFloat = 10
     static let tabsTop: CGFloat = 12
     static let tabPicture: CGFloat = 20
     static let tabPictureBox: CGFloat = 24
@@ -107,10 +113,34 @@ nonisolated enum FriendsCardMetric {
     static let emptyButtonSide: CGFloat = 22
 }
 
-/// The tab's four picture tabs, in the GLOSSARY's words (BP app friends 16).
-enum FriendsPill: String, CaseIterable, Identifiable {
-    case chats = "Chats", friends = "Friends", groups = "Groups", going = "Going chats"
+/// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the four, then the programs you starred (friends
+/// 18): one tab each up to three, else one Starred.
+enum FriendsPill: Hashable, Identifiable {
+    case chats, friends, groups, going
+    /// A starred program's own tab, by its activity id.
+    case program(String)
+    case starred
     var id: Self { self }
+
+    /// Up to this many starred programs get a tab each; more share one Starred tab (Jesse, 2026-12-15).
+    static let ownTabs = 3
+
+    /// The row: Chats, Friends, Groups, Going chats, then the starred programs, in the order starred.
+    static func tabs(starred: [String]) -> [FriendsPill] {
+        [.chats, .friends, .groups, .going] + (starred.count > ownTabs ? [.starred] : starred.map(FriendsPill.program))
+    }
+
+    /// The word under the picture; a program's is its name, which the row is given.
+    var word: String {
+        switch self {
+        case .chats: "Chats"
+        case .friends: "Friends"
+        case .groups: "Groups"
+        case .going: "Going chats"
+        case .starred: "Starred"
+        case .program: ""
+        }
+    }
 
     /// Apple's picture over the word, filled on the tab you're on as the tab bar's icons are. Picked: SF Symbols in
     /// place of Meetup's painted ones (friends 16).
@@ -120,6 +150,7 @@ enum FriendsPill: String, CaseIterable, Identifiable {
         case .friends: "person.2"
         case .groups: "person.3"
         case .going: "checkmark.bubble"
+        case .starred, .program: "star"
         }
         return on ? name + ".fill" : name
     }
@@ -127,59 +158,104 @@ enum FriendsPill: String, CaseIterable, Identifiable {
 
 /// Meetup's picture tabs under the Friends top (`references/friends-tab-redesign/refs/jesse-meetup-groups.png`,
 /// measured at 1179 px = 393 pt): a picture over each word, the one you're on bold with a 2 pt ink line under it that
-/// slides to the next, a hairline across the screen under them all.
+/// slides to the next, a hairline across the screen under them all. The tabs share the screen's width evenly; when
+/// they don't fit the row scrolls sideways, each at least a fifth of it, and the one you tap scrolls into view (friends
+/// 18, `references/groups-tab-search/mock.html`).
 struct FriendsPills: View {
     @Binding var shown: FriendsPill
     /// A chat waits unread: Chats carries the blue dot while another tab is shown (Jesse, friends 11 Check-in 2).
     var chatsUnread = false
+    var tabs: [FriendsPill] = FriendsPill.tabs(starred: [])
+    /// A starred program's tab: its name and its school's logo, bare.
+    var program: (String) -> StarredProgram? = { _ in nil }
+    @State private var width: CGFloat = 0
     @Namespace private var line
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// A program's tab shows once its name is read.
+    private var shownTabs: [FriendsPill] {
+        tabs.filter { if case .program(let id) = $0 { program(id) != nil } else { true } }
+    }
+
     var body: some View {
-        let m = FriendsCardMetric.self
-        HStack(alignment: .bottom, spacing: m.tabGap) {
-            ForEach(FriendsPill.allCases) { pill in
-                let on = pill == shown
-                let dot = pill == .chats && chatsUnread && !on
-                Button {
-                    guard !on else { return }
-                    Haptics.selection()
-                    withAnimation(reduceMotion ? nil : Motion.snappy) { shown = pill }
-                } label: {
-                    VStack(spacing: m.tabPictureGap) {
-                        Image(systemName: pill.symbol(on: on))
-                            .font(.glyph(m.tabPicture))
-                            .frame(height: m.tabPictureBox)
-                            .overlay(alignment: .topTrailing) {
-                                if dot {
-                                    Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
-                                        .offset(x: m.pillDot / 2)
-                                }
-                            }
-                        Text(pill.rawValue)
-                            .appleFont(13, weight: on ? .bold : .medium)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .foregroundStyle(on ? Hue.ink : Hue.inkSecondary)
-                    .padding(.bottom, m.tabBottom)
-                    .overlay(alignment: .bottom) {
-                        if on {
-                            Capsule().fill(Hue.ink).frame(height: m.tabLine)
-                                .matchedGeometryEffect(id: "line", in: line)
-                        }
-                    }
-                    .contentShape(Rectangle())
+        let tabs = shownTabs
+        // The mock's share: the width over the tabs, a fifth at least, so a sixth tab sends the row sideways.
+        // Whole points down, so four equal shares never add up past the width and tip the row into scrolling.
+        let share = (width / CGFloat(min(max(tabs.count, 1), FriendsCardMetric.tabsShared))).rounded(.down)
+        ViewThatFits(in: .horizontal) {
+            row(tabs, share: share)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    row(tabs, share: share)
                 }
-                .buttonStyle(.press(.dim))
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityValue(dot ? Text("Unread") : Text(""))
+                .onChange(of: shown, initial: true) { _, tab in
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { reader.scrollTo(tab) }
+                }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.leading, m.tabsLead)
-        .padding(.top, m.tabsTop)
-        .overlay(alignment: .bottom) { Hue.hairline.frame(height: m.tabRule) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .padding(.top, FriendsCardMetric.tabsTop)
+        .overlay(alignment: .bottom) { Hue.hairline.frame(height: FriendsCardMetric.tabRule) }
+        .animation(reduceMotion ? nil : Motion.smooth, value: tabs)
+    }
+
+    private func row(_ tabs: [FriendsPill], share: CGFloat) -> some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(tabs) { tab in
+                button(tab)
+                    .frame(minWidth: share, maxWidth: .infinity)
+                    .id(tab)
+            }
+        }
+    }
+
+    private func button(_ pill: FriendsPill) -> some View {
+        let m = FriendsCardMetric.self
+        let on = pill == shown
+        let dot = pill == .chats && chatsUnread && !on
+        let starred: StarredProgram? = if case .program(let id) = pill { program(id) } else { nil }
+        return Button {
+            guard !on else { return }
+            Haptics.selection()
+            withAnimation(reduceMotion ? nil : Motion.snappy) { shown = pill }
+        } label: {
+            VStack(spacing: m.tabPictureGap) {
+                if let starred {
+                    // Its school's logo bare, a little bigger than the pictures (Jesse: "Make the logos like 20% larger").
+                    LogoDisc(logo: starred.logo, initial: starred.initial, logoSide: m.tabLogo, letter: .sansBold(15),
+                             disc: false)
+                        .frame(width: m.tabLogo, height: m.tabLogo)
+                } else {
+                    Image(systemName: pill.symbol(on: on))
+                        .font(.glyph(m.tabPicture))
+                        .frame(height: m.tabPictureBox)
+                        .overlay(alignment: .topTrailing) {
+                            if dot {
+                                Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
+                                    .offset(x: m.pillDot / 2)
+                            }
+                        }
+                }
+                Text(starred?.name ?? pill.word)
+                    .appleFont(13, weight: on ? .bold : .medium)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .foregroundStyle(on ? Hue.ink : Hue.inkSecondary)
+            .padding(.bottom, m.tabBottom)
+            .overlay(alignment: .bottom) {
+                if on {
+                    Capsule().fill(Hue.ink).frame(height: m.tabLine)
+                        .matchedGeometryEffect(id: "line", in: line)
+                }
+            }
+            .padding(.horizontal, m.tabGap / 2)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.dim))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(dot ? Text("Unread") : Text(""))
     }
 }
 

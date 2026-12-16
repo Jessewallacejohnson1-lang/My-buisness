@@ -234,7 +234,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             // Its Events still on the Town feed: the words count them and a tap opens them, more than one down on the
             // pill (added-pill 02); none left says nothing. One saved with no picture said photo by its old default:
             // the letter's white disc all the same.
-            HelloDrop.opens(town.filter { added.ids.contains($0.item.id) }, now: now).map { count, target in
+            HelloDrop.opens(added.shown(in: town), now: now).map { count, target in
                 HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
                                   target: target, logo: added.picture,
                                   photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
@@ -256,8 +256,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         if case .claim(let claim) = what, !claim.linked { "We couldn't confirm you run" } else { nil }
     }
 
-    /// The bell's row: who in bold, what happened, and the picture beside them.
-    func row(now: Date = Date()) -> (name: String, words: String, picture: Picture) {
+    /// The bell's row: who in bold, what happened, and the picture beside them. An "added" row counts what the pill
+    /// counts, its Events in `town` (added-pill 07); `town` has no default, as `message(town:)`'s.
+    func row(now: Date = Date(), town: [DailyEvent]) -> (name: String, words: String, picture: Picture) {
         switch what {
         case .joined(let person):
             (person.displayName, "joined BlockParty.", .photo(person.avatarUrl))
@@ -269,9 +270,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .moment(let moment):
             ("You", moment.text.prefix(1).lowercased() + moment.text.dropFirst(), .tick)
         case .added(let added):
-            (added.name, added.count == 1
-                ? "added an event: \(added.title)" + (added.when(now: now).map { ", \($0)" } ?? "") + "."
-                : "added \(added.count) events.",
+            (added.name, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
         case .posted(let posted):
             ("You", "shared \(posted.title)." + (posted.live ? "" : " It goes up once it's checked."),
@@ -294,6 +293,27 @@ extension HelloItem.Added {
 
     /// Its Events' ids: every one found that day, else the one an item saved before kept.
     var ids: [String] { eventIds ?? [eventId] }
+
+    /// Its Events on the Town feed now (`town`, as the screen shows it), each once: the one count the pill's line, the
+    /// bell's row and the row's tap all go by (added-pill 07). The ids it keeps can be more: ones that left the feed,
+    /// were hidden, or merged in after the pill read the feed.
+    func shown(in town: [DailyEvent]) -> [DailyEvent] {
+        let ids = Set(self.ids)
+        var seen = Set<String>()
+        return town.filter { ids.contains($0.item.id) && seen.insert($0.item.id).inserted }
+    }
+
+    /// The bell row's words: "added 6 events." for those still on the feed; one, as that Event; none left, no number,
+    /// though a one-Event item still names its Event.
+    func words(town: [DailyEvent], now: Date) -> String {
+        let left = shown(in: town)
+        if left.count > 1 { return "added \(left.count) events." }
+        if let one = left.first?.item {
+            return "added an event: \(one.title)"
+                + (EventWhen.short(date: one.eventDate, time: one.startTime, now: now).map { ", \($0)" } ?? "") + "."
+        }
+        return ids.count == 1 ? "added an event: \(title)" + (when(now: now).map { ", \($0)" } ?? "") + "." : "added events."
+    }
 
     /// New cards on the Town feed: each of something you follow, grouped by what it's of, the
     /// newest found first within. `follows`: what you follow, as the Following list read it; nil before a read.

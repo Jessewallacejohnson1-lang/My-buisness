@@ -64,6 +64,10 @@ struct ShellPages: ViewModifier {
                 TeamPage(team: session.searchModel.asSearchHasIt(team))
                     .timesOpen("team").modifier(ShellPage(session: session))
             }
+            // A team's own page, from a starred program's card on the Friends tab (friends 18).
+            .navigationDestination(for: TeamSeasonRoute.self) {
+                TeamSeasonPage(route: $0).modifier(ShellPage(session: session))
+            }
             // A Place's page, from Search, a host row, a mark on a card or your own business row (place-page-open 01).
             .navigationDestination(for: PlaceRoute.self) { BusinessPage(item: $0.item).modifier(ShellPage(session: session)) }
             // A group's page (rsvp-and-groups 05).

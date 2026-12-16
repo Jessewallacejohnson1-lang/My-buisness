@@ -175,15 +175,18 @@ struct GroupJoinRow: View {
     /// The fewest members a row counts (first-look 04).
     static let countFrom = 3
 
+    /// "Meets tonight 6 PM", "Plays Sat 3 PM": "Tonight 6 PM" reads "tonight 6 PM" after its verb; a weekday or a date
+    /// keeps its capital.
+    static func said(_ verb: String, _ when: String) -> String {
+        let word = ["Today", "Tonight", "Tomorrow"].contains { when.hasPrefix($0) }
+        return verb + " " + (word ? when.prefix(1).lowercased() + when.dropFirst() : when)
+    }
+
     static func line(_ group: TownGroup, members: Int, now: Date) -> String? {
         if let who = group.invitedBy, !group.joined { return "\(who) invited you" }
         let meets = next(group, now: now)
             .flatMap { EventWhen.short(date: $0.day, time: $0.time, now: now) }
-            .map { when in
-                // "Tonight 6 PM" reads "tonight 6 PM" after "Meets"; a weekday or a date keeps its capital.
-                let word = ["Today", "Tonight", "Tomorrow"].contains { when.hasPrefix($0) }
-                return "Meets " + (word ? when.prefix(1).lowercased() + when.dropFirst() : when)
-            }
+            .map { said("Meets", $0) }
         let count = members >= Self.countFrom ? "\(members) members" : nil
         // "Private · 12 members": a private Group says so, its meetings being its members' (start-a-group 03).
         let parts = [group.isPrivate ? "Private" : nil, meets, count].compactMap { $0 }
@@ -243,23 +246,69 @@ nonisolated enum GroupsTabCardMetric {
     static let membersTop: CGFloat = 12
     static let gap: CGFloat = 27
     static let listTop: CGFloat = 16
+    /// A starred program's school logo at its photo's bottom right, and its games' gap under its card (the mock's
+    /// 48 pt and 20 pt, round 5).
+    static let programLogo: CGFloat = 48
+    static let gamesTop: CGFloat = 20
+    /// The label's star.
+    static let star: CGFloat = 11
+    static let starGap: CGFloat = 4
+    /// No match: the mock's words, 40 pt down, 30 pt in.
+    static let noneTop: CGFloat = 40
+    static let noneSide: CGFloat = 30
 }
 
 /// The Groups tab: every Group in town as Meetup's card, yours first, then invited, then soonest get-together. A tap
-/// opens its page; Create group floats over the list (`FriendsHomePage`).
+/// opens its page; Create group floats over the list (`FriendsHomePage`). Typed words in Find Groups! narrow it to the
+/// Groups whose name or kind has them, after the starred programs that match (friends 18).
 struct GroupCardsList: View {
     let groups: [TownGroup]
+    var programs: [StarredProgram] = []
+    var words = ""
     @Environment(GroupsModel.self) private var townGroups
 
+    /// What Find Groups! shows for `words`: the starred programs and the Groups that match; all the Groups, and no
+    /// programs, with nothing typed.
+    static func found(_ words: String, groups: [TownGroup], programs: [StarredProgram])
+        -> (programs: [StarredProgram], groups: [TownGroup]) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return ([], groups) }
+        return (programs.filter { $0.matches(words) },
+                groups.filter { "\($0.name) \($0.kind ?? "")".localizedStandardContains(words) })
+    }
+
     var body: some View {
-        LazyVStack(spacing: GroupsTabCardMetric.gap) {
+        let m = GroupsTabCardMetric.self
+        let found = Self.found(words, groups: groups, programs: programs)
+        LazyVStack(spacing: m.gap) {
             if townGroups.all == nil {
-                SkeletonBlock(cornerRadius: GroupsTabCardMetric.corner).frame(height: GroupsTabCardMetric.photo)
-                    .padding(.horizontal, GroupsTabCardMetric.side)
+                SkeletonBlock(cornerRadius: m.corner).frame(height: m.photo)
+                    .padding(.horizontal, m.side)
+            } else if found.groups.isEmpty, found.programs.isEmpty,
+                      !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                VStack(spacing: 4) {
+                    Text("No Groups match \u{201C}\(words.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
+                        .appleFont(17, weight: .semibold)
+                        .foregroundStyle(Hue.ink)
+                    Text("Try another word, or start one with Create group.")
+                        .appleFont(15)
+                        .foregroundStyle(Hue.inkSecondary)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, m.noneSide)
+                .padding(.top, m.noneTop - m.listTop)
             }
-            ForEach(groups) { GroupsTabCard(group: $0) }
+            if !found.programs.isEmpty {
+                TimelineView(.everyMinute) { context in
+                    VStack(spacing: m.gap) {
+                        ForEach(found.programs) { StarredProgramCard(program: $0, now: context.date) }
+                    }
+                }
+            }
+            ForEach(found.groups) { GroupsTabCard(group: $0) }
         }
-        .padding(.top, GroupsTabCardMetric.listTop)
+        .padding(.top, m.listTop)
     }
 }
 
@@ -270,54 +319,18 @@ struct GroupsTabCard: View {
     @Environment(RealLifeActions.self) private var actions
 
     var body: some View {
-        let m = GroupsTabCardMetric.self
         let members = actions.member(group).count
         NavigationLink(value: group) {
-            VStack(alignment: .leading, spacing: 0) {
-                Hue.fill
-                    .overlay { GroupsTabCardPicture(group: group) }
-                    .overlay {
-                        LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
-                                               .init(color: Hue.ink.opacity(m.fadeDark), location: 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
-                    .frame(height: m.photo)
-                    .clipShape(RoundedRectangle(cornerRadius: m.corner, style: .continuous))
-                    .overlay(alignment: .topLeading) {
-                        if let kind = group.kind, !kind.isEmpty {
-                            Text(kind)
-                                .appleFont(13, weight: .medium)
-                                .foregroundStyle(Hue.ink)
-                                .padding(.horizontal, m.labelSide)
-                                .frame(height: m.labelHeight)
-                                .background(Hue.paper, in: Capsule())
-                                .padding(m.labelInset)
-                        }
-                    }
-                Text(group.name)
-                    .appleFont(17, weight: .semibold)
-                    .foregroundStyle(Hue.ink)
-                    .lineLimit(1)
-                    .padding(.top, m.nameTop)
-                ForEach(Self.lines(group, now: Date()), id: \.self) { line in
-                    Text(line)
-                        .appleFont(13)
-                        .foregroundStyle(Hue.inkSecondary)
-                        .lineLimit(1)
-                        .padding(.top, m.lineTop)
-                }
-                if members >= GroupJoinRow.countFrom {
-                    Text("\(members) members")
-                        .appleFont(14, weight: .semibold)
-                        .foregroundStyle(Hue.ink)
-                        .padding(.top, m.membersTop)
-                }
+            MeetupCard(label: group.kind, name: group.name, lines: Self.lines(group, now: Date()),
+                       members: members >= GroupJoinRow.countFrom ? "\(members) members" : nil) {
+                GroupsTabCardPicture(group: group)
+            } corner: {
+                EmptyView()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.squish))
-        .padding(.horizontal, m.side)
+        // A photo that opens something takes the Picture press (taste.md 2026-12-02).
+        .buttonStyle(.press(.picture(corner: 0)))
+        .padding(.horizontal, GroupsTabCardMetric.side)
     }
 
     /// "Meets tomorrow 6 PM", then where: the row's words (`GroupJoinRow.line`) split on their own lines, the members
@@ -326,6 +339,69 @@ struct GroupsTabCard: View {
         let when = GroupJoinRow.line(group, members: 0, now: now)
         let place = group.location?.trimmingCharacters(in: .whitespaces)
         return [when, place?.isEmpty == false ? place : nil].compactMap { $0 }
+    }
+}
+
+/// Meetup's card (friends 16): a photo with a white label at its top left ("★ Basketball" for a starred program) and a
+/// dark fade at its foot, something at its bottom right, then the name, its grey lines and its members.
+struct MeetupCard<Picture: View, Corner: View>: View {
+    let label: String?
+    var starred = false
+    let name: String
+    let lines: [String]
+    var members: String? = nil
+    @ViewBuilder var picture: Picture
+    @ViewBuilder var corner: Corner
+
+    var body: some View {
+        let m = GroupsTabCardMetric.self
+        VStack(alignment: .leading, spacing: 0) {
+            Hue.fill
+                // Inside a Picture press it grows in its frame, under the clip (taste.md 2026-12-02).
+                .overlay { picture.pictureGrows() }
+                .overlay {
+                    LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
+                                           .init(color: Hue.ink.opacity(m.fadeDark), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .frame(height: m.photo)
+                .clipShape(RoundedRectangle(cornerRadius: m.corner, style: .continuous))
+                .overlay(alignment: .topLeading) {
+                    if let label, !label.isEmpty {
+                        HStack(spacing: m.starGap) {
+                            if starred { Image(systemName: "star.fill").font(.glyph(m.star)) }
+                            Text(label)
+                        }
+                        .appleFont(13, weight: .medium)
+                        .foregroundStyle(Hue.ink)
+                        .padding(.horizontal, m.labelSide)
+                        .frame(height: m.labelHeight)
+                        .background(Hue.paper, in: Capsule())
+                        .padding(m.labelInset)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) { corner }
+            Text(name)
+                .appleFont(17, weight: .semibold)
+                .foregroundStyle(Hue.ink)
+                .lineLimit(1)
+                .padding(.top, m.nameTop)
+            ForEach(lines, id: \.self) { line in
+                Text(line)
+                    .appleFont(13)
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+                    .padding(.top, m.lineTop)
+            }
+            if let members {
+                Text(members)
+                    .appleFont(14, weight: .semibold)
+                    .foregroundStyle(Hue.ink)
+                    .padding(.top, m.membersTop)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

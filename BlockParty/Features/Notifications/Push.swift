@@ -172,20 +172,26 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
 
     /// While the app is open (ticket 03): a message's banner unless its chat is on screen; every alert goes to the
     /// iPhone's list, the icon's number takes the server's, and the dots read again.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    /// Both answers go back to Apple on the main thread: the `nonisolated async` versions handed Apple's completion
+    /// back from a background thread, and UIKit stopped the app on it (a tap on an alert crashed TestFlight 1.0,
+    /// 2026-12-07, BP app backlog 58).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler done: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String, chat = info["chat"] as? String
-        let banner = await MainActor.run {
+        DispatchQueue.main.async {
             NotificationCenter.default.post(name: Push.arrived, object: nil)
-            return Push.banner(kind: kind, chat: chat, openChat: Push.openChatID())
+            let banner = Push.banner(kind: kind, chat: chat, openChat: Push.openChatID())
+            done(banner ? [.banner, .sound, .list, .badge] : [.list, .badge])
         }
-        return banner ? [.banner, .sound, .list, .badge] : [.list, .badge]
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler done: @escaping @Sendable () -> Void) {
         let tap = Push.Tap(response.notification.request.content.userInfo)
-        await MainActor.run { Push.taps.waiting = tap }
+        DispatchQueue.main.async {
+            Push.taps.waiting = tap
+            done()
+        }
     }
 }

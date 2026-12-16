@@ -6,7 +6,7 @@ for St. Joseph, Minnesota. Neighbours see them in the Town feed. Most are right.
 Your batch file is JSON, one object per item:
 
 - `title`, `day`, `start`, `end`, `place`, `about`, `price`, `ages`, `link`, `shows_until`, `card_says_moved_from`: what the app shows.
-  Times are Chicago's.
+  Times are Chicago's. `followers_only`: the app shows this Event only to its host's followers, not to the whole town.
 - `what_was_posted`: the host's own words, with where each came from. `words` missing means none were kept.
 - `pictures`: files saved from the posts. Open each with the Read tool when the words don't settle it, and always for hours,
   prices and schedules. Their text is part of the post.
@@ -34,6 +34,7 @@ Give one verdict per item:
     still-true one. Two days of one run, or two levels of one game, are not copies;
   - `not open`: an **Event** only its own school's, class's, team's or staff's people could go to, though it is shown as open to
     all. Never a News: every area school's news to its families stays (a yearbook deadline, an award, a spirit week told as News);
+    never a `followers_only` Event: its host's followers are its own people (a school's club meeting, banquet or assembly);
   - `over`: it ended before the item's `now` (Chicago's time when it was laid out): an Event still running, or still to
     come today, is not over;
   - `not an event or news`: no words support it, and its title makes no sense.
