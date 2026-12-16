@@ -548,8 +548,9 @@ final class OnboardingStore {
 
     /// Logged in: an account that finished onboarding (on any phone) goes straight in, any other
     /// picks up at the first question, its empty name boxes filled with Google's `name` (onboarding 39): its first
-    /// word the first name, the rest the last. On Log in, Apple or Google with no finished account asks first
-    /// ("No account found", onboarding 68): Log in promised an old account, and GoTrue just made a new one.
+    /// word the first name, the rest the last. On Log in, Apple or Google (`way`, given only for an account with no
+    /// profile row) asks first ("No account found", onboarding 68): Log in promised an old account, and GoTrue just
+    /// made a new one.
     func loggedIn(onboarded: Bool, name google: String? = nil, way: SignInWay? = nil) {
         if !onboarded, account == .logIn, let way, way != .facebook {
             noAccount = NoAccount(way: way, name: google)
@@ -1237,7 +1238,9 @@ struct OnboardingFlow: View {
         if way == .facebook, !onboarded { await fillFromFacebook() }
         go { [store] in
             phone = nil
-            store.loggedIn(onboarded: onboarded, name: name, way: way)
+            // Only an account with no profile row at all asks first: one GoTrue just made. A real neighbour's row with no
+            // onboarded stamp (made while onboarding was off) never gets "No account found", whose Log in another way deletes.
+            store.loggedIn(onboarded: onboarded, name: name, way: profile.rowRead ? nil : way)
         }()
         return nil
     }

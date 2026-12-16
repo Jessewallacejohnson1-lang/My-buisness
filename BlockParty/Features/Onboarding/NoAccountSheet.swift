@@ -47,7 +47,8 @@ struct NoAccountSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
             }
-            OnboardingNextBar(title: "Create account", allowed: !deleting, glass: true, action: create)
+            // Allowed all along: a not-allowed bar tells VoiceOver "answer the question first". Mid-delete a tap does nothing.
+            OnboardingNextBar(title: "Create account", glass: true) { if !deleting { create() } }
                 .accessibilityIdentifier("no-account-create")
                 .padding(.top, 26)
             Button(action: another) {
