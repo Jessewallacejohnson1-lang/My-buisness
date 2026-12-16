@@ -379,7 +379,7 @@ struct StartGroupSheet: View {
     }
 
     private var townLine: some View {
-        Label(Town.everyday, systemImage: "mappin.circle.fill")
+        Label(Town.everyday, systemImage: "mappin")
             .labelStyle(TownLineStyle())
             .font(.sans(15))
             .foregroundStyle(Hue.inkSecondary)
