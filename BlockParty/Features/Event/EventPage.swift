@@ -112,8 +112,11 @@ struct EventPage: View {
     /// own coordinates: whether opening it scrolls it clear of the bar.
     @State private var smallMapTop: CGFloat = 0
     @State private var visibleBottom: CGFloat = 0
-    /// The page is mid-fling, when the late rows landing mustn't move it (`holdStill`). Read only in closures.
-    @State private var flinging = false
+    /// A finger or a fling is moving the page: the Schedule waits (`waitingParts`) and `holdStill` lets the page be, as
+    /// moving it then makes it jump (card-opens-luma 02). Read only in closures.
+    @State private var moving = false
+    /// The Schedule's parts, read while the page moved: they land once it rests, with what's read held still.
+    @State private var waitingParts: [EventPart]?
     /// A game's scoring plays' top in the page's own coordinates, where "Show less" lands the page (game-card 34).
     @State private var playsTop: CGFloat = 0
     /// How far the page can scroll now, as its scroll offset counts it: "Show less" lands no lower than the shorter
@@ -272,7 +275,11 @@ struct EventPage: View {
         // A finger on the page ends the landing, and so does a second: "Read more" mustn't jump it later.
         .onScrollPhaseChange { _, phase in
             if phase == .tracking { landAt = nil }
-            flinging = phase == .decelerating || phase == .animating
+            moving = phase != .idle
+            if !moving, let waiting = waitingParts {
+                waitingParts = nil
+                parts = waiting
+            }
         }
         .task {
             guard landAt != nil else { return }
@@ -309,12 +316,12 @@ struct EventPage: View {
         .task(id: item.id) {
             #if DEBUG
             if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
-            if LaunchFlags.has(.townPartDay) { parts = EventSchedule.oneDaySamples(.now); return }
-            if LaunchFlags.has(.townPart) { parts = EventSchedule.samples(.now); return }
+            if LaunchFlags.has(.townPartDay) { land(EventSchedule.oneDaySamples(.now)); return }
+            if LaunchFlags.has(.townPart) { land(EventSchedule.samples(.now)); return }
             #endif
             // A game never has parts.
             guard game == nil else { return }
-            parts = await CommunityAPI(.app).parts(event: item.id)
+            land(await CommunityAPI(.app).parts(event: item.id))
         }
         .task(id: item.id) {
             // Only a college basketball game's file has player lines, and its plays come first: a high school game has
@@ -637,6 +644,11 @@ struct EventPage: View {
         }
         // Under the back button, which keeps to the page's safe area while the page runs under the clock (`safeTop`).
         .padding(.top, safeTop + EventLook.cardTop)
+        // A photo with no stored shape takes its own as it decodes: the words under it hold still (card-opens-luma 02). Not
+        // the pager, whose height follows a sideways swipe.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+            if heroPages.isEmpty { holdStill(old: old, new: new) }
+        }
     }
 
     /// The card's size for a picture in the hero.
@@ -801,8 +813,15 @@ struct EventPage: View {
 
     /// The picture's bitmap is on screen: its credit can show, and the page takes its colour.
     private func shown(_ url: URL) {
-        // On a spring, so a card that takes its own shape as it lands moves the words under it smoothly.
-        withAnimation(reduceMotion ? nil : Motion.smooth) { _ = shownPhotos.insert(url) }
+        // On a spring, so a card that takes its own shape as it lands moves the words under it smoothly; at once on a page
+        // read further down, which `holdStill` keeps where it is (an Event's own photo has no stored shape, card-opens-luma 02).
+        if (LeftOff.pageY[item.id] ?? 0) > Metric.scrolledAfter {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { _ = shownPhotos.insert(url) }
+        } else {
+            withAnimation(reduceMotion ? nil : Motion.smooth) { _ = shownPhotos.insert(url) }
+        }
         guard let image = FeedCardImageLoader.shared.largest(for: url) else { return }
         // Each picture to swipe to keeps its own colour, which the page goes to as it comes in (town-feed 59).
         if heroPages.dropFirst().contains(where: { $0.url == url }) {
@@ -893,12 +912,18 @@ struct EventPage: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The late rows changed height on a page scrolled down far enough that About shows: the page moves by the same
-    /// amount at once, so About and what's under it don't jump (card-opens-luma 02). At the page's top, or with About
-    /// still below the screen, they land as before. Not mid-fling: a jump there would stop it.
+    /// The Schedule's parts are here: now, or once the page rests (`waitingParts`).
+    private func land(_ read: [EventPart]) {
+        if moving { waitingParts = read } else { parts = read }
+    }
+
+    /// The late rows (or the photo card, taking its shape) changed height on a page scrolled down far enough that what's
+    /// under them shows: the page moves by the same amount at once, so About and what's under it don't jump
+    /// (card-opens-luma 02). At the page's top, or with them still below the screen, they land as before. Not while the page
+    /// moves: a recording showed the page jump, then slide back over 1.5 s (the Schedule waits for rest instead, `land`).
     private func holdStill(old: CGRect, new: CGRect) {
         let grew = new.height - old.height
-        guard abs(grew) > 0.5, abs(new.minY - old.minY) < 0.5, !flinging, landAt == nil,
+        guard abs(grew) > 0.5, abs(new.minY - old.minY) < 0.5, !moving, landAt == nil,
               let y = LeftOff.pageY[item.id], y > Metric.scrolledAfter, old.maxY < visibleBottom else { return }
         var still = Transaction()
         still.disablesAnimations = true
