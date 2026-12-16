@@ -9,7 +9,7 @@ final class CodeBlockMiddleTests: XCTestCase {
 
     func testTheGapsAboveAndBelowTheBlockMatch() {
         let gap = OnboardingFlow.codeGap(top: 110, block: 200, floor: 583)
-        let blockTop = 110 + OnboardingHeading.disc + gap
+        let blockTop = 110 + OnboardingHeadingRow.height + gap
         XCTAssertEqual(blockTop - letters, 583 - (blockTop + 200), accuracy: 0.01)
     }
 

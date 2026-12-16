@@ -208,8 +208,8 @@ struct OnboardingProgressBar: View {
 }
 
 /// What sits over a question in Luma's look: a 52 pt grey circle holding a small grey SF Symbol where
-/// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line.
-struct OnboardingHeading: View {
+/// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line, and what goes under it.
+struct OnboardingHeading<Below: View>: View {
     /// nil on Log in, whose Google pill takes the circle's room (onboarding 39).
     let symbol: String?
     /// Create account shows the black BlockParty. name in the circle's row, 180 pt wide, its left edge
@@ -217,30 +217,44 @@ struct OnboardingHeading: View {
     var wordmark = false
     let question: String
     @AccessibilityFocusState.Binding var focused: Bool
-    /// From the circle's row to the question: Enter the code's grows to put its block in the middle (onboarding-fixes 10).
-    var gap: CGFloat = 18
-
-    static let disc: CGFloat = 52
+    /// How far the question and what's under it draw below their spot: Enter the code's block drops to the middle
+    /// (onboarding-fixes 10). One offset, so they move as one, and the measured column stays the same.
+    var drop: CGFloat = 0
+    @ViewBuilder var below: Below
 
     var body: some View {
-        VStack(alignment: .leading, spacing: gap) {
+        VStack(alignment: .leading, spacing: 18) {
             if wordmark {
                 BlockPartyWordmark(height: 180 / BlockPartyWordmark.aspect)
                     .foregroundStyle(Hue.ink)
-                    .frame(height: Self.disc)
+                    .frame(height: OnboardingHeadingRow.height)
                     .accessibilityHidden(true)   // like the circle it replaces: the title is the heading
             } else if let symbol {
                 Image(systemName: symbol)
                     .font(.glyph(24, weight: .regular))
                     .foregroundStyle(Hue.onboardingIcon)
-                    .frame(width: Self.disc, height: Self.disc)
+                    .frame(width: OnboardingHeadingRow.height, height: OnboardingHeadingRow.height)
                     .background(Hue.onboardingField, in: Circle())
                     .accessibilityHidden(true)
             }
-            OnboardingQuestion(question)
-                .accessibilityFocused($focused)
+            VStack(alignment: .leading, spacing: 0) {
+                // Its words fade when they change (Contacts' "You're one of the first here"); what's under it doesn't.
+                OnboardingQuestion(question)
+                    .contentTransition(.opacity)
+                    .accessibilityFocused($focused)
+                below
+            }
+            // One piece: what's under the question settles inside it before the whole moves, so a line set as the
+            // screen comes (Enter the code's email) doesn't slide on its own path.
+            .geometryGroup()
+            .offset(y: drop)
         }
     }
+}
+
+/// The circle's (or the name's) row over a question.
+enum OnboardingHeadingRow {
+    static let height: CGFloat = 52
 }
 
 /// What sits over a question in the Big art look (BP app onboarding 43, mock v2 `.pic`, `.q`, `.sub`):

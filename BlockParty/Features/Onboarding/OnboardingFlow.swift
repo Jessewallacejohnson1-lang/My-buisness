@@ -789,13 +789,16 @@ struct OnboardingFlow: View {
     /// BlockParty. name's letters and `floor`, the number pad's top; never closer to the name than today's 18
     /// (onboarding-fixes 10). The name is 37 pt tall in its 52 pt row.
     static func codeGap(top: CGFloat, block: CGFloat, floor: CGFloat) -> CGFloat {
-        let letters = top + (OnboardingHeading.disc + 180 / BlockPartyWordmark.aspect) / 2
+        let letters = top + (OnboardingHeadingRow.height + 180 / BlockPartyWordmark.aspect) / 2
         let blockTop = (letters + floor - block) / 2
-        return max(18, blockTop - top - OnboardingHeading.disc)
+        return max(18, blockTop - top - OnboardingHeadingRow.height)
     }
 
-    /// Send code again's words end 13 pt above its row's foot (`AccountFields.link`).
-    private static let linkFoot: CGFloat = 13
+    /// How far Enter the code's block draws below where it is laid out, 18 pt under the name.
+    private var codeDrop: CGFloat { codeGap - 18 }
+
+    /// Send code again's letters end 9 pt above its row's foot (`AccountFields.link`), measured on BP Build.
+    private static let linkFoot: CGFloat = 9
 
     private var codeGap: CGFloat {
         guard store.account?.takesCode == true, let codeColumn else { return 18 }
@@ -1122,13 +1125,13 @@ struct OnboardingFlow: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if screen == .step(.birthday) { cake } else { heading }
-                        answer
+                        if store.account?.takesCode != true { answer }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    // Enter the code measures its block, the gap taken out, so the gap can put it in the middle.
+                    // Enter the code measures its block as laid out, 18 pt under the name; the drop is drawn, not laid out.
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { column in
                         guard store.account?.takesCode == true else { return }
-                        codeColumn = (column.minY, column.height - OnboardingHeading.disc - codeGap - Self.linkFoot)
+                        codeColumn = (column.minY, column.height - OnboardingHeadingRow.height - 18 - Self.linkFoot)
                     }
                     .padding(.horizontal, FollowGridMetric.gutter)
                     .padding(.top, headingTop - scrollTop)
@@ -1165,9 +1168,13 @@ struct OnboardingFlow: View {
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? (store.step == .facebookFriends ? nil : store.step.symbol),
                           wordmark: store.account?.wordmark == true,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
-                          focused: $questionFocused, gap: codeGap)
-            .contentTransition(.opacity)
-            .animation(.easeInOut(duration: 0.2), value: firstHere)
+                          focused: $questionFocused, drop: codeDrop) {
+            // Enter the code's block moves as one under its title (onboarding-fixes 10).
+            if store.account?.takesCode == true { answer }
+        }
+        // Enter the code's first frame, before its block is measured, would show it high, then jump.
+        .opacity(store.account?.takesCode == true && codeColumn == nil ? 0 : 1)
+        .animation(.easeInOut(duration: 0.2), value: firstHere)
     }
 
     /// Contacts' check found nobody on Block Party, so the question says so (Jesse at onboarding 23's
