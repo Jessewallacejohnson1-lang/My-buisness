@@ -233,6 +233,8 @@ struct FriendsHomePage: View {
                     .padding(.trailing, FriendsCardMetric.createSide)
                     .padding(.bottom, FriendsCardMetric.createBottom)
                     .ignoresSafeArea(edges: .bottom)
+                    // It stays over the tab bar while Find Groups! types, not riding up over the cards.
+                    .ignoresSafeArea(.keyboard)
                     .transition(.opacity)
             }
         }
@@ -283,7 +285,12 @@ struct FriendsHomePage: View {
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
         .visitTask { if tab { await chats.refresh() } }
-        .visitTask { if tab { await starred.read(signedIn: book.hasAccount()) } }
+        .visitTask {
+            guard tab else { return }
+            await starred.read(signedIn: book.hasAccount())
+            // A program's Team page then shows Following, as Search's stars do (`SearchModel.readStars`).
+            actions.read(following: starred.ids.map { FollowTarget(type: .activity, id: $0) })
+        }
         .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }

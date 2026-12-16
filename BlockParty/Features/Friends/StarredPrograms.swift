@@ -41,6 +41,12 @@ struct StarredProgram: Identifiable {
         return games.isEmpty ? [] : ["Season over"]
     }
 
+    /// The games its tab shows: coming ones and finals; a past game with no score is neither, so it never reads as
+    /// one still to come.
+    func shownGames(now: Date) -> [DailyEvent]? {
+        games?.filter { $0.item.game?.final != nil || $0.ends > now }
+    }
+
     /// Find Groups! finds it by its name or its sport.
     func matches(_ words: String) -> Bool { "\(name) \(label)".localizedStandardContains(words) }
 }
@@ -196,7 +202,7 @@ struct StarredProgramTab: View {
     @ViewBuilder private func games(now: Date) -> some View {
         let m = GroupsTabCardMetric.self
         VStack(spacing: AgendaMetric.rowGap) {
-            if let games = program.games {
+            if let games = program.shownGames(now: now) {
                 if games.isEmpty {
                     Text("No games yet")
                         .appleFont(15)

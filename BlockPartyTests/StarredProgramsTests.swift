@@ -73,6 +73,11 @@ final class StarredProgramsTests: XCTestCase {
                        ["Season over"])
         XCTAssertEqual(try Self.program("Chamber Choir", kind: "arts", games: [samples[5]]).lines(now: morning), [],
                        "a choir has no games")
+
+        let evening = samples[5].ends.addingTimeInterval(60)
+        let played = try Self.program("Basketball", games: [samples[5], try Self.final(samples[4]), later])
+        XCTAssertEqual(played.shownGames(now: evening)?.map(\.id), [samples[4].id, later.id],
+                       "a past game with no score shows neither as coming nor as a final")
     }
 
     // MARK: Find Groups!
