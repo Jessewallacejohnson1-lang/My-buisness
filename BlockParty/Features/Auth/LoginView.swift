@@ -466,8 +466,10 @@ struct AccountFields: View {
         .monospacedDigit()
         // The field over it reads the code out.
         .accessibilityHidden(true)
+        // The box hugs the slots, 18 pt each side (242 pt, about 60% of a 402 pt phone), in the middle of the screen
+        // (onboarding-fixes 04, Jesse's pick on the mock).
         .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .frame(minHeight: 56)
         .background(Hue.hingeWhite, in: shape)
         .whiteBoxEdge(shape, focused: focus == .code)
         .overlay {
@@ -493,6 +495,7 @@ struct AccountFields: View {
                     codeCaret = TextSelection(insertionPoint: form.code.endIndex)
                 }
         }
+        .frame(maxWidth: .infinity)
         .padding(.top, 24)
     }
 
