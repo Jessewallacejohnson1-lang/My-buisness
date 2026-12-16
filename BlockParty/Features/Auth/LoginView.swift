@@ -137,6 +137,17 @@ final class AccountForm {
         return String(text.filter(digit).prefix(6))
     }
 
+    /// The code box after an edit: a paste or Mail's code (several characters at once) that holds a whole code replaces
+    /// what was typed, so "12" then a pasted "123456" is 123456; anything else keeps `codeDigits` of it all.
+    nonisolated static func code(after old: String, typed: String) -> String {
+        guard typed.count > old.count + 1 else { return codeDigits(typed) }
+        let added = typed.difference(from: old).insertions.compactMap { change -> Character? in
+            if case let .insert(_, character, _) = change { character } else { nil }
+        }
+        let pasted = codeDigits(String(added))
+        return pasted.count == 6 ? pasted : codeDigits(typed)
+    }
+
     nonisolated static func looksLikeEmail(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
     }
@@ -306,6 +317,8 @@ struct AccountFields: View {
 
     private enum Field { case email, password, code }
     @FocusState private var focus: Field?
+    /// The unseen code field's caret, held after the last digit as the drawn one is.
+    @State private var codeCaret: TextSelection?
     @State private var showPassword = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -458,7 +471,7 @@ struct AccountFields: View {
         .background(Hue.hingeWhite, in: shape)
         .whiteBoxEdge(shape, focused: focus == .code)
         .overlay {
-            TextField("", text: $form.code)
+            TextField("", text: $form.code, selection: $codeCaret)
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .focused($focus, equals: .code)
@@ -469,9 +482,14 @@ struct AccountFields: View {
                 .font(.glyph(44))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Code")
-                .onChange(of: form.code) { _, typed in
-                    let kept = AccountForm.codeDigits(typed)
+                .onChange(of: form.code) { old, typed in
+                    let kept = AccountForm.code(after: old, typed: typed)
                     if kept != typed { form.code = kept }
+                }
+                // A tap on the box mustn't move where the next digit goes.
+                .onChange(of: codeCaret) { _, caret in
+                    let end = TextSelection(insertionPoint: form.code.endIndex)
+                    if caret != nil, caret != end { codeCaret = end }
                 }
         }
         .padding(.top, 24)

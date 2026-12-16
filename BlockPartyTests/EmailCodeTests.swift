@@ -179,6 +179,17 @@ final class EmailCodeTests: XCTestCase {
         XCTAssertEqual(AccountForm.codeDigits("Sent 12/15: your code is 123456"), "123456")
     }
 
+    func testPasteAfterTypedDigitsTakesThePastedCode() {
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "12123456"), "123456")
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "1Your code is 1234562"), "123456", "pasted mid-way")
+    }
+
+    func testTypingAfterDigitsKeepsThem() {
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "123"), "123")
+        XCTAssertEqual(AccountForm.code(after: "123456", typed: "1234567"), "123456")
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "1234"), "1234", "a paste of part of a code adds to it")
+    }
+
     func testTypingKeepsDigitsOnlyUpToSix() {
         XCTAssertEqual(AccountForm.codeDigits("12"), "12")
         XCTAssertEqual(AccountForm.codeDigits("1234567"), "123456")
