@@ -37,6 +37,9 @@ struct ShareSheet: View {
     @ObservedObject private var center = ShareCenter.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var photo: CGImage?
+    /// With no photo, its mark's logo or profile picture; `markFailed` once it couldn't load (its first letter).
+    @State private var markPicture: CGImage?
+    @State private var markFailed = false
     @State private var colour: UInt32?
     @State private var look: Int? = 0
     @State private var list: ChatSendList?
@@ -60,6 +63,9 @@ struct ShareSheet: View {
         self.withPeople = people
         self.height = height
         _detent = State(initialValue: .height(height))
+        // No photo: a logo's own colour from the start, as the held card lifted it.
+        _colour = State(initialValue: payload.story.photo == nil ? payload.story.mark.colour : nil)
+        _markPicture = State(initialValue: payload.story.photo == nil ? ShareCard.cachedMark(payload.story.mark) : nil)
         _pickerDetent = State(initialValue: .height(Self.pickerHeight(height)))
     }
 
@@ -139,7 +145,8 @@ struct ShareSheet: View {
                 // (framed-card 05).
                 HStack(spacing: ShareMetric.cardGap) {
                     ForEach(looks.indices, id: \.self) { index in
-                        ShareCard(story: payload.story, look: looks[index], photo: photo)
+                        ShareCard(story: markFailed ? payload.story.lettered : payload.story, look: looks[index],
+                                  photo: photo, markPicture: markPicture)
                             .scrollTransition(.interactive, axis: .horizontal) { card, phase in
                                 card.scaleEffect(1 - (1 - ShareMetric.sideScale) * min(1, abs(phase.value)))
                             }
@@ -163,10 +170,21 @@ struct ShareSheet: View {
     }
 
     private func loadPhoto() async {
-        guard let url = payload.story.photo, let image = await ShareCard.picture(url) else { return }
+        guard let url = payload.story.photo else { return await loadMark() }
+        guard let image = await ShareCard.picture(url) else { return }
         photo = image
         center.shownPhoto = image
         colour = ShareCard.colour(of: image, cancelled: payload.card?.cancelled == true)
+    }
+
+    /// No photo: its mark's picture, for the card and for what's sent.
+    private func loadMark() async {
+        if payload.story.mark.url != nil, markPicture == nil {
+            markPicture = await ShareCard.markPicture(payload.story.mark)
+            markFailed = markPicture == nil
+        }
+        center.shownMark = markPicture
+        center.markLoaded = true
     }
 
     // MARK: The people an Event goes to

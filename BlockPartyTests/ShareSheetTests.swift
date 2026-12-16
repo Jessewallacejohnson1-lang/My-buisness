@@ -84,8 +84,78 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertTrue(payload.isEvent)
     }
 
-    func testAnEventWithNoPhotoHasTheYellowFace() {
-        XCTAssertNil(SharePayload.event(item(imageUrl: nil)).story.photo)
+    /// An Event with no photo shows its host's logo, else its host's first letter (BP app framed-card 07).
+    func testAnEventWithNoPhotoShowsItsHostsLogo() {
+        var card = item(imageUrl: nil)
+        card.hostName = "SJU Athletic Activities"
+        XCTAssertNil(SharePayload.event(card).story.photo)
+        XCTAssertEqual(SharePayload.event(card).story.mark, .letter("SJU Athletic Activities"))
+        card.hostPicture = PlacePicture(url: Self.logo, kind: .logo, hue: 347)
+        guard case .logo(let logo, let name) = SharePayload.event(card).story.mark else {
+            return XCTFail("the host's logo: \(SharePayload.event(card).story.mark)")
+        }
+        XCTAssertEqual(logo.url, Self.logo)
+        XCTAssertEqual(name, "SJU Athletic Activities")
+    }
+
+    // MARK: No photo: the logo or profile picture, never the yellow (BP app framed-card 07)
+
+    private static let logo = URL(string: "https://example.com/logo.webp")!
+
+    /// A logo on its colour, a photo round, nothing: the first letter.
+    func testAMarkIsTheLogoElseThePictureElseTheLetter() {
+        guard case .logo(let logo, _) = ShareMark.of(PlacePicture(url: Self.logo, kind: .logo, hue: 347), name: "SJU") else {
+            return XCTFail("a logo")
+        }
+        XCTAssertTrue(logo.chroma)
+        XCTAssertEqual(ShareMark.of(PlacePicture(url: Self.photo, kind: .photo), name: "Dale"), .face(Self.photo, name: "Dale"))
+        XCTAssertEqual(ShareMark.of(nil, name: "Sunday Walkers"), .letter("Sunday Walkers"))
+        XCTAssertEqual(ShareMark.of(face: nil, name: "Dale"), .letter("Dale"))
+        XCTAssertEqual(SharePayload.appInvite().story.mark, .wordmark)
+    }
+
+    /// The card takes a colourful logo's own hue, as a photo's card takes the photo's; a grey logo or a person, charcoal.
+    func testTheLookTakesAColourfulLogosHue() throws {
+        let colour = try XCTUnwrap(ShareMark.of(PlacePicture(url: Self.logo, kind: .logo, hue: 347), name: "SJU").colour)
+        XCTAssertEqual(ShareLook.hsv(of: colour).0 * 360, 347, accuracy: 1)
+        XCTAssertNil(ShareMark.of(PlacePicture(url: Self.logo, kind: .logo), name: "Grey").colour)
+        XCTAssertNil(ShareMark.face(Self.photo, name: "Dale").colour)
+        XCTAssertEqual(ShareLook.colour(nil), .charcoal)
+    }
+
+    /// No card with no photo is yellow: not the held card, not the picture that's sent, whatever its mark (Jesse,
+    /// 2026-12-16: "Never show the yellow back ground").
+    func testACardWithNoPhotoIsNeverYellow() throws {
+        let red = try XCTUnwrap(Self.solid(width: 300, height: 120, red: 0.75))
+        let marks: [(ShareMark, CGImage?)] = [
+            (.of(PlacePicture(url: Self.logo, kind: .logo, hue: 347), name: "SJU"), red),
+            (.face(Self.photo, name: "Dale"), Self.solid(width: 200, height: 200)),
+            (.letter("Sunday Walkers"), nil), (.wordmark, nil),
+        ]
+        for (mark, picture) in marks {
+            for look in [ShareLook?.none, .colour(mark.colour), .pale(mark.colour)] {
+                let story = ShareStory(title: "Johnnies football season ends", line: "News · SJU", mark: mark)
+                let renderer = ImageRenderer(content: ShareCard(story: story, look: look, photo: nil, markPicture: picture))
+                renderer.scale = 1
+                let card = try XCTUnwrap(renderer.cgImage)
+                XCTAssertEqual(Self.yellowShare(card), 0, accuracy: 0.002, "\(mark), \(String(describing: look))")
+            }
+        }
+    }
+
+    /// The share of a picture's pixels within a few levels of BP yellow #FCE804.
+    private static func yellowShare(_ image: CGImage) -> Double {
+        let w = image.width, h = image.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let context = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var yellow = 0
+        for i in stride(from: 0, to: bytes.count, by: 4)
+        where abs(Int(bytes[i]) - 0xFC) < 24 && abs(Int(bytes[i + 1]) - 0xE8) < 24 && Int(bytes[i + 2]) < 60 {
+            yellow += 1
+        }
+        return Double(yellow) / Double(w * h)
     }
 
     /// A flyer that says its own name is the card itself (BP app framed-card 05); a lineup's flyer names other
@@ -132,7 +202,7 @@ final class ShareSheetTests: XCTestCase {
     }
 
     /// What's sent is the picture alone (Jesse, 2026-12-02: "a picture with no background"): the flyer card's size,
-    /// with square edges, so no corner shows a background; with no picture, the yellow face alone.
+    /// with square edges, so no corner shows a background; with no picture, the mark's face alone.
     func testTheSentPictureHasNoBackground() throws {
         for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false), ("none", 150, 188, false)] {
             let picture = name == "none" ? nil : Self.solid(width: width, height: height)
@@ -149,10 +219,10 @@ final class ShareSheetTests: XCTestCase {
         }
     }
 
-    private static func solid(width: Int, height: Int) -> CGImage? {
+    private static func solid(width: Int, height: Int, red: CGFloat = 0.2) -> CGImage? {
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        context?.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.3, alpha: 1))
+        context?.setFillColor(CGColor(red: red, green: red == 0.2 ? 0.5 : 0.1, blue: 0.3, alpha: 1))
         context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
         return context?.makeImage()
     }
@@ -252,7 +322,8 @@ final class ShareSheetTests: XCTestCase {
         item.photos = [PlacePicture(url: logo, kind: .logo), PlacePicture(url: photo, kind: .photo)]
         let payload = SharePayload.place(item)
 
-        XCTAssertEqual(payload.story, ShareStory(title: "Flour & Flower", line: "Bakery", photo: photo))
+        XCTAssertEqual(payload.story, ShareStory(title: "Flour & Flower", line: "Bakery", photo: photo,
+                                                 mark: .letter("Flour & Flower")))
         XCTAssertTrue(payload.copied.hasPrefix("Flour & Flower"))
         XCTAssertTrue(payload.copied.hasSuffix("blockpartymn.com"))
         XCTAssertFalse(payload.isEvent, "not an Event's share")

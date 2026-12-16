@@ -16,8 +16,10 @@ struct ShareCard: View {
     /// The look around the picture. nil draws the picture that's sent: no look around it and square edges (Jesse,
     /// 2026-12-02, BP app framed-card 05).
     let look: ShareLook?
-    /// The picture, decoded. Nil with a photo to come shimmers until it lands; nil with none, the yellow face.
+    /// The picture, decoded. Nil with a photo to come shimmers until it lands; nil with none, the mark's face.
     let photo: CGImage?
+    /// With no photo, the mark's logo or profile picture, decoded; nil while it loads (its colour alone).
+    var markPicture: CGImage? = nil
 
     /// The card's size in the sheet: today's 216 x 385 until the picture's shape is known.
     static func size(_ story: ShareStory, photo: CGImage?) -> CGSize {
@@ -28,7 +30,7 @@ struct ShareCard: View {
     static func isBare(_ story: ShareStory, photo: CGImage?) -> Bool { story.bare && photo != nil }
 
     private var aspect: CGFloat? { ShareShape.aspect(of: photo) }
-    /// The picture that's sent has no picture to wait for: the yellow face keeps today's 150 x 188 shape.
+    /// The picture that's sent has no picture to wait for: the mark's face keeps today's 150 x 188 shape.
     private var size: CGSize {
         look == nil ? ShareShape.card(aspect: aspect ?? ShareMetric.faceWidth / ShareMetric.faceHeight, bare: true)
             : Self.size(story, photo: photo)
@@ -63,22 +65,19 @@ struct ShareCard: View {
         .overlay { ShareGrain() }
     }
 
-    /// The picture card: the photo with its title and line over a shade, else the Event page's yellow with ink words.
+    /// The picture card: the photo with its title and line over a shade, else its mark with ink words under it.
     private var face: some View {
-        let yellow = story.photo == nil
         let side = ShareShape.face(aspect: aspect)
         return ZStack(alignment: .bottomLeading) {
-            fill(side)
-            VStack(alignment: .leading, spacing: ShareMetric.lineGap) {
-                title
-                Text(story.line)
-                    .font(.sans(12))
-                    .opacity(ShareMetric.lineOpacity)
-                    .lineLimit(1)
+            if story.photo == nil {
+                marked(side) { faceWords }
+            } else {
+                fill(side)
+                faceWords
+                    .foregroundStyle(Hue.surface)
+                    .padding(ShareMetric.facePad)
+                    .frame(width: side.width, alignment: .leading)
             }
-            .foregroundStyle(yellow ? Hue.onBrandDisc : Hue.surface)
-            .padding(ShareMetric.facePad)
-            .frame(width: side.width, alignment: .leading)
         }
         .frame(width: side.width, height: side.height)
         .clipShape(RoundedRectangle(cornerRadius: Radius.shareFace, style: .continuous))
@@ -88,24 +87,63 @@ struct ShareCard: View {
     /// The picture alone, edge to edge: a flyer that says its own name in the sheet, and the picture that's sent. Our
     /// title only where the picture doesn't say it; the day and time at the foot's left, the name small at its right.
     private var bare: some View {
-        let yellow = story.photo == nil
-        return ZStack(alignment: .bottomLeading) {
-            fill(size)
-            VStack(alignment: .leading, spacing: ShareMetric.lineGap) {
-                if !story.bare { title }
-                HStack(alignment: .bottom, spacing: ShareMetric.bareGap) {
-                    Text(story.line)
-                        .font(.sans(12))
-                        .opacity(ShareMetric.lineOpacity)
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                    BlockPartyWordmark(height: ShareMetric.bareName)
-                        .opacity(yellow ? 1 : ShareMetric.bareNameOpacity)
-                }
+        ZStack(alignment: .bottomLeading) {
+            if story.photo == nil {
+                marked(size) { bareWords(name: 1) }
+            } else {
+                fill(size)
+                bareWords(name: ShareMetric.bareNameOpacity)
+                    .foregroundStyle(Hue.surface)
+                    .padding(.horizontal, ShareMetric.facePad)
+                    .padding(.bottom, ShareMetric.bareFoot)
             }
-            .foregroundStyle(yellow ? Hue.onBrandDisc : Hue.surface)
-            .padding(.horizontal, ShareMetric.facePad)
-            .padding(.bottom, ShareMetric.bareFoot)
+        }
+    }
+
+    private var faceWords: some View {
+        VStack(alignment: .leading, spacing: ShareMetric.lineGap) {
+            title
+            Text(story.line)
+                .font(.sans(12))
+                .opacity(ShareMetric.lineOpacity)
+                .lineLimit(1)
+        }
+    }
+
+    private func bareWords(name: Double) -> some View {
+        VStack(alignment: .leading, spacing: ShareMetric.lineGap) {
+            if !story.bare { title }
+            HStack(alignment: .bottom, spacing: ShareMetric.bareGap) {
+                Text(story.line)
+                    .font(.sans(12))
+                    .opacity(ShareMetric.lineOpacity)
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+                BlockPartyWordmark(height: ShareMetric.bareName)
+                    .opacity(name)
+            }
+        }
+    }
+
+    /// No photo: the mark in the room above the words, on its logo's Search backdrop (a neutral one for anything but a
+    /// logo), the words in ink under it (BP app framed-card 07, mock https://claude.ai/artifact/PfVg8eDWKz8JEyeTtu8c2r).
+    private func marked<Words: View>(_ box: CGSize, @ViewBuilder words: () -> Words) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ShareMarkPicture(mark: story.mark, picture: markPicture, box: box)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, ShareMetric.markTop)
+            words()
+                .foregroundStyle(Hue.ink)
+                .padding(.horizontal, ShareMetric.facePad)
+                .padding(.bottom, look == nil ? ShareMetric.bareFoot : ShareMetric.facePad)
+                .frame(width: box.width, alignment: .leading)
+        }
+        .frame(width: box.width, height: box.height)
+        .background {
+            ZStack {
+                SearchBackdrop(colors: story.mark.backdrop)
+                SearchFloor()
+            }
         }
     }
 
@@ -117,7 +155,7 @@ struct ShareCard: View {
             .minimumScaleFactor(0.7)
     }
 
-    /// The picture, filling its box with its ends cut, a shade over its foot; else the yellow, or a shimmer while it loads.
+    /// The photo, filling its box with its ends cut, a shade over its foot; a shimmer while it loads.
     @ViewBuilder private func fill(_ box: CGSize) -> some View {
         if let photo {
             Image(decorative: photo, scale: 1)
@@ -127,8 +165,6 @@ struct ShareCard: View {
                 .clipped()
             LinearGradient(colors: [.clear, .black.opacity(ShareMetric.shade)], startPoint: .top, endPoint: .bottom)
                 .frame(width: box.width, height: box.height * ShareMetric.shadeReach)
-        } else if story.photo == nil {
-            Hue.brandDisc
         } else {
             SkeletonBlock(cornerRadius: 0).shimmering()
         }
@@ -159,6 +195,24 @@ struct ShareCard: View {
         cancelled ? EventLook.grey : EventLook.dominant(pixels: EventLook.pixels(of: image))
     }
 
+    /// A mark's logo or profile picture, from a cache that already holds it, else nil. A logo comes cut to its ink, so it
+    /// fills the room it's given (Search's files leave up to a third of each side empty).
+    static func cachedMark(_ mark: ShareMark) -> CGImage? {
+        switch mark {
+        case .logo(let logo, _): POILogoCache.shared.image(for: logo.url)?.inked.cgImage
+        case .face(let url, _): FeedCardImageLoader.shared.largest(for: url)
+        case .letter, .wordmark: nil
+        }
+    }
+
+    /// A mark's picture, cached or fetched; nil when it has none or its fetch failed.
+    static func markPicture(_ mark: ShareMark) async -> CGImage? {
+        if let cached = cachedMark(mark) { return cached }
+        guard let url = mark.url, let image = await picture(url) else { return nil }
+        guard case .logo = mark, let box = image.inkBox else { return image }
+        return image.cropping(to: box) ?? image
+    }
+
     /// The picture, from the cache a card or page already filled, else fetched and decoded here.
     static func picture(_ url: URL) async -> CGImage? {
         if let shown = FeedCardImageLoader.shared.largest(for: url) { return shown }
@@ -182,16 +236,77 @@ struct HoldShareCard: View {
     let story: ShareStory
     let cancelled: Bool
     @State private var loaded: CGImage?
+    @State private var mark: CGImage?
+    /// The mark's picture didn't load: its first letter.
+    @State private var markFailed = false
 
     var body: some View {
         let photo = loaded ?? story.photo.flatMap { FeedCardImageLoader.shared.largest(for: $0) }
-        // No picture, charcoal.
-        let colour = photo.map { ShareCard.colour(of: $0, cancelled: cancelled) }
-        ShareCard(story: story, look: .colour(colour), photo: photo)
+        let markPicture = mark ?? (story.photo == nil ? ShareCard.cachedMark(story.mark) : nil)
+        // No photo: a logo's own colour; anything else, charcoal.
+        let colour = story.photo == nil ? story.mark.colour : photo.map { ShareCard.colour(of: $0, cancelled: cancelled) }
+        ShareCard(story: markFailed ? story.lettered : story, look: .colour(colour), photo: photo, markPicture: markPicture)
             .task {
-                guard photo == nil, let url = story.photo else { return }
-                loaded = await ShareCard.picture(url)
+                if let url = story.photo {
+                    if photo == nil { loaded = await ShareCard.picture(url) }
+                } else if markPicture == nil, story.mark.url != nil {
+                    mark = await ShareCard.markPicture(story.mark)
+                    markFailed = mark == nil
+                }
             }
+    }
+}
+
+/// A share card's mark with no photo (framed-card 07): a logo cut to its ink, about two thirds of the face's width and
+/// a third of its height at most, with Search's cast shadow; a profile picture or the first letter in a circle 43% of
+/// its width; the BlockParty. name in ink. Plain views only, for `ImageRenderer`.
+private struct ShareMarkPicture: View {
+    let mark: ShareMark
+    let picture: CGImage?
+    let box: CGSize
+
+    var body: some View {
+        let circle = box.width * ShareMetric.markCircle
+        switch mark {
+        case .logo(let logo, _):
+            if let picture {
+                Image(decorative: picture, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(maxWidth: box.width * ShareMetric.markWidth, maxHeight: box.height * ShareMetric.markHeight)
+                    .castShadow(logo.shadow, side: box.height * ShareMetric.markHeight)
+            }
+        case .face:
+            if let picture {
+                Image(decorative: picture, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: circle, height: circle)
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(ShareMetric.markShadow), radius: ShareMetric.markShadowRadius,
+                            y: ShareMetric.markShadowY)
+            }
+        case .letter(let name):
+            Text(name.initial)
+                .font(.displaySemi(circle * ShareMetric.letter))
+                .foregroundStyle(Hue.ink)
+                .frame(width: circle, height: circle)
+                .background(Circle().fill(Hue.surface))
+                .shadow(color: .black.opacity(ShareMetric.markShadow / 2), radius: ShareMetric.markShadowRadius,
+                        y: ShareMetric.markShadowY)
+        case .wordmark:
+            BlockPartyWordmark(height: box.width * ShareMetric.markWidth / BlockPartyWordmark.aspect)
+                .foregroundStyle(Hue.ink)
+        }
+    }
+}
+
+extension ShareMark {
+    /// Its logo's Search backdrop; anything else, Search's neutral studio one.
+    var backdrop: [Color] {
+        if case .logo(let logo, _) = self { return logo.backdrop }
+        return SearchLogo.backdrop(hue: Hue.searchStudioHue, chroma: false)
     }
 }
 
@@ -280,6 +395,18 @@ nonisolated enum ShareMetric {
     static let edgeOnPale: Double = 0.75
     static let grain: UInt8 = 9
     static let decodePixels = 900
+
+    /// The mark with no photo (framed-card 07, the mock's 104 x 64 logo and 64 pt circle on the 150 x 188 face): a logo
+    /// at most this share of the face's width and height, a circle this share of its width, the letter 44% of the
+    /// circle, 8 pt clear above it; the circle's soft shadow.
+    static let markWidth: CGFloat = 0.67
+    static let markHeight: CGFloat = 0.33
+    static let markCircle: CGFloat = 0.43
+    static let letter: CGFloat = 0.44
+    static let markTop: CGFloat = 8
+    static let markShadow: Double = 0.18
+    static let markShadowRadius: CGFloat = 7
+    static let markShadowY: CGFloat = 6
 
     /// The round buttons: 58.5 across, 80 apart, the first 33.7 in, the word 9 under.
     static let circle: CGFloat = 58.5

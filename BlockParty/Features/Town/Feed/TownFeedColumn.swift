@@ -163,7 +163,8 @@ struct TownFeedColumn: View {
         ShareCenter.shared.present(
             SharePayload(
                 story: ShareStory(title: posting.caption.isEmpty ? posting.authorName : posting.caption,
-                                  line: posting.authorName, photo: SharePayload.photo(posting.image)),
+                                  line: posting.authorName, photo: SharePayload.photo(posting.image),
+                                  mark: .of(face: posting.authorAvatar, name: posting.authorName)),
                 shareText: posting.caption.isEmpty
                     ? "\(posting.authorName) posted on BlockParty."
                     : "\(posting.authorName): \(posting.caption)"

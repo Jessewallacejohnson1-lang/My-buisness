@@ -16,7 +16,7 @@ import SwiftUI
 import UIKit
 import Combine
 
-/// What a share's card shows: its title and line over its picture (none: the Event page's yellow).
+/// What a share's card shows: its title and line over its picture; with none, over its mark.
 struct ShareStory: Equatable {
     var title: String
     var line: String
@@ -24,6 +24,62 @@ struct ShareStory: Equatable {
     /// The picture is a flyer that says its own name: the card is the flyer itself, with no look around it and no
     /// title of ours (Jesse, 2026-12-01, BP app framed-card 05).
     var bare = false
+    /// What stands where the photo would be when there is none.
+    var mark: ShareMark = .wordmark
+
+    /// The same card with its mark's first letter: its logo or picture didn't load.
+    var lettered: ShareStory {
+        var story = self
+        story.mark = .letter(mark.name)
+        return story
+    }
+}
+
+/// What a share card shows where its photo would be when it has none, never the yellow (Jesse, 2026-12-16: "Never show
+/// the yellow back ground always show the logo or profile picture instead", BP app framed-card 07).
+enum ShareMark: Equatable {
+    /// A place's logo on its own colour, as Search shows it.
+    case logo(SearchLogo, name: String)
+    /// A person's profile picture, round.
+    case face(URL, name: String)
+    /// No logo and no picture: the name's first letter in a white circle, as the Town card shows it.
+    case letter(String)
+    /// Invite friends, with no place or person: the BlockParty. name.
+    case wordmark
+
+    /// A place's or person's picture as the app holds it: a logo on its colour, a photo round; none, the first letter.
+    static func of(_ picture: PlacePicture?, name: String) -> ShareMark {
+        guard let picture else { return .letter(name) }
+        if let logo = FeedCardImageSource(picture).logo { return .logo(logo, name: name) }
+        return .face(picture.url, name: name)
+    }
+
+    /// A person's photo, or none: their first letter.
+    static func of(face: URL?, name: String) -> ShareMark {
+        face.map { .face($0, name: name) } ?? .letter(name)
+    }
+
+    /// The picture to load, if any.
+    var url: URL? {
+        switch self {
+        case .logo(let logo, _): logo.url
+        case .face(let url, _): url
+        case .letter, .wordmark: nil
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .logo(_, let name), .face(_, let name), .letter(let name): name
+        case .wordmark: "BlockParty"
+        }
+    }
+
+    /// The look's colour: a colourful logo's own hue, as a photo's is; anything else, charcoal (nil).
+    var colour: UInt32? {
+        guard case .logo(let logo, _) = self, logo.chroma else { return nil }
+        return ShareLook.hsv(logo.hue / 360, 1, 1)
+    }
 }
 
 /// One share: the card, the words that go with it, and for an Event, the Event a chat gets.
@@ -95,6 +151,9 @@ final class ShareCenter: ObservableObject {
 
     /// The card's picture, once decoded: what Save image sends, and Messages and More for all but an Event with a link.
     var shownPhoto: CGImage?
+    /// With no photo, its mark's picture once decoded, and whether its load has ended (nil: it failed, so the letter).
+    var shownMark: CGImage?
+    var markLoaded = false
 
     func present(_ payload: SharePayload) {
         guard self.payload == nil else { return }   // one at a time
@@ -103,6 +162,8 @@ final class ShareCenter: ObservableObject {
         if payload.isEvent, let card = payload.card { payload.link = SharePayload.eventLink(card, groups: groups?.all) }
         self.payload = payload
         shownPhoto = nil
+        shownMark = nil
+        markLoaded = false
         guard showWindow() else {
             // No foreground window scene to present into: don't wedge the singleton for future shares.
             self.payload = nil
@@ -119,6 +180,8 @@ final class ShareCenter: ObservableObject {
         window = nil
         payload = nil
         shownPhoto = nil
+        shownMark = nil
+        markLoaded = false
     }
 
     private func showWindow() -> Bool {
@@ -153,10 +216,16 @@ final class ShareCenter: ObservableObject {
 
     /// The picture that goes out, drawn at 3x: the card's picture alone, with no look around it and square edges
     /// (Jesse, 2026-12-02, BP app framed-card 05: "when it is actually sent ... a picture with no background").
-    /// nil while its photo is still on its way, so a loading shimmer is never sent.
+    /// nil while its photo or its mark's picture is still on its way, so a loading shimmer or a bare backdrop is never
+    /// sent; a mark's picture that failed sends its first letter.
     func renderedImage() -> UIImage? {
         guard let payload, payload.story.photo == nil || shownPhoto != nil else { return nil }
-        let r = ImageRenderer(content: ShareCard(story: payload.story, look: nil, photo: shownPhoto))
+        var story = payload.story
+        if story.photo == nil, story.mark.url != nil {
+            guard markLoaded else { return nil }
+            if shownMark == nil { story = story.lettered }
+        }
+        let r = ImageRenderer(content: ShareCard(story: story, look: nil, photo: shownPhoto, markPicture: shownMark))
         r.scale = 3
         return r.uiImage
     }
@@ -164,9 +233,8 @@ final class ShareCenter: ObservableObject {
     private func activityItems() -> [Any] {
         guard let payload else { return [] }
         if payload.sendsLinkAlone, let link = payload.link { return [link] }
-        var items: [Any] = [payload.shareText]
-        if let img = renderedImage() { items.insert(img, at: 0) }
-        return items
+        // The card alone, no words and no link (Jesse, 2026-12-16, framed-card 07); the words only while it isn't ready.
+        return [renderedImage() ?? payload.shareText]
     }
 
     /// "More": Apple's share sheet, over this one.
@@ -186,15 +254,17 @@ final class ShareCenter: ObservableObject {
         presenter.present(vc, animated: true)
     }
 
-    /// "Messages": Apple's composer with an Event's link alone, else the card and the words.
+    /// "Messages": Apple's composer with an Event's link alone, else the card alone (Jesse, 2026-12-16: "only have the
+    /// blockparty. johnnys cards nothing else", framed-card 07); the words only while the card isn't ready.
     func sendMessages() {
         guard let presenter, let payload else { return }
         Haptics.light()
         let event = isEvent, id = payload.eventID
         let alone = payload.sendsLinkAlone
+        let card = alone ? nil : renderedImage()
         MessagesComposer.present(from: presenter,
-                                 text: alone ? payload.copied : payload.shareText,
-                                 image: alone ? nil : renderedImage(),
+                                 text: alone ? payload.copied : card == nil ? payload.shareText : "",
+                                 image: card,
                                  sent: {
                                      if event { HelloMoments.shared.reach(.firstShare) }
                                      Self.recordShare(id)
@@ -283,10 +353,17 @@ extension SharePayload {
                                 relative: false)
         let picture = photo(item.image)
         payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: picture,
-                                   bare: picture != nil && item.flyerSaysIt)
+                                   bare: picture != nil && item.flyerSaysIt, mark: mark(item))
         payload.eventID = item.id
         payload.card = item
         return payload
+    }
+
+    /// An Event's mark with no photo: the place logo its card shows, else its host's, as its Event page's circle.
+    static func mark(_ item: FeedCardItem) -> ShareMark {
+        if case .placeLogo(let picture) = item.image { return .of(picture, name: item.hostMark.name) }
+        let host = item.hostMark
+        return .of(host.picture, name: host.name.isEmpty ? item.title : host.name)
     }
 
     /// An Event's own page, for one anyone may see (share-sheet 03): none for a Group's Event unless that Group is
@@ -310,7 +387,8 @@ extension SharePayload {
         if let link { text += ". \(link.absoluteString)" }
         let line = detail ?? GroupPage.kindLine(group)
         var payload = SharePayload(story: ShareStory(title: group.name, line: line,
-                                                     photo: group.photos.first { $0.kind == .photo }?.url),
+                                                     photo: group.photos.first { $0.kind == .photo }?.url,
+                                                     mark: .of(group.logo, name: group.name)),
                                    shareText: text)
         payload.link = link
         return payload
@@ -320,7 +398,8 @@ extension SharePayload {
     /// website, as a place has no page of its own there yet.
     static func place(_ item: SearchItem) -> SharePayload {
         SharePayload(story: ShareStory(title: item.name, line: item.sub ?? "\(Town.everyday), \(Town.state)",
-                                       photo: item.photos.first { $0.kind == .photo }?.url ?? item.cover),
+                                       photo: item.photos.first { $0.kind == .photo }?.url ?? item.cover,
+                                       mark: item.logo.map { .logo($0, name: item.name) } ?? .letter(item.name)),
                      shareText: "\(item.name) in \(Town.everyday). Shared from BlockParty.")
     }
 
