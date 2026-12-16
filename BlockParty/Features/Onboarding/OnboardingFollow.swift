@@ -560,7 +560,8 @@ private struct FollowSearchField: View {
         // 44 pt, growing with large text so its words aren't cut.
         .padding(.vertical, 6)
         .frame(minHeight: FollowCircleMetric.search)
-        .glassEffect(.clear, in: Capsule())
+        // Apple's glass press answers the touch, as the Welcome's glass pills do (taste.md, 2026-11-04).
+        .glassEffect(.clear.interactive(), in: Capsule())
         // The whole box takes the tap, not only the line of text.
         .contentShape(Capsule())
         .onTapGesture { searching = true }
