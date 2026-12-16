@@ -1088,8 +1088,6 @@ struct OnboardingFlow: View {
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
                                 focused: $questionFocused)
-                    // Business & networking picked: Connect LinkedIn, once (friends 10).
-                    .linkedInAsk(picked: store.interests, link: nil)
             case .step(.facebook):
                 // Friends' faces with Facebook's badge over the ask (friends 09, mock v1); Next links Facebook.
                 OnboardingFacebookAsk(focused: $questionFocused)

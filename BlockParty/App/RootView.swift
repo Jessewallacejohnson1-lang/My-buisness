@@ -271,8 +271,6 @@ struct MainTabsView: View {
     private let welcoming: Bool
     private let launch = LaunchStage.shared
 
-    /// Connect LinkedIn for someone who picked Business & networking before it asked (BP app friends 10).
-    @State private var askingLinkedIn = false
 
     init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool) {
         _waiting = waiting
@@ -393,21 +391,6 @@ struct MainTabsView: View {
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
         // The ask before Apple's, at the first Attend, message or Add friend (notifications 03).
         .sheet(item: Bindable(PushAsk.shared).showing) { PushAskSheet(moment: $0) }
-        // Picked Business & networking before Connect LinkedIn came: asked once, when your row is read and the launch
-        // and welcome are done (friends 10).
-        .onChange(of: codeReady && (profile.rowRead || LaunchFlags.has(.linkedinAsk)), initial: true) { _, ready in
-            let auth = AuthStore.shared
-            guard ready, LaunchFlags.has(.linkedinAsk)
-                    || (Supabase.app.mode == .live
-                        && LinkedIn.shouldAsk(picked: profile.interestIds, link: profile.linkedin,
-                                              realAccount: auth.hasAccount, asked: LinkedIn.asked(auth.userId)))
-            else { return }
-            askingLinkedIn = true
-        }
-        .sheet(isPresented: $askingLinkedIn) {
-            LinkedInCard { profile.linkedin = $0.absoluteString }
-                .onAppear { LinkedIn.markAsked(AuthStore.shared.userId) }
-        }
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)

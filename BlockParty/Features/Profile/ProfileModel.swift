@@ -30,6 +30,10 @@ final class ProfileModel {
     var linkedin: String?
     /// Your row has been read for this account, so `linkedin` and `interestIds` are the server's.
     private(set) var rowRead = false
+    /// How many Business & networking Events you're Going to or went to (BP app onboarding-fixes 08): 0 till read.
+    private(set) var networkingGoing = 0
+    /// LinkedIn is yours to add: you picked Business & networking, or went to two of its Events.
+    var linkedInOffered: Bool { LinkedIn.offered(picked: interestIds, networkingGoing: networkingGoing) }
     var extras: ProfileExtras?
     /// `get_profile` has answered, or failed, for this account: till then a real account's Profile
     /// holds the counts' place with a skeleton (`countsLoading`), and never after a failure.
@@ -168,11 +172,15 @@ final class ProfileModel {
     func load() async {
         await read()
         guard supabase.mode != .live || canDescribe, let uid = try? supabase.userID else { return }
+        let api = profiles
+        async let networking = try? api.networkingGoing()
         let read = try? await profiles.getProfile(uid)
+        let going = await networking
         // Another account came while it was out: that one's own visit reads it.
         guard (try? supabase.userID) == uid else { return }
         if let read { extras = read }
         extrasAnswered = true
+        if let going { networkingGoing = going }
     }
 
     /// Another account, or none (`AppSession`): nothing of the last one's stays on the page. The
@@ -192,6 +200,7 @@ final class ProfileModel {
         bio = ""
         linkedin = nil
         rowRead = false
+        networkingGoing = 0
         extras = nil
         extrasAnswered = false
         loaded = false

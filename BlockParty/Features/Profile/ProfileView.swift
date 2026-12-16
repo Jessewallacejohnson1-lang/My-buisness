@@ -53,6 +53,10 @@ struct ProfileView: View {
     @State private var holding: Set<String> = []
     /// Switch, from a tap on your name (business-accounts 09).
     @State private var switching = false
+    /// Connect LinkedIn, from Add your LinkedIn's Add (onboarding-fixes 08).
+    @State private var addingLinkedIn = false
+    /// Add your LinkedIn's ✕ was tapped for this account: the row never comes back.
+    @State private var linkedInHidden = LinkedIn.hidden(AuthStore.shared.userId)
 
     /// DEBUG-only: force the edit sheet open on launch so it can be screenshotted
     /// headlessly. No effect in release.
@@ -70,7 +74,8 @@ struct ProfileView: View {
 
     var body: some View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
-                    liked: LikedList(model: likes), business: business, canSwitch: owner.linked != nil) {
+                    liked: LikedList(model: likes), business: business, linkedIn: linkedInRow,
+                    canSwitch: owner.linked != nil) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // A business account's tab bar has no Friends tab: Messages comes here until Switch
@@ -123,6 +128,25 @@ struct ProfileView: View {
         }
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
+        .sheet(isPresented: $addingLinkedIn) {
+            LinkedInCard { link in withAnimation(Motion.smooth) { model.linkedin = link.absoluteString } }
+        }
+        .onChange(of: auth.accountKey) { linkedInHidden = LinkedIn.hidden(auth.userId) }
+    }
+
+    /// Add your LinkedIn under your buttons: offered by your pick or your Going, with no link yet (onboarding-fixes 08).
+    private var linkedInRow: AddLinkedInRow? {
+        guard LinkedIn.showsRow(offered: model.linkedInOffered, link: model.linkedin,
+                                realAccount: model.canDescribe || LaunchFlags.has(.linkedinRow),
+                                hidden: linkedInHidden) else { return nil }
+        return AddLinkedInRow {
+            Haptics.selection()
+            addingLinkedIn = true
+        } hide: {
+            Haptics.selection()
+            LinkedIn.hide(auth.userId)
+            withAnimation(Motion.smooth) { linkedInHidden = true }
+        }
     }
 
     /// Your Place under your buttons: your Claim, else your open Add your business request (business-accounts 19).
@@ -147,8 +171,8 @@ struct ProfileView: View {
             groups: mine,
             toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
             addsBio: bio.isEmpty && model.canDescribe,
-            // Only while you picked Business & networking: no one else sees it otherwise, nor can you change it.
-            linkedin: model.interestIds.contains(LinkedIn.interest) ? model.linkedin.flatMap(URL.init(string:)) : nil)
+            // Only while it's offered to you (your pick, or two Business & networking Events): Edit profile changes it.
+            linkedin: model.linkedInOffered ? model.linkedin.flatMap(URL.init(string:)) : nil)
     }
 
     /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest

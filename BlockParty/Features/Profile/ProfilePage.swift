@@ -198,6 +198,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var liked: LikedList? = nil
     /// Your own page, as a business account: your Place's row under the buttons (business-accounts 03).
     var business: YourBusinessRow? = nil
+    /// Your own page: Add your LinkedIn under the buttons, while it's offered and you have none (onboarding-fixes 08).
+    var linkedIn: AddLinkedInRow? = nil
     /// Your name opens Switch (`switchName`): your own page once a Place is yours (business-accounts 09).
     var canSwitch = false
     /// The flat white circles at the top (`ProfileGlassButton`): your ☰ (and an Owner's paper plane), or a
@@ -247,6 +249,9 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 head
 
                 business
+
+                linkedIn
+                    .transition(.opacity)
 
                 if let calendar {
                     tabStrip

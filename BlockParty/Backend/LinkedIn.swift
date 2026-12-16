@@ -3,13 +3,13 @@
 //  Block Party — a neighbour's LinkedIn profile link (BP app friends 10). LinkedIn gives new apps no
 //  profile link, so the link is pasted: Open LinkedIn opens your own page there, you copy its link,
 //  and Apple's Paste button brings it back. Only neighbours who also picked Business & networking see
-//  it (`get_profile`).
+//  it (`get_profile`). Never asked in a pop-up: your Profile offers it in a row (BP app onboarding-fixes 08).
 //
 
 import Foundation
 
 enum LinkedIn {
-    /// The Interest that asks for it and shows it (`Interests.swift`).
+    /// The Interest that offers it and shows it (`Interests.swift`).
     static let interest = "networking"
     /// Your own page in LinkedIn's app, or its site when the app isn't on the phone.
     static let ownPage = URL(string: "https://www.linkedin.com/in/me/")!
@@ -37,21 +37,31 @@ enum LinkedIn {
     private static let allowed = CharacterSet(charactersIn:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
 
-    // MARK: Asked once
+    // MARK: Add your LinkedIn, on your own Profile
 
-    /// The card has shown for this account on this phone: it never comes back by itself.
-    static func asked(_ user: String?, _ phone: UserDefaults = .standard) -> Bool {
+    /// Going to this many Business & networking Events, past or coming, offers it as the pick does (Jesse,
+    /// 2026-12-16: "yes" to 2).
+    static let eventsToOffer = 2
+
+    /// Whether LinkedIn is yours to add: you picked Business & networking, or went to `eventsToOffer` of its Events
+    /// (BP app onboarding-fixes 08). Your Profile's row and Edit profile's both follow it.
+    static func offered(picked: [String], networkingGoing: Int) -> Bool {
+        picked.contains(interest) || networkingGoing >= eventsToOffer
+    }
+
+    /// Your Profile's Add your LinkedIn row: a real account it is offered to, with no link, that never tapped its ✕.
+    static func showsRow(offered: Bool, link: String?, realAccount: Bool, hidden: Bool) -> Bool {
+        realAccount && offered && link == nil && !hidden
+    }
+
+    /// The row's ✕ was tapped for this account on this phone: it never comes back.
+    static func hidden(_ user: String?, _ phone: UserDefaults = .standard) -> Bool {
         phone.bool(forKey: key(user))
     }
 
-    static func markAsked(_ user: String?, _ phone: UserDefaults = .standard) {
+    static func hide(_ user: String?, _ phone: UserDefaults = .standard) {
         phone.set(true, forKey: key(user))
     }
 
-    private static func key(_ user: String?) -> String { "linkedinAsked.\(user?.lowercased() ?? "none")" }
-
-    /// Whether the card comes up: a real account that picked the Interest, has no link and was never asked.
-    static func shouldAsk(picked: [String], link: String?, realAccount: Bool, asked: Bool) -> Bool {
-        realAccount && picked.contains(interest) && link == nil && !asked
-    }
+    private static func key(_ user: String?) -> String { "linkedinRowHidden.\(user?.lowercased() ?? "none")" }
 }

@@ -394,9 +394,9 @@ nonisolated enum LaunchFlags {
         /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
         /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
-        /// `-linkedin-ask` opens Connect LinkedIn once the tabs are up, as for someone who picked Business & networking
-        /// before it asked (BP app friends 10).
-        case linkedinAsk = "-linkedin-ask"
+        /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
+        /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
+        case linkedinRow = "-linkedin-row"
         /// `-linkedin-paste <text>` pastes those words 2 s after any Connect LinkedIn card opens, as its Paste would:
         /// Apple's Paste button takes no simulated tap (friends 10).
         case linkedinPaste = "-linkedin-paste"
