@@ -131,6 +131,8 @@ struct ShareCard: View {
         VStack(alignment: .leading, spacing: 0) {
             ShareMarkPicture(mark: story.mark, picture: markPicture, box: box)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The card reads as its title and line; the mark only repeats a name.
+                .accessibilityHidden(true)
                 .padding(.top, ShareMetric.markTop)
             words()
                 .foregroundStyle(Hue.ink)

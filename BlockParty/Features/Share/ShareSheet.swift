@@ -184,7 +184,6 @@ struct ShareSheet: View {
             markFailed = markPicture == nil
         }
         center.shownMark = markPicture
-        center.markLoaded = true
     }
 
     // MARK: The people an Event goes to

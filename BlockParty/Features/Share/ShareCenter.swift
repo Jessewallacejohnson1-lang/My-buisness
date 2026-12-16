@@ -8,13 +8,14 @@
 //  (BP app `references/share-sheet/`).
 //
 //  To add a new share anywhere in the app, that's the whole integration:
-//      ShareCenter.shared.present(SharePayload(story: ShareStory(title: "…", line: "…", photo: url),
+//      ShareCenter.shared.present(SharePayload(story: ShareStory(title: "…", line: "…", photo: url, mark: …),
 //                                              shareText: "…"))
 //
 
 import SwiftUI
 import UIKit
 import Combine
+import LinkPresentation
 
 /// What a share's card shows: its title and line over its picture; with none, over its mark.
 struct ShareStory: Equatable {
@@ -24,8 +25,8 @@ struct ShareStory: Equatable {
     /// The picture is a flyer that says its own name: the card is the flyer itself, with no look around it and no
     /// title of ours (Jesse, 2026-12-01, BP app framed-card 05).
     var bare = false
-    /// What stands where the photo would be when there is none.
-    var mark: ShareMark = .wordmark
+    /// What stands where the photo would be when there is none. No default, so no share forgets its own.
+    var mark: ShareMark
 
     /// The same card with its mark's first letter: its logo or picture didn't load.
     var lettered: ShareStory {
@@ -151,9 +152,8 @@ final class ShareCenter: ObservableObject {
 
     /// The card's picture, once decoded: what Save image sends, and Messages and More for all but an Event with a link.
     var shownPhoto: CGImage?
-    /// With no photo, its mark's picture once decoded, and whether its load has ended (nil: it failed, so the letter).
+    /// With no photo, its mark's picture once decoded; nil while it loads or when it failed (its first letter).
     var shownMark: CGImage?
-    var markLoaded = false
 
     func present(_ payload: SharePayload) {
         guard self.payload == nil else { return }   // one at a time
@@ -163,7 +163,6 @@ final class ShareCenter: ObservableObject {
         self.payload = payload
         shownPhoto = nil
         shownMark = nil
-        markLoaded = false
         guard showWindow() else {
             // No foreground window scene to present into: don't wedge the singleton for future shares.
             self.payload = nil
@@ -181,7 +180,6 @@ final class ShareCenter: ObservableObject {
         payload = nil
         shownPhoto = nil
         shownMark = nil
-        markLoaded = false
     }
 
     private func showWindow() -> Bool {
@@ -216,15 +214,12 @@ final class ShareCenter: ObservableObject {
 
     /// The picture that goes out, drawn at 3x: the card's picture alone, with no look around it and square edges
     /// (Jesse, 2026-12-02, BP app framed-card 05: "when it is actually sent ... a picture with no background").
-    /// nil while its photo or its mark's picture is still on its way, so a loading shimmer or a bare backdrop is never
-    /// sent; a mark's picture that failed sends its first letter.
+    /// nil while its photo is still on its way, so a loading shimmer is never sent; a mark's picture not yet in, or that
+    /// failed, sends its first letter, so a text still gets the card alone.
     func renderedImage() -> UIImage? {
         guard let payload, payload.story.photo == nil || shownPhoto != nil else { return nil }
-        var story = payload.story
-        if story.photo == nil, story.mark.url != nil {
-            guard markLoaded else { return nil }
-            if shownMark == nil { story = story.lettered }
-        }
+        let story = payload.story.photo == nil && payload.story.mark.url != nil && shownMark == nil
+            ? payload.story.lettered : payload.story
         let r = ImageRenderer(content: ShareCard(story: story, look: nil, photo: shownPhoto, markPicture: shownMark))
         r.scale = 3
         return r.uiImage
@@ -234,7 +229,8 @@ final class ShareCenter: ObservableObject {
         guard let payload else { return [] }
         if payload.sendsLinkAlone, let link = payload.link { return [link] }
         // The card alone, no words and no link (Jesse, 2026-12-16, framed-card 07); the words only while it isn't ready.
-        return [renderedImage() ?? payload.shareText]
+        guard let card = renderedImage() else { return [payload.shareText] }
+        return [ShareCardItem(card: card, title: payload.story.title)]
     }
 
     /// "More": Apple's share sheet, over this one.
@@ -339,7 +335,7 @@ extension SharePayload {
         if let location, !location.isEmpty { text += ", \(location)" }
         text += ". Shared from BlockParty."
         let line = [dateLabel, time].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
-        var payload = SharePayload(story: ShareStory(title: title, line: line), shareText: text)
+        var payload = SharePayload(story: ShareStory(title: title, line: line, mark: .letter(title)), shareText: text)
         payload.isEvent = true
         return payload
     }
@@ -404,7 +400,8 @@ extension SharePayload {
     }
 
     static func appInvite() -> SharePayload {
-        SharePayload(story: ShareStory(title: "Come see what's happening in town", line: "\(Town.everyday), \(Town.state)"),
+        SharePayload(story: ShareStory(title: "Come see what's happening in town", line: "\(Town.everyday), \(Town.state)",
+                                       mark: .wordmark),
                      shareText: "Come see what's happening in \(Town.everyday). BlockParty has today's events, the town calendar, and a live map.")
     }
 
@@ -436,5 +433,30 @@ nonisolated enum EventLink {
     /// The Event a link names, as a lowercase id. Anything else is nil.
     static func eventID(from url: URL) -> String? {
         YourCode.id(in: url, appHost: host, webPath: webPath)
+    }
+}
+
+/// The card for Apple's share sheet: the picture alone, with its title and picture on the sheet's header, so you see
+/// what goes.
+private final class ShareCardItem: NSObject, UIActivityItemSource {
+    let card: UIImage
+    let title: String
+
+    init(card: UIImage, title: String) {
+        self.card = card
+        self.title = title
+    }
+
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { card }
+
+    func activityViewController(_ controller: UIActivityViewController,
+                                itemForActivityType activityType: UIActivity.ActivityType?) -> Any? { card }
+
+    func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
+        let metadata = LPLinkMetadata()
+        metadata.title = title
+        metadata.imageProvider = NSItemProvider(object: card)
+        metadata.iconProvider = NSItemProvider(object: card)
+        return metadata
     }
 }

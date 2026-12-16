@@ -207,7 +207,7 @@ final class ShareSheetTests: XCTestCase {
         for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false), ("none", 150, 188, false)] {
             let picture = name == "none" ? nil : Self.solid(width: width, height: height)
             let story = ShareStory(title: "Market at the Meadow", line: "Tue, Dec 8 · 3 PM",
-                                   photo: picture == nil ? nil : Self.photo, bare: bare)
+                                   photo: picture == nil ? nil : Self.photo, bare: bare, mark: .letter("Market"))
             let renderer = ImageRenderer(content: ShareCard(story: story, look: nil, photo: picture))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
