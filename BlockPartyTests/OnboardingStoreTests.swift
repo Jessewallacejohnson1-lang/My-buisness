@@ -167,6 +167,55 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(done.step, .profile, "an unfinished account picks up at the first question")
     }
 
+    // MARK: No account found (BP app onboarding 68)
+
+    func testLogInWithAppleOrGoogleAndNoFinishedAccountAsksFirst() {
+        let store = OnboardingStore(defaults: defaults)
+        store.open(.logIn)
+        store.loggedIn(onboarded: false, name: "Sam Rivera", way: .google)
+        XCTAssertEqual(store.noAccount, .init(way: .google, name: "Sam Rivera"), "Log in promised an old account")
+        XCTAssertEqual(store.account, .logIn, "Log in stays under the sheet")
+        XCTAssertEqual(store.step, .welcome, "not onboarding's first question yet")
+        store.createAnyway()
+        XCTAssertNil(store.noAccount)
+        XCTAssertNil(store.account)
+        XCTAssertEqual(store.step, .profile, "Create account goes on with the account just made")
+        XCTAssertEqual(store.firstName, "Sam", "Google's name still fills the boxes")
+    }
+
+    func testLogInAnotherWayLeavesLogInUp() {
+        let store = OnboardingStore(defaults: defaults)
+        store.open(.logIn)
+        store.loggedIn(onboarded: false, way: .apple)
+        store.noAccountClosed()
+        XCTAssertNil(store.noAccount)
+        XCTAssertEqual(store.account, .logIn)
+        XCTAssertEqual(store.step, .welcome)
+    }
+
+    func testOnlyLogInAsksAndAFinishedAccountGoesIn() {
+        let welcome = OnboardingStore(defaults: defaults)
+        welcome.loggedIn(onboarded: false, way: .apple)
+        XCTAssertNil(welcome.noAccount, "the Welcome's Continue makes an account at once")
+        XCTAssertEqual(welcome.step, .profile)
+        welcome.reset()
+        welcome.open(.logIn)
+        welcome.loggedIn(onboarded: true, way: .apple)
+        XCTAssertNil(welcome.noAccount)
+        XCTAssertTrue(welcome.finished, "a finished account goes straight in")
+        welcome.reset()
+        welcome.open(.logIn)
+        welcome.loggedIn(onboarded: false)
+        XCTAssertNil(welcome.noAccount, "an email Log in picks up where it stopped, as before")
+    }
+
+    func testTheWordsNameTheOtherWays() {
+        XCTAssertEqual(NoAccountSheet.words(for: .apple),
+                       "This Apple ID has no BlockParty account. Made yours with email or Google? Log in that way.")
+        XCTAssertEqual(NoAccountSheet.words(for: .google),
+                       "This Google account has no BlockParty account. Made yours with email or Apple? Log in that way.")
+    }
+
     func testSignedOutTheNextAccountStartsFromTheWelcome() {
         // The tabs were open: the hello pill's last look is kept.
         defaults.set(Date().timeIntervalSince1970, forKey: HelloDrop.lastSeenKey)

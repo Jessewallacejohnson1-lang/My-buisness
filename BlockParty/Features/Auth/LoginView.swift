@@ -129,6 +129,25 @@ final class AccountForm {
 
     var mail: String { email.trimmingCharacters(in: .whitespaces) }
 
+    /// What the code box keeps of what's typed or pasted: a six-digit run when there is one ("Your code is 123456",
+    /// even beside a date), else the digits in order ("123 456", a code being typed), up to 6 (onboarding-fixes 02).
+    nonisolated static func codeDigits(_ text: String) -> String {
+        let digit = { (c: Character) in c.isASCII && c.isNumber }
+        if let code = text.split(whereSeparator: { !digit($0) }).first(where: { $0.count == 6 }) { return String(code) }
+        return String(text.filter(digit).prefix(6))
+    }
+
+    /// The code box after an edit: a paste or Mail's code (several characters at once) that holds a whole code replaces
+    /// what was typed, so "12" then a pasted "123456" is 123456; anything else keeps `codeDigits` of it all.
+    nonisolated static func code(after old: String, typed: String) -> String {
+        guard typed.count > old.count + 1 else { return codeDigits(typed) }
+        let added = typed.difference(from: old).insertions.compactMap { change -> Character? in
+            if case let .insert(_, character, _) = change { character } else { nil }
+        }
+        let pasted = codeDigits(String(added))
+        return pasted.count == 6 ? pasted : codeDigits(typed)
+    }
+
     nonisolated static func looksLikeEmail(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
     }
@@ -307,6 +326,8 @@ struct AccountFields: View {
 
     private enum Field { case email, password, code }
     @FocusState private var focus: Field?
+    /// The unseen code field's caret, held after the last digit as the drawn one is.
+    @State private var codeCaret: TextSelection?
     @State private var showPassword = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -454,26 +475,36 @@ struct AccountFields: View {
         .monospacedDigit()
         // The field over it reads the code out.
         .accessibilityHidden(true)
+        // The box hugs the slots, 18 pt each side (242 pt, about 60% of a 402 pt phone), in the middle of the screen
+        // (onboarding-fixes 04, Jesse's pick on the mock).
         .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .frame(minHeight: 56)
         .background(Hue.hingeWhite, in: shape)
         .whiteBoxEdge(shape, focused: focus == .code)
         .overlay {
-            TextField("", text: $form.code)
+            TextField("", text: $form.code, selection: $codeCaret)
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .focused($focus, equals: .code)
                 .foregroundStyle(.clear)
                 .tint(.clear)
-                .padding(.horizontal, 18)
+                // The whole box is the field, so a touch and hold anywhere on it gets Paste (onboarding-fixes 02): a
+                // text field is as tall as its font's line, so its unseen font is the box's height, not the digits'.
+                .font(.glyph(44))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Code")
-                .onChange(of: form.code) { _, typed in
-                    let kept = String(typed.filter(\.isNumber).prefix(6))
+                .onChange(of: form.code) { old, typed in
+                    let kept = AccountForm.code(after: old, typed: typed)
                     if kept != typed { form.code = kept }
                 }
+                // A tap on the box mustn't move where the next digit goes; Select and Select All still select.
+                .onChange(of: codeCaret) { _, caret in
+                    guard case let .selection(range)? = caret?.indices, range.isEmpty,
+                          range.lowerBound != form.code.endIndex else { return }
+                    codeCaret = TextSelection(insertionPoint: form.code.endIndex)
+                }
         }
-        .contentShape(shape)
-        .onTapGesture { focus = .code }
+        .frame(maxWidth: .infinity)
         .padding(.top, 24)
     }
 

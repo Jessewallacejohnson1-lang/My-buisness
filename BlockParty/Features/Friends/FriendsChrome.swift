@@ -85,6 +85,8 @@ extension FriendsTitleBar where Trailing == EmptyView {
 /// Search's field, without Cancel.
 struct FriendsSearchField: View {
     @Binding var words: String
+    /// The grey words before anything is typed (the Groups tab's "Find Groups!", friends 18).
+    var prompt = "Search"
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -96,7 +98,7 @@ struct FriendsSearchField: View {
                 .padding(.leading, SearchMetric.fieldIconLead)
                 .padding(.trailing, SearchMetric.fieldIconGap)
                 .accessibilityHidden(true)
-            TextField("Search", text: $words, prompt: Text("Search").foregroundStyle(Hue.searchFaint))
+            TextField(prompt, text: $words, prompt: Text(prompt).foregroundStyle(Hue.searchFaint))
                 .font(.sans(16))
                 .foregroundStyle(Hue.ink)
                 .focused($focused)

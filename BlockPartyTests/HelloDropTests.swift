@@ -274,9 +274,9 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(item.message(town: [])?.target, .person(kate))
         XCTAssertEqual(item.message(town: [])?.logo, URL(string: "https://x/kate.jpg"))
         XCTAssertEqual(item.message(town: [])?.photo, true)
-        XCTAssertEqual(item.row().name, "Kate Moore")
-        XCTAssertEqual(item.row().words, "accepted your friend request.")
-        XCTAssertEqual(item.row().picture, .photo("https://x/kate.jpg"))
+        XCTAssertEqual(item.row(town: []).name, "Kate Moore")
+        XCTAssertEqual(item.row(town: []).words, "accepted your friend request.")
+        XCTAssertEqual(item.row(town: []).picture, .photo("https://x/kate.jpg"))
     }
 
     /// After a final, ahead of who joined.
@@ -354,11 +354,37 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(found.first?.eventId, "b", "the newest")
         let item = HelloItem(what: .added(found[0]), at: now)
         XCTAssertEqual(item.message(town: feed(cards), now: now)?.text, "Clemens Library added 2 events")
-        XCTAssertEqual(item.row(now: now).words, "added 2 events.")
+        XCTAssertEqual(item.row(now: now, town: feed(cards)).words, "added 2 events.")
         XCTAssertEqual(item.id, "added:Clemens Library:2026-10-21", "one item a day for each")
         let one = HelloItem(what: .added(HelloItem.Added.found(Array(cards.prefix(1)), now: now)[0]), at: now)
         XCTAssertEqual(one.message(town: feed(cards), now: now)?.text, "Clemens Library added an event")
-        XCTAssertEqual(one.row(now: now).words, "added an event: Board Game Night, Fri 6 PM.")
+        XCTAssertEqual(one.row(now: now, town: feed(cards)).words, "added an event: Board Game Night, Fri 6 PM.")
+    }
+
+    /// The bell's row says the pill's number (added-pill 07): only the item's Events still on the Town feed, each once.
+    /// One left reads as that Event, not the newest kept; none left names no number.
+    func testTheBellRowCountsWhatThePillCounts() {
+        let now = town("2026-10-21 09:00")
+        var five = (1...5).map { card("r\($0)", followed: "ROCORI", found: "2026-10-21 0\($0):00") }
+        five[0] = FeedCardItem(UpcomingEvent(id: "r1", title: "Fish Fry", eventDate: "2026-10-22", startTime: "5 PM",
+                                             location: nil, goingCount: 0, createdAt: ""))
+        five[0].followed = "ROCORI"
+        five[0].createdAt = town("2026-10-21 01:00")
+        guard let added = HelloItem.Added.found(five, now: now).first else { return XCTFail("one item") }
+        XCTAssertEqual(added.ids.count, 5)
+        let item = HelloItem(what: .added(added), at: now)
+
+        let two = feed([five[1], five[3], five[3]])
+        XCTAssertEqual(item.message(town: two, now: now)?.text, "ROCORI added 2 events")
+        XCTAssertEqual(item.row(now: now, town: two).words, "added 2 events.")
+
+        let one = feed([five[0]])
+        XCTAssertEqual(item.message(town: one, now: now)?.text, "ROCORI added an event")
+        XCTAssertEqual(item.row(now: now, town: one).words, "added an event: Fish Fry, Tomorrow 5 PM.",
+                       "the one still on the feed, not the newest kept")
+
+        XCTAssertNil(item.message(town: [], now: now))
+        XCTAssertEqual(item.row(now: now, town: []).words, "added events.", "none left: no number")
     }
 
     /// The bell's when stays short: the day word, the weekday within the week, else the date.
@@ -566,7 +592,7 @@ final class HelloDropTests: XCTestCase {
         let item = HelloItem(what: .added(failed[0]), at: now)
         XCTAssertEqual(item.message(town: feed(cards), now: now)?.logo, rocori)
         XCTAssertEqual(item.message(town: feed(cards), now: now)?.photo, false, "a logo, whole on its white disc")
-        XCTAssertEqual(item.row(now: now).picture, .logo(rocori), "the bell's row, the same")
+        XCTAssertEqual(item.row(now: now, town: []).picture, .logo(rocori), "the bell's row, the same")
 
         let crest = FollowRow(targetType: .team, targetId: "u-rocori", name: "ROCORI", kind: "team",
                               picture: "https://x/rocori-crest.png", pictureKind: "logo")
@@ -608,7 +634,7 @@ final class HelloDropTests: XCTestCase {
         let porch = HelloItem(what: .added(added(porchNight, follows: [kay])!), at: now)
         XCTAssertEqual(porch.message(town: feed([porchNight]), now: now)?.logo, URL(string: "https://x/kay.jpg"))
         XCTAssertEqual(porch.message(town: feed([porchNight]), now: now)?.photo, true, "a person's photo, round")
-        XCTAssertEqual(porch.row(now: now).picture, .place(URL(string: "https://x/kay.jpg")))
+        XCTAssertEqual(porch.row(now: now, town: []).picture, .place(URL(string: "https://x/kay.jpg")))
 
         let city = FollowRow(targetType: .page, targetId: "city", name: "City of St. Joseph", kind: "City government",
                              picture: "https://x/city.png", pictureKind: "logo")
@@ -620,7 +646,7 @@ final class HelloDropTests: XCTestCase {
         let none = HelloItem(what: .added(added(library, follows: [kay, city])!), at: now)
         XCTAssertNil(none.message(town: feed([library]), now: now)?.logo, "nothing known: no other host's or Place's picture")
         XCTAssertEqual(none.message(town: feed([library]), now: now)?.letter, "C", "the name's first letter")
-        XCTAssertEqual(none.row(now: now).picture, .logo(nil), "the bell's white disc, with its letter")
+        XCTAssertEqual(none.row(now: now, town: []).picture, .logo(nil), "the bell's white disc, with its letter")
     }
 
     /// A post as a Place (business-accounts 15) carries no source name, only its host row: the Place's own Following
@@ -662,7 +688,7 @@ final class HelloDropTests: XCTestCase {
         let line = item.message(town: feed([hosted("a", followed: Town.townPage, host: "")]), now: now)
         XCTAssertEqual(line?.logo, Town.logoURL)
         XCTAssertEqual(line?.pictures(), FeedPictures(), "in the app: nothing to read")
-        XCTAssertEqual(item.row(now: now).picture, .logo(Town.logoURL), "the bell's row, the same")
+        XCTAssertEqual(item.row(now: now, town: []).picture, .logo(Town.logoURL), "the bell's row, the same")
     }
 
     /// One saved before this change with no picture (a photo, by its old default) still gets the letter on the bell.
@@ -671,7 +697,7 @@ final class HelloDropTests: XCTestCase {
                                                          title: "Board Game Night", eventDate: nil, startTime: nil,
                                                          count: 1, picture: nil, pictureIsPhoto: true, photo: nil)),
                             at: town("2026-10-21 09:00"))
-        XCTAssertEqual(old.row().picture, .logo(nil))
+        XCTAssertEqual(old.row(town: []).picture, .logo(nil))
         XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.photo, false)
         XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.letter, "C")
     }
@@ -781,14 +807,14 @@ final class HelloDropTests: XCTestCase {
     func testThePillAndTheBellSayEachKind() {
         let joined = HelloItem(what: .joined(sam), at: Date())
         XCTAssertEqual(joined.message(town: [])?.text, "Sam joined BlockParty")
-        XCTAssertEqual(joined.row().name, "Sam Rivera")
-        XCTAssertEqual(joined.row().words, "joined BlockParty.")
-        XCTAssertEqual(joined.row().picture, .photo("https://x/sam.jpg"))
+        XCTAssertEqual(joined.row(town: []).name, "Sam Rivera")
+        XCTAssertEqual(joined.row(town: []).words, "joined BlockParty.")
+        XCTAssertEqual(joined.row(town: []).picture, .photo("https://x/sam.jpg"))
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
         XCTAssertEqual(score.message(town: [])?.text, "Johnnies beat Gusties 33–23")
         XCTAssertEqual(score.message(town: [])?.tint, 0xBC0E33)
-        XCTAssertEqual(score.row().name, "Johnnies")
-        XCTAssertEqual(score.row().words, "beat Gusties 33–23.")
+        XCTAssertEqual(score.row(town: []).name, "Johnnies")
+        XCTAssertEqual(score.row(town: []).words, "beat Gusties 33–23.")
         XCTAssertEqual(HelloItem.Final(final([33, 23], mine: 0))?.teamPage?.id, "4f0b2c1e-0000-4000-8000-000000000001",
                        "a final opens its team's page")
         XCTAssertNil(HelloItem.Final(final([23, 33], mine: 1))?.teamPage, "a team from away has none")
@@ -799,9 +825,9 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(kept?.oneSport, nil, "an item kept before reads as before")
         let first = HelloItem(what: .moment(.firstEvent), at: Date())
         XCTAssertNil(first.message(town: []), "drawn with its tick")
-        XCTAssertEqual(first.row().name, "You")
-        XCTAssertEqual(first.row().words, "attended your first event!")
-        XCTAssertEqual(first.row().picture, .tick)
+        XCTAssertEqual(first.row(town: []).name, "You")
+        XCTAssertEqual(first.row(town: []).words, "attended your first event!")
+        XCTAssertEqual(first.row(town: []).picture, .tick)
         XCTAssertNil(HelloItem.Final(final([1, 0], mine: 5)), "a final with no side of yours isn't kept")
     }
 

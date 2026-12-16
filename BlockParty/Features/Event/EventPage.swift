@@ -75,6 +75,8 @@ struct EventPage: View {
     /// The page's width, for the picture's sizes, which scale with it. Width, never height: nothing the
     /// scroll reads back may set its own content size (swift-traps).
     @State private var width: CGFloat = EventLook.mockWidth
+    /// The page's safe area at the top, where the photo card counts its top from (`lookHero`).
+    @State private var safeTop: CGFloat = 62
     /// Apple's add-to-Calendar sheet, from a game's day row, with the entry as it was at the tap: one
     /// called off or ending while the sheet is up keeps its sheet, and Cancel.
     @State private var calendarShown = false
@@ -325,6 +327,9 @@ struct EventPage: View {
         // The picture runs up under the status bar, and the white page lays out from the screen's top too; a
         // game's page starts below it.
         .ignoresSafeArea(edges: game == nil || gamePhoto != nil ? .top : [])
+        // The page's own safe area at the top, which the back button keeps to: the clock's band on a pushed page, about
+        // nothing in a sheet (Start a group's). Never the scroll's offset or content size (swift-traps).
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         // A game's page is its teams' colors from edge to edge, fixed while the page scrolls over them
         // (game-card 08); an Event's is its picture's colour, near-black at the foot, fixed the same way. With no
         // photo, Apple Music's ground in the host's colour, the same down the page from 600 pt.
@@ -623,14 +628,8 @@ struct EventPage: View {
                 heroPicture(url: url, picture: picture, isFlyer: flyer == url, aspect: aspect(of: url, picture))
             }
         }
-        // Under the back button, which keeps to the safe area while the page runs under the clock: a plain read of the
-        // window's, never the scroll's own geometry (swift-traps).
+        // Under the back button, which keeps to the page's safe area while the page runs under the clock (`safeTop`).
         .padding(.top, safeTop + EventLook.cardTop)
-    }
-
-    /// The window's safe area at the top, as `HelloDrop` reads it.
-    private var safeTop: CGFloat {
-        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.top ?? 62
     }
 
     /// The card's size for a picture in the hero.

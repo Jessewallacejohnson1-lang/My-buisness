@@ -7,6 +7,10 @@ The 81 lines of sources/spots/found-by-address.yaml were found this way by hand:
 that names it, found a second time by a separate search, then turned into a point by the US Census geocoder (free,
 public domain, answers from the cloud in half a second). This is the same, every morning, for the lines that are new.
 
+An Event whose reader says it is held elsewhere and gives no place words (where.no_venue: a Bound meet or tournament,
+BP app inside-cards 44) is looked up too, by its title, dates, host and source page (inside-cards 45). Where the two
+searches agree it gets the venue's name as its place line along with its spot; never its host's.
+
 `prepare` takes the place lines of upcoming Events that have no spot and nothing giving one, at most MAX, the soonest
 Event first, and lays them on one batch for two helpers (sources/models/venue-spot.md). A line another Event of ours
 already got a spot for is copied, with no search. A line looked at in the last RETRY_DAYS (found or not) is left alone,
@@ -45,6 +49,7 @@ MAX = 8            # place lines looked up a morning: two helpers, about three s
 RETRY_DAYS = 14    # a line looked at and not found waits this long
 KINDS = ("venue", "school", "weak", "none")  # whose page the address is on: the venue's, its school's, a listing site's
 READINGS = ("venues.jsonl", "venues-2.jsonl")  # the two helpers' answers
+TOWN = spots.TOWNS[spots.DEFAULT]  # home: a venue in another town ends its place line with the town
 
 SUFFIX = {"st": "street", "ave": "avenue", "rd": "road", "dr": "drive", "blvd": "boulevard", "ln": "lane", "ct": "court",
           "hwy": "highway", "pkwy": "parkway", "cty": "county", "co": "county", "n": "north", "s": "south", "e": "east",
@@ -114,7 +119,19 @@ def judge(a, b, geo=geocode):
     except RuntimeError as e:
         return "later", str(e)
     return "keep", {"lat": got["lat"], "lng": got["lng"], "address": got["matched"].title().replace(", Mn,", ", MN,"),
-                    "page": main.get("page") or ""}
+                    "page": main.get("page") or "", "place": str(main.get("place") or "").strip(), "town": parts(got["matched"])[2]}
+
+
+def judge_held(a, b, host_at, geo=geocode):
+    """judge, for a held-elsewhere Event: also a venue name to show, and never its host's spot."""
+    verdict, got = judge(a, b, geo)
+    if verdict != "keep":
+        return verdict, got
+    if not got["place"]:
+        return "no", "the answer names no venue"
+    if host_at and where.metres(tuple(host_at), (got["lat"], got["lng"])) <= find_spots.NEAR:
+        return "no", "the venue found is its host's own"
+    return verdict, got
 
 
 # --- Which lines ------------------------------------------------------------------------------------------------
@@ -122,17 +139,24 @@ def judge(a, b, geo=geocode):
 def todo(db, today, given, most=MAX):
     """(lines to look up, lines to copy, how many wait for another morning). `given(row)`: the registry or a hand file
     gives this Event a spot, so the morning's map step places it."""
-    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,lat,lng,no_place,spot_looked_at"
+    rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,source_uid,source_url,lat,lng,no_place,spot_looked_at"
                          f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
     known = {}  # a line's spot where one of ours put it: the line, and only if every such Event agrees
     for r in every_row(db, "club_events?select=location,lat,lng&spot_looked_at=not.is.null&lat=not.is.null"):
         known.setdefault(r["location"], set()).add((round(r["lat"], 5), round(r["lng"], 5)))
-    lines = {}
+    lines, held = {}, {}
     for r in rows:
         if r["location"] and r.get("lat") is None and not r.get("no_place"):
             lines.setdefault(r["location"], []).append(r)
+        elif where.no_venue(r["location"], r.get("source_uid")):  # held elsewhere, no place words: by title and host
+            held.setdefault((r["title"], r["place_entry_id"]), []).append(r)
     cutoff = (today - timedelta(days=RETRY_DAYS)).isoformat()
     lookups, copies = [], []
+    for (title, host), rs in held.items():
+        if not any((r.get("spot_looked_at") or "")[:10] >= cutoff for r in rs):
+            lookups.append({"line": "", "ids": [r["id"] for r in rs], "dates": sorted({r["event_date"] for r in rs}),
+                            "source": rs[0].get("source_url") or "", "events": len(rs), "first": rs[0]["event_date"],
+                            "host": host, "title": title})
     for line, rs in lines.items():
         if any(given(r) for r in rs):
             continue
@@ -145,8 +169,9 @@ def todo(db, today, given, most=MAX):
     return lookups[:most], copies, max(len(lookups) - most, 0)
 
 
-def prepare(folder, db, today, given=None):
-    """Lays out the batch for the helpers and found.json: the lines to look up, and the copies keep makes."""
+def prepare(folder, db, today, given=None, host_at=None):
+    """Lays out the batch for the helpers and found.json: the lines to look up, and the copies keep makes.
+    `host_at(entry id)`: its spot, which a held-elsewhere Event's venue must not be."""
     for name in READINGS:  # an earlier prepare's answers: their keys were other venues'
         (folder.parent / name).unlink(missing_ok=True)
     if folder.exists():
@@ -158,6 +183,7 @@ def prepare(folder, db, today, given=None):
         entries = registry.load(root)[0]
         places = where.Where(entries, spots.TOWNS[spots.DEFAULT], where.hand_spots(root))
         given = lambda r: places.where(r["location"], None, r["place_entry_id"])["spot"] is not None
+        host_at = lambda host: places.where(None, None, host)["spot"]
     try:
         lookups, copies, later = todo(db, today, given)
     except DbError as e:  # club_events.spot_looked_at isn't applied yet: the morning goes on without this step
@@ -165,17 +191,26 @@ def prepare(folder, db, today, given=None):
         return []
     for i, v in enumerate(lookups, 1):
         v["key"] = f"v{i}"
+        if "ids" in v and host_at:
+            at = host_at(v["host"])
+            v["host_at"] = list(at) if at and at != where.NOWHERE else None
     (folder / "found.json.new").write_text(json.dumps({"today": str(today), "lines": lookups, "copies": copies, "later": later},
                                                   indent=1, ensure_ascii=False))
     (folder / "found.json.new").replace(folder / "found.json")  # whole or not at all
     if lookups:
-        (folder / "batch.txt").write_text("\n".join(json.dumps({"venue": v["key"], "line": v["line"], "posted_by": v["host"],
-                                                                 "for_example": v["title"], "events": v["events"],
-                                                                 "first": v["first"]}, ensure_ascii=False)
-                                                    for v in lookups) + "\n")
+        (folder / "batch.txt").write_text("\n".join(json.dumps(batch_line(v), ensure_ascii=False) for v in lookups) + "\n")
     print(f"[venues] {len(lookups)} place lines to look up, {len(copies)} to copy, {later} for another morning"
           + (f" ({folder / 'batch.txt'})" if lookups else ""))
     return lookups
+
+
+def batch_line(v):
+    """One helper line: a place line, or a held-elsewhere Event's title, dates and source page (venue-spot.md)."""
+    if "ids" in v:
+        return {"venue": v["key"], "held_elsewhere": v["title"], "dates": v["dates"], "posted_by": v["host"],
+                "source": v["source"], "events": v["events"], "first": v["first"]}
+    return {"venue": v["key"], "line": v["line"], "posted_by": v["host"], "for_example": v["title"], "events": v["events"],
+            "first": v["first"]}
 
 
 # --- Keep -------------------------------------------------------------------------------------------------------
@@ -197,11 +232,22 @@ def take_down(line):
             f"where location = {q} and spot_looked_at is not null;")
 
 
-def mark(db, today, line, now, at=None):
-    """The upcoming Events at this line: looked at now, and given the spot when there is one."""
+def mark(db, today, line, now, at=None, ids=None, place=None):
+    """The upcoming Events at this line: looked at now, and given the spot when there is one. A held-elsewhere lookup's
+    Events (`ids`) by id, with the venue's name as their place line."""
     body = {"spot_looked_at": now, **({"lat": at[0], "lng": at[1]} if at else {})}
+    if ids:
+        db.rest("PATCH", f"club_events?id=in.({','.join(ids)})", {**body, **({"location": place, "no_place": False} if at else {})},
+                prefer="return=minimal")
+        return
     db.rest("PATCH", f"club_events?location=eq.{urllib.parse.quote(line, safe='')}&status=eq.approved"
                      f"&event_date=gte.{today}&lat=is.null", body, prefer="return=minimal")
+
+
+def take_down_held(ids):
+    """take_down for a held-elsewhere lookup's Events: no place line, no spot, never looked at again."""
+    return (f"update public.club_events set location = null, lat = null, lng = null, spot_looked_at = now() + interval '5 years' "
+            f"where id in ({', '.join(repr(i) for i in ids)});")
 
 
 def keep(run_, dry_run=False, geo=geocode):
@@ -232,18 +278,23 @@ def kept_lines(run_, dry_run, geo):
             put.append(f"- Spot copied: {c['line']} ({c['events']}): the spot another Event at this line got by address"
                        + (" (dry run: nothing written)" if dry_run else ""))
         for v in found["lines"]:
-            verdict, got = judge(readings[0].get(v["key"]), readings[1].get(v["key"]), geo)
+            a, b = readings[0].get(v["key"]), readings[1].get(v["key"])
+            ids = v.get("ids")
+            verdict, got = judge_held(a, b, v.get("host_at"), geo) if ids else judge(a, b, geo)
+            name = f"{v['title']} ({v['host']}, held elsewhere)" if ids else v["line"]
             if verdict == "later":  # not marked: tried again tomorrow
-                left.append(f"- No spot by address yet: {v['line']}: {got}; tried again tomorrow")
+                left.append(f"- No spot by address yet: {name}: {got}; tried again tomorrow")
             elif verdict == "no":
                 if not dry_run:
-                    mark(run_.db, run_.today, v["line"], now)
-                left.append(f"- No spot by address: {v['line']} ({v['events']}): {got}; looked at again in {RETRY_DAYS} days")
+                    mark(run_.db, run_.today, v["line"], now, ids=ids)
+                left.append(f"- No spot by address: {name} ({v['events']}): {got}; looked at again in {RETRY_DAYS} days")
             else:
+                place = ids and where.place_line(got["place"], got["town"].title(), TOWN["label"])
                 if not dry_run:
-                    mark(run_.db, run_.today, v["line"], now, [got["lat"], got["lng"]])
-                put.append(f"- Spot by address: {v['line']} ({v['events']}): {got['address']}, from {got['page']}; two searches "
-                           f"found it. Wrong? Take it down with a migration: {take_down(v['line'])}"
+                    mark(run_.db, run_.today, v["line"], now, [got["lat"], got["lng"]], ids, place)
+                put.append(f"- Spot by address: {name + ' at ' + place if ids else name} ({v['events']}): {got['address']}, "
+                           f"from {got['page']}; two searches found it. Wrong? Take it down with a migration: "
+                           f"{take_down_held(ids) if ids else take_down(v['line'])}"
                            + (" (dry run: nothing written)" if dry_run else ""))
     except DbError as e:
         left.append(f"[morning] venue spots failed: {' '.join(str(e).split())[:200]}")
@@ -374,6 +425,59 @@ def selftest():
         lines = keep(r2, geo=lambda a: geo("down"))
         ok(not [c for c in r2.db.calls if c[0] == "PATCH" and "Known" not in c[1]] and any("tried again tomorrow" in l for l in lines),
            "a geocoder that didn't answer marks no looked-up line (a copy needs none)")
+
+    # A held-elsewhere Event with no place words (inside-cards 45): looked up by title, dates, host and source page.
+    held = [{"id": "h1", "title": "State Meet", "event_date": "2026-11-20", "location": None, "place_entry_id": "kennedy",
+             "source_uid": "bound:1", "source_url": "https://gobound.com/1", "lat": 45.5, "lng": -94.3},
+            {"id": "h2", "title": "State Meet", "event_date": "2026-11-21", "location": "", "place_entry_id": "kennedy",
+             "source_uid": "bound:2", "source_url": "https://gobound.com/2", "no_place": True},
+            {"id": "h3", "title": "Show", "event_date": "2026-11-22", "location": None, "place_entry_id": "kennedy",
+             "source_uid": "page:3"},
+            {"id": "h4", "title": "Old Meet", "event_date": "2026-11-23", "location": None, "place_entry_id": "kennedy",
+             "source_uid": "bound:4", "spot_looked_at": "2026-11-05T12:00:00+00:00"}]
+
+    class HeldDb(Db):
+        def rest(self, method, path, body=None, prefer=None):
+            self.calls.append((method, path, body))
+            if method == "GET":
+                return held if "offset=0" in path and "spot_looked_at=not.is.null" not in path else []
+
+    lookups = todo(HeldDb(), today, lambda r: True)[0]
+    ok([(v["title"], v["ids"], v["dates"], v["source"]) for v in lookups]
+       == [("State Meet", ["h1", "h2"], ["2026-11-20", "2026-11-21"], "https://gobound.com/1")],
+       f"a held-elsewhere Event is picked by title and host, whatever spot it holds; not one at its host, nor tried lately: {lookups}")
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "morning"
+        r = Run(folder, today, HeldDb())
+        prepare(folder / "venues", r.db, today, given=lambda x: True, host_at=lambda h: (45.5, -94.3))
+        line = json.loads((folder / "venues" / "batch.txt").read_text())
+        ok(line == {"venue": "v1", "held_elsewhere": "State Meet", "dates": ["2026-11-20", "2026-11-21"], "posted_by": "kennedy",
+                    "source": "https://gobound.com/1", "events": 2, "first": "2026-11-20"}, f"its batch line: {line}")
+
+        def answer(*pair):
+            for n, a in zip(READINGS, pair):
+                (folder / n).write_text(json.dumps(dict(a, venue="v1")) + "\n")
+            for f in folder.glob("venues/kept*.json"):
+                f.unlink()
+            r.db.calls.clear()
+            lines = keep(r, geo=geo)
+            return [(p, b) for m, p, b in r.db.calls if m == "PATCH"], lines
+
+        patches, lines = answer(ans(good, place="Fergus Falls Ice Arena"), ans(good, "weak", place="Ice Arena"))
+        ok(len(patches) == 1 and patches[0][0] == "club_events?id=in.(h1,h2)"
+           and {k: patches[0][1].get(k) for k in ("lat", "location", "no_place")}
+           == {"lat": 46.28601, "location": "Fergus Falls Ice Arena", "no_place": False},
+           f"two agreeing answers set its pin and its place line: {patches}")
+        ok(any("State Meet (kennedy, held elsewhere) at Fergus Falls Ice Arena" in l and "where id in ('h1', 'h2')" in l for l in lines),
+           f"a report line with its take-down: {lines}")
+        patches, lines = answer(ans(good, place="Arena"), ans("9 Far Rd, Detroit Lakes, MN 56501", place="Far Rink"))
+        ok(len(patches) == 1 and set(patches[0][1]) == {"spot_looked_at"}, f"answers that differ set nothing but the look: {patches}")
+        patches, _ = answer(ans(good, place="Arena"), ans(good, "weak", place="Arena"))
+        ok(patches[0][1].get("location") == "Arena, Fergus Falls", f"a venue in another town ends with its town: {patches}")
+        patches, _ = answer(ans(good), ans(good))
+        ok(len(patches) == 1 and set(patches[0][1]) == {"spot_looked_at"}, "an answer naming no venue sets nothing")
+    ok(judge_held(ans(good, place="Kennedy"), ans(good, place="Kennedy"), (46.28601, -96.0692), geo)[0] == "no",
+       "a venue at its host's own spot is never kept")
 
     class Broken(Db):
         def rest(self, method, path, body=None, prefer=None):

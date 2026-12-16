@@ -363,6 +363,36 @@ final class FeedShortCountTests: XCTestCase {
             XCTAssertEqual(FeedEventCardActionRow.shortCount(value), expected, "\(value)")
         }
     }
+
+    /// Plain icons, no grey pill behind the heart, comment or share (BP app post-card 01, Jesse 2026-12-15:
+    /// "remove the circles around the heart and share"). Drawn on nothing, the row's only opaque pixels are
+    /// its ink; a pill would fill hundreds with `Hue.actionPill`.
+    @MainActor
+    func testTheRowDrawsNoPill() throws {
+        let row = FeedEventCardActionRow(
+            kind: .posting, commentCount: 3,
+            state: .constant(FeedCardActionState(likeCount: 12, isLiked: false)),
+            reduceMotion: true, autoplayStep: 0, onLike: nil, onComment: {}, onShare: nil
+        )
+        .frame(width: 390)
+        let renderer = ImageRenderer(content: row)
+        renderer.scale = 1
+        renderer.isOpaque = false
+        let image = try XCTUnwrap(renderer.cgImage)
+        let width = image.width, height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8,
+                                              bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var pill = 0, ink = 0
+        for i in stride(from: 0, to: bytes.count, by: 4) where bytes[i + 3] > 240 {
+            let (r, g, b) = (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
+            if r > 200, g > 200, b > 200 { pill += 1 } else if max(r, g, b) < 90 { ink += 1 }
+        }
+        XCTAssertGreaterThan(ink, 50, "the icons and the counts draw")
+        XCTAssertEqual(pill, 0, "no grey pill behind any icon")
+    }
 }
 
 /// A host's logo in its small circle (`LogoFit`, Jesse 2026-10-24, 2026-11-10): a round badge fills the
