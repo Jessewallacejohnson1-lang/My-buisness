@@ -233,8 +233,6 @@ struct FriendsHomePage: View {
                     .padding(.trailing, FriendsCardMetric.createSide)
                     .padding(.bottom, FriendsCardMetric.createBottom)
                     .ignoresSafeArea(edges: .bottom)
-                    // It stays over the tab bar while Find Groups! types, not riding up over the cards.
-                    .ignoresSafeArea(.keyboard)
                     .transition(.opacity)
             }
         }
@@ -257,6 +255,9 @@ struct FriendsHomePage: View {
                     .allowsHitTesting(false)
             }
         }
+        // The tab keeps its size while Find Groups! types, so Create group stays over the tab bar, not riding up
+        // over the cards; a scroll puts the keyboard away (friends 18).
+        .ignoresSafeArea(.keyboard, edges: tab ? .bottom : [])
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $newChat) { NewMessagePage() }
         .sheet(isPresented: $starting) {
