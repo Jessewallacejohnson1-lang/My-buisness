@@ -95,7 +95,11 @@ struct ChatRoomRow: View {
         // Again once you're in: a read that failed, or found the chat closed to you, gets another try.
         .task(id: isIn) {
             #if DEBUG
-            if LaunchFlags.has(.goingChat) { read = ChatAccess(state: .open, isHost: false); return }
+            if LaunchFlags.has(.goingChat) {
+                if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
+                read = ChatAccess(state: .open, isHost: false)
+                return
+            }
             #endif
             guard let chats else { return }
             for wait in ChatThread.joinRetries {

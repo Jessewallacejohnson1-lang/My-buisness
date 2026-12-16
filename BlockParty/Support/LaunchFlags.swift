@@ -572,6 +572,10 @@ nonisolated enum LaunchFlags {
         /// midnight the earlier ones that began the day before. Use it with `-town-samples` to open a sample Event
         /// page.
         case townPartDay = "-town-part-day"
+        /// `-late-rows <seconds>` (with `-town-part`, `-town-part-day` or `-going-chat`) holds the Schedule's sample parts
+        /// and the Going chat's open read that many seconds after the Event page opens (or you Attend), as a slow
+        /// network brings them, so a recording can scroll About up first and see whether it holds still (card-opens-luma 02).
+        case lateRows = "-late-rows"
         /// `-town-photo <url>` (with `-town-samples` or `-daily-samples`) dresses the first sample card (`e1`) and the
         /// Event of the day samples, the poster's too, in that photo as the Event's own (not shown
         /// whole), for a pale or busy photo no sample has, such as checking the time under the title on a pale gallery
