@@ -12,7 +12,7 @@ import SwiftUI
 
 /// Which of the Welcome's two ways in is up, or which step of Log in's Forgot password. Named as DEBUG
 /// `-onboarding-account` takes them.
-enum OnboardingAccount: String {
+enum OnboardingAccount: String, Codable {
     case create, logIn
     /// Forgot password (onboarding 40, Instagram's flow): the email, the emailed code, a new password.
     case forgot, code, newPassword
@@ -214,6 +214,15 @@ final class AccountForm {
         guard sent == nil else { return sent }
         askForCode(after: .logIn)
         return nil
+    }
+
+    /// Enter the code again after a relaunch (`PendingCode`): its email, where it came from, and Create account's password.
+    func resume(_ kept: PendingCode, password: String?) {
+        email = kept.email
+        codeFor = kept.codeFor
+        if let password { self.password = password }
+        code = ""
+        resent = false
     }
 
     private func askForCode(after way: OnboardingAccount) {

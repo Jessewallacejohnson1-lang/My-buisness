@@ -186,8 +186,8 @@ final class OnboardingStore {
     }
     /// "Come back when you're 13" is up over the birthday step.
     private(set) var tooYoung = false
-    /// Log in or Create account is up over the Welcome (onboarding 27). Never saved: a relaunch
-    /// opens on the Welcome.
+    /// Log in or Create account is up over the Welcome (onboarding 27). Not saved: a relaunch opens on the Welcome,
+    /// but for Enter the code while its code still works (`PendingCode`, BP app onboarding-fixes 01).
     private(set) var account: OnboardingAccount?
     /// Log in's Continue with Apple or Google found no finished account: "No account found" is up (onboarding 68).
     private(set) var noAccount: NoAccount?
@@ -293,6 +293,7 @@ final class OnboardingStore {
         follows = Self.savedFollows(defaults)
         requests = defaults.stringArray(forKey: Self.requestsKey) ?? []
         arrivedBefore = before
+        account = PendingCode.load(defaults)?.way
         #if DEBUG
         // `-facebook-sign-in -town-samples`: the sample neighbours stand in for Facebook friends here.
         if LaunchFlags.has(.facebookSignIn), Supabase.app.mode.samples {
@@ -610,8 +611,9 @@ final class OnboardingStore {
         noAccount = nil
         askingBusiness = false
         businessAnswered = false
-        // Log in stays up: someone on it is there to log in, as after backing out of a new password.
-        if account != .logIn { account = nil }
+        // Log in stays up: someone on it is there to log in, as after backing out of a new password. So does Enter the
+        // code: someone there is waiting for an email (the launch with no account resets).
+        if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
         finished = false
         finishedHere = false
@@ -828,6 +830,14 @@ struct OnboardingFlow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
+        // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
+        .onChange(of: store.account) { _, way in keepPendingCode(way) }
+        .onChange(of: form.resent) { _, sent in if sent { keepPendingCode(store.account) } }
+        // Back on Enter the code after a relaunch: its email, and Create account's password for after the code.
+        .onAppear {
+            guard let kept = PendingCode.load(), store.account == kept.way, form.mail.isEmpty else { return }
+            form.resume(kept, password: PendingCode.password())
+        }
         .sheet(item: Binding(get: { store.noAccount }, set: { if $0 == nil { store.noAccountClosed() } })) { asked in
             NoAccountSheet(way: asked.way, deleting: deletingEmpty, line: noAccountLine,
                            create: go { [store] in
@@ -1253,6 +1263,13 @@ struct OnboardingFlow: View {
                 return nil
             }
         }
+    }
+
+    /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
+    private func keepPendingCode(_ way: OnboardingAccount?) {
+        guard let way, way.takesCode else { return PendingCode.clear() }
+        PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail, sentAt: .now)
+            .save(password: way == .confirm ? form.password : nil)
     }
 
     /// Logged in (an email, a new password, a texted code or Google, which has a name): Your profile's onboarded stamp
