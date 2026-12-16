@@ -172,15 +172,16 @@ final class ProfileModel {
     func load() async {
         await read()
         guard supabase.mode != .live || canDescribe, let uid = try? supabase.userID else { return }
+        // Your Business & networking Going, beside the counts, only while it could offer LinkedIn: the pick already does.
         let api = profiles
-        async let networking = try? api.networkingGoing()
+        let networking = interestIds.contains(LinkedIn.interest) ? nil : Task { try? await api.networkingGoing() }
         let read = try? await profiles.getProfile(uid)
-        let going = await networking
         // Another account came while it was out: that one's own visit reads it.
         guard (try? supabase.userID) == uid else { return }
         if let read { extras = read }
         extrasAnswered = true
-        if let going { networkingGoing = going }
+        guard let going = await networking?.value, (try? supabase.userID) == uid else { return }
+        networkingGoing = going
     }
 
     /// Another account, or none (`AppSession`): nothing of the last one's stays on the page. The

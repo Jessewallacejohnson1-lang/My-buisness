@@ -59,7 +59,7 @@ struct AddLinkedInRow: View {
             .accessibilityLabel("Add your LinkedIn")
             Button(action: hide) {
                 Image(systemName: "xmark")
-                    .font(.glyph(15, weight: .medium))
+                    .font(.glyph(15))
                     .foregroundStyle(Hue.inkSecondary)
                     .frame(width: Metric.close, height: Metric.close)
                     .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
@@ -67,7 +67,7 @@ struct AddLinkedInRow: View {
             }
             .buttonStyle(.press(.squish))
             .padding(.horizontal, -(PageMetric.tapMin - Metric.close) / 2)
-            .accessibilityLabel("Hide")
+            .accessibilityLabel("Hide Add your LinkedIn")
         }
         .frame(height: Metric.height)
         .padding(.top, Metric.top)

@@ -129,23 +129,31 @@ struct ProfileView: View {
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
         .sheet(isPresented: $addingLinkedIn) {
-            LinkedInCard { link in withAnimation(Motion.smooth) { model.linkedin = link.absoluteString } }
+            LinkedInCard { model.linkedin = $0.absoluteString }
         }
+        // The row fades in when your Going offers it, and out on ✕ or a saved link, the tabs gliding with it.
+        .animation(Motion.smooth, value: showsLinkedInRow)
         .onChange(of: auth.accountKey) { linkedInHidden = LinkedIn.hidden(auth.userId) }
+    }
+
+    /// Once your row is read, so a link you saved never flashes the row while it loads.
+    private var showsLinkedInRow: Bool {
+        let samples = LaunchFlags.has(.linkedinRow)
+        return (model.rowRead || samples)
+            && LinkedIn.showsRow(offered: model.linkedInOffered, link: model.linkedin,
+                                 realAccount: model.canDescribe || samples, hidden: linkedInHidden)
     }
 
     /// Add your LinkedIn under your buttons: offered by your pick or your Going, with no link yet (onboarding-fixes 08).
     private var linkedInRow: AddLinkedInRow? {
-        guard LinkedIn.showsRow(offered: model.linkedInOffered, link: model.linkedin,
-                                realAccount: model.canDescribe || LaunchFlags.has(.linkedinRow),
-                                hidden: linkedInHidden) else { return nil }
+        guard showsLinkedInRow else { return nil }
         return AddLinkedInRow {
             Haptics.selection()
             addingLinkedIn = true
         } hide: {
             Haptics.selection()
             LinkedIn.hide(auth.userId)
-            withAnimation(Motion.smooth) { linkedInHidden = true }
+            linkedInHidden = true
         }
     }
 
