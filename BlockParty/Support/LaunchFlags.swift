@@ -282,6 +282,10 @@ nonisolated enum LaunchFlags {
         /// that no a second after the tap, with its shake and line, no sheet and nothing sent (onboardings 25, 39):
         /// `offline` gives the offline line, any other word the taken line.
         case signInRefused = "-sign-in-refused"
+        /// `-log-in-no-account` (with `-onboarding -onboarding-account logIn`): Continue with Apple or Google answers as
+        /// a way with no finished account, so "No account found" opens over Log in (BP app onboarding 68); no sheet,
+        /// nothing signed in or sent, and Log in another way only closes it.
+        case logInNoAccount = "-log-in-no-account"
         /// `-open-business <place id>` (with `-open-tab search`) pushes that Place's page once Search has read its places,
         /// so a place-photos check needs no scrolling; the id is its
         /// `places.id` or its Google `place_id`, with or without `p:`, and a place with no page of its own opens nothing. Its logo, read from the
@@ -568,6 +572,10 @@ nonisolated enum LaunchFlags {
         /// midnight the earlier ones that began the day before. Use it with `-town-samples` to open a sample Event
         /// page.
         case townPartDay = "-town-part-day"
+        /// `-late-rows <seconds>` (with `-town-part`, `-town-part-day` or `-going-chat`) holds the Schedule's sample parts
+        /// and the Going chat's open read that many seconds after the Event page opens (or you Attend), as a slow
+        /// network brings them, so a recording can scroll About up first and see whether it holds still (card-opens-luma 02).
+        case lateRows = "-late-rows"
         /// `-town-photo <url>` (with `-town-samples` or `-daily-samples`) dresses the first sample card (`e1`) and the
         /// Event of the day samples, the poster's too, in that photo as the Event's own (not shown
         /// whole), for a pale or busy photo no sample has, such as checking the time under the title on a pale gallery

@@ -186,9 +186,18 @@ final class OnboardingStore {
     }
     /// "Come back when you're 13" is up over the birthday step.
     private(set) var tooYoung = false
-    /// Log in or Create account is up over the Welcome (onboarding 27). Never saved: a relaunch
-    /// opens on the Welcome.
+    /// Log in or Create account is up over the Welcome (onboarding 27). Not saved: a relaunch opens on the Welcome,
+    /// but for Enter the code while its code still works (`PendingCode`, BP app onboarding-fixes 01).
     private(set) var account: OnboardingAccount?
+    /// Log in's Continue with Apple or Google found no finished account: "No account found" is up (onboarding 68).
+    private(set) var noAccount: NoAccount?
+
+    struct NoAccount: Identifiable, Equatable {
+        let way: SignInWay
+        /// Google's or Apple's name, for Create account's name boxes.
+        let name: String?
+        var id: SignInWay { way }
+    }
 
     /// Profile's answers (tickets 18 and 35), kept on the phone until they reach `town_profiles`
     /// (`saveAnswers`): the first and last name, which nobody sees but Search finds people by (BP app launch-ready
@@ -284,6 +293,7 @@ final class OnboardingStore {
         follows = Self.savedFollows(defaults)
         requests = defaults.stringArray(forKey: Self.requestsKey) ?? []
         arrivedBefore = before
+        account = PendingCode.load(defaults)?.way
         #if DEBUG
         // `-facebook-sign-in -town-samples`: the sample neighbours stand in for Facebook friends here.
         if LaunchFlags.has(.facebookSignIn), Supabase.app.mode.samples {
@@ -521,6 +531,16 @@ final class OnboardingStore {
         forward = false
     }
 
+    /// "No account found"'s Create account: on to the first question with the account just made.
+    func createAnyway() {
+        guard let asked = noAccount else { return }
+        noAccount = nil
+        loggedIn(onboarded: false, name: asked.name)
+    }
+
+    /// "No account found"'s Log in another way, once the empty account is gone: Log in stays.
+    func noAccountClosed() { noAccount = nil }
+
     /// The account is made: on to the first question.
     func created() {
         account = nil
@@ -529,8 +549,14 @@ final class OnboardingStore {
 
     /// Logged in: an account that finished onboarding (on any phone) goes straight in, any other
     /// picks up at the first question, its empty name boxes filled with Google's `name` (onboarding 39): its first
-    /// word the first name, the rest the last.
-    func loggedIn(onboarded: Bool, name google: String? = nil) {
+    /// word the first name, the rest the last. On Log in, Apple or Google (`way`, given only for an account with no
+    /// profile row) asks first ("No account found", onboarding 68): Log in promised an old account, and GoTrue just
+    /// made a new one.
+    func loggedIn(onboarded: Bool, name google: String? = nil, way: SignInWay? = nil) {
+        if !onboarded, account == .logIn, let way, way != .facebook {
+            noAccount = NoAccount(way: way, name: google)
+            return
+        }
         account = nil
         if !onboarded, first == nil, last == nil, let google, let words = Self.trimmed(google) {
             let parts = words.split(separator: " ", maxSplits: 1)
@@ -582,10 +608,12 @@ final class OnboardingStore {
         defaults.removeObject(forKey: HelloDrop.lastSeenKey)
         answersPending = false
         tooYoung = false
+        noAccount = nil
         askingBusiness = false
         businessAnswered = false
-        // Log in stays up: someone on it is there to log in, as after backing out of a new password.
-        if account != .logIn { account = nil }
+        // Log in stays up: someone on it is there to log in, as after backing out of a new password. So does Enter the
+        // code: someone there is waiting for an email (the launch with no account resets).
+        if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
         finished = false
         finishedHere = false
@@ -689,7 +717,12 @@ struct OnboardingFlow: View {
     /// The Name step's box has the keyboard. Every move drops it first, so the keyboard slides down and the
     /// pill rides it, rather than the keyboard vanishing under the step change.
     @FocusState private var naming: NameBox?
-    @State private var keyboardUp = false
+    /// The keyboard's top edge on screen, nil while it is down. The Next pill sits 12 pt over it, measured, not
+    /// carried by the keyboard's safe area: on iOS 27 that left the pill under the keyboard (onboarding-fixes 09).
+    @State private var keyboardTop: CGFloat?
+    /// Where the Next pill's bottom edge sits on screen with no keyboard: the home indicator's safe area.
+    @State private var barFloor: CGFloat = 0
+    private var keyboardUp: Bool { keyboardTop != nil }
     @State private var screenHeight: CGFloat = 874
     @State private var screenWidth: CGFloat = 402
     @Environment(\.displayScale) private var displayScale
@@ -698,6 +731,11 @@ struct OnboardingFlow: View {
     @State private var suggestions: [FollowSuggestion]?
     /// Next on Interests: its circles burst, then the step moves on (onboarding 48).
     @State private var bursting = false
+    /// This launch's last Apple sign-in code, so deleting an account it just made takes BlockParty off Apple's list.
+    @State private var appleCode: Data?
+    /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
+    @State private var deletingEmpty = false
+    @State private var noAccountLine: String?
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
@@ -731,6 +769,18 @@ struct OnboardingFlow: View {
     /// What any other step keeps clear: the pill and its slot, or the pill over the keyboard, and 16.
     private static let slotClear: CGFloat = OnboardingNextBar.height + 6 + 44 + 16
     private static let keyboardClear: CGFloat = 12 + OnboardingNextBar.height + 16
+
+    /// The keyboard's top from its end frame, nil when it ends off the screen's bottom (going down, or undocked).
+    static func keyboardTop(_ end: CGRect, screenHeight: CGFloat) -> CGFloat? {
+        guard !end.isNull, end.height > 0, end.minY < screenHeight - 1 else { return nil }
+        return end.minY
+    }
+
+    /// The pill's lift from its floor: 12 pt over the keyboard's top, or none while it is down.
+    static func keyboardLift(top: CGFloat?, floor: CGFloat) -> CGFloat? {
+        guard let top else { return nil }
+        return max(floor - top, 0) + 12
+    }
 
     private var bottomClear: CGFloat {
         if screen == .step(.birthday) { return Self.birthdayClear }
@@ -780,6 +830,22 @@ struct OnboardingFlow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
+        // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
+        .onChange(of: store.account) { _, way in keepPendingCode(way) }
+        .onChange(of: form.resent) { _, sent in if sent { keepPendingCode(store.account) } }
+        // Back on Enter the code after a relaunch: its email, and Create account's password for after the code.
+        .onAppear {
+            guard let kept = PendingCode.load(), store.account == kept.way, form.mail.isEmpty else { return }
+            form.resume(kept, password: PendingCode.password())
+        }
+        .sheet(item: Binding(get: { store.noAccount }, set: { if $0 == nil { store.noAccountClosed() } })) { asked in
+            NoAccountSheet(way: asked.way, deleting: deletingEmpty, line: noAccountLine,
+                           create: go { [store] in
+                               noAccountLine = nil
+                               store.createAnyway()
+                           },
+                           another: { Task { await deleteEmptyAccount() } })
+        }
         // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
             AppearanceStore.shared.holdClock("account", white)
@@ -805,11 +871,9 @@ struct OnboardingFlow: View {
         }
         // A pick lifts places into the first rows.
         .onChange(of: store.interests) { readAhead() }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation(Motion.sheet) { keyboardUp = true }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            withAnimation(Motion.sheet) { keyboardUp = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .null
+            withAnimation(Motion.sheet) { keyboardTop = Self.keyboardTop(end, screenHeight: screenHeight) }
         }
     }
 
@@ -906,7 +970,18 @@ struct OnboardingFlow: View {
             }
         }
         // The account screens' Next sits under their boxes, as Instagram's (launch-ready 30).
-        .overlay(alignment: .bottom) { if store.account == nil { bottom } }
+        .overlay(alignment: .bottom) {
+            if store.account == nil {
+                bottom
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .background(alignment: .bottom) {
+                        Color.clear.frame(height: 0)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { barFloor = $0 }
+                    }
+                    // Placed from the keyboard's measured top, not its safe area (onboarding-fixes 09).
+                    .ignoresSafeArea(.keyboard)
+            }
+        }
     }
 
     /// The wheel's date: today until it turns, as Instagram's starts.
@@ -1124,9 +1199,9 @@ struct OnboardingFlow: View {
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
         // Over the birthday wheel as over a keyboard.
         .padding(.bottom, onWheel ? Self.overWheel : 0)
-        // The home indicator's 34 pt safe area is the mock's 34 under the slot; the keyboard's
-        // safe area carries the bar up with it.
-        .padding(.bottom, keyboardUp ? 12 : (profilePart ? ProfilePicStep.nextLift : 0))
+        // The home indicator's 34 pt safe area is the mock's 34 under the slot; over an open keyboard,
+        // 12 pt above its measured top.
+        .padding(.bottom, Self.keyboardLift(top: keyboardTop, floor: barFloor) ?? (profilePart ? ProfilePicStep.nextLift : 0))
     }
 
     /// No thanks on the business page, Not now on Find your friends (which skips Contacts too), else empty.
@@ -1190,16 +1265,25 @@ struct OnboardingFlow: View {
         }
     }
 
+    /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
+    private func keepPendingCode(_ way: OnboardingAccount?) {
+        guard let way, way.takesCode else { return PendingCode.clear() }
+        PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail, sentAt: .now)
+            .save(password: way == .confirm ? form.password : nil)
+    }
+
     /// Logged in (an email, a new password, a texted code or Google, which has a name): Your profile's onboarded stamp
     /// sends the account straight in or to the first question. A line when the read had no answer, to try again.
-    private func loggedIn(name: String? = nil, facebook: Bool = false) async -> String? {
+    private func loggedIn(name: String? = nil, way: SignInWay? = nil) async -> String? {
         guard await profile.read() else { return AuthStore.Words.offline }
         let onboarded = profile.onboardedAt != nil
         // Facebook fills a new account's steps only: someone logging back in waits on no Graph read.
-        if facebook, !onboarded { await fillFromFacebook() }
+        if way == .facebook, !onboarded { await fillFromFacebook() }
         go { [store] in
             phone = nil
-            store.loggedIn(onboarded: onboarded, name: name)
+            // Only an account with no profile row at all asks first: one GoTrue just made. A real neighbour's row with no
+            // onboarded stamp (made while onboarding was off) never gets "No account found", whose Log in another way deletes.
+            store.loggedIn(onboarded: onboarded, name: name, way: profile.rowRead ? nil : way)
         }()
         return nil
     }
@@ -1216,6 +1300,8 @@ struct OnboardingFlow: View {
                     try? await Task.sleep(for: .seconds(1))
                     return .refused(why == "offline" ? AuthStore.Words.offline : AuthStore.Words.taken)
                 }
+                // `-log-in-no-account`: signed in to a way with no finished account, nothing sent.
+                if LaunchFlags.has(.logInNoAccount) { return .signedIn(name: nil) }
                 #endif
                 // Before either sheet: no signal says so at once.
                 if await GoogleSignIn.noSignal() { return .refused(AuthStore.Words.offline) }
@@ -1225,6 +1311,8 @@ struct OnboardingFlow: View {
                         guard case .appleID(let credential) = try await authorization.performRequest(request) else {
                             return (nil, nil)
                         }
+                        // Kept for "No account found"'s delete, which hands it to Apple (good for about 5 minutes).
+                        appleCode = credential.authorizationCode
                         return (credential.identityToken, credential.fullName)
                     }
                 case .google:
@@ -1240,11 +1328,47 @@ struct OnboardingFlow: View {
                     return answer
                 }
             } then: { name in
-                let stuck = await loggedIn(name: name, facebook: way == .facebook)
+                #if DEBUG
+                if LaunchFlags.has(.logInNoAccount) {
+                    go { [store] in store.loggedIn(onboarded: false, name: name, way: way) }()
+                    return nil
+                }
+                #endif
+                let stuck = await loggedIn(name: name, way: way)
                 if stuck != nil { Task { await AuthStore.shared.signOut() } }
                 return stuck
             }
         }
+    }
+
+    /// "No account found"'s Log in another way: the account the sign-in just made goes (with Apple's code, so the
+    /// phone's Sign in with Apple list drops BlockParty; a stale code goes again without it), then the phone signs
+    /// out and Log in stays. No answer keeps the sheet up, signed in, with the offline line, to try again.
+    private func deleteEmptyAccount() async {
+        guard !deletingEmpty else { return }
+        noAccountLine = nil
+        #if DEBUG
+        if LaunchFlags.has(.logInNoAccount) { return go { [store] in store.noAccountClosed() }() }
+        #endif
+        deletingEmpty = true
+        defer { deletingEmpty = false }
+        let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
+        appleCode = nil
+        do {
+            do {
+                _ = try await Supabase.app.invoke("delete-account", code.map { ["apple_code": $0] } ?? [:])
+            } catch where code != nil && (error as? SupabaseError)?.status == 409 {
+                _ = try await Supabase.app.invoke("delete-account", [:])
+            }
+        } catch {
+            Log.network("OnboardingFlow: empty account not deleted: \(error)")
+            noAccountLine = AuthStore.Words.offline
+            Haptics.error()
+            AccessibilityNotification.Announcement(AuthStore.Words.offline).post()
+            return
+        }
+        await AuthStore.shared.signOut()
+        go { [store] in store.noAccountClosed() }()
     }
 
     /// The Facebook step's Continue with Facebook: Facebook's page in Apple's sheet adds Facebook to this account, then

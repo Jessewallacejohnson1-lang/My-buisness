@@ -79,6 +79,8 @@ final class Opener {
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
     @ObservationIgnored private(set) var last: Move = .nothing
+    /// The Town card just tapped, for its page's zoom (`CardZoom`).
+    @ObservationIgnored var zoomFrom: (key: UUID, id: String, at: Date)?
 
     /// The tab on screen and the shell's switch to another, set by the shell.
     @ObservationIgnored var tab: () -> Tab = { .town }
