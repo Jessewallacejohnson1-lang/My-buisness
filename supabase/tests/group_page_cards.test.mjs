@@ -106,3 +106,28 @@ test('faces: members friends first, the chat\'s last writers, who added the next
   await db.query('delete from public.club_members where club_id = $1 and user_id = $2', [club, STAN]);
   assert.equal((await faces(ANA, club, '2026-12-17', '18:00')).next_count, 0);
 });
+
+test("faces: who was invited, for the Admin alone, and who the Admin is, for everyone inside (start-a-group 11)", async () => {
+  const club = group(5);
+  await live(club, [ANA]);
+  // Bo first, then Stan, then Ana, who joined.
+  for (const [i, who] of [BO, STAN, ANA].entries()) {
+    await db.query(`insert into private.club_invites (club_id, user_id, invited_by, created_at)
+                    values ($1, $2, $3, now() + $4::interval)`, [club, who, SAM, `${i} second`]);
+  }
+  const f = await faces(SAM, club);
+  assert.deepEqual(f.invited.map((m) => m.display_name), ['Bo Dale', 'Stan Ger'], 'oldest invite first; never one who joined');
+  assert.deepEqual(Object.keys(f.invited[0]).sort(), ['avatar_url', 'display_name', 'user_id'], "the members' shape");
+  assert.equal(f.admin, SAM);
+  const ana = await faces(ANA, club);
+  assert.deepEqual([ana.invited, ana.admin], [[], SAM], 'a member sees who runs it, not who was invited');
+  await db.query('insert into private.blocks (blocker_id, blocked_id) values ($1, $2)', [STAN, SAM]);
+  assert.deepEqual((await faces(SAM, club)).invited.map((m) => m.display_name), ['Bo Dale'], 'nobody blocked either way');
+  await db.query('delete from private.blocks');
+
+  const seeded = group(6);
+  await db.query(`insert into public.clubs (id, name, status) values ($1, 'Seeded Club', 'approved')`, [seeded]);
+  await db.query('insert into public.club_members (club_id, user_id) values ($1, $2)', [seeded, ANA]);
+  const s = await faces(ANA, seeded);
+  assert.deepEqual([s.invited, s.admin], [[], null], 'a seeded Group has no Admin');
+});
