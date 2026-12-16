@@ -217,11 +217,13 @@ struct OnboardingHeading: View {
     var wordmark = false
     let question: String
     @AccessibilityFocusState.Binding var focused: Bool
+    /// From the circle's row to the question: Enter the code's grows to put its block in the middle (onboarding-fixes 10).
+    var gap: CGFloat = 18
 
     static let disc: CGFloat = 52
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: gap) {
             if wordmark {
                 BlockPartyWordmark(height: 180 / BlockPartyWordmark.aspect)
                     .foregroundStyle(Hue.ink)

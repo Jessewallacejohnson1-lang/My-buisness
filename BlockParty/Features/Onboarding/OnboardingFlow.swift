@@ -723,6 +723,9 @@ struct OnboardingFlow: View {
     /// Where the Next pill's bottom edge sits on screen with no keyboard: the home indicator's safe area.
     @State private var barFloor: CGFloat = 0
     private var keyboardUp: Bool { keyboardTop != nil }
+    /// Enter the code's column on screen: its top, and its block's height from the title to Send code again's words
+    /// (onboarding-fixes 10).
+    @State private var codeColumn: (top: CGFloat, block: CGFloat)?
     @State private var screenHeight: CGFloat = 874
     @State private var screenWidth: CGFloat = 402
     @Environment(\.displayScale) private var displayScale
@@ -782,8 +785,28 @@ struct OnboardingFlow: View {
         return max(floor - top, 0) + 12
     }
 
+    /// Enter the code's block: from the title to Send code again's words, in the middle of the room between the
+    /// BlockParty. name's letters and `floor`, the number pad's top; never closer to the name than today's 18
+    /// (onboarding-fixes 10). The name is 37 pt tall in its 52 pt row.
+    static func codeGap(top: CGFloat, block: CGFloat, floor: CGFloat) -> CGFloat {
+        let letters = top + (OnboardingHeading.disc + 180 / BlockPartyWordmark.aspect) / 2
+        let blockTop = (letters + floor - block) / 2
+        return max(18, blockTop - top - OnboardingHeading.disc)
+    }
+
+    /// Send code again's words end 13 pt above its row's foot (`AccountFields.link`).
+    private static let linkFoot: CGFloat = 13
+
+    private var codeGap: CGFloat {
+        guard store.account?.takesCode == true, let codeColumn else { return 18 }
+        return Self.codeGap(top: codeColumn.top, block: codeColumn.block,
+                            floor: keyboardTop ?? screenHeight - (short ? 0 : 34))
+    }
+
     private var bottomClear: CGFloat {
         if screen == .step(.birthday) { return Self.birthdayClear }
+        // Enter the code's block sits over the number pad by itself, with Next in it.
+        if store.account?.takesCode == true { return 0 }
         return keyboardUp ? Self.keyboardClear : Self.slotClear
     }
 
@@ -1102,6 +1125,11 @@ struct OnboardingFlow: View {
                         answer
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // Enter the code measures its block, the gap taken out, so the gap can put it in the middle.
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { column in
+                        guard store.account?.takesCode == true else { return }
+                        codeColumn = (column.minY, column.height - OnboardingHeading.disc - codeGap - Self.linkFoot)
+                    }
                     .padding(.horizontal, FollowGridMetric.gutter)
                     .padding(.top, headingTop - scrollTop)
                 }
@@ -1137,7 +1165,7 @@ struct OnboardingFlow: View {
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? (store.step == .facebookFriends ? nil : store.step.symbol),
                           wordmark: store.account?.wordmark == true,
                           question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
-                          focused: $questionFocused)
+                          focused: $questionFocused, gap: codeGap)
             .contentTransition(.opacity)
             .animation(.easeInOut(duration: 0.2), value: firstHere)
     }
