@@ -124,3 +124,55 @@ test('the check is claimed once, only by its starter, only while pending', async
     'the server\'s alone');
   await reset();
 });
+
+// Round 2 (BP app docs/plans/start-a-group, ticket 11): an About and a second Kind when a Group starts, and when it
+// started. The app sends named values, as PostgREST does.
+const startWith = (who, club, f = {}) => as(who,
+  'select public.start_group(p_id => $1, p_name => $2, p_kind => $3, p_kind2 => $4, p_about => $5) as id',
+  [club, 'Joetown Walkers', f.kind ?? null, f.kind2 ?? null, f.about ?? null]);
+const howMany = async (fn) => (await db.query(
+  `select count(*)::int as n from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [fn])).rows[0].n;
+
+test('start_group keeps the About and both Kinds, tidied; get_groups reads them back', async () => {
+  await startWith(SAM, group(20), { kind: ' Running ', kind2: ' Walking ', about: '  A slow 5k from the Millstream.  ' });
+  const row = await seen(SAM, group(20));
+  assert.deepEqual([row.kind, row.kind2, row.about], ['Running', 'Walking', 'A slow 5k from the Millstream.']);
+  await startWith(SAM, group(21), { kind: 'Running', kind2: ' running ', about: '   ' });
+  const same = await seen(SAM, group(21));
+  assert.deepEqual([same.kind, same.kind2, same.about], ['Running', null, null],
+                   'a second Kind like the first, and a blank About: none');
+  await reset();
+});
+
+test('a lone second Kind becomes the first; a long Kind or About is refused, and the table holds the rule', async () => {
+  await startWith(SAM, group(22), { kind: '  ', kind2: 'Walking' });
+  const row = await seen(SAM, group(22));
+  assert.deepEqual([row.kind, row.kind2], ['Walking', null]);
+  await assert.rejects(startWith(SAM, group(23), { kind: 'Running', kind2: 'x'.repeat(31) }), /a kind of at most 30 letters/);
+  await assert.rejects(startWith(SAM, group(23), { about: 'x'.repeat(1001) }), /an About of at most 1000 letters/);
+  await assert.rejects(db.query(`update public.clubs set kind = null, kind2 = 'Walking' where id = $1`, [group(22)]),
+                       /clubs_kind2_check/, 'no second Kind without a first');
+  await assert.rejects(db.query(`update public.clubs set kind2 = 'Walking' where id = $1`, [group(22)]),
+                       /clubs_kind2_check/, 'nor the same one twice');
+  await reset();
+});
+
+test('an app from before round 2 still starts a Group with its 5 values; there is one start_group to pick', async () => {
+  await as(SAM, 'select public.start_group(p_id => $1, p_name => $2, p_kind => $3, p_photo => $4, p_private => $5)',
+           [group(24), 'Old Build Club', 'Chess', null, true]);
+  const row = await seen(SAM, group(24));
+  assert.deepEqual([row.kind, row.kind2, row.about, row.private], ['Chess', null, null, true]);
+  assert.equal(await howMany('start_group'), 1, 'two would leave PostgREST unable to choose');
+  await assert.rejects(as(null, 'select public.start_group($1, $2)', [group(25), 'Signed Out Club']), /permission denied/);
+  await reset();
+});
+
+test("get_groups' created: when a neighbour started it; none for a seeded Group", async () => {
+  await start(SAM, group(26), 'Started Club');
+  await db.query(`insert into public.clubs (id, name, status) values ($1, 'Seeded Club', 'approved')`, [group(27)]);
+  const { rows: [{ at }] } = await db.query('select created_at as at from public.clubs where id = $1', [group(26)]);
+  assert.deepEqual((await seen(SAM, group(26))).created, at);
+  assert.equal((await seen(SAM, group(27))).created, null, "else a seeded Group would read 'Started Oct 18, 2026'");
+  await db.query('delete from public.clubs where id = $1', [group(27)]);
+  await reset();
+});

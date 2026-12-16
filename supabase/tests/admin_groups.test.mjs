@@ -521,3 +521,74 @@ for (const [who, day] of [['no birthday', null], ['a birthday under 18', 15]]) {
     await reset();
   });
 }
+
+// Round 2 (BP app docs/plans/start-a-group, ticket 11): a second Kind on Edit group. The app sends named values, as
+// PostgREST does; an app from before round 2 sends the first 8 alone.
+const edit2 = (who, club, f = {}) => as(who,
+  `select public.edit_group(p_club => $1, p_name => $2, p_kind => $3, p_about => $4, p_photo => $5, p_private => $6,
+                            p_events_by => $7, p_editors => $8, p_kind2 => $9) as checks`,
+  [club, f.name ?? 'Joetown Sewing Circle', f.kind ?? null, 'We sew.', null, false, 'admin', [], f.kind2 ?? null]);
+const waiting = async (club) =>
+  (await db.query('select edit from private.group_edits where club_id = $1', [club])).rows[0]?.edit;
+const kinds = async (club) => {
+  const row = await seen(SAM, club);
+  return [row.kind, row.kind2];
+};
+
+test('a second Kind waits on the check with the edit, and both yeses put it live', async () => {
+  const club = group(40);
+  await live(club, 'Joetown Sewing Circle');
+  await db.query(`update public.clubs set kind = 'Crafts' where id = $1`, [club]);
+  await assert.rejects(edit2(SAM, club, { kind: 'Crafts', kind2: 'x'.repeat(31) }), /a kind of at most 30 letters/);
+  assert.equal(await waiting(club), undefined, 'a Kind the table would refuse never reaches the check');
+  const [{ checks }] = await edit2(SAM, club, { kind: 'Crafts', kind2: ' Quilting ' });
+  assert.equal(checks, true, 'a new second Kind alone is a change');
+  assert.deepEqual(await waiting(club), { name: 'Joetown Sewing Circle', kind: 'Crafts', kind2: 'Quilting', about: 'We sew.' });
+  assert.equal(await apply(club, SAM, await claim(club, SAM)), true);
+  assert.deepEqual(await kinds(club), ['Crafts', 'Quilting']);
+  const [{ checks: none }] = await edit2(SAM, club, { kind: 'Crafts', kind2: 'Quilting' });
+  assert.equal(none, false, 'the same two Kinds: nothing for the check');
+  await edit2(SAM, club, { kind: 'Crafts', kind2: 'crafts' });
+  assert.equal((await waiting(club)).kind2, null, 'a second Kind like the first: none');
+  await reset();
+});
+
+test('an edit that clears the first Kind and keeps the second makes it the first', async () => {
+  const club = group(41);
+  await live(club, 'Joetown Sewing Circle');
+  await db.query(`update public.clubs set kind = 'Crafts', kind2 = 'Quilting' where id = $1`, [club]);
+  await edit2(SAM, club, { kind: '', kind2: 'Quilting' });
+  assert.deepEqual([(await waiting(club)).kind, (await waiting(club)).kind2], ['Quilting', null]);
+  assert.equal(await apply(club, SAM, await claim(club, SAM)), true);
+  assert.deepEqual(await kinds(club), ['Quilting', null]);
+  await reset();
+});
+
+test('an edit saved before round 2 (no kind2 in it) keeps the second Kind', async () => {
+  const club = group(42);
+  await live(club, 'Joetown Sewing Circle');
+  await db.query(`update public.clubs set kind = 'Crafts', kind2 = 'Quilting' where id = $1`, [club]);
+  await db.query('insert into private.group_edits (club_id, edit) values ($1, $2)',
+                 [club, { name: 'Joetown Quilters', kind: 'Crafts', about: 'We sew.' }]);
+  assert.equal(await apply(club, SAM, await claim(club, SAM)), true);
+  assert.deepEqual([(await seen(SAM, club)).name, ...await kinds(club)], ['Joetown Quilters', 'Crafts', 'Quilting']);
+  await reset();
+});
+
+test('an app from before round 2 still saves Edit group with its 8 values; there is one edit_group to pick', async () => {
+  const club = group(43);
+  await live(club, 'Joetown Sewing Circle');
+  const [{ checks }] = await edit(SAM, club, { name: 'Joetown Quilters' });
+  assert.equal(checks, true);
+  const [{ ok }] = await as(SAM, `select public.edit_group(p_club => $1, p_name => $2, p_kind => $3, p_about => $4,
+                                    p_photo => $5, p_private => $6, p_events_by => $7, p_editors => $8) is not null as ok`,
+                            [club, 'Joetown Quilters', null, 'We sew.', null, true, 'members', []]);
+  assert.equal(ok, true);
+  assert.equal((await seen(SAM, club)).events_by, 'members');
+  const { rows: [{ n }] } = await db.query(
+    `select count(*)::int as n from pg_proc where proname = 'edit_group' and pronamespace = 'public'::regnamespace`);
+  assert.equal(n, 1, 'two would leave an old build\'s call matching both');
+  await assert.rejects(as(null, 'select public.edit_group($1, $2, null, null, null, false, $3)', [club, 'X Club', 'admin']),
+                       /permission denied/);
+  await reset();
+});
