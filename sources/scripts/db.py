@@ -69,6 +69,11 @@ class Db:
         self._send("POST", f"/storage/v1/object/{urllib.parse.quote(path)}", data,
                    {"Content-Type": content_type, "x-upsert": "false", "cache-control": "max-age=31536000"})
 
+    def storage_overwrite(self, path, data, content_type):
+        """Upload over a name already taken ("<bucket>/<name>"), cached a minute: a notes file that changes."""
+        self._send("POST", f"/storage/v1/object/{urllib.parse.quote(path)}", data,
+                   {"Content-Type": content_type, "x-upsert": "true", "cache-control": "max-age=60"})
+
 
 def every_row(db, path):
     """Every row of a GET, PostgREST answering at most 1,000 at a time. `db` is anything with `rest`;
