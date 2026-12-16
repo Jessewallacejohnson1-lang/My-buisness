@@ -457,7 +457,23 @@ struct InviteFriendsView: View {
                                 .padding(.horizontal, Metric.words)
                                 .padding(.top, 12)
                         } else {
-                            ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+                            // Loading is a skeleton (LoadingGuardTests): three rows in the card's own shape.
+                            VStack(spacing: 0) {
+                                ForEach(0..<3, id: \.self) { _ in
+                                    HStack(spacing: 12) {
+                                        SkeletonCircle(diameter: Metric.rowFace)
+                                        SkeletonLine(widthFraction: 0.5, height: 14)
+                                    }
+                                    .padding(.horizontal, Metric.side)
+                                    .frame(height: Metric.row)
+                                }
+                            }
+                            .background(Hue.groupedFill)
+                            .clipShape(RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
+                            .padding(.horizontal, Metric.side)
+                            .padding(.top, 38)
+                            .shimmering()
+                            .accessibilityHidden(true)
                         }
                     } else if book.friends.isEmpty {
                         footnote("Add friends on the Friends tab to invite them.")
