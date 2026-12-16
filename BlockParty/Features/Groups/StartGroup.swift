@@ -378,23 +378,19 @@ struct StartGroupSheet: View {
             .turnBackShake(failures: failures, shakes: !reduceMotion)
     }
 
+    /// The mock's filled pin (its 24 pt drawing in a 14 pt box: 8.75 by 11.4) and the Town, 5 pt apart.
     private var townLine: some View {
-        Label(Town.everyday, systemImage: "mappin")
-            .labelStyle(TownLineStyle())
-            .font(.sans(15))
-            .foregroundStyle(Hue.inkSecondary)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Metric.townTop)
-    }
-
-    /// The pin and the Town, 5 pt apart, as the mock's.
-    private struct TownLineStyle: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 5) {
-                configuration.icon.font(.glyph(13))
-                configuration.title
-            }
+        HStack(spacing: 5) {
+            PinGlyph()
+                .fill(style: FillStyle(eoFill: true))
+                .frame(width: 8.75, height: 11.4)
+                .accessibilityHidden(true)
+            Text(Town.everyday)
         }
+        .font(.sans(15))
+        .foregroundStyle(Hue.inkSecondary)
+        .frame(maxWidth: .infinity)
+        .padding(.top, Metric.townTop)
     }
 
     private var aboutField: some View {
