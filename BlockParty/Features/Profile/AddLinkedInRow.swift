@@ -42,8 +42,9 @@ struct AddLinkedInRow: View {
                     .foregroundStyle(Hue.inkSecondary)
             }
             .lineLimit(1)
+            // Its column takes the room left, so the gap to Add stays 12 pt (a Spacer added a second gap).
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
             Button(action: add) {
                 Text("Add")
                     .font(.displaySemi(15))
