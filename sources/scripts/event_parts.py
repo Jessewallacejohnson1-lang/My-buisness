@@ -517,7 +517,7 @@ def whens(answers, e):
     Event's host too: the Legion's "Monthly Membership Meeting 12/22/26" moved the Rod and Gun Club's (backlog 69). A
     line that falls short is kept under None, so it still makes a Times disagree line."""
     out, want, host = {}, words(e["title"]), words(e.get("source_name"), PLACE_STOP | {"joe", "club", "group"})
-    away = {site(u) for u in e.get("elsewhere") or ()}
+    away = {u if SOCIAL.search(u) else site(u) for u in e.get("elsewhere") or ()}  # a post exactly, a site whole
     for x in (x for x in answers if x.get("when")):
         try:
             day = date.fromisoformat(str(x.get("when"))[:10])
@@ -526,7 +526,7 @@ def whens(answers, e):
         start, quote = parse_clock(x.get("start")), x.get("quote")
         proved = (day and start and start in times_in(quote) and len(want & words(quote)) >= min(2, len(want))
                   and ((day.month, day.day) in days_in(quote) or day == e["listed"].date() and day_pinned(day, quote, e))
-                  and (site(x.get("page")) not in away or len(host & words(quote)) >= min(2, len(host))))
+                  and ((x.get("page") if SOCIAL.search(x.get("page") or "") else site(x.get("page"))) not in away or len(host & words(quote)) >= min(2, len(host))))
         out.setdefault((day, start) if proved else (None, (day, start)), x)
     return out
 
