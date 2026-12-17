@@ -275,7 +275,7 @@ final class ChatThread {
 
     func read() async {
         #if DEBUG
-        if sample { await markRead(); return }
+        if sample { if let chatID { book?.markedRead(chatID) }; return }
         #endif
         if isRoom, !joined {
             do {
@@ -369,9 +369,6 @@ final class ChatThread {
     private func markRead() async {
         guard let chatID else { return }
         book?.markedRead(chatID)
-        #if DEBUG
-        if sample { return }
-        #endif
         // Read, the app icon's number takes the server's again (notifications 03).
         if (try? await api.markRead(chatID)) != nil { await Push.badge() }
     }

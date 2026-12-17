@@ -102,10 +102,13 @@ struct GroupPage: View {
     /// In it, or running it: the round buttons, Details | Group chat and Members are only for them.
     private var inside: Bool { (actions.member(group).isMember || group.isAdmin) && group.status != .rejected }
 
-    /// The chat's own rule (`ChatGate`): in it, not locked, not hidden, not an ask on a phone too young.
+    /// The chat's own rule (`ChatGate`): in it, not locked, not hidden, not an ask on a phone too young. A Group still
+    /// on its checks has no chat yet (`get_group_chat` says none until it's approved): its tab shows those inside the
+    /// wait line.
     private var chatShows: Bool {
-        groupChat && !locked
-            && gate.shows(listed: chats?.chat(forGroup: group.id), isIn: actions.member(group).isMember && group.status != .rejected)
+        guard groupChat, !locked else { return false }
+        if group.status == .pending { return inside }
+        return gate.shows(listed: chats?.chat(forGroup: group.id), isIn: actions.member(group).isMember && group.status != .rejected)
     }
 
     /// The Group chat tab is up.
@@ -433,7 +436,7 @@ struct GroupPage: View {
             return
         }
         #endif
-        guard groupChat, !locked else { return }
+        guard groupChat, !locked, actions.member(group).isMember else { return }
         await gate.load(chats, access: groupAccess)
     }
 
