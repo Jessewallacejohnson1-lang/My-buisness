@@ -824,7 +824,6 @@ struct EventPage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(pages[shown].flyer ? "Flyer, \(shown + 1) of \(pages.count)" : "Photo \(shown + 1) of \(pages.count)")
-        .accessibilityAction(named: "Open photo") { openPhotos() }
         .accessibilityAdjustableAction { direction in
             let next = (heroPage ?? 0) + (direction == .increment ? 1 : -1)
             withAnimation(reduceMotion ? nil : Motion.smooth) { heroPage = min(max(next, 0), pages.count - 1) }
@@ -843,11 +842,14 @@ struct EventPage: View {
         }
     }
 
-    /// The picture opens whole: never at the end of a pinch, whose fingers can lift as a tap.
+    /// The picture opens whole once it has landed (before, the viewer would open on black): never at the end of a pinch,
+    /// whose fingers can lift as a tap.
     private func openPhotos() {
-        guard !heroLifted else { return }
+        let page = heroPages.isEmpty ? 0 : (heroPage ?? 0)
+        let photos = viewerPhotos
+        guard !heroLifted, photos.indices.contains(page), PhotoPager.isShown(photos[page].url, in: shownPhotos) else { return }
         Haptics.light()
-        viewerPage = heroPages.isEmpty ? 0 : (heroPage ?? 0)
+        viewerPage = page
         showingPhotos = true
     }
 
