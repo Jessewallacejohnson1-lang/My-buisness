@@ -688,6 +688,8 @@ struct EventPage: View {
                 .contentShape(shape)
         }
         .buttonStyle(HeroPress(lifted: heroLifted))
+        // A card still loading can't open yet, so it doesn't press either.
+        .disabled(!PhotoPager.isShown(url, in: shownPhotos))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
         .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
@@ -2022,9 +2024,6 @@ struct FactRow: View {
     }
 }
 
-/// Apple's own add-to-Calendar sheet, filled in (event-page-formats 05). From iOS 17 it runs outside
-/// the app with the calendars' own access, so it asks no permission (Apple, "Accessing the event
-/// store"); Add or Cancel comes back to the page.
 /// The hero's Picture press: the card keeps its size, its picture grows and the rest of the screen dims; never while two
 /// fingers lift it, as a pinch moves the photo alone.
 private struct HeroPress: ButtonStyle {
@@ -2035,6 +2034,9 @@ private struct HeroPress: ButtonStyle {
     }
 }
 
+/// Apple's own add-to-Calendar sheet, filled in (event-page-formats 05). From iOS 17 it runs outside
+/// the app with the calendars' own access, so it asks no permission (Apple, "Accessing the event
+/// store"); Add or Cancel comes back to the page.
 private struct AddToCalendar: UIViewControllerRepresentable {
     let entry: CalendarEntry
     @Environment(\.dismiss) private var dismiss
