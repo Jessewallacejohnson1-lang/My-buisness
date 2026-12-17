@@ -82,8 +82,9 @@ extension TownGroup {
     /// `-group-admin <state>`'s sample: yours to run, or a member's (`member`; `private` and `waiting` are a private
     /// Group's and one still waiting on its checks), or someone's outside it (`outsider` a public one, `asker` a private
     /// one); `requests` yours, private, with 2 asks waiting; `chat`, `chat-empty` and `teen` a member's.
-    static var sampleForAdmin: TownGroup? {
-        guard let state = LaunchFlags.value(.groupAdmin) else { return nil }
+    static var sampleForAdmin: TownGroup? { LaunchFlags.value(.groupAdmin).map(sample(admin:)) }
+
+    static func sample(admin state: String) -> TownGroup {
         var group = TownGroup(id: "sample-group", name: "Joetown Sewing Circle", kind: "Crafts",
                               photos: Bundle.main.url(forResource: "millstream-arts-festival", withExtension: "jpg")
                                   .map { [PlacePicture(url: $0, kind: .photo)] } ?? [], memberCount: 7)

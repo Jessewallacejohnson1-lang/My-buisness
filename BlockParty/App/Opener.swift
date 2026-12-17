@@ -76,6 +76,8 @@ final class Opener {
     /// A Group's link the Town can't see yet.
     var groupNotReady = false
 
+    /// What a DEBUG screenshot run's flags open (`launch`, codebase-health-4 07), opened once with what waits.
+    @ObservationIgnored var atLaunch: [Target] = []
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
     @ObservationIgnored private(set) var last: Move = .nothing
@@ -111,7 +113,7 @@ final class Opener {
     @ObservationIgnored private let search: SearchModel
     @ObservationIgnored private let calendar: EventCalendarModel
     @ObservationIgnored private let feed: TownFeed
-    @ObservationIgnored private let actions: RealLifeActions
+    @ObservationIgnored let actions: RealLifeActions
     @ObservationIgnored private let groups: GroupsModel
     @ObservationIgnored private let friends: FriendsBook
 
@@ -281,7 +283,9 @@ final class Opener {
     /// opens where it can be seen (Jesse, 2026-11-06). The answer is the reads some kinds wait on first, for tests.
     @discardableResult
     func openWaiting(_ waiting: inout Waiting, ready: Bool) -> [Task<Void, Never>] {
-        waiting.take(ready: ready).compactMap { kind in
+        let launched = ready ? atLaunch.compactMap { open($0) } : []
+        if ready { atLaunch = [] }
+        return launched + waiting.take(ready: ready).compactMap { kind in
             switch kind {
             case .code(let id, let addFriend): return open(.code(id, addFriend: addFriend))
             case .groupLink(let id): return open(.groupLink(id))

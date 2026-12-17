@@ -274,10 +274,14 @@ struct MainTabsView: View {
     init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool) {
         _waiting = waiting
         self.welcoming = welcoming
-        // Town, or a DEBUG `-open-tab` override.
-        _tabs = State(initialValue: TabSelection(MainTabsView.initialTab()))
+        // Town, or a DEBUG screenshot run's first tab (`Opener.launchTab`).
+        _tabs = State(initialValue: TabSelection(MainTabsView.firstTab))
         let session = AppSession(profile: profile)
         _session = State(initialValue: session)
+        #if DEBUG
+        // What a screenshot run's flags open, once the launch is over (`Opener.launch`).
+        session.opener.launch()
+        #endif
         // Back after iOS shut the app down: the feed you left, and the Event page on top while the
         // feed still has it (`LeftOff`).
         if let left = LeftOff.claim() {
@@ -289,23 +293,9 @@ struct MainTabsView: View {
         if ProfileView.debugSettings() { session.opener.push(SettingsRoute()) }
     }
 
-    /// DEBUG-only: `-open-tab town|insights|friends|search|you` launch argument selects
-    /// the starting tab, so simulator verification can screenshot any tab
-    /// without UI driving. No effect in release builds or without the flag.
-    private static func initialTab() -> Tab {
+    private static var firstTab: Tab {
         #if DEBUG
-        // Your Profile is the You tab now (five-tabs 03); the old flag still lands there.
-        if LaunchFlags.has(.openProfile) { return .you }
-        if let tab = LaunchFlags.value(.openTab) {
-            switch tab {
-            case "town":     return .town
-            case "insights": return .insights
-            case "friends":  return .friends
-            case "search":   return .search
-            case "you":      return .you
-            default:         break
-            }
-        }
+        if let tab = Opener.launchTab() { return tab }
         #endif
         return .town
     }
@@ -332,8 +322,9 @@ struct MainTabsView: View {
     @State private var calendarSync = CalendarSync()
     /// Counts taps on the Town tab while on Town (`TownView.tappedAgain`).
     @State private var townTappedAgain = 0
-    /// New post as a sheet: Create, your Place's page, your post on its way (BP app references/post-screen).
-    @State private var creating = false
+    /// New post as a sheet: Create, your Place's page, your post on its way (BP app references/post-screen). DEBUG
+    /// `-new-post` opens it at launch.
+    @State private var creating = LaunchFlags.has(.newPost)
     /// New post from the Post button, opened and closed with Cash App's circle (BP app backlog 45).
     @State private var reveal = PostReveal()
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
@@ -445,19 +436,6 @@ struct MainTabsView: View {
                          onEdited: { townFeed.hides.saved($0) })
                 .presentationDragIndicator(.visible)
         }
-        #if DEBUG
-        // `-new-post`: New post open at launch; `-new-post-state <state>`: the faded card on Town.
-        .task {
-            if let state = LaunchFlags.value(.newPostState) { PostOutbox.shared.sample(state) }
-            if LaunchFlags.has(.newPost) { creating = true }
-            // `-group-admin admin|member|edit|hand|close`: a sample Group's page, yours to run or not (start-a-group 04).
-            // With `-start-group`, its sheet opens it instead.
-            if let group = TownGroup.sampleForAdmin, LaunchFlags.value(.startGroup) == nil {
-                actions.read([group])
-                opener.open(.group(group))
-            }
-        }
-        #endif
         .onAppear {
             // The opener asks the shell which tab is up and switches it as a tap does.
             let tabs = tabs
@@ -530,44 +508,7 @@ struct MainTabsView: View {
         }
         // An alert while the app is open goes to the iPhone's list; the dots read again (notifications 03).
         .onReceive(NotificationCenter.default.publisher(for: Push.arrived)) { _ in session.pushArrived() }
-        .onAppear { openLaunchPages() }
         .environment(\.openURL, opensLinks)
-    }
-
-    /// The pages DEBUG launch flags open (`-open-friends`, `-open-team` and the rest). Its own
-    /// function, out of `body`: Xcode 26.6 couldn't type-check the body with it inside in time.
-    private func openLaunchPages() {
-        // DEBUG: `-open-friends` lands on the Friends tab.
-        if LaunchFlags.has(.openFriends) { tab = .friends }
-        if LaunchFlags.has(.openNotifications) { opener.open(.notifications) }
-        // `-open-map` raises the map on launch, for screenshots: its real way in is a tap.
-        if LaunchFlags.has(.openMap) { opener.open(.townMap) }
-        #if DEBUG
-        // `-open-team <uuid>` pushes that local school's page (school-activities 02).
-        if let id = LaunchFlags.value(.openTeam),
-           let team = try? JSONDecoder().decode(Game.Team.self, from: Data(
-               #"{"name":"","id":"\#(id)","local":true}"#.utf8)) {
-            opener.open(.team(team))
-        }
-        // `-open-page town|city|<page uuid>` pushes that page (follows 04; any other by its id, business-accounts 08).
-        if let kind = LaunchFlags.value(.openPage).flatMap({ value in
-            TownPageKind(slug: value) ?? UUID(uuidString: value).map { _ in .page(id: value, name: "") } }) {
-            opener.open(.townPage(kind))
-        }
-        // `-open-event <id>` pushes that Event's page once the Town feed has it (e1 to e7
-        // under `-town-samples`, or a live id), so a photo check needn't scroll for it.
-        if let id = LaunchFlags.value(.openEvent) {
-            Task {
-                for _ in 0..<120 {
-                    if let card = townFeed.entries?.lazy.compactMap(\.card).first(where: { $0.id == id }) {
-                        opener.open(.event(card))
-                        return
-                    }
-                    try? await Task.sleep(for: .milliseconds(250))
-                }
-            }
-        }
-        #endif
     }
 
     /// The tabs this account's bar shows (five-tabs 17).
@@ -681,45 +622,10 @@ struct MainTabsView: View {
         // app framed-card 01; Jesse: "i want everywhere but the card to dim").
         .picturePressDim()
         #if DEBUG
+        // The timing runs and the share demo a launch asked for (`FrameGapRuns`, `ShareCenter.demoAtLaunch`).
         .onAppear {
-            // `-tab-cycle` walks the bar end to end on a loop so the bubble travel, the
-            // icon swap and the page slide can be recorded headlessly — there is no
-            // tap automation in this setup, and motion is the whole point of the bar.
-            if LaunchFlags.has(.tabCycle) {
-                cycleTabs(from: 1, after: LaunchFlags.value(.tabCycleWait).flatMap(Double.init) ?? 1.4)
-            }
-            // Once: this shell's onAppear runs again each time a pushed page goes back.
-            if LaunchFlags.has(.openCycle), !Self.cyclingOpens {
-                Self.cyclingOpens = true
-                cycleOpens()
-            }
-            if LaunchFlags.has(.shareDemo) {
-                // The Town feed's first Event with a photo, once the feed is in; else a plain one. `-share-demo <words>`:
-                // the first whose title holds the words, for each picture shape (BP app framed-card 05).
-                let words = LaunchFlags.value(.shareDemo).flatMap { $0.hasPrefix("-") ? nil : $0 }
-                let wanted: (FeedCardItem) -> Bool = { card in
-                    SharePayload.photo(card.image) != nil && (words.map { card.title.localizedCaseInsensitiveContains($0) } ?? true)
-                }
-                // A News whose headline holds the words, photo or not (framed-card 07: its logo, never the yellow).
-                let story: () -> TownNews? = { [townFeed] in
-                    guard let words else { return nil }
-                    return ((townFeed.entries ?? []) + townFeed.later).lazy.compactMap(\.news)
-                        .first { $0.headline.localizedCaseInsensitiveContains(words) }
-                }
-                Task {
-                    for _ in 0..<40 where !townFeed.cards.contains(where: wanted) && story() == nil {
-                        try? await Task.sleep(for: .milliseconds(250))
-                    }
-                    if let news = story() {
-                        TownNewsCard.share(news)
-                    } else if let card = townFeed.cards.first(where: wanted) {
-                        ShareCenter.shared.present(.event(card))
-                    } else {
-                        ShareCenter.shared.present(.event(title: "Farmers Market", dateLabel: "Saturday, Jul 12",
-                                                          time: "9:00 AM", location: "College Ave"))
-                    }
-                }
-            }
+            FrameGapRuns.start(session) { switchTab(to: $0) }
+            ShareCenter.demoAtLaunch(feed: townFeed)
         }
         #endif
     }
@@ -747,68 +653,6 @@ struct MainTabsView: View {
             OwnerYou(me: session.profile) { ProfileView(model: session.profile, likes: session.likes) }
         }
     }
-
-    #if DEBUG
-    /// Walks forward through the bar, one tab every 1.4s, wrapping at the end. Each
-    /// step goes through `switchTab`, so what gets recorded is the real transition,
-    /// not a preview of it.
-    private func cycleTabs(from index: Int, after wait: Double = 1.4) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            if index == 1, FrameGapLog.enabled { print("FrameGapLog: cycle starts, \(FrameGapLog.memoryMB) MB") }
-            let all = bar
-            switchTab(to: all[index % all.count])
-            cycleTabs(from: index + 1)
-        }
-    }
-
-    /// `-open-cycle` (with `-frame-gap-log`, from Town): once the Town feed is in, each screen a tap opens, in
-    /// turn 3 s after the last step, timed as a tap (`FrameGapLog.tapped`), and back 1.5 s later, so the phone can
-    /// be timed with no hand on it (BP app tab-lag 02). It writes nothing: an Event open isn't counted, Messages but
-    /// no chat.
-    struct BlankRoute: Hashable {}
-    private static var cyclingOpens = false
-    private func cycleOpens() {
-        Task {
-            for _ in 0..<120 where townFeed.cards.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
-            guard !townFeed.cards.isEmpty else { return print("FrameGapLog: open cycle found no Town cards") }
-            if friendsBook.friends.isEmpty { await friendsBook.refresh(); await friendsBook.refreshSuggestions() }
-            if friendsBook.friends.isEmpty, friendsBook.suggested.isEmpty { print("FrameGapLog: open cycle has no person for a Profile") }
-            // 3 s after the last step: Town reads its feed again on each return, and that read lands about 1.4 s
-            // later with a freeze of its own, which fell on the next open at 1.5 s.
-            @MainActor func step(_ name: String, open: () -> Void, back: () -> Void) async {
-                try? await Task.sleep(for: .seconds(3))
-                FrameGapLog.shared.tapped(name)
-                open()
-                try? await Task.sleep(for: .seconds(1.5))
-                back()
-            }
-            for round in 0... {
-                let cards = townFeed.cards
-                let card = cards[round % cards.count]
-                // A blank page, then another pushed from it: the push's own floor, from the shell and from a light page.
-                await step("blank", open: { opener.push(BlankRoute()) }, back: {})
-                await step("blank2", open: { opener.push(BlankRoute()) }, back: { opener.path.removeLast(2) })
-                await step("event", open: { opener.reopened = card.id; opener.open(.event(card)) },
-                           back: { opener.path.removeLast() })
-                await step("bell", open: { opener.open(.notifications) }, back: { opener.path.removeLast() })
-                await step("map", open: { opener.open(.townMap) }, back: { opener.showMap = false })
-                if let person = friendsBook.friends.first ?? friendsBook.suggested.first {
-                    await step("profile", open: { opener.open(.person(person)) }, back: { opener.path.removeLast() })
-                }
-                if let place = searchModel.items.first(where: { $0.kind == .business && $0.opens }) {
-                    await step("place", open: { opener.open(.place(place)) }, back: { opener.path.removeLast() })
-                }
-                await step("messages", open: { opener.open(.chat(.messages)) }, back: { opener.path.removeLast() })
-                await step("town-page", open: { opener.open(.townPage(.town)) }, back: { opener.path.removeLast() })
-                // ☰ Settings is the You tab's own push.
-                switchTab(to: .you)
-                await step("settings", open: { OpenCycle.shared.settings = true }, back: { OpenCycle.shared.settings = false })
-                try? await Task.sleep(for: .seconds(1))
-                switchTab(to: .town)
-            }
-        }
-    }
-    #endif
 
     /// A tab-bar tap. The haptic lives here (not the button) so it fires once per
     /// real change. Town tapped again goes to its top, then reads again, as Instagram's

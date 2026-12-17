@@ -610,7 +610,14 @@ final class NewPostModel {
 /// pops up (taste.md: updates never pop up).
 @MainActor @Observable
 final class PostOutbox {
-    static let shared = PostOutbox()
+    static let shared: PostOutbox = {
+        let outbox = PostOutbox()
+        #if DEBUG
+        // `-new-post-state <state>`: the faded card on Town.
+        if let state = LaunchFlags.value(.newPostState) { outbox.sample(state) }
+        #endif
+        return outbox
+    }()
 
     enum State: Equatable { case posting, notPosted(String), waiting }
 
