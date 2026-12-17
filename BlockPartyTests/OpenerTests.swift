@@ -240,6 +240,14 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(box.selected, [.you])
     }
 
+    /// You's Find Groups: the Friends tab, asked to turn to its Groups tab (you-tab 16).
+    func testFindGroupsOpensTheFriendsGroupsTab() async {
+        let (opener, _, _, _, box) = await made(tab: .you)
+        opener.open(.groupsTab)
+        XCTAssertEqual(box.selected, [.friends])
+        XCTAssertTrue(opener.askGroups)
+    }
+
     /// View on Map: our map on the Event's spot; with no spot known, Apple Maps at its place; the tap is counted.
     func testViewOnMap() async {
         let (opener, feed, _, _, box) = await made()

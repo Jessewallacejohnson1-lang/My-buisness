@@ -59,7 +59,7 @@ struct LikedList: View {
                            loading: "Loading your liked Events", now: now, withDay: true,
                            retry: { Task { await refresh() } }, open: { opener.open(.event($0)) },
                            // Nothing hearted: Find Events opens the Event calendar on today (you-tab 16).
-                           find: { opener.open(.calendar(YouCalendar.calendar.startOfDay(for: now))) })
+                           find: { opener.open(.calendar(opener.firstEventDay(from: YouCalendar.calendar.startOfDay(for: now)))) })
             }
             ForEach(stories) { TownNewsCard(news: $0, inset: 0) }
         }

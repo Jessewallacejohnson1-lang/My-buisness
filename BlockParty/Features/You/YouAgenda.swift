@@ -39,13 +39,13 @@ enum AgendaMetric {
     static let tagTop: CGFloat = 2
     static let lineAboveNext: CGFloat = 6
     static let lineBelowNext: CGFloat = 3
-    /// Room the pager keeps above and below the cards so it doesn't cut off their shadow
-    /// (`CardShadow`: a 10pt blur, 4pt down).
     /// Find Events under an empty list's line: Instagram's empty posts tab (BP app
     /// `references/you-empty-tabs/instagram-empty-posts-tab.jpg`, 1179 px = 393 pt), MEASURED: its button 42 pt
     /// tall, 16 pt under the grey line.
     static let findHeight: CGFloat = 42
     static let findAbove: CGFloat = 16
+    /// Room the pager keeps above and below the cards so it doesn't cut off their shadow
+    /// (`CardShadow`: a 10pt blur, 4pt down).
     static let shadowAbove: CGFloat = 6
     static let shadowBelow: CGFloat = 14
 }
@@ -577,7 +577,8 @@ struct FindButton: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: AgendaMetric.findHeight)
                 .background(Hue.ink, in: Capsule())
-                .contentShape(Capsule())
+                // 42 pt drawn, 44 pt to the finger.
+                .contentShape(Rectangle().inset(by: (AgendaMetric.findHeight - PageMetric.tapMin) / 2))
         }
         .buttonStyle(.press(.squish))
     }

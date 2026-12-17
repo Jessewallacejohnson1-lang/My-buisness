@@ -273,6 +273,11 @@ enum YouCalendar {
         return !going.contains { $0.starts >= today }
     }
 
+    /// The first of `days` from `today` with Events, else `today` (you-tab 16: Find Events, `Opener.firstEventDay`).
+    static func firstDay(with days: [Date: [DailyEvent]]?, from today: Date) -> Date {
+        days?.filter { $0.key >= today && !$0.value.isEmpty }.keys.min() ?? today
+    }
+
     /// The Going by Town day, once for the whole grid, each day in the order it came.
     static func byDay(_ going: [DailyEvent]) -> [Date: [DailyEvent]] {
         Dictionary(grouping: going) { calendar.startOfDay(for: $0.starts) }

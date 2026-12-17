@@ -435,6 +435,18 @@ final class YouCalendarTests: XCTestCase {
         XCTAssertFalse(YouCalendar.nothingAhead(going([row("sat", "2026-10-24", "9 AM")]), now: now))
     }
 
+    /// Find Events opens the Event calendar on the first day from today with Events: today when it has some or the
+    /// calendar isn't read yet, never an empty day before one with Events (you-tab 16).
+    func testFindEventsOpensOnTheFirstDayWithEvents() {
+        let today = town("2026-10-21 00:00")
+        let days = YouCalendar.byDay([row("past", "2026-10-19", "7 PM"), row("sat", "2026-10-24", "9 AM"),
+                                      row("later", "2026-10-30", "9 AM")].compactMap(YouCalendar.event(from:)))
+        XCTAssertEqual(YouCalendar.firstDay(with: days, from: today), town("2026-10-24 00:00"))
+        XCTAssertEqual(YouCalendar.firstDay(with: days, from: town("2026-10-19 00:00")), town("2026-10-19 00:00"))
+        XCTAssertEqual(YouCalendar.firstDay(with: nil, from: today), today)
+        XCTAssertEqual(YouCalendar.firstDay(with: [:], from: today), today)
+    }
+
     // MARK: The model
 
     /// The first read fills the list; a failed one after it keeps the list and says so;

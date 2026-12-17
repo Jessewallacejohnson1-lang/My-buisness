@@ -202,6 +202,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var linkedIn: AddLinkedInRow? = nil
     /// Your name opens Switch (`switchName`): your own page once a Place is yours (business-accounts 09).
     var canSwitch = false
+    /// Your own page with no Groups, once they're read: Find Groups over Start a group, every Group to join (you-tab 16).
+    var findGroups: (() -> Void)? = nil
     /// The flat white circles at the top (`ProfileGlassButton`): your ☰ (and an Owner's paper plane), or a
     /// neighbour's Back and •••.
     @ViewBuilder let buttons: () -> Buttons
@@ -223,8 +225,6 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var joined: (TownGroup) -> Void = { _ in }
     /// Your own page once a Place is yours: a tap on your name opens Switch (business-accounts 09).
     var switchName: () -> Void = {}
-    /// Your own page with no Groups: Find Groups over Start a group, every Group to join (you-tab 16).
-    var findGroups: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
