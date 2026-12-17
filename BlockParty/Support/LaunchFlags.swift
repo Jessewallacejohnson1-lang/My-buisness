@@ -306,9 +306,10 @@ nonisolated enum LaunchFlags {
         /// `FrameGapLog: open cycle found no Town cards` if none come. Its opens write nothing: no Event open counted,
         /// no chat opened, the bell's dot and the hello pill left as they were.
         case openCycle = "-open-cycle"
-        /// `-open-event <id>` pushes that Event's page as its link does, once the launch is over (`e1` to `e7` under
-        /// `-town-samples`, or a live Event's id), so a photo check needn't scroll for it: the Town feed is read once
-        /// more when it lacks it, and an Event still missing opens Town (codebase-health-4 07). Under
+        /// `-open-event <id>` pushes that Event's page as its link does, once the Splash screen is over (`e1` to `e7`
+        /// under `-town-samples`, or a live Event's id), so a photo check needn't scroll for it: the Town feed is read
+        /// once more when it lacks it, and an Event still missing opens Town, letting go of any page opened before it
+        /// (codebase-health-4 07). Under
         /// `-town-samples` the samples are `e1` the park concert, `e2` the Farmers Market, `e3` the trail cleanup, `e4`
         /// the organ recital, `e5` the council meeting, `e6` the choral concert, `e7` the pancake breakfast
         /// (`-town-spots` adds their days and places).

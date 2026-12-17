@@ -76,7 +76,8 @@ final class Opener {
     /// A Group's link the Town can't see yet.
     var groupNotReady = false
 
-    /// What a DEBUG screenshot run's flags open (`launch`, codebase-health-4 07), opened once with what waits.
+    /// What a DEBUG screenshot run's flags open (`launch`, codebase-health-4 07), opened once with what waits; always
+    /// empty in Release.
     @ObservationIgnored var atLaunch: [Target] = []
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
@@ -113,7 +114,7 @@ final class Opener {
     @ObservationIgnored private let search: SearchModel
     @ObservationIgnored private let calendar: EventCalendarModel
     @ObservationIgnored private let feed: TownFeed
-    @ObservationIgnored let actions: RealLifeActions
+    @ObservationIgnored private let actions: RealLifeActions
     @ObservationIgnored private let groups: GroupsModel
     @ObservationIgnored private let friends: FriendsBook
 
@@ -306,6 +307,15 @@ final class Opener {
             return nil
         }
     }
+
+    #if DEBUG
+    /// Hands a screenshot run's opens (`launchOpens`) to the opener, to open with what waits; a sample Group is read
+    /// first, so its page knows whether you're in it.
+    func launch(_ flags: [String] = LaunchFlags.passed) {
+        atLaunch = Self.launchOpens(flags)
+        for case .group(let group) in atLaunch { actions.read([group]) }
+    }
+    #endif
 
     /// Back after iOS shut the app down: the Event page on top while the feed still has it (`LeftOff`).
     func reopen(_ id: String?) {

@@ -1,12 +1,13 @@
 //
 //  LaunchOpens.swift
-//  Block Party — what a screenshot run's `-open-*` flags open (BP app codebase-health-4 07). Each flag is an
-//  Opener target, opened as a link is: once the launch is over (`Opener.openWaiting`). The shell only passes the
-//  flags on. DEBUG only.
+//  Block Party — what a screenshot run's flags open (BP app codebase-health-4 07). Each `-open-*` flag is an
+//  Opener target, opened as a link is: once the Splash screen is over and onboarding's Welcome is gone
+//  (`Opener.openWaiting`). The preview flags show a screen past the account gate (`LaunchPreview`). The shell
+//  only passes the flags on. DEBUG only.
 //
 
 #if DEBUG
-import Foundation
+import SwiftUI
 
 extension Opener {
     /// The tab a screenshot run starts on: `-open-friends`, then `-open-profile` (You), then `-open-tab <tab>`; nil
@@ -25,8 +26,8 @@ extension Opener {
         }
     }
 
-    /// The pages a screenshot run's flags open, in order, once the launch is over. The map comes last: an Event's
-    /// link lets the map go down.
+    /// The pages a screenshot run's flags open, in order, once the Splash screen is over. The map comes last: an
+    /// Event's link lets the map go down.
     static func launchOpens(_ flags: [String] = LaunchFlags.passed) -> [Target] {
         let value = { (flag: LaunchFlags.Flag) in LaunchFlags.values(flag, in: flags).first }
         var opens: [Target] = []
@@ -51,12 +52,30 @@ extension Opener {
         if flags.contains(LaunchFlags.Flag.openMap.rawValue) { opens.append(.townMap) }
         return opens
     }
+}
 
-    /// Hands the launch's opens to the opener, to open with what waits; a sample Group is read first, so its page
-    /// knows whether you're in it.
-    func launch(_ flags: [String] = LaunchFlags.passed) {
-        atLaunch = Self.launchOpens(flags)
-        for case .group(let group) in atLaunch { actions.read([group]) }
+/// A screenshot run's whole screen past the account gate, without the shell: the feed-card states, the Town feed
+/// over fixtures, the admin Review queue or the loading skeletons. The shell sets its own actions; these get theirs.
+struct LaunchPreview: View {
+    static let flags: [LaunchFlags.Flag] = [.feedCardGallery, .townFeedPreview, .reviewQueuePreview, .showSkeletons]
+    static var asked: Bool { flags.contains(where: LaunchFlags.has) }
+
+    var body: some View {
+        Group {
+            if LaunchFlags.has(.feedCardGallery) {
+                FeedCardGallery()
+            } else if LaunchFlags.has(.townFeedPreview) {
+                // Both card shapes and the ranked order, without auth or network.
+                TownFeedPreview()
+            } else if LaunchFlags.has(.reviewQueuePreview) {
+                // Over made-up and real items: its only real entry is the admin's profile, which a clean simulator
+                // can't reach. `-review-queue-fail` makes every decision fail, so a row's shake can be recorded.
+                ModerationView(preview: true)
+            } else {
+                SkeletonGalleryPreview()
+            }
+        }
+        .environment(RealLifeActions.preview)
     }
 }
 #endif

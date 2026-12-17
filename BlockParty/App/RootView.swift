@@ -81,28 +81,8 @@ struct RootView: View {
     var body: some View {
         Group {
             #if DEBUG
-            if LaunchFlags.has(.feedCardGallery) {
-                // Preview the static feed-card states full-screen (bypassing the auth
-                // gate) so the component can be verified headlessly.
-                FeedCardGallery()
-            } else if LaunchFlags.has(.townFeedPreview) {
-                // The Town feed over fixtures, without auth or network, so
-                // both card shapes and the ranked order can be screenshotted.
-                TownFeedPreview()
-            } else if LaunchFlags.has(.reviewQueuePreview) {
-                // The admin Review queue over made-up and real items, without auth or
-                // network. Its only real entry is the admin's profile, which a clean
-                // simulator can't reach. Add `-review-queue-fail` to make every decision
-                // fail, so the row coming back with a shake can be recorded. An item's
-                // Event page reads the shell's actions, so the preview gets its own.
-                ModerationView(preview: true)
-                    .environment(RealLifeActions.preview)
-            } else if LaunchFlags.has(.showSkeletons) {
-                // Preview the per-tab shimmer skeletons (bypassing the auth gate).
-                SkeletonGalleryPreview()
-            } else {
-                gate
-            }
+            // A screenshot run's preview, past the account gate (`LaunchPreview`).
+            if LaunchPreview.asked { LaunchPreview() } else { gate }
             #else
             gate
             #endif
@@ -128,10 +108,6 @@ struct RootView: View {
         // Above the shell, its sheets and covers, and the DEBUG preview roots: Edit interests and
         // the name sheet open from all of them.
         .environment(profile)
-        #if DEBUG
-        // The preview roots above show cards without the shell; the shell sets its own.
-        .environment(RealLifeActions.preview)
-        #endif
         .onAppear {
             // ponytail: the first window scene; per-scene following if iPad
             // multi-window ever matters.
@@ -279,7 +255,7 @@ struct MainTabsView: View {
         let session = AppSession(profile: profile)
         _session = State(initialValue: session)
         #if DEBUG
-        // What a screenshot run's flags open, once the launch is over (`Opener.launch`).
+        // What a screenshot run's flags open, once the Splash screen is over (`Opener.launch`).
         session.opener.launch()
         #endif
         // Back after iOS shut the app down: the feed you left, and the Event page on top while the
