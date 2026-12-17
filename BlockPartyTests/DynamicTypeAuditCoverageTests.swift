@@ -86,7 +86,8 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "ShareSheet.swift:$searchOpen": .notYetAudited(reason: "Send to, the share sheet's Search (BP app backlog 48): Apple's sheet over it with a search capsule, faces three across with one-line names that truncate at the largest sizes, and a message box and Send that rise once a face is picked. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ChatPage.swift:$sendingEvent": .notYetAudited(reason: "Send an Event, a chat's + (messages 02): a title and a list of Events, a one-line title and a one-line date each, which truncate at the largest sizes; the sheet's short height is set for the default size and it opens to large. The audit waits until chat has a seed of its own."),
         "ChatPage.swift:$open": .notYetAudited(reason: "A chat's photo, whole, with only a close button: no text to scale."),
-        "ChatRoomRow.swift:$asking": .notYetAudited(reason: "A Going or Group chat's one birthday ask (five-tabs 06 and 07): a headline, a line, onboarding's own field and Apple's wheel, as its birthday step."),
+        "ChatRoomRow.swift:$gate.asking": .notYetAudited(reason: "A Going chat's one birthday ask (five-tabs 06 and 07): a headline, a line, onboarding's own field and Apple's wheel, as its birthday step."),
+        "GroupPage.swift:$gate.asking": .notYetAudited(reason: "The same birthday ask as ChatRoomRow.swift:$gate.asking, from a Group page's Group chat tab (start-a-group 14)."),
         "EventGoing.swift:$open": .notYetAudited(reason: "Who's going (inside-cards 36): a headline, a line and a button at Luma's measured height, then a scrolling list of first names. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "EventPage.swift:$calendarShown": .notYetAudited(reason: "Apple's own add-to-Calendar sheet (EventKitUI), from the Event page's day row (event-page-formats 06) — system UI, scales on its own."),
     ]

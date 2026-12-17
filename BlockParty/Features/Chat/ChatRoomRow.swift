@@ -1,8 +1,8 @@
 //
 //  ChatRoomRow.swift
-//  Block Party — a room's row on its own page (BP app five-tabs 06 and 07): the Going chat's under an Event's place; on a
-//  Group page, its round Chat button and Details | Group chat (start-a-group 13), which the page draws. Once you're in,
-//  the chat's newest word. With no birthday yet it asks once; under 18, it stays away.
+//  Block Party — a room's row on its own page (BP app five-tabs 06): the Going chat's under an Event's place. Once you're
+//  in, the chat's newest word. With no birthday yet it asks once; under 18, it stays away. Whether it shows is `ChatGate`,
+//  which a Group page's Group chat tab reads too (start-a-group 14).
 //
 
 import SwiftUI
@@ -22,25 +22,14 @@ struct ChatRoomRow: View {
     var pill = false
     /// Told whether it shows, so the pill beside it gives it half the row.
     var shown: Binding<Bool>? = nil
-    /// A Group page's Chat button and Details | Group chat (BP app start-a-group 13), in place of the row: the page draws
-    /// them from the chat on your list, and `open` (nil while the chat doesn't show for you) opens it, or the birthday
-    /// ask first.
-    var buttons: ((_ chat: Chat?, _ open: (() -> Void)?) -> AnyView)? = nil
 
     @Environment(ChatBook.self) private var chats: ChatBook?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var read: ChatAccess?
-    @State private var asking = false
-    /// Under 13 on the wheel saves nothing (onboarding's rule), so this phone remembers not to ask again.
-    @AppStorage("goingChat.tooYoung") private var tooYoung = false
+    @State private var gate = ChatGate()
 
     private var chat: Chat? { chats.flatMap(listed) }
-
-    private var shows: Bool {
-        if let chat { return read?.state != .hidden && (chat.isHost == true || isIn) }
-        guard let read, read.state != .hidden, !(read.state == .ask && tooYoung) else { return false }
-        return read.isHost || isIn
-    }
+    private var read: ChatAccess? { gate.read }
+    private var shows: Bool { gate.shows(listed: chat, isIn: isIn) }
 
     private var lines: EventPage.FactLines {
         .init(first: title, second: chat.map { ChatWords.preview($0) })
@@ -52,13 +41,11 @@ struct ChatRoomRow: View {
         let m = EventPage.Metric.self
         // A stack, not a Group: a Group with nothing in it runs no `.task`, and the read is what brings the row.
         VStack(spacing: 0) {
-            if let buttons {
-                buttons(chat, opener)
-            } else if shows, pill {
+            if shows, pill {
                 Group {
                     // No birthday yet: the ask first, as the row's.
                     if read?.state == .ask {
-                        Button { asking = true } label: { EventMusicPill(glyph: "bubble.left.and.bubble.right", word: title) }
+                        Button { gate.asking = true } label: { EventMusicPill(glyph: "bubble.left.and.bubble.right", word: title) }
                     } else {
                         NavigationLink(value: opens) { EventMusicPill(glyph: "bubble.left.and.bubble.right", word: title) }
                     }
@@ -75,7 +62,7 @@ struct ChatRoomRow: View {
                             .padding(.leading, m.rowGlyph + m.rowGap)
                     }
                     FactRow(glyph: "bubble.left.and.bubble.right", glyphSize: m.chatGlyph, lines: lines, end: .opens,
-                            hint: "Opens the chat", link: read?.state == .ask ? nil : opens) { asking = true }
+                            hint: "Opens the chat", link: read?.state == .ask ? nil : opens) { gate.asking = true }
                 }
                 // Fades in while the page makes room: sliding, it passed over the words above.
                 .transition(.opacity)
@@ -84,51 +71,72 @@ struct ChatRoomRow: View {
         .animation(reduceMotion ? nil : Motion.smooth, value: shows)
         .onChange(of: shows, initial: true) { _, now in shown?.wrappedValue = now }
         // Again once you're in: a read that failed, or found the chat closed to you, gets another try.
-        .task(id: isIn) {
-            #if DEBUG
-            if LaunchFlags.has(.goingChat) {
-                if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
-                read = ChatAccess(state: .open, isHost: false)
-                return
-            }
-            #endif
-            guard let chats else { return }
-            for wait in ChatThread.joinRetries {
-                if let new = try? await access(chats.api) { read = new; return }
-                guard !Task.isCancelled else { return }
-                try? await Task.sleep(for: wait)
-            }
-            if let new = try? await access(chats.api) { read = new }
-        }
-        .sheet(isPresented: $asking) {
+        .task(id: isIn) { await gate.load(chats, access: access) }
+        .sheet(isPresented: $gate.asking) {
             if let chats {
                 ChatBirthday(chats: chats) { saved in
-                    guard saved else { tooYoung = true; return }
-                    Task {
-                        if let new = try? await access(chats.api) { read = new }
-                        if read?.state == .open { chats.push?(opens) }
-                    }
+                    Task { if await gate.asked(saved: saved, chats, access: access) { chats.push?(opens) } }
                 }
             }
         }
     }
 }
 
-extension ChatRoomRow {
-    /// What the Group page's buttons open: nil while the chat doesn't show for you.
-    fileprivate var opener: (() -> Void)? {
-        guard shows else { return nil }
-        return { open() }
+/// Whether a Going or Group chat shows for you, and its birthday ask: the Event page's row and the Group page's Group
+/// chat tab read the one gate (BP app start-a-group 14).
+@MainActor @Observable
+final class ChatGate {
+    /// The server's answer; nil until it gives one.
+    var read: ChatAccess?
+    /// The birthday ask is up.
+    var asking = false
+    /// Under 13 on the wheel saves nothing (onboarding's rule), so this phone remembers not to ask again.
+    var tooYoung: Bool { didSet { defaults.set(tooYoung, forKey: Self.tooYoungKey) } }
+
+    static let tooYoungKey = "goingChat.tooYoung"
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        tooYoung = defaults.bool(forKey: Self.tooYoungKey)
     }
 
-    /// No birthday yet: the ask first, then the chat; else the chat, on the shell's stack.
-    fileprivate func open() {
-        if read?.state == .ask { asking = true } else { chats?.push?(opens) }
+    /// On your list, it shows unless the server hides it; else once read, never hidden, and never an ask on a phone too
+    /// young. Either way only for someone in it (Going, a member) or its host.
+    func shows(listed chat: Chat?, isIn: Bool) -> Bool {
+        if let chat { return read?.state != .hidden && (chat.isHost == true || isIn) }
+        guard let read, read.state != .hidden, !(read.state == .ask && tooYoung) else { return false }
+        return read.isHost || isIn
+    }
+
+    /// Read again till it answers: the tap that got you in (Attend, Join) may still be on its way.
+    func load(_ chats: ChatBook?, access: (ChatAPI) async throws -> ChatAccess) async {
+        #if DEBUG
+        if LaunchFlags.has(.goingChat) {
+            if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
+            read = ChatAccess(state: .open, isHost: false)
+            return
+        }
+        #endif
+        guard let chats else { return }
+        for wait in ChatThread.joinRetries {
+            if let new = try? await access(chats.api) { read = new; return }
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: wait)
+        }
+        if let new = try? await access(chats.api) { read = new }
+    }
+
+    /// The ask's answer: under 13 is remembered; a saved birthday reads again. True once the chat is open to you.
+    func asked(saved: Bool, _ chats: ChatBook, access: (ChatAPI) async throws -> ChatAccess) async -> Bool {
+        guard saved else { tooYoung = true; return false }
+        if let new = try? await access(chats.api) { read = new }
+        return read?.state == .open
     }
 }
 
 /// "When's your birthday?", once, for an account with none: onboarding's field and wheel in a sheet.
-private struct ChatBirthday: View {
+struct ChatBirthday: View {
     let chats: ChatBook
     /// Saved, or under 13, for whom nothing is saved.
     let done: (Bool) -> Void

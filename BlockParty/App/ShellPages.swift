@@ -35,6 +35,8 @@ struct ShellPages: ViewModifier {
                         ChatPage(chat: nil, event: card, eventHost: isHost)
                     case .groupChat(let group):
                         ChatPage(chat: nil, club: group)
+                    case .groupPage(let group):
+                        GroupPage(group: group, fromChat: true).timesOpen("group")
                     }
                 }
                 .modifier(ShellPage(session: session))

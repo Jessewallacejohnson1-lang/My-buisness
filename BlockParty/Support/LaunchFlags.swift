@@ -138,7 +138,7 @@ nonisolated enum LaunchFlags {
         /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
         /// Group's page inside it.
         case startGroup = "-start-group"
-        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets` opens a
+        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets|chat|chat-empty|teen` opens a
         /// sample Group's page (Joetown Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that
         /// sheet once New group is up): `admin` yours to run, its two Invited faces shown (start-a-group 13); `member` a
         /// member's, its Admin the first sample neighbour; `private` a member's private Group; `waiting` one still on its
@@ -150,7 +150,10 @@ nonisolated enum LaunchFlags {
         /// invented Tuesday get-togethers at 6:30 PM for four months and two Events (Holiday quilt swap and Mending
         /// clinic); `event` opens its + (New event with the Group as host) and `meets` opens Edit when you meet, on its
         /// Tuesdays at 6:30 PM. As `admin`, a long press on an Event in the picked day's list offers Remove event,
-        /// which takes it off the page only.
+        /// which takes it off the page only. A member's Group chat tab (start-a-group 14), reading and sending nothing: `chat`
+        /// opens on it with six invented messages (its dot on Details, unread till the tab opens), `chat-empty` with none
+        /// (the Group started today 9:40 AM), `teen` has no tab (the chat hidden), and `waiting`'s tab says it opens once
+        /// the Group is checked.
         case groupAdmin = "-group-admin"
         /// `-group-invite list|code` (with `-start-group`) pushes Invite friends inside the Start a group sheet, nothing
         /// sent (start-a-group 12). `code` also opens Code at once wherever the Group page's invite ways show

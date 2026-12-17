@@ -5,7 +5,8 @@
 //  2026-12-16) it is Messages' group details in Block Party's look: Apple's glass back and ••• on white; the Group's
 //  picture in an 80 pt circle over a soft wash of it, its name in Dubai, the town, Private and its Kinds; for those
 //  inside, the round Chat, yellow Invite and Event buttons and Details | Group chat; then grey cards for About, Coming
-//  up, Members and Join requests. Anyone outside keeps Meetup's charcoal Join group (or Ask to join) at the bottom,
+//  up, Members and Join requests. The Group chat is a tab (start-a-group 14, mock 6): the head shrinks to the small
+//  picture, the name in a glass capsule and the tabs, and the thread scrolls under it; Messages keeps the full chat. Anyone outside keeps Meetup's charcoal Join group (or Ask to join) at the bottom,
 //  which joins in one tap (`RealLifeActions`).
 //
 //  PRODUCT RULE: never a zero count or a placeholder. Every row is absent when its data is.
@@ -19,11 +20,29 @@ struct GroupPage: View {
     @State private var opened: TownGroup
     /// False inside Start a group's sheet, whose stack can't open the chat (as the map's Event page's Going chat).
     private let groupChat: Bool
+    /// Pushed from its chat's bar: its Group chat tab goes back to that chat, so only one thread is ever alive.
+    private let fromChat: Bool
 
-    init(group: TownGroup, groupChat: Bool = true) {
+    init(group: TownGroup, groupChat: Bool = true, fromChat: Bool = false) {
         _opened = State(initialValue: group)
         self.groupChat = groupChat
+        self.fromChat = fromChat
     }
+
+    enum Tab { case details, chat }
+    @State private var tab = Tab.details
+    /// The Group chat tab's chat, kept from its first open for as long as this page is: its thread, typed words and
+    /// anything unsent stay while Details shows (start-a-group 14).
+    @State private var chatKept = false
+    /// "Leave this chat?" from the ••• while the chat tab is up.
+    @State private var askingLeaveChat = false
+    /// Whether the chat shows for you, and its birthday ask (`ChatGate`, as an Event's Going chat row).
+    @State private var gate = ChatGate()
+    @Environment(ChatBook.self) private var chats: ChatBook?
+    /// Details comes back at its top.
+    @State private var position = ScrollPosition(edge: .top)
+    /// The picture and the tabs, between the big head and the small.
+    @Namespace private var heads
 
     /// The Groups' copy (an Admin's edit, a status its checks set, shown here and in every list at once), else as
     /// opened.
@@ -82,6 +101,15 @@ struct GroupPage: View {
 
     /// In it, or running it: the round buttons, Details | Group chat and Members are only for them.
     private var inside: Bool { (actions.member(group).isMember || group.isAdmin) && group.status != .rejected }
+
+    /// The chat's own rule (`ChatGate`): in it, not locked, not hidden, not an ask on a phone too young.
+    private var chatShows: Bool {
+        groupChat && !locked
+            && gate.shows(listed: chats?.chat(forGroup: group.id), isIn: actions.member(group).isMember && group.status != .rejected)
+    }
+
+    /// The Group chat tab is up.
+    private var onChat: Bool { tab == .chat && chatShows }
 
     /// The mock's sizes (`references/start-a-group-lex/r2/kit.css`), 1 pt to its px on the 402 pt phone. Measured from
     /// Messages' group details (messages-1 to 3) there.
@@ -170,30 +198,37 @@ struct GroupPage: View {
         static let invited: Double = 0.55
         static let joinRequestsTop: CGFloat = 26
         static let bottom: CGFloat = 40
+        /// The Group chat tab's small head (mock 6, from messages-4): the picture 56 pt, its top 4 pt over the circles',
+        /// the name in Dubai 18 in a 34 pt glass capsule 16 pt in, over the picture's foot by 6 pt, the tabs 14 pt
+        /// under. The thread starts 8 pt under the tabs (PICKED: the mock's thread has nothing at its top). The wash
+        /// behind it at 16%.
+        static let smallPicture: CGFloat = 56
+        static let smallTop: CGFloat = barTop - 4
+        static let capsule: CGFloat = 34
+        static let capsuleName: CGFloat = 18
+        static let capsulePad: CGFloat = 16
+        static let capsuleOverlap: CGFloat = 6
+        static let smallTabsTop: CGFloat = 14
+        static let smallBottom: CGFloat = 8
+        static let chatWash: Double = 0.16
     }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 0) {
-                head
-                if inside {
-                    roundButtons
-                        .transition(.opacity)
-                }
-                details
+        ZStack {
+            detailsTab
+                .opacity(onChat ? 0 : 1)
+                .allowsHitTesting(!onChat)
+                .accessibilityHidden(onChat)
+            if chatKept, chatShows {
+                chatTab
+                    .opacity(onChat ? 1 : 0)
+                    .allowsHitTesting(onChat)
+                    .accessibilityHidden(!onChat)
+                    .transition(.opacity)
             }
-            // On the circles' line: the bar's height back, so the picture sits between them, not under them.
-            .padding(.top, -(Metric.barTop + Metric.circle))
-            .padding(.bottom, Metric.bottom)
-            .frame(maxWidth: .infinity)
         }
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
-            scrollY = y
-            if (y > EventPage.Metric.scrolledAfter) != scrolled { scrolled.toggle() }
-        }
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .scrollEdgeEffectHidden(!scrolled, for: .top)
-        .safeAreaBar(edge: .top, spacing: 0) {
+        // Over both tabs, so they hold still while the page under them cross-fades.
+        .overlay(alignment: .top) {
             topBar
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(1)
@@ -201,15 +236,6 @@ struct GroupPage: View {
         .background(alignment: .top) { wash }
         .background(Hue.paper.ignoresSafeArea())
         .accessibilityElement(children: .contain)
-        // An inset, so the page scrolls under the pill and its last line stops clear of it. Only for someone who may
-        // act and isn't in: once you join, it leaves the way it came and the round buttons fade in.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            // A turned-down Group has nothing to join (start-a-group 02).
-            if actions.canAct, group.status != .rejected, !shut, !inside {
-                joinBar
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom))
-            }
-        }
         .animation(Motion.smooth, value: actions.canAct)
         .animation(reduceMotion ? nil : Motion.smooth, value: shut)
         .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: inside)
@@ -220,6 +246,14 @@ struct GroupPage: View {
         .onDisappear { actions.pageClosed(group.id) }
         .task(id: group.id) { await loadCalendar() }
         .task(id: "\(group.id)|\(inside)") { await loadFaces() }
+        .task(id: actions.member(group).isMember) { await loadGate() }
+        .sheet(isPresented: $gate.asking) {
+            if let chats {
+                ChatBirthday(chats: chats) { saved in
+                    Task { if await gate.asked(saved: saved, chats, access: groupAccess) { switchTab(.chat) } }
+                }
+            }
+        }
         .navigationDestination(isPresented: $showingRequests) {
             JoinRequestsPage(group: group, waiting: Binding { waiting ?? 0 } set: { waiting = $0 })
         }
@@ -255,17 +289,184 @@ struct GroupPage: View {
         // `-group-admin edit|hand|close`: Edit group open at launch.
         .task { if ["edit", "hand", "close"].contains(LaunchFlags.value(.groupAdmin) ?? "") { editing = true } }
         // `-group-admin event|meets`: the Calendar's page with New event (the Group as host) or Add when you meet open
-        // over it at launch; `calendar` the page alone; `invite` Invite friends open.
+        // over it at launch; `calendar` the page alone; `invite` Invite friends open; `chat|chat-empty` the chat tab.
         .task {
             switch LaunchFlags.value(.groupAdmin) {
             case "event": showingCalendar = true; newEvent = true
             case "meets": showingCalendar = true; setMeets()
             case "calendar": showingCalendar = true
             case "invite": inviting = true
+            // `chat|chat-empty`: the Group chat tab up at launch (start-a-group 14).
+            case "chat", "chat-empty": tab = .chat; chatKept = true
             default: break
             }
         }
         #endif
+    }
+
+    private var detailsTab: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 0) {
+                head
+                if inside {
+                    roundButtons
+                        .transition(.opacity)
+                }
+                details
+            }
+            // On the circles' line: the bar's height back, so the picture sits between them, not under them.
+            .padding(.top, -(Metric.barTop + Metric.circle))
+            .padding(.bottom, Metric.bottom)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            scrollY = y
+            if (y > EventPage.Metric.scrolledAfter) != scrolled { scrolled.toggle() }
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectHidden(!scrolled, for: .top)
+        // The circles' room: they float over both tabs (`body`), and Apple's soft edge comes in under them.
+        .safeAreaBar(edge: .top, spacing: 0) {
+            Color.clear.frame(height: Metric.barTop + Metric.circle)
+        }
+        // An inset, so the page scrolls under the pill and its last line stops clear of it. Only for someone who may
+        // act and isn't in: once you join, it leaves the way it came and the round buttons fade in.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // A turned-down Group has nothing to join (start-a-group 02).
+            if actions.canAct, group.status != .rejected, !shut, !inside {
+                joinBar
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+            }
+        }
+    }
+
+    // MARK: The Group chat tab
+
+    /// The thread under the small head, as Messages' (messages-4): it scrolls under the head with Apple's soft edge. A
+    /// Group still on its checks has no chat yet: a line in the hello's place, and no composer, since a send would fail.
+    private var chatTab: some View {
+        Group {
+            if group.status == .pending {
+                Text("The chat opens once your Group is checked.")
+                    .appleFont(15)
+                    .foregroundStyle(Hue.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Metric.side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ChatPage(chat: nil, club: group,
+                         tab: ChatTab(shown: onChat, close: closeChat, askingLeave: $askingLeaveChat,
+                                      hello: ChatHello(faces: faces.members, name: group.name,
+                                                       created: DateHelpers.timestamp(group.created))))
+            }
+        }
+        .safeAreaBar(edge: .top, spacing: 0) { smallHead }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    /// Mock 6's head: the picture between the circles, the name in a glass capsule over its foot, the tabs. A tap on
+    /// the picture or the name goes back to Details.
+    private var smallHead: some View {
+        VStack(spacing: 0) {
+            Button { switchTab(.details) } label: {
+                VStack(spacing: -Metric.capsuleOverlap) {
+                    pictureCircle(Metric.smallPicture)
+                        .matchedGeometryEffect(id: "picture", in: heads, isSource: onChat)
+                    Text(group.name)
+                        .font(.display(Metric.capsuleName))
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, Metric.capsulePad)
+                        .frame(height: Metric.capsule)
+                        .glassEffect(.regular, in: Capsule())
+                        .environment(\.colorScheme, .light)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(group.name)
+            .accessibilityHint("Shows the details")
+            // Clear of the circles on either side.
+            .padding(.horizontal, Metric.side + Metric.circle)
+            tabs(unread: false, source: onChat)
+                .padding(.top, Metric.smallTabsTop)
+        }
+        .padding(.top, Metric.smallTop)
+        .padding(.bottom, Metric.smallBottom)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The Group chat tab, or the Chat button: from its chat's bar, back to that chat; with no birthday yet, the ask
+    /// first, staying on Details.
+    private func pickChat() {
+        if fromChat { dismiss(); return }
+        if gate.read?.state == .ask { gate.asking = true; return }
+        switchTab(.chat)
+    }
+
+    /// Tap only, never a swipe (the thread's drags are its times and its replies): the head shrinks or grows and the
+    /// two cross-fade, both ways and interruptible, with a light tick. Details comes back at its top.
+    private func switchTab(_ to: Tab) {
+        guard tab != to else { return }
+        Haptics.light()
+        if to == .details { position.scrollTo(edge: .top) }
+        withAnimation(reduceMotion ? nil : Motion.smooth) {
+            tab = to
+            if to == .chat { chatKept = true }
+        }
+    }
+
+    /// The chat was left, or is gone: back to Details, and a fresh thread on the next open.
+    private func closeChat() {
+        switchTab(.details)
+        withAnimation(reduceMotion ? nil : Motion.smooth) { chatKept = false }
+    }
+
+    private func groupAccess(_ api: ChatAPI) async throws -> ChatAccess { try await api.groupAccess(group.id) }
+
+    private func loadGate() async {
+        #if DEBUG
+        // `-group-admin`: the chat open to you, or hidden (`teen`), with no read.
+        if group.id == "sample-group" {
+            gate.read = ChatAccess(state: LaunchFlags.value(.groupAdmin) == "teen" ? .hidden : .open, isHost: false)
+            return
+        }
+        #endif
+        guard groupChat, !locked else { return }
+        await gate.load(chats, access: groupAccess)
+    }
+
+    /// Details | Group chat: the one up on a glass capsule. The Group chat's red dot shows while Details is up.
+    private func tabs(unread: Bool, source: Bool) -> some View {
+        HStack(spacing: Metric.segmentGap) {
+            segment("Details", on: !onChat, unread: false) { switchTab(.details) }
+            segment("Group chat", on: onChat, unread: unread && !onChat, action: pickChat)
+        }
+        .matchedGeometryEffect(id: "tabs", in: heads, isSource: source)
+    }
+
+    private func segment(_ word: String, on: Bool, unread: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(word)
+                if unread {
+                    Circle().fill(Hue.unread)
+                        .frame(width: Metric.dot, height: Metric.dot)
+                        .accessibilityLabel("Unread")
+                }
+            }
+            .font(on ? .displaySemi(17) : .sans(17))
+            .foregroundStyle(on ? Hue.ink : Hue.inkSecondary)
+            .padding(.horizontal, Metric.segmentPad)
+            .frame(height: Metric.segment)
+            .glassEffect(on ? .regular : .identity, in: Capsule())
+            .environment(\.colorScheme, .light)
+            // 44 pt to the finger without moving it.
+            .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
+        }
+        .buttonStyle(.press(.dim))
+        .accessibilityAddTraits(on ? [.isSelected] : [])
     }
 
     /// New event's Place list, and Add when you meet's: Search's places.
@@ -367,6 +568,12 @@ struct GroupPage: View {
                         Button("Edit group", systemImage: "pencil") { editing = true }
                     }
                     Button("Share", systemImage: "square.and.arrow.up") { ShareCenter.shared.present(.group(group)) }
+                    // With the chat tab up: leave the chat alone, and stay in the Group.
+                    if onChat, group.status != .pending {
+                        Button("Leave chat", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                            askingLeaveChat = true
+                        }
+                    }
                     if actions.member(group).isMember {
                         Button("Leave group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             toggle()
@@ -404,12 +611,13 @@ struct GroupPage: View {
                 .clipped()
                 .blur(radius: Metric.washBlur)
                 .saturation(Metric.washSaturation)
-                .opacity(Metric.washOpacity)
+                // Fainter behind the chat tab's small head, as messages-4's glow; the two cross-fade on the switch.
+                .opacity(onChat ? Metric.chatWash : Metric.washOpacity)
                 .mask {
                     LinearGradient(stops: [.init(color: .black, location: Metric.washSolid), .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
-                .offset(y: -scrollY)
+                .offset(y: onChat ? 0 : -scrollY)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -423,15 +631,21 @@ struct GroupPage: View {
                                glyph: YouMetric.groupGlyph * scale)
     }
 
+    /// The picture in its circle, a hairline round it.
+    private func pictureCircle(_ size: CGFloat) -> some View {
+        picture
+            .frame(width: size, height: size)
+            .background(Hue.groupedFill)
+            .clipShape(Circle())
+            .overlay { Circle().strokeBorder(Hue.ink.opacity(0.06), lineWidth: 0.5) }
+            .accessibilityHidden(true)
+    }
+
     /// The picture, the name, the town and Private, the Kinds; a turned-down Group's line.
     private var head: some View {
         VStack(spacing: 0) {
-            picture
-                .frame(width: Metric.picture, height: Metric.picture)
-                .background(Hue.groupedFill)
-                .clipShape(Circle())
-                .overlay { Circle().strokeBorder(Hue.ink.opacity(0.06), lineWidth: 0.5) }
-                .accessibilityHidden(true)
+            pictureCircle(Metric.picture)
+                .matchedGeometryEffect(id: "picture", in: heads, isSource: !onChat)
                 .padding(.top, Metric.barTop)
 
             Text(group.name)
@@ -502,17 +716,10 @@ struct GroupPage: View {
     // MARK: Round buttons
 
     /// Chat, the yellow Invite and Event, then Details | Group chat. Chat and the Group chat follow the chat's own
-    /// rule (`ChatRoomRow`): in it, not locked, not hidden, not an ask on a phone too young.
-    @ViewBuilder private var roundButtons: some View {
-        if groupChat, !locked {
-            ChatRoomRow(title: "Group chat", isIn: actions.member(group).isMember && group.status != .rejected,
-                        listed: { [id = group.id] in $0.chat(forGroup: id) ?? Self.sampleChat(id) },
-                        ruled: false, access: { [id = group.id] in try await $0.groupAccess(id) },
-                        route: { [group] _ in .groupChat(group) },
-                        buttons: { chat, open in AnyView(actionsAndTabs(unread: chat?.unread == true, open: open)) })
-        } else {
-            actionsAndTabs(unread: false, open: nil)
-        }
+    /// rule (`chatShows`); Chat picks the Group chat tab.
+    private var roundButtons: some View {
+        let open: (() -> Void)? = chatShows ? { pickChat() } : nil
+        return actionsAndTabs(unread: chats?.chat(forGroup: group.id)?.unread == true, open: open)
     }
 
     private var addsEvents: Bool { calendar.adds || group.isAdmin }
@@ -532,38 +739,10 @@ struct GroupPage: View {
             }
             .padding(.top, Metric.actionsTop)
 
-            if let open {
-                HStack(spacing: Metric.segmentGap) {
-                    Text("Details")
-                        .font(.displaySemi(17))
-                        .foregroundStyle(Hue.ink)
-                        .padding(.horizontal, Metric.segmentPad)
-                        .frame(height: Metric.segment)
-                        .glassEffect(.regular, in: Capsule())
-                        .environment(\.colorScheme, .light)
-                        .accessibilityAddTraits([.isSelected, .isHeader])
-                    // Until the chat is a tab (start-a-group 14), it pushes the chat as Chat does; Details stays.
-                    Button(action: open) {
-                        HStack(spacing: 6) {
-                            Text("Group chat")
-                            if unread {
-                                Circle().fill(Hue.unread)
-                                    .frame(width: Metric.dot, height: Metric.dot)
-                                    .accessibilityLabel("Unread")
-                            }
-                        }
-                        .font(.sans(17))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .padding(.horizontal, Metric.segmentPad)
-                        .frame(height: Metric.segment)
-                        // 44 pt to the finger without moving it.
-                        .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
-                    }
-                    .buttonStyle(.press(.dim))
-                    .accessibilityHint("Opens the chat")
-                }
-                .padding(.top, Metric.segmentTop)
-                .transition(.opacity)
+            if open != nil {
+                tabs(unread: unread, source: !onChat)
+                    .padding(.top, Metric.segmentTop)
+                    .transition(.opacity)
             }
         }
         .animation(reduceMotion ? nil : Motion.smooth, value: open != nil)
@@ -1032,19 +1211,6 @@ struct GroupPage: View {
                 Task { await loadCalendar() }
             }
         }
-    }
-
-    /// The sample Group's chat (`-group-admin`), so its button and dot show; nil for any other.
-    private static func sampleChat(_ id: String) -> Chat? {
-        #if DEBUG
-        guard id == "sample-group" else { return nil }
-        return Chat(chatId: "sample-chat", kind: .club, name: nil, others: [], lastKind: "text",
-                    lastBody: "Who's bringing the good scissors Tuesday?", lastMine: false, lastSender: "Marlene Ostendorf",
-                    lastAt: ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(-120)), unread: true,
-                    request: false, waiting: false, event: nil, lastHost: nil, isHost: nil, lights: nil, clubId: id)
-        #else
-        return nil
-        #endif
     }
 
     // MARK: Join group

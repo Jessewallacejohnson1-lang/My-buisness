@@ -81,7 +81,7 @@ nonisolated struct EditGroupDraft: Equatable {
 extension TownGroup {
     /// `-group-admin <state>`'s sample: yours to run, or a member's (`member`; `private` and `waiting` are a private
     /// Group's and one still waiting on its checks), or someone's outside it (`outsider` a public one, `asker` a private
-    /// one); `requests` yours, private, with 2 asks waiting.
+    /// one); `requests` yours, private, with 2 asks waiting; `chat`, `chat-empty` and `teen` a member's.
     static var sampleForAdmin: TownGroup? {
         guard let state = LaunchFlags.value(.groupAdmin) else { return nil }
         var group = TownGroup(id: "sample-group", name: "Joetown Sewing Circle", kind: "Crafts",
@@ -93,7 +93,11 @@ extension TownGroup {
         group.joined = !["outsider", "asker"].contains(state)
         group.isPrivate = ["private", "asker", "requests"].contains(state)
         if state == "waiting" { group.status = .pending }
-        group.requests = ["member", "private", "waiting", "outsider", "asker"].contains(state) ? nil
+        // `chat-empty`: started today at 9:40 AM, for its tab's start line (start-a-group 14).
+        if state == "chat-empty", let started = Calendar.current.date(bySettingHour: 9, minute: 40, second: 0, of: .now) {
+            group.created = ISO8601DateFormatter().string(from: started)
+        }
+        group.requests = ["member", "private", "waiting", "outsider", "asker", "chat", "chat-empty", "teen"].contains(state) ? nil
             : state == "requests" ? 2 : 0
         return group
     }
