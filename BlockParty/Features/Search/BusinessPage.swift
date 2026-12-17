@@ -755,6 +755,8 @@ private struct PlaceLogo: View {
                     .background(Hue.paper, in: Circle())
                     .frame(width: ProfileMetric.picture + 2 * ProfileMetric.ring,
                            height: ProfileMetric.picture + 2 * ProfileMetric.ring)
+                    // On the cover's foot: a press on the cover dims it whole, with the page.
+                    .dimsOverPicture()
             }
             // With the page as it scrolls, and down with it when pulled past its top.
             .offset(x: rest.minX, y: rest.minY - page.scrollY)

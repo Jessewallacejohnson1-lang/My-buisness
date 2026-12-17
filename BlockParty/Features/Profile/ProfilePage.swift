@@ -779,6 +779,8 @@ struct ProfileGlassCircle<Glyph: View>: View {
             .font(.glyph(17, weight: .semibold))
             .foregroundStyle(dark ? Color.white : Hue.ink)
             .frame(width: ProfileMetric.glass, height: ProfileMetric.glass)
+            // Over a pressed cover it dims with the page (the Picture press).
+            .dimsOverPicture()
             .background {
                 if flat {
                     Circle()
