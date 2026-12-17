@@ -249,33 +249,44 @@ final class TownBarTests: XCTestCase {
     /// `BlockPartyWordmark`, the letterforms lifted off their yellow field and tinted
     /// `Hue.ink`, so the yellow is no longer on this part of the screen at all. A
     /// missing asset or a bare centre still fails — paper is not ink.
+    ///
+    /// Since 2026-12-17 (BP app you-tab 17) the count is the lockup's own. `ImageRenderer` draws
+    /// Apple's menu, which the lockup is, as its yellow placeholder, so a test sees that where the
+    /// phone draws the wordmark; until then the map disc's pin and the bell, both inside the old
+    /// band, carried the count whether the mark drew or not. Either way the lockup sits on the
+    /// bar's midline, whatever buttons sit beside it (taste.md 2026-12-16).
     func testTheCentreOfTheBarCarriesTheBrandMark() throws {
         let bitmap = try renderedHeaderBitmap()
+        // Up to the bell's touch box, which starts 109pt in from the trailing edge (390 − 109 = 281pt).
+        let band = 0.18..<0.72
+        let lockup = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in
+            self.isInk(red: r, green: g, blue: b, alpha: a) || self.isMenuPlaceholder(red: r, green: g, blue: b, alpha: a)
+        }
 
-        let inkPixelCount = bitmap.countPixels(
-            xFraction: 0.18..<0.82,
-            yFraction: 0.00..<1.00,
-            where: isInk
-        )
-
+        let markedPixelCount = bitmap.countPixels(xFraction: band, yFraction: 0.10..<1.00, where: lockup)
         XCTAssertGreaterThan(
-            inkPixelCount,
+            markedPixelCount,
             400,
             "The centred Block Party wordmark must render in the Town bar"
         )
+        let span = try XCTUnwrap(bitmap.span(xFraction: band, yFraction: 0.10..<1.00, where: lockup))
+        XCTAssertEqual(Double(span.lowerBound + span.upperBound) / 2 / 2, 195, accuracy: 2,
+                       "BlockParty. stays centred beside the bell and the round button")
     }
 
     /// INVERTED on 2026-12-17. The yellow map disc sat inboard of the bell until your Profile's
     /// round button took the trailing edge (BP app you-tab 17); the full map opens from Search's
     /// map and an Event page's. A disc coming back puts about 7,800 yellow pixels here.
+    /// Counted right of the lockup, where the disc sat: the bell's yellow unread dot puts about 180
+    /// pixels there, a 44pt disc about 6,000.
     func testTheBarCarriesNoMapDisc() throws {
         let bitmap = try renderedHeaderBitmap()
         let yellowPixelCount = bitmap.countPixels(
-            xFraction: 0.50..<1.00,
+            xFraction: 0.73..<1.00,
             yFraction: 0.10..<1.00,
             where: isYellow
         )
-        XCTAssertLessThan(yellowPixelCount, 20, "The Town bar's map disc left with you-tab 17")
+        XCTAssertLessThan(yellowPixelCount, 1_000, "The Town bar's map disc left with you-tab 17")
     }
 
     private func renderedHeaderBitmap() throws -> HeaderBitmap {
@@ -290,6 +301,11 @@ final class TownBarTests: XCTestCase {
 
     private func isInk(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
         alpha > 200 && max(red, green, blue) < 90
+    }
+
+    /// What `ImageRenderer` draws for a view it can't render, Apple's menu among them: a yellow box.
+    private func isMenuPlaceholder(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
+        alpha > 200 && red > 240 && (190...215).contains(green) && blue < 30
     }
 
     private func isYellow(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
@@ -361,6 +377,26 @@ private struct HeaderBitmap {
             }
         }
         return count
+    }
+
+    /// The pixel columns, first to last, that hold a pixel `predicate` takes; nil for none.
+    func span(
+        xFraction: Range<Double>,
+        yFraction: Range<Double>,
+        where predicate: (_ red: UInt8, _ green: UInt8, _ blue: UInt8, _ alpha: UInt8) -> Bool
+    ) -> ClosedRange<Int>? {
+        let xStart = max(0, Int(Double(width) * xFraction.lowerBound))
+        let xEnd = min(width, Int(Double(width) * xFraction.upperBound))
+        let yStart = max(0, Int(Double(height) * yFraction.lowerBound))
+        let yEnd = min(height, Int(Double(height) * yFraction.upperBound))
+        let columns = (xStart..<xEnd).filter { x in
+            (yStart..<yEnd).contains { y in
+                let offset = (y * width + x) * 4
+                return predicate(rgba[offset], rgba[offset + 1], rgba[offset + 2], rgba[offset + 3])
+            }
+        }
+        guard let first = columns.first, let last = columns.last else { return nil }
+        return first...last
     }
 }
 
