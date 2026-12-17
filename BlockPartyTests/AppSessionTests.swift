@@ -208,7 +208,7 @@ final class AppSessionTests: XCTestCase {
 
         let offered = await eventsToSend()
 
-        XCTAssertEqual(Set(functions(from: sent)), ["get_my_going", "get_my_likes"], "read once, as nothing had")
+        XCTAssertEqual(functions(from: sent).sorted(), ["get_my_going", "get_my_likes"], "read once, as nothing had")
         XCTAssertEqual(offered.map(\.id), ["e1"], "nothing in your Going or hearts: the Town's")
         let again = server.requests.count
         _ = await eventsToSend()

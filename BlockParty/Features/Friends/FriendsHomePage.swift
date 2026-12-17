@@ -297,7 +297,7 @@ struct FriendsHomePage: View {
         }
         .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
         // The Town tab reads the feed; a launch straight onto Friends reads it here.
-        .visitTask { if tab, townFeed.entries == nil { await townFeed.refresh() } }
+        .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
 

@@ -325,7 +325,6 @@ struct MainTabsView: View {
         guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile else { return nil }
         return owner.postingAs(places: searchModel.items)
     }
-    private var eventOfTheDay: EventOfTheDay { session.eventOfTheDay }
     private var notices: Notices { session.notices }
     private var opener: Opener { session.opener }
     /// Your Going in your iPhone Calendar, kept up to date from here while its switch in
@@ -729,7 +728,7 @@ struct MainTabsView: View {
     @ViewBuilder private func tabContent(_ page: Tab) -> some View {
         switch page {
         case .town:
-            TownView(onCreate: create, townFeed: townFeed, eventOfTheDay: eventOfTheDay, tappedAgain: townTappedAgain)
+            TownView(onCreate: create, townFeed: townFeed, tappedAgain: townTappedAgain)
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
             // A neighbour put back on tab 1 (the Block Party tab's, before 2026-12-10): nothing until the Claim read

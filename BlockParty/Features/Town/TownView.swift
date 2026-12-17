@@ -11,14 +11,14 @@ struct TownView: View {
     /// The Town feed's events, held by the session so a tab switch doesn't read them again. Handed in, not read from
     /// the environment: `init` reads where the feed was left.
     var townFeed: TownFeed
-    /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
-    var eventOfTheDay: EventOfTheDay
     /// Goes up by one each time the Town tab is tapped while on Town: scrolled down, the feed
     /// goes to its top; at the top, it reads again as a pull does (BP app town-feed 61).
     var tappedAgain = 0
 
     /// The top bar's map, bell and the wordmark's pages (codebase-health-4 04: read here, not handed in).
     @Environment(Opener.self) private var opener
+    /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
+    @Environment(EventOfTheDay.self) private var eventOfTheDay
     /// A place as Search holds it, by `places.id`: the feed's places to try (town-feed 23).
     @Environment(SearchModel.self) private var search
     /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
@@ -48,11 +48,10 @@ struct TownView: View {
         townFeed.entries != nil ? 2 : townFeed.failed ? 1 : 0
     }
 
-    init(onCreate: @escaping () -> Void = {}, townFeed: TownFeed, eventOfTheDay: EventOfTheDay, tappedAgain: Int = 0) {
+    init(onCreate: @escaping () -> Void = {}, townFeed: TownFeed, tappedAgain: Int = 0) {
         self.tappedAgain = tappedAgain
         self.onCreate = onCreate
         self.townFeed = townFeed
-        self.eventOfTheDay = eventOfTheDay
         let resumed = townFeed.takeResumed()
         _resumed = State(initialValue: resumed)
         _entrance = State(initialValue: townFeed.returnY == 0 && !resumed)
