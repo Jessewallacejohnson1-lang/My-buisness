@@ -21,8 +21,10 @@ and its options in the private place-sources bucket (so `check` can make it agai
 logo_looked and one report line: live, with the migration that takes it down, or why not.
 
 `check`, a Sunday step of finish: each Search logo not in 3D that another version of logo.py made (search_logo
-`made`) is made again from its file in place-sources and replaces it, a team on the old file moving with it. Its
-line: how many Search logos today's logo module made.
+`made`) is made again from its file in place-sources and replaces it, a team on the old file moving with it. So is
+each Town card logo (a place_photos row of kind logo: a group, an event series or a college with no Search logo) whose
+own file BP app's place-photos publish kept in place-sources/<town>/<entry>/card/ (`keep_card`, logo-cutouts 08). Its
+line: how many Search logos and Town card logos today's logo module made.
 
   python3 sources/scripts/place_logos.py prepare
   python3 sources/scripts/place_logos.py keep --dry-run
@@ -248,6 +250,15 @@ def search_logo(made, stored=None):
     return {"hue": hue, "chroma": made.hue is not None, **keep, "made": logo.VERSION}
 
 
+def put(db, path, data, kind):
+    """A file into Storage once: one already there (a run again) is the same bytes under the same name."""
+    try:
+        db.storage_put(path, data, kind)
+    except DbError as e:
+        if e.status not in (400, 409):
+            raise
+
+
 def save(db, town, p, made, src, notes, stored=None, by=None):
     """The logo, its pin and their source file into Storage, and the row's search_logo and logo_url pointed at them.
     Returns the new search_logo. A file already there (a finish run again) is the same bytes under the same name."""
@@ -259,11 +270,7 @@ def save(db, town, p, made, src, notes, stored=None, by=None):
         files += [(f"place-sources/{folder}/flat/{Path(notes['flat']['src']).name}", src, "image/png"),
                   (f"place-sources/{folder}/notes.json", json.dumps(notes, indent=1).encode(), "application/json")]
     for path, data, kind in files:
-        try:
-            db.storage_put(path, data, kind)
-        except DbError as e:  # there already: same bytes, same name; a notes.json kept from before stays
-            if e.status not in (400, 409):
-                raise
+        put(db, path, data, kind)  # a notes.json kept from before stays
     url = lambda path: f"{db.url}/storage/v1/object/public/{path}"
     logo_row = {"url": url(files[0][0]), **search_logo(made, stored), **({"by": by} if by else {})}
     return logo_row, url(files[1][0])
@@ -350,6 +357,60 @@ def kept_lines(run_, dry_run):
     return lines
 
 
+# --- Town card logos ------------------------------------------------------------------------------------------------
+
+def card_folder(town, entry):
+    return f"place-sources/{town}/{entry}/card"
+
+
+def keep_card(db, town, entry, url, src, ext, options, source_url, made=None):
+    """A Town card logo's own file and how the logo module made it, so `check` can make it again: the file named by
+    its bytes, and card/notes.json (replaced each time) naming the live logo file it made (`url`), the module's
+    options and version. BP app's place-photos publish calls it for each logo it saves."""
+    import logo
+    folder = card_folder(town, entry)
+    name = f"theirs-{hashlib.sha1(src).hexdigest()[:8]}.{ext.lstrip('.').lower()}"
+    put(db, f"{folder}/{name}", src, f"image/{'jpeg' if name.endswith('jpg') else name.rsplit('.', 1)[1]}")
+    notes = {"url": url, "src": name, "options": options, "from": source_url, "made": made or logo.VERSION}
+    db.storage_overwrite(f"{folder}/notes.json", json.dumps(notes, indent=1).encode(), "application/json")
+    return notes
+
+
+def card_logos(db, town, get):
+    """The live Town card logos, each with its notes (None: no own file kept for the file it shows now)."""
+    rows = db.rest("GET", f"place_photos?select=id,entry_id,url,source_url&kind=eq.logo&status=eq.live"
+                          f"&town=eq.{urllib.parse.quote(town)}&order=id") or []
+    for r in rows:
+        try:
+            n = json.loads(get(f"{card_folder(town, r['entry_id'])}/notes.json"))
+            r["notes"] = n if n.get("url") == r["url"] else None  # another logo since: its own file isn't kept
+        except DbError as e:
+            if e.status not in (400, 404):
+                raise
+            r["notes"] = None
+    return rows
+
+
+def card_again(db, town, r, get, dry_run):
+    """A Town card logo made again by today's module from its own file; its row and notes moved to the new file."""
+    import logo
+    import place_photos
+    from PIL import Image
+    n, folder = r["notes"], card_folder(town, r["entry_id"])
+    made = logo.make(io.BytesIO(get(f"{folder}/{n['src']}")), n["options"])
+    if dry_run:
+        return
+    data = place_photos.webp(made.image, logo=True)
+    path = f"{town}/{r['entry_id']}/logo-{hashlib.sha1(data).hexdigest()[:10]}.webp"  # save_picture's name
+    put(db, f"places/{path}", data, "image/webp")
+    url = f"{db.url}/storage/v1/object/public/places/{urllib.parse.quote(path)}"
+    w, h = Image.open(io.BytesIO(data)).size
+    db.rest("PATCH", f"place_photos?id=eq.{r['id']}", {"url": url, "hue": made.hue, "width": w, "height": h},
+            prefer="return=minimal")
+    db.storage_overwrite(f"{folder}/notes.json", json.dumps({**n, "url": url, "made": logo.VERSION}, indent=1).encode(),
+                   "application/json")
+
+
 # --- check (Sundays) ------------------------------------------------------------------------------------------------
 
 def check(run_, dry_run=False):
@@ -382,9 +443,18 @@ def checked_lines(db, dry_run, get=None, remade=None, said=None):
     flat = [r for r in rows if not r["search_logo"].get("d3")]
     old = {key_of(r): r for r in flat if r["search_logo"].get("made") != logo.VERSION}
     teams = {t["id"]: t["logo_url"] for t in db.rest("GET", "teams?select=id,logo_url&logo_url=not.is.null") or []}
+    cards = card_logos(db, place_photos.TOWN, get)
+    old.update({f"card:{r['id']}": r for r in cards if r["notes"] and r["notes"].get("made") != logo.VERSION})
 
     def again(key):
         r = old[key]
+        if key.startswith("card:"):
+            try:
+                card_again(db, place_photos.TOWN, r, get, dry_run)
+            except Exception as e:
+                said.save(said.saved + [f"- {r['entry_id']}: its Town card logo couldn't be made again "
+                                        f"({' '.join(str(e).split())[:120]})"])
+            return
         folder = f"{place_photos.TOWN}/{key}"
         try:
             o = json.loads(get(f"place-sources/{folder}/notes.json"))["flat"]
@@ -404,19 +474,24 @@ def checked_lines(db, dry_run, get=None, remade=None, said=None):
     before = len(remade.saved or [])
     todo = sorted(k for k in old if k not in (remade.saved or []))[:max(0, REMAKE - before)]
     if remade.each(todo, again):
-        return [f"[morning] run again: {len(remade.saved or []) - before} Search logos made again this part, "
+        return [f"[morning] run again: {len(remade.saved or []) - before} logos made again this part, "
                 f"{len(todo) - len(remade.saved or []) + before} still to make"]
     n = len(remade.saved or [])
     if not dry_run:  # read again: what this Sunday made is in the rows now
         rows = db.rest("GET", "places?select=place_id,entry_id,name,search_logo,logo_url&search_logo=not.is.null"
                               "&closed_at=is.null") or []
         flat = [r for r in rows if not r["search_logo"].get("d3")]
+        cards = card_logos(db, place_photos.TOWN, get)
     now = sum(r["search_logo"].get("made") == logo.VERSION for r in flat)
+    kept = [r for r in cards if r["notes"]]
+    cards_now = sum(r["notes"].get("made") == logo.VERSION for r in kept)
     bare = db.rest("GET", "places?select=entry_id,links&search_logo=is.null&logo_url=is.null&closed_at=is.null") or []
     head = (f"[logos] {now} of {len(flat)} Search logos made by today's logo module ({logo.VERSION})"
             + (f", {len(flat) - now} still to make" if now < len(flat) else "")
             + f"; {len(rows) - len(flat)} in 3D; {len(bare)} places with no logo, {sum(not website(b) for b in bare)}"
               " of them with no website on file"
+            + f"; {cards_now} of {len(cards)} Town card logos made by today's logo module"
+            + (f", {len(cards) - len(kept)} with no own file kept to make them again" if len(kept) < len(cards) else "")
             + (f" (dry run: {n} would be made again, nothing written)" if dry_run else f"; {n} made again today" if n else ""))
     return [head] + said.saved
 
@@ -562,6 +637,31 @@ def selftest():
         store = {f"place-sources/{town}/stjoe-x/notes.json": json.dumps(notes).encode(),
                  f"place-sources/{town}/stjoe-x/flat/theirs.png": src.getvalue()}
         live = "https://db.test/storage/v1/object/public/places/st-joseph/stjoe-x/"
+        # Town card logos: one whose own file is kept (made by an older module), one with none, and one whose row
+        # shows another logo since its notes were written
+        def keep_put(path, data, kind, replace=False):
+            if path in store and not replace:
+                raise DbError("POST", path, 409, "Duplicate")
+            store[path] = data
+        kept_db = FakeDb()
+        kept_db.storage_put = keep_put
+        kept_db.storage_overwrite = lambda path, data, kind: keep_put(path, data, kind, replace=True)
+        card_url = "https://db.test/storage/v1/object/public/places/st-joseph/club/logo-0000000000.webp"
+        keep_card(kept_db, town, "club", card_url, src.getvalue(), "png", {"keep": True}, "https://club.test", made="older")
+        keep_card(kept_db, town, "club", card_url, src.getvalue(), "png", {"keep": True}, "https://club.test", made="older")
+        keep_card(kept_db, town, "moved", "https://db.test/old.webp", src.getvalue(), "png", {}, "https://m.test")
+        cards = [{"id": 7, "entry_id": "club", "url": card_url, "source_url": "https://club.test"},
+                 {"id": 8, "entry_id": "bare", "url": "https://db.test/b.webp", "source_url": "https://b.test"},
+                 {"id": 9, "entry_id": "moved", "url": "https://db.test/new.webp", "source_url": "https://m.test"}]
+        def cards_now(method, path, body):
+            for r in cards:
+                if method == "PATCH" and path == f"place_photos?id=eq.{r['id']}":
+                    r.update(body)
+            return [dict(r) for r in cards] if method == "GET" else None
+        def get(path):
+            if path not in store:
+                raise DbError("GET", path, 400, "Object not found")
+            return store[path]
         places = [{"place_id": "stjoe-x", "entry_id": "x", "name": "Old Co", "logo_url": live + "pin-1.png",
                    "search_logo": {"url": live + "logo-1.webp", "hue": 12, "chroma": True, "rank": 3}},
                   {"place_id": "stjoe-y", "entry_id": "y", "name": "New Co", "logo_url": "p",
@@ -573,27 +673,46 @@ def selftest():
                     r.update(body)
             return [dict(r) for r in places] if method == "GET" else None
         db = FakeDb(answers={"places?select=entry_id,links": [{"entry_id": "q", "links": []}],
-                             "places?": rows_now, "teams?": [{"id": "sjp", "logo_url": live + "logo-1.webp"}]})
+                             "places?": rows_now, "teams?": [{"id": "sjp", "logo_url": live + "logo-1.webp"}],
+                             "place_photos?": cards_now})
         db.url = "https://db.test"
-        db.storage_put = lambda path, data, kind: db.calls.append(("PUT", path, len(data)))
-        lines = checked_lines(db, False, get=store.__getitem__)
+        def db_put(path, data, kind, replace=False):
+            db.calls.append(("PUT", path, len(data)))
+            keep_put(path, data, kind, replace)
+        db.storage_put = db_put
+        db.storage_overwrite = lambda path, data, kind: db_put(path, data, kind, replace=True)
+        lines = checked_lines(db, False, get=get)
         patch = next(c for c in db.calls if c[0] == "PATCH" and c[1].startswith("places?place_id=eq.stjoe-x"))
+        card_patch = next(c for c in db.calls if c[0] == "PATCH" and c[1] == "place_photos?id=eq.7")
+        card_notes = json.loads(store[f"place-sources/{town}/club/card/notes.json"])
+        ok([p for p in store if p.startswith(f"place-sources/{town}/club/")]
+           == [f"place-sources/{town}/club/card/theirs-{hashlib.sha1(src.getvalue()).hexdigest()[:8]}.png",
+               f"place-sources/{town}/club/card/notes.json"]
+           and card_patch[2]["url"].startswith("https://db.test/storage/v1/object/public/places/st-joseph/club/logo-")
+           and card_patch[2]["url"] != card_url and card_patch[2]["width"] == card_patch[2]["height"]
+           and card_patch[2]["url"] in [f"https://db.test/storage/v1/object/public/{c[1]}" for c in db.calls if c[0] == "PUT"]
+           and card_notes == {"url": card_patch[2]["url"], "src": card_notes["src"], "options": {"keep": True},
+                              "from": "https://club.test", "made": logo.VERSION}
+           and not any(c[1].startswith(("place_photos?id=eq.8", "place_photos?id=eq.9")) for c in db.calls if c[0] == "PATCH"),
+           f"Sunday: a Town card logo with its own file kept is made again, its row and notes on the new file; one with "
+           f"none, or another logo since, is left: {card_patch}, {card_notes}")
         ok(lines[0] == f"[logos] 2 of 2 Search logos made by today's logo module ({logo.VERSION}); 1 in 3D;"
-                      " 1 places with no logo, 1 of them with no website on file; 1 made again today"
+                      " 1 places with no logo, 1 of them with no website on file; 1 of 3 Town card logos made by today's"
+                      " logo module, 2 with no own file kept to make them again; 2 made again today"
            and patch[2]["search_logo"]["hue"] == 12 and patch[2]["search_logo"]["rank"] == 3
            and patch[2]["search_logo"]["made"] == logo.VERSION and "by" not in patch[2]["search_logo"]
            and any(c[0] == "PATCH" and c[1] == "teams?id=eq.sjp" for c in db.calls) and lines[1] == "- Old Co: team sjp moved to its new logo",
            f"Sunday: an old logo is made again from its file, keeping its hue and rank, its team moving with it: {lines}")
         db.calls.clear()
         places[0]["search_logo"]["made"] = "older"
-        lines = checked_lines(db, True, get=store.__getitem__)
+        lines = checked_lines(db, True, get=get)
         ok(not db.writes() and lines[0].startswith("[logos] 1 of 2") and lines[0].endswith("(dry run: 1 would be made again, nothing written)"),
            f"a dry run makes it but writes nothing: {lines}")
-        db.storage_get = store.__getitem__
+        db.storage_get = get
         (Path(tmp) / "sunday").mkdir()
         spent = check(Run(Path(tmp) / "sunday", today, db, minutes=-1))
         whole = check(Run(Path(tmp) / "sunday", today, db, minutes=None))
-        ok(spent == ["[morning] run again: 0 Search logos made again this part, 1 still to make"]
+        ok(spent == ["[morning] run again: 0 logos made again this part, 1 still to make"]
            and whole[0].startswith("[logos] 2 of 2") and check(Run(Path(tmp) / "sunday", today, db)) == whole,
            f"a Sunday part whose time is spent says run again; the next carries on, and its lines are kept: {spent}, {whole}")
 

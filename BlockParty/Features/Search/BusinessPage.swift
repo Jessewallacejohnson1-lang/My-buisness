@@ -860,7 +860,11 @@ extension UIImage {
     var inked: UIImage {
         if let done = Self.inkedCache.object(forKey: self) { return done }
         guard let cg = cgImage, let box = cg.inkBox, box.size != CGSize(width: cg.width, height: cg.height),
-              let cut = cg.cropping(to: box) else { return self }
+              let cut = cg.cropping(to: box) else {
+            // Kept too, so a logo with no margin isn't scanned again on every draw (a held card's, framed-card 07).
+            Self.inkedCache.setObject(self, forKey: self)
+            return self
+        }
         let done = UIImage(cgImage: cut, scale: scale, orientation: imageOrientation)
         Self.inkedCache.setObject(done, forKey: self)
         return done

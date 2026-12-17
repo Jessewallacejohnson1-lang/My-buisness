@@ -12,11 +12,14 @@ struct ShellPages: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Out of the Town card tapped, its picture growing into the page (card-opens-luma 03).
             .navigationDestination(for: FeedCardItem.self) { item in
-                EventPage(item: item)
-                    .timesOpen("event")
-                    .onAppear { session.opener.eventPageAppeared(item.id) }
-                    .modifier(ShellPage(session: session))
+                ZoomedEventPage(id: item.id, opener: session.opener) {
+                    EventPage(item: item)
+                        .timesOpen("event")
+                        .onAppear { session.opener.eventPageAppeared(item.id) }
+                        .modifier(ShellPage(session: session))
+                }
             }
             // Messages and a chat (five-tabs 05).
             .navigationDestination(for: ChatRoute.self) { route in
@@ -32,6 +35,8 @@ struct ShellPages: ViewModifier {
                         ChatPage(chat: nil, event: card, eventHost: isHost)
                     case .groupChat(let group):
                         ChatPage(chat: nil, club: group)
+                    case .groupPage(let group):
+                        GroupPage(group: group, fromChat: true).timesOpen("group")
                     }
                 }
                 .modifier(ShellPage(session: session))
@@ -108,7 +113,7 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news).timesOpen("news").modifier(ShellPage(session: session)) }
             #if DEBUG
             // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
-            .navigationDestination(for: MainTabsView.BlankRoute.self) { _ in
+            .navigationDestination(for: FrameGapRuns.BlankRoute.self) { _ in
                 Color.red.ignoresSafeArea().toolbar(.hidden, for: .navigationBar).timesOpen("blank")
             }
             #endif

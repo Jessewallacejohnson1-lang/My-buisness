@@ -135,10 +135,11 @@ async function postedBy(admin: SupabaseClient, e: any): Promise<string | null> {
     : await admin.from('town_pages').select('name').eq('id', e.as_page).single()
   return data?.name ?? null
 }
-// What a reading of a Group is shown: its name, and its kind, About or where it meets when it has them.
-const groupFacts = (g: { name: string, kind?: string | null, about?: string | null, meets?: string }) => [
-  `Group name: ${g.name}`, g.kind ? `Kind of group: ${g.kind}` : null, g.about ? `About: ${g.about}` : null,
-  g.meets ? `Meets at: ${g.meets}` : null,
+// What a reading of a Group is shown: its name, and its one or two kinds, About or where it meets when it has them.
+const groupFacts = (g: { name: string, kind?: string | null, kind2?: string | null, about?: string | null, meets?: string }) => [
+  `Group name: ${g.name}`,
+  g.kind || g.kind2 ? `Kind of group: ${[g.kind, g.kind2].filter(Boolean).join(', ')}` : null,
+  g.about ? `About: ${g.about}` : null, g.meets ? `Meets at: ${g.meets}` : null,
 ].filter(Boolean).join('\n')
 // A posting's photo links, the first and the later ones (BP app town-feed 46).
 const photosOf = (e: any): unknown[] => [e.image_url, ...(e.more_photos ?? [])]
@@ -295,9 +296,9 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       if (first && second) return reply({ ok: false, reason: (first.ok ? second : first).reason })
       return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     }
-    const { data: c } = await admin.from('clubs').select('name, kind, image_url').eq('id', id).single()
+    const { data: c } = await admin.from('clubs').select('name, kind, kind2, description, image_url').eq('id', id).single()
     if (!c) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
-    const [first, second] = await both(GROUP_RULE, GROUP_SECOND, groupFacts(c), [c.image_url])
+    const [first, second] = await both(GROUP_RULE, GROUP_SECOND, groupFacts({ ...c, about: c.description }), [c.image_url])
     if (first?.ok && second?.ok) {
       const { error: up } = await admin.from('clubs').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
       return up ? reply({ ok: false, reason: 'Could not auto-check.' }, 502) : reply({ ok: true, reason: '' })

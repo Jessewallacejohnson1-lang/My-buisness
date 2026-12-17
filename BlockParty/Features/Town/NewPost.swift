@@ -58,6 +58,12 @@ nonisolated struct NewEventDraft: Equatable {
         return seven > now ? seven : Town.gregorian.date(byAdding: .day, value: 1, to: seven) ?? seven
     }
 
+    /// A day picked on a Group page's week (start-a-group 13): 7 that evening, or the time above once that's past.
+    static func defaultWhen(on day: Date, now: Date) -> Date {
+        let seven = Town.gregorian.date(bySettingHour: 19, minute: 0, second: 0, of: day) ?? day
+        return seven > now ? seven : defaultWhen(now: now)
+    }
+
     /// "19:00", the Town's clock. The feed reads 24-hour time; Apple's "7:00 PM" carries a narrow
     /// no-break space its reader doesn't take (`start_minutes`, migration 20261026182034).
     static func clock(_ date: Date) -> String {
@@ -604,7 +610,14 @@ final class NewPostModel {
 /// pops up (taste.md: updates never pop up).
 @MainActor @Observable
 final class PostOutbox {
-    static let shared = PostOutbox()
+    static let shared: PostOutbox = {
+        let outbox = PostOutbox()
+        #if DEBUG
+        // `-new-post-state <state>`: the faded card on Town.
+        if let state = LaunchFlags.value(.newPostState) { outbox.sample(state) }
+        #endif
+        return outbox
+    }()
 
     enum State: Equatable { case posting, notPosted(String), waiting }
 
@@ -769,6 +782,8 @@ struct NewPostSheet: View {
     var onEdited: (PostEditInput) -> Void = { _ in }
     /// New event from a Group page's Calendar (start-a-group 05): the Group is its host, and Event stays on.
     var group: TownGroup? = nil
+    /// New event on this day, from a Group page's week or Plan an Event (start-a-group 13); nil keeps the usual time.
+    var day: Date? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
     /// (BP app backlog 45). Else it closes as a sheet does.
     var close: (() -> Void)? = nil
@@ -924,6 +939,7 @@ struct NewPostSheet: View {
             } else if let group {
                 model.setEvent(true)
                 model.eventModel.clubId = group.id
+                if let day { model.eventModel.draft.when = NewEventDraft.defaultWhen(on: day, now: .now) }
             } else if let back = PostOutbox.shared.back {
                 model.restore(back)
                 PostOutbox.shared.back = nil

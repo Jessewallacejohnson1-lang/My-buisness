@@ -73,8 +73,11 @@ struct EditProfileView: View {
                     nameField
                     if model.canDescribe { bioField }
                     interestsSection
-                    // Only while Business & networking is picked: no one else would see it (friends 10).
-                    if model.canDescribe && interests.contains(LinkedIn.interest) { linkedinField }
+                    // Only while it's offered: your Business & networking pick, or two of its Events (friends 10,
+                    // onboarding-fixes 08).
+                    if model.canDescribe && LinkedIn.offered(picked: interests, networkingGoing: model.networkingGoing) {
+                        linkedinField
+                    }
                 }
                 .padding(24)
             }
@@ -112,7 +115,6 @@ struct EditProfileView: View {
                            isFollowing: { isFollowing($0) }, toggleFollow: { toggleFollow($0) },
                            schoolsOpened: { readSchools() })
                 .task { if schools == nil { await loadSchools() } }
-                .linkedInAsk(picked: interests, link: model.linkedin) { model.linkedin = $0.absoluteString }
         }
         .sheet(isPresented: $connectingLinkedIn) {
             LinkedInCard { model.linkedin = $0.absoluteString }

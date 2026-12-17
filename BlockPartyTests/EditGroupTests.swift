@@ -39,8 +39,12 @@ final class EditGroupTests: XCTestCase {
         draft.about = "We sew and quilt."
         XCTAssertTrue(draft.needsCheck(from: start))
         draft = start
-        draft.kind = "Games"
+        draft.kinds = ["Games"]
         XCTAssertTrue(draft.needsCheck(from: start))
+        draft = start
+        draft.kinds = ["Crafts", "Service"]
+        XCTAssertTrue(draft.needsCheck(from: start), "a second Kind goes to the check")
+        XCTAssertEqual(draft.kind2, "Service")
         draft = start
         draft.newPhoto = true
         XCTAssertTrue(draft.needsCheck(from: start))

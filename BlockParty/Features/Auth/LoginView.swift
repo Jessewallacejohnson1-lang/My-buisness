@@ -12,7 +12,7 @@ import SwiftUI
 
 /// Which of the Welcome's two ways in is up, or which step of Log in's Forgot password. Named as DEBUG
 /// `-onboarding-account` takes them.
-enum OnboardingAccount: String {
+enum OnboardingAccount: String, Codable {
     case create, logIn
     /// Forgot password (onboarding 40, Instagram's flow): the email, the emailed code, a new password.
     case forgot, code, newPassword
@@ -216,6 +216,15 @@ final class AccountForm {
         return nil
     }
 
+    /// Enter the code again after a relaunch (`PendingCode`): its email, where it came from, and Create account's password.
+    func resume(_ kept: PendingCode, password: String?) {
+        email = kept.email
+        codeFor = kept.codeFor
+        if let password { self.password = password }
+        code = ""
+        resent = false
+    }
+
     private func askForCode(after way: OnboardingAccount) {
         codeFor = way
         code = ""
@@ -331,6 +340,9 @@ struct AccountFields: View {
                     .font(.apple(15))
                     .foregroundStyle(Hue.hingeSub)
                     .fixedSize(horizontal: false, vertical: true)
+                    // Centred over the box, Next and Send code again, as its title is (onboarding-fixes 11).
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 6)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -376,6 +388,9 @@ struct AccountFields: View {
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // A wrong code's line sits centred with the rest of Enter the code (onboarding-fixes 11).
+                    .multilineTextAlignment(way.takesCode ? .center : .leading)
+                    .frame(maxWidth: way.takesCode ? .infinity : nil)
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
