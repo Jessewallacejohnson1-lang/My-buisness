@@ -51,7 +51,7 @@ struct OnboardingBackdrop: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            tint == nil ? Hue.onboardingCanvas : Hue.bigArtCanvas
+            Hue.onboardingCanvas
             // One colour under a still mask, so a move between steps glides the colour alone.
             (tint ?? Hue.onboardingCanvas)
                 .frame(height: BigArt.fadeEnd)

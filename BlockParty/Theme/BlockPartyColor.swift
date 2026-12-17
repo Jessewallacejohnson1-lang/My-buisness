@@ -318,7 +318,7 @@ nonisolated enum Hue {
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
     /// Behind every question step: the app's white, so Block Party never opens grey and then turns white (BP app
-    /// backlog 46; Luma's #F5F5F7 before). A white card on it needs no edge, as on every page.
+    /// backlog 46; Luma's #F5F5F7 before). A white card on it needs no edge (BP app taste.md, 2026-12-10).
     static let onboardingCanvas = paper
     /// A field box, and the circle behind each question's icon.
     static let onboardingField  = Color(light: 0xEAEAED, dark: 0x23231F)
