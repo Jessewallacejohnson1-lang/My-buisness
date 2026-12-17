@@ -249,6 +249,18 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(box.selected, [])
     }
 
+    /// A second tap while it slides in, or a claim's alert while it is open, never stacks a second Profile; once
+    /// you're back off it, it opens again.
+    func testYourProfileNeverStacks() async {
+        let (opener, _, _, _, _) = await made(tab: .town)
+        opener.open(.profile)
+        opener.open(.profile)
+        XCTAssertEqual(opener.path.count, 1)
+        opener.path.removeLast()
+        opener.open(.profile)
+        XCTAssertEqual(opener.path.count, 1)
+    }
+
     /// You's Find Groups: the Friends tab, asked to turn to its Groups tab (you-tab 16).
     func testFindGroupsOpensTheFriendsGroupsTab() async {
         let (opener, _, _, _, box) = await made(tab: .town)

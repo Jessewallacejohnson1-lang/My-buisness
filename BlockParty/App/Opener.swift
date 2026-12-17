@@ -185,7 +185,10 @@ final class Opener {
         case .following: push(FollowingRoute())
         case .notifications: push(NotificationsRoute())
         case .calendar(let day): push(CalendarRoute(day: day))
-        case .profile: push(ProfileRoute())
+        case .profile:
+            // Already on top (a second tap while it slides in, a claim's alert while it is open): no second copy.
+            if last == .push(AnyHashable(ProfileRoute())), !path.isEmpty { return nil }
+            push(ProfileRoute())
         case .place(let item):
             // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
             OpenedPlaces.add(item.placeID)

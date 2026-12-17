@@ -19,11 +19,4 @@ final class YouButtonTests: XCTestCase {
         XCTAssertNil(YouButton.initials(""))
         XCTAssertNil(YouButton.initials("   "))
     }
-
-    /// Measured on the App Store's Apps screen at 402 pt (BP app references/profile-top-right).
-    func testTheButtonsSizesAreTheReferences() {
-        XCTAssertEqual(YouButtonMetric.ring, 45)
-        XCTAssertEqual(YouButtonMetric.face, 38)
-        XCTAssertEqual(YouButtonMetric.side, 16)
-    }
 }

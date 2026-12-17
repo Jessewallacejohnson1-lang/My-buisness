@@ -258,10 +258,12 @@ enum Interests {
         return picked.filter(shown.contains)
     }
 
-    /// The phone's copy of your Interests and name. Only Your profile (`ProfileModel`) writes it.
+    /// The phone's copy of your Interests, name and photo's address. Only Your profile (`ProfileModel`) writes it.
     static let interestsKey = "bp.interests"
     static let legacyOnboardedKey = "bp.onboarded"   // pre-per-user, un-scoped
     static let nameKey      = "bp.displayName"
+    /// So the round button at the top right shows your photo from the first frame, not your initials first (you-tab 17).
+    static let avatarKey    = "bp.avatarUrl"
 
     /// Your Interests from the phone's copy; old saved picks come back in today's ids.
     static func get(_ phone: UserDefaults = .standard) -> [String] {
