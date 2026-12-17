@@ -263,11 +263,9 @@ private struct BusinessPageContent: View {
                 if !photos.isEmpty {
                     GeometryReader { proxy in
                         PhotoPager(urls: photos.map(\.url), page: $cover.page, shown: $cover.shown,
-                                   value: cover.spoken(photos)) { cover.fail($0, of: item.photos) }
+                                   value: cover.spoken(photos), onFailure: { cover.fail($0, of: item.photos) },
+                                   open: openPhotos)
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                        // Alongside the pager's swipe and the page's scroll, never instead of them.
-                        .contentShape(Rectangle())
-                        .simultaneousGesture(TapGesture().onEnded { openPhotos() })
                         .matchedTransitionSource(id: "cover", in: zoom)
                         .accessibilityAction(named: "Open photos") { openPhotos() }
                     }

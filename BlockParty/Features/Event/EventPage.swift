@@ -674,45 +674,47 @@ struct EventPage: View {
                              chrome: Bool = true, source: Bool = true) -> some View {
         let size = card(isFlyer, aspect: aspect)
         let shape = RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous)
-        return EventCardPhoto(url: url, size: size, cancelled: item.cancelled, onReady: { shown(url) }, onFailure: { drop(url) })
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
-            .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
-            .accessibilityAction(named: "Open photo") { openPhotos() }
-            // A shimmer until the bitmap lands, as the carousel had.
-            .overlay {
-                if !PhotoPager.isShown(url, in: shownPhotos) {
-                    SkeletonBlock(cornerRadius: EventLook.cardCorner).shimmering().transition(.opacity)
+        // A button, so a finger down gives the Picture press (taste.md 2026-12-02); under the heart and credit, which keep
+        // their own taps, and beside the pinch, the pager's swipe and the page's scroll (swift-traps: press by ButtonStyle).
+        return Button(action: openPhotos) {
+            EventCardPhoto(url: url, size: size, cancelled: item.cancelled, onReady: { shown(url) }, onFailure: { drop(url) })
+                // A shimmer until the bitmap lands, as the carousel had.
+                .overlay {
+                    if !PhotoPager.isShown(url, in: shownPhotos) {
+                        SkeletonBlock(cornerRadius: EventLook.cardCorner).shimmering().transition(.opacity)
+                    }
                 }
+                .animation(Motion.smooth, value: shownPhotos)
+                .contentShape(shape)
+        }
+        .buttonStyle(HeroPress(lifted: heroLifted))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
+        .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
+        .accessibilityAction(named: "Open photo") { openPhotos() }
+        // Two fingers lift the card alone where it sits (BP app photo-zoom): its heart and credit step aside till it
+        // lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The slot is clear: the page's colour is
+        // under it.
+        .pinchToZoom(corner: EventLook.cardCorner, slot: .clear, lifted: $heroLifted)
+        // The viewer zooms from the card on show alone: a pager keeps its neighbours alive, so they take their own ids.
+        .matchedTransitionSource(id: source ? "hero" : url.absoluteString, in: photoZoom) { $0.clipShape(shape) }
+        .overlay(alignment: .bottomTrailing) {
+            if chrome, !reviewing, !heroLifted {
+                TownCardHeart(item: item)
+                    .padding(.trailing, isFlyer ? EventLook.heartFlyerInset : EventLook.heartInset)
+                    .padding(.bottom, isFlyer ? EventLook.heartFlyerInset : EventLook.heartAboveFoot - TownCardHeart.side)
             }
-            .animation(Motion.smooth, value: shownPhotos)
-            // Two fingers lift the card alone where it sits (BP app photo-zoom): its heart and credit step aside till it
-            // lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The slot is clear: the page's colour is
-            // under it.
-            .contentShape(shape)
-            .pinchToZoom(corner: EventLook.cardCorner, slot: .clear, lifted: $heroLifted)
-            // Under the heart and credit, which keep their own taps; alongside the pinch, the pager's swipe and the page's
-            // scroll, never instead of them (swift-traps).
-            .simultaneousGesture(TapGesture().onEnded { openPhotos() })
-            // The viewer zooms from the card on show alone: a pager keeps its neighbours alive, so they take their own ids.
-            .matchedTransitionSource(id: source ? "hero" : url.absoluteString, in: photoZoom) { $0.clipShape(shape) }
-            .overlay(alignment: .bottomTrailing) {
-                if chrome, !reviewing, !heroLifted {
-                    TownCardHeart(item: item)
-                        .padding(.trailing, isFlyer ? EventLook.heartFlyerInset : EventLook.heartInset)
-                        .padding(.bottom, isFlyer ? EventLook.heartFlyerInset : EventLook.heartAboveFoot - TownCardHeart.side)
-                }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if chrome, !heroLifted, !isFlyer, let credit = picture.attribution, PhotoPager.isShown(url, in: shownPhotos) {
+                PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
+                    .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
+                    .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
             }
-            .overlay(alignment: .bottomLeading) {
-                if chrome, !heroLifted, !isFlyer, let credit = picture.attribution, PhotoPager.isShown(url, in: shownPhotos) {
-                    PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
-                        .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
-                        .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
-                }
-            }
-            .frame(width: width)
-            .padding(.bottom, EventLook.cardBottom)
-            .transition(.opacity)
+        }
+        .frame(width: width)
+        .padding(.bottom, EventLook.cardBottom)
+        .transition(.opacity)
     }
 
     // MARK: Its own photo, an exhibit's other pieces, then its flyer (event-photos 25, town-feed 59)
@@ -2023,6 +2025,16 @@ struct FactRow: View {
 /// Apple's own add-to-Calendar sheet, filled in (event-page-formats 05). From iOS 17 it runs outside
 /// the app with the calendars' own access, so it asks no permission (Apple, "Accessing the event
 /// store"); Add or Cancel comes back to the page.
+/// The hero's Picture press: the card keeps its size, its picture grows and the rest of the screen dims; never while two
+/// fingers lift it, as a pinch moves the photo alone.
+private struct HeroPress: ButtonStyle {
+    let lifted: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.press(.picture(corner: EventLook.cardCorner), down: configuration.isPressed && !lifted)
+    }
+}
+
 private struct AddToCalendar: UIViewControllerRepresentable {
     let entry: CalendarEntry
     @Environment(\.dismiss) private var dismiss
