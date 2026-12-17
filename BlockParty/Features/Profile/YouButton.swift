@@ -1,7 +1,7 @@
 //
 //  YouButton.swift
 //  Block Party — your Profile's round button at the top right of Town and Search (BP app you-tab 17,
-//  references/profile-top-right): the App Store's Apps screen's, Apple's glass circle with your picture inside it.
+//  references/profile-top-right): the App Store's Apps screen's, a white ring with a hairline edge round your picture.
 //  Your photo; else your initials in Apple's rounded font on the App Store's blue; no name yet, the blank person.
 //  Switched to your Place, its picture, as the You tab's was. A tap pushes your Profile on the shell's stack.
 //
@@ -10,7 +10,7 @@ import SwiftUI
 
 /// The button's sizes, measured on the App Store's Apps screen at 402 pt (BP app references/profile-top-right).
 nonisolated enum YouButtonMetric {
-    /// The glass circle.
+    /// The white ring.
     static let ring: CGFloat = 45
     /// Your picture inside it.
     static let face: CGFloat = 38
@@ -18,6 +18,13 @@ nonisolated enum YouButtonMetric {
     static let side: CGFloat = 16
     /// The initials: about 17 pt, a 12 pt cap height.
     static let initials: CGFloat = 17
+    /// The ring's hairline edge and soft shadow: the approved mock's (0.5 pt of ink at 20%; 2 pt down, 8 pt of CSS
+    /// blur at 6%).
+    static let rim: CGFloat = 0.5
+    static let rimInk: Double = 0.2
+    static let shadow: Double = 0.06
+    static let shadowBlur: CGFloat = 4
+    static let shadowDrop: CGFloat = 2
 }
 
 struct YouButton: View {
@@ -36,9 +43,15 @@ struct YouButton: View {
                 .frame(width: YouButtonMetric.face, height: YouButtonMetric.face)
                 .clipShape(Circle())
                 .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
-                .glassEffect(.regular, in: Circle())
-                // Light whatever is under it, as the tab bar's glass is: dark glass over a dark photo read as a hole.
-                .environment(\.colorScheme, .light)
+                // Solid, not Liquid Glass: glass ignores the Town bar's fade as the feed carries the bar away (it stayed
+                // at full strength over a faded logo, eyes pass 2026-12-17; docs/rules/swift-traps.md) and goes dark over
+                // a dark photo (taste.md 2026-09-27). Light in dark mode too, as the App Store's.
+                .background {
+                    Circle()
+                        .fill(Hue.surface.onLightCanvas)
+                        .overlay { Circle().strokeBorder(Hue.ink.onLightCanvas.opacity(YouButtonMetric.rimInk), lineWidth: YouButtonMetric.rim) }
+                        .shadow(color: .black.opacity(YouButtonMetric.shadow), radius: YouButtonMetric.shadowBlur, y: YouButtonMetric.shadowDrop)
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.press(.squish))
