@@ -858,7 +858,7 @@ struct OnboardingFlow: View {
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
         // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
         .onChange(of: store.account) { _, way in keepPendingCode(way) }
-        .onChange(of: form.resent) { _, sent in if sent { keepPendingCode(store.account) } }
+        .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { keepPendingCode(store.account) } }
         // Back on Enter the code after a relaunch: its email, and Create account's password for after the code.
         .onAppear {
             guard let kept = PendingCode.load(), store.account == kept.way, form.mail.isEmpty else { return }
@@ -1308,7 +1308,8 @@ struct OnboardingFlow: View {
     /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
     private func keepPendingCode(_ way: OnboardingAccount?) {
         guard let way, way.takesCode else { return PendingCode.clear() }
-        PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail, sentAt: .now)
+        PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail,
+                    sentAt: form.resendWait.sentAt ?? .now)
             .save(password: way == .confirm ? form.password : nil)
     }
 

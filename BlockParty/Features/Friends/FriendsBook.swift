@@ -74,6 +74,8 @@ final class FriendsBook {
     /// The friend sheet is on screen, closing included: a page waits for it to go before it
     /// goes back after a block, so the two never slide at once.
     var menuOnScreen = false
+    /// Just reported from their sheet: the thanks note at the bottom, with Block, until it goes (BP app launch-ready 38).
+    var thanked: Neighbor?
     /// Profile's Blocked list as the last read gave it.
     private(set) var blockedRead: [Neighbor] = []
     private(set) var blockedLoaded = false

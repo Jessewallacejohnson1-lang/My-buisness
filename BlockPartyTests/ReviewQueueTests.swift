@@ -221,6 +221,44 @@ final class ReviewQueueTests: XCTestCase {
         XCTAssertEqual(model.clubs.map(\.id), ["x", "y", "z"])
         if let shakes = await shakeCount(model, "y") { XCTAssertEqual(shakes, 1, "one shake") }
     }
+
+    /// A reported person (launch-ready 38) decodes as `get_person_reports` answers, one row a person.
+    func testAReportedPersonDecodes() throws {
+        let rows = try Supabase.decode(Data(#"""
+            [{"person_id": "p1", "name": "Avery Test", "avatar_url": "https://x/a.jpg", "bio": null,
+              "reasons": ["bullying", "nudity"], "reports": 2, "first_at": "2026-12-15T16:00:00+00:00"}]
+            """#.utf8), as: [ReportedPerson].self)
+        XCTAssertEqual(rows, [ReportedPerson(personId: "p1", name: "Avery Test", avatarUrl: "https://x/a.jpg", bio: nil,
+                                             reasons: ["bullying", "nudity"], reports: 2,
+                                             firstAt: "2026-12-15T16:00:00+00:00")])
+        XCTAssertEqual(rows[0].id, "p1")
+    }
+
+    /// Remove sends the person and `p_remove`; the row leaves at once.
+    @MainActor func testRemovingAPersonsPhotoSendsThePersonAndLeaves() async throws {
+        let server = FakeServer(), model = ModerationModel()
+        let avery = ReportedPerson(personId: "p1", name: "Avery", avatarUrl: nil, bio: nil, reasons: ["bullying"],
+                                   reports: 1, firstAt: nil)
+        model.people = [avery]
+
+        await model.decidePerson(CommunityAPI(Supabase(auth: FakeTokenProvider(), send: server.send)), avery, remove: true)
+        XCTAssertEqual(model.people, [])
+        XCTAssertEqual(server.requests.last?.url?.path.hasSuffix("rpc/settle_person_report"), true)
+        let sent = try XCTUnwrap(server.lastBody as? [String: Any])
+        XCTAssertEqual(sent["p_person"] as? String, "p1")
+        XCTAssertEqual(sent["p_remove"] as? Bool, true)
+    }
+
+    @MainActor func testAPersonWhoseWriteFailsComesBack() async {
+        let server = FakeServer(), model = ModerationModel()
+        server.failure = SupabaseError(message: "down", status: 500)
+        let avery = ReportedPerson(personId: "p1", name: "Avery", avatarUrl: nil, bio: nil, reasons: ["bullying"],
+                                   reports: 1, firstAt: nil)
+        model.people = [avery]
+
+        await model.decidePerson(CommunityAPI(Supabase(auth: FakeTokenProvider(), send: server.send)), avery, remove: false)
+        XCTAssertEqual(model.people, [avery])
+    }
 }
 
 /// Holds each write that waits on it until `open`.

@@ -154,6 +154,8 @@ final class ModerationModel: ObservableObject {
     @Published var messages: [ReportedMessage] = []
     /// Reported comments on posts, as their reports kept them (BP app backlog 38).
     @Published var comments: [ReportedComment] = []
+    /// People reported from their sheet, one row a person, as the newest report kept them (BP app launch-ready 38).
+    @Published var people: [ReportedPerson] = []
     /// Claims waiting for Jesse's Approve, oldest first, and every linked owner, newest first (business-accounts 04).
     @Published var claims: [ReviewClaim] = []
     @Published var linked: [ReviewClaim] = []
@@ -170,12 +172,14 @@ final class ModerationModel: ObservableObject {
         #if DEBUG
         if preview {
             posts = Self.fixtures; reports = Self.reportFixtures; messages = Self.messageFixtures
+            people = Self.peopleFixtures
             let claims = Self.claimFixtures(now: Date())
             self.claims = claims.filter { $0.state == "waiting" }; linked = claims.filter { $0.state == "linked" }
             loading = false; return
         }
         #endif
-        if posts.isEmpty && clubs.isEmpty && reports.isEmpty && messages.isEmpty && comments.isEmpty && claims.isEmpty {
+        if posts.isEmpty && clubs.isEmpty && reports.isEmpty && messages.isEmpty && comments.isEmpty && people.isEmpty
+            && claims.isEmpty {
             loading = true
         }
         do {
@@ -184,6 +188,7 @@ final class ModerationModel: ObservableObject {
             async let r = api.reportedEvents()
             async let m = ChatAPI(api.db).reportedMessages()
             async let rc = api.reportedComments()
+            async let pp = api.reportedPeople()
             async let cl = ClaimAPI(db: api.db).review()
             // A row mid-decision stays gone even if this fetch raced its write.
             posts = try await p.filter { !acting.contains($0.id) }
@@ -192,6 +197,7 @@ final class ModerationModel: ObservableObject {
             reports = ((try? await r) ?? []).filter { !acting.contains($0.id) }
             messages = ((try? await m) ?? []).filter { !acting.contains($0.id) }
             comments = ((try? await rc) ?? []).filter { !acting.contains($0.id) }
+            people = ((try? await pp) ?? []).filter { !acting.contains($0.id) }
             do {
                 let read = try await cl
                 claims = read.filter { $0.state == "waiting" && !acting.contains($0.id) }
@@ -199,11 +205,11 @@ final class ModerationModel: ObservableObject {
                 failed = false
             } catch {
                 // Never "All caught up" while Claims may wait unread.
-                failed = claims.isEmpty && posts.isEmpty && clubs.isEmpty && reports.isEmpty
+                failed = claims.isEmpty && posts.isEmpty && clubs.isEmpty && reports.isEmpty && people.isEmpty
                 Log.network("Moderation.claims: \(error)")
             }
         } catch {
-            if posts.isEmpty && clubs.isEmpty && reports.isEmpty { failed = true }
+            if posts.isEmpty && clubs.isEmpty && reports.isEmpty && people.isEmpty { failed = true }
             Log.network("Moderation.load: \(error)")
         }
         loading = false
@@ -238,6 +244,14 @@ final class ModerationModel: ObservableObject {
     /// brings it back.
     func decideComment(_ api: CommunityAPI, _ report: ReportedComment, hide: Bool) async {
         await decide(report, in: \.comments, "decideComment") { try await api.resolveCommentReport(report.id, hide: hide) }
+    }
+
+    /// A reported person: Keep (the reports go) or Remove (their photo and bio cleared, their name Neighbor, then the
+    /// reports go). The row leaves at once; a failed write brings it back.
+    func decidePerson(_ api: CommunityAPI, _ report: ReportedPerson, remove: Bool) async {
+        await decide(report, in: \.people, "decidePerson") {
+            try await api.settlePersonReport(report.personId, remove: remove)
+        }
     }
 
     /// Approve links it; × turns it down, and that account can't claim the Place again. Then the queue reads again:
@@ -368,6 +382,11 @@ final class ModerationModel: ObservableObject {
         ]
     }
 
+    static let peopleFixtures = [
+        ReportedPerson(personId: "fixture-person", name: "Avery Test", avatarUrl: nil, bio: "Sample reported bio",
+                       reasons: ["bullying"], reports: 1, firstAt: "2026-12-15T16:00:00Z"),
+    ]
+
     static let messageFixtures = [
         ReportedMessage(id: "fixture-message", senderName: "Sam Rivera", kind: "text", body: "Sample reported message",
                         photoPath: nil, eventTitle: nil, reason: "bullying"),
@@ -416,6 +435,8 @@ struct ModerationView: View {
     @State private var opened: FeedCardItem?
     /// The CLAIMS line's tap: Linked, pushed inside the queue's own stack.
     @State private var showLinked = false
+    /// A reported person's page, a row's tap, pushed inside the queue's own stack.
+    @State private var person: Neighbor?
     @Environment(\.openURL) private var openURL
 
     init(preview: Bool = false) {
@@ -424,7 +445,7 @@ struct ModerationView: View {
 
     private var api: CommunityAPI { CommunityAPI(.app) }
     private var pendingCount: Int { model.posts.count + model.clubs.count + model.reports.count + model.messages.count
-        + model.comments.count + model.claims.count }
+        + model.comments.count + model.people.count + model.claims.count }
 
     var body: some View {
         NavigationStack {
@@ -526,6 +547,31 @@ struct ModerationView: View {
                                 .transition(Self.rowTransition)
                             }
                         }
+                        if !model.people.isEmpty {
+                            ModerationSectionLabel(text: "Reported people")
+                            ForEach(Array(model.people.enumerated()), id: \.element.id) { i, report in
+                                let photo = report.avatarUrl.flatMap(URL.init(string:))
+                                ReviewQueueRow(
+                                    who: .init(face: .person(photo), name: report.name ?? "A neighbor"),
+                                    title: report.bio.map { ReviewRow.quoted($0) } ?? "No bio", titleLines: nil,
+                                    picture: photo, openPicture: { link = SafariLink(url: $0) },
+                                    tag: .init(symbol: "flag", text: ReviewRow.reportTag(reasons: report.reasons,
+                                                                                         reports: report.reports,
+                                                                                         firstAt: report.firstAt)),
+                                    line: i > 0,
+                                    shakes: model.rollbacks[report.id, default: 0],
+                                    onOpen: { Task { person = try? await api.getNeighbor(report.personId) } },
+                                    openHint: "Opens their page",
+                                    approveLabel: "Keep",
+                                    onApprove: { Task { await model.decidePerson(api, report, remove: false) } },
+                                    asksWhy: false,
+                                    declineLabel: "Remove",
+                                    confirm: ("Remove name, photo and bio?",
+                                              "\(report.name ?? "They") will show as Neighbor, with no photo or bio."),
+                                    onDecline: { _ in Task { await model.decidePerson(api, report, remove: true) } })
+                                .transition(Self.rowTransition)
+                            }
+                        }
                         if !model.posts.isEmpty {
                             ModerationSectionLabel(text: "Events & trails")
                             ForEach(Array(model.posts.enumerated()), id: \.element.id) { i, post in
@@ -580,6 +626,7 @@ struct ModerationView: View {
                 }
             }
             .navigationDestination(item: $opened) { EventPage(item: $0, reviewing: true) }
+            .navigationDestination(item: $person) { NeighborPage(neighbor: $0) }
             .navigationDestination(isPresented: $showLinked) { LinkedClaimsPage(model: model, api: api) }
             .sheet(item: $link) { SafariView(url: $0.url).ignoresSafeArea() }
             .task { await model.load(api) }
@@ -714,9 +761,12 @@ struct ReviewQueueRow: View {
     let asksWhy: Bool
     /// "Take down" on a reported Event.
     var declineLabel = "Decline"
+    /// × asks this once before it acts, with `declineLabel` in red (a reported person: launch-ready 38, Jesse's yes).
+    var confirm: (title: String, message: String)? = nil
     let onDecline: (DeclineReason?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var asking = false
+    @State private var confirming = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -789,7 +839,10 @@ struct ReviewQueueRow: View {
                 }
                 .buttonStyle(.press(.squish))
 
-                Button { Haptics.light(); if asksWhy { asking = true } else { onDecline(nil) } } label: {
+                Button {
+                    Haptics.light()
+                    if asksWhy { asking = true } else if confirm != nil { confirming = true } else { onDecline(nil) }
+                } label: {
                     Image(systemName: "xmark").font(.sans(15)).foregroundStyle(Hue.inkSecondary)
                         .frame(width: ReviewMetric.tap, height: ReviewMetric.tap).contentShape(Rectangle())
                 }
@@ -800,6 +853,12 @@ struct ReviewQueueRow: View {
                     ForEach(DeclineReason.allCases) { reason in
                         Button(reason.label) { onDecline(reason) }
                     }
+                }
+                .confirmationDialog(confirm?.title ?? "", isPresented: $confirming, titleVisibility: .visible) {
+                    Button(declineLabel, role: .destructive) { onDecline(nil) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(confirm?.message ?? "")
                 }
             }
             .padding(.leading, ReviewMetric.side).padding(.trailing, ReviewMetric.xTrailing)
