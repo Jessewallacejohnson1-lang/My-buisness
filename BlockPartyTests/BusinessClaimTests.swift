@@ -315,7 +315,7 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertTrue(store.tooYoung)
     }
 
-    // MARK: - Not here? Add your business (business-accounts 05)
+    // MARK: - Not here? Add it (business-accounts 05)
 
     func testNotHereAddsWithFindsWordsAndWaits() async {
         let server = FakeServer()
