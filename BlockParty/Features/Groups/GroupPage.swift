@@ -203,8 +203,9 @@ struct GroupPage: View {
         static let bottom: CGFloat = 40
         /// The Group chat tab's small head (mock 6, from messages-4): the picture 56 pt, its top 4 pt over the circles',
         /// the name in Dubai 18 in a 34 pt glass capsule 16 pt in, over the picture's foot by 6 pt, the tabs 14 pt
-        /// under. The thread starts 8 pt under the tabs (PICKED: the mock's thread has nothing at its top). The wash
-        /// behind it at 16%.
+        /// under. Scrolled to its oldest, the thread's first stamp has its letters 24 pt under the tabs, as messages-4's
+        /// under its capsule (71 px at 3x): about 3 pt of the stamp's line over them, then its own 22 pt and the thread's
+        /// 8 pt, so the bar ends 9 pt over the tabs' foot. The wash behind it at 16%.
         static let smallPicture: CGFloat = 56
         static let smallTop: CGFloat = barTop - 4
         static let capsule: CGFloat = 34
@@ -212,7 +213,7 @@ struct GroupPage: View {
         static let capsulePad: CGFloat = 16
         static let capsuleOverlap: CGFloat = 6
         static let smallTabsTop: CGFloat = 14
-        static let smallBottom: CGFloat = 8
+        static let smallBottom: CGFloat = 24 - 3 - ChatMetric.stampTop - ChatMetric.threadY
         static let chatWash: Double = 0.16
     }
 
