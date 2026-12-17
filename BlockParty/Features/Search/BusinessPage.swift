@@ -113,9 +113,9 @@ struct BusinessPage: View {
     /// line), whole: a round logo fills it, a wide one keeps its width, nothing is cut.
     static let logoSide = logoDisc - 10
 
-    /// The logo's ink, its file's empty border left out, at most this wide or tall: the first mock's 66 pt on an
-    /// 80 pt disc, grown with the disc (Mock 3 draws Bad Habit's 63 by 66 where the 80 pt disc showed 54 by 56).
-    static let logoInk: CGFloat = 79
+    /// The logo's ink, its file's empty border left out, at most this wide or tall: Mock 3's, Bad Habit's badge
+    /// 71 pt across on the 96 pt disc (its file drawn 86 pt, 211 of its 256 px inked).
+    static let logoInk: CGFloat = 71
 
     /// How much bigger than `logoSide` the logo's file is drawn at rest, so its ink shows as the mock's:
     /// at most `logoInk` across, and never past `logoSide`'s circle (a square sits smaller, `LogoFit`).

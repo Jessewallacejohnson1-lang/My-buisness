@@ -314,8 +314,8 @@ final class SearchModelTests: XCTestCase {
         XCTAssertNil(BusinessPage.kindLine(kind: "", followers: 0))
     }
 
-    /// On its disc a logo's ink, its file's empty border left out, is 79 pt across (the first mock's 66 on an 80 pt
-    /// disc, grown with the disc); a square's corners stay inside the disc, so it sits smaller.
+    /// On its disc a logo's ink, its file's empty border left out, is Mock 3's 71 pt across; a square's corners stay
+    /// inside the disc, so it sits smaller.
     func testTheLogoOnItsDiscIsTheMocksSize() {
         func shown(_ draw: (CGContext, CGRect) -> Void, _ name: String) -> CGFloat {
             let format = UIGraphicsImageRendererFormat()
@@ -327,7 +327,7 @@ final class SearchModelTests: XCTestCase {
             let grow = BusinessPage.logoGrow(file, url: URL(string: "https://example.com/\(name).png")!)
             return BusinessPage.logoSide * grow * 120 / 200
         }
-        XCTAssertEqual(shown({ $0.fillEllipse(in: $1) }, "badge"), 79, accuracy: 3)
+        XCTAssertEqual(shown({ $0.fillEllipse(in: $1) }, "badge"), 71, accuracy: 3)
         XCTAssertEqual(shown({ $0.fill($1) }, "square"), 61, accuracy: 3, "86 pt circle: a square's corners on it")
     }
 
