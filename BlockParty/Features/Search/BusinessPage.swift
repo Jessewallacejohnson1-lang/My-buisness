@@ -421,7 +421,7 @@ private struct BusinessPageContent: View {
     }
 
     /// A person's head (`ProfilePage`, profile-left 03): the logo's lower half at the left (`PlaceLogo`
-    /// draws it over the page), Follow and the round map beside it, their middle 13 pt above the logo's foot,
+    /// draws it over the page), Follow and the round map beside it, their middle 27 pt under its middle,
     /// then on the left the name 12 pt under the logo and what it is in its chip with its real count (backlog 67).
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -430,9 +430,12 @@ private struct BusinessPageContent: View {
                 HStack(alignment: .top, spacing: 0) {
                     logoRoom
                     Spacer(minLength: ProfileMetric.sideGap)
+                    // Where they were beside the 80 pt disc: Mock 3 keeps them there.
                     sideButtons
-                        .padding(.top, BusinessPage.logoDisc / 2 - ProfileMetric.sideRise - ProfileMetric.side / 2)
-                        .frame(minHeight: BusinessPage.logoDisc / 2 + ProfileMetric.sideOverhang, alignment: .top)
+                        .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2,
+                                                                coverFoot: photos.isEmpty ? nil : 0)
+                                 - ProfileMetric.side / 2)
+                        .frame(minHeight: ProfileMetric.picture / 2 + ProfileMetric.sideOverhang, alignment: .top)
                         .padding(.bottom, -ProfileMetric.sideOverhang)
                 }
                 VStack(alignment: .leading, spacing: ProfileMetric.sideUnder) {
