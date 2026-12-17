@@ -26,7 +26,6 @@ final class ChatSendList {
     let book: FriendsBook
     /// Nil until read.
     private(set) var targets: [Target]?
-    private(set) var sent: Set<String> = []
     /// Send to's picks, in the order tapped.
     private(set) var picked: [String] = []
     /// Each target's card and message, named once: a retry with the same names is the same message, so a send that
@@ -78,16 +77,16 @@ final class ChatSendList {
                 if !words.isEmpty {
                     _ = try await chats.api.send(chat: chat, to: nil, client: client(id).words, .text(words))
                 }
-                sent.insert(id)
                 went.append(id)
             } catch {
                 Log.network("ChatSendList send: \(error)")
             }
         }
         await chats.refresh()
-        guard went.count < picks.count else { return true }
-        // The sheet stays up: only those that didn't go stay picked.
+        // Only those that didn't go stay picked, for another Send.
         picked.removeAll { went.contains($0) }
+        guard went.count < picks.count else { return true }
+        // The sheet stays up.
         Haptics.error()
         return false
     }

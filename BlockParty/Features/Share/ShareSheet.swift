@@ -277,6 +277,8 @@ struct ShareSheet: View {
         }
         .contentMargins(.horizontal, ShareMetric.rowSide, for: .scrollContent)
         .scrollIndicators(.hidden)
+        // The picks as Send was tapped are what go: none change mid-send.
+        .allowsHitTesting(!sending)
     }
 
     // MARK: The apps
@@ -346,7 +348,7 @@ struct ShareSheet: View {
     }
 }
 
-/// One round button: its picture in a 58.5 pt circle, its word 9 pt under it; a send's tick on its corner once done.
+/// One round button: its picture in a 58.5 pt circle, its word 9 pt under it; a pick's check on its corner.
 private struct ShareRound<Face: View>: View {
     let word: String
     var dim = false
@@ -371,7 +373,6 @@ private struct ShareRound<Face: View>: View {
                             .overlay(Circle().stroke(Hue.surface, lineWidth: ShareMetric.badgeRing))
                             .scaleEffect(done ? 1 : 0.01)
                             .opacity(done ? 1 : 0)
-                            .animation(Motion.snappy, value: done)
                     }
                 Text(word)
                     .font(.sans(12))
