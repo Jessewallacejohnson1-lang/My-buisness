@@ -246,8 +246,8 @@ final class ModerationModel: ObservableObject {
         await decide(report, in: \.comments, "decideComment") { try await api.resolveCommentReport(report.id, hide: hide) }
     }
 
-    /// A reported person: Keep (the reports go) or Remove (their photo and bio are cleared, then the reports go). The
-    /// row leaves at once; a failed write brings it back.
+    /// A reported person: Keep (the reports go) or Remove (their photo and bio cleared, their name Neighbor, then the
+    /// reports go). The row leaves at once; a failed write brings it back.
     func decidePerson(_ api: CommunityAPI, _ report: ReportedPerson, remove: Bool) async {
         await decide(report, in: \.people, "decidePerson") {
             try await api.settlePersonReport(report.personId, remove: remove)
@@ -565,7 +565,9 @@ struct ModerationView: View {
                                     approveLabel: "Keep",
                                     onApprove: { Task { await model.decidePerson(api, report, remove: false) } },
                                     asksWhy: false,
-                                    declineLabel: "Remove photo and bio",
+                                    declineLabel: "Remove",
+                                    confirm: ("Remove name, photo and bio?",
+                                              "\(report.name ?? "They") will show as Neighbor, with no photo or bio."),
                                     onDecline: { _ in Task { await model.decidePerson(api, report, remove: true) } })
                                 .transition(Self.rowTransition)
                             }
@@ -759,9 +761,12 @@ struct ReviewQueueRow: View {
     let asksWhy: Bool
     /// "Take down" on a reported Event.
     var declineLabel = "Decline"
+    /// × asks this once before it acts, with `declineLabel` in red (a reported person: launch-ready 38, Jesse's yes).
+    var confirm: (title: String, message: String)? = nil
     let onDecline: (DeclineReason?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var asking = false
+    @State private var confirming = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -834,7 +839,10 @@ struct ReviewQueueRow: View {
                 }
                 .buttonStyle(.press(.squish))
 
-                Button { Haptics.light(); if asksWhy { asking = true } else { onDecline(nil) } } label: {
+                Button {
+                    Haptics.light()
+                    if asksWhy { asking = true } else if confirm != nil { confirming = true } else { onDecline(nil) }
+                } label: {
                     Image(systemName: "xmark").font(.sans(15)).foregroundStyle(Hue.inkSecondary)
                         .frame(width: ReviewMetric.tap, height: ReviewMetric.tap).contentShape(Rectangle())
                 }
@@ -845,6 +853,12 @@ struct ReviewQueueRow: View {
                     ForEach(DeclineReason.allCases) { reason in
                         Button(reason.label) { onDecline(reason) }
                     }
+                }
+                .confirmationDialog(confirm?.title ?? "", isPresented: $confirming, titleVisibility: .visible) {
+                    Button(declineLabel, role: .destructive) { onDecline(nil) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(confirm?.message ?? "")
                 }
             }
             .padding(.leading, ReviewMetric.side).padding(.trailing, ReviewMetric.xTrailing)

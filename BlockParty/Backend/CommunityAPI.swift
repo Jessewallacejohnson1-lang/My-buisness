@@ -998,7 +998,7 @@ struct CommunityAPI {
         try Supabase.decode(await db.rpc("get_person_reports"))
     }
 
-    /// Keep (the reports go) or Remove (their photo and bio are cleared, then the reports go).
+    /// Keep (the reports go) or Remove (their photo and bio cleared, their name Neighbor, then the reports go).
     func settlePersonReport(_ userId: String, remove: Bool) async throws {
         try await db.rpc("settle_person_report", ["p_person": userId, "p_remove": remove])
     }
