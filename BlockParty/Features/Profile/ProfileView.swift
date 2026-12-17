@@ -73,9 +73,13 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
+        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) },
+                                                       findEvents: { opener.open(.calendar(opener.firstEventDay(from: $0))) }),
                     liked: LikedList(model: likes), business: business, linkedIn: linkedInRow,
-                    canSwitch: owner.linked != nil) {
+                    canSwitch: owner.linked != nil,
+                    // An Owner's tab bar has no Friends tab: the list of every Group in its place. Not before the
+                    // Groups are read, so a member is never told "No Groups yet".
+                    findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .groupsTab) }) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 Spacer(minLength: 0)
                 // A business account's tab bar has no Friends tab: Messages comes here until Switch

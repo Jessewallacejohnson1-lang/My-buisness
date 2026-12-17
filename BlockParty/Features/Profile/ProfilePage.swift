@@ -202,6 +202,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var linkedIn: AddLinkedInRow? = nil
     /// Your name opens Switch (`switchName`): your own page once a Place is yours (business-accounts 09).
     var canSwitch = false
+    /// Your own page with no Groups, once they're read: Find Groups over Start a group, every Group to join (you-tab 16).
+    var findGroups: (() -> Void)? = nil
     /// The flat white circles at the top (`ProfileGlassButton`): your ☰ (and an Owner's paper plane), or a
     /// neighbour's Back and •••.
     @ViewBuilder let buttons: () -> Buttons
@@ -275,7 +277,20 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         case .going:
                             EmptyView()
                         case .groups:
-                            groupsCard(top: ProfileMetric.tabsToPage)
+                            if let findGroups, face.groups.isEmpty {
+                                // Liked's empty line and Find button, then Start a group and Groups to join.
+                                Text("No Groups yet")
+                                    .font(.sans(15))
+                                    .foregroundStyle(Hue.inkSecondary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
+                                FindButton(title: "Find Groups", action: findGroups)
+                                    .padding(.horizontal, YouMetric.findSide - ProfileMetric.pictureSide)
+                                    .padding(.top, AgendaMetric.findAbove)
+                                groupsCard(top: YouMetric.emptyLine)
+                            } else {
+                                groupsCard(top: ProfileMetric.tabsToPage)
+                            }
                         case .liked:
                             liked
                                 .padding(.horizontal, -ProfileMetric.pictureSide)

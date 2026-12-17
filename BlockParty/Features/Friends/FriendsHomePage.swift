@@ -268,6 +268,12 @@ struct FriendsHomePage: View {
         }
         .onChange(of: words, initial: true) { search.search(words) }
         // Opens on Chats once you have a chat, else on the Friends page (Jesse, 2026-12-11), decided once they're read.
+        // You's Find Groups: the Groups tab, whatever was open.
+        .onChange(of: shell.askGroups, initial: true) { _, asked in
+            guard asked else { return }
+            pill = .groups
+            shell.askGroups = false
+        }
         .onChange(of: chats.chats == nil, initial: true) { _, reading in
             if pill == nil, !reading { pill = shownPill }
             if !reading { hadChats = !chats.messages.isEmpty }

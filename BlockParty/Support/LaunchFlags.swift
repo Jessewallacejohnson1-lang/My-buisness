@@ -682,6 +682,9 @@ nonisolated enum LaunchFlags {
         /// book club) two days on, so today is empty and the You tab's Agenda shows the next plan under its line, "In 2
         /// days" (you-tab 11).
         case youFreeToday = "-you-free-today"
+        /// `-you-empty` (with `-town-samples`) answers You's Going and Liked reads with nothing, so each tab shows its
+        /// empty line and its Find button (BP app you-tab 16).
+        case youEmpty = "-you-empty"
         /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
         /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without
         /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos

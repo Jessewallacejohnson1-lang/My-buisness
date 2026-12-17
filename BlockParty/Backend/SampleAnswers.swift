@@ -28,8 +28,8 @@ enum SampleAnswers {
         let user = args["p_user"] as? String
         let built: Any? = switch path {
         case "rpc/get_town_feed": args["p_later"] as? Bool == true ? [] : TownFixtures.feedRows(now: now)
-        case "rpc/get_my_going": YouCalendar.goingRows(now: now)
-        case "rpc/get_my_likes": YouCalendar.likedRows(now: now)
+        case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
+        case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
         // Search's Event calendar is the sample plans, none of them yours; a place's page shows its first six.
         case "rpc/get_town_calendar": calendarRows(now: now)
