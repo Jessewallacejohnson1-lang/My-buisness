@@ -807,7 +807,7 @@ struct LetterDisc: View {
     }
 }
 
-/// Every business logo, cut out and bare on the page; a place with no logo yet, its letter disc.
+/// Every business logo, cut out and bare on the page. A business with no logo isn't on the wall (Jesse, 2026-12-16).
 private struct LogoWall: View {
     let items: [SearchItem]
 
