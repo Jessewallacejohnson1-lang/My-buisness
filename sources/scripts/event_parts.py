@@ -313,7 +313,7 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=()):
         # The Event's own page on a site none of its place's pages are on: the place is a hall another group meets
         # in (the Rod and Gun Club at the Legion, backlog 69), so the place's pages and posts are another host's.
         own = e.get("source_url") or ""
-        away = bool(own) and not SOCIAL.search(own) and site(own) not in {site(u) for u in placed}
+        away = bool(placed) and bool(own) and not SOCIAL.search(own) and site(own) not in {site(u) for u in placed}
         ours = {own} | {m["source_url"] for m in mine}
         got = [{"url": p["url"], "text": passages(p["text"], e["title"]), "elsewhere": away} for p in posts
                if p.get("entry_id") == e.get("place_entry_id") and p["url"] not in urls]
@@ -516,7 +516,8 @@ def whens(answers, e):
     2026-12-07 dry run). A quote from another host's page (prepare's `elsewhere`: the hall the Event meets in) names the
     Event's host too: the Legion's "Monthly Membership Meeting 12/22/26" moved the Rod and Gun Club's (backlog 69). A
     line that falls short is kept under None, so it still makes a Times disagree line."""
-    out, want, host = {}, words(e["title"]), words(e.get("source_name"))
+    out, want, host = {}, words(e["title"]), words(e.get("source_name"), PLACE_STOP | {"joe", "club", "group"})
+    away = {site(u) for u in e.get("elsewhere") or ()}
     for x in (x for x in answers if x.get("when")):
         try:
             day = date.fromisoformat(str(x.get("when"))[:10])
@@ -525,7 +526,7 @@ def whens(answers, e):
         start, quote = parse_clock(x.get("start")), x.get("quote")
         proved = (day and start and start in times_in(quote) and len(want & words(quote)) >= min(2, len(want))
                   and ((day.month, day.day) in days_in(quote) or day == e["listed"].date() and day_pinned(day, quote, e))
-                  and (x.get("page") not in (e.get("elsewhere") or ()) or len(host & words(quote)) >= min(2, len(host))))
+                  and (site(x.get("page")) not in away or len(host & words(quote)) >= min(2, len(host))))
         out.setdefault((day, start) if proved else (None, (day, start)), x)
     return out
 
@@ -618,6 +619,9 @@ def follow_up(db, again, now, today, dry_run, settle=main_source.settle):
         elif i in now["disagree"]:
             out.append(f"- Follow-up: {title}: last week's time fix came undone ({str(r['event_date'])[:10]} "
                        f"{r['start_time']}) and the host's words disagree now (above); left as it is")
+        elif i in now["read"]:
+            out.append(f"- Follow-up: {title}: last week's time fix came undone, and this week's read finds no other "
+                       f"time than the card's {str(r['event_date'])[:10]} {r['start_time']}; closed")
         elif r.get("source_url") and (got := by_listing(db, {**r, "listed": datetime.combine(
                 date.fromisoformat(str(r["event_date"])[:10]), parse_clock(r["start_time"]) or time(0))}, settle)) \
                 and got[0] is None:
@@ -1310,7 +1314,7 @@ def selftest():
     undone = Fake(answers={"club_events?select=id,status": [{"id": "rg", "status": "approved", "title": "Monthly Meeting",
                                                               "event_date": "2026-12-21", "start_time": "7 PM", "source_url": club}]})
     again = {"fixed": {"rg": {"title": "Monthly Meeting", "day": "2026-12-22", "start": "7 PM"}}, "disagree": {}}
-    none = {"fixed": set(), "disagree": set(), "read": {"rg"}}
+    none = {"fixed": set(), "disagree": set(), "read": set()}
     lines = follow_up(undone, again, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: ({}, club))
     ok(not undone.writes() and lines == [f"- Follow-up: Monthly Meeting: last week's time fix came undone, and its host's own "
                                          f"listing gives the card's 2026-12-21 7 PM ({club}); closed"],
@@ -1318,6 +1322,18 @@ def selftest():
     lines = follow_up(undone, again, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
     ok(undone.writes() == [("PATCH", "club_events?id=eq.rg", {"event_date": "2026-12-22", "start_time": "7 PM"})],
        f"no listing answers: made again, as before: {lines}")
+    undone.calls.clear()
+    lines = follow_up(undone, again, dict(none, read={"rg"}), date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
+    ok(not undone.writes() and "this week's read finds no other time than the card's 2026-12-21 7 PM; closed" in lines[0],
+       f"read this week, no other time found: closed, nothing written: {lines} {undone.writes()}")
+    joe = dict(said, quote="St. Joe Legion Club Monthly Meeting 12/22/26, 7:00PM", page=legion.rstrip("/"))
+    ok(new_time(dict(rod, elsewhere=[legion]), [joe], [joe])[0] is None,
+       "'St. Joe' and 'Club' are no proof of the Rod and Gun Club, and the page is matched by its site")
+    bare = Fake(answers={"event_mentions": [], "sources": []})
+    got, _ = pages_of(bare, [dict(rod, place_entry_id="saint-johns-prep", source_url="https://sjprep.net/events/1")],
+                      read=lambda u: "Monthly Meeting 12/22/26, 7:00PM",
+                      posts=[{"entry_id": "saint-johns-prep", "url": "https://www.facebook.com/Prep/posts/9", "text": "x"}])
+    ok(not any(p["elsewhere"] for p in got["rg"]), f"a place with no fetched pages: its own posts still count: {got}")
 
     failed = [why for good_, why in checks if not good_]
     for why in failed:
