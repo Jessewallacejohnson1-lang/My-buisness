@@ -100,7 +100,7 @@ struct AddQuestion: View {
         .background(Hue.surface)
     }
 
-    // MARK: - 0. Hi Jesse, let's add your business (Airbnb's intro, Nextdoor's "Hi Alex,")
+    // MARK: - 0. Hi Jesse, let's add it (Airbnb's intro, Nextdoor's "Hi Alex,")
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -110,7 +110,7 @@ struct AddQuestion: View {
                     .foregroundStyle(Hue.ink)
                     .padding(.top, 6)
             }
-            AddTitle(words: "Let's add your business")
+            AddTitle(words: "Let's add it")
             VStack(spacing: 0) {
                 introRow(1, "Tell us what it is", "Its name and its category.")
                 Divider().overlay(Hue.hairline)

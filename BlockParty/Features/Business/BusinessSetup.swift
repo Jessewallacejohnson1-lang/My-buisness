@@ -439,7 +439,7 @@ struct BusinessSetup: View {
         .onTapGesture { naming = true }
     }
 
-    /// The matches, rising in one after another, then "Not here? Add your business".
+    /// The matches, rising in one after another, then "Not here? Add it" (business-accounts 24).
     private var matches: some View {
         VStack(alignment: .leading, spacing: 0) {
             let found = flow.matches ?? []
@@ -462,7 +462,7 @@ struct BusinessSetup: View {
                         .font(.sans(16))
                         .foregroundStyle(Hue.ink)
                         .padding(.top, 8)
-                    pill("Add your business", allowed: true) { flow.add() }
+                    pill("Add it", allowed: true) { flow.add() }
                         .padding(.top, 16)
                 }
                 .multilineTextAlignment(.center)
@@ -470,14 +470,14 @@ struct BusinessSetup: View {
                 .padding(.top, 28)
             } else if flow.matches != nil {
                 Button { Haptics.selection(); flow.add() } label: {
-                    Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
+                    Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add it").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
                         .font(.sans(16))
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(.row))
                 .padding(.top, 8)
-                .accessibilityLabel("Add your business")
+                .accessibilityLabel("Not here? Add it")
                 .modifier(Rise(index: found.count))
             }
         }
@@ -488,7 +488,7 @@ struct BusinessSetup: View {
         search.items.first { $0.entryId == place.entryId }
     }
 
-    // MARK: - Is this your business? (Jesse, 2026-12-06: "showing them there pfp and name they click yes and we veirfy")
+    // MARK: - Is this yours? (business-accounts 24; Jesse, 2026-12-06: "showing them there pfp and name they click yes and we veirfy")
 
     @ViewBuilder private var match: some View {
         if let place = flow.picked {
@@ -497,7 +497,7 @@ struct BusinessSetup: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer()
                 logo(side: 120)
-                Text(place.isPage ? "Is this your page?" : "Is this your business?")
+                Text("Is this yours?")
                     .font(.display(28))
                     .foregroundStyle(Hue.ink)
                     .multilineTextAlignment(.center)
