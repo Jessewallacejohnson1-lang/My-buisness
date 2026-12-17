@@ -1,8 +1,8 @@
 //
 //  ChatPicker.swift
-//  Block Party — who an Event goes to (BP app five-tabs 05, share-sheet 01, backlog 48). The share sheet's people row
-//  shows them as faces and sends the Event's card at once; its Search opens Send to, Instagram's share sheet: tap faces
-//  to pick them, write a message if you like, and one Send. A new message's people are `NewMessagePage`.
+//  Block Party — who an Event goes to (BP app five-tabs 05, share-sheet 01, backlogs 48 and 53). The share sheet's people
+//  row shows them as faces a tap picks, then one Send (backlog 53); its Search opens Send to, Instagram's share sheet: tap
+//  faces to pick them, write a message if you like, and one Send. A new message's people are `NewMessagePage`.
 //
 
 import SwiftUI
@@ -55,21 +55,6 @@ final class ChatSendList {
         let all: [TownGroup]
         if let read = groups.all { all = read } else { all = await groups.read() ?? [] }
         return all.filter { actions.member($0).isMember }
-    }
-
-    /// The share sheet's people row: sent at once, the face says so, and turns back with a shake if it didn't go.
-    func deliver(_ target: Target) async {
-        guard !sent.contains(target.id) else { return }
-        withAnimation(Motion.snappy) { _ = sent.insert(target.id) }
-        Haptics.light()
-        do {
-            _ = try await sendCard(to: target)
-            await chats.refresh()
-        } catch {
-            Log.network("ChatSendList send: \(error)")
-            withAnimation(Motion.snappy) { _ = sent.remove(target.id) }
-            Haptics.error()
-        }
     }
 
     /// Picks a face, or unpicks it.
