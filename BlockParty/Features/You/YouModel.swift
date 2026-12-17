@@ -266,6 +266,13 @@ enum YouCalendar {
         return going.first { $0.starts > now }
     }
 
+    /// Nothing planned from today to the three weeks' end, a plan earlier today included (you-tab 16): the
+    /// Going tab offers Find Events.
+    static func nothingAhead(_ going: [DailyEvent], now: Date) -> Bool {
+        let today = calendar.startOfDay(for: now)
+        return !going.contains { $0.starts >= today }
+    }
+
     /// The Going by Town day, once for the whole grid, each day in the order it came.
     static func byDay(_ going: [DailyEvent]) -> [Date: [DailyEvent]] {
         Dictionary(grouping: going) { calendar.startOfDay(for: $0.starts) }

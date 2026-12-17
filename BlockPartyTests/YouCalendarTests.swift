@@ -420,6 +420,21 @@ final class YouCalendarTests: XCTestCase {
                                       day: today, now: now))
     }
 
+    /// Find Events shows on Going only when nothing is planned from today on (you-tab 16): a plan earlier this week
+    /// doesn't count, one earlier today does.
+    func testFindEventsOnlyWithNothingAhead() {
+        let now = town("2026-10-21 12:00")
+        let first = YouCalendar.firstDay(of: now)
+        func going(_ rows: [UpcomingEvent]) -> [DailyEvent] {
+            YouCalendar.going(read: rows.compactMap(YouCalendar.event(from:)), tapped: [],
+                              isGoing: { _ in true }, first: first)
+        }
+        XCTAssertTrue(YouCalendar.nothingAhead([], now: now))
+        XCTAssertTrue(YouCalendar.nothingAhead(going([row("past", "2026-10-19", "7 PM")]), now: now))
+        XCTAssertFalse(YouCalendar.nothingAhead(going([row("morning", "2026-10-21", "8 AM")]), now: now))
+        XCTAssertFalse(YouCalendar.nothingAhead(going([row("sat", "2026-10-24", "9 AM")]), now: now))
+    }
+
     // MARK: The model
 
     /// The first read fills the list; a failed one after it keeps the list and says so;

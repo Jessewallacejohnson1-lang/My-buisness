@@ -73,7 +73,8 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
+        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) },
+                                                       findEvents: { opener.open(.calendar($0)) }),
                     liked: LikedList(model: likes), business: business, linkedIn: linkedInRow,
                     canSwitch: owner.linked != nil) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
@@ -108,6 +109,7 @@ struct ProfileView: View {
         startGroup: { startingGroup = true }
         joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
+        findGroups: { opener.open(.friends(.groups)) }
         // Room for the tab bar under the open tab, as every tab leaves.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)

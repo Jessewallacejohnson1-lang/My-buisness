@@ -223,6 +223,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var joined: (TownGroup) -> Void = { _ in }
     /// Your own page once a Place is yours: a tap on your name opens Switch (business-accounts 09).
     var switchName: () -> Void = {}
+    /// Your own page with no Groups: Find Groups over Start a group, every Group to join (you-tab 16).
+    var findGroups: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
@@ -275,7 +277,20 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         case .going:
                             EmptyView()
                         case .groups:
-                            groupsCard(top: ProfileMetric.tabsToPage)
+                            if let findGroups, face.groups.isEmpty {
+                                // Liked's empty line and Find button, then Start a group and Groups to join.
+                                Text("No Groups yet")
+                                    .font(.sans(15))
+                                    .foregroundStyle(Hue.inkSecondary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
+                                FindButton(title: "Find Groups", action: findGroups)
+                                    .padding(.horizontal, YouMetric.findSide - ProfileMetric.pictureSide)
+                                    .padding(.top, AgendaMetric.findAbove)
+                                groupsCard(top: YouMetric.emptyLine)
+                            } else {
+                                groupsCard(top: ProfileMetric.tabsToPage)
+                            }
                         case .liked:
                             liked
                                 .padding(.horizontal, -ProfileMetric.pictureSide)

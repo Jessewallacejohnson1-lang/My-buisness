@@ -57,7 +57,9 @@ struct LikedList: View {
             if stories.isEmpty || liked?.isEmpty == false {
                 AgendaList(events: liked, failed: model.failed, empty: "Nothing liked yet",
                            loading: "Loading your liked Events", now: now, withDay: true,
-                           retry: { Task { await refresh() } }, open: { opener.open(.event($0)) })
+                           retry: { Task { await refresh() } }, open: { opener.open(.event($0)) },
+                           // Nothing hearted: Find Events opens the Event calendar on today (you-tab 16).
+                           find: { opener.open(.calendar(YouCalendar.calendar.startOfDay(for: now))) })
             }
             ForEach(stories) { TownNewsCard(news: $0, inset: 0) }
         }
