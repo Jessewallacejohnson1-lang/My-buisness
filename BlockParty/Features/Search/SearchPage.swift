@@ -167,10 +167,14 @@ struct SearchShelf: Hashable {
 
 struct SearchPage: View {
     @Bindable var model: SearchModel
-    /// The Town feed's cards once it has read them, nil before: Search's Events (five-tabs 04).
-    let cards: [FeedCardItem]?
+    /// The session's Town feed (codebase-health-4 04), for Search's Events and News, its map's bubbles and the full
+    /// map it opens (happening-now 09).
+    @Environment(TownFeed.self) private var townFeed
+    /// The Town feed's cards once it has read them, nil before: Search's Events (five-tabs 04). A failed read with
+    /// nothing kept is no Events, not a shimmer for good.
+    private var cards: [FeedCardItem]? { townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards }
     /// The Town feed's News, which typing finds (search-helpful 07).
-    var news: [TownNews] = []
+    private var news: [TownNews] { townFeed.news }
     /// Around town's shuffle: a new one each visit, since the shell builds the tab again on every
     /// switch, and the same one back from an Event page, so the grid never moves under the thumb.
     @State private var seed = UInt64.random(in: 0 ... .max)
@@ -232,6 +236,8 @@ struct SearchPage: View {
             GamesTodayPage().environment(model)
         }
         .visitTask { await model.load() }
+        // The Town tab reads the feed; a launch straight onto Search reads it here.
+        .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         #if DEBUG
         // As soon as the places are in: `load()` returns only once every read is, and one that keeps failing held
         // the page back for minutes (BP app backlog 20).

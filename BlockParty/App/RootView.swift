@@ -325,7 +325,6 @@ struct MainTabsView: View {
         guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile else { return nil }
         return owner.postingAs(places: searchModel.items)
     }
-    private var likes: YouModel { session.likes }
     private var eventOfTheDay: EventOfTheDay { session.eventOfTheDay }
     private var notices: Notices { session.notices }
     private var opener: Opener { session.opener }
@@ -489,27 +488,12 @@ struct MainTabsView: View {
         .environment(chats)
         // Your Place, for its page, You and the tab bar (business-accounts 03).
         .environment(session.owner)
-        .onAppear {
-            // Who the share sheet's people row lists and sends through (BP app share-sheet 01).
-            ShareCenter.shared.chats = chats
-            ShareCenter.shared.friends = friendsBook
-            ShareCenter.shared.groups = session.groups
-            ShareCenter.shared.actions = actions
-            // The pencil's sheet and a Profile open a chat on the shell's stack.
-            chats.push = { opener.push($0) }
-            // A chat's +: your Going and your hearts, read now if nothing has read them yet, else the Town's.
-            chats.eventsToSend = {
-                if you.going == nil { await you.refresh() }
-                if likes.going == nil { await likes.refresh() }
-                let now = Date()
-                return ChatLook.eventsToSend(
-                    going: YouCalendar.going(read: you.going ?? [], tapped: Array(actions.goingTapped.values),
-                                             isGoing: { actions.going($0).isGoing }, first: YouCalendar.firstDay(of: now)),
-                    liked: YouCalendar.liked(read: likes.going ?? [], tapped: Array(actions.likedTapped.values),
-                                             isLiked: { actions.heart($0).isHearted }, now: now),
-                    town: townFeed.cards, now: now)
-            }
-        }
+        // Every tab, page and sheet reads these from here, set once (codebase-health-4 04): a tab never needs a line
+        // of its own in this file.
+        .environment(townFeed)
+        .environment(searchModel)
+        // Settings' Calendar switch.
+        .environment(calendarSync)
         // A neighbour's page lays their groups and your shared plans over the You tab's reads.
         .environment(you)
         // The Town's Groups, for every screen that shows one.
@@ -589,27 +573,6 @@ struct MainTabsView: View {
 
     /// The tabs this account's bar shows (five-tabs 17).
     private var bar: [Tab] { Tab.bar(business: session.owner.business) }
-
-    /// What the Week at the top of Friends shows (five-tabs 17): each day's Events from the Event calendar's read,
-    /// the friends going, and a day's tap opening the Event calendar on it.
-    private var weekTop: FriendsWeekTop {
-        FriendsWeekTop(friends: weekFriends, calendar: session.calendar.days, open: { opener.open(.calendar($0)) })
-    }
-
-    /// The friends going each day under the Week, at the top of Friends (five-tabs 17): the Town feed's, or under
-    /// DEBUG `-daily-samples` the sample faces.
-    private var weekFriends: [String: [FeedFriend]] {
-        #if DEBUG
-        if DailySamples.on { return DailyWeek.sampleFriends(from: DailyClock.now(Date())) }
-        #endif
-        return DailyWeek.friendsGoing(in: townFeed.cards + friendGames)
-    }
-
-    /// The Event calendar's games a friend is Going to that the Town feed leaves out (BP app game-card 42): Friends are
-    /// going reads them after the feed's cards, on the Friends tab.
-    private var friendGames: [FeedCardItem] {
-        session.calendar.friendGames(without: townFeed.cards, hides: townFeed.hides, now: Date())
-    }
 
     /// New post as a sheet, for a real account (Jesse, 2026-11-01: "anyone signed in").
     private func create() {
@@ -766,54 +729,23 @@ struct MainTabsView: View {
     @ViewBuilder private func tabContent(_ page: Tab) -> some View {
         switch page {
         case .town:
-            TownView(
-                onOpenMap: { opener.open(.townMap) },
-                onOpenNotifications: { opener.open(.notifications) },
-                onCreate: create,
-                onOpenPage: { opener.open(.townPage($0)) },
-                townFeed: townFeed,
-                eventOfTheDay: eventOfTheDay,
-                places: searchModel.place,
-                going: { [you, actions] in GoingSection.events(model: you, actions: actions, now: $0) ?? [] },
-                tappedAgain: townTappedAgain
-            )
-            // The Going section's list is the You tab's: read it here when nothing has yet (town-feed 87).
-            .visitTask { if you.going == nil { await you.refresh() } }
+            TownView(onCreate: create, townFeed: townFeed, eventOfTheDay: eventOfTheDay, tappedAgain: townTappedAgain)
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
             // A neighbour put back on tab 1 (the Block Party tab's, before 2026-12-10): nothing until the Claim read
             // sends them to Town.
             if session.owner.business { InsightsTab(places: searchModel.items) }
-        // Neighbours and Groups (five-tabs 02): the Friends page as a tab, the
-        // Town feed's cards and the calendar's friends' games for what friends are going to; on top the
-        // Block Party tab's old top, the wordmark, Joetown's logo and the Week (five-tabs 17).
+        // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
+        // wordmark, Joetown's logo and the Week (five-tabs 17).
         case .friends:
-            FriendsHomePage(tab: true, cards: townFeed.cards + friendGames, week: weekTop)
-                // Start a group's sheet: a Group page's New event and When you meet there.
-                .environment(searchModel)
-                // The Town tab reads the feed; a launch straight onto Friends reads it here.
-                .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
+            FriendsHomePage(tab: true)
         // Places, businesses and the Town feed's Events (five-tabs 04).
         case .search:
-            // A failed read with nothing kept is no Events, not a shimmer for good.
-            SearchPage(model: searchModel,
-                       cards: townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards,
-                       news: townFeed.news)
-                // Its map's bubbles and the full map it opens (happening-now 09).
-                .environment(townFeed)
-                // The Town tab reads the feed; a launch straight onto Search reads it here.
-                .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
+            SearchPage(model: searchModel)
         // Your Profile, with your full Calendar and Agenda (five-tabs 03).
         case .you:
             // Switched to your Place, its page (business-accounts 14); else your Profile.
-            OwnerYou(me: session.profile) {
-                ProfileView(model: session.profile, likes: session.likes)
-                    // Settings' Calendar switch.
-                    .environment(calendarSync)
-            }
-            // What Muted and Following read, and a Place page's Events.
-            .environment(townFeed)
-            .environment(searchModel)
+            OwnerYou(me: session.profile) { ProfileView(model: session.profile, likes: session.likes) }
         }
     }
 

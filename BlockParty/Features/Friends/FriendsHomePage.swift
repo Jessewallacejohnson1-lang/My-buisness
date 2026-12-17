@@ -75,10 +75,10 @@ struct FriendsHomePage: View {
     /// The Friends tab, the root of its tab: no back chevron, room under it for the tab bar.
     /// False on the page Search's People title still pushes (until five-tabs 04).
     var tab = false
-    /// The Town feed's cards, for Friends are going.
-    var cards: [FeedCardItem] = []
-    /// The Week at the tab's top (five-tabs 17).
-    var week = FriendsWeekTop()
+    /// The session's, read here rather than worked out in the shell (codebase-health-4 04).
+    @Environment(TownFeed.self) private var townFeed
+    @Environment(EventCalendarModel.self) private var calendar
+    @Environment(Opener.self) private var shell
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
     @Environment(ChatBook.self) private var chats
@@ -296,6 +296,8 @@ struct FriendsHomePage: View {
             actions.read(following: starred.ids.map { FollowTarget(type: .activity, id: $0) })
         }
         .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
+        // The Town tab reads the feed; a launch straight onto Friends reads it here.
+        .visitTask { if tab, townFeed.entries == nil { await townFeed.refresh() } }
         .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
     }
 
@@ -527,6 +529,24 @@ struct FriendsHomePage: View {
     /// filter: a friend's "Show my plans to friends" off already keeps them off a card). Under
     /// DEBUG `-daily-samples`, Daily's sample ones.
     private var going: [DailyEvent] { DailyEvent.sampleFriendsGoing(now: Date()) ?? Self.going(cards, now: Date()) }
+
+    /// What friends are going to: the Town feed's cards, then the Event calendar's games a friend is Going to that the
+    /// feed leaves out (BP app game-card 42).
+    private var cards: [FeedCardItem] { Self.cards(feed: townFeed.cards, hides: townFeed.hides, calendar: calendar, now: Date()) }
+
+    static func cards(feed: [FeedCardItem], hides: FeedHides, calendar: EventCalendarModel, now: Date) -> [FeedCardItem] {
+        feed + calendar.friendGames(without: feed, hides: hides, now: now)
+    }
+
+    /// The Week at the tab's top (five-tabs 17): each day's Events from the Event calendar's read, the friends going,
+    /// and a day's tap opening the Event calendar on it. Under DEBUG `-daily-samples`, the sample faces.
+    private var week: FriendsWeekTop {
+        var friends = DailyWeek.friendsGoing(in: cards)
+        #if DEBUG
+        if DailySamples.on { friends = DailyWeek.sampleFriends(from: DailyClock.now(Date())) }
+        #endif
+        return FriendsWeekTop(friends: friends, calendar: calendar.days, open: { [shell] in shell.open(.calendar($0)) })
+    }
 
     static func going(_ cards: [FeedCardItem], now: Date) -> [DailyEvent] {
         let days = Set((0..<FriendsMetric.goingDays).compactMap {

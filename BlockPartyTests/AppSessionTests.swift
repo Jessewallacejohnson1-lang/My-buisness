@@ -32,8 +32,11 @@ final class AppSessionTests: XCTestCase {
         return who
     }
 
+    /// The day every read's Events are on.
+    private var eventDay = "2026-10-12"
+
     private func event(_ id: String, going: Bool = false) -> UpcomingEvent {
-        UpcomingEvent(id: id, title: "Trivia night", eventDate: "2026-10-12", startTime: "7 PM", location: nil,
+        UpcomingEvent(id: id, title: "Trivia night", eventDate: eventDay, startTime: "7 PM", location: nil,
                       goingCount: going ? 1 : 0, createdAt: "2026-10-06T16:08:20+00:00", rsvpd: going)
     }
 
@@ -191,6 +194,25 @@ final class AppSessionTests: XCTestCase {
         XCTAssertEqual(session.townFeed.views.unsent.map(\.itemID), ["e1"])
         XCTAssertNotNil(phone.object(forKey: HelloInbox.seenKey))
         XCTAssertEqual(session.you.going?.map(\.id), ["going-a"])
+    }
+
+    /// A chat's + is the session's (codebase-health-4 04), not the shell's: it reads your Going and your hearts through
+    /// the session when nothing has yet, and with neither offers the Town's Events.
+    func testAChatsPlusOffersYourEventsElseTheTowns() async throws {
+        signIn("a")
+        eventDay = Town.day(Date().addingTimeInterval(2 * 86_400))
+        let session = session()
+        await session.townFeed.refresh()
+        let sent = server.requests.count
+        let eventsToSend = try XCTUnwrap(session.chats.eventsToSend, "the session hands Chat its +")
+
+        let offered = await eventsToSend()
+
+        XCTAssertEqual(Set(functions(from: sent)), ["get_my_going", "get_my_likes"], "read once, as nothing had")
+        XCTAssertEqual(offered.map(\.id), ["e1"], "nothing in your Going or hearts: the Town's")
+        let again = server.requests.count
+        _ = await eventsToSend()
+        XCTAssertEqual(server.requests.count, again, "read already: not again")
     }
 
     /// The same account logging in for real keeps its taps and lists; only friends start over.
