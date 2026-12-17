@@ -807,7 +807,8 @@ struct LetterDisc: View {
     }
 }
 
-/// Every business logo, cut out and bare on the page. A business with no logo isn't on the wall (Jesse, 2026-12-16).
+/// Every business logo, cut out and bare on the page. A letter disc only for an item with no logo;
+/// `SearchModel.row(.business)` keeps those off the wall (Jesse, 2026-12-16).
 private struct LogoWall: View {
     let items: [SearchItem]
 
