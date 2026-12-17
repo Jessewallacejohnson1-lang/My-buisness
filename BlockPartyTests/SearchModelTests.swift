@@ -76,8 +76,8 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(team.crest?.lit, true, "a team's crest keeps the glow")
     }
 
-    /// Businesses show on the row with their logo, or their letter disc while they have none (place-pages
-    /// 01); one whose logo is already on the wall stays off; food splits into coffee and the rest; names
+    /// Businesses show on the row only with their own logo (Jesse, 2026-12-16: no letter discs); one whose logo
+    /// is off the wall (already there, or not a business) stays off; food splits into coffee and the rest; names
     /// lose what only repeats the kind of place.
     func testPlacesSplitIntoRows() {
         let model = SearchModel(supabase: supabase, defaults: defaults)
@@ -90,9 +90,8 @@ final class SearchModelTests: XCTestCase {
             poi("stjoe-krewe", "Krewe Restaurant", .food, "cajun_restaurant"),
             poi("stjoe-centennial", "Centennial Park", .business, "park", entry: "centennial-park"),
         ])
-        XCTAssertEqual(model.row(.business).map(\.name), ["Bruno Press", "Plain Shop"],
-                       "its logo is on the wall already; a city park's row isn't listed beside the park itself")
-        XCTAssertEqual(model.row(.business).last?.initial, "P", "a place with no logo shows its first letter")
+        XCTAssertEqual(model.row(.business).map(\.name), ["Bruno Press"],
+                       "no logo, off the wall; its logo is on the wall already; a city park's row isn't listed beside the park itself")
         XCTAssertEqual(Set(model.row(.coffee).map(\.name)), ["The Local Blend", "Flour & Flower"])
         XCTAssertEqual(model.row(.restaurant).map(\.name), ["Krewe"])
         XCTAssertEqual(model.row(.restaurant).first?.sub, "Cajun")
@@ -331,8 +330,8 @@ final class SearchModelTests: XCTestCase {
             poi("stjoe-bruno-press", "Bruno Press", .business, "print_shop",
                 logo: SearchLogo.Row(url: URL(string: "https://example.com/b.webp")!, hue: 354, chroma: true, rank: 0)),
         ])
-        // Aardvark has no logo: its letter disc comes after the logos (place-pages 01).
-        XCTAssertEqual(model.row(.business).map(\.name), ["Bruno Press", "White Peony Boutique", "Aardvark"])
+        // Aardvark has no logo: it isn't on the wall (Jesse, 2026-12-16).
+        XCTAssertEqual(model.row(.business).map(\.name), ["Bruno Press", "White Peony Boutique"])
         XCTAssertEqual(model.row(.park).first?.group, "Parks")
         XCTAssertEqual(model.row(.park).last?.group, "Trails")
     }

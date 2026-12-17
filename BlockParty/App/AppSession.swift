@@ -104,6 +104,21 @@ final class AppSession {
             await chats?.refresh()
             return chats?.chats
         }
+        // The pencil's sheet and a Profile open a chat on the shell's stack. Weak: `actions` holds `chats` already.
+        chats.push = { [weak self] in self?.opener.push($0) }
+        chats.eventsToSend = { [weak self] in await self?.eventsToSend() ?? [] }
+    }
+
+    /// A chat's +: your Going and your hearts, read now if nothing has read them yet, else the Town's.
+    func eventsToSend(now: Date = Date()) async -> [FeedCardItem] {
+        if you.going == nil { await you.refresh() }
+        if likes.going == nil { await likes.refresh() }
+        return ChatLook.eventsToSend(
+            going: YouCalendar.going(read: you.going ?? [], tapped: Array(actions.goingTapped.values),
+                                     isGoing: { self.actions.going($0).isGoing }, first: YouCalendar.firstDay(of: now)),
+            liked: YouCalendar.liked(read: likes.going ?? [], tapped: Array(actions.likedTapped.values),
+                                     isLiked: { self.actions.heart($0).isHearted }, now: now),
+            town: townFeed.cards, now: now)
     }
 
     /// The live models, or the DEBUG samples each one's launch flags pick. Every one reads and
@@ -134,6 +149,13 @@ final class AppSession {
     /// opens go up every 30 seconds, on any tab and under a pushed page (ticket 20), and the shell
     /// going cancels the lot. The DEBUG demo screens outside the shell never send.
     func launched(sendEvery: Duration = .seconds(FeedViews.sendEvery)) async {
+        // Who the share sheet's people row lists and sends through (BP app share-sheet 01). Here, not at `init`: the
+        // shell's view makes a session each time it is drawn and keeps only the first, and the share sheet holds these
+        // weakly.
+        ShareCenter.shared.chats = chats
+        ShareCenter.shared.friends = friendsBook
+        ShareCenter.shared.groups = groups
+        ShareCenter.shared.actions = actions
         recordOpen()
         takeFollows()
         await withDiscardingTaskGroup { jobs in

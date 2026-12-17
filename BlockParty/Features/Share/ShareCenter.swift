@@ -460,3 +460,39 @@ private final class ShareCardItem: NSObject, UIActivityItemSource {
         return metadata
     }
 }
+
+#if DEBUG
+extension ShareCenter {
+    /// `-share-demo [<words>]`: the share sheet on the Town feed's first Event with a photo, once the feed is in; else a
+    /// plain one. With words, the first whose title holds them, for each picture shape (BP app framed-card 05), or first
+    /// a News whose headline holds them, photo or not (framed-card 07: its logo, never the yellow). Once a launch.
+    static func demoAtLaunch(feed townFeed: TownFeed) {
+        guard LaunchFlags.has(.shareDemo), !demoed else { return }
+        demoed = true
+        let words = LaunchFlags.value(.shareDemo).flatMap { $0.hasPrefix("-") ? nil : $0 }
+        let wanted: (FeedCardItem) -> Bool = { card in
+            SharePayload.photo(card.image) != nil && (words.map { card.title.localizedCaseInsensitiveContains($0) } ?? true)
+        }
+        let story: () -> TownNews? = {
+            guard let words else { return nil }
+            return ((townFeed.entries ?? []) + townFeed.later).lazy.compactMap(\.news)
+                .first { $0.headline.localizedCaseInsensitiveContains(words) }
+        }
+        Task {
+            for _ in 0..<40 where !townFeed.cards.contains(where: wanted) && story() == nil {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            if let news = story() {
+                TownNewsCard.share(news)
+            } else if let card = townFeed.cards.first(where: wanted) {
+                shared.present(.event(card))
+            } else {
+                shared.present(.event(title: "Farmers Market", dateLabel: "Saturday, Jul 12",
+                                      time: "9:00 AM", location: "College Ave"))
+            }
+        }
+    }
+
+    private static var demoed = false
+}
+#endif

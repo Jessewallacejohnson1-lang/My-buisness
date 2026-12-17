@@ -113,7 +113,7 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news).timesOpen("news").modifier(ShellPage(session: session)) }
             #if DEBUG
             // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
-            .navigationDestination(for: MainTabsView.BlankRoute.self) { _ in
+            .navigationDestination(for: FrameGapRuns.BlankRoute.self) { _ in
                 Color.red.ignoresSafeArea().toolbar(.hidden, for: .navigationBar).timesOpen("blank")
             }
             #endif

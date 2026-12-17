@@ -16,7 +16,7 @@ nonisolated enum LaunchFlags {
         case appearanceDemo = "-appearance-demo"
         /// `-business-setup` (with `-town-samples`) opens the business setup at Find your business once the app is up,
         /// as a business sign-up does; `-business-setup <entry>` opens it at Confirm it's yours for that Place, as its
-        /// page's "Is this your business?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
+        /// page's "Is this yours?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
         /// Habit Brewing with an email at badhabitbeer.com, a salon has none; the code 123456 links, any other is wrong.
         case businessSetup = "-business-setup"
         /// `-claim waiting|linked|turned_down` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits
@@ -306,8 +306,10 @@ nonisolated enum LaunchFlags {
         /// `FrameGapLog: open cycle found no Town cards` if none come. Its opens write nothing: no Event open counted,
         /// no chat opened, the bell's dot and the hello pill left as they were.
         case openCycle = "-open-cycle"
-        /// `-open-event <id>` pushes that Event's page once the Town feed has it (`e1` to `e7` under `-town-samples`,
-        /// or a live Event's id), so a photo check needn't scroll for it; it looks for about 30 s, then gives up. Under
+        /// `-open-event <id>` pushes that Event's page as its link does, once the Splash screen is over (`e1` to `e7`
+        /// under `-town-samples`, or a live Event's id), so a photo check needn't scroll for it: the Town feed is read
+        /// once more when it lacks it, and an Event still missing opens Town, letting go of any page opened before it
+        /// (codebase-health-4 07). Under
         /// `-town-samples` the samples are `e1` the park concert, `e2` the Farmers Market, `e3` the trail cleanup, `e4`
         /// the organ recital, `e5` the council meeting, `e6` the choral concert, `e7` the pancake breakfast
         /// (`-town-spots` adds their days and places).
@@ -701,6 +703,9 @@ nonisolated enum LaunchFlags {
     static func values(_ flag: Flag, in arguments: [String]) -> [String] {
         zip(arguments, arguments.dropFirst()).filter { $0.0 == flag.rawValue }.map(\.1)
     }
+
+    /// Every argument the launch passed, for a table tested on its own list as `mode(for:)` is (`Opener.launchOpens`).
+    static var passed: [String] { arguments }
 
     /// Whether the launch passed any flag at all (a screenshot or a UI test run).
     static var any: Bool { arguments.dropFirst().contains { $0.hasPrefix("-") } }

@@ -368,7 +368,7 @@ private struct BusinessPageContent: View {
                     owner.setup = .place(PlaceMatch(entryId: entry, name: item.name, address: item.street,
                                                     logoUrl: nil, emailDomain: claim?.emailDomain))
                 } label: {
-                    Text("Is this your business?")
+                    Text("Is this yours?")
                         .font(.sansSemibold(15))
                         .foregroundStyle(Hue.ink)
                         .underline(color: Hue.hairline)
