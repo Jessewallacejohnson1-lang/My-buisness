@@ -1,8 +1,8 @@
 //
 //  ChatPicker.swift
-//  Block Party — who an Event goes to (BP app five-tabs 05, share-sheet 01, backlog 48). The share sheet's people row
-//  shows them as faces and sends the Event's card at once; its Search opens Send to, Instagram's share sheet: tap faces
-//  to pick them, write a message if you like, and one Send. A new message's people are `NewMessagePage`.
+//  Block Party — who an Event goes to (BP app five-tabs 05, share-sheet 01, backlogs 48 and 53). The share sheet's people
+//  row shows them as faces a tap picks, then one Send (backlog 53); its Search opens Send to, Instagram's share sheet: tap
+//  faces to pick them, write a message if you like, and one Send. A new message's people are `NewMessagePage`.
 //
 
 import SwiftUI
@@ -26,7 +26,6 @@ final class ChatSendList {
     let book: FriendsBook
     /// Nil until read.
     private(set) var targets: [Target]?
-    private(set) var sent: Set<String> = []
     /// Send to's picks, in the order tapped.
     private(set) var picked: [String] = []
     /// Each target's card and message, named once: a retry with the same names is the same message, so a send that
@@ -57,21 +56,6 @@ final class ChatSendList {
         return all.filter { actions.member($0).isMember }
     }
 
-    /// The share sheet's people row: sent at once, the face says so, and turns back with a shake if it didn't go.
-    func deliver(_ target: Target) async {
-        guard !sent.contains(target.id) else { return }
-        withAnimation(Motion.snappy) { _ = sent.insert(target.id) }
-        Haptics.light()
-        do {
-            _ = try await sendCard(to: target)
-            await chats.refresh()
-        } catch {
-            Log.network("ChatSendList send: \(error)")
-            withAnimation(Motion.snappy) { _ = sent.remove(target.id) }
-            Haptics.error()
-        }
-    }
-
     /// Picks a face, or unpicks it.
     func toggle(_ target: Target) {
         if let at = picked.firstIndex(of: target.id) { picked.remove(at: at) } else { picked.append(target.id) }
@@ -93,16 +77,16 @@ final class ChatSendList {
                 if !words.isEmpty {
                     _ = try await chats.api.send(chat: chat, to: nil, client: client(id).words, .text(words))
                 }
-                sent.insert(id)
                 went.append(id)
             } catch {
                 Log.network("ChatSendList send: \(error)")
             }
         }
         await chats.refresh()
-        guard went.count < picks.count else { return true }
-        // The sheet stays up: only those that didn't go stay picked.
+        // Only those that didn't go stay picked, for another Send.
         picked.removeAll { went.contains($0) }
+        guard went.count < picks.count else { return true }
+        // The sheet stays up.
         Haptics.error()
         return false
     }

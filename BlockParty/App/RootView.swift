@@ -368,7 +368,7 @@ struct MainTabsView: View {
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
                 .presentationBackground(.clear)
         }
-        // The business setup: from a business sign-up once the app is up, or a Place page's "Is this your business?"
+        // The business setup: from a business sign-up once the app is up, or a Place page's "Is this yours?"
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
         .fullScreenCover(item: Bindable(session.owner).setup) { start in
             BusinessSetup(api: session.owner.api, start: start, seeRequest: {

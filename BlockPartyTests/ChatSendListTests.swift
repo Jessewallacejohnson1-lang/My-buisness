@@ -64,7 +64,7 @@ final class ChatSendListTests: XCTestCase {
         XCTAssertEqual(sent.map { $0["p_to"] as? String }, ["Maya", "Ben"], "each to their own chat, no group chat")
         XCTAssertEqual(sent.map { $0["p_event"] as? String }, ["e1", "e1"])
         XCTAssertTrue(sent.allSatisfy { $0["p_body"] == nil }, "blank words send no message")
-        XCTAssertEqual(list.sent, ["Maya", "Ben"])
+        XCTAssertTrue(list.picked.isEmpty, "what went comes off the picks")
     }
 
     func testATypedMessageFollowsTheCardInTheSameChat() async throws {
@@ -87,7 +87,6 @@ final class ChatSendListTests: XCTestCase {
         let went = await list.sendPicked(words: "hi")
         XCTAssertFalse(went)
         XCTAssertEqual(list.picked, ["Maya", "Tom"], "still picked, for another Send")
-        XCTAssertTrue(list.sent.isEmpty)
         let first = try sends().map { $0["p_client"] as? String }
 
         server.failure = nil

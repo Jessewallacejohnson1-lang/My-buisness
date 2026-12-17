@@ -34,7 +34,7 @@ final class BusinessClaimTests: XCTestCase {
         await flow.search()
         XCTAssertEqual(flow.matches?.map(\.entryId), ["bad-habit-brewing"])
         flow.pick(flow.matches![0])
-        XCTAssertEqual(flow.step, .match, "Is this your business? first, with its picture and name")
+        XCTAssertEqual(flow.step, .match, "Is this yours? first, with its picture and name")
         flow.confirm()
         XCTAssertEqual(flow.step, .confirm)
         flow.local = " Owner@badhabitbeer.com"
@@ -315,7 +315,7 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertTrue(store.tooYoung)
     }
 
-    // MARK: - Not here? Add your business (business-accounts 05)
+    // MARK: - Not here? Add it (business-accounts 05)
 
     func testNotHereAddsWithFindsWordsAndWaits() async {
         let server = FakeServer()
@@ -389,7 +389,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.addName = "Bad Habit Brewing Company"
         flow.addStreet = "25 College Ave N"
         await flow.propose()
-        XCTAssertEqual(flow.step, .match, "Is this your business?")
+        XCTAssertEqual(flow.step, .match, "Is this yours?")
         XCTAssertEqual(flow.picked?.entryId, "bad-habit-brewing")
     }
 
