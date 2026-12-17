@@ -1,7 +1,7 @@
 // Fixed stories for reporting a person (supabase/migrations/*_report_a_person.sql, BP app launch-ready 38), run in
 // PGlite: anyone real reports anyone else with a town profile, blocked people included; the report keeps their name,
 // photo and bio as they stood and never who reported; only the admin reads and settles; Remove clears the photo and
-// bio; the 8 AM email counts open person and comment reports.
+// bio and resets the name to Neighbor; the 8 AM email counts open person and comment reports.
 // Run: `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,8 +23,8 @@ async function reset() {
       [who, name, '1980-01-01']);
   }
   await db.query('insert into auth.users (id, is_anonymous) values ($1, false)', [NOPROFILE]);
-  await db.query(`update public.town_profiles set avatar_url = 'https://x.test/a.jpg', bio = ' rude bio ' where user_id = $1`,
-    [ANA]);
+  await db.query(`update public.town_profiles set avatar_url = 'https://x.test/a.jpg', bio = ' rude bio ',
+    first_name = 'Ana', last_name = 'Lee' where user_id = $1`, [ANA]);
 }
 
 async function as(who, sql, params = [], { anonymous = false, admin = false } = {}) {
@@ -78,7 +78,7 @@ test('someone you blocked can still be reported', async () => {
   assert.equal((await queue()).length, 1);
 });
 
-test('Keep settles the reports; Remove clears the photo and bio first', async () => {
+test('Keep settles the reports; Remove clears the photo and bio and resets the name first', async () => {
   await reset();
   await report(BEN, ANA);
   await as(DEE, 'select public.settle_person_report($1, false)', [ANA], { admin: true });
@@ -88,9 +88,12 @@ test('Keep settles the reports; Remove clears the photo and bio first', async ()
   await report(BEN, ANA);
   await as(DEE, 'select public.settle_person_report($1, true)', [ANA], { admin: true });
   assert.deepEqual(await queue(), []);
-  [ana] = (await db.query('select avatar_url, bio from public.town_profiles where user_id = $1', [ANA])).rows;
+  [ana] = (await db.query('select avatar_url, bio, display_name, first_name, last_name from public.town_profiles where user_id = $1', [ANA])).rows;
   assert.equal(ana.avatar_url, null);
   assert.equal(ana.bio, null);
+  assert.equal(ana.display_name, 'Neighbor');
+  assert.equal(ana.first_name, null);
+  assert.equal(ana.last_name, null);
 });
 
 test('a deleted account takes its reports with it', async () => {
