@@ -72,6 +72,11 @@ struct EventPage: View {
     @State private var heroPage: Int? = 0
     /// Two fingers have lifted the picture (`pinchToZoom`): the buttons over it step aside till it lands.
     @State private var heroLifted = false
+    /// A tap on the picture opens it whole on black (`CoverPhotoViewer`, BP app card-opens-luma 04), as Luma's; on the
+    /// picture the hero rests on, and the hero stays where it was on close, as a business page's.
+    @State private var showingPhotos = false
+    @State private var viewerPage: Int? = 0
+    @Namespace private var photoZoom
     /// The page's width, for the picture's sizes, which scale with it. Width, never height: nothing the
     /// scroll reads back may set its own content size (swift-traps).
     @State private var width: CGFloat = EventLook.mockWidth
@@ -443,6 +448,11 @@ struct EventPage: View {
         // A goal's scorer under the score and its play in the list move the rest of the page down together
         // (game-card 09), rather than the page jumping.
         .animation(reduceMotion ? nil : Motion.smooth, value: game?.plays.count)
+        .fullScreenCover(isPresented: $showingPhotos) {
+            CoverPhotoViewer(photos: viewerPhotos, page: $viewerPage,
+                             fallbackAspect: width / photoHeight)
+                .navigationTransition(.zoom(sourceID: "hero", in: photoZoom))
+        }
         .sheet(isPresented: $calendarShown) {
             // Apple's sheet in the phone's own appearance, not the page's dark.
             if let adding { AddToCalendar(entry: adding).environment(\.colorScheme, colorScheme) }
@@ -661,13 +671,14 @@ struct EventPage: View {
     /// One picture as the hero shows it, the rounded card centred with its gap to the title under it, its heart and credit
     /// on it. In the pager (`chrome` false) the heart and credit sit over the set instead, still as the finger drags.
     private func heroPicture(url: URL, picture: FeedCardImageSource, isFlyer: Bool, aspect: CGFloat,
-                             chrome: Bool = true) -> some View {
+                             chrome: Bool = true, source: Bool = true) -> some View {
         let size = card(isFlyer, aspect: aspect)
         let shape = RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous)
         return EventCardPhoto(url: url, size: size, cancelled: item.cancelled, onReady: { shown(url) }, onFailure: { drop(url) })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
             .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
+            .accessibilityAction(named: "Open photo") { openPhotos() }
             // A shimmer until the bitmap lands, as the carousel had.
             .overlay {
                 if !PhotoPager.isShown(url, in: shownPhotos) {
@@ -680,6 +691,11 @@ struct EventPage: View {
             // under it.
             .contentShape(shape)
             .pinchToZoom(corner: EventLook.cardCorner, slot: .clear, lifted: $heroLifted)
+            // Under the heart and credit, which keep their own taps; alongside the pinch, the pager's swipe and the page's
+            // scroll, never instead of them (swift-traps).
+            .simultaneousGesture(TapGesture().onEnded { openPhotos() })
+            // The viewer zooms from the card on show alone: a pager keeps its neighbours alive, so they take their own ids.
+            .matchedTransitionSource(id: source ? "hero" : url.absoluteString, in: photoZoom) { $0.clipShape(shape) }
             .overlay(alignment: .bottomTrailing) {
                 if chrome, !reviewing, !heroLifted {
                     TownCardHeart(item: item)
@@ -764,7 +780,8 @@ struct EventPage: View {
             LazyHStack(spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element.url) { index, page in
                     heroPicture(url: page.url, picture: page.picture, isFlyer: page.flyer,
-                                aspect: page.flyer ? swipeAspect : aspect(of: page.url, page.picture), chrome: false)
+                                aspect: page.flyer ? swipeAspect : aspect(of: page.url, page.picture), chrome: false,
+                                source: index == (heroPage ?? 0))
                         .frame(width: width, height: height, alignment: .top)
                         .accessibilityHidden(index != shown)
                         .id(index)
@@ -807,10 +824,31 @@ struct EventPage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(pages[shown].flyer ? "Flyer, \(shown + 1) of \(pages.count)" : "Photo \(shown + 1) of \(pages.count)")
+        .accessibilityAction(named: "Open photo") { openPhotos() }
         .accessibilityAdjustableAction { direction in
             let next = (heroPage ?? 0) + (direction == .increment ? 1 : -1)
             withAnimation(reduceMotion ? nil : Motion.smooth) { heroPage = min(max(next, 0), pages.count - 1) }
         }
+    }
+
+    /// What the viewer swipes through: the hero's set, else its one picture, each in the shape the card shows it, so a
+    /// flyer not yet decoded still opens in its own shape. A logo never reaches the hero (`sun`).
+    private var viewerPhotos: [PlacePicture] {
+        let pages = heroPages
+        let shown: [(URL, CGFloat)] = pages.isEmpty
+            ? photos.first.flatMap { picture in picture.url.map { [($0, aspect(of: $0, picture))] } } ?? []
+            : pages.map { ($0.url, $0.flyer ? swipeAspect : aspect(of: $0.url, $0.picture)) }
+        return shown.map { url, aspect in
+            PlacePicture(url: url, kind: .photo, width: 1000, height: max(1, Int((1000 / max(aspect, 0.01)).rounded())))
+        }
+    }
+
+    /// The picture opens whole: never at the end of a pinch, whose fingers can lift as a tap.
+    private func openPhotos() {
+        guard !heroLifted else { return }
+        Haptics.light()
+        viewerPage = heroPages.isEmpty ? 0 : (heroPage ?? 0)
+        showingPhotos = true
     }
 
     /// The picture's bitmap is on screen: its credit can show, and the page takes its colour.
