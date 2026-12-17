@@ -294,9 +294,10 @@ private struct BusinessPageContent: View {
             .overlay(alignment: .bottom) {
                 if let name = item.nameArt, !name.emblem, !photos.isEmpty {
                     PlaceNameArt(name: name, spoken: item.name)
-                        // Its top no higher than the safe area's, clear of the clock and the island.
+                        // Its top no higher than the safe area's under the blurred band, clear of the clock and the
+                        // island, and on the sharp photo: the size it was before the band, 24 pt lower (Mock 3).
                         .frame(maxHeight: max(0, BusinessPage.edge(width: size.width, top: top, cover: true)
-                                                - PlaceNameArt.bottom - top))
+                                                - BusinessPage.blurBand - PlaceNameArt.bottom - top))
                         .opacity(PlaceNameArt.seeThrough)
                         .padding(.bottom, PlaceNameArt.bottom)
                         // A tap through it opens the photo under it.
