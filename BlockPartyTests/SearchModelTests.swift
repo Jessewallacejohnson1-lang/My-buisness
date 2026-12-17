@@ -270,28 +270,52 @@ final class SearchModelTests: XCTestCase {
                        "a website with no address never hides the one after it")
     }
 
-    /// The logo rests at the left with its middle on the cover's foot, a person's picture's spot (profile-left 03):
-    /// Luma's cover, 228 pt down a 402 pt phone, with a straight edge; its 80 pt disc 20 pt from the side, the logo
-    /// 70 pt square inside it.
+    /// The logo rests at the left with its middle on the cover's foot (backlog 67, Mock 3): Places' photo, 239 pt
+    /// tall on a 402 pt phone, under the 24 pt blurred band, so the foot is 263 pt down; its 96 pt disc 20 pt from
+    /// the side, the logo 86 pt square inside it.
     func testTheLogoRestsAtTheLeftOnTheCoversFoot() {
         let logo = BusinessPage.logo(width: 402, top: 62, cover: true)
-        XCTAssertEqual(logo.width, 70)
-        XCTAssertEqual(logo.midX, 60, accuracy: 0.01)
-        XCTAssertEqual(logo.midY, 228, accuracy: 0.2)
-        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: true), 228, accuracy: 0.2)
+        XCTAssertEqual(logo.width, 86)
+        XCTAssertEqual(logo.midX, 68, accuracy: 0.01)
+        XCTAssertEqual(logo.midY, 263.4, accuracy: 0.2)
+        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: true), 263.4, accuracy: 0.2)
+    }
+
+    /// The photo under the band keeps Places' shape at any width, and the band is the same 24 pt.
+    func testTheCoverIsPlacesPhotoUnderTheBlurredBand() {
+        XCTAssertEqual(BusinessPage.edge(width: 393, top: 59, cover: true), 24 + 234, accuracy: 0.01)
+        XCTAssertEqual(BusinessPage.edge(width: 440, top: 62, cover: true) - BusinessPage.blurBand, 440 * 234 / 393,
+                       accuracy: 0.01)
     }
 
     /// With no cover the logo starts at the top, as a person's picture: its disc's top 56 pt under the safe
-    /// area, its middle 158 pt down (the mock's).
+    /// area, its middle 166 pt down.
     func testWithNoCoverTheLogoSitsAtTheTop() {
         let logo = BusinessPage.logo(width: 402, top: 62, cover: false)
-        XCTAssertEqual(logo.midX, 60, accuracy: 0.01)
-        XCTAssertEqual(logo.midY, 158, accuracy: 0.01)
-        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: false), 158)
+        XCTAssertEqual(logo.midX, 68, accuracy: 0.01)
+        XCTAssertEqual(logo.midY, 166, accuracy: 0.01)
+        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: false), 166)
     }
 
-    /// On its disc a logo's ink, its file's empty border left out, is the mock's 66 pt across; a square's
-    /// corners stay inside the disc, so it sits smaller.
+    /// Under the name, what it is for its chip and the real follower count beside it; no kind, the count alone;
+    /// neither, no line (backlog 67).
+    func testTheKindLineIsAChipAndTheCount() {
+        let both = BusinessPage.kindLine(kind: "Brewery", followers: 1)
+        XCTAssertEqual(both?.chip, "Brewery")
+        XCTAssertEqual(both?.count, "1 follower")
+        let countOnly = BusinessPage.kindLine(kind: nil, followers: 128)
+        XCTAssertNil(countOnly?.chip)
+        XCTAssertEqual(countOnly?.count, "128 followers")
+        let emptyKind = BusinessPage.kindLine(kind: "", followers: 2)
+        XCTAssertNil(emptyKind?.chip, "an empty kind draws no empty chip")
+        XCTAssertEqual(BusinessPage.kindLine(kind: "Cajun", followers: 0)?.chip, "Cajun")
+        XCTAssertNil(BusinessPage.kindLine(kind: "Cajun", followers: 0)?.count, "never a zero")
+        XCTAssertNil(BusinessPage.kindLine(kind: nil, followers: 0))
+        XCTAssertNil(BusinessPage.kindLine(kind: "", followers: 0))
+    }
+
+    /// On its disc a logo's ink, its file's empty border left out, is 79 pt across (the first mock's 66 on an 80 pt
+    /// disc, grown with the disc); a square's corners stay inside the disc, so it sits smaller.
     func testTheLogoOnItsDiscIsTheMocksSize() {
         func shown(_ draw: (CGContext, CGRect) -> Void, _ name: String) -> CGFloat {
             let format = UIGraphicsImageRendererFormat()
@@ -303,8 +327,8 @@ final class SearchModelTests: XCTestCase {
             let grow = BusinessPage.logoGrow(file, url: URL(string: "https://example.com/\(name).png")!)
             return BusinessPage.logoSide * grow * 120 / 200
         }
-        XCTAssertEqual(shown({ $0.fillEllipse(in: $1) }, "badge"), 66, accuracy: 3)
-        XCTAssertEqual(shown({ $0.fill($1) }, "square"), 50, accuracy: 3, "70 pt circle: a square's corners on it")
+        XCTAssertEqual(shown({ $0.fillEllipse(in: $1) }, "badge"), 79, accuracy: 3)
+        XCTAssertEqual(shown({ $0.fill($1) }, "square"), 61, accuracy: 3, "86 pt circle: a square's corners on it")
     }
 
     /// The Group, Town and school pages keep their own cover (profile-left 03 gives a Place's its own shape).

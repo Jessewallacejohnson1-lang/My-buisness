@@ -156,6 +156,22 @@ nonisolated enum SearchMetric {
     static let bizGlyphBox: CGFloat = 16
     /// From an Event page's About to its first link row (picked).
     static let bizLinksTop: CGFloat = 24
+    /// What it is in Nextdoor's outlined chip (BP app backlog 67, measured on its 393 pt page): 30 pt tall, 12 pt in, a
+    /// 1 pt line; its word at least 4 pt from its top and foot, so it grows with large text (picked); the follower
+    /// count 10 pt after it.
+    static let bizChip: CGFloat = 30
+    static let bizChipSide: CGFloat = 12
+    static let bizChipTextPad: CGFloat = 4
+    static let bizChipLine: CGFloat = 1
+    static let bizChipGap: CGFloat = 10
+    /// The About pill (backlog 67): 16 pt under the link icons, 16 pt in at the sides and 13 at top and foot, three
+    /// lines of Apple 17 on 22 pt lines (SF's own line at 17 is about 20.3), Events' hairline 20 pt under it.
+    static let bizPillTop: CGFloat = 16
+    static let bizPillSide: CGFloat = 16
+    static let bizPillPad: CGFloat = 13
+    static let bizPillLines = 3
+    static let bizPillLineGap: CGFloat = 1.7
+    static let bizPillBottom: CGFloat = 20
 }
 
 /// A row's whole list, pushed from its title.
