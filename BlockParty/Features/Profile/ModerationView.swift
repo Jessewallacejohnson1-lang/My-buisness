@@ -552,7 +552,7 @@ struct ModerationView: View {
                             ForEach(Array(model.people.enumerated()), id: \.element.id) { i, report in
                                 let photo = report.avatarUrl.flatMap(URL.init(string:))
                                 ReviewQueueRow(
-                                    who: .init(face: .person(photo), name: report.name ?? "A neighbour"),
+                                    who: .init(face: .person(photo), name: report.name ?? "A neighbor"),
                                     title: report.bio.map { ReviewRow.quoted($0) } ?? "No bio", titleLines: nil,
                                     picture: photo, openPicture: { link = SafariLink(url: $0) },
                                     tag: .init(symbol: "flag", text: ReviewRow.reportTag(reasons: report.reasons,

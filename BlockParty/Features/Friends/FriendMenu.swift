@@ -369,5 +369,7 @@ struct ReportThanks: View {
             })
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { book.thanked = nil }
+        // It waits under VoiceOver, so VoiceOver gets a way to send it off, as AgendaToast's "Not now".
+        .accessibilityAction(named: "Close") { book.thanked = nil }
     }
 }
