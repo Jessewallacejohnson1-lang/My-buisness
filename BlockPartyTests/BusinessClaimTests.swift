@@ -516,6 +516,24 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(flow.step, .find)
     }
 
+    /// "I didn't get the code" waits a minute after each code (BP app onboarding-fixes 07): ten taps send one.
+    func testTenTapsOfIDidntGetTheCodeInAMinuteSendOne() async {
+        let server = FakeServer()
+        server.answers["rpc/claim_place"] = .init(body: #""waiting""#)
+        server.answers["rpc/send_claim_code"] = .init(body: #""owner@badhabitbeer.com""#)
+        let flow = flow(server, start: .place(badHabit))
+        flow.local = "owner"
+        await flow.send()
+        XCTAssertEqual(flow.step, .code)
+        XCTAssertTrue(flow.resendWait.waiting, "greyed out for the first code's minute")
+        for _ in 0..<10 { await flow.resend() }
+        XCTAssertEqual(called(server).filter { $0 == "send_claim_code" }.count, 1, "Send's code only")
+        flow.resendWait.start(from: Date().addingTimeInterval(-ResendWait.wait))
+        for _ in 0..<10 { await flow.resend() }
+        XCTAssertEqual(called(server).filter { $0 == "send_claim_code" }.count, 2, "one more once the minute is up")
+        XCTAssertEqual(flow.line, "Sent again.")
+    }
+
     func testCategoriesAreEachKindOnceByItsWords() {
         let words = SearchModel.categories.map(\.word)
         XCTAssertEqual(words.count, Set(words).count)

@@ -31,6 +31,8 @@ final class ClaimFlow {
     var local = ""
     var code = ""
     private(set) var sentTo: String?
+    /// A minute after each code, "I didn't get the code" is greyed out (BP app onboarding-fixes 07).
+    let resendWait = ResendWait()
     /// "Add your business" (business-accounts 05): an Organizer's page, not a Place; its name, street and links.
     var addPage = false
     var addName = ""
@@ -231,6 +233,7 @@ final class ClaimFlow {
         do {
             try await api.claim(picked, typed: fromFind ? query : nil)
             sentTo = try await api.sendCode(ClaimAPI.local(local))
+            resendWait.start()
             line = nil
             step = .code
         } catch {
@@ -274,13 +277,14 @@ final class ClaimFlow {
         }
     }
 
-    /// "I didn't get the code": another one.
+    /// "I didn't get the code": another one. A tap inside the minute sends nothing.
     func resend() async {
-        guard !busy else { return }
+        guard !busy, !resendWait.waiting else { return }
         busy = true
         defer { busy = false }
         do {
             sentTo = try await api.sendCode(ClaimAPI.local(local))
+            resendWait.start()
             line = "Sent again."
         } catch {
             line = ClaimAPI.words(error)
@@ -581,9 +585,10 @@ struct BusinessSetup: View {
             problem
             pill("Next", allowed: flow.code.filter(\.isNumber).count == 6) { await flow.check() }
                 .padding(.top, 16)
-            OnboardingLink(title: "I didn't get the code") { Task { await flow.resend() } }
+            OnboardingLink(title: "I didn't get the code", greyed: flow.resendWait.waiting) { Task { await flow.resend() } }
                 .frame(maxWidth: .infinity)
-                .disabled(flow.busy)
+                .disabled(flow.busy || flow.resendWait.waiting)
+                .animation(.easeInOut(duration: 0.2), value: flow.resendWait.waiting)
             Spacer()
         }
         .padding(.horizontal, 20)

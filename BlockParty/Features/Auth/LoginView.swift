@@ -84,8 +84,10 @@ final class AccountForm {
     private(set) var busy = false
     /// The number Log in just texted a code to (onboarding 17), however the box was edited while it went out.
     private(set) var textedPhone: String?
-    /// "Send code again" went: its link says Sent until the screen is left.
+    /// "Send code again" went: its link says Sent while it waits.
     private(set) var resent = false
+    /// A minute after each code to this email, Send code again is greyed out (onboarding-fixes 07).
+    let resendWait = ResendWait()
     /// Create account or Log in, when its email still wants its code (onboarding 60): the code screen goes back
     /// there, and after Create account the code saves its password too.
     private(set) var codeFor: OnboardingAccount?
@@ -189,7 +191,7 @@ final class AccountForm {
             refused = await auth.sendResetCode(email: mail)
             resent = false
             // Back here and sent again: the old code no longer works, so its box starts empty.
-            if refused == nil { code = "" }
+            if refused == nil { code = ""; resendWait.start() }
         case .code:
             refused = await auth.verifyEmailCode(email: mail, code: code)
             // The new password's box starts empty, not with the one that didn't work, and this
@@ -223,12 +225,15 @@ final class AccountForm {
         if let password { self.password = password }
         code = ""
         resent = false
+        resendWait.start(from: kept.sentAt)
     }
 
+    /// A code just went, or went under a minute ago (the server's "not yet"): Send code again waits from now.
     private func askForCode(after way: OnboardingAccount) {
         codeFor = way
         code = ""
         resent = false
+        resendWait.start()
     }
 
     /// After a new account's code: the password just typed becomes its own, so a password someone else gave this
@@ -240,14 +245,15 @@ final class AccountForm {
         return nil
     }
 
-    /// The code screen's "Send code again": a new account's, or Forgot password's.
+    /// The code screen's "Send code again": a new account's, or Forgot password's. A tap inside the minute sends nothing.
     func resend(_ way: OnboardingAccount, auth: AuthStore) async {
-        guard !busy, !resent else { return }
+        guard !busy, !resendWait.waiting else { return }
         busy = true
         defer { busy = false }
         let refused = way == .confirm ? await auth.sendSignUpCode(email: mail) : await auth.sendResetCode(email: mail)
         if let refused { return refuse(refused) }
         resent = true
+        resendWait.start()
         AccessibilityNotification.Announcement("Code sent").post()
     }
 
@@ -402,10 +408,12 @@ struct AccountFields: View {
                 link("Forgot password?", action: forgot).disabled(form.signingIn).transition(.opacity)
             }
             if way.takesCode {
-                link(form.resent ? "Sent" : "Send code again", action: resend)
-                    .disabled(form.resent)
+                // Greyed out for a minute after each code (onboarding-fixes 07), saying Sent after a tap.
+                let waiting = form.resendWait.waiting
+                link(form.resent && waiting ? "Sent" : "Send code again", greyed: waiting, action: resend)
+                    .disabled(waiting)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.2), value: form.resent)
+                    .animation(.easeInOut(duration: 0.2), value: waiting)
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.signInLine)
@@ -450,8 +458,8 @@ struct AccountFields: View {
     private var hairline: some View { Hue.hingeSmall.opacity(0.4).frame(height: 1) }
 
     /// An ink link centred under Next, its words 16 pt under it (Instagram's Send code again, launch-ready 30's mock).
-    private func link(_ title: String, action: @escaping () -> Void) -> some View {
-        OnboardingLink(title: title, action: action)
+    private func link(_ title: String, greyed: Bool = false, action: @escaping () -> Void) -> some View {
+        OnboardingLink(title: title, greyed: greyed, action: action)
             .frame(maxWidth: .infinity)
             .padding(.top, 4)   // the link's 44 pt row puts its words 12 pt down
     }
