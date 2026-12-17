@@ -50,19 +50,19 @@ or its `docs/rules/` file and leaves here.
 - It is NOT a wellness or health app. Diet scores, fitness metrics, health content and progress
   rings are dead code from the Hygge/Korina era: delete them, never extend them, flag them.
   Hygge, Hygge Health, Korina and Grove are retired names.
-- 2026-11-03 — **Tabs: Town, Friends, Search, You** (Jesse, BP app
-  `docs/plans/five-tabs/SPEC.md`; the Block Party tab left 2026-12-10, five-tabs 17, and an Owner's
-  bar puts **Insights** second). **Town**: everything coming up in the Town, today included, the
+- 2026-12-17 — **Tabs: Town, Friends, Search** (Jesse, BP app
+  `docs/plans/five-tabs/SPEC.md`; the Block Party tab left 2026-12-10, five-tabs 17, You left 2026-12-17
+  for a round button at the top right, you-tab 17, and an Owner's bar puts **Insights** second). **Town**: everything coming up in the Town, today included, the
   Event of the day on top. **Friends** (its top: the wordmark, Joetown's logo and the Week; the
   leftover `Daily` code names stay): neighbours, Groups and People you may know, whose only
   other home is a Profile. **Search**: places, businesses and the Town feed's Events; typing still
-  finds Groups and neighbours. **You**: your Profile, with your full Calendar and Agenda seen only
-  by you (five-tabs 03). Ordered per person: the Town feed, friend suggestions, the Event of the day
+  finds Groups and neighbours. **Your Profile**, with your full Calendar and Agenda seen only by you
+  (five-tabs 03), opens from the round button at the top right of Town and Search (not Friends): your photo,
+  else your initials, else the blank person. Ordered per person: the Town feed, friend suggestions, the Event of the day
   and the Event calendar's day card (BP app feed-learns 24);
   every other list keeps a fixed order (BP app town-feed 14). The map is not a tab: it opens
-  full-screen from the yellow disc in the Town top bar.
-  Business has no tab. **Supersedes** the Town top bar's friends mark and You as "the fourth
-  tab" in `docs/rules/architecture.md`.
+  full-screen from Search's map and an Event page's (the Town bar's yellow disc left with you-tab 17).
+  Business has no tab.
 - 2026-11-06 — **A neighbour's code opened with no account sends the friend request by itself** (Jesse:
   "just goes to opening with onboarding then that person is automatically added as friend", BP app
   codebase-health-2 15). The Welcome and onboarding come first, then their page opens on Cancel request, and

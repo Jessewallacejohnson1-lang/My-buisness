@@ -682,15 +682,11 @@ private struct TopButtons: View {
     var body: some View {
         let flat = !page.hasPhotos
         HStack(spacing: ProfileMetric.glassBoxGap) {
-            // On You (business-accounts 14) it is a tab, with nothing to go back to; Messages takes Back's place at the
-            // right, as on your Profile, since an Owner's bar has no Friends tab.
-            if ownerYou {
-                Spacer(minLength: 0)
-                MessagesPlane(circled: true, flat: flat)
-            } else {
-                ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
-                Spacer(minLength: 0)
-            }
+            ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
+            Spacer(minLength: 0)
+            // Opened as your Profile, switched to it (business-accounts 14, you-tab 17): Messages at the right too, as on
+            // your Profile, since an Owner's bar has no Friends tab.
+            if ownerYou { MessagesPlane(circled: true, flat: flat) }
             ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", flat: flat) {
                 ShareCenter.shared.present(.place(item))
             }

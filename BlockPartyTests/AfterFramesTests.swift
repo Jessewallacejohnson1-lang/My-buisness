@@ -33,8 +33,8 @@ final class TabSelectionTests: XCTestCase {
         let tabs = TabSelection(.town)
         XCTAssertEqual(tabs.going, .town)
         tabs.going = .friends  // a tap whose first page is still being drawn
-        tabs.tab = .you        // a scanned code or a launch flag
-        XCTAssertEqual(tabs.going, .you)
+        tabs.tab = .search     // a launch flag or a tap on the Town feed's search
+        XCTAssertEqual(tabs.going, .search)
     }
 
     /// tab-lag 05: the pages are made early in the bar's order, skipping the one on screen and any visited.
@@ -45,7 +45,7 @@ final class TabSelectionTests: XCTestCase {
             made.append(page)
             tabs.visited.insert(page)
         }
-        XCTAssertEqual(made, [.friends, .search, .you], "a neighbour's bar has no Insights (five-tabs 17)")
+        XCTAssertEqual(made, [.friends, .search], "a neighbour's bar has no Insights (five-tabs 17), nor You (you-tab 17)")
         XCTAssertTrue(tabs.allBuilt)
 
         let owner = TabSelection(.town)
@@ -55,9 +55,10 @@ final class TabSelectionTests: XCTestCase {
         let onSearch = TabSelection(.search)
         onSearch.visited = [.friends]
         XCTAssertEqual(onSearch.nextEarly(), .town, "a launch onto another tab makes Town first")
-        onSearch.visited.insert(.town)
-        XCTAssertEqual(onSearch.nextEarly(), .you)
         XCTAssertFalse(onSearch.allBuilt)
+        onSearch.visited.insert(.town)
+        XCTAssertNil(onSearch.nextEarly())
+        XCTAssertTrue(onSearch.allBuilt)
     }
 
     /// No page is made while a tab slides or waits for its page: that would stall the slide.
@@ -66,7 +67,7 @@ final class TabSelectionTests: XCTestCase {
         tabs.leaving = .friends
         XCTAssertNil(tabs.nextEarly())
         tabs.leaving = nil
-        tabs.going = .you
+        tabs.going = .search
         XCTAssertNil(tabs.nextEarly())
         XCTAssertFalse(tabs.allBuilt, "still to make, once the switch is over")
         tabs.going = .town

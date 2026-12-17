@@ -356,6 +356,11 @@ nonisolated enum Hue {
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).
     static let blankAvatar   = Color(hex: 0xCBD2DA)
     static let blankAvatarFigure = Color(hex: 0xF4F5F9)
+    /// Your initials in your Profile's round button, when you have no photo: the App Store's Apps screen's lavender-blue,
+    /// top to bottom, white letters (BP app you-tab 17, references/profile-top-right). For that button only.
+    static let initialsTop    = Color(hex: 0xB1C3DF)
+    static let initialsBottom = Color(hex: 0x7D87BA)
+    static let initialsInk    = Color(hex: 0xFFFFFF)
     /// Onboarding's Name lines (BP app onboarding 66, `references/name-photo-today/index.html`): the line under an
     /// empty name and the grey word in it. For those steps only.
     static let nameLine     = Color(hex: 0xC9C9CC)

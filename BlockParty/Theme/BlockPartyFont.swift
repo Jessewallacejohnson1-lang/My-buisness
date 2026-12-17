@@ -155,8 +155,9 @@ extension Font {
     /// Anything using this owes the reader an alternative — `accessibilityHidden`
     /// if it is decorative, a label if it carries meaning, and on map chrome an
     /// `.accessibilityShowsLargeContentViewer()` so a long press still enlarges it.
-    static func glyph(_ size: CGFloat, weight: Weight = .regular) -> Font {
-        .system(size: size, weight: weight)
+    /// `design`: Apple's rounded, for the initials in your Profile's round button (BP app you-tab 17).
+    static func glyph(_ size: CGFloat, weight: Weight = .regular, design: Design = .default) -> Font {
+        .system(size: size, weight: weight, design: design)
     }
 }
 

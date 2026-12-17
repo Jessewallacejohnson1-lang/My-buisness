@@ -138,7 +138,7 @@ nonisolated enum PostButtonMetric {
 
 /// The yellow button itself, at the tab bar's bottom right.
 struct PostButton: View {
-    /// On Town and your Profile (`shows`); elsewhere it shrinks away and the tab bar takes its room.
+    /// On Town (`shows`); elsewhere it shrinks away and the tab bar takes its room.
     let shown: Bool
     /// The feed reads down: it rests small with the tab bar.
     let compact: Bool
@@ -147,9 +147,9 @@ struct PostButton: View {
     @State private var taps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Beside the bar on Town and on your Profile (you-tab 15); not over a Place you run, which has its own Post.
-    static func shows(on tab: Tab, asPlace: Bool) -> Bool {
-        tab == .town || (tab == .you && !asPlace)
+    /// Beside the bar on Town only: your Profile, where it also sat (you-tab 15), is a page over the bar since you-tab 17.
+    static func shows(on tab: Tab) -> Bool {
+        tab == .town
     }
 
     var body: some View {

@@ -24,9 +24,10 @@ final class TownBarTests: XCTestCase {
         // guard — it just guards the new numbers.
         XCTAssertEqual(TownBarRules.contentHeight, 58)
 
-        // The bar clears the 50pt map disc it carries. `maxHeight` and
-        // `collapsedHeight` are gone with the collapse itself (2026-09-19).
-        XCTAssertGreaterThan(TownBarRules.contentHeight, 50)
+        // The bar clears the 45pt round button it carries (you-tab 17; the 50pt map disc
+        // before it). `maxHeight` and `collapsedHeight` are gone with the collapse itself
+        // (2026-09-19).
+        XCTAssertGreaterThan(TownBarRules.contentHeight, YouButtonMetric.ring)
     }
 
     // MARK: - The chrome leaves on a downward scroll and comes back on an upward one
@@ -206,7 +207,7 @@ final class TownBarTests: XCTestCase {
 
     /// The leading lane stays quiet. The old bP glyph lived there, and the
     /// current header deliberately puts nothing on that side — the mark is centred
-    /// and the map disc is trailing.
+    /// and the bell and your Profile's round button are trailing.
     func testBrandLockupLeavesTheLeadingHeaderAreaBlank() throws {
         let bitmap = try renderedHeaderBitmap()
 
@@ -264,29 +265,17 @@ final class TownBarTests: XCTestCase {
         )
     }
 
-    /// The map disc is EXACTLY the brand yellow, `#FCE804` (taste.md, 2026-09-24:
-    /// never a near-yellow, never a tint). It used to be Liquid Glass tinted with
-    /// the yellow at 68%, which read as mustard over photos. A tint or a second
-    /// yellow coming back fails here.
-    ///
-    /// The disc sits `rowInset 16 + glyphTap 44 + controlGap 4` in from the trailing
-    /// edge and is 44pt wide, so on a 390pt bar its centre is (304, 29). The ring
-    /// sampled is 16pt out: clear of the ~10.5pt pin and of the rim's antialiasing.
-    func testMapDiscIsExactBrandYellow() throws {
+    /// INVERTED on 2026-12-17. The yellow map disc sat inboard of the bell until your Profile's
+    /// round button took the trailing edge (BP app you-tab 17); the full map opens from Search's
+    /// map and an Event page's. A disc coming back puts about 7,800 yellow pixels here.
+    func testTheBarCarriesNoMapDisc() throws {
         let bitmap = try renderedHeaderBitmap()
-        let scale = 2.0
-        let centre = (x: 304.0, y: Double(TownBarRules.contentHeight) / 2)
-
-        for step in 0..<8 {
-            let angle = Double(step) * .pi / 4
-            let x = Int((centre.x + 16 * cos(angle)) * scale)
-            let y = Int((centre.y + 16 * sin(angle)) * scale)
-            let (r, g, b, a) = bitmap.pixel(x: x, y: y)
-            XCTAssertEqual(a, 255, "disc must be opaque at (\(x), \(y))")
-            XCTAssertLessThanOrEqual(abs(Int(r) - 0xFC), 2, "red off at (\(x), \(y)): \(r)")
-            XCTAssertLessThanOrEqual(abs(Int(g) - 0xE8), 2, "green off at (\(x), \(y)): \(g)")
-            XCTAssertLessThanOrEqual(abs(Int(b) - 0x04), 2, "blue off at (\(x), \(y)): \(b)")
-        }
+        let yellowPixelCount = bitmap.countPixels(
+            xFraction: 0.50..<1.00,
+            yFraction: 0.10..<1.00,
+            where: isYellow
+        )
+        XCTAssertLessThan(yellowPixelCount, 20, "The Town bar's map disc left with you-tab 17")
     }
 
     private func renderedHeaderBitmap() throws -> HeaderBitmap {
@@ -301,6 +290,10 @@ final class TownBarTests: XCTestCase {
 
     private func isInk(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
         alpha > 200 && max(red, green, blue) < 90
+    }
+
+    private func isYellow(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
+        alpha > 200 && red > 200 && green > 180 && blue < 90
     }
 
     private func isBrandColour(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {

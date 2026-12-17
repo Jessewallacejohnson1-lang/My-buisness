@@ -77,11 +77,11 @@ enum FrameGapRuns {
                 }
                 await step("messages", open: { opener.open(.chat(.messages)) }, back: { opener.path.removeLast() })
                 await step("town-page", open: { opener.open(.townPage(.town)) }, back: { opener.path.removeLast() })
-                // ☰ Settings is the You tab's own push.
-                switchTab(.you)
+                // ☰ Settings is your Profile's own push.
+                await step("you", open: { opener.open(.profile) }, back: {})
                 await step("settings", open: { OpenCycle.shared.settings = true }, back: { OpenCycle.shared.settings = false })
                 try? await Task.sleep(for: .seconds(1))
-                switchTab(.town)
+                opener.path.removeLast()
             }
         }
     }
