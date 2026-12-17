@@ -28,8 +28,8 @@ enum SampleAnswers {
         let user = args["p_user"] as? String
         let built: Any? = switch path {
         case "rpc/get_town_feed": args["p_later"] as? Bool == true ? [] : TownFixtures.feedRows(now: now)
-        case "rpc/get_my_going": YouCalendar.goingRows(now: now)
-        case "rpc/get_my_likes": YouCalendar.likedRows(now: now)
+        case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
+        case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
         // Search's Event calendar is the sample plans, none of them yours; a place's page shows its first six.
         case "rpc/get_town_calendar": calendarRows(now: now)
@@ -48,6 +48,8 @@ enum SampleAnswers {
         case "rpc/my_follows": FollowingPage.sampleRows
         case "rpc/follow_card": [followCard(type: args["p_type"] as? String, id: args["p_id"] as? String)]
         case "rpc/get_profile": [profile(user, you: you)]
+        // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
+        case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
         // The sample Organizer page (business-accounts 08), drawn as a Place page, asking "Is this your page?".
         case "rpc/town_page_by_id" where args["p_id"] as? String == SampleClaim.festival: TownPageModel.sampleOrganizer

@@ -157,7 +157,112 @@ final class EmailCodeTests: XCTestCase {
         XCTAssertEqual(server.requests.last?.url?.lastPathComponent, "recover", "Forgot password's own")
     }
 
+    // A minute between codes (BP app onboarding-fixes 07): Send code again waits it out, so ten taps send one email.
+
+    private func resends(_ server: FakeServer) -> Int {
+        server.requests.filter { ["resend", "recover"].contains($0.url!.lastPathComponent) }.count
+    }
+
+    func testTenTapsOfSendCodeAgainInAMinuteSendOneEmail() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["resend"] = .init(body: "{}")
+        for _ in 0..<10 { await form.resend(.confirm, auth: auth) }
+        XCTAssertEqual(resends(server), 1)
+        XCTAssertTrue(form.resent)
+        XCTAssertTrue(form.resendWait.waiting, "greyed out for the minute")
+    }
+
+    func testSendCodeAgainWaitsOutTheMinuteOfTheCodeCreateAccountSent() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["signup"] = .init(body: newUser)
+        server.answers["resend"] = .init(body: "{}")
+        await form.submit(.create, auth: auth) { nil }
+        XCTAssertTrue(form.resendWait.waiting)
+        XCTAssertFalse(form.resent, "it says Send code again, greyed, until a tap")
+        for _ in 0..<10 { await form.resend(.confirm, auth: auth) }
+        XCTAssertEqual(resends(server), 0, "the server would refuse each: none goes")
+    }
+
+    func testSendCodeAgainComesBackAfterTheMinute() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["resend"] = .init(body: "{}")
+        await form.resend(.confirm, auth: auth)
+        form.resendWait.start(from: Date().addingTimeInterval(-ResendWait.wait))
+        XCTAssertFalse(form.resendWait.waiting)
+        await form.resend(.confirm, auth: auth)
+        XCTAssertEqual(resends(server), 2)
+    }
+
+    func testForgotPasswordsCodeStartsTheMinute() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["recover"] = .init(body: "{}")
+        await form.submit(.forgot, auth: auth) { nil }
+        for _ in 0..<10 { await form.resend(.code, auth: auth) }
+        XCTAssertEqual(resends(server), 1, "Forgot password's own send, then nothing for the minute")
+    }
+
+    func testARefusedSendLeavesTheLinkOn() async {
+        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+        server.answers["resend"] = .init(status: 500, body: "{}")
+        await form.resend(.confirm, auth: auth)
+        XCTAssertFalse(form.resendWait.waiting)
+    }
+
+    func testBackAfterARelaunchWaitsOnlyWhatIsLeftOfTheMinute() {
+        let form = AccountForm()
+        form.resume(PendingCode(way: .confirm, codeFor: .create, email: "avery@example.com",
+                                sentAt: Date().addingTimeInterval(-20)), password: nil)
+        XCTAssertTrue(form.resendWait.waiting)
+        XCTAssertEqual(form.resendWait.sentAt?.timeIntervalSinceNow ?? 0, -20, accuracy: 1, "kept as it went, not moved")
+        form.resume(PendingCode(way: .confirm, codeFor: .create, email: "avery@example.com",
+                                sentAt: Date().addingTimeInterval(-300)), password: nil)
+        XCTAssertFalse(form.resendWait.waiting)
+    }
+
+    func testTheWaitEndsByItself() async throws {
+        let wait = ResendWait()
+        wait.start(from: Date().addingTimeInterval(0.2 - ResendWait.wait))
+        XCTAssertTrue(wait.waiting)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertFalse(wait.waiting)
+    }
+
     func testTheResendCarriesTheRobotCheck() {
         XCTAssertTrue(Captcha.guards("resend"))
+    }
+
+    // Paste into the code box (BP app onboarding-fixes 02): whatever is pasted, the six digits land.
+
+    func testPastedCodeFillsTheSixDigits() {
+        XCTAssertEqual(AccountForm.codeDigits("123456"), "123456")
+    }
+
+    func testPastedCodeWithASpaceFillsTheSixDigits() {
+        XCTAssertEqual(AccountForm.codeDigits("123 456"), "123456")
+    }
+
+    func testPastedLineFromTheEmailFillsTheSixDigits() {
+        XCTAssertEqual(AccountForm.codeDigits("Your code is 123456"), "123456")
+    }
+
+    func testPastedCodeBesideOtherNumbersTakesTheCode() {
+        XCTAssertEqual(AccountForm.codeDigits("Sent 12/15: your code is 123456"), "123456")
+    }
+
+    func testPasteAfterTypedDigitsTakesThePastedCode() {
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "12123456"), "123456")
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "1Your code is 1234562"), "123456", "pasted mid-way")
+    }
+
+    func testTypingAfterDigitsKeepsThem() {
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "123"), "123")
+        XCTAssertEqual(AccountForm.code(after: "123456", typed: "1234567"), "123456")
+        XCTAssertEqual(AccountForm.code(after: "12", typed: "1234"), "1234", "a paste of part of a code adds to it")
+    }
+
+    func testTypingKeepsDigitsOnlyUpToSix() {
+        XCTAssertEqual(AccountForm.codeDigits("12"), "12")
+        XCTAssertEqual(AccountForm.codeDigits("1234567"), "123456")
+        XCTAssertEqual(AccountForm.codeDigits("12½٣"), "12", "only the digits the server reads")
     }
 }

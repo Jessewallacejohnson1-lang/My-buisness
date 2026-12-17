@@ -34,7 +34,7 @@ final class BusinessClaimTests: XCTestCase {
         await flow.search()
         XCTAssertEqual(flow.matches?.map(\.entryId), ["bad-habit-brewing"])
         flow.pick(flow.matches![0])
-        XCTAssertEqual(flow.step, .match, "Is this your business? first, with its picture and name")
+        XCTAssertEqual(flow.step, .match, "Is this yours? first, with its picture and name")
         flow.confirm()
         XCTAssertEqual(flow.step, .confirm)
         flow.local = " Owner@badhabitbeer.com"
@@ -315,7 +315,7 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertTrue(store.tooYoung)
     }
 
-    // MARK: - Not here? Add your business (business-accounts 05)
+    // MARK: - Not here? Add it (business-accounts 05)
 
     func testNotHereAddsWithFindsWordsAndWaits() async {
         let server = FakeServer()
@@ -389,7 +389,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.addName = "Bad Habit Brewing Company"
         flow.addStreet = "25 College Ave N"
         await flow.propose()
-        XCTAssertEqual(flow.step, .match, "Is this your business?")
+        XCTAssertEqual(flow.step, .match, "Is this yours?")
         XCTAssertEqual(flow.picked?.entryId, "bad-habit-brewing")
     }
 
@@ -514,6 +514,24 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(flow.step, .add(.intro))
         flow.addBack()
         XCTAssertEqual(flow.step, .find)
+    }
+
+    /// "I didn't get the code" waits a minute after each code (BP app onboarding-fixes 07): ten taps send one.
+    func testTenTapsOfIDidntGetTheCodeInAMinuteSendOne() async {
+        let server = FakeServer()
+        server.answers["rpc/claim_place"] = .init(body: #""waiting""#)
+        server.answers["rpc/send_claim_code"] = .init(body: #""owner@badhabitbeer.com""#)
+        let flow = flow(server, start: .place(badHabit))
+        flow.local = "owner"
+        await flow.send()
+        XCTAssertEqual(flow.step, .code)
+        XCTAssertTrue(flow.resendWait.waiting, "greyed out for the first code's minute")
+        for _ in 0..<10 { await flow.resend() }
+        XCTAssertEqual(called(server).filter { $0 == "send_claim_code" }.count, 1, "Send's code only")
+        flow.resendWait.start(from: Date().addingTimeInterval(-ResendWait.wait))
+        for _ in 0..<10 { await flow.resend() }
+        XCTAssertEqual(called(server).filter { $0 == "send_claim_code" }.count, 2, "one more once the minute is up")
+        XCTAssertEqual(flow.line, "Sent again.")
     }
 
     func testCategoriesAreEachKindOnceByItsWords() {

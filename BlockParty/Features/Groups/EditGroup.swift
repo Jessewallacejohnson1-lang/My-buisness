@@ -5,8 +5,8 @@
 //  grouped form: photo and name, Kind, About, Private; Who can add events (Only me, Members I pick, All members); the
 //  Admin row, which hands the Group to a member; and Close group. A new name, kind, About or photo goes through the
 //  same two checks as a new Group before anyone sees it (`edit_group`, then moderate-post's `group` mode).
-//  Since start-a-group 10 (Figma frame 5) it opens on the cover with Change cover, then the Card colour (six) and
-//  Pinned, one message for the members (`set_group_look`), which land at once.
+//  Since start-a-group 10 (Figma frame 5) it opens on the cover with Change cover; the Card colour and Pinned left with
+//  the Group page's cards (start-a-group 13), and a new photo is cropped round, as the page shows it.
 //
 
 import SwiftUI
@@ -28,7 +28,10 @@ nonisolated struct EditGroupDraft: Equatable {
     }
 
     var name: String
-    var kind: String?
+    /// Its Kinds, up to two in the order picked (`GroupKind`): the first is `kind`, the second `kind2`.
+    var kinds: [String]
+    var kind: String? { kinds.first }
+    var kind2: String? { kinds.dropFirst().first }
     var about: String
     var isPrivate: Bool
     var eventsBy: EventsBy
@@ -36,15 +39,10 @@ nonisolated struct EditGroupDraft: Equatable {
     var editors: Set<String>
     /// A new photo was picked.
     var newPhoto = false
-    /// The cards' colour and Pinned (start-a-group 10).
-    var colour: GroupCardColour
-    var pinned: String
 
-    init(_ group: TownGroup, editors: Set<String>, look: GroupLook = GroupLook()) {
-        colour = look.colour ?? .cream
-        pinned = look.pinned ?? ""
+    init(_ group: TownGroup, editors: Set<String>) {
         name = group.name
-        kind = group.kind
+        kinds = [group.kind, group.kind2].compactMap { $0 }
         about = group.about ?? ""
         isPrivate = group.isPrivate
         eventsBy = group.eventsBy.flatMap(EventsBy.init(rawValue:)) ?? .admin
@@ -55,13 +53,6 @@ nonisolated struct EditGroupDraft: Equatable {
     var cleanName: String { StartGroupDraft(name: name).cleanName }
     var ready: Bool { StartGroupDraft(name: name).ready }
     var cleanAbout: String { about.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var cleanPinned: String { pinned.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    /// As `set_group_look` saves it: a blank Pinned is none.
-    var look: GroupLook { GroupLook(colour: colour, pinned: cleanPinned.isEmpty ? nil : cleanPinned) }
-
-    /// The colour or Pinned changed: they land at once, with no check (only members see Pinned).
-    func lookChanged(from start: EditGroupDraft) -> Bool { look != start.look }
 
     /// Anything `edit_group` saves changed.
     func groupChanged(from start: EditGroupDraft) -> Bool {
@@ -70,12 +61,12 @@ nonisolated struct EditGroupDraft: Equatable {
 
     /// A change everyone would see: it waits on the two checks before it shows.
     func needsCheck(from start: EditGroupDraft) -> Bool {
-        newPhoto || cleanName != start.cleanName || kind != start.kind || cleanAbout != start.cleanAbout
+        newPhoto || cleanName != start.cleanName || kinds != start.kinds || cleanAbout != start.cleanAbout
     }
 
     /// Save: something changed, and the name is one the server takes.
     func canSave(from start: EditGroupDraft) -> Bool {
-        ready && (groupChanged(from: start) || lookChanged(from: start))
+        ready && groupChanged(from: start)
     }
 
     /// "Junie, Dale", "Junie, Dale and 2 more": the first names of the members picked; nil for none.
@@ -89,21 +80,36 @@ nonisolated struct EditGroupDraft: Equatable {
 #if DEBUG
 extension TownGroup {
     /// `-group-admin <state>`'s sample: yours to run, or a member's (`member`; `private` and `waiting` are a private
-    /// Group's and one still waiting on its checks).
-    static var sampleForAdmin: TownGroup? {
-        guard let state = LaunchFlags.value(.groupAdmin) else { return nil }
+    /// Group's and one still waiting on its checks), or someone's outside it (`outsider` a public one, `asker` a private
+    /// one); `requests` yours, private, with 2 asks waiting; `chat`, `chat-empty` and `teen` a member's.
+    static var sampleForAdmin: TownGroup? { LaunchFlags.value(.groupAdmin).map(sample(admin:)) }
+
+    static func sample(admin state: String) -> TownGroup {
         var group = TownGroup(id: "sample-group", name: "Joetown Sewing Circle", kind: "Crafts",
                               photos: Bundle.main.url(forResource: "millstream-arts-festival", withExtension: "jpg")
                                   .map { [PlacePicture(url: $0, kind: .photo)] } ?? [], memberCount: 7)
+        group.kind2 = "Making friends"
+        group.created = "2026-12-16T18:00:00Z"
         group.about = "We sew, mend and quilt together. Bring what you're working on."
-        group.joined = true
-        group.isPrivate = state == "private"
+        group.joined = !["outsider", "asker"].contains(state)
+        group.isPrivate = ["private", "asker", "requests"].contains(state)
         if state == "waiting" { group.status = .pending }
-        group.requests = ["member", "private", "waiting"].contains(state) ? nil : 0
+        // `chat-empty`: started today at 9:40 AM, for its tab's start line (start-a-group 14).
+        if state == "chat-empty", let started = Calendar.current.date(bySettingHour: 9, minute: 40, second: 0, of: .now) {
+            group.created = ISO8601DateFormatter().string(from: started)
+        }
+        group.requests = ["member", "private", "waiting", "outsider", "asker", "chat", "chat-empty", "teen"].contains(state) ? nil
+            : state == "requests" ? 2 : 0
         return group
     }
 }
 #endif
+
+/// The member rows (start-a-group's frame 5): a 48 pt face, 17 pt name, 66 pt apart.
+enum InviteMetric {
+    static let face: CGFloat = 48
+    static let row: CGFloat = 66
+}
 
 /// One member as the Admin's lists show them.
 struct GroupMember: Identifiable, Hashable {
@@ -113,8 +119,6 @@ struct GroupMember: Identifiable, Hashable {
 
 struct EditGroupSheet: View {
     let group: TownGroup
-    /// The cards' colour and Pinned as the page has them.
-    var look = GroupLook()
     /// The Group as saved: the page shows it at once.
     let saved: (TownGroup) -> Void
     /// Handed to a member: you're no longer its Admin.
@@ -124,7 +128,6 @@ struct EditGroupSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(GroupsModel.self) private var groups
 
     @State private var start: EditGroupDraft
     @State private var draft: EditGroupDraft
@@ -140,14 +143,13 @@ struct EditGroupSheet: View {
     @State private var closing = false
     @State private var path = NavigationPath()
 
-    init(group: TownGroup, look: GroupLook = GroupLook(), saved: @escaping (TownGroup) -> Void,
-         handedOver: @escaping () -> Void, closed: @escaping () -> Void) {
+    init(group: TownGroup, saved: @escaping (TownGroup) -> Void, handedOver: @escaping () -> Void,
+         closed: @escaping () -> Void) {
         self.group = group
-        self.look = look
         self.saved = saved
         self.handedOver = handedOver
         self.closed = closed
-        let draft = EditGroupDraft(group, editors: [], look: look)
+        let draft = EditGroupDraft(group, editors: [])
         _start = State(initialValue: draft)
         _draft = State(initialValue: draft)
     }
@@ -157,23 +159,18 @@ struct EditGroupSheet: View {
         static let face: CGFloat = 26
         static let faceOverlap: CGFloat = 8
         static let subIndent: CGFloat = 28
-        /// Frame 5: the cover 150 pt tall with 20 pt corners, Change cover a 32 pt pill 12 pt over its foot; the
-        /// swatches 44 pt, 12 pt apart, the picked one ringed 3 pt in ink.
+        /// Frame 5: the cover 150 pt tall with 20 pt corners, Change cover a 32 pt pill 12 pt over its foot.
         static let cover: CGFloat = 150
         static let coverCorner: CGFloat = 20
         static let change: CGFloat = 32
         static let changeSide: CGFloat = 14
         static let changeBottom: CGFloat = 12
-        static let swatch: CGFloat = 44
-        static let swatchGap: CGFloat = 12
-        static let swatchRing: CGFloat = 3
-        static let pinnedMost = 280
     }
 
     /// Fixed on by who started the Group, never by who runs it now (`group_held`).
     private var alwaysPrivate: Bool { group.alwaysPrivate }
 
-    private enum Route: Hashable { case about, pick, admin }
+    private enum Route: Hashable { case about, kind, pick, admin }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -197,10 +194,13 @@ struct EditGroupSheet: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .about: AboutEditor(about: $draft.about)
+                    case .kind: GroupKindPage(kinds: $draft.kinds, own: ownKinds)
                     case .pick: PickMembersPage(members: members ?? [], picked: $draft.editors)
                     case .admin: HandOverPage(group: group, members: members) { handOver() }
                     }
                 }
+                // The Kind page hides the bar, which turns the swipe back off.
+                .background { SwipeBack().frame(width: 0, height: 0) }
         }
         .interactiveDismissDisabled(saving || draft != start)
         .task { await load() }
@@ -213,7 +213,7 @@ struct EditGroupSheet: View {
                 pick = nil
             }
         }
-        .photoAdjust($adjusting, shape: .wide(GroupPage.Metric.heroAspect)) { cut in
+        .photoAdjust($adjusting, shape: .face) { cut in
             image = cut
             draft.newPhoto = true
         }
@@ -229,18 +229,6 @@ struct EditGroupSheet: View {
                     .listRowBackground(Color.clear)
             }
 
-            Section("Card colour") {
-                swatches
-            }
-
-            Section("Pinned") {
-                TextField("A message for the members", text: $draft.pinned, axis: .vertical)
-                    .lineLimit(1...4)
-                    .onChange(of: draft.pinned) { _, text in
-                        if text.count > Metric.pinnedMost { draft.pinned = String(text.prefix(Metric.pinnedMost)) }
-                    }
-            }
-
             Section {
                 HStack(spacing: 12) {
                     TextField("Group name", text: $draft.name)
@@ -253,11 +241,9 @@ struct EditGroupSheet: View {
                         // there (BP app backlog 20). The reason shows under the name.
                         .turnBackShake(failures: failures, shakes: !reduceMotion)
                 }
-                Picker("Kind", selection: $draft.kind) {
-                    Text("None").tag(String?.none)
-                    ForEach(kinds, id: \.self) { Text($0).tag(Optional($0)) }
+                NavigationLink(value: Route.kind) {
+                    LabeledContent("Kind", value: draft.kinds.isEmpty ? "None" : draft.kinds.joined(separator: ", "))
                 }
-                .pickerStyle(.navigationLink)
                 NavigationLink(value: Route.about) {
                     LabeledContent("About") {
                         Text(draft.cleanAbout.isEmpty ? "Add" : draft.cleanAbout).lineLimit(1)
@@ -368,34 +354,9 @@ struct EditGroupSheet: View {
         .contentShape(RoundedRectangle(cornerRadius: Metric.coverCorner, style: .continuous))
     }
 
-    /// The six card colours; a tap picks one.
-    private var swatches: some View {
-        HStack(spacing: Metric.swatchGap) {
-            ForEach(GroupCardColour.allCases) { colour in
-                let on = draft.colour == colour
-                Button {
-                    Haptics.selection()
-                    draft.colour = colour
-                } label: {
-                    Circle()
-                        .fill(colour.fill)
-                        .overlay {
-                            Circle().strokeBorder(on ? Hue.ink : Hue.groupSwatchEdge, lineWidth: on ? Metric.swatchRing : 1)
-                        }
-                        .frame(width: Metric.swatch, height: Metric.swatch)
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel(colour.name)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .animation(reduceMotion ? nil : Motion.snappy, value: draft.colour)
-    }
-
-    /// New group's eight, and the Group's own kind when it isn't one of them.
-    private var kinds: [String] {
-        StartGroupDraft.kinds + [start.kind].compactMap { $0 }.filter { !StartGroupDraft.kinds.contains($0) }
-    }
+    /// The Group's own Kinds that aren't among the Kind page's chips (Veterans, Faith and service): kept as picked
+    /// chips at the end of Community.
+    private var ownKinds: [String] { GroupKind.own(start.kinds) }
 
     private func load() async {
         #if DEBUG
@@ -430,17 +391,6 @@ struct EditGroupSheet: View {
         defer { saving = false }
         let api = CommunityAPI(.app)
         do {
-            // The colour and Pinned land at once, with no check (start-a-group 10).
-            if draft.lookChanged(from: start) {
-                try await groups.saveLook(group.id, draft.look)
-                start.colour = draft.colour
-                start.pinned = draft.pinned
-            }
-            guard draft.groupChanged(from: start) else {
-                Haptics.success()
-                dismiss()
-                return
-            }
             var photo: URL?
             if draft.newPhoto, let image, let jpeg = ProfileModel.coverJPEG(image) {
                 photo = try await api.uploadGroupEditPhoto(jpeg, id: group.id)
@@ -462,6 +412,7 @@ struct EditGroupSheet: View {
             }
             shown.name = draft.cleanName
             shown.kind = draft.kind
+            shown.kind2 = draft.kind2
             shown.about = draft.cleanAbout.isEmpty ? nil : draft.cleanAbout
             if let photo {
                 shown.imageUrl = photo

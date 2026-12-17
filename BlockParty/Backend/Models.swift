@@ -55,6 +55,8 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     let id: String
     var name: String
     var kind: String? = nil
+    /// Its second Kind (start-a-group 11): set only beside a first.
+    var kind2: String? = nil
     var schedule: String? = nil
     var location: String? = nil
     var about: String? = nil
@@ -82,13 +84,15 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     /// Private can't be turned off, told only to its Admin: started by someone under 18 (SPEC decision 5), or by
     /// someone who hasn't added a birthday.
     var alwaysPrivate = false
+    /// When a neighbour started it, as `get_groups` sends it; nil for a Group from the town's list.
+    var created: String? = nil
 
     /// You run it (start-a-group 04): its Admin, who edits, hands over and closes it. A turned-down Group has none.
     var isAdmin: Bool { requests != nil && status != .rejected }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, kind, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
-             status, invitedBy, imageUrl, asked, requests, eventsBy, alwaysPrivate
+        case id, name, kind, kind2, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
+             status, invitedBy, imageUrl, asked, requests, eventsBy, alwaysPrivate, created
         case isPrivate = "private"
     }
 
@@ -112,6 +116,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         id = try c.decode(String.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
+        kind2 = try? c.decodeIfPresent(String.self, forKey: .kind2)
         schedule = try? c.decodeIfPresent(String.self, forKey: .schedule)
         location = try? c.decodeIfPresent(String.self, forKey: .location)
         about = try? c.decodeIfPresent(String.self, forKey: .about)
@@ -130,6 +135,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         requests = try? c.decodeIfPresent(Int.self, forKey: .requests)
         eventsBy = try? c.decodeIfPresent(String.self, forKey: .eventsBy)
         alwaysPrivate = (try? c.decodeIfPresent(Bool.self, forKey: .alwaysPrivate)) ?? false
+        created = try? c.decodeIfPresent(String.self, forKey: .created)
     }
 }
 

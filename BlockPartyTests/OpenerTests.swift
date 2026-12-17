@@ -240,6 +240,14 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(box.selected, [.you])
     }
 
+    /// You's Find Groups: the Friends tab, asked to turn to its Groups tab (you-tab 16).
+    func testFindGroupsOpensTheFriendsGroupsTab() async {
+        let (opener, _, _, _, box) = await made(tab: .you)
+        opener.open(.groupsTab)
+        XCTAssertEqual(box.selected, [.friends])
+        XCTAssertTrue(opener.askGroups)
+    }
+
     /// View on Map: our map on the Event's spot; with no spot known, Apple Maps at its place; the tap is counted.
     func testViewOnMap() async {
         let (opener, feed, _, _, box) = await made()
@@ -632,6 +640,70 @@ final class OpenerTests: XCTestCase {
         XCTAssertFalse(box.selected.contains(.town), "its page, not Town")
     }
 
+    // MARK: A screenshot run's launch opens (codebase-health-4 07)
+
+    /// Each launch open waits for the launch to be over, as a link does, then opens its page once.
+    func testEachLaunchOpenWaitsThenOpensOnce() async throws {
+        let team = try JSONDecoder().decode(Game.Team.self, from: Data(#"{"name":"","id":"u-x","local":true}"#.utf8))
+        let page = "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+        let cases: [([String], Opener.Move)] = [
+            (["-open-notifications"], .push(NotificationsRoute())),
+            (["-open-team", "u-x"], .push(team)),
+            (["-open-page", "town"], .push(TownPageKind.town)),
+            (["-open-page", "city"], .push(TownPageKind.city)),
+            (["-open-page", page], .push(TownPageKind.page(id: page, name: ""))),
+            (["-group-admin", "admin"], .push(TownGroup.sample(admin: "admin"))),
+            (["-open-event", "E2"], .push(card("e2"))),
+            (["-open-map"], .townMap),
+        ]
+        for (flags, move) in cases {
+            let (opener, _, _, _, _) = await made()
+            opener.launch(flags)
+            var waiting = Opener.Waiting()
+            XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
+            XCTAssertEqual(opener.last, .nothing, "\(flags): not while the launch plays")
+            for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+            XCTAssertEqual(opener.last, move, "\(flags)")
+            let pages = opener.path.count
+            XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "\(flags): once")
+            XCTAssertEqual(opener.path.count, pages)
+        }
+    }
+
+    /// An Event the Town feed lacks is read for once more, then opens Town, as its link does: no polling.
+    func testALaunchEventTheFeedLacksOpensTown() async {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        opener.launch(["-open-event", "e9"])
+        var waiting = Opener.Waiting()
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+        XCTAssertEqual(box.selected, [.town])
+        XCTAssertEqual(opener.path.count, 0)
+    }
+
+    /// Several flags open in turn, the map last so an Event's link leaves it up; a Group the Start a group sheet opens
+    /// isn't opened again; no flag opens nothing.
+    func testLaunchOpensTogether() async {
+        let (opener, _, _, actions, _) = await made()
+        opener.launch(["-open-map", "-open-event", "e2", "-open-notifications", "-group-admin", "member"])
+        var waiting = Opener.Waiting()
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+        XCTAssertEqual(opener.path.count, 3, "the bell, the Group, the Event")
+        XCTAssertTrue(opener.showMap)
+        XCTAssertTrue(actions.member(groupID: "sample-group", inGroup: false).isMember, "read as get_groups has it")
+        XCTAssertTrue(Opener.launchOpens(["-group-admin", "admin", "-start-group", "Sewing"]).isEmpty)
+        XCTAssertTrue(Opener.launchOpens([]).isEmpty)
+    }
+
+    /// The tab a run starts on: Friends, then your Profile, then `-open-tab`'s; any other, Town.
+    func testTheLaunchTab() {
+        XCTAssertNil(Opener.launchTab([]))
+        XCTAssertEqual(Opener.launchTab(["-open-tab", "search"]), .search)
+        XCTAssertEqual(Opener.launchTab(["-open-tab", "insights"]), .insights)
+        XCTAssertEqual(Opener.launchTab(["-open-profile", "-open-tab", "search"]), .you)
+        XCTAssertEqual(Opener.launchTab(["-open-friends", "-open-profile"]), .friends)
+        XCTAssertNil(Opener.launchTab(["-open-tab", "map"]))
+    }
+
     // MARK: Back where you left off, and the Event page's open count
 
     /// The Event page put back after a restart is on the stack and isn't counted again; the next open from Town is,
@@ -656,5 +728,22 @@ final class OpenerTests: XCTestCase {
         opener.reopen("gone")
         XCTAssertEqual(opener.path.count, 0)
         XCTAssertNil(opener.reopened)
+    }
+
+    // MARK: The zoom out of a Town card (card-opens-luma 03)
+
+    /// The tapped card's key reaches its own Event's page only, only while fresh, and reading it leaves it there
+    /// (a page built twice zooms twice); a newer tap takes over.
+    func testATappedCardsZoomReachesOnlyItsOwnPageWhileFresh() async {
+        let (opener, _, _, _, _) = await made()
+        XCTAssertNil(opener.zoom(for: "e1"))
+        let first = UUID(), second = UUID()
+        opener.markZoom(first, for: "e1", at: now)
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(0.3)), first)
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(0.3)), first)
+        XCTAssertNil(opener.zoom(for: "e2", at: now.addingTimeInterval(0.3)))
+        XCTAssertNil(opener.zoom(for: "e1", at: now.addingTimeInterval(Opener.zoomFresh)))
+        opener.markZoom(second, for: "e1", at: now.addingTimeInterval(2))
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(2.1)), second)
     }
 }

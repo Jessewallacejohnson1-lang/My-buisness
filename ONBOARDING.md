@@ -26,8 +26,8 @@ and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at`
 birthday and interests before the Town feed's first read, and a stamp already on the server
 skips the flow on a reinstall.
 
-`OnboardingChrome.swift` draws Luma's look (BP app onboarding 34, 2026-11-09): the pale grey
-canvas, a grey icon circle over each question and the flat Next pill. It also draws the Big art
+`OnboardingChrome.swift` draws Luma's look (BP app onboarding 34, 2026-11-09): the canvas (the app's
+white since BP app backlog 46, 2026-12-17; Luma's pale grey before), a grey icon circle over each question and the flat Next pill. It also draws the Big art
 look's shared pieces (BP app onboarding 43, 2026-11-19; see *Direction*): the dashes on every step from
 Birthday on (the Name steps and Photo copy Clubhouse's, which has none, onboarding 55),
 and the step colour, large drawing, centred question and white boxes Profile and Birthday wear.
@@ -40,7 +40,7 @@ nothing uses them now.
 2026-10-24), with its build tickets in `docs/plans/onboarding/issues/`. **The look is becoming Big art** (Jesse, 2026-11-19, BP app onboarding 42): the Reference is mock v2,
 https://claude.ai/artifact/GdEqK43ciT5nCgyqxTUaGC, source `docs/plans/onboarding/assets/42-big-art/mock/`
 (its sizes, colours and timings are in its CSS and script). Each step has a soft colour of its own, solid
-for the top 150 pt and fading to #FBFAFD by 440 pt, which glides to the next step's; one drawing 124 pt
+for the top 150 pt and fading to white by 440 pt (#FBFAFD until BP app backlog 46), which glides to the next step's; one drawing 124 pt
 tall heads the step and pops in; the question is centred, 26 pt bold on a 31 pt line; boxes are white
 with a soft edge; the tracker is one 4 pt dash for each step, this step's filling as it arrives. Built so
 far (onboarding 43): the dashes on every step, and the whole look on Profile (sand, its photo as the art)
@@ -51,7 +51,7 @@ mock v2 wins. **Until then the look is Luma's** (Jesse,
 https://claude.ai/artifact/MP8F7en27xmiB9Nz3d2k6J, source `docs/plans/onboarding/assets/33-new-look/mock/`
 (its sizes are in its CSS; the Luma screens it copies are in `mock/refs/`). Where it and an older
 mock or the spec's look differ, mock v8 wins. In short: Apple's font for every word, Done included,
-but the Welcome's headline is Font Dubai (Inter Tight Bold from 2026-11-18 to 2026-12-01, onboarding 38); Luma's pale grey canvas; a 52 pt grey icon circle above each question; the question
+but the Welcome's headline is Font Dubai (Inter Tight Bold from 2026-11-18 to 2026-12-01, onboarding 38); the app's white canvas (Luma's pale grey until BP app backlog 46); a 52 pt grey icon circle above each question; the question
 at 24 pt semibold on a 30 pt line; Luma's
 flat 48 pt black pill 20 pt from each side, which sinks to 97% and dims when pressed, greys while not
 allowed and shakes; soft grey field boxes with a small label above. The Welcome keeps Nextdoor's

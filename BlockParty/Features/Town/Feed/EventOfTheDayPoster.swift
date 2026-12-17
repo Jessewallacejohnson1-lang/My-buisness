@@ -70,6 +70,9 @@ struct EventOfTheDayPoster: View {
     /// The words and buttons' height: under a whole flyer the poster grows by it, so pressing Attend grows it
     /// downward and never moves the flyer.
     @State private var copyHeight: CGFloat = 0
+    /// Marks the poster as what its page zooms out of (card-opens-luma 03).
+    @Environment(Opener.self) private var opener: Opener?
+    @State private var zoomKey = UUID()
 
     private var item: FeedCardItem { event.item }
 
@@ -78,8 +81,10 @@ struct EventOfTheDayPoster: View {
     private var picture: FeedCardImageSource { photoFailed ? .fallback : item.image }
 
     var body: some View {
-        NavigationLink(value: item) { face }
+        NavigationLink(value: item) { face.cardZoomSource(zoomKey, corner: Radius.poster) }
             .buttonStyle(FeedCardLinkStyle())
+            // Beside the link's own tap, never instead of it, and before the words' buttons, so theirs mark nothing.
+            .simultaneousGesture(TapGesture().onEnded { opener?.markZoom(zoomKey, for: item.id) })
             .accessibilityIdentifier("event-of-the-day-poster")
             .accessibilityLabel(spoken)
             // Over a flyer, the words wait for their first measure, so they never land on its foot for a frame.

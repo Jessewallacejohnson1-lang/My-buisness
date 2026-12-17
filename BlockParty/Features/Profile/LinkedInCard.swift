@@ -193,32 +193,3 @@ struct LinkedInCard: View {
         dismiss()
     }
 }
-
-extension View {
-    /// Connect LinkedIn, once, the moment a real account picks Business & networking with no link yet
-    /// (onboarding's Interests, Edit profile's). The card counts as asked as it shows.
-    func linkedInAsk(picked: [String], link: String?, saved: @escaping (URL) -> Void = { _ in }) -> some View {
-        modifier(LinkedInAsk(picked: picked, link: link, saved: saved))
-    }
-}
-
-private struct LinkedInAsk: ViewModifier {
-    let picked: [String]
-    let link: String?
-    let saved: (URL) -> Void
-    @State private var showing = false
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: picked.contains(LinkedIn.interest)) { was, now in
-                let auth = AuthStore.shared
-                guard !was, now, LinkedIn.shouldAsk(picked: picked, link: link, realAccount: auth.hasAccount,
-                                                     asked: LinkedIn.asked(auth.userId)) else { return }
-                showing = true
-            }
-            .sheet(isPresented: $showing) {
-                // Asked once it is on screen, not when it was meant to be.
-                LinkedInCard(saved: saved).onAppear { LinkedIn.markAsked(AuthStore.shared.userId) }
-            }
-    }
-}

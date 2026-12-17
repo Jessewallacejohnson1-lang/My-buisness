@@ -59,10 +59,19 @@ struct PicturePressSpot {
     let corner: CGFloat
 }
 
+/// The pressed card, and what sits over a picture without being it (a page's round buttons, a logo disc on a cover's
+/// foot): those dim with the rest of the screen even over the pressed card ("everything else dims", GLOSSARY).
+struct PicturePressSpots {
+    var spot: PicturePressSpot?
+    var over: [Anchor<CGRect>] = []
+}
+
 struct PicturePressKey: PreferenceKey {
-    static var defaultValue: PicturePressSpot? { nil }
-    static func reduce(value: inout PicturePressSpot?, nextValue: () -> PicturePressSpot?) {
-        value = value ?? nextValue()
+    static var defaultValue: PicturePressSpots { PicturePressSpots() }
+    static func reduce(value: inout PicturePressSpots, nextValue: () -> PicturePressSpots) {
+        let next = nextValue()
+        value.spot = value.spot ?? next.spot
+        value.over += next.over
     }
 }
 
@@ -79,7 +88,7 @@ private struct PicturePressSpotModifier: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.anchorPreference(key: PicturePressKey.self, value: .bounds) { frame in
-            level > 0.001 ? PicturePressSpot(frame: frame, level: level, corner: corner) : nil
+            PicturePressSpots(spot: level > 0.001 ? PicturePressSpot(frame: frame, level: level, corner: corner) : nil)
         }
     }
 }
@@ -97,17 +106,24 @@ extension View {
         modifier(PictureGrows())
     }
 
-    /// Dims everything here but the pressed card, the card's corners cut out: over the whole screen, its bars included.
+    /// A round thing that can sit over a pressed picture without being it: it dims with the rest of the screen.
+    func dimsOverPicture() -> some View {
+        anchorPreference(key: PicturePressKey.self, value: .bounds) { PicturePressSpots(over: [$0]) }
+    }
+
+    /// Dims everything here but the pressed card, the card's corners cut out: over the whole screen, its bars included,
+    /// and over the round things on the card (`dimsOverPicture`).
     func picturePressDim() -> some View {
-        overlayPreferenceValue(PicturePressKey.self) { spot in
+        overlayPreferenceValue(PicturePressKey.self) { spots in
             GeometryReader { proxy in
-                if let spot {
-                    let corner = CGSize(width: spot.corner, height: spot.corner)
-                    Path { path in
-                        path.addRect(CGRect(origin: .zero, size: proxy.size).insetBy(dx: -50, dy: -50))
-                        path.addRoundedRect(in: proxy[spot.frame], cornerSize: corner, style: .continuous)
-                    }
-                    .fill(.black.opacity(FeedMotion.pressDim * spot.level), style: FillStyle(eoFill: true))
+                if let spot = spots.spot {
+                    let card = proxy[spot.frame]
+                    let hole = Path(roundedRect: card, cornerSize: CGSize(width: spot.corner, height: spot.corner),
+                                    style: .continuous)
+                    let dim = spots.over.map { proxy[$0] }.filter { $0.intersects(card) }.reduce(
+                        Path(CGRect(origin: .zero, size: proxy.size).insetBy(dx: -50, dy: -50)).subtracting(hole)
+                    ) { $0.union(Path(ellipseIn: $1)) }
+                    dim.fill(.black.opacity(FeedMotion.pressDim * spot.level))
                 }
             }
             .ignoresSafeArea()

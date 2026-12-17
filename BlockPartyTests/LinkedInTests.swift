@@ -1,7 +1,7 @@
 //
 //  LinkedInTests.swift
 //  Connect LinkedIn (BP app friends 10): only a profile link is taken, in the one shape the server keeps, and
-//  the card asks once.
+//  your Profile offers it in a row, never a pop-up (onboarding-fixes 08).
 //
 
 import XCTest
@@ -43,21 +43,36 @@ final class LinkedInTests: XCTestCase {
         XCTAssertNil(link(""))
     }
 
-    func testItAsksOnceAndOnlyARealAccountThatPickedIt() {
-        XCTAssertTrue(LinkedIn.shouldAsk(picked: ["music", "networking"], link: nil, realAccount: true, asked: false))
-        XCTAssertFalse(LinkedIn.shouldAsk(picked: ["music"], link: nil, realAccount: true, asked: false))
-        XCTAssertFalse(LinkedIn.shouldAsk(picked: ["networking"], link: "https://www.linkedin.com/in/ana/",
-                                          realAccount: true, asked: false))
-        XCTAssertFalse(LinkedIn.shouldAsk(picked: ["networking"], link: nil, realAccount: false, asked: false))
-        XCTAssertFalse(LinkedIn.shouldAsk(picked: ["networking"], link: nil, realAccount: true, asked: true))
+    func testItIsOfferedByThePickOrTwoNetworkingEvents() {
+        XCTAssertTrue(LinkedIn.offered(picked: ["music", "networking"], networkingGoing: 0))
+        XCTAssertTrue(LinkedIn.offered(picked: ["music"], networkingGoing: 2), "Jesse's 2, past or coming")
+        XCTAssertFalse(LinkedIn.offered(picked: ["music"], networkingGoing: 1))
+        XCTAssertFalse(LinkedIn.offered(picked: [], networkingGoing: 0))
     }
 
-    func testAskedIsKeptPerAccount() {
+    func testTheRowShowsOnlyToARealAccountWithNoLinkThatNeverHidIt() {
+        XCTAssertTrue(LinkedIn.showsRow(offered: true, link: nil, realAccount: true, hidden: false))
+        XCTAssertFalse(LinkedIn.showsRow(offered: false, link: nil, realAccount: true, hidden: false))
+        XCTAssertFalse(LinkedIn.showsRow(offered: true, link: "https://www.linkedin.com/in/ana/", realAccount: true,
+                                         hidden: false))
+        XCTAssertFalse(LinkedIn.showsRow(offered: true, link: nil, realAccount: false, hidden: false))
+        XCTAssertFalse(LinkedIn.showsRow(offered: true, link: nil, realAccount: true, hidden: true))
+    }
+
+    func testHiddenIsKeptPerAccount() {
         let phone = UserDefaults(suiteName: "LinkedInTests")!
         phone.removePersistentDomain(forName: "LinkedInTests")
-        XCTAssertFalse(LinkedIn.asked("A", phone))
-        LinkedIn.markAsked("A", phone)
-        XCTAssertTrue(LinkedIn.asked("a", phone))
-        XCTAssertFalse(LinkedIn.asked("B", phone))
+        XCTAssertFalse(LinkedIn.hidden("A", phone))
+        LinkedIn.hide("A", phone)
+        XCTAssertTrue(LinkedIn.hidden("a", phone))
+        XCTAssertFalse(LinkedIn.hidden("B", phone))
+    }
+
+    func testTheSamplesOfferItByTwoNetworkingEvents() throws {
+        var request = URLRequest(url: URL(string: "https://x.supabase.co/rest/v1/event_rsvps?select=event_id,club_events!inner(id)")!)
+        request.httpMethod = "GET"
+        let data = try XCTUnwrap(SampleAnswers.answer(request))
+        struct Row: Decodable { let eventId: String }
+        XCTAssertEqual(try Supabase.decode(data, as: [Row].self).count, LinkedIn.eventsToOffer)
     }
 }

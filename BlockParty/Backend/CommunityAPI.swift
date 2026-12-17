@@ -259,9 +259,12 @@ struct CommunityAPI {
     }
 
     /// A new Group (`start_group`, BP app start-a-group 02): pending, with you in it, until its checks say yes.
-    /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it.
-    func startGroup(id: String, name: String, kind: String?, photo: URL?, isPrivate: Bool = false) async throws {
+    /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it. Its About and second Kind since
+    /// start-a-group 11.
+    func startGroup(id: String, name: String, kind: String?, kind2: String? = nil, about: String = "", photo: URL?,
+                    isPrivate: Bool = false) async throws {
         _ = try await db.rpc("start_group", ["p_id": id, "p_name": name, "p_kind": kind ?? NSNull(),
+                                             "p_kind2": kind2 ?? NSNull(), "p_about": about.isEmpty ? NSNull() : about,
                                              "p_photo": photo?.absoluteString ?? NSNull(), "p_private": isPrivate])
     }
 
@@ -308,6 +311,7 @@ struct CommunityAPI {
             "p_club": id, "p_name": checks ? draft.cleanName : NSNull(), "p_kind": draft.kind ?? NSNull(), "p_about": draft.about,
             "p_photo": photo?.absoluteString ?? NSNull(), "p_private": draft.isPrivate,
             "p_events_by": draft.eventsBy.rawValue, "p_editors": editors.map { Array($0) } ?? NSNull(),
+            "p_kind2": draft.kind2 ?? NSNull(),
         ])
         return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) as? Bool) ?? false
     }
@@ -384,23 +388,13 @@ struct CommunityAPI {
         _ = try await db.rpc("invite_to_group", ["p_club": id, "p_users": friends])
     }
 
-    /// A Group's card colour and Pinned (`get_group_look`, start-a-group 10); Pinned only to its members and Admin.
-    /// nil for a Group you may not see. Signed out, with the public key.
-    func groupLook(_ id: String) async throws -> GroupLook? {
-        try Supabase.decode(await db.rpc("get_group_look", ["p_club": id], anon: true), as: GroupLook?.self)
-    }
-
-    /// The Admin's card colour and Pinned (`set_group_look`): both each time, nil clearing it.
-    func setGroupLook(_ id: String, _ look: GroupLook) async throws {
-        _ = try await db.rpc("set_group_look", ["p_club": id, "p_colour": look.colour?.rawValue ?? NSNull(),
-                                                "p_pinned": look.pinned ?? NSNull()])
-    }
-
-    /// The faces on a Group page's cards (`get_group_faces`), the next get-together's adds for `next`; nil to anyone
-    /// not inside the Group.
-    func groupFaces(_ id: String, next: TownGroup.Meeting?) async throws -> GroupFaces? {
-        try Supabase.decode(await db.rpc("get_group_faces", ["p_club": id, "p_day": next?.day ?? NSNull(),
-                                                             "p_time": next?.time ?? NSNull()]), as: GroupFaces?.self)
+    /// The faces on a Group page (`get_group_faces`): its members with you left out (the page shows "You"), the
+    /// invited to its Admin, and who the Admin is; nil to anyone not inside the Group.
+    func groupFaces(_ id: String) async throws -> GroupFaces? {
+        var faces = try Supabase.decode(await db.rpc("get_group_faces", ["p_club": id]), as: GroupFaces?.self)
+        let me = (try? db.userID)?.lowercased()
+        faces?.members.removeAll { $0.userId.lowercased() == me }
+        return faces
     }
 
     /// A member's Add on one get-together, or taking it back (`set_group_add`): who added it shows on the Next card.
@@ -974,12 +968,14 @@ struct CommunityAPI {
         return try Supabase.decode(await db.rpc("activities_next", ["p_teams": teams], anon: true))
     }
 
-    /// The activities you follow, by id: your own `town_follows` rows, which no one else can read. The stars on
-    /// Search's typed activities (school-search 01). No account throws.
+    /// The activities you follow, by id, in the order you starred them: your own `town_follows` rows, which no one
+    /// else can read. The stars on Search's typed activities (school-search 01), and the Friends tab's starred programs
+    /// (friends 18). No account throws.
     func followedActivities() async throws -> [String] {
         struct Row: Decodable { let targetId: String }
         let rows: [Row] = try Supabase.decode(await db.rest("town_follows", [("select", "target_id"),
-                                                                             ("target_type", "eq.activity")]))
+                                                                             ("target_type", "eq.activity"),
+                                                                             ("order", "created_at,id")]))
         return rows.map(\.targetId)
     }
 

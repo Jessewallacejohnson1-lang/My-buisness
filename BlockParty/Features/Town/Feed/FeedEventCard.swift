@@ -56,6 +56,10 @@ struct FeedEventCard: View {
     @State private var menuLogos: [URL: Image] = [:]
     @State private var hostTapped = Date.distantPast
     @Environment(\.hostOpener) private var hostOpener
+    /// Marks this card as the one its page zooms out of (card-opens-luma 03).
+    @Environment(Opener.self) private var opener: Opener?
+    /// This card's own zoom key: the same Event can show twice in the feed.
+    @State private var zoomKey = UUID()
     /// A tap on its host goes up with the Town feed's views (feed-learns 02).
     @Environment(\.feedViews) private var taps
 
@@ -75,12 +79,16 @@ struct FeedEventCard: View {
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
                     face
+                        // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
+                        .cardZoomSource(zoomKey, corner: Radius.card)
                         // Two fingers lift the photo where it sits; its words and buttons step aside (BP app photo-zoom).
                         .pinchToZoom(corner: Radius.card, slot: Hue.paper, lifted: $faceLifted)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(FeedCardLinkStyle())
+            // Beside the link's own tap, never instead of it, and before the buttons over it, so theirs mark nothing.
+            .simultaneousGesture(TapGesture().onEnded { opener?.markZoom(zoomKey, for: item.id) })
             .accessibilityIdentifier("event-card-link")
             // The heart in the card's bottom right corner, over the link as its own button: one spot on
             // the photo, the white card and the game card, in glass on the game's colors (event-card 06; inside-cards 24;

@@ -37,12 +37,18 @@ struct ShareSheet: View {
     @ObservedObject private var center = ShareCenter.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var photo: CGImage?
+    /// With no photo, its mark's logo or profile picture; `markFailed` once it couldn't load (its first letter).
+    @State private var markPicture: CGImage?
+    @State private var markFailed = false
     @State private var colour: UInt32?
     @State private var look: Int? = 0
     @State private var list: ChatSendList?
     @State private var detent: PresentationDetent
     @State private var copied = false
     @State private var saved = false
+    @State private var sending = false
+    @State private var failures = 0
+    @State private var homeBar: CGFloat = 0
 
     @State private var searchOpen = false
     @State private var pickerDetent: PresentationDetent
@@ -60,6 +66,9 @@ struct ShareSheet: View {
         self.withPeople = people
         self.height = height
         _detent = State(initialValue: .height(height))
+        // No photo: a logo's own colour from the start, as the held card lifted it.
+        _colour = State(initialValue: payload.story.photo == nil ? payload.story.mark.colour : nil)
+        _markPicture = State(initialValue: payload.story.photo == nil ? ShareCard.cachedMark(payload.story.mark) : nil)
         _pickerDetent = State(initialValue: .height(Self.pickerHeight(height)))
     }
 
@@ -126,8 +135,51 @@ struct ShareSheet: View {
             }
             apps
                 .padding(.top, (list != nil ? ShareMetric.appsTop : ShareMetric.peopleTop) - short)
+                .opacity(picking ? 0 : 1)
+                .allowsHitTesting(!picking)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Faces picked: Send to's charcoal Send rises where the apps were, Instagram's share sheet.
+        .overlay(alignment: .bottom) {
+            if picking {
+                sendButton.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.sheet, value: picking)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { homeBar = $0 }
+        // Not away mid-send: a Send that went closes the sheet, and one that failed shows here.
+        .interactiveDismissDisabled(sending)
+    }
+
+    private var picking: Bool { list?.picked.isEmpty == false }
+
+    private var sendButton: some View {
+        Button(action: send) {
+            Text("Send")
+                .font(.displaySemi(ChatPicker.Metric.sendWords))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(MeetupPillStyle(height: ChatPicker.Metric.sendHeight, minWidth: 0))
+        .disabled(sending)
+        .turnBackShake(failures: failures, shakes: !reduceMotion)
+        .padding(.horizontal, ChatPicker.Metric.sendSide)
+        .padding(.bottom, ChatPicker.Metric.sendFoot - homeBar)
+    }
+
+    /// The row's picks, each in its own chat; the sheet closes with the Sent pill, or stays with what didn't go picked.
+    private func send() {
+        guard let list, !sending else { return }
+        sending = true
+        Task {
+            let went = await list.sendPicked(words: "")
+            sending = false
+            if went {
+                center.sent()
+            } else {
+                failures += 1
+                AccessibilityNotification.Announcement("Couldn't send").post()
+            }
+        }
     }
 
     // MARK: The card, in two looks
@@ -139,7 +191,8 @@ struct ShareSheet: View {
                 // (framed-card 05).
                 HStack(spacing: ShareMetric.cardGap) {
                     ForEach(looks.indices, id: \.self) { index in
-                        ShareCard(story: payload.story, look: looks[index], photo: photo)
+                        ShareCard(story: markFailed ? payload.story.lettered : payload.story, look: looks[index],
+                                  photo: photo, markPicture: markPicture)
                             .scrollTransition(.interactive, axis: .horizontal) { card, phase in
                                 card.scaleEffect(1 - (1 - ShareMetric.sideScale) * min(1, abs(phase.value)))
                             }
@@ -163,10 +216,20 @@ struct ShareSheet: View {
     }
 
     private func loadPhoto() async {
-        guard let url = payload.story.photo, let image = await ShareCard.picture(url) else { return }
+        guard let url = payload.story.photo else { return await loadMark() }
+        guard let image = await ShareCard.picture(url) else { return }
         photo = image
         center.shownPhoto = image
         colour = ShareCard.colour(of: image, cancelled: payload.card?.cancelled == true)
+    }
+
+    /// No photo: its mark's picture, for the card and for what's sent.
+    private func loadMark() async {
+        if payload.story.mark.url != nil, markPicture == nil {
+            markPicture = await ShareCard.markPicture(payload.story.mark)
+            markFailed = markPicture == nil
+        }
+        center.shownMark = markPicture
     }
 
     // MARK: The people an Event goes to
@@ -188,14 +251,16 @@ struct ShareSheet: View {
                     searchOpen = true
                 }
                 if let list, let targets = list.targets {
+                    // A tap picks, as Send to's does (backlog 53): nothing goes until Send.
                     ForEach(targets) { target in
-                        let done = list.sent.contains(target.id)
-                        ShareRound(word: done ? "Sent" : target.name, dim: done, done: done) {
+                        let on = list.picked.contains(target.id)
+                        ShareRound(word: target.name, done: on) {
                             ChatTargetFace(target: target, size: ShareMetric.circle)
                         } action: {
-                            Task { await list.deliver(target) }
+                            withAnimation(reduceMotion ? nil : Motion.select) { list.toggle(target) }
                         }
-                        .accessibilityLabel(done ? "Sent to \(target.name)" : "Send to \(target.name)")
+                        .accessibilityLabel(target.name)
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 } else {
                     HStack(spacing: ShareMetric.circleGap) {
@@ -212,6 +277,8 @@ struct ShareSheet: View {
         }
         .contentMargins(.horizontal, ShareMetric.rowSide, for: .scrollContent)
         .scrollIndicators(.hidden)
+        // The picks as Send was tapped are what go: none change mid-send.
+        .allowsHitTesting(!sending)
     }
 
     // MARK: The apps
@@ -281,7 +348,7 @@ struct ShareSheet: View {
     }
 }
 
-/// One round button: its picture in a 58.5 pt circle, its word 9 pt under it; a send's tick on its corner once done.
+/// One round button: its picture in a 58.5 pt circle, its word 9 pt under it; a pick's check on its corner.
 private struct ShareRound<Face: View>: View {
     let word: String
     var dim = false
@@ -306,7 +373,6 @@ private struct ShareRound<Face: View>: View {
                             .overlay(Circle().stroke(Hue.surface, lineWidth: ShareMetric.badgeRing))
                             .scaleEffect(done ? 1 : 0.01)
                             .opacity(done ? 1 : 0)
-                            .animation(Motion.snappy, value: done)
                     }
                 Text(word)
                     .font(.sans(12))

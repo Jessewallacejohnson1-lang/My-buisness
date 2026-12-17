@@ -12,7 +12,7 @@ import SwiftUI
 
 /// Which of the Welcome's two ways in is up, or which step of Log in's Forgot password. Named as DEBUG
 /// `-onboarding-account` takes them.
-enum OnboardingAccount: String {
+enum OnboardingAccount: String, Codable {
     case create, logIn
     /// Forgot password (onboarding 40, Instagram's flow): the email, the emailed code, a new password.
     case forgot, code, newPassword
@@ -84,8 +84,10 @@ final class AccountForm {
     private(set) var busy = false
     /// The number Log in just texted a code to (onboarding 17), however the box was edited while it went out.
     private(set) var textedPhone: String?
-    /// "Send code again" went: its link says Sent until the screen is left.
+    /// "Send code again" went: its link says Sent while it waits.
     private(set) var resent = false
+    /// A minute after each code to this email, Send code again is greyed out (onboarding-fixes 07).
+    let resendWait = ResendWait()
     /// Create account or Log in, when its email still wants its code (onboarding 60): the code screen goes back
     /// there, and after Create account the code saves its password too.
     private(set) var codeFor: OnboardingAccount?
@@ -129,6 +131,25 @@ final class AccountForm {
 
     var mail: String { email.trimmingCharacters(in: .whitespaces) }
 
+    /// What the code box keeps of what's typed or pasted: a six-digit run when there is one ("Your code is 123456",
+    /// even beside a date), else the digits in order ("123 456", a code being typed), up to 6 (onboarding-fixes 02).
+    nonisolated static func codeDigits(_ text: String) -> String {
+        let digit = { (c: Character) in c.isASCII && c.isNumber }
+        if let code = text.split(whereSeparator: { !digit($0) }).first(where: { $0.count == 6 }) { return String(code) }
+        return String(text.filter(digit).prefix(6))
+    }
+
+    /// The code box after an edit: a paste or Mail's code (several characters at once) that holds a whole code replaces
+    /// what was typed, so "12" then a pasted "123456" is 123456; anything else keeps `codeDigits` of it all.
+    nonisolated static func code(after old: String, typed: String) -> String {
+        guard typed.count > old.count + 1 else { return codeDigits(typed) }
+        let added = typed.difference(from: old).insertions.compactMap { change -> Character? in
+            if case let .insert(_, character, _) = change { character } else { nil }
+        }
+        let pasted = codeDigits(String(added))
+        return pasted.count == 6 ? pasted : codeDigits(typed)
+    }
+
     nonisolated static func looksLikeEmail(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
     }
@@ -170,7 +191,7 @@ final class AccountForm {
             refused = await auth.sendResetCode(email: mail)
             resent = false
             // Back here and sent again: the old code no longer works, so its box starts empty.
-            if refused == nil { code = "" }
+            if refused == nil { code = ""; resendWait.start() }
         case .code:
             refused = await auth.verifyEmailCode(email: mail, code: code)
             // The new password's box starts empty, not with the one that didn't work, and this
@@ -197,10 +218,22 @@ final class AccountForm {
         return nil
     }
 
+    /// Enter the code again after a relaunch (`PendingCode`): its email, where it came from, and Create account's password.
+    func resume(_ kept: PendingCode, password: String?) {
+        email = kept.email
+        codeFor = kept.codeFor
+        if let password { self.password = password }
+        code = ""
+        resent = false
+        resendWait.start(from: kept.sentAt)
+    }
+
+    /// A code just went, or went under a minute ago (the server's "not yet"): Send code again waits from now.
     private func askForCode(after way: OnboardingAccount) {
         codeFor = way
         code = ""
         resent = false
+        resendWait.start()
     }
 
     /// After a new account's code: the password just typed becomes its own, so a password someone else gave this
@@ -212,14 +245,15 @@ final class AccountForm {
         return nil
     }
 
-    /// The code screen's "Send code again": a new account's, or Forgot password's.
+    /// The code screen's "Send code again": a new account's, or Forgot password's. A tap inside the minute sends nothing.
     func resend(_ way: OnboardingAccount, auth: AuthStore) async {
-        guard !busy, !resent else { return }
+        guard !busy, !resendWait.waiting else { return }
         busy = true
         defer { busy = false }
         let refused = way == .confirm ? await auth.sendSignUpCode(email: mail) : await auth.sendResetCode(email: mail)
         if let refused { return refuse(refused) }
         resent = true
+        resendWait.start()
         AccessibilityNotification.Announcement("Code sent").post()
     }
 
@@ -298,6 +332,8 @@ struct AccountFields: View {
 
     private enum Field { case email, password, code }
     @FocusState private var focus: Field?
+    /// The unseen code field's caret, held after the last digit as the drawn one is.
+    @State private var codeCaret: TextSelection?
     @State private var showPassword = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -310,6 +346,9 @@ struct AccountFields: View {
                     .font(.apple(15))
                     .foregroundStyle(Hue.hingeSub)
                     .fixedSize(horizontal: false, vertical: true)
+                    // Centred over the box, Next and Send code again, as its title is (onboarding-fixes 11).
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 6)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -355,6 +394,9 @@ struct AccountFields: View {
                     .font(.apple(15))
                     .foregroundStyle(Hue.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // A wrong code's line sits centred with the rest of Enter the code (onboarding-fixes 11).
+                    .multilineTextAlignment(way.takesCode ? .center : .leading)
+                    .frame(maxWidth: way.takesCode ? .infinity : nil)
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
@@ -366,10 +408,12 @@ struct AccountFields: View {
                 link("Forgot password?", action: forgot).disabled(form.signingIn).transition(.opacity)
             }
             if way.takesCode {
-                link(form.resent ? "Sent" : "Send code again", action: resend)
-                    .disabled(form.resent)
+                // Greyed out for a minute after each code (onboarding-fixes 07), saying Sent after a tap.
+                let waiting = form.resendWait.waiting
+                link(form.resent && waiting ? "Sent" : "Send code again", greyed: waiting, action: resend)
+                    .disabled(waiting)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.2), value: form.resent)
+                    .animation(.easeInOut(duration: 0.2), value: waiting)
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: form.message ?? form.signInLine)
@@ -414,8 +458,8 @@ struct AccountFields: View {
     private var hairline: some View { Hue.hingeSmall.opacity(0.4).frame(height: 1) }
 
     /// An ink link centred under Next, its words 16 pt under it (Instagram's Send code again, launch-ready 30's mock).
-    private func link(_ title: String, action: @escaping () -> Void) -> some View {
-        OnboardingLink(title: title, action: action)
+    private func link(_ title: String, greyed: Bool = false, action: @escaping () -> Void) -> some View {
+        OnboardingLink(title: title, greyed: greyed, action: action)
             .frame(maxWidth: .infinity)
             .padding(.top, 4)   // the link's 44 pt row puts its words 12 pt down
     }
@@ -445,26 +489,36 @@ struct AccountFields: View {
         .monospacedDigit()
         // The field over it reads the code out.
         .accessibilityHidden(true)
+        // The box hugs the slots, 18 pt each side (242 pt, about 60% of a 402 pt phone), in the middle of the screen
+        // (onboarding-fixes 04, Jesse's pick on the mock).
         .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .frame(minHeight: 56)
         .background(Hue.hingeWhite, in: shape)
         .whiteBoxEdge(shape, focused: focus == .code)
         .overlay {
-            TextField("", text: $form.code)
+            TextField("", text: $form.code, selection: $codeCaret)
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .focused($focus, equals: .code)
                 .foregroundStyle(.clear)
                 .tint(.clear)
-                .padding(.horizontal, 18)
+                // The whole box is the field, so a touch and hold anywhere on it gets Paste (onboarding-fixes 02): a
+                // text field is as tall as its font's line, so its unseen font is the box's height, not the digits'.
+                .font(.glyph(44))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Code")
-                .onChange(of: form.code) { _, typed in
-                    let kept = String(typed.filter(\.isNumber).prefix(6))
+                .onChange(of: form.code) { old, typed in
+                    let kept = AccountForm.code(after: old, typed: typed)
                     if kept != typed { form.code = kept }
                 }
+                // A tap on the box mustn't move where the next digit goes; Select and Select All still select.
+                .onChange(of: codeCaret) { _, caret in
+                    guard case let .selection(range)? = caret?.indices, range.isEmpty,
+                          range.lowerBound != form.code.endIndex else { return }
+                    codeCaret = TextSelection(insertionPoint: form.code.endIndex)
+                }
         }
-        .contentShape(shape)
-        .onTapGesture { focus = .code }
+        .frame(maxWidth: .infinity)
         .padding(.top, 24)
     }
 

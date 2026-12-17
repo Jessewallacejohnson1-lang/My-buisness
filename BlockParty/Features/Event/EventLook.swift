@@ -636,6 +636,8 @@ struct EventCardPhoto: View {
     var body: some View {
         FeedCardURLPhoto(url: url, onReady: onReady, onFailure: onFailure, loadingFill: Hue.gameNight)
             .frame(width: size.width, height: size.height)
+            // The Event page's tap opens it whole: the picture grows in its card under a finger.
+            .pictureGrows()
             .clipShape(RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous))
             .grayscale(cancelled ? 1 : 0)
             .shadow(color: .black.opacity(EventLook.cardShadowOpacity), radius: EventLook.cardShadow, x: 0, y: EventLook.cardShadowY)

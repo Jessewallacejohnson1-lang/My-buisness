@@ -230,10 +230,10 @@ nonisolated enum Hue {
 
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
-    /// The near-white a Big art step's colour fades into. In the dark it and the steps' colours are
-    /// `onboardingCanvas`'s dark, so the ink on them reads; they get colours of their own at dark
-    /// mode's pass (iOS MEMORY.md, 2026-09-24).
-    static let bigArtCanvas   = Color(light: 0xFBFAFD, dark: 0x141412)
+    /// The white a Big art step's colour fades into: the app's own (BP app backlog 46; #FBFAFD before). In the
+    /// dark it and the steps' colours are `onboardingCanvas`'s dark, so the ink on them reads; they get colours of
+    /// their own at dark mode's pass (iOS MEMORY.md, 2026-09-24).
+    static let bigArtCanvas   = paper
     /// A step's soft colour at the top: Birthday's lilac (Jesse's yes, 2026-11-19).
     static let bigArtBirthday = Color(light: 0xE6D8FA, dark: 0x141412)
     /// White: Find your friends' (Jesse's market drawing is on white paper, onboarding 51), the Name and
@@ -317,8 +317,9 @@ nonisolated enum Hue {
 
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
-    /// The pale grey behind every question step, so white cards stand off it.
-    static let onboardingCanvas = Color(light: 0xF5F5F7, dark: 0x141412)
+    /// Behind every question step: the app's white, so Block Party never opens grey and then turns white (BP app
+    /// backlog 46; Luma's #F5F5F7 before). A white card on it needs no edge (BP app taste.md, 2026-12-10).
+    static let onboardingCanvas = paper
     /// A field box, and the circle behind each question's icon.
     static let onboardingField  = Color(light: 0xEAEAED, dark: 0x23231F)
     /// A white box's thin edge on the white account, Name and Photo screens, so it shows while not typed in
@@ -471,25 +472,16 @@ nonisolated enum Hue {
     static let chatHoldShadow = Color.black.opacity(0.14)
     static let chatHoldEdge   = Color.black.opacity(0.06)
 
-    // MARK: A Group page's cards (BP app start-a-group 10, Figma frames 4 and 5: Clubhouse's cards)
-    // The mock is the light look only; each dark partner is the app's dark grey tinted toward its colour, guessed.
-
-    /// The Admin's six card colours, the mock's swatches in order.
-    static let groupCream    = Color(light: 0xF6F5EE, dark: 0x23231F)
-    static let groupGreen    = Color(light: 0xE4EFDF, dark: 0x222B22)
-    static let groupBlue     = Color(light: 0xE3ECF6, dark: 0x1F2630)
-    static let groupPink     = Color(light: 0xF4E4E1, dark: 0x2E2224)
-    static let groupLilac    = Color(light: 0xECE5F4, dark: 0x28232F)
-    static let groupSand     = Color(light: 0xF6EDD5, dark: 0x2D2A1E)
-    /// A card's label ("Next", "Members") and the members' +36.
-    static let groupLabel    = Color(light: 0x55544F, dark: 0x9C9A93)
-    /// A card's small line under its title ("Millstream Park", "2m").
+    /// A Group's small grey line (Invite friends' kind and count).
     static let groupQuiet    = Color(light: 0x8A8984, dark: 0x9C9A93)
-    /// The +9 at the end of a heap of faces, and its words.
-    static let groupMore     = Color(light: 0xEDEBE3, dark: 0x33332E)
-    static let groupMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
-    /// A swatch's edge in Edit group, and the picked one's ring.
-    static let groupSwatchEdge = Color(light: 0xDAD9D3, dark: 0x45443D)
+
+    /// Start a group's grey cards (About, Kind, Private, the friends): Apple's tertiary fill, measured #EEF0EF on
+    /// white in Messages' group details (BP app start-a-group 12).
+    static let groupedFill   = Color(uiColor: .tertiarySystemFill)
+    /// The hairline under Start a group's name: Apple's opaque separator, #C6C6C8 on white (Music's New Playlist).
+    static let fieldRule     = Color(uiColor: .opaqueSeparator)
+    /// Start a group's empty photo circle: Music's empty artwork, measured #F5F5F5 (BP app start-a-group 12).
+    static let photoWell     = Color(light: 0xF5F5F5, dark: 0x23231F)
 
     /// Your bubble's colour at a height on Instagram's 852 pt screen: violet at the top to blue at the bottom.
     /// Measured at 338, 586, 714 and 790; the two ends are guessed.

@@ -16,7 +16,7 @@ enum ClaimState: String, Decodable {
     case waiting
     /// Someone else runs it.
     case taken
-    /// Nobody does: its page asks "Is this your business?".
+    /// Nobody does: its page asks "Is this yours?".
     case open
     /// Nobody does, but you're under 13 or gave no birthday (an Owner is 13 or older): its page asks nothing.
     case young
@@ -202,7 +202,7 @@ final class OwnerModel {
     enum Setup: Identifiable, Equatable {
         /// From sign-up: find your business by name.
         case find
-        /// From a Place page's "Is this your business?": that Place, at Confirm it's yours.
+        /// From a Place page's "Is this yours?": that Place, at Confirm it's yours.
         case place(PlaceMatch)
         var id: String { if case .place(let p) = self { p.entryId } else { "find" } }
     }

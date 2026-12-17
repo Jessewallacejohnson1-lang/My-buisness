@@ -570,14 +570,15 @@ final class SearchModel {
 
     // MARK: Rows
 
-    /// One kind's row, in order. Businesses show only with a logo: the row is logos, each
-    /// shown once. Schools show their crests, not their activities. A Thin place taken out is in none.
+    /// One kind's row, in order. Businesses show only with their own logo, each shown once: no letter disc, and a
+    /// church, school or public place keeps its logo off the wall (`wall: false`; Jesse, 2026-12-16: "only
+    /// businesses"). Schools show their crests, not their activities. A Thin place taken out is in none.
     func row(_ kind: SearchItem.Kind) -> [SearchItem] {
         Self.ordered(items.filter { Self.inRow($0, kind) })
     }
 
     private static func inRow(_ item: SearchItem, _ kind: SearchItem.Kind) -> Bool {
-        item.kind == kind && (kind != .business || item.logo?.onWall != false) && item.activity == nil && !item.takenOut
+        item.kind == kind && (kind != .business || item.logo?.onWall == true) && item.activity == nil && !item.takenOut
     }
 
     /// Whether a kind's row is still waiting on Supabase.
@@ -945,11 +946,13 @@ final class SearchModel {
     /// its backdrop, else what kind of thing it is.
     static func groups(from groups: [TownGroup]) -> [SearchItem] {
         ranked(groups.map { group in
-            SearchItem(id: "g:\(group.id)", kind: .club, name: group.name, sub: group.kind,
-                       logo: group.photos.isEmpty ? group.logo.flatMap { FeedCardImageSource($0).logo } : nil,
-                       photo: group.photos.first.map { .saved($0) },
-                       keywords: ["group"] + [group.kind].compactMap { $0 },   // its place finds it lower (`results`)
-                       townGroup: group)
+            let kinds = [group.kind, group.kind2].compactMap { $0 }
+            return SearchItem(id: "g:\(group.id)", kind: .club, name: group.name,
+                              sub: kinds.isEmpty ? nil : kinds.joined(separator: ", "),
+                              logo: group.photos.isEmpty ? group.logo.flatMap { FeedCardImageSource($0).logo } : nil,
+                              photo: group.photos.first.map { .saved($0) },
+                              keywords: ["group"] + kinds,   // its place finds it lower (`results`)
+                              townGroup: group)
         })
     }
 

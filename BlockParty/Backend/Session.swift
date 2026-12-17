@@ -84,23 +84,33 @@ struct Session: Codable, Equatable {
 }
 
 /// Minimal Keychain blob store, keyed by a string. Tokens belong here, not
-/// UserDefaults.
+/// UserDefaults. The session is one blob; Enter the code's waiting password another (`PendingCode`).
 enum Keychain {
     private static let account = "bp.session"
 
     #if targetEnvironment(simulator)
     /// Simulator builds made without signing (bp-build's `xc.sh`) carry no keychain
     /// entitlement, so every save failed (-34018) and each launch made a new anonymous
-    /// account on the live project. There, and only there, the session lives in
+    /// account on the live project. There, and only there, each blob lives in
     /// UserDefaults instead: it survives relaunches, not an uninstall.
-    private static let simulatorKey = "bp.session.simulator"
+    private static func simulatorKey(_ account: String) -> String { "\(account).simulator" }
     #endif
 
-    /// Updates the stored session in place, adding it when there is none. Never
-    /// deletes first: an anonymous account lost between a delete and an add can't be
-    /// signed back into.
     static func save(_ session: Session) {
         guard let data = try? JSONEncoder().encode(session) else { return }
+        save(data, as: account)
+    }
+
+    static func load() -> Session? {
+        data(account).flatMap { try? JSONDecoder().decode(Session.self, from: $0) }
+    }
+
+    static func clear() { clear(account) }
+
+    /// Updates the stored blob in place, adding it when there is none. Never
+    /// deletes first: an anonymous account lost between a delete and an add can't be
+    /// signed back into. `thisDeviceOnly`: never in a backup, and only while the phone is unlocked.
+    static func save(_ data: Data, as account: String, thisDeviceOnly: Bool = false) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: account,
@@ -109,19 +119,20 @@ enum Keychain {
         if status == errSecItemNotFound {
             var add = query
             add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            add[kSecAttrAccessible as String] = thisDeviceOnly
+                ? kSecAttrAccessibleWhenUnlockedThisDeviceOnly : kSecAttrAccessibleAfterFirstUnlock
             status = SecItemAdd(add as CFDictionary, nil)
         }
         #if targetEnvironment(simulator)
         if status == errSecMissingEntitlement {
-            UserDefaults.standard.set(data, forKey: simulatorKey)
+            UserDefaults.standard.set(data, forKey: simulatorKey(account))
             return
         }
         #endif
-        if status != errSecSuccess { Log.network("Keychain: session not saved (\(status))") }
+        if status != errSecSuccess { Log.network("Keychain: \(account) not saved (\(status))") }
     }
 
-    static func load() -> Session? {
+    static func data(_ account: String) -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: account,
@@ -132,19 +143,19 @@ enum Keychain {
         var data: Data?
         if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess { data = item as? Data }
         #if targetEnvironment(simulator)
-        data = data ?? UserDefaults.standard.data(forKey: simulatorKey)
+        data = data ?? UserDefaults.standard.data(forKey: simulatorKey(account))
         #endif
-        return data.flatMap { try? JSONDecoder().decode(Session.self, from: $0) }
+        return data
     }
 
-    static func clear() {
+    static func clear(_ account: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(query as CFDictionary)
         #if targetEnvironment(simulator)
-        UserDefaults.standard.removeObject(forKey: simulatorKey)
+        UserDefaults.standard.removeObject(forKey: simulatorKey(account))
         #endif
     }
 }

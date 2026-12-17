@@ -44,6 +44,9 @@ enum YouMetric {
     static let handleToCards: CGFloat = 14 - (calendarToLabel - handleHeight) / 2
     static let side: CGFloat = 16
     static let emptyLine: CGFloat = 18
+    /// An empty tab's Find button from the screen's sides: Instagram's "Create", MEASURED 36 pt in on a 393 pt
+    /// screen (`AgendaMetric.findHeight`).
+    static let findSide: CGFloat = 36
     /// Cards the Agenda's skeleton draws while the first read is out.
     static let skeletonCards = 2
     /// The Friends tab's own groups, Instagram's highlights as the mock draws them: a 62pt
@@ -146,6 +149,8 @@ struct YouPage: View {
     let open: (FeedCardItem) -> Void
     /// A Group get-together's card, and a Coming up row: the Group page (rsvp-and-groups 09).
     var openGroup: (TownGroup) -> Void = { _ in }
+    /// Find Events, when nothing is planned from today to the three weeks' end (you-tab 16): the Event calendar.
+    var findEvents: ((Date) -> Void)? = nil
     @Environment(RealLifeActions.self) private var actions
     @Environment(GroupsModel.self) private var groups
     @Environment(EventOfTheDay.self) private var eventOfTheDay: EventOfTheDay?
@@ -405,8 +410,10 @@ struct YouPage: View {
     }
 
     private func agendaList(_ going: [DailyEvent]?, day: Date, now: Date) -> some View {
+        let today = YouCalendar.calendar.startOfDay(for: now)
+        let nothingAhead = going.map { YouCalendar.nothingAhead($0, now: now) } ?? false
         // "Nothing planned" is a working line; Jesse writes the final words.
-        AgendaList(events: going.map { YouCalendar.on(day, $0) }, failed: model.failed,
+        return AgendaList(events: going.map { YouCalendar.on(day, $0) }, failed: model.failed,
                    empty: "Nothing planned", loading: "Loading your plans", now: now, faces: true,
                    // An empty today points to the next plan; a tap on it picks its day, as a tap
                    // on that day does (ticket 11).
@@ -414,7 +421,8 @@ struct YouPage: View {
                    suggestion: Self.suggestion(day: day, today: YouCalendar.calendar.startOfDay(for: now), now: now,
                                                todays: eventOfTheDay?.events ?? [], picks: dayPicks?.picks ?? [:]),
                    pick: { pick(YouCalendar.calendar.startOfDay(for: $0.starts), from: day) },
-                   retry: { Task { await model.refresh() } }, open: open, openGroup: openGroup)
+                   retry: { Task { await model.refresh() } }, open: open, openGroup: openGroup,
+                   find: nothingAhead ? findEvents.map { find in { find(today) } } : nil)
     }
 }
 

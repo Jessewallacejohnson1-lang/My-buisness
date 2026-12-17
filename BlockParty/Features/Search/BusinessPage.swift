@@ -263,11 +263,9 @@ private struct BusinessPageContent: View {
                 if !photos.isEmpty {
                     GeometryReader { proxy in
                         PhotoPager(urls: photos.map(\.url), page: $cover.page, shown: $cover.shown,
-                                   value: cover.spoken(photos)) { cover.fail($0, of: item.photos) }
+                                   value: cover.spoken(photos), onFailure: { cover.fail($0, of: item.photos) },
+                                   open: openPhotos)
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                        // Alongside the pager's swipe and the page's scroll, never instead of them.
-                        .contentShape(Rectangle())
-                        .simultaneousGesture(TapGesture().onEnded { openPhotos() })
                         .matchedTransitionSource(id: "cover", in: zoom)
                         .accessibilityAction(named: "Open photos") { openPhotos() }
                     }
@@ -368,7 +366,7 @@ private struct BusinessPageContent: View {
                     owner.setup = .place(PlaceMatch(entryId: entry, name: item.name, address: item.street,
                                                     logoUrl: nil, emailDomain: claim?.emailDomain))
                 } label: {
-                    Text("Is this your business?")
+                    Text("Is this yours?")
                         .font(.sansSemibold(15))
                         .foregroundStyle(Hue.ink)
                         .underline(color: Hue.hairline)
@@ -757,6 +755,8 @@ private struct PlaceLogo: View {
                     .background(Hue.paper, in: Circle())
                     .frame(width: ProfileMetric.picture + 2 * ProfileMetric.ring,
                            height: ProfileMetric.picture + 2 * ProfileMetric.ring)
+                    // On the cover's foot: a press on the cover dims it whole, with the page.
+                    .dimsOverPicture()
             }
             // With the page as it scrolls, and down with it when pulled past its top.
             .offset(x: rest.minX, y: rest.minY - page.scrollY)
@@ -860,7 +860,11 @@ extension UIImage {
     var inked: UIImage {
         if let done = Self.inkedCache.object(forKey: self) { return done }
         guard let cg = cgImage, let box = cg.inkBox, box.size != CGSize(width: cg.width, height: cg.height),
-              let cut = cg.cropping(to: box) else { return self }
+              let cut = cg.cropping(to: box) else {
+            // Kept too, so a logo with no margin isn't scanned again on every draw (a held card's, framed-card 07).
+            Self.inkedCache.setObject(self, forKey: self)
+            return self
+        }
         let done = UIImage(cgImage: cut, scale: scale, orientation: imageOrientation)
         Self.inkedCache.setObject(done, forKey: self)
         return done

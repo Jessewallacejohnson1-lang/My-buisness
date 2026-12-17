@@ -252,6 +252,9 @@ enum ChatRoute: Hashable {
     case going(FeedCardItem, isHost: Bool)
     /// A Group's chat, from its page (five-tabs 07), whether or not anyone has written.
     case groupChat(TownGroup)
+    /// A Group's page from its chat's bar: its Group chat tab goes back to that chat, so only one thread is alive
+    /// (start-a-group 14).
+    case groupPage(TownGroup)
 }
 
 /// The paper plane at the top right of Friends: it shows once you've a friend or a chat, and its red dot

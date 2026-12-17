@@ -48,6 +48,8 @@ final class Opener {
         /// The map from the Town bar's yellow disc or the You tab's Map.
         case townMap
         case tab(Tab)
+        /// The Friends tab on its Groups tab: an empty Groups tab's Find Groups on You (you-tab 16).
+        case groupsTab
         /// A neighbour's code from the iPhone camera (friends 07). `addFriend`: opened with no account, the request
         /// goes first.
         case code(String, addFriend: Bool)
@@ -65,6 +67,8 @@ final class Opener {
         case townMap
         case link(URL)
         case tab(Tab)
+        /// The Friends tab on its Groups tab: an empty Groups tab's Find Groups on You (you-tab 16).
+        case groupsTab
         case groupNotReady
         case nothing
     }
@@ -75,10 +79,17 @@ final class Opener {
     var showMap = false
     /// A Group's link the Town can't see yet.
     var groupNotReady = false
+    /// The Friends tab turns to its Groups tab, then sets this back (`.groupsTab`).
+    var askGroups = false
 
+    /// What a DEBUG screenshot run's flags open (`launch`, codebase-health-4 07), opened once with what waits; always
+    /// empty in Release.
+    @ObservationIgnored var atLaunch: [Target] = []
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
     @ObservationIgnored private(set) var last: Move = .nothing
+    /// The Town card just tapped, for its page's zoom (`CardZoom`).
+    @ObservationIgnored var zoomFrom: (key: UUID, id: String, at: Date)?
 
     /// The tab on screen and the shell's switch to another, set by the shell.
     @ObservationIgnored var tab: () -> Tab = { .town }
@@ -139,6 +150,12 @@ final class Opener {
         })
     }
 
+    /// The first day from `today` the Event calendar has Events on, else `today` (you-tab 16): Find Events never opens
+    /// on an empty day while there's one ahead.
+    func firstEventDay(from today: Date) -> Date {
+        YouCalendar.firstDay(with: calendar.days, from: today)
+    }
+
     /// Whether `target` opens anything: a host only when it has a page, a Place only when Search can open it.
     func opens(_ target: Target) -> Bool {
         guard case .host(let row) = target else { return true }
@@ -176,6 +193,9 @@ final class Opener {
         case .tab(let tab):
             if self.tab() != tab { select(tab) }
             last = .tab(tab)
+        case .groupsTab:
+            askGroups = true
+            open(.tab(.friends))
         case .news(let post):
             // A post with no words read is its post; one whose words may be read waits to know.
             guard post.via != nil else { openNewsLink(post); return nil }
@@ -279,7 +299,9 @@ final class Opener {
     /// opens where it can be seen (Jesse, 2026-11-06). The answer is the reads some kinds wait on first, for tests.
     @discardableResult
     func openWaiting(_ waiting: inout Waiting, ready: Bool) -> [Task<Void, Never>] {
-        waiting.take(ready: ready).compactMap { kind in
+        let launched = ready ? atLaunch.compactMap { open($0) } : []
+        if ready { atLaunch = [] }
+        return launched + waiting.take(ready: ready).compactMap { kind in
             switch kind {
             case .code(let id, let addFriend): return open(.code(id, addFriend: addFriend))
             case .groupLink(let id): return open(.groupLink(id))
@@ -300,6 +322,15 @@ final class Opener {
             return nil
         }
     }
+
+    #if DEBUG
+    /// Hands a screenshot run's opens (`launchOpens`) to the opener, to open with what waits; a sample Group is read
+    /// first, so its page knows whether you're in it.
+    func launch(_ flags: [String] = LaunchFlags.passed) {
+        atLaunch = Self.launchOpens(flags)
+        for case .group(let group) in atLaunch { actions.read([group]) }
+    }
+    #endif
 
     /// Back after iOS shut the app down: the Event page on top while the feed still has it (`LeftOff`).
     func reopen(_ id: String?) {
