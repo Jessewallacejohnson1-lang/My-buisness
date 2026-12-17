@@ -36,9 +36,9 @@ struct OnboardingHingeFade: View {
     }
 }
 
-/// What lies behind every onboarding screen after the Welcome: Luma's pale grey, so white cards stand off it
-/// (mock v8 `--canvas`), or white on the account screens. A step in the Big art look
-/// passes its colour: solid for the top 150 pt, then fading into the near-white canvas by 440 pt.
+/// What lies behind every onboarding screen after the Welcome: the app's white (BP app backlog 46; Luma's pale grey,
+/// mock v8 `--canvas`, before). A step in the Big art look passes its colour: solid for the top 150 pt, then fading
+/// into the white by 440 pt.
 struct OnboardingBackdrop: View {
     var tint: Color? = nil
     /// Interests' blue day sky over everything (onboarding 48, 67): fades in and out as the step comes and goes.

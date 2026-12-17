@@ -230,10 +230,10 @@ nonisolated enum Hue {
 
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
-    /// The near-white a Big art step's colour fades into. In the dark it and the steps' colours are
-    /// `onboardingCanvas`'s dark, so the ink on them reads; they get colours of their own at dark
-    /// mode's pass (iOS MEMORY.md, 2026-09-24).
-    static let bigArtCanvas   = Color(light: 0xFBFAFD, dark: 0x141412)
+    /// The white a Big art step's colour fades into: the app's own (BP app backlog 46; #FBFAFD before). In the
+    /// dark it and the steps' colours are `onboardingCanvas`'s dark, so the ink on them reads; they get colours of
+    /// their own at dark mode's pass (iOS MEMORY.md, 2026-09-24).
+    static let bigArtCanvas   = paper
     /// A step's soft colour at the top: Birthday's lilac (Jesse's yes, 2026-11-19).
     static let bigArtBirthday = Color(light: 0xE6D8FA, dark: 0x141412)
     /// White: Find your friends' (Jesse's market drawing is on white paper, onboarding 51), the Name and
@@ -317,8 +317,9 @@ nonisolated enum Hue {
 
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
-    /// The pale grey behind every question step, so white cards stand off it.
-    static let onboardingCanvas = Color(light: 0xF5F5F7, dark: 0x141412)
+    /// Behind every question step: the app's white, so Block Party never opens grey and then turns white (BP app
+    /// backlog 46; Luma's #F5F5F7 before). A white card on it needs no edge, as on every page.
+    static let onboardingCanvas = paper
     /// A field box, and the circle behind each question's icon.
     static let onboardingField  = Color(light: 0xEAEAED, dark: 0x23231F)
     /// A white box's thin edge on the white account, Name and Photo screens, so it shows while not typed in
