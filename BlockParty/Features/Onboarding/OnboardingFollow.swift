@@ -78,7 +78,8 @@ enum FollowSuggestions {
 
     /// How many places like it a follow pulls up, as Spotify adds about three artists.
     static let likeIt = 3
-    /// The rows under the one followed that a phone can show (4.6 rows of 168 pt under the search on any phone):
+    /// The rows under the one followed that a phone can show (about 3.7 rows fit between the search and Next on any
+    /// phone, so 4 leaves a margin):
     /// places like it go in after them, so a follow never moves a tile in sight and the next tap lands on the
     /// tile tapped (BP app backlog 63).
     static let rowsInSight = 4
@@ -241,7 +242,7 @@ enum FollowSuggestions {
         let pulled = picks.map { order[$0] }
         let ids = Set(pulled.map(\.target))
         var next = order.filter { !ids.contains($0.target) }
-        next.insert(contentsOf: pulled, at: min(start, next.count))
+        next.insert(contentsOf: pulled, at: min(start, next.count))  // a grid shorter than the rows in sight
         return (next, pulled.map(\.target))
     }
 
