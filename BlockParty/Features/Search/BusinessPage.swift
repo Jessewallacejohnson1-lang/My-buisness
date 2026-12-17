@@ -283,9 +283,18 @@ private struct BusinessPageContent: View {
                                    value: cover.spoken(photos), onFailure: { cover.fail($0, of: item.photos) },
                                    topBlur: BusinessPage.blurBand, open: openPhotos)
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                        .matchedTransitionSource(id: "cover", in: zoom)
                         .accessibilityAction(named: "Open photos") { openPhotos() }
                     }
+                }
+            }
+            // The photos open whole from the sharp photo under the blurred band and land back on it: from the whole
+            // cover the photo landed sharp over the band and then shifted (backlog 67 review).
+            .overlay(alignment: .bottom) {
+                if !photos.isEmpty {
+                    Color.clear
+                        .frame(height: size.width / BusinessPage.photoAspect)
+                        .matchedTransitionSource(id: "cover", in: zoom)
+                        .allowsHitTesting(false)
                 }
             }
             .pullStretch()
