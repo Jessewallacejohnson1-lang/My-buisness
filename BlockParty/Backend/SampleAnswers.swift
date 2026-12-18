@@ -67,6 +67,7 @@ enum SampleAnswers {
         case "rpc/hide_suggestion": try failing(NSNull())
         case "rpc/mark_friends_seen": NSNull()
         case "rpc/send_chat_message": try chatSent(args, now: now)
+        case "rpc/get_groups": groupsWithFaces(now: now)
         default: nil
         }
         if let built { return try? JSONSerialization.data(withJSONObject: built, options: .fragmentsAllowed) }
@@ -92,6 +93,29 @@ enum SampleAnswers {
             going[id] = true
         } else if request.httpMethod == "DELETE", let id = value("event_id", in: request)?.trimmingPrefix("eq.") {
             going[String(id)] = false
+        }
+    }
+
+    /// INVENTED, for `-town-samples`: the Town's real Groups as saved, five of them with the friends 16 mock's members
+    /// and sample faces (friends 17): the sample friends first, then sample neighbours, one with no photo.
+    private static func groupsWithFaces(now: Date) -> [[String: Any]]? {
+        guard let answer = saved.answers["POST /rest/v1/rpc/get_groups {}"],
+              let data = moved(answer, days: Town.days(from: saved.day, to: now)),
+              let groups = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return nil }
+        let people = Neighbor.samples + Neighbor.sampleSuggestions
+        func face(_ name: String) -> [String: Any]? {
+            people.first { $0.displayName == name }.map { row($0, ["friend": $0.relation == .friends]) }
+        }
+        let members: [String: (count: Int, faces: [String])] = [
+            "St. Joseph Lions Club": (18, ["Dale Brunner", "Marlene Ostendorf", "Ana Samuels"]),
+            "St. Joe Rod and Gun Club": (9, ["Ana Samuels", "Kim Thao", "Hal Pedersen"]),
+            "The Yarnovers": (12, ["Sam Rivera", "Joe Brandt", "Liv Norberg"]),
+            "American Legion Post 328": (24, ["Kim Thao", "Ana Samuels"]),
+            "Parish Quilt Group": (14, ["Marlene Ostendorf", "Joe Brandt"]),
+        ]
+        return groups.map { group in
+            guard let name = group["name"] as? String, let these = members[name] else { return group }
+            return group.merging(["member_count": these.count, "faces": these.faces.compactMap(face)]) { _, new in new }
         }
     }
 
