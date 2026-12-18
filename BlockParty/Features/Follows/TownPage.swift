@@ -339,17 +339,13 @@ struct TownPageView: View {
 
     private typealias Event = EventPage.Metric
 
-    /// Back, and the switch centred on the photo; outside the scroll, so they stay put. On You, switched to your Organizer
-    /// page (business-accounts 14), no Back: Messages at the right instead, as on your Profile.
+    /// Back, and the switch centred on the photo; outside the scroll, so they stay put. Opened as your Profile, switched
+    /// to your Organizer page (business-accounts 14, you-tab 17): Messages at the right too, as on your Profile.
     private var top: some View {
         HStack(spacing: 0) {
-            if ownerYou {
-                Spacer(minLength: 0)
-                MessagesPlane(circled: true, flat: false)
-            } else {
-                EventPage.circleButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
-                Spacer(minLength: 0)
-            }
+            EventPage.circleButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
+            Spacer(minLength: 0)
+            if ownerYou { MessagesPlane(circled: true, flat: false) }
         }
         .overlay {
             // The switch, between the Town's own two only.

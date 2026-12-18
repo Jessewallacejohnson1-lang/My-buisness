@@ -36,23 +36,6 @@ final class FeedReadAheadTests: XCTestCase {
         XCTAssertEqual(FeedReadAhead.ahead(count: 40, after: 0, width: 402, screens: 2) { _ in (76, 0) }, 1..<24)
     }
 
-    /// Around town's block: its first tile two squares tall, the four others square, a flyer whole; a tile with no
-    /// photo asks for nothing (its logo is read up front).
-    func testAnAroundTownBlocksPhotos() {
-        let url = { (n: Int) in URL(string: "https://x/\(n).jpg")! }
-        func tile(_ n: Int, _ photo: SearchItem.Photo?) -> SearchItem {
-            SearchItem(id: "\(n)", kind: .business, name: "\(n)", photo: photo)
-        }
-        let picture = { (n: Int) in PlacePicture(url: url(n), kind: .photo) }
-        let block = [tile(0, .saved(picture(0))), tile(1, .saved(picture(1))), tile(2, nil),
-                     tile(3, .saved(picture(3))), tile(4, .saved(picture(4)))]
-        let pictures = ExploreBlock.pictures(block, width: 404)
-        XCTAssertEqual(pictures.photos.map(\.url), [url(0), url(1), url(3), url(4)])
-        XCTAssertEqual(pictures.photos[0].box, CGSize(width: 400.0 / 3, height: 800.0 / 3 + 2))
-        XCTAssertEqual(pictures.photos[1].box, CGSize(width: 400.0 / 3, height: 400.0 / 3))
-        XCTAssertEqual(pictures.height, 800.0 / 3 + 4)
-    }
-
     /// A bitmap serves a frame it fills at its own size or larger (2% stretch at most); a flyer shown whole only has
     /// to fill one side.
     func testABitmapServesAFrameItFills() {

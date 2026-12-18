@@ -30,7 +30,9 @@ nonisolated enum FriendsCardMetric {
     static let findSide: CGFloat = 16
     static let findY: CGFloat = 10
     static let tabsTop: CGFloat = 12
+    /// Starred's star; the other tabs' pictures are mock E's 26 x 22 pt (friends 20).
     static let tabPicture: CGFloat = 20
+    static let tabPictureSize = CGSize(width: 26, height: 22)
     static let tabPictureBox: CGFloat = 24
     static let tabPictureGap: CGFloat = 9
     static let tabBottom: CGFloat = 12
@@ -142,17 +144,17 @@ enum FriendsPill: Hashable, Identifiable {
         }
     }
 
-    /// Apple's picture over the word, filled on the tab you're on as the tab bar's icons are. Picked: SF Symbols in
-    /// place of Meetup's painted ones (friends 16).
-    func symbol(on: Bool) -> String {
-        let name = switch self {
-        case .chats: "bubble.left.and.bubble.right"
-        case .friends: "person.2"
-        case .groups: "person.3"
-        case .going: "checkmark.bubble"
-        case .starred, .program: "star"
+    /// Mock E's coloured picture over the word, the same on every tab (Jesse picked A, friends 20). In dark mode only
+    /// Friends' outlined person, drawn on the page, goes light; lines inside a colour stay ink. Starred keeps Apple's
+    /// star, mock E drew none; a program tab shows its school's logo.
+    var picture: ImageResource? {
+        switch self {
+        case .chats: .tabChats
+        case .friends: .tabFriends
+        case .groups: .tabGroups
+        case .going: .tabGoing
+        case .starred, .program: nil
         }
-        return on ? name + ".fill" : name
     }
 }
 
@@ -226,8 +228,7 @@ struct FriendsPills: View {
                              disc: false)
                         .frame(width: m.tabLogo, height: m.tabLogo)
                 } else {
-                    Image(systemName: pill.symbol(on: on))
-                        .font(.glyph(m.tabPicture))
+                    picture(pill, on: on)
                         .frame(height: m.tabPictureBox)
                         .overlay(alignment: .topTrailing) {
                             if dot {
@@ -256,6 +257,22 @@ struct FriendsPills: View {
         .buttonStyle(.press(.dim))
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityValue(dot ? Text("Unread") : Text(""))
+    }
+
+    /// Mock E's coloured picture in its own colours, whichever tab you're on; Starred's star fills on its tab.
+    @ViewBuilder private func picture(_ pill: FriendsPill, on: Bool) -> some View {
+        let m = FriendsCardMetric.self
+        if let picture = pill.picture {
+            Image(picture)
+                .renderingMode(.original)
+                .resizable()
+                .frame(width: m.tabPictureSize.width, height: m.tabPictureSize.height)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.glyph(m.tabPicture))
+                .accessibilityHidden(true)
+        }
     }
 }
 

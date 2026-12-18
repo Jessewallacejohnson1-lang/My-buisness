@@ -19,8 +19,6 @@ struct TownView: View {
     @Environment(Opener.self) private var opener
     /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
     @Environment(EventOfTheDay.self) private var eventOfTheDay
-    /// A place as Search holds it, by `places.id`: the feed's places to try (town-feed 23).
-    @Environment(SearchModel.self) private var search
     /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
     @Environment(YouModel.self) private var you
     @Environment(RealLifeActions.self) private var actions
@@ -40,7 +38,7 @@ struct TownView: View {
 
     /// Your post the check just let up, on top for the session (`PostOutbox.justPosted`), while the feed has it.
     private var justPosted: TownPost? {
-        PostOutbox.shared.justPosted.flatMap { id in townFeed.shown.lazy.compactMap(\.post).first { $0.id == id } }
+        PostOutbox.shared.justPosted.flatMap { townFeed.post($0) }
     }
 
     /// Skeleton, retry or cards: what the Town feed's cross-fade keys on.
@@ -153,7 +151,6 @@ struct TownView: View {
                         // Scrolled down it holds as the list under it does, and moves on at the top.
                         TimelineView(.everyMinute) { context in
                             let items = townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: context.date,
-                                                        places: search.place,
                                                         going: GoingSection.events(model: you, actions: actions,
                                                                                    now: context.date) ?? [])
                                 .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
@@ -167,8 +164,7 @@ struct TownView: View {
                                             now: townFeed.posterClock(at: context.date),
                                             onNearEnd: { Task { await townFeed.loadMore() } },
                                             loadingMore: townFeed.loadingMore,
-                                            bigFrom: TownFeedItem.town(townFeed.entries ?? [], eventOfTheDay: nil)
-                                                + items.drop { $0.id != TownFeedItem.caughtUp.id })
+                                            bigFrom: townFeed.bigFrom)
                                 // The poster comes, changes and goes, and the cards make room,
                                 // rather than popping.
                                 .animation(Motion.smooth, value: top)
@@ -258,8 +254,7 @@ struct TownView: View {
         // the bar brings its own soft edge instead (`StatusEdge`, `BarEdge`), which
         // also covers the status band when the bar is away. Height stays the constant 58pt.
         .safeAreaInset(edge: .top, spacing: 0) {
-            TownBar(onOpenMap: { opener.open(.townMap) },
-                        onOpenNotifications: { opener.open(.notifications) },
+            TownBar(onOpenNotifications: { opener.open(.notifications) },
                         onOpenPage: { opener.open(.townPage($0)) },
                         chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
                         chromeFloating: chromeFloating,

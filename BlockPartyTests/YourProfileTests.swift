@@ -276,12 +276,14 @@ final class YourProfileTests: XCTestCase {
 
         let next = model()
         XCTAssertEqual(next.displayName, "Avery Lund")
+        XCTAssertEqual(next.avatarUrl, "photo-a", "the round button's photo from the first frame (you-tab 17)")
         XCTAssertEqual(next.interestIds, ["coffee"])
         XCTAssertEqual(Interests.get(phone), ["coffee"])
 
         phone.set(["faith"], forKey: OnboardingStore.interestsKey)   // picks from a flow finished here
         ProfileModel.forget(phone)
         XCTAssertNil(Interests.displayName(phone))
+        XCTAssertNil(phone.string(forKey: Interests.avatarKey))
         XCTAssertEqual(Interests.get(phone), [])
         XCTAssertEqual(OnboardingStore(defaults: phone).interests, [], "the next account's flow starts empty")
     }

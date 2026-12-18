@@ -42,10 +42,11 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 
 ## The tab bar
 
-- **Five slots built from `Tab.allCases`** `[test]` (`TabBarTests`). No compose entry in the bar
-  or on the map, but one: a business account's bar draws Create in Friends' slot, the same five
-  slots, and its tap opens New post (`BlockPartyTabBar.create`, Jesse 2026-12-06, BP app
-  business-accounts 03). The map is not a tab: a `.fullScreenCover` from the Town bar.
+- **One slot per tab in `Tab.bar(business:)`** `[test]` (`TabBarTests`): Town, Friends, Search; an Owner's
+  Town, Insights, Search. No compose entry in the bar: the Post button beside it on Town posts. Your Profile
+  is not a tab: the round button at the top right of Town and Search pushes it (`YouButton`,
+  `Opener.Target.profile`, BP app you-tab 17). The map is not a tab either: a `.fullScreenCover` from
+  Search's map and an Event page's.
 - **BP's own bar, not Apple's `TabView`** (why: `DECISIONS.md`, 2026-09-25). **Every size, inset,
   scale and timing is a `TabBarMetric` constant**: change a number there, not in a doc. It never
   hides; it shrinks while the Town feed reads down.
@@ -126,8 +127,8 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 - **The chrome is removed when hidden, not faded** `[prose]`, and **chrome that has left takes no
   taps** (`.allowsHitTesting`, `.accessibilityHidden`). Keep the `+ geometry.contentInsets.top`
   term: it makes 0 mean "at rest".
-- **The map disc is solid `Hue.brandDisc`, exactly #FCE804, no glass or material** `[test]`; the
-  map button is a true 44 pt circle.
+- **No map disc** `[test]` (`TownBarTests`): it left on 2026-12-17 for your Profile's round button, the
+  bell 4 pt beside it (BP app you-tab 17); the wordmark stays centred and shrinks rather than slide aside.
 
 ## Feed content and admin
 

@@ -941,6 +941,9 @@ struct SplitGameCard: View {
     let game: Game
     /// The place, for VoiceOver: the card itself shows none.
     let place: [String]
+    /// "vs" between the logos over a photo until there's a score: a school page's game today (BP app school-feed 02,
+    /// Mock 4). The Town card has none.
+    var vs = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Our team's action photo (game-card 41): its look from the start, the photo fading in over the night once it's
@@ -951,6 +954,8 @@ struct SplitGameCard: View {
     /// The mock's card C at 370 pt wide. The teams and numbers sit at fractions of the width, so a 343 pt card keeps them.
     enum Metric {
         static let height: CGFloat = 208
+        /// On a school's page, a game today on its photo (BP app school-feed 02, Mock 4).
+        static let schoolHeight: CGFloat = 257
         /// The line: its lean from upright and its width across (the Reference's 20°, the mock's 6 pt; Jesse, 2026-11-18).
         static let lean = Angle.degrees(20)
         static let line: CGFloat = 6
@@ -984,6 +989,9 @@ struct SplitGameCard: View {
         /// low over a dark shade at the photo's foot, their names under them, the numbers beside them a little higher.
         enum Photo {
             static let logo: CGFloat = 56
+            /// A school page's "vs": Font Dubai 18, its middle 163 pt down Mock 4's 257 pt card.
+            static let vs: CGFloat = 18
+            static let vsY: CGFloat = 163 / 257
             static let nameGap: CGFloat = 4
             static let teamX: [CGFloat] = [0.21, 0.79]
             static let scoredTeamX: [CGFloat] = [0.17, 0.83]
@@ -1083,6 +1091,15 @@ struct SplitGameCard: View {
                                       y: photoShown ? size.height * Metric.Photo.numberY : size.height / 2 - Metric.numberRise)
                             .transition(.opacity)
                     }
+                }
+                if vs, photoShown, score == nil {
+                    Text("vs")
+                        .font(.display(Metric.Photo.vs))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+                        .position(x: size.width / 2, y: size.height * Metric.Photo.vsY)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
                 }
                 title(width: size.width)
             }

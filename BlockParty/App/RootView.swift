@@ -7,8 +7,8 @@ import SwiftUI
 
 /// The destinations, in bar order (2026-09-18; Search took Business's slot on
 /// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
-/// the Block Party tab left on 2026-12-10, five-tabs 17: a neighbour's bar is four tabs, an
-/// Owner's keeps Insights in its place, `bar(business:)`).
+/// the Block Party tab left on 2026-12-10, five-tabs 17, and You on 2026-12-17 for the round button at the top right,
+/// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`).
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
@@ -23,8 +23,6 @@ enum Tab: Int, CaseIterable, Identifiable {
     case friends
     /// Search: the magnifier that sat at the Town bar's leading edge until 2026-09-29.
     case search
-    /// Their own profile.
-    case you
 
     var id: Int { rawValue }
 
@@ -34,7 +32,6 @@ enum Tab: Int, CaseIterable, Identifiable {
         case .insights: return "Insights"
         case .friends:  return "Friends"
         case .search:   return "Search"
-        case .you:      return "You"
         }
     }
 
@@ -50,16 +47,15 @@ enum Tab: Int, CaseIterable, Identifiable {
         case .insights: return "chart.bar"
         case .friends:  return "person.2"
         case .search:   return "magnifyingglass"
-        case .you:      return "person"
         }
     }
 
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's is Town, Insights, Search and You (the Create tab in Friends' slot
-    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends, Search and You
-    /// (five-tabs 17).
+    /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (five-tabs 17).
+    /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
     }
@@ -216,7 +212,7 @@ struct RootView: View {
     }
 }
 
-/// The authed shell: the five tabs and the sheets and covers they open.
+/// The authed shell: the tabs and the pages, sheets and covers they open.
 struct MainTabsView: View {
     /// In its own app when that's on the phone, else in the in-app browser.
     private var openLink: (URL) -> Void { opener.openLink }
@@ -264,9 +260,12 @@ struct MainTabsView: View {
             session.resume(left)
             if let tab = Tab(rawValue: left.tab) { _tabs = State(initialValue: TabSelection(tab)) }
         }
-        // DEBUG `-profile-settings`: Settings on the stack from the first frame, as a page put back is (`ProfileView`
-        // holds its page).
-        if ProfileView.debugSettings() { session.opener.push(SettingsRoute()) }
+        // DEBUG `-profile-settings`: your Profile and Settings over it on the stack from the first frame, as a page put
+        // back is (`ProfileView` holds Settings' page).
+        if ProfileView.debugSettings() {
+            session.opener.open(.profile)
+            session.opener.push(SettingsRoute())
+        }
     }
 
     private static var firstTab: Tab {
@@ -285,12 +284,6 @@ struct MainTabsView: View {
     private var friendsBook: FriendsBook { session.friendsBook }
     private var chats: ChatBook { session.chats }
     private var you: YouModel { session.you }
-    /// Switched to your Place and You shows it: the tab bar's You is its logo (business-accounts 14).
-    private var youPlace: PostingAs? {
-        let owner = session.owner
-        guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile else { return nil }
-        return owner.postingAs(places: searchModel.items)
-    }
     private var notices: Notices { session.notices }
     private var opener: Opener { session.opener }
     /// Your Going in your iPhone Calendar, kept up to date from here while its switch in
@@ -305,7 +298,7 @@ struct MainTabsView: View {
     @State private var reveal = PostReveal()
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
     @State private var tabBarCompact = false
-    /// Your profile: the You tab's photo in the bar, and New post's name line.
+    /// Your profile: New post's name line.
     private var profile: ProfileModel { session.profile }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -366,15 +359,17 @@ struct MainTabsView: View {
                 // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
                 // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
+                // The post as it starts to fall, over New post while it fades (backlog 64).
+                .overlay { PostFallLayer(reveal: reveal) }
                 .presentationBackground(.clear)
         }
         // The business setup: from a business sign-up once the app is up, or a Place page's "Is this yours?"
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
         .fullScreenCover(item: Bindable(session.owner).setup) { start in
             BusinessSetup(api: session.owner.api, start: start, seeRequest: {
-                // You under the cover first, so the cover goes down onto it, not onto the tab it came from; its row,
-                // read at the launch, reads again meanwhile (business-accounts 19).
-                opener.open(.tab(.you))
+                // Your Profile under the cover first, so the cover goes down onto it, not onto the tab it came from;
+                // its row, read at the launch, reads again meanwhile (business-accounts 19).
+                opener.open(.profile)
                 session.owner.setup = nil
                 Task { await session.owner.refresh() }
             }) { page in
@@ -417,6 +412,8 @@ struct MainTabsView: View {
             let tabs = tabs
             opener.tab = { tabs.tab }
             opener.select = { [self] in select($0) }
+            // The pill's "Your post didn't go up": New post again with why, while it still waits (backlog 64).
+            opener.newPost = { [self] in if PostOutbox.shared.reopen() { create() } }
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {
@@ -502,9 +499,20 @@ struct MainTabsView: View {
         reveal.open(reduceMotion: reduceMotion)
     }
 
-    /// A post New post saved: faded on Town until the check answers; a yes reads Town again.
+    /// A post New post saved: from the Post button it falls into it as New post closes (backlog 64; Reduce Motion
+    /// skips the fall); faded on Town until the check answers, which the button and the pill say; a yes reads Town again.
     private func posted(_ sent: PostOutbox.Sent) {
-        PostOutbox.shared.check(sent, api: CommunityAPI(.app)) { await townFeed.reload() }
+        if reveal.presented, !reduceMotion, var fall = sent.fall {
+            fall.compact = tabBarCompact
+            reveal.drop(fall)
+        }
+        let api = CommunityAPI(.app)
+        let lines = PostLines.Reads(own: { await api.myPosts(leaving: $0) },
+                                    weather: { await EventWeather.days(at: NowMapFrame.center) },
+                                    town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
+        PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewEvent(sent.id) }) {
+            await townFeed.reload()
+        }
     }
 
     /// What New post's Event shared: the pill says it at once, and Town reads again so it's there.
@@ -555,10 +563,9 @@ struct MainTabsView: View {
             ReadTab(tabs) { tabs in
                 // The Post button beside the bar (`PostButton.shows`); elsewhere it shrinks away and the bar takes its room
                 // (BP app backlog 45). The launch's yellow lands on it (five-tabs 17).
-                let posting = PostButton.shows(on: tabs.tab, asPlace: session.owner.asPlace)
+                let posting = PostButton.shows(on: tabs.tab)
                 ZStack(alignment: .bottomTrailing) {
-                    BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select,
-                                     avatarURL: profile.avatarUrl, place: youPlace, compact: tabBarCompact,
+                    BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select, compact: tabBarCompact,
                                      friendsDot: friendsBook.dot || chats.unread,
                                      friendsLabel: friendsBook.dot ? "Friends, new friend request"
                                          : chats.unread ? "Friends, unread message" : nil,
@@ -578,6 +585,9 @@ struct MainTabsView: View {
             // The Post button's circle, over the bar, under New post.
             PostRevealCircle(reveal: reveal, compact: tabBarCompact)
                 .zIndex(11)
+            // The post falling into the button, over its circle (backlog 64).
+            PostFallLayer(reveal: reveal)
+                .zIndex(12)
             // THE `.environment(\.colorScheme, .light)` THAT USED TO BE HERE IS GONE.
             //
             // It existed because the app was light-only BY CONSTRUCTION — every `Hue`
@@ -623,10 +633,6 @@ struct MainTabsView: View {
         // Places, businesses and the Town feed's Events (five-tabs 04).
         case .search:
             SearchPage(model: searchModel)
-        // Your Profile, with your full Calendar and Agenda (five-tabs 03).
-        case .you:
-            // Switched to your Place, its page (business-accounts 14); else your Profile.
-            OwnerYou(me: session.profile) { ProfileView(model: session.profile, likes: session.likes) }
         }
     }
 

@@ -70,7 +70,7 @@ struct GroupPage: View {
     /// An Event or a person opens on the stack this page is on: the shell's (architecture.md, The shell), or Start a
     /// group's sheet's.
     @Environment(\.hostOpener) private var opener
-    /// The shell, for your own Profile: the You tab.
+    /// The shell, for your own Profile, pushed on this page's stack (you-tab 17).
     @Environment(Opener.self) private var shell: Opener?
     @Environment(SearchModel.self) private var search
     @Environment(ProfileModel.self) private var profile
@@ -1148,10 +1148,10 @@ struct GroupPage: View {
         .accessibilityHint("Opens the profile")
     }
 
-    /// Yours on the You tab; anyone else's on this stack.
+    /// Yours or anyone else's, on this stack.
     private func open(_ face: Face) {
         if face.me {
-            shell?.select(.you)
+            shell?.open(.profile)
         } else {
             opener?.open(FollowRow(targetType: .profile, targetId: face.id, name: face.name == "You" ? "" : face.name,
                                    kind: nil, picture: face.avatar, pictureKind: nil))

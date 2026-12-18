@@ -112,6 +112,9 @@ nonisolated enum Hue {
     static let inkSecondary  = Color(light: 0x6E6E6E, dark: 0x9C9A93)
     // borders, dividers
     static let hairline      = Color(light: 0xE7E7E4, dark: 0x33332E)
+    // a business page's kind chip and About pill: Nextdoor's outline, a touch warmer than its #D0D5DD; hairline is
+    // too faint on white (BP app backlog 67)
+    static let chipEdge      = Color(light: 0xD9D9DE, dark: 0x33332E)
     // inert fills, placeholders, skeletons
     static let fill          = Color(light: 0xF1F1EF, dark: 0x23231F)
     // a post's heart, comment and share pills: Nextdoor's cool grey (BP app like-comment-share)
@@ -279,11 +282,12 @@ nonisolated enum Hue {
 
     // MARK: Onboarding's deep step (BP app onboarding 48, mock v5)
 
-    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67): top, middle and bottom of a
-    /// full-screen gradient, real clouds banked low over it. White words and chrome on it; in the dark it stays.
-    static let daySkyTop    = Color(hex: 0x2F72BE)
-    static let daySkyMiddle = Color(hex: 0x4F95D8)
-    static let daySkyBottom = Color(hex: 0x8EC6F0)
+    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67; a third darker on his pick B,
+    /// 2026-12-17, onboarding 70, so the circles stand out): top, middle and bottom of a full-screen gradient, real
+    /// clouds banked low over it. White words and chrome on it; in the dark it stays.
+    static let daySkyTop    = Color(hex: 0x1B4A86)
+    static let daySkyMiddle = Color(hex: 0x2B62A6)
+    static let daySkyBottom = Color(hex: 0x5B93C9)
     /// The soft blue shadow under the white words on the sky, so a cloud behind them can't swallow them.
     static let daySkyShadow = Color(hex: 0x143C6E, alpha: 0.45)
     /// The chrome on it: faint white words (white at 78%), and the dashes' track.
@@ -356,6 +360,11 @@ nonisolated enum Hue {
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).
     static let blankAvatar   = Color(hex: 0xCBD2DA)
     static let blankAvatarFigure = Color(hex: 0xF4F5F9)
+    /// Your initials in your Profile's round button, when you have no photo: the App Store's Apps screen's lavender-blue,
+    /// top to bottom, white letters (BP app you-tab 17, references/profile-top-right). For that button only.
+    static let initialsTop    = Color(hex: 0xB1C3DF)
+    static let initialsBottom = Color(hex: 0x7D87BA)
+    static let initialsInk    = Color(hex: 0xFFFFFF)
     /// Onboarding's Name lines (BP app onboarding 66, `references/name-photo-today/index.html`): the line under an
     /// empty name and the grey word in it. For those steps only.
     static let nameLine     = Color(hex: 0xC9C9CC)

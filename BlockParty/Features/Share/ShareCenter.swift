@@ -329,6 +329,14 @@ final class ShareCenter: ObservableObject {
 }
 
 extension SharePayload {
+    /// A neighbour's post: its words over its photo, the poster's name and picture; from its card's share and from the
+    /// pill's Send after Post (BP app backlog 72).
+    static func post(words: String, name: String, photo: URL?, face: URL?) -> SharePayload {
+        SharePayload(story: ShareStory(title: words.isEmpty ? name : words, line: name, photo: photo,
+                                       mark: .of(face: face, name: name)),
+                     shareText: words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(words)")
+    }
+
     static func event(title: String, dateLabel: String, time: String?, location: String?) -> SharePayload {
         var text = "Come to \(title) with me. \(dateLabel)"
         if let time, !time.isEmpty { text += " at \(time)" }

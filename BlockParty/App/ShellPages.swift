@@ -84,6 +84,13 @@ struct ShellPages: ViewModifier {
                 TownPageView(shown: $0).timesOpen("town-page").modifier(ShellPage(session: session))
             }
             .navigationDestination(for: TownBoardRoute.self) { TownBoardPage(route: $0).modifier(ShellPage(session: session)) }
+            // Your Profile, from the round button at the top right of Town and Search (you-tab 17); switched to your
+            // Place, its page (business-accounts 14).
+            .navigationDestination(for: ProfileRoute.self) { _ in
+                OwnerYou(me: session.profile) { ProfileView(model: session.profile, likes: session.likes) }
+                    .timesOpen("you")
+                    .modifier(ShellPage(session: session))
+            }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // Settings' Following list (follows 02).

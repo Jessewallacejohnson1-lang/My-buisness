@@ -1,7 +1,7 @@
 //
 //  SchoolEventsTests.swift
-//  BlockPartyTests — a school's page (BP app school-search 05): its events card's Yesterday, Today and
-//  Upcoming, and the top folding into the bar on scroll.
+//  BlockPartyTests — a school's page as a feed (BP app school-feed 02): its chips, which game gets the big card, the
+//  words each small card says, and the top folding as it scrolls.
 //
 
 import XCTest
@@ -11,41 +11,70 @@ final class SchoolEventsTests: XCTestCase {
     /// Wednesday 2026-11-11, 3 PM in St. Joseph.
     private let now = Town.gregorian.date(from: DateComponents(year: 2026, month: 11, day: 11, hour: 15))!
 
-    private func event(_ id: String, _ date: String, _ time: String? = "4 PM") -> SchoolEvent {
-        SchoolEvent(id: id, title: "Event \(id)", day: Town.midnight(date)!, time: time, location: nil, symbol: "basketball")
-    }
-
-    func testTheCardOpensOnTodayWhenTodayHasAnEvent() {
-        let events = [event("a", "2026-11-11"), event("b", "2026-11-12")]
-        XCTAssertEqual(SchoolEvents.opening(events, now: now), .today)
-    }
-
-    func testTheCardOpensOnUpcomingWhenTodayHasNone() {
-        XCTAssertEqual(SchoolEvents.opening([event("a", "2026-11-10"), event("b", "2026-11-12")], now: now), .upcoming)
-        XCTAssertEqual(SchoolEvents.opening([], now: now), .upcoming)
-    }
-
-    /// The server sorts a time as words ("10 AM" before "9 AM"): the card sorts by the clock, one it can't read last
-    /// on its day, two at one time in the server's order (the activities').
-    func testTheSchoolsEventsSoonestFirst() {
-        let events = [event("game", "2026-11-12", "4 PM"), event("banquet", "2026-11-12", nil),
-                      event("late", "2026-11-12", "10 AM"), event("meet", "2026-11-12", "9 AM"),
-                      event("bowl", "2026-11-12", "4 PM"), event("next", "2026-11-16", "8 AM")]
-        XCTAssertEqual(SchoolEvents.sorted(events).map(\.id), ["meet", "late", "game", "bowl", "banquet", "next"])
-    }
-
-    func testEachSegmentShowsItsOwnDaysUnderTheirDate() {
-        let events = [event("last", "2026-11-10"), event("now", "2026-11-11"), event("a", "2026-11-12"),
-                      event("b", "2026-11-12", "5 PM"), event("c", "2026-11-16")]
-        func shown(_ day: SchoolDay) -> [String] {
-            SchoolEvents.days(events, on: day, now: now).map { "\(Town.day($0.day)): " + $0.events.map(\.id).joined(separator: ",") }
+    /// A card as `school_feed` sends it: an Event, a game when `final` or `game` is given, and its activity.
+    private func card(_ id: String, _ date: String, activity: String? = "bb", game: Bool = false,
+                      final: [Int]? = nil) throws -> SchoolFeed.Card {
+        var json: [String: Any] = ["id": id, "title": "Event \(id)", "event_date": date, "start_time": "4 PM",
+                                   "going_count": 0, "created_at": "2026-11-01T00:00:00Z"]
+        if game || final != nil {
+            var game: [String: Any] = ["sport": "Boys Basketball",
+                                       "teams": [["name": "Kennedy", "short": "Kennedy"], ["name": "North", "short": "North"]]]
+            if let final { game["final"] = final }
+            json["game"] = game
         }
-        XCTAssertEqual(shown(.yesterday), ["2026-11-10: last"])
-        XCTAssertEqual(shown(.today), ["2026-11-11: now"])
-        XCTAssertEqual(shown(.upcoming), ["2026-11-12: a,b", "2026-11-16: c"])
+        let event = try Supabase.decode(JSONSerialization.data(withJSONObject: json), as: UpcomingEvent.self)
+        return SchoolFeed.Card(event: event, activity: activity)
     }
 
-    /// Over the top's 168 pt (the logo four times the mock's) and 6 pt.
+    /// One chip per activity from today on, in the feed's order: yesterday's final on top gives none.
+    func testChipsAreEachActivityComingSoonestFirst() throws {
+        let coming = [try card("final", "2026-11-10", activity: "wrestle", final: [3, 1]),
+                      try card("a", "2026-11-11", activity: "bowl"), try card("b", "2026-11-12", activity: "bb"),
+                      try card("c", "2026-11-13", activity: "bowl"), try card("d", "2026-11-14", activity: nil)]
+        XCTAssertEqual(SchoolEvents.chips(coming, now: now), ["bowl", "bb"])
+    }
+
+    /// Only a game today, or yesterday's final, gets the big photo card (Jesse, 2026-12-17).
+    func testOnlyAGameTodayOrYesterdaysFinalIsBig() throws {
+        XCTAssertTrue(SchoolEvents.big(try card("today", "2026-11-11", game: true), now: now))
+        XCTAssertTrue(SchoolEvents.big(try card("final", "2026-11-10", final: [2, 1]), now: now))
+        XCTAssertFalse(SchoolEvents.big(try card("tomorrow", "2026-11-12", game: true), now: now))
+        XCTAssertFalse(SchoolEvents.big(try card("noScore", "2026-11-10", game: true), now: now), "no final: small")
+        XCTAssertFalse(SchoolEvents.big(try card("bowl", "2026-11-11"), now: now), "not a game: small")
+    }
+
+    /// A chip says the activity as a person does: no grades, no long name in brackets, no "Boys/Girls".
+    func testAChipSaysTheActivityPlainly() {
+        XCTAssertEqual(SchoolEvents.name("Boys Basketball 6-8"), "Boys Basketball")
+        XCTAssertEqual(SchoolEvents.name("PTO (Kennedy Community School Parent Teacher Organization)"), "PTO")
+        XCTAssertEqual(SchoolEvents.name("Boys/Girls Nordic Skiing"), "Nordic Skiing")
+        XCTAssertEqual(SchoolEvents.name("Sports Sampler Grade 6"), "Sports Sampler")
+        XCTAssertEqual(SchoolEvents.name("VEX Robotics"), "VEX Robotics")
+        XCTAssertEqual(SchoolEvents.name("Hockey - Girls"), "Girls Hockey")
+    }
+
+    /// The activity rides over a title only when the title doesn't name it (Mock 4: "Robotics" over the Rumble).
+    func testTheActivityShowsOnlyWhenTheTitleDoesntNameIt() {
+        XCTAssertEqual(SchoolEvents.label(title: "Rum River Middle School Rumble", activity: "VEX Robotics"), "VEX Robotics")
+        XCTAssertNil(SchoolEvents.label(title: "Knowledge Bowl", activity: "Knowledge Bowl 6-8"))
+        XCTAssertNil(SchoolEvents.label(title: "Boys Swim vs Willmar · JV", activity: "Boys Swimming 7-12"))
+        XCTAssertNil(SchoolEvents.label(title: "PTO Meeting at The House", activity: "PTO (Parent Teacher Organization)"))
+        XCTAssertEqual(SchoolEvents.label(title: "9th Annual Rogers Holiday Matness", activity: "Wrestling 7-12"), "Wrestling")
+        XCTAssertNil(SchoolEvents.label(title: "Anything", activity: nil))
+    }
+
+    /// At the school itself the place line is its room or nothing; anywhere else, as the Town card says it.
+    func testAPlaceAtTheSchoolIsItsRoomOrNothing() {
+        let school = "Kennedy Community School"
+        XCTAssertEqual(SchoolEvents.place(["Kennedy Community School Kennedy Gym"], school: school), ["Kennedy Gym"])
+        XCTAssertEqual(SchoolEvents.place(["Kennedy Community School, St. Joseph", school], school: school), [])
+        XCTAssertEqual(SchoolEvents.place([school], school: school), [])
+        XCTAssertEqual(SchoolEvents.place(["Rogers High School Fieldhouse"], school: school), ["Rogers High School Fieldhouse"])
+        XCTAssertEqual(SchoolEvents.place(["Buffalo Lake-Hector-Stewart High School"], school: school),
+                       ["Buffalo Lake-Hector-Stewart High School", "Buffalo Lake-Hector-Stewart High"], "a shorter try last")
+    }
+
+    /// Over the top's 168 pt (the logo four times the mock's) and 6 pt: the Schools step's sheet.
     func testTheTopFoldsIntoTheBarOverItsHeight() {
         XCTAssertEqual(SchoolFold.progress(-40), 0, "a pull down leaves it open")
         XCTAssertEqual(SchoolFold.progress(0), 0)
@@ -67,35 +96,9 @@ final class SchoolEventsTests: XCTestCase {
         XCTAssertEqual(TeamPage.brighter(0xA0A0A0, by: 2), 0xFFFFFF, "no channel past full")
     }
 
-    /// Upcoming shows every coming event the reads found: no ticket asks for a cap (the run's review).
-    func testUpcomingShowsEveryComingEvent() {
-        let events = (12...18).map { event("d\($0)", "2026-11-\($0)") }
-        let shown = SchoolEvents.days(events, on: .upcoming, now: now).flatMap(\.events).map(\.id)
-        XCTAssertEqual(shown, ["d12", "d13", "d14", "d15", "d16", "d17", "d18"])
-    }
-
-    /// Before "See all" the card shows its first five events, their days' headings kept (Jesse, 2026-11-12: "i agree
-    /// to all", the next 5 with See all); a day cut in the middle keeps only the events that fit.
-    func testBeforeSeeAllTheCardShowsTheFirstFiveEvents() {
-        let events = [event("a", "2026-11-12"), event("b", "2026-11-12"), event("c", "2026-11-13"),
-                      event("d", "2026-11-14"), event("e", "2026-11-14"), event("f", "2026-11-14"), event("g", "2026-11-15")]
-        let days = SchoolEvents.days(events, on: .upcoming, now: now)
-        let first = SchoolEvents.first(SchoolEvents.shown, of: days)
-        XCTAssertEqual(first.flatMap(\.events).map(\.id), ["a", "b", "c", "d", "e"])
-        XCTAssertEqual(first.count, 3, "the 14th keeps its heading over the two that fit")
-        XCTAssertEqual(SchoolEvents.first(SchoolEvents.shown, of: Array(days.prefix(2))).flatMap(\.events).count, 3,
-                       "fewer than five: all of them, and no See all")
-    }
-
-    /// The card's days turn at the Town's midnight, whatever the phone's zone: tomorrow's game is Upcoming at
-    /// 11:59 PM and Today a minute past midnight, so a card left open overnight moves it.
-    func testTheDaysTurnAtTheTownsMidnight() {
-        let game = [event("game", "2026-11-12")]
-        let beforeMidnight = Town.gregorian.date(from: DateComponents(year: 2026, month: 11, day: 11, hour: 23, minute: 59))!
-        let afterMidnight = beforeMidnight.addingTimeInterval(120)
-        XCTAssertEqual(SchoolEvents.days(game, on: .upcoming, now: beforeMidnight).count, 1)
-        XCTAssertEqual(SchoolEvents.days(game, on: .today, now: afterMidnight).count, 1)
-        XCTAssertEqual(SchoolEvents.opening(game, now: afterMidnight), .today)
+    /// The first card sits 172 pt from the screen's top under the 62 pt clock (Mock 4).
+    func testTheFeedStartsUnderTheRowAndChips() {
+        XCTAssertEqual(SchoolFeedMetric.top + 62, 172)
     }
 
     /// A title keeps its words but not the middle-school tag the mock leaves off: the school's page is its level.

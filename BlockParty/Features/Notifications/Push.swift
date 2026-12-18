@@ -92,7 +92,7 @@ enum Push {
         case bell
         /// Your post's review: the Town feed, where a post that went live shows.
         case town
-        /// A Claim (business-accounts 04): You, where Jesse's Review and an owner's Place are.
+        /// A Claim (business-accounts 04): your Profile, where Jesse's Review and an owner's Place are.
         case you
 
         /// From the alert's payload (`send-push`): its `chat`, else what its `kind` opens, else its `link`.

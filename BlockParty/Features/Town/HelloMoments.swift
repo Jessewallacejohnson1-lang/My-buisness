@@ -161,15 +161,7 @@ enum TickHaptics {
 
     /// Silent in Low Power Mode, as every buzz in the app is (`Haptics`, spec §10).
     static func play() {
-        guard !ProcessInfo.processInfo.isLowPowerModeEnabled,
-              CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
-        do {
-            if engine == nil {
-                let made = try CHHapticEngine()
-                made.isAutoShutdownEnabled = true
-                engine = made
-            }
-            try engine?.start()
+        run(fallback: { Haptics.success() }) {
             let ring = HelloTick.ringTime
             let rise = CHHapticEvent(eventType: .hapticContinuous, parameters: [
                 CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.6),
@@ -183,10 +175,41 @@ enum TickHaptics {
                 CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
                 CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.9),
             ], relativeTime: ring + HelloTick.popTime + HelloTick.checkTime)
-            let pattern = try CHHapticPattern(events: [rise, click], parameterCurves: [swell])
-            try engine?.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
+            return try CHHapticPattern(events: [rise, click], parameterCurves: [swell])
+        }
+    }
+
+    /// The Post button's check coming in (BP app backlog 64): one smooth swell and no click, soft (sharpness 0.15),
+    /// rising from 0.3 to 0.75 and fading to nothing over 0.35 s (Jesse: "smooth"; values guessed, his yes).
+    static func swell() {
+        run(fallback: { Haptics.light() }) {
+            let hum = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.15),
+            ], relativeTime: 0, duration: 0.35)
+            let rise = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
+                .init(relativeTime: 0, value: 0.3),
+                .init(relativeTime: 0.21, value: 0.75),
+                .init(relativeTime: 0.35, value: 0),
+            ], relativeTime: 0)
+            return try CHHapticPattern(events: [hum], parameterCurves: [rise])
+        }
+    }
+
+    /// Plays a pattern on the one engine, made the first time; `fallback` when it can't.
+    private static func run(fallback: @MainActor () -> Void, _ pattern: () throws -> CHHapticPattern) {
+        guard !ProcessInfo.processInfo.isLowPowerModeEnabled,
+              CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        do {
+            if engine == nil {
+                let made = try CHHapticEngine()
+                made.isAutoShutdownEnabled = true
+                engine = made
+            }
+            try engine?.start()
+            try engine?.makePlayer(with: pattern()).start(atTime: CHHapticTimeImmediate)
         } catch {
-            Haptics.success()
+            fallback()
         }
     }
 }

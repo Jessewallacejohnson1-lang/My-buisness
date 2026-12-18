@@ -270,28 +270,52 @@ final class SearchModelTests: XCTestCase {
                        "a website with no address never hides the one after it")
     }
 
-    /// The logo rests at the left with its middle on the cover's foot, a person's picture's spot (profile-left 03):
-    /// Luma's cover, 228 pt down a 402 pt phone, with a straight edge; its 80 pt disc 20 pt from the side, the logo
-    /// 70 pt square inside it.
+    /// The logo rests at the left with its middle on the cover's foot (backlog 67, Mock 3): Places' photo, 239 pt
+    /// tall on a 402 pt phone, under the 24 pt blurred band, so the foot is 263 pt down; its 96 pt disc 20 pt from
+    /// the side, the logo 86 pt square inside it.
     func testTheLogoRestsAtTheLeftOnTheCoversFoot() {
         let logo = BusinessPage.logo(width: 402, top: 62, cover: true)
-        XCTAssertEqual(logo.width, 70)
-        XCTAssertEqual(logo.midX, 60, accuracy: 0.01)
-        XCTAssertEqual(logo.midY, 228, accuracy: 0.2)
-        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: true), 228, accuracy: 0.2)
+        XCTAssertEqual(logo.width, 86)
+        XCTAssertEqual(logo.midX, 68, accuracy: 0.01)
+        XCTAssertEqual(logo.midY, 263.4, accuracy: 0.2)
+        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: true), 263.4, accuracy: 0.2)
+    }
+
+    /// The photo under the band keeps Places' shape at any width, and the band is the same 24 pt.
+    func testTheCoverIsPlacesPhotoUnderTheBlurredBand() {
+        XCTAssertEqual(BusinessPage.edge(width: 393, top: 59, cover: true), 24 + 234, accuracy: 0.01)
+        XCTAssertEqual(BusinessPage.edge(width: 440, top: 62, cover: true) - BusinessPage.blurBand, 440 * 234 / 393,
+                       accuracy: 0.01)
     }
 
     /// With no cover the logo starts at the top, as a person's picture: its disc's top 56 pt under the safe
-    /// area, its middle 158 pt down (the mock's).
+    /// area, its middle 166 pt down.
     func testWithNoCoverTheLogoSitsAtTheTop() {
         let logo = BusinessPage.logo(width: 402, top: 62, cover: false)
-        XCTAssertEqual(logo.midX, 60, accuracy: 0.01)
-        XCTAssertEqual(logo.midY, 158, accuracy: 0.01)
-        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: false), 158)
+        XCTAssertEqual(logo.midX, 68, accuracy: 0.01)
+        XCTAssertEqual(logo.midY, 166, accuracy: 0.01)
+        XCTAssertEqual(BusinessPage.edge(width: 402, top: 62, cover: false), 166)
     }
 
-    /// On its disc a logo's ink, its file's empty border left out, is the mock's 66 pt across; a square's
-    /// corners stay inside the disc, so it sits smaller.
+    /// Under the name, what it is for its chip and the real follower count beside it; no kind, the count alone;
+    /// neither, no line (backlog 67).
+    func testTheKindLineIsAChipAndTheCount() {
+        let both = BusinessPage.kindLine(kind: "Brewery", followers: 1)
+        XCTAssertEqual(both?.chip, "Brewery")
+        XCTAssertEqual(both?.count, "1 follower")
+        let countOnly = BusinessPage.kindLine(kind: nil, followers: 128)
+        XCTAssertNil(countOnly?.chip)
+        XCTAssertEqual(countOnly?.count, "128 followers")
+        let emptyKind = BusinessPage.kindLine(kind: "", followers: 2)
+        XCTAssertNil(emptyKind?.chip, "an empty kind draws no empty chip")
+        XCTAssertEqual(BusinessPage.kindLine(kind: "Cajun", followers: 0)?.chip, "Cajun")
+        XCTAssertNil(BusinessPage.kindLine(kind: "Cajun", followers: 0)?.count, "never a zero")
+        XCTAssertNil(BusinessPage.kindLine(kind: nil, followers: 0))
+        XCTAssertNil(BusinessPage.kindLine(kind: "", followers: 0))
+    }
+
+    /// On its disc a logo's ink, its file's empty border left out, is Mock 3's 71 pt across; a square's corners stay
+    /// inside the disc, so it sits smaller.
     func testTheLogoOnItsDiscIsTheMocksSize() {
         func shown(_ draw: (CGContext, CGRect) -> Void, _ name: String) -> CGFloat {
             let format = UIGraphicsImageRendererFormat()
@@ -303,8 +327,8 @@ final class SearchModelTests: XCTestCase {
             let grow = BusinessPage.logoGrow(file, url: URL(string: "https://example.com/\(name).png")!)
             return BusinessPage.logoSide * grow * 120 / 200
         }
-        XCTAssertEqual(shown({ $0.fillEllipse(in: $1) }, "badge"), 66, accuracy: 3)
-        XCTAssertEqual(shown({ $0.fill($1) }, "square"), 50, accuracy: 3, "70 pt circle: a square's corners on it")
+        XCTAssertEqual(shown({ $0.fillEllipse(in: $1) }, "badge"), 71, accuracy: 3)
+        XCTAssertEqual(shown({ $0.fill($1) }, "square"), 61, accuracy: 3, "86 pt circle: a square's corners on it")
     }
 
     /// The Group, Town and school pages keep their own cover (profile-left 03 gives a Place's its own shape).
@@ -1000,111 +1024,8 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.recents.first?.id, "b:cc", "a board opened is a recent")
     }
 
-    /// The first row's name and how long it lasts: morning from 5 to noon, afternoon to 5 PM, then
-    /// tonight until 5 the next morning.
-    func testPartOfTheDay() {
-        XCTAssertEqual(SearchModel.dayPart(at(3, 5)).title, "This morning")
-        XCTAssertEqual(SearchModel.dayPart(at(3, 11, 59)).ends, at(3, 12))
-        XCTAssertEqual(SearchModel.dayPart(at(3, 12)).title, "This afternoon")
-        XCTAssertEqual(SearchModel.dayPart(at(3, 17)).title, "Tonight")
-        XCTAssertEqual(SearchModel.dayPart(at(3, 20, 59)).ends, at(4, 5))
-        XCTAssertEqual(SearchModel.dayPart(at(3, 21)).title, "Tomorrow", "from 9 PM, tomorrow's (first-look 05)")
-        XCTAssertEqual(SearchModel.dayPart(at(3, 23)).ends, at(5, 5))
-        XCTAssertEqual(SearchModel.dayPart(at(4, 2)).title, "Tonight")
-        XCTAssertEqual(SearchModel.dayPart(at(4, 2)).ends, at(4, 5))
-    }
-
-    /// The part of the day's row: today's Events on now first, then those starting before it ends,
-    /// all-day ones last; then the places open now with a page and a photo; ten at most.
-    func testHappeningNow() {
-        let model = SearchModel(supabase: supabase, defaults: defaults)
-        var open = poi("stjoe-blend", "The Local Blend", .food, "coffee_shop", logo: logo(), entry: "blend")
-        open.hours = PlaceHours(days: Array(repeating: [7 * 60 ..< 14 * 60], count: 7))
-        var shut = poi("stjoe-bar", "Bad Habit", .food, "brewery", logo: logo(), entry: "bar")
-        shut.hours = PlaceHours(days: Array(repeating: [16 * 60 ..< 22 * 60], count: 7))
-        var bare = poi("stjoe-nophoto", "No Photo", .food, "restaurant", logo: logo(), entry: "none")
-        bare.hours = open.hours
-        model.show([open, shut, bare], photos: ["blend": [picture("blend")], "bar": [picture("bar")]])
-        model.show(events: [card("Talk", time: "11 AM"), card("Class", time: "9:30 AM"), card("Vote", allDay: true),
-                            card("No photo", time: "10:30 AM", photo: false),
-                            card("Bingo", time: "6:30 PM"), card("Tomorrow", day: "2026-11-04", time: "9 AM")],
-                   now: at(3, 10))
-        let row = model.happening(at: at(3, 10))
-        XCTAssertEqual(row.map(\.name), ["Class", "Talk", "Vote", "The Local Blend"])
-        // The 11 AM talk is an hour off at 10, so it counts down (BP app happening-now 07).
-        XCTAssertEqual(row.map(\.sub), ["Now", "In 60 min", "All day", "Open till 2 PM"])
-        XCTAssertEqual(row.last?.photo, .saved(picture("blend")))
-        XCTAssertEqual(model.happening(at: at(3, 18)).map(\.name), ["Bingo", "Vote", "Bad Habit"],
-                       "tonight: the evening's, and what's open then")
-        model.show(events: (0..<12).map { card("E\($0)", time: "11 AM") }, now: at(3, 10))
-        XCTAssertEqual(model.happening(at: at(3, 10)).count, SearchModel.restRowMax)
-    }
-
-    /// From 9 PM the first row is tomorrow's Events, timed first in the Town feed's order, each its time alone; an
-    /// exhibit on for weeks and tonight's leave it. Anywhere else, an exhibit begun before today says "Until Thu",
-    /// never its first day's "2 PM" (first-look 05).
-    func testAfterNinePMTheRowIsTomorrows() {
-        let model = SearchModel(supabase: supabase, defaults: defaults)
-        var exhibit = card("Exhibit", day: "2026-11-01", time: "2 PM")
-        exhibit.endAt = at(20, 17)
-        exhibit.liveKind = false   // an exhibit, as live: not "Now" all day
-        var festival = card("Festival", time: "9 AM")
-        festival.endAt = at(5, 18)
-        model.show(events: [exhibit, festival, card("Bingo", time: "6:30 PM"), card("Fair", day: "2026-11-04", allDay: true),
-                            card("Jazz", day: "2026-11-04", time: "7:30 PM"), card("Choir", day: "2026-11-04", time: "5:30 PM"),
-                            card("Late", day: "2026-11-05", time: "1 AM"), card("Friday", day: "2026-11-06", time: "9 AM")],
-                   now: at(3, 21, 30))
-        let row = model.happening(at: at(3, 21, 30)).filter { $0.kind == .event }
-        XCTAssertEqual(row.map(\.name), ["Jazz", "Choir", "Late", "Fair"])
-        XCTAssertEqual(row.map { $0.line(at(3, 21, 30)) }, ["7:30 PM", "5:30 PM", "1 AM", "All day"])
-        XCTAssertEqual(model.happening(at: at(3, 10)).first { $0.name == "Exhibit" }?.line(at(3, 10)), "Until Nov 20",
-                       "the exhibit, in the morning, says how long it runs")
-    }
-
-    /// New in St. Joseph: the Events with a photo added in the last week, newest first, without games,
-    /// a repeating series or what the part of the day's row shows, ten on the row and all on its page.
-    func testNewThisWeek() {
-        let model = SearchModel(supabase: supabase, defaults: defaults)
-        let now = at(3, 10)
-        model.show(events: [card("Old", day: "2026-11-20", added: at(1, 9) - 7 * 24 * 3600),
-                            card("Concert", day: "2026-11-20", added: at(2, 9)),
-                            card("Market", day: "2026-11-21", added: at(3, 8)),
-                            card("Game", day: "2026-11-20", added: at(3, 8), game: true),
-                            card("Yoga", day: "2026-11-20", added: at(3, 8), repeats: "Every Tuesday"),
-                            card("Bare", day: "2026-11-20", added: at(3, 9), photo: false),
-                            card("Unknown", day: "2026-11-20")], now: now)
-        XCTAssertEqual(model.fresh(at: now).map(\.name), ["Market", "Concert"], "a row of photos")
-        XCTAssertEqual(model.fresh(at: now, without: model.row(.event).filter { $0.name == "Market" }).map(\.name),
-                       ["Concert"], "not what the row above shows")
-        model.show(events: (0..<14).map { card("E\($0)", day: "2026-11-20", added: at(3, 9) - Double($0) * 60) }, now: now)
-        XCTAssertEqual(model.fresh(at: now).map(\.name), (0..<10).map { "E\($0)" })
-        XCTAssertEqual(model.fresh(at: now, all: true).count, 14)
-    }
-
-    /// Around town: every Event with a photo and every place with a page, by its cover, whole blocks
-    /// of five; the same seed deals the same grid (back from an Event page), another seed reshuffles.
-    func testAroundTown() {
-        let model = SearchModel(supabase: supabase, defaults: defaults)
-        model.show([poi("stjoe-blend", "The Local Blend", .food, "coffee_shop", logo: logo(), entry: "blend"),
-                    poi("stjoe-shop", "Lee's Ace", .business, "hardware_store", logo: logo(), entry: "shop"),
-                    poi("stjoe-nophoto", "No Photo Place", .food, "restaurant", entry: "nophoto")],
-                   photos: ["blend": [picture("blend")], "shop": [picture("shop"), picture("shop2")]])
-        // Eight Events and two places: exactly two blocks, so no shuffle can cut the one looked for below.
-        model.show(events: (0..<8).map { card("E\($0)", day: "2026-11-20") } + [card("No photo", day: "2026-11-20", photo: false)],
-                   now: at(3, 10))
-        let grid = model.aroundTown(seed: 7)
-        XCTAssertEqual(grid.count, 10, "8 Events and 2 places with a page")
-        XCTAssertFalse(grid.contains { $0.name == "No photo" || $0.name == "No Photo Place" }, "never a tile with nothing to show")
-        XCTAssertEqual(grid.first { $0.name == "Lee's Ace" }.map(\.photo) ?? nil, .saved(picture("shop")), "a business by its cover")
-        XCTAssertEqual(model.aroundTown(seed: 7).map(\.id), grid.map(\.id))
-        XCTAssertNotEqual(model.aroundTown(seed: 8).map(\.id), grid.map(\.id))
-        // One more leaves a block short: only whole blocks show.
-        model.show(events: (0..<9).map { card("E\($0)", day: "2026-11-20") }, now: at(3, 10))
-        XCTAssertEqual(model.aroundTown(seed: 7).count, 10, "11 to deal, two whole blocks")
-    }
-
     /// A Thin place taken out (BP app thin-places 03): `places.thin_at` as Postgres sends it reads without failing the
-    /// places; the place leaves the rows, the pills, the part of the day's row, Around town and Follow's circles, and
+    /// places; the place leaves the rows, the pills and Follow's circles, and
     /// typing still finds it, here and in Follow's search box.
     func testAThinPlaceTakenOutIsFoundOnlyByTyping() throws {
         let json = """
@@ -1124,9 +1045,6 @@ final class SearchModelTests: XCTestCase {
         model.show(pois, photos: ["st-joe-mini-storage": [picture("storage")]])
         XCTAssertTrue(model.row(.business).isEmpty, "off the logo wall")
         XCTAssertFalse(model.chips.contains(.businesses), "no pill with only it behind it")
-        XCTAssertFalse(model.happening(at: at(3, 10)).contains { $0.name == "St Joe Mini-Storage" }, "open, but not shown")
-        model.show(events: (0..<9).map { card("E\($0)", day: "2026-11-20") }, now: at(3, 10))
-        XCTAssertEqual(model.aroundTown(seed: 7).count, 5, "9 Events and no place: one whole block")
         XCTAssertEqual(model.matches(for: "mini storage", in: .all).first?.name, "St Joe Mini-Storage", "typing finds it")
         XCTAssertEqual(model.matches(for: "storage", in: .businesses).first?.placeID, "a", "its page opens from the row")
 

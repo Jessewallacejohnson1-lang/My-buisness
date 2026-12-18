@@ -454,20 +454,20 @@ struct CommunityAPI {
         return lines
     }
 
-    /// Past the ranked feed (town-feed 23): the 20 soonest Events past their show-from day, in the
-    /// feed's own rows, under the same rules. Never kept on disk.
+    /// Past the ranked feed, for the mix (town-feed 92): every Event of the next 30 days not yet at its show-from
+    /// day, in the feed's own rows, under the same rules. Never kept on disk.
     func getTownFeedLater() async throws -> [TownFeedRow] {
         let data = try await db.rpc("get_town_feed", ["p_news": false, "p_later": true], anon: true)
         return try Self.townFeedRows(from: data)
     }
 
-    /// One round past the later Events (town-feed 23): places to try and repeats, as kinds and ids
-    /// in `get_town_more`'s order. `opened`: the places whose page this phone opened, which go last;
-    /// `shown`: the ids of the list on screen, the only ones a repeat can be. Ids that aren't the
-    /// database's (samples) are left out, as a list of them would be refused.
-    func getTownMore(round: Int, opened: [String], shown: [String]) async throws -> [TownMoreRow] {
-        let ids = { (ids: [String]) in ids.filter { UUID(uuidString: $0) != nil } }
-        let data = try await db.rpc("get_town_more", ["p_round": round, "p_opened": ids(opened), "p_shown": ids(shown)],
+    /// One round of the mix (town-feed 92), as kinds and ids in `get_town_more`'s order. `shown`: the Events the
+    /// phone holds, the list's in its order then the later ones, the only ones a round can be; `last`: the last ones
+    /// the column showed, kept out of the round's first 20. Live, ids that aren't the database's are left out, as a
+    /// list of them would be refused; the samples' answer takes their own.
+    func getTownMore(round: Int, shown: [String], last: [String]) async throws -> [TownMoreRow] {
+        let ids = { (ids: [String]) in self.db.mode == .live ? ids.filter { UUID(uuidString: $0) != nil } : ids }
+        let data = try await db.rpc("get_town_more", ["p_round": round, "p_shown": ids(shown), "p_last": ids(last)],
                                     anon: true)
         return try JSONDecoder().decode([TownMoreRow].self, from: data)
     }
@@ -868,6 +868,23 @@ struct CommunityAPI {
         }
     }
 
+    /// Your own posts already up, oldest first, as `read events` lets you read your own rows: the pill's firsts and
+    /// milestones after Post (BP app backlog 72), all but `post`, the one just sent. nil when the read fails, so no first is guessed.
+    func myPosts(leaving post: String) async -> [PostLines.Own]? {
+        struct Row: Decodable { let createdAt: String; let imageUrl: String?; let asPlace: String?; let asPage: String? }
+        guard let uid = try? db.userID else { return nil }
+        let query: Supabase.Query = [("select", "created_at,image_url,as_place,as_page"), ("submitted_by", "eq.\(uid)"),
+                                     ("kind", "eq.post"), ("status", "eq.approved"), ("id", "neq.\(post)"),
+                                     ("order", "created_at.asc"),
+                                     ("limit", "200")]
+        guard let rows: [Row] = try? Supabase.decode(await db.rest("club_events", query)) else { return nil }
+        return rows.compactMap { row in
+            DateHelpers.timestamp(row.createdAt).map {
+                PostLines.Own(created: $0, photo: row.imageUrl?.isEmpty == false, place: row.asPlace ?? row.asPage)
+            }
+        }
+    }
+
     /// The instant check on your own pending Event (`moderate-post` `submit`, BP app town-plus): live,
     /// or no with the reason. Anything else, the day's 10 used or no answer, leaves it waiting
     /// for Review.
@@ -1109,9 +1126,24 @@ struct CommunityAPI {
         return try? Supabase.decode(data)
     }
 
-    /// One activity's coming events, soonest first: its row's arrow (school-activities 02).
-    func activityEvents(_ id: String) async throws -> [TeamProfile.ActivityEvent] {
-        try Supabase.decode(await db.rpc("activity_events", ["p_activity": id], anon: true))
+    /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read by anyone,
+    /// as you when signed in, so each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
+    func schoolFeed(_ id: String) async throws -> SchoolFeed? {
+        struct Row: Decodable {
+            let event: UpcomingEvent?
+            let activity: String?
+            private enum Keys: String, CodingKey { case activity }
+            init(from decoder: Decoder) throws {
+                event = try? UpcomingEvent(from: decoder)
+                activity = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .activity)
+            }
+        }
+        struct Read: Decodable { let coming: [Row]; let past: [Row] }
+        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id], anon: true))
+        func cards(_ rows: [Row]) -> [SchoolFeed.Card] {
+            rows.compactMap { row in row.event.map { SchoolFeed.Card(event: $0, activity: row.activity) } }
+        }
+        return read.map { SchoolFeed(coming: cards($0.coming), past: cards($0.past)) }
     }
 
     /// The Town's own page or its City's (follows 04), or another by its id (a campus calendar's,

@@ -34,9 +34,10 @@ private typealias Tab = BlockParty.Tab
 final class TabBarTests: XCTestCase {
 
     func testEachBarHasItsDestinationsInOrder() {
-        XCTAssertEqual(Tab.bar(business: false), [.town, .friends, .search, .you])
+        // You left the bar on 2026-12-17 for the round button at the top right (you-tab 17).
+        XCTAssertEqual(Tab.bar(business: false), [.town, .friends, .search])
         // An Owner's Create tab left on 2026-12-14: the Post button posts (you-tab 15).
-        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .search, .you])
+        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .search])
     }
 
     func testTheBarDrawsOneSlotPerTab() throws {
@@ -72,13 +73,13 @@ final class TabBarTests: XCTestCase {
                 let bubble = TabBarMetric.bubbleWidth(capsuleWidth: width, tabs: tabs)
                 let centre = { (tab: Tab) in TabBarMetric.centreX(of: tab, capsuleWidth: width, tabs: tabs) }
                 XCTAssertEqual(centre(.town) - bubble / 2, 9, accuracy: 0.001, "first bubble at \(width)")
-                XCTAssertEqual(centre(.you) + bubble / 2, width - 9, accuracy: 0.001, "last bubble at \(width)")
+                XCTAssertEqual(centre(.search) + bubble / 2, width - 9, accuracy: 0.001, "last bubble at \(width)")
                 XCTAssertEqual(centre(.search) - centre(.town), bubble * CGFloat(tabs.firstIndex(of: .search)!),
                                accuracy: 0.001, "even slots at \(width)")
             }
         }
-        XCTAssertEqual(TabBarMetric.bubbleWidth(capsuleWidth: 351, tabs: bar), (351 - 18) / 4, accuracy: 0.001,
-                       "a neighbour's four tabs share the same bar evenly")
+        XCTAssertEqual(TabBarMetric.bubbleWidth(capsuleWidth: 351, tabs: bar), (351 - 18) / 3, accuracy: 0.001,
+                       "a neighbour's three tabs share the same bar evenly")
     }
 
     /// Picks by x alone. Apple's bar switches on a release 150pt ABOVE it (Air
@@ -96,7 +97,7 @@ final class TabBarTests: XCTestCase {
                 XCTAssertEqual(TabBarMetric.tab(atX: midpoint + 1, capsuleWidth: width, tabs: tabs), right)
             }
             XCTAssertEqual(TabBarMetric.tab(atX: -60, capsuleWidth: width, tabs: tabs), .town)
-            XCTAssertEqual(TabBarMetric.tab(atX: width + 60, capsuleWidth: width, tabs: tabs), .you)
+            XCTAssertEqual(TabBarMetric.tab(atX: width + 60, capsuleWidth: width, tabs: tabs), .search)
         }
     }
 
@@ -106,7 +107,7 @@ final class TabBarTests: XCTestCase {
     func testLensCentreFollowsFingerAndClampsAtTheEnds() {
         let width: CGFloat = 351
         let first = TabBarMetric.centreX(of: .town, capsuleWidth: width, tabs: bar) - 9
-        let last = TabBarMetric.centreX(of: .you, capsuleWidth: width, tabs: bar) + 9
+        let last = TabBarMetric.centreX(of: .search, capsuleWidth: width, tabs: bar) + 9
         for finger in stride(from: CGFloat(75), through: 275, by: 25) {
             XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width, tabs: bar), finger, accuracy: 0.001)
         }

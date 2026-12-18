@@ -124,11 +124,12 @@ final class TownFeed {
     /// Every game's newest score: the feed holds its games there while it's on screen, and its cards
     /// carry what it says (codebase-health-2 08). nil in tests that don't need it.
     private let live: LiveGames?
-    /// Past the ranked list (town-feed 23): the later Events, each round's order (given the places this
-    /// phone opened, which go last, and the list's ids, the only repeats), and those opened places.
+    /// Past the ranked list, the mix (town-feed 92): the later Events, and each round's order given the round, the
+    /// Events this phone holds (the list's in its order, then the later ones) and the last ones the column showed.
     private let readLater: () async throws -> [TownFeedEntry]
     private let readMore: (Int, [String], [String]) async throws -> [TownMoreRow]
-    private let opened: () -> [String]
+    /// Waits out `retryWait` before a failed round is asked once more by itself; a test's comes back at once.
+    private let waitToRetry: (TimeInterval) async -> Void
     /// Keeps which Events of the day have had their one showing (town-feed 41), on the phone for the day.
     private let keepPosters: ([String]) -> Void
     /// Those shown so far, and those that have left the top: they go only when a fresh order lands, so
@@ -150,7 +151,7 @@ final class TownFeed {
          live: LiveGames? = nil,
          readLater: @escaping () async throws -> [TownFeedEntry] = { [] },
          readMore: @escaping (Int, [String], [String]) async throws -> [TownMoreRow] = { _, _, _ in [] },
-         opened: @escaping () -> [String] = { [] },
+         waitToRetry: @escaping (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
          deletePost: @escaping (TownPost) async throws -> Void = { _ in },
          postersShown: [String] = [],
          keepPosters: @escaping ([String]) -> Void = { _ in },
@@ -166,25 +167,29 @@ final class TownFeed {
         self.live = live
         self.readLater = readLater
         self.readMore = readMore
-        self.opened = opened
+        self.waitToRetry = waitToRetry
         hides = FeedHides(choose: choose, readMuted: readMuted, deletePost: deletePost)
         views = FeedViews(send: send)
     }
 
     /// The live feed, or under DEBUG `-town-samples` the sample events, which the client answers in the server's
-    /// shape (`TownFixtures.feedRows`), so design work has photos under the chrome and never reads the live database;
-    /// `-town-offline` keeps the samples on screen as from a last visit, with every read failing as the client says.
-    /// Every read and write goes through `supabase`, the session's one client (`AppSession`), which alone knows which
-    /// it is.
+    /// shape (`TownFixtures.feedRows`, and past the line `laterRows` and the mix's rounds), so design work has photos
+    /// under the chrome and never reads the live database; `-town-offline` keeps the samples on screen as from a last
+    /// visit, with every read failing as the client says. Every read and write goes through `supabase`, the session's
+    /// one client (`AppSession`), which alone knows which it is.
     convenience init(supabase: Supabase, actions: RealLifeActions? = nil, live: LiveGames? = nil) {
         let api = CommunityAPI(supabase)
+        let readLater: () async throws -> [TownFeedEntry] = { try await api.getTownFeedLater().map(TownFeed.entry) }
+        let readMore: (Int, [String], [String]) async throws -> [TownMoreRow] = {
+            try await api.getTownMore(round: $0, shown: $1, last: $2)
+        }
         #if DEBUG
         if supabase.mode != .live {
             // Mute and the Muted list kept in memory, so the Eyes pass shows both (ticket 21).
             let mutes = SampleMutes()
             self.init(read: { try await api.getTownFeed().map(TownFeed.entry) },
                       kept: { supabase.mode.keepsSamples ? TownFixtures.townEntries() : nil }, actions: actions,
-                      choose: mutes.choose, readMuted: { mutes.list }, live: live)
+                      choose: mutes.choose, readMuted: { mutes.list }, live: live, readLater: readLater, readMore: readMore)
             return
         }
         #endif
@@ -199,14 +204,16 @@ final class TownFeed {
                   choose: { try await api.feedChoice($0) },
                   readMuted: { try await api.mutedHosts() },
                   live: live,
-                  readLater: { try await api.getTownFeedLater().map(TownFeed.entry) },
-                  readMore: { try await api.getTownMore(round: $0, opened: $1, shown: $2) },
-                  opened: { OpenedPlaces.ids },
+                  readLater: readLater,
+                  readMore: readMore,
                   deletePost: { try await api.deletePost($0.id, photos: $0.photos.count) },
                   postersShown: TownFeedCache.postersShown(),
                   keepPosters: { TownFeedCache.save(postersShown: $0) },
                   top: top)
     }
+
+    /// A neighbour's post the feed shows, by its id: your post's pill and bell row open it (BP app backlog 64).
+    func post(_ id: String) -> TownPost? { shown.lazy.compactMap(\.post).first { $0.id == id } }
 
     /// What's still on, events and news, in the database's order: not an event you hid, nor
     /// anything from a host you muted (ticket 21). A game's card carries its newest score.
@@ -234,74 +241,86 @@ final class TownFeed {
 
     /// The Town feed's column at `now`: your Event of the day on top, the first of `picks` still
     /// on or to come that hasn't had its one showing, unless you're Going (town-feed 41), never one you
-    /// hid or whose host you muted (ticket 21); then the list.
-    /// Past the ranked list, its places as Search holds them (`places`, by `places.id`), town-feed 23.
+    /// hid or whose host you muted (ticket 21); then the list, then past its line the mix (town-feed 92).
     /// Under the poster, the next `GoingSection.shown` of `going` (yours, soonest first) not over and not the poster's.
-    func column(eventOfTheDay picks: [DailyEvent], now: Date,
-                places: (String) -> SearchItem? = { _ in nil }, going: [DailyEvent] = []) -> [TownFeedItem] {
+    func column(eventOfTheDay picks: [DailyEvent], now: Date, going: [DailyEvent] = []) -> [TownFeedItem] {
         let top = DailyEvent.showing(picks.filter { !hides.isHidden($0.item) && (!postersGone.contains($0.id) || $0.item.isJoined) },
                                      now: posterClock(at: now), limit: 1).first
         posterOnTop = top?.id
         let ranked = shown
         let next = going.filter { $0.id != top?.id && !$0.isOver(posterClock(at: now)) }.prefix(GoingSection.shown)
-        return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item)) + past(ranked, places: places)
+        return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item)) + past(ranked)
     }
 
-    // MARK: After the best (town-feed 23)
+    // MARK: The mix (town-feed 92)
 
-    /// The 20 soonest Events past their show-from day, read once the ranked list's end comes near.
+    /// The Events of the next 30 days not yet at their show-from day, read once the ranked list's end comes near.
     private(set) var later: [TownFeedEntry] = []
-    /// Each round past them, in `get_town_more`'s order: places to try and repeats.
+    /// Each round of the mix, in `get_town_more`'s order: Events the list or `later` holds.
     private(set) var rounds: [[TownMoreRow]] = []
     /// A round on its way: the column ends in a card's skeleton.
     private(set) var loadingMore = false
     /// Numbers the rounds' reads, so one that a fresh order or a new account overtook never lands.
     @ObservationIgnored private var moreRead = 0
-    /// The last round put no card in the column: it came back empty, or with places Search hasn't read.
-    /// The end asks no more until it draws one or a fresh order clears the rounds (town-feed 89).
+    /// The last round put no card in the column: it came back empty (a town under 12 Events shows one round), or with
+    /// only Events that have left or you hid. The end asks no more until a fresh order clears the rounds (town-feed 89).
     @ObservationIgnored private var lastRoundBlank = false
     /// When the last round failed: offline the end asks again only after `retryWait` (town-feed 89).
     @ObservationIgnored private var failedAt: Date?
     static let retryWait: TimeInterval = 5
 
     /// What shows past the ranked list: "You're all caught up", at once, so offline or between rounds the
-    /// list still ends on it and it asks again when it comes back on screen; then the later Events not
-    /// already above and not hidden, then each round's places Search can open and repeats of what the
-    /// list above still shows, so a hidden or muted one never comes back. Nothing past an empty list,
-    /// which keeps its own quiet screen.
-    func past(_ ranked: [TownFeedEntry], places: (String) -> SearchItem?) -> [TownFeedItem] {
+    /// list still ends on it and it asks again when it comes back on screen; then the mix (town-feed 92), each round's
+    /// Events in `get_town_more`'s order, drawn from the list's cards and the later ones, never one that has left or
+    /// you hid or muted. Nothing past an empty list, which keeps its own quiet screen.
+    func past(_ ranked: [TownFeedEntry]) -> [TownFeedItem] {
         guard !ranked.isEmpty else { return [] }
-        let above = Dictionary(ranked.map { ($0.id, $0.item) }, uniquingKeysWith: { first, _ in first })
-        let at = holding ? heldClock : clock
-        var items: [TownFeedItem] = [.caughtUp]
-        items += later.filter { $0.leavesAt > at && above[$0.id] == nil }
-            .compactMap(\.card).filter { !hides.isHidden($0) }.map(TownFeedItem.event)
-        for (round, rows) in rounds.enumerated() {
-            let before = items.count
-            defer { if round == rounds.count - 1 { lastRoundBlank = items.count == before } }
-            for row in rows {
-                switch row.kind {
-                case .place: if let place = places(row.id) { items.append(.place(place, round: round)) }
-                case .again: if let item = above[row.id] { items.append(.again(item, round: round)) }
-                case .unknown: break
-                }
-            }
+        let items = mix(ranked)
+        if !rounds.isEmpty {
+            var drew = false
+            if case .again(_, let round)? = items.last { drew = round == rounds.count - 1 }
+            lastRoundBlank = !drew
         }
-        return items
+        return [.caughtUp] + items
     }
 
-    /// Near the end of the column: the next round. The first brings the later Events with its places.
+    /// The mix's cards, round after round in `get_town_more`'s order, from `list` and the later Events: never one that
+    /// has left or you hid or muted, or with `all` every one the phone holds, as `bigFrom` counts them.
+    func mix(_ list: [TownFeedEntry], all: Bool = false) -> [TownFeedItem] {
+        let at = holding ? heldClock : clock
+        let cards = Dictionary((list + later.filter { all || $0.leavesAt > at }).compactMap(\.card)
+                                   .filter { all || !hides.isHidden($0) }.map { ($0.id, $0) },
+                               uniquingKeysWith: { first, _ in first })
+        return rounds.enumerated().flatMap { round, rows in
+            rows.filter { $0.kind == .again }.compactMap { row in cards[row.id].map { TownFeedItem.again($0, round: round) } }
+        }
+    }
+
+    /// What the column's one-big-in-six rule counts over (town-feed 87): the feed's whole read, then the mix before
+    /// what has left or you hid, so a card that goes never turns another big or small under a finger.
+    var bigFrom: [TownFeedItem] {
+        TownFeedItem.town(entries ?? [], eventOfTheDay: nil) + mix(entries ?? [], all: true)
+    }
+
+    /// Near the end of the column: the mix's next round. The first reads the later Events, then its order.
     /// One at a time; none past a round that drew nothing (town-feed 89); a failed one is asked again
-    /// when the end comes near again, once `retryWait` has passed.
-    func loadMore(at now: Date = Date()) async {
+    /// when the end comes near again, once `retryWait` has passed, and once by itself then, for a reader already
+    /// at the very end, where no card comes on screen to ask (town-feed 92). `retrying`: that once.
+    func loadMore(at now: Date = Date(), retrying: Bool = false) async {
         guard !loadingMore, let entries, !entries.isEmpty, !lastRoundBlank,
               failedAt.map({ now.timeIntervalSince($0) >= Self.retryWait }) ?? true else { return }
         loadingMore = true
         let mine = moreRead, round = rounds.count
         do {
             let newLater = round == 0 ? try await readLater() : later
-            // Repeats past the list are Events and posts: News you've seen stays gone (town-feed 41).
-            let rows = try await readMore(round, opened(), shown.filter { !$0.isNews }.map(\.id))
+            // What the phone holds: the list's Events in its order (no News, no posts), then the later ones. What the
+            // column showed last: the list's before the first round, then the round before's; `get_town_more` keeps
+            // the tail it needs.
+            let listed = shown.compactMap(\.card).map(\.id)
+            let inList = Set(listed)
+            let held = listed + newLater.compactMap(\.card).map(\.id).filter { !inList.contains($0) }
+            let last = rounds.last.map { $0.filter { $0.kind == .again }.map(\.id) } ?? listed
+            let rows = try await readMore(round, held, last)
             guard mine == moreRead else { return }
             if round == 0 {
                 actions?.read(newLater.compactMap(\.card))
@@ -314,6 +333,13 @@ final class TownFeed {
             guard mine == moreRead else { return }
             failedAt = now
             Log.network("TownFeed: round \(round) past the list: \(error)")
+            loadingMore = false
+            guard !retrying else { return }
+            await waitToRetry(Self.retryWait)
+            // Not if a fresh order or a new account came (`clearMore`), or the end asked again meanwhile.
+            guard mine == moreRead, failedAt == now else { return }
+            await loadMore(at: now.addingTimeInterval(Self.retryWait), retrying: true)
+            return
         }
         loadingMore = false
     }
@@ -577,7 +603,8 @@ final class TownFeed {
             postersShown.insert(id)
             keepPosters(postersShown.sorted())
         }
-        let here = shown.first { $0.id == id } ?? later.first { $0.id == id }
+        // Only the list's: nothing past the line counts a view (town-feed 92).
+        let here = shown.first { $0.id == id }
         guard here != nil || id == posterOnTop else { return }
         viewed.insert(id)
         views.viewed(id, news: here?.isNews == true)

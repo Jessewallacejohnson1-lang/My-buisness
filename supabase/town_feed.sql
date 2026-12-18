@@ -217,7 +217,7 @@ set search_path = public
 as $$
   with weights as (
     -- The recipe's weights (town-feed 36, 41). Changing one is a migration.
-    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24,"turn":2,"turnShare":0.25,"turnSeen":5,"turnTown":10}'::jsonb as w
+    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24,"turn":2,"turnShare":0.25,"turnSeen":5,"turnTown":10,"laterDays":30}'::jsonb as w
   ),
   town as (
     select 'America/Chicago'::text as zone,
@@ -345,17 +345,20 @@ as $$
   -- Only what can still be on the feed (a final stays a day past its end: from two days back, or still running a day
   -- ago), and only what can pass `real_events`' game and Varsity rules: a game the caller follows must name one of
   -- `my_teams`. The same Events come out as before, worked out for half as many (launch-ready 35: the 100-person test).
+  -- Later Events (p_later, the mix: town-feed 92) reach `laterDays` ahead, so a school follower's far-off games are
+  -- never read.
   window_ids as materialized (
     select array(select e.id from public.club_events e, town
                  where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
                    and (e.event_date >= town.today - 2 or e.end_at > p_now - interval '1 day')
-                   and ((case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+                   and (not p_later or e.event_date <= town.today + (select (w->>'laterDays')::int from weights))
+                   and ((case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                                    and not (coalesce('middle_school' = any(e.interests), false)
                                             or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                               then coalesce(e.importance, 0) >= 4
                               else not e.followers_only end)
                         or array_append(coalesce(e.team_ids, '{}'), e.activity_team) && (select mt.ids from my_teams mt))
-                   and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+                   and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                                     and coalesce(e.importance, 0) < 4
                                     and ('middle_school' = any(e.interests)
                                          or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'), false)
@@ -439,8 +442,10 @@ as $$
               = any((select h.hosts from only_hosts h)::text[]))
       and e.event_date is not null
       and (e.submitted_by is not null or e.source_name is not null)
-      -- What can still be on the feed, as `window_ids`. A series' wording reads its 60 days from `labels`.
+      -- What can still be on the feed, as `window_ids`, Later Events `laterDays` ahead. A series' wording reads its 60
+      -- days from `labels`.
       and (e.event_date >= town.today - 2 or e.end_at > p_now - interval '1 day')
+      and (not p_later or e.event_date <= town.today + (select (w->>'laterDays')::int from weights))
       -- Called off: out of the feed, Hearted or not. Whoever Hearted it or is Going hears it in the bell
       -- (BP app inside-cards 16; until then a Heart kept it here).
       and e.cancelled_at is null
@@ -450,19 +455,19 @@ as $$
       -- or its school (Jesse, 2026-10-25). In the Town feed a game is too, unless it is a Big game, Importance 4 or 5,
       -- which everyone sees, far away or not (BP app game-card 38, Jesse 2026-11-30); Going, a Heart or a friend Going
       -- doesn't keep one ("town feed is more new things"). Middle school's and a Knowledge Bowl keep their own rule
-      -- (private.events_shown_to); Later Events (p_later) and the Block Party tab's Event of the day (p_only) keep
-      -- every game, as before ("they stay").
+      -- (private.events_shown_to); the Block Party tab's Event of the day (p_only) keeps every game, as before ("they
+      -- stay"). Later Events (p_later) go by the list's rule since the mix (town-feed 92).
       -- A game is what draws the game card: two teams and a sport (private.event_game).
-      and (case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+      and (case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                      and not (coalesce('middle_school' = any(e.interests), false)
                               or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                 then coalesce(e.importance, 0) >= 4
                 else not e.followers_only end
            or fl.followed is not null)
       -- Varsity only (Jesse, 2026-12-08, game-card 46): a JV, B-, C-squad, grade or middle school game isn't in the
-      -- Town feed, followed or not; the Event calendar and the Block Party tab keep it for its followers. A Big game,
-      -- Later Events and the Event of the day as above. " · CI" is adapted sports' own top level: it stays.
-      and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null and not p_later
+      -- Town feed, followed or not; the Event calendar and the Block Party tab keep it for its followers. A Big game
+      -- and the Event of the day as above. " · CI" is adapted sports' own top level: it stays.
+      and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                        and coalesce(e.importance, 0) < 4
                        and ('middle_school' = any(e.interests)
                             or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'), false)
@@ -540,11 +545,9 @@ as $$
     where e.nth = 1
       -- The age rules, middle school, Mute and Not interested, on the date that stands for its series.
       and e.id in (select a.id from allowed a)
-      -- After the best (town-feed 23): p_later asks for the Events not yet in, past their show-from day.
+      -- The mix (town-feed 92): p_later asks for the Events not yet in, not yet at their show-from day, every one of
+      -- the next `laterDays` (`window_ids`); get_town_more orders them with the list's into rounds.
       and (town.today >= coalesce(e.shows_from, e.event_date - 14)) <> p_later
-    -- Later Events come 20 at a time, soonest first, so the per-Event reads below run for those only.
-    order by case when p_later then 1 end, sort_at
-    limit case when p_later then 20 end
   ),
   -- What the caller's own taps taught the Feed (feed-learns 06): each Event's best key (a tag, an Interest, a host or
   -- team, a place) and how far it lifts (up, 0 to 1) or sinks (down, 0 to 1) the card. Worked out at each read from the

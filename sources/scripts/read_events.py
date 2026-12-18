@@ -1083,7 +1083,7 @@ def league_listings(rows, sports, entry, src, today):
         if not today <= day <= today + timedelta(GAME_DAYS):
             continue
         family, words, *_ = sports[a]
-        out.append({"lister": entry["_name"], "page": src["url"], "activity": a, "family": family,
+        out.append({"lister": entry["_name"], "school": src.get("team"), "page": src["url"], "activity": a, "family": family,
                     "sport": words, "day": day, "time": r["event_time"].strip(), "team": mine,
                     "opponent": other, "named": named, "venue": (r.get("location") or "").strip(), "n": n})
     return out
@@ -1101,7 +1101,10 @@ def games(listings, today):
     """Every school's listings -> one judged item per game, meet or tournament day, and what
     was left out. The same game from both teams (date, sport, venue and the two teams) is one
     Event; a meet, or a day of tournament pool matches (three or more rows for one school), is
-    one Event per sport, venue and day. Kept only at a venue within 20 miles (NEARBY)."""
+    one Event per sport, venue and day. Kept only at a venue within 20 miles (NEARBY).
+    A meet is for its host school's followers, as a game is for its teams' (BP app town-feed 93; Jesse,
+    2026-12-18): it carries the host's team, which a follow matches. A playoff meet (PLAYOFF) stays everyone's,
+    and so does a meet whose host is no school read here, which nobody could follow."""
     left = {"outside": 0, "waiting": 0, "lower": 0, "unplaced": set()}
     kept = []
     for l in listings:
@@ -1119,6 +1122,9 @@ def games(listings, today):
     # ("River Lakes" for Albany, which the league may list second, as at River Lakes Arena).
     rows = Counter((l["lister"], l["activity"]) for l in listings)
     named = Counter((l["lister"], l["activity"], n) for l in listings for n in {l["team"], l["opponent"]})
+    # Each school's row in public.teams, from the name the league gives its team: "Kimball Area" is kimball.
+    school_team = {l["lister"]: re.sub(r"[^a-z0-9]+", "-", short_team(l["school"]).lower().replace("'", "")).strip("-")
+             for l in listings if l.get("school")}
     busy = {}
     for l in kept:
         k = (l["lister"], l["day"], l["activity"], l["venue"])
@@ -1133,6 +1139,7 @@ def games(listings, today):
     items = []
     for key, ls in groups.items():
         town, home = NEARBY[ls[0]["venue"]]
+        mark = {}
         own = [l for l in ls if l["lister"] == home]
         first = (own or sorted(ls, key=lambda l: l["lister"]))[0]
         host = home or first["lister"]
@@ -1144,6 +1151,12 @@ def games(listings, today):
                     if re.search(r"\b(Meet|Invite|Invitational)\b", name) else f"{name}: {first['sport']}"
             title, uid = name, f"mshsl:meet:{first['family'].lower()}:{first['day']}:{first['venue'].lower()}"
             game = about = None
+            if host in school_team and not PLAYOFF.search(title):
+                # Its sport too, as a school's own calendar names it ("Boys Hockey"), so a follower of that one team of
+                # the school sees it, and the school's own copy of the meet is known as the same one (town-feed 95).
+                sports = {l["sport"] for l in ls}
+                mark = {"followers_only": True, "activity_team": school_team[host],
+                        "activity_name": sports.pop() if len(sports) == 1 else first["family"]}
             when = min(ls, key=lambda l: league_start(l["day"], l["time"])[::-1])  # timed first, earliest
         else:
             pair, act = (first["team"], first["opponent"]), first["activity"]
@@ -1166,7 +1179,7 @@ def games(listings, today):
                       "place": first["venue"], "town": town, "area": "game", "source_name": host,
                       "source_url": first["page"], "source_uid": uid, "trust": "official", "sure": True,
                       "size": "notable" if PLAYOFF.search(title) else "everyday", "interest": "watch_sports",
-                      "blurb": about, **({"game": game} if game else {})})
+                      "blurb": about, **({"game": game} if game else {}), **mark})
     return sorted(items, key=lambda i: (i["start"], i["title"])), left
 
 
@@ -2674,6 +2687,32 @@ def t_league_quad_is_a_meet():
     assert [(i["title"], "game" in i) for i in got] == [("Sauk Rapids-Rice Wrestling Quad", False)], got
 
 
+def t_league_meet_is_its_hosts_followers():
+    """A meet nearby showed to everyone, where a game shows only to its teams' followers: on 2026-12-17 a neighbour who
+    follows no school got "Triangular: Wrestling" twice within three cards, from Royalton's and Kimball's schools (BP app
+    town-feed 93). A meet is its host school's followers', by the host's team; a playoff meet and a game stay as they
+    were; a school whose entry gives no league team name is no one's to follow, so its meet stays everyone's."""
+    mark = lambda i: (i.get("followers_only"), i.get("activity_team"))
+    rows = {i["title"]: i for i in games(league_sample(), LEAGUE_DAY)[0]}
+    assert mark(rows["Central Lakes Conference Swim Meet"]) == (True, "sartell"), rows["Central Lakes Conference Swim Meet"]
+    assert rows["Central Lakes Conference Swim Meet"]["activity_name"] == "Girls Swim", "its sport, for a team's followers"
+    assert mark(rows["Section 6A Girls Swim Meet"]) == (None, None), "a playoff meet is everyone's"
+    assert mark(rows["Sartell Girls Soccer vs St. Cloud"]) == (None, None), "a game goes by its two teams"
+    sports = {154: ("Wrestling", "Wrestling", "2026-11-16", "2027-03-07")}
+    tri = [{"mshsl_activity_id": 154, "event_date": "12/15/2026", "event_time": "5:00 PM", "school_name": "Kimball Area",
+            "opponent": "Triangular", "location": "Kimball Area High School"}]
+    read = lambda src: games(league_listings(tri, sports, {"_name": "Kimball Area High School"},
+                                             {"url": f"{LEAGUE}/group/284/full-schedule", **src}, date(2026, 11, 29)),
+                             date(2026, 11, 29))[0]
+    assert [(i["title"], *mark(i), i["activity_name"]) for i in read({"team": "Kimball Area"})] == [
+        ("Triangular: Wrestling", True, "kimball", "Wrestling")]
+    assert [mark(i) for i in read({})] == [(None, None)], "no league team name: nobody could follow it"
+    prep = [dict(tri[0], school_name="St. John's Prep", location="Guild Hall")]
+    got = games(league_listings(prep, sports, {"_name": "St. John's Prep"}, {"url": "u", "team": "St. John's Prep"},
+                                date(2026, 11, 29)), date(2026, 11, 29))[0]
+    assert [mark(i) for i in got] == [(True, "st-johns-prep")], got
+
+
 def t_bound_two_varsity_games_one_day():
     """Bound posted St. Cloud's JV hockey at Roseau (Jan 9, 11 AM) as varsity beside the varsity game at 1 PM; the
     league lists one varsity game that day (BP app data-audit 05, GM-05). Two varsity games of one activity between the
@@ -3386,7 +3425,8 @@ def t_town_teams():
 
 TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
-         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_bound_two_varsity_games_one_day,
+         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers,
+         t_bound_two_varsity_games_one_day,
          t_league_collegeville_and_rocori_gyms, t_title_keeps_the_host_when_the_co_op_shortens, t_bound_second_game_same_level_same_day,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 

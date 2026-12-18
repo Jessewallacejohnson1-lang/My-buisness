@@ -24,9 +24,10 @@ final class TownBarTests: XCTestCase {
         // guard — it just guards the new numbers.
         XCTAssertEqual(TownBarRules.contentHeight, 58)
 
-        // The bar clears the 50pt map disc it carries. `maxHeight` and
-        // `collapsedHeight` are gone with the collapse itself (2026-09-19).
-        XCTAssertGreaterThan(TownBarRules.contentHeight, 50)
+        // The bar clears the 45pt round button it carries (you-tab 17; the 50pt map disc
+        // before it). `maxHeight` and `collapsedHeight` are gone with the collapse itself
+        // (2026-09-19).
+        XCTAssertGreaterThan(TownBarRules.contentHeight, YouButtonMetric.ring)
     }
 
     // MARK: - The chrome leaves on a downward scroll and comes back on an upward one
@@ -206,7 +207,7 @@ final class TownBarTests: XCTestCase {
 
     /// The leading lane stays quiet. The old bP glyph lived there, and the
     /// current header deliberately puts nothing on that side — the mark is centred
-    /// and the map disc is trailing.
+    /// and the bell and your Profile's round button are trailing.
     func testBrandLockupLeavesTheLeadingHeaderAreaBlank() throws {
         let bitmap = try renderedHeaderBitmap()
 
@@ -248,45 +249,44 @@ final class TownBarTests: XCTestCase {
     /// `BlockPartyWordmark`, the letterforms lifted off their yellow field and tinted
     /// `Hue.ink`, so the yellow is no longer on this part of the screen at all. A
     /// missing asset or a bare centre still fails — paper is not ink.
+    ///
+    /// Since 2026-12-17 (BP app you-tab 17) the count is the lockup's own. `ImageRenderer` draws
+    /// Apple's menu, which the lockup is, as its yellow placeholder, so a test sees that where the
+    /// phone draws the wordmark; until then the map disc's pin and the bell, both inside the old
+    /// band, carried the count whether the mark drew or not. Either way the lockup sits on the
+    /// bar's midline, whatever buttons sit beside it (taste.md 2026-12-16).
     func testTheCentreOfTheBarCarriesTheBrandMark() throws {
         let bitmap = try renderedHeaderBitmap()
+        // Up to the bell's touch box, which starts 109pt in from the trailing edge (390 − 109 = 281pt).
+        let band = 0.18..<0.72
+        let lockup = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in
+            self.isInk(red: r, green: g, blue: b, alpha: a) || self.isMenuPlaceholder(red: r, green: g, blue: b, alpha: a)
+        }
 
-        let inkPixelCount = bitmap.countPixels(
-            xFraction: 0.18..<0.82,
-            yFraction: 0.00..<1.00,
-            where: isInk
-        )
-
+        let markedPixelCount = bitmap.countPixels(xFraction: band, yFraction: 0.10..<1.00, where: lockup)
         XCTAssertGreaterThan(
-            inkPixelCount,
+            markedPixelCount,
             400,
             "The centred Block Party wordmark must render in the Town bar"
         )
+        let span = try XCTUnwrap(bitmap.span(xFraction: band, yFraction: 0.10..<1.00, where: lockup))
+        XCTAssertEqual(Double(span.lowerBound + span.upperBound) / 2 / 2, 195, accuracy: 2,
+                       "BlockParty. stays centred beside the bell and the round button")
     }
 
-    /// The map disc is EXACTLY the brand yellow, `#FCE804` (taste.md, 2026-09-24:
-    /// never a near-yellow, never a tint). It used to be Liquid Glass tinted with
-    /// the yellow at 68%, which read as mustard over photos. A tint or a second
-    /// yellow coming back fails here.
-    ///
-    /// The disc sits `rowInset 16 + glyphTap 44 + controlGap 4` in from the trailing
-    /// edge and is 44pt wide, so on a 390pt bar its centre is (304, 29). The ring
-    /// sampled is 16pt out: clear of the ~10.5pt pin and of the rim's antialiasing.
-    func testMapDiscIsExactBrandYellow() throws {
+    /// INVERTED on 2026-12-17. The yellow map disc sat inboard of the bell until your Profile's
+    /// round button took the trailing edge (BP app you-tab 17); the full map opens from Search's
+    /// map and an Event page's. A disc coming back puts about 7,800 yellow pixels here.
+    /// Counted right of the lockup, where the disc sat: the bell's yellow unread dot puts about 180
+    /// pixels there, a 44pt disc about 6,000.
+    func testTheBarCarriesNoMapDisc() throws {
         let bitmap = try renderedHeaderBitmap()
-        let scale = 2.0
-        let centre = (x: 304.0, y: Double(TownBarRules.contentHeight) / 2)
-
-        for step in 0..<8 {
-            let angle = Double(step) * .pi / 4
-            let x = Int((centre.x + 16 * cos(angle)) * scale)
-            let y = Int((centre.y + 16 * sin(angle)) * scale)
-            let (r, g, b, a) = bitmap.pixel(x: x, y: y)
-            XCTAssertEqual(a, 255, "disc must be opaque at (\(x), \(y))")
-            XCTAssertLessThanOrEqual(abs(Int(r) - 0xFC), 2, "red off at (\(x), \(y)): \(r)")
-            XCTAssertLessThanOrEqual(abs(Int(g) - 0xE8), 2, "green off at (\(x), \(y)): \(g)")
-            XCTAssertLessThanOrEqual(abs(Int(b) - 0x04), 2, "blue off at (\(x), \(y)): \(b)")
-        }
+        let yellowPixelCount = bitmap.countPixels(
+            xFraction: 0.73..<1.00,
+            yFraction: 0.10..<1.00,
+            where: isYellow
+        )
+        XCTAssertLessThan(yellowPixelCount, 1_000, "The Town bar's map disc left with you-tab 17")
     }
 
     private func renderedHeaderBitmap() throws -> HeaderBitmap {
@@ -301,6 +301,15 @@ final class TownBarTests: XCTestCase {
 
     private func isInk(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
         alpha > 200 && max(red, green, blue) < 90
+    }
+
+    /// What `ImageRenderer` draws for a view it can't render, Apple's menu among them: a yellow box.
+    private func isMenuPlaceholder(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
+        alpha > 200 && red > 240 && (190...215).contains(green) && blue < 30
+    }
+
+    private func isYellow(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
+        alpha > 200 && red > 200 && green > 180 && blue < 90
     }
 
     private func isBrandColour(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
@@ -368,6 +377,26 @@ private struct HeaderBitmap {
             }
         }
         return count
+    }
+
+    /// The pixel columns, first to last, that hold a pixel `predicate` takes; nil for none.
+    func span(
+        xFraction: Range<Double>,
+        yFraction: Range<Double>,
+        where predicate: (_ red: UInt8, _ green: UInt8, _ blue: UInt8, _ alpha: UInt8) -> Bool
+    ) -> ClosedRange<Int>? {
+        let xStart = max(0, Int(Double(width) * xFraction.lowerBound))
+        let xEnd = min(width, Int(Double(width) * xFraction.upperBound))
+        let yStart = max(0, Int(Double(height) * yFraction.lowerBound))
+        let yEnd = min(height, Int(Double(height) * yFraction.upperBound))
+        let columns = (xStart..<xEnd).filter { x in
+            (yStart..<yEnd).contains { y in
+                let offset = (y * width + x) * 4
+                return predicate(rgba[offset], rgba[offset + 1], rgba[offset + 2], rgba[offset + 3])
+            }
+        }
+        guard let first = columns.first, let last = columns.last else { return nil }
+        return first...last
     }
 }
 

@@ -1,10 +1,11 @@
 //
 //  ProfileView.swift
-//  Block Party — the You tab: your Profile (five-tabs 03), the profile page (`ProfilePage`, BP app
+//  Block Party — your Profile (five-tabs 03), pushed on the shell's stack from the round button at the top right of
+//  Town and Search (you-tab 17; it was the You tab until then), the profile page (`ProfilePage`, BP app
 //  references/profile-simple, you-tab 15): Instagram's head, then three tabs, Going (your full Calendar
-//  and Agenda, `YouPage`), Groups and Liked (`LikedList`); only you see them. At the top right ☰ in a
-//  flat white circle (and an Owner's paper plane): your settings push from it on the shell's stack, over
-//  the tab bar, as an Event page does. Under your bio, Edit profile and Share profile.
+//  and Agenda, `YouPage`), Groups and Liked (`LikedList`); only you see them. Back at the top left; at the top right
+//  ☰ in a flat white circle (and an Owner's paper plane): your settings push from it, as an Event page does. Under
+//  your bio, Edit profile and Share profile.
 //
 //  Motion: the house SpringReveal cascade on Settings; press-scale on every control.
 //
@@ -12,8 +13,11 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Settings, the You tab's own page on the shell's stack.
+/// Settings, your Profile's own page on the shell's stack.
 struct SettingsRoute: Hashable {}
+
+/// Your Profile on the shell's stack (you-tab 17): `Opener.Target.profile`.
+struct ProfileRoute: Hashable {}
 
 struct ProfileView: View {
     /// Your name, photo and switches, kept in the shell (`AppSession`) so coming back to You
@@ -37,6 +41,7 @@ struct ProfileView: View {
     @Environment(OwnerModel.self) private var owner
     @Environment(SearchModel.self) private var search
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
 
     @State private var revealed = false
     @State private var editing = ProfileView.debugEdit()
@@ -81,6 +86,8 @@ struct ProfileView: View {
                     // Groups are read, so a member is never told "No Groups yet".
                     findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .groupsTab) }) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
+                // Back, as a neighbour's Profile has it (you-tab 17).
+                ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
                 Spacer(minLength: 0)
                 // A business account's tab bar has no Friends tab: Messages comes here until Switch
                 // (Jesse, 2026-12-06, business-accounts 03 and 09).
@@ -112,11 +119,7 @@ struct ProfileView: View {
         startGroup: { startingGroup = true }
         joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
-        // Room for the tab bar under the open tab, as every tab leaves.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
-        }
-        // On every visit, and for another account while You is open (`AppSession` has cleared the last one's).
+        // On every visit, and for another account while it is open (`AppSession` has cleared the last one's).
         .visitTask(id: auth.accountKey) { await model.load() }
         // A value on the shell's stack, as every page is, so Following's page pushes over it (codebase-health-3
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its

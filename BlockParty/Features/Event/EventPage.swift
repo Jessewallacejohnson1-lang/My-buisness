@@ -304,17 +304,18 @@ struct EventPage: View {
             guard game == nil, !item.found else { return }
             morePlaces = await CommunityAPI(.app).morePlaces(event: item.id)
         }
-        // Location's weather, on the no-photo page with a spot (inside-cards 38); again when its hour turns.
-        .task(id: sun ? weatherHour : nil) {
+        // The weather: Location's on the no-photo page (inside-cards 38), the row under the date and place on the
+        // photo page (inside-cards 42); again when its hour turns.
+        .task(id: weatherAsk) {
             // Its hour gone (over while open): no weather, so no mark either.
             weather = nil
             weatherFailed = false
-            guard sun, let hour = weatherHour, Self.placeText(item) != nil,
-                  case .ourMap(let at)? = EventMapRoute.route(item) else { return }
+            guard let ask = weatherAsk else { return }
             #if DEBUG
-            if LaunchFlags.has(.eventWeather) { weather = .sample; return }
+            if LaunchFlags.has(.eventWeather) { weather = .sample(dark: ask.photo); return }
             #endif
-            let read = await EventWeather.load(at: at, hour: hour)
+            let read = await EventWeather.load(at: CLLocationCoordinate2D(latitude: ask.latitude, longitude: ask.longitude),
+                                               hour: ask.hour, day: ask.day, dark: ask.photo)
             withAnimation(reduceMotion ? nil : Motion.smooth) {
                 weather = read
                 weatherFailed = read == nil
@@ -1059,6 +1060,25 @@ struct EventPage: View {
             }
         }
 
+        // The weather on its own row (inside-cards 42): Search's map card pill and Apple's mark in the credit's chip.
+        // Its height is kept from the first frame while a read may come; a failed read closes it.
+        if weatherAsk != nil && !weatherFailed {
+            HStack(spacing: EventLook.weatherRowGap) {
+                if let weather {
+                    Button {} label: { WeatherPillWords(weather: weather) }
+                        .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
+                        .allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityRemoveTraits(.isButton)
+                        .accessibilityLabel(weather.spoken)
+                    WeatherChip(weather: weather)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: NowMapFrame.pill)
+            .padding(.top, EventLook.weatherRowTop)
+        }
+
         if map != nil || link != nil {
             HStack(spacing: EventLook.buttonGap) {
                 if let map {
@@ -1293,7 +1313,7 @@ struct EventPage: View {
             let shape = RoundedRectangle(cornerRadius: EventLook.musicCardCorner, style: .continuous)
             VStack(spacing: 0) {
                 if let place {
-                    placeRows(place, weather: weatherHour != nil && !weatherFailed)
+                    placeRows(place, weather: weatherAsk != nil && !weatherFailed)
                         .padding(.horizontal, EventLook.musicRowInset)
                         .padding(.top, EventLook.lumaCardTop)
                         .padding(.bottom, EventLook.lumaCardMap)
@@ -1386,11 +1406,29 @@ struct EventPage: View {
     }
 
 
-    /// The hour Location's weather is for (inside-cards 38): none for a game or an Event called off.
-    private var weatherHour: Date? {
-        guard !current.cancelled, game == nil else { return nil }
-        return current.when?.weatherHour(.now, allDay: current.allDay)
+    private var weatherAsk: WeatherAsk? { Self.weatherAsk(current, game: game != nil, photo: !sun) }
+
+    /// What the page's weather reads (inside-cards 38 and 42), photo page or not: `EventWhen.weatherHour` at the
+    /// Event's spot on our map, with a place line; never a game or an Event called off. An all-day Event on the photo
+    /// page reads its day's high.
+    struct WeatherAsk: Equatable {
+        /// The hour, or the day's start when `day`: an all-day Event on now asks once for its day, not each hour.
+        let hour: Date
+        let day: Bool
+        /// The photo page: Apple's mark for a dark ground.
+        let photo: Bool
+        let latitude: Double
+        let longitude: Double
     }
+
+    static func weatherAsk(_ item: FeedCardItem, game: Bool, photo: Bool, now: Date = .now) -> WeatherAsk? {
+        guard !game, !item.cancelled, let hour = item.when?.weatherHour(now, allDay: item.allDay),
+              placeText(item) != nil, case .ourMap(let at)? = EventMapRoute.route(item) else { return nil }
+        let day = photo && item.allDay
+        return WeatherAsk(hour: day ? Town.gregorian.startOfDay(for: hour) : hour, day: day, photo: photo,
+                          latitude: at.latitude, longitude: at.longitude)
+    }
+
 
     // MARK: The map (inside-cards 19)
 

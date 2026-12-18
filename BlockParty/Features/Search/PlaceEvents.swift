@@ -206,6 +206,8 @@ enum PlaceEventsMetric {
 struct PlaceEventsSection: View {
     /// The place: its Events are the ones found at it (`club_events.place_entry_id`), so a row never names a place.
     let entryId: String
+    /// Above its hairline: less right under the About pill (BP app backlog 67).
+    var top: CGFloat = PlaceEventsMetric.sectionTop
 
     @Environment(EventCalendarModel.self) private var model: EventCalendarModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -282,7 +284,7 @@ struct PlaceEventsSection: View {
             .frame(height: Size.headerHeight)
             .padding(.top, Size.headerTop)
         }
-        .padding(.top, Size.sectionTop)
+        .padding(.top, top)
     }
 
     // MARK: The list

@@ -45,9 +45,12 @@ final class Opener {
         case place(SearchItem)
         /// View on Map: our map on its bubble, or Apple Maps at its place (`EventMapRoute`).
         case map(FeedCardItem)
-        /// The map from the Town bar's yellow disc or the You tab's Map.
+        /// The map, full screen (a screenshot run's `-open-map`; its taps are Search's map and an Event page's).
         case townMap
         case tab(Tab)
+        /// Your Profile, pushed: the round button at the top right of Town and Search (you-tab 17), your own code, a
+        /// claim's alert. Switched to your Place, its page (`OwnerYou`).
+        case profile
         /// The Friends tab on its Groups tab: an empty Groups tab's Find Groups on You (you-tab 16).
         case groupsTab
         /// A neighbour's code from the iPhone camera (friends 07). `addFriend`: opened with no account, the request
@@ -94,6 +97,8 @@ final class Opener {
     /// The tab on screen and the shell's switch to another, set by the shell.
     @ObservationIgnored var tab: () -> Tab = { .town }
     @ObservationIgnored var select: (Tab) -> Void = { _ in }
+    /// New post again with why, from the pill's "Your post didn't go up" (backlog 64): the shell's.
+    @ObservationIgnored var newPost: () -> Void = {}
     /// A website: its own app when it's on the phone, else the in-app browser (Jesse, 2026-11-06, backlog 21).
     @ObservationIgnored var openLink: (URL) -> Void = { url in
         Task {
@@ -182,9 +187,11 @@ final class Opener {
         case .following: push(FollowingRoute())
         case .notifications: push(NotificationsRoute())
         case .calendar(let day): push(CalendarRoute(day: day))
+        case .profile:
+            // Already on top (a second tap while it slides in, a claim's alert while it is open): no second copy.
+            if last == .push(AnyHashable(ProfileRoute())), !path.isEmpty { return nil }
+            push(ProfileRoute())
         case .place(let item):
-            // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
-            OpenedPlaces.add(item.placeID)
             return openWhole(item)
         case .map(let event): viewOnMap(event)
         case .townMap:
@@ -194,6 +201,8 @@ final class Opener {
             if self.tab() != tab { select(tab) }
             last = .tab(tab)
         case .groupsTab:
+            // From your Profile, a page on the stack since you-tab 17: off it, so the tab shows.
+            path = NavigationPath()
             askGroups = true
             open(.tab(.friends))
         case .news(let post):
@@ -244,6 +253,14 @@ final class Opener {
         // Your Claim linked: your Place's page.
         case .place(let entry): openPlace(entry: entry)
         case .mail(let url): openOutside(url)
+        // Your post (backlog 64): its own page, from the Town feed's read; not there, Town.
+        case .post(let id):
+            if let post = feed.post(id) {
+                push(PostRoute(post: post))
+            } else {
+                open(.tab(.town))
+            }
+        case .newPost: newPost()
         }
     }
 
@@ -310,7 +327,7 @@ final class Opener {
             case .tap(.link): break
             case .tap(.bell): open(.notifications)
             case .tap(.town): open(.tab(.town))
-            case .tap(.you): open(.tab(.you))
+            case .tap(.you): open(.profile)
             // The chats are read first, since a new one may not be on the list yet; one that still isn't (left, or
             // blocked since) opens Messages (notifications 02).
             case .tap(.chat(let id)):
@@ -407,13 +424,13 @@ final class Opener {
     }
 
     /// A neighbour's code (friends 07): their page on the shell's stack, over the map, once `get_neighbor` answers;
-    /// your own opens your Profile, the You tab. With no signal then, nothing opens and they scan again (Jesse,
+    /// your own opens your Profile. With no signal then, nothing opens and they scan again (Jesse,
     /// 2026-11-06). `addFriend`: the request goes first, so the page opens on Cancel request.
     private func openCode(_ id: String, addFriend: Bool) -> Task<Void, Never>? {
         showMap = false
         if id == userId() {
             path = NavigationPath()
-            open(.tab(.you))
+            open(.profile)
             return nil
         }
         guard hasAccount() else { last = .nothing; return nil }

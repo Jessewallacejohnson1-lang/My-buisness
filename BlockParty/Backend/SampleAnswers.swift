@@ -27,7 +27,12 @@ enum SampleAnswers {
         let query = request.url?.query ?? ""
         let user = args["p_user"] as? String
         let built: Any? = switch path {
-        case "rpc/get_town_feed": args["p_later"] as? Bool == true ? [] : TownFixtures.feedRows(now: now)
+        case "rpc/get_town_feed":
+            args["p_later"] as? Bool == true ? TownFixtures.laterRows(now: now) : TownFixtures.feedRows(now: now)
+        // The mix (town-feed 92): every Event the phone holds, each round turned on by three, so rounds differ.
+        case "rpc/get_town_more":
+            mixRound(args["p_shown"] as? [String] ?? [], last: args["p_last"] as? [String] ?? [],
+                     round: args["p_round"] as? Int ?? 0)
         case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
@@ -67,18 +72,32 @@ enum SampleAnswers {
         case "rpc/hide_suggestion": try failing(NSNull())
         case "rpc/mark_friends_seen": NSNull()
         case "rpc/send_chat_message": try chatSent(args, now: now)
+        case "rpc/get_groups": groupsWithFaces(now: now)
         default: nil
         }
         if let built { return try? JSONSerialization.data(withJSONObject: built, options: .fragmentsAllowed) }
         if let answer = saved.answers[key(request)] { return moved(answer, days: Town.days(from: saved.day, to: now)) }
         // Reads open to everyone that find nothing for a sample: its Event's parts, places and player lines, its
-        // place's name, a post's comments, a Group's Calendar, a school activity's Events.
+        // place's name, a post's comments, a Group's Calendar, a school's Events.
         return switch path {
-        case "rpc/get_event_parts", "rpc/get_post_comments", "rpc/get_group_events", "rpc/activity_events": Data("[]".utf8)
+        case "rpc/get_event_parts", "rpc/get_post_comments", "rpc/get_group_events": Data("[]".utf8)
+        case "rpc/school_feed": Data(#"{"coming": [], "past": []}"#.utf8)
         case "club_events" where query.contains("more_places") || query.contains("player_stats"): Data("[]".utf8)
         case "rpc/event_place_name", "rpc/get_group_calendar": Data("null".utf8)
         default: nil
         }
+    }
+
+    /// A round of the mix as `get_town_more` sends it, with none of its weights: `ids` turned on by three a round, and
+    /// the last of `last` (20, or half the round when smaller) kept out of its first spots of that size, as the server
+    /// keeps them.
+    static func mixRound(_ ids: [String], last: [String], round: Int) -> [[String: Any]] {
+        let seam = min(20, ids.count / 2)
+        let held = Set(last.suffix(seam))
+        let turn = ids.isEmpty ? 0 : round * 3 % ids.count
+        let turned = Array(ids[turn...] + ids[..<turn])
+        let first = turned.filter { !held.contains($0) }.prefix(seam)
+        return (first + turned.filter { !first.contains($0) }).map { ["kind": "again", "id": $0] as [String: Any] }
     }
 
     /// The run's Going taps by Event, which the client keeps on the phone: who's Going shows everyone once you are.
@@ -92,6 +111,29 @@ enum SampleAnswers {
             going[id] = true
         } else if request.httpMethod == "DELETE", let id = value("event_id", in: request)?.trimmingPrefix("eq.") {
             going[String(id)] = false
+        }
+    }
+
+    /// INVENTED, for `-town-samples`: the Town's real Groups as saved, five of them with the friends 16 mock's members
+    /// and sample faces (friends 17): the sample friends first, then sample neighbours, one with no photo.
+    private static func groupsWithFaces(now: Date) -> [[String: Any]]? {
+        guard let answer = saved.answers["POST /rest/v1/rpc/get_groups {}"],
+              let data = moved(answer, days: Town.days(from: saved.day, to: now)),
+              let groups = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return nil }
+        let people = Neighbor.samples + Neighbor.sampleSuggestions
+        func face(_ name: String) -> [String: Any]? {
+            people.first { $0.displayName == name }.map { row($0, ["friend": $0.relation == .friends]) }
+        }
+        let members: [String: (count: Int, faces: [String])] = [
+            "St. Joseph Lions Club": (18, ["Dale Brunner", "Marlene Ostendorf", "Ana Samuels"]),
+            "St. Joe Rod and Gun Club": (9, ["Ana Samuels", "Kim Thao", "Hal Pedersen"]),
+            "The Yarnovers": (12, ["Sam Rivera", "Joe Brandt", "Liv Norberg"]),
+            "American Legion Post 328": (24, ["Kim Thao", "Ana Samuels"]),
+            "Parish Quilt Group": (14, ["Marlene Ostendorf", "Joe Brandt"]),
+        ]
+        return groups.map { group in
+            guard let name = group["name"] as? String, let these = members[name] else { return group }
+            return group.merging(["member_count": these.count, "faces": these.faces.compactMap(face)]) { _, new in new }
         }
     }
 

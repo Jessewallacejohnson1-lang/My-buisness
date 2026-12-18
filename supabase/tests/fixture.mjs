@@ -50,7 +50,7 @@ async function build() {
   // stand-ins for the platform's auth, storage and Realtime (row security on, as live), cron, Vault and pgsql-http,
   // and pg_trgm in schema extensions, as live, and pg_net's http_post.
   // No other role may use schema auth, as live. A web call is kept in fake.calls and answered from the
-  // one row a story puts in fake.answer; a pg_net call is kept there too, and fails while a story has
+  // one row a story puts in fake.answer, and its time limit is the setting fake.curlopt_timeout; a pg_net call is kept there too, and fails while a story has
   // `set fake.net_down = 'on'`. A pg_cron job is kept by its name in fake.schedules.
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -96,7 +96,8 @@ async function build() {
       content varchar);
     create function extensions.http_header(varchar, varchar) returns extensions.http_header language sql
       as $$ select ($1, $2)::extensions.http_header $$;
-    create function extensions.http_set_curlopt(varchar, varchar) returns boolean language sql as $$ select true $$;
+    create function extensions.http_set_curlopt(varchar, varchar) returns boolean language sql
+      as $$ select set_config('fake.' || lower($1), $2, false) is not null $$;
     create function extensions.http(r extensions.http_request) returns extensions.http_response language plpgsql as $$
     begin
       insert into fake.calls values (r.uri, r.headers::text, r.content);

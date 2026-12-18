@@ -431,6 +431,35 @@ enum TownFixtures {
         ].sorted { ($0["leaves_at"] as? String ?? "") < ($1["leaves_at"] as? String ?? "") }
     }
 
+    /// The sample answer to `get_town_feed`'s later Events (`p_later`, town-feed 92): two to four weeks out, not yet at
+    /// their show-from day, which the mix past "You're all caught up" draws with the list's. With the list's six still on
+    /// they make 13, so the mix goes round after round, as a town of 12 or more does.
+    static func laterRows(now: Date) -> [[String: Any]] {
+        [
+            event(id: "e8", title: "Holiday lights walk", host: "St. Joseph Parks & Rec", hostAvatar: true,
+                  time: "6 PM", place: "Millstream Park", photo: true, days: 12, going: 18,
+                  category: .families, now: now),
+            event(id: "e9", title: "Advent lessons and carols", host: "Saint John's Abbey", hostAvatar: true,
+                  time: "7 PM", place: "Saint John's Abbey", photo: true, days: 18, going: 9,
+                  category: .musicArts, now: now),
+            event(id: "e10", title: "Winter book swap", host: "Great River Regional Library", hostAvatar: false,
+                  time: "10 AM", place: "St. Joseph Library", photo: true, days: 25, going: 4,
+                  category: .books, now: now),
+            event(id: "e11", title: "Christmas cookie walk", host: "Resurrection Lutheran", hostAvatar: true,
+                  time: "9 AM", place: "Resurrection Lutheran", photo: true, days: 14, going: 36,
+                  category: .food, now: now),
+            event(id: "e12", title: "Planning Commission meeting", host: "City of St. Joseph", hostAvatar: false,
+                  time: "6 PM", place: "City Hall", photo: false, days: 15, going: 0,
+                  logo: "city-of-st-joseph/logo-009e4537f4.webp", now: now),
+            event(id: "e13", title: "Christmas concert", host: "College of Saint Benedict", hostAvatar: true,
+                  time: "7 PM", place: "Sacred Heart Chapel", photo: true, days: 16, going: 74,
+                  category: .musicArts, now: now),
+            event(id: "e14", title: "Snowshoe walk on the trail", host: "Wobegon Trail Association", hostAvatar: false,
+                  time: "10 AM", place: "Lake Wobegon Trailhead", photo: true, days: 21, going: 11,
+                  category: .outdoors, now: now),
+        ]
+    }
+
     /// `-town-spots`: where the samples are on the map (inside-cards 19), off the places table: the park concert today,
     /// the market in two days, the organ recital next week, the trail cleanup at Sauk Centre's trailhead 50 km out, the
     /// choral concert that's over; the council meeting Online, at no one place; the pancake breakfast with no spot yet.
