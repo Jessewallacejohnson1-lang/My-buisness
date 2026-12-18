@@ -81,16 +81,29 @@ struct PhotoCredit: View {
     /// The chip, with the edge inset round it (which a report's tap takes in too).
     private var chip: some View {
         Text(credit)
-            .font(.sansMedium(Self.fontSize))
-            .tracking(Self.tracking)
-            .foregroundStyle(.white)
             .lineLimit(1)
-            .padding(.horizontal, Self.insetH)
-            .padding(.vertical, Self.insetV)
-            .background(.black.opacity(Self.scrimOpacity), in: Capsule())
-            .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
+            .creditChip()
             .padding(Self.edgeInset)
     }
+
+    /// The chip's look, which Apple's Weather mark shares on a photo Event page (inside-cards 42).
+    fileprivate struct Chip: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .font(.sansMedium(PhotoCredit.fontSize))
+                .tracking(PhotoCredit.tracking)
+                .foregroundStyle(.white)
+                .padding(.horizontal, PhotoCredit.insetH)
+                .padding(.vertical, PhotoCredit.insetV)
+                .background(.black.opacity(PhotoCredit.scrimOpacity), in: Capsule())
+                .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
+        }
+    }
+}
+
+extension View {
+    /// The photo credit's chip: white SF Medium 10 on black 46% in a capsule.
+    func creditChip() -> some View { modifier(PhotoCredit.Chip()) }
 }
 
 /// The Terms and Privacy Policy on the website (launch-ready 02), opened from the Welcome and Settings. `.html`:
