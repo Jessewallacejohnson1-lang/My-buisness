@@ -30,6 +30,9 @@ struct PhotoPager: View {
     var flyer: URL? = nil
     /// What a tall flyer on that page starts under.
     var flyerTop: CGFloat = 0
+    /// Not nil, each photo starts this far down its frame with the same photo blurred above it (a business page's
+    /// cover, BP app backlog 67).
+    var topBlur: CGFloat? = nil
     /// What shows while a photo loads, under the shimmer or, with none, alone: a post's paper grey (town-feed 46).
     var loadingFill: Color = Hue.ink
     /// A tap on a photo opens it (a business page's cover): each photo is a button with the Picture press, its picture
@@ -75,7 +78,8 @@ struct PhotoPager: View {
         let isShown = Self.isShown(url, in: shown)
         return FeedCardURLPhoto(url: url, onReady: { shown.insert(url) }, onFailure: { onFailure(url) },
                                 loadingFill: loadingFill,
-                                whole: url == flyer ? EventPage.Metric.heroUnderlap : nil, wholeTop: flyerTop)
+                                whole: url == flyer ? EventPage.Metric.heroUnderlap : nil, wholeTop: flyerTop,
+                                topBlur: topBlur)
             .frame(maxHeight: .infinity)
             .modifier(GrowsWhenOpens(on: open != nil))
             .clipped()

@@ -31,6 +31,9 @@ struct FeedCardURLPhoto: View {
     /// With `whole`, what a flyer that reaches its frame's top rather than its sides starts under: on the
     /// Event page the clock, so the island never covers a tall poster's title (Jesse, 2026-11-05).
     var wholeTop: CGFloat = 0
+    /// Not nil, the photo starts this far down its frame, the same photo blurred above it and fading into it (a
+    /// business page's cover, BP app backlog 67).
+    var topBlur: CGFloat? = nil
     /// Cut around its middle, not its focus: a photo picked by eye for its frame (Follow 3's circles, BP app onboarding 50).
     var centered = false
     /// Where the cut holds, in place of the focus: a flyer's top, where its name mostly is (Jesse, 2026-12-09, BP app
@@ -54,6 +57,7 @@ struct FeedCardURLPhoto: View {
                 loadingFill: loadingFill,
                 whole: whole,
                 wholeTop: wholeTop,
+                topBlur: topBlur,
                 centered: centered,
                 anchor: anchor
             )
@@ -110,6 +114,7 @@ private struct FeedCardDownsampledPhoto: View {
     var loadingFill: Color = Hue.ink
     var whole: CGFloat? = nil
     var wholeTop: CGFloat = 0
+    var topBlur: CGFloat? = nil
     var centered = false
     var anchor: UnitPoint? = nil
 
@@ -131,6 +136,9 @@ private struct FeedCardDownsampledPhoto: View {
         Group {
             if let image, let whole {
                 flyer(image, clear: whole)
+                    .transition(.opacity)
+            } else if let image, let topBlur {
+                blurredTop(image, band: topBlur)
                     .transition(.opacity)
             } else if let image {
                 Image(decorative: image, scale: 1)
@@ -200,6 +208,40 @@ private struct FeedCardDownsampledPhoto: View {
 
     /// PICKED on the mock (BP app `references/whole-flyer-frames/`): the flyer's words are gone from the wash.
     private static let flyerBlur: CGFloat = 30
+
+    /// A business page's cover (BP app backlog 67, Mock 3): the photo filling the frame from `band` down, over the
+    /// same bitmap blurred to fill the whole frame, the sharp one coming in over its first `topBlend` points. One
+    /// bitmap drawn twice; opaque, so the blur's edges don't fade.
+    private func blurredTop(_ image: CGImage, band: CGFloat) -> some View {
+        let bitmap = Image(decorative: image, scale: 1).resizable()
+        let size = CGSize(width: image.width, height: image.height)
+        let sharp = CGSize(width: box.width, height: max(box.height - band, 1))
+        let focus = anchor ?? (centered ? .center : FeedCardImageLoader.shared.focus(for: request.url))
+        return ZStack(alignment: .top) {
+            bitmap
+                .scaledToFill()
+                .offset(FeedCardURLPhoto.offset(image: size, box: box, focus: focus))
+                .frame(width: box.width, height: box.height)
+                .clipped()
+                .blur(radius: Self.topBlurRadius, opaque: true)
+            bitmap
+                .scaledToFill()
+                .offset(FeedCardURLPhoto.offset(image: size, box: sharp, focus: focus))
+                .frame(width: sharp.width, height: sharp.height)
+                .clipped()
+                .mask {
+                    LinearGradient(stops: [.init(color: .clear, location: 0),
+                                           .init(color: .black, location: min(1, Self.topBlend / sharp.height))],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .padding(.top, band)
+        }
+        .frame(width: box.width, height: box.height, alignment: .top)
+    }
+
+    /// Mock 3's blur(9px), after Jesse's "half as much blur", and its 60 pt blend (BP app backlog 67).
+    private static let topBlurRadius: CGFloat = 9
+    private static let topBlend: CGFloat = 60
 }
 
 private nonisolated struct FeedCardImageRequest: Hashable, Sendable {

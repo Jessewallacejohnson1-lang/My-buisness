@@ -23,6 +23,9 @@ enum Radius {
     static let adjustThumb: CGFloat = 8
     /// A place's Event row's price tag ("Free", "$5 cover"): the profile-left mock's `.t1 em` (BP app profile-left 05).
     static let priceTag: CGFloat = 6
+    /// A business page's kind chip, Nextdoor's 8, and its About pill's 22 (BP app backlog 67).
+    static let kindChip: CGFloat = 8
+    static let aboutPill: CGFloat = 22
 
     /// The Town's Event of the day poster: DICE's card corner (the approved Round 3 page, BP app
     /// event-card 03), tighter than a Town card's 20, as a printed poster's is.

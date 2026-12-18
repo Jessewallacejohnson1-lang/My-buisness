@@ -112,6 +112,9 @@ nonisolated enum Hue {
     static let inkSecondary  = Color(light: 0x6E6E6E, dark: 0x9C9A93)
     // borders, dividers
     static let hairline      = Color(light: 0xE7E7E4, dark: 0x33332E)
+    // a business page's kind chip and About pill: Nextdoor's outline, a touch warmer than its #D0D5DD; hairline is
+    // too faint on white (BP app backlog 67)
+    static let chipEdge      = Color(light: 0xD9D9DE, dark: 0x33332E)
     // inert fills, placeholders, skeletons
     static let fill          = Color(light: 0xF1F1EF, dark: 0x23231F)
     // a post's heart, comment and share pills: Nextdoor's cool grey (BP app like-comment-share)

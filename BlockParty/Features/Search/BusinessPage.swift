@@ -3,8 +3,9 @@
 //  Block Party — a Place's page, pushed onto the shell's stack as every other page is, sliding in
 //  whole from the side (Jesse, 2026-12-08, BP app place-page-open 01: "copy Instagram"): laid out like
 //  a person's Profile (Jesse, 2026-11-25, BP app profile-left 03): the photos Block Party saved of it
-//  swiping as the cover, straight-edged at Luma's height, its own lettering see-through and whole on it,
-//  its whole logo on a white disc at the left with its middle on the cover's foot, Follow and the round
+//  swiping as the cover, straight-edged at Places' height under a band where it runs on blurred (BP app
+//  backlog 67), its own lettering see-through and whole on it, its whole logo on a white disc at the left with
+//  its middle on the cover's foot, Follow and the round
 //  map beside it, its name and what it is under it on the left, then its hours, street, own words, links
 //  and Events. With no photo there is no cover: the logo sits at the top left of the plain page. Back, or
 //  the edge swipe, slides it out the way it came.
@@ -95,16 +96,26 @@ struct BusinessPage: View {
     /// edge. Its own shape: the Group, Town and school pages keep `GroupPage.Metric.heroAspect`.
     static let heroAspect: CGFloat = 393.0 / 223.0
 
-    /// With no cover, the logo's middle this far under the safe area's top: a person's picture's spot
-    /// (`ProfileMetric.pictureTop`), the mock's 158 pt on a 402 pt phone with a 62 pt safe area.
-    static let bareEdge: CGFloat = ProfileMetric.pictureTop + ProfileMetric.picture / 2
+    /// A business page's photo, Places' (BP app backlog 67, Mock 3; profile-middle SPEC): 234 pt tall on a 393 pt
+    /// phone, 239 on a 402, under a 24 pt band where the same photo runs on blurred (Jesse: "a blend blur at the very
+    /// top tip ... move the photo slightly more down"), so the cover is 263 pt on a 402. `heroAspect` stays the
+    /// Town page's.
+    static let photoAspect: CGFloat = 393.0 / 234.0
+    static let blurBand: CGFloat = 24
 
-    /// The logo inside its 80 pt white disc, 5 pt in from the disc's edge all round (4 pt and its 1 pt
+    /// The logo's white disc, Places' photo: 96 pt, in its 4 pt ring of paper (104 pt in all).
+    static let logoDisc: CGFloat = 96
+
+    /// With no cover, the logo's disc starts where a person's picture does (`ProfileMetric.pictureTop`) (picked).
+    static let bareEdge: CGFloat = ProfileMetric.pictureTop + logoDisc / 2
+
+    /// The logo inside its 96 pt white disc, 5 pt in from the disc's edge all round (4 pt and its 1 pt
     /// line), whole: a round logo fills it, a wide one keeps its width, nothing is cut.
-    static let logoSide = ProfileMetric.picture - 10
+    static let logoSide = logoDisc - 10
 
-    /// The logo's ink, its file's empty border left out, at most this wide or tall: the mock's 66 pt.
-    static let logoInk: CGFloat = 66
+    /// The logo's ink, its file's empty border left out, at most this wide or tall: Mock 3's, Bad Habit's badge
+    /// 71 pt across on the 96 pt disc (its file drawn 86 pt, 211 of its 256 px inked).
+    static let logoInk: CGFloat = 71
 
     /// How much bigger than `logoSide` the logo's file is drawn at rest, so its ink shows as the mock's:
     /// at most `logoInk` across, and never past `logoSide`'s circle (a square sits smaller, `LogoFit`).
@@ -116,16 +127,24 @@ struct BusinessPage: View {
         return across * file / ink.width / logoSide
     }
 
-    /// Where the logo's middle sits: on the cover's foot, or with none at a person's picture's spot.
+    /// Where the logo's middle sits: on the cover's foot (the blurred band and the photo under it), or with
+    /// none at a person's picture's spot.
     static func edge(width: CGFloat, top: CGFloat, cover: Bool) -> CGFloat {
-        cover ? width / heroAspect : top + bareEdge
+        cover ? blurBand + width / photoAspect : top + bareEdge
     }
 
-    /// Where the logo rests: at the left, 20 pt from the side, its middle on `edge`, as a person's picture.
+    /// Where the logo rests: at the left, its disc 20 pt from the side, its middle on `edge`, as a person's picture.
     static func logo(width: CGFloat, top: CGFloat, cover: Bool) -> CGRect {
         let mid = edge(width: width, top: top, cover: cover)
-        return CGRect(x: ProfileMetric.pictureSide + (ProfileMetric.picture - logoSide) / 2, y: mid - logoSide / 2,
+        return CGRect(x: ProfileMetric.pictureSide + (logoDisc - logoSide) / 2, y: mid - logoSide / 2,
                       width: logoSide, height: logoSide)
+    }
+
+    /// The line under the name (BP app backlog 67): what it is, for its chip, and its real follower count; nil with
+    /// neither, so there is no line.
+    static func kindLine(kind: String?, followers: Int) -> (chip: String?, count: String?)? {
+        let chip = kind.flatMap { $0.isEmpty ? nil : $0 }, count = FollowWords.count(followers)
+        return chip == nil && count == nil ? nil : (chip, count)
     }
 
 }
@@ -224,10 +243,9 @@ private struct BusinessPageContent: View {
     /// What its Follow follows: the place itself.
     private var follow: FollowTarget? { item.placeID.map { FollowTarget(type: .place, id: $0) } }
 
-    private var kindLine: String? {
-        let parts = [item.sub, follow.flatMap { FollowWords.count(actions.follow($0).count) }].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
+    /// "Is this yours?" shows under About: nobody runs the Place, and you run or wait on none (a second Claim would
+    /// replace yours).
+    private var asksClaim: Bool { state == .open && owner.mine == nil && item.entryId != nil }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -240,8 +258,7 @@ private struct BusinessPageContent: View {
             page.scrollY = y
         }
         .fullScreenCover(isPresented: $showingPhotos) {
-            CoverPhotoViewer(photos: photos, page: $viewerPage,
-                             fallbackAspect: size.width / BusinessPage.edge(width: size.width, top: top, cover: true))
+            CoverPhotoViewer(photos: photos, page: $viewerPage, fallbackAspect: BusinessPage.photoAspect)
                 .navigationTransition(.zoom(sourceID: "cover", in: zoom))
         }
         .onChange(of: photos.isEmpty) { _, none in page.hasPhotos = !none }
@@ -254,8 +271,8 @@ private struct BusinessPageContent: View {
         }
     }
 
-    /// The cover, Luma's height with a straight foot. With no photo it is only the room above the logo's
-    /// middle: the page's paper fills it.
+    /// The cover, Places' height with a straight foot, under its blurred band (Mock 3). With no photo it is only
+    /// the room above the logo's middle: the page's paper fills it.
     private var hero: some View {
         Color.clear
             .frame(height: BusinessPage.edge(width: size.width, top: top, cover: !photos.isEmpty))
@@ -264,11 +281,20 @@ private struct BusinessPageContent: View {
                     GeometryReader { proxy in
                         PhotoPager(urls: photos.map(\.url), page: $cover.page, shown: $cover.shown,
                                    value: cover.spoken(photos), onFailure: { cover.fail($0, of: item.photos) },
-                                   open: openPhotos)
+                                   topBlur: BusinessPage.blurBand, open: openPhotos)
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                        .matchedTransitionSource(id: "cover", in: zoom)
                         .accessibilityAction(named: "Open photos") { openPhotos() }
                     }
+                }
+            }
+            // The photos open whole from the sharp photo under the blurred band and land back on it: from the whole
+            // cover the photo landed sharp over the band and then shifted (backlog 67 review).
+            .overlay(alignment: .bottom) {
+                if !photos.isEmpty {
+                    Color.clear
+                        .frame(height: size.width / BusinessPage.photoAspect)
+                        .matchedTransitionSource(id: "cover", in: zoom)
+                        .allowsHitTesting(false)
                 }
             }
             .pullStretch()
@@ -277,9 +303,10 @@ private struct BusinessPageContent: View {
             .overlay(alignment: .bottom) {
                 if let name = item.nameArt, !name.emblem, !photos.isEmpty {
                     PlaceNameArt(name: name, spoken: item.name)
-                        // Its top no higher than the safe area's, clear of the clock and the island.
+                        // Its top no higher than the safe area's under the blurred band, clear of the clock and the
+                        // island, and on the sharp photo: the size it was before the band, 24 pt lower (Mock 3).
                         .frame(maxHeight: max(0, BusinessPage.edge(width: size.width, top: top, cover: true)
-                                                - PlaceNameArt.bottom - top))
+                                                - BusinessPage.blurBand - PlaceNameArt.bottom - top))
                         .opacity(PlaceNameArt.seeThrough)
                         .padding(.bottom, PlaceNameArt.bottom)
                         // A tap through it opens the photo under it.
@@ -355,13 +382,12 @@ private struct BusinessPageContent: View {
             }
 
             if let about = item.about {
-                AboutSection(text: about)
-                    .padding(.top, SearchMetric.bizAboutTop - overhang)
+                AboutPill(text: about)
+                    .padding(.top, SearchMetric.bizPillTop - overhang)
             }
 
             // One line under About while nobody runs the Place (07's screen 3, from Google Maps), About or not.
-            // Not for someone who already runs or waits on a Place: a second Claim would replace theirs.
-            if state == .open, owner.mine == nil, let entry = item.entryId {
+            if asksClaim, let entry = item.entryId {
                 Button {
                     owner.setup = .place(PlaceMatch(entryId: entry, name: item.name, address: item.street,
                                                     logoUrl: nil, emailDomain: claim?.emailDomain))
@@ -380,7 +406,9 @@ private struct BusinessPageContent: View {
 
             // Its Events, last on the page (profile-left 05): no section when nothing is coming up.
             if let entry = item.entryId {
-                PlaceEventsSection(entryId: entry)
+                // Right under the About pill, its hairline 20 pt under it.
+                PlaceEventsSection(entryId: entry, top: item.about != nil && !asksClaim ? SearchMetric.bizPillBottom
+                                                                                        : PlaceEventsMetric.sectionTop)
             }
         }
         .padding(.horizontal, Metric.inset)
@@ -404,8 +432,7 @@ private struct BusinessPageContent: View {
 
     /// A person's head (`ProfilePage`, profile-left 03): the logo's lower half at the left (`PlaceLogo`
     /// draws it over the page), Follow and the round map beside it, their middle 27 pt under its middle,
-    /// then on the left the name 16 pt under the logo and what it is with its real count ("Cajun · 128
-    /// followers", follows 02).
+    /// then on the left the name 12 pt under the logo and what it is in its chip with its real count (backlog 67).
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Beside the logo, or under it once they no longer fit (the largest text sizes).
@@ -413,6 +440,7 @@ private struct BusinessPageContent: View {
                 HStack(alignment: .top, spacing: 0) {
                     logoRoom
                     Spacer(minLength: ProfileMetric.sideGap)
+                    // Where they were beside the 80 pt disc: Mock 3 keeps them there.
                     sideButtons
                         .padding(.top, ProfileMetric.sideMiddle(pictureTop: -ProfileMetric.picture / 2,
                                                                 coverFoot: photos.isEmpty ? nil : 0)
@@ -429,15 +457,8 @@ private struct BusinessPageContent: View {
             SwitchName(name: item.name)
                 .padding(.top, ProfileMetric.nameUnder)
 
-            if let kind = kindLine {
-                Text(kind)
-                    .font(.sans(16))
-                    .foregroundStyle(Hue.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.numericText())
-                    .animation(Motion.smooth, value: kind)
-                    .padding(.top, SearchMetric.bizKindTop)
-            }
+            kindRow
+                .padding(.top, SearchMetric.bizKindTop)
             // Your own Place: its Insights (business-accounts 11).
             if state == .linked, let mine = owner.linked {
                 InsightsStrip(mine: mine).padding(.top, 16)
@@ -506,7 +527,46 @@ private struct BusinessPageContent: View {
 
     /// The room the logo's disc takes under its middle.
     private var logoRoom: some View {
-        Color.clear.frame(width: ProfileMetric.picture, height: ProfileMetric.picture / 2)
+        Color.clear.frame(width: BusinessPage.logoDisc, height: BusinessPage.logoDisc / 2)
+    }
+
+    /// What it is in Nextdoor's outlined chip and its real follower count beside it (Jesse, 2026-12-16, BP app backlog
+    /// 67): the chip 30 pt tall, 12 pt in, 8 pt corners and a 1 pt line, its word Apple 15 medium in ink; the count
+    /// grey Apple 15, 10 pt after it, centred on it. Not a button. Both wrap at the largest text sizes rather than
+    /// cut. No kind: the count alone, as before; neither: no line.
+    @ViewBuilder private var kindRow: some View {
+        let followers = follow.map { actions.follow($0).count } ?? 0
+        if let line = BusinessPage.kindLine(kind: item.sub, followers: followers) {
+            if let chip = line.chip {
+                let shape = RoundedRectangle(cornerRadius: Radius.kindChip, style: .continuous)
+                HStack(spacing: SearchMetric.bizChipGap) {
+                    Text(chip)
+                        .font(.sansMedium(15))
+                        .foregroundStyle(Hue.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, SearchMetric.bizChipSide)
+                        .padding(.vertical, SearchMetric.bizChipTextPad)
+                        .frame(minHeight: SearchMetric.bizChip)
+                        .background(Hue.paper, in: shape)
+                        .overlay(shape.strokeBorder(Hue.chipEdge, lineWidth: SearchMetric.bizChipLine))
+                    if let count = line.count {
+                        followerCount(count, font: .sans(15))
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            } else if let count = line.count {
+                followerCount(count, font: .sans(16))
+            }
+        }
+    }
+
+    private func followerCount(_ count: String, font: Font) -> some View {
+        Text(count)
+            .font(font)
+            .foregroundStyle(Hue.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.numericText())
+            .animation(Motion.smooth, value: count)
     }
 
     /// Follow, then Apple Maps on the place as its street row opens (the town map shows Events, not
@@ -667,6 +727,76 @@ private struct HoursLine: View {
     }
 }
 
+/// Its own words in one pill with no heading (Jesse, 2026-12-16, BP app backlog 67: "remove the about and make a pill
+/// that the words are in"): Apple 17 in ink on 22 pt lines, in the kind chip's 1 pt line with 22 pt corners, 16 pt in at
+/// the sides and 13 at top and foot, the page's width, three lines at most, cut with "…". A tap on a cut pill opens the
+/// rest in place and a second shuts it, the box moving and the words switching at once (as `AboutSection`); one that
+/// fits is no button.
+private struct AboutPill: View {
+    let text: String
+
+    @State private var expanded = false
+    /// The words' height in full and at three lines, so the pill is a button only when the clamp cuts them.
+    @State private var fullHeight: CGFloat = 0
+    @State private var clampedHeight: CGFloat = 0
+
+    var body: some View {
+        if fullHeight > clampedHeight + 1 {
+            Button {
+                withAnimation(Motion.smooth) { expanded.toggle() }
+            } label: {
+                pill
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel(text)
+            .accessibilityHint(expanded ? "Shows less" : "Shows all of it")
+        } else {
+            pill.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var pill: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.aboutPill, style: .continuous)
+        return words(lines: expanded ? nil : SearchMetric.bizPillLines)
+            .animation(nil, value: expanded)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { probe }
+            .frame(height: boxHeight, alignment: .top)
+            .clipped()
+            .padding(.horizontal, SearchMetric.bizPillSide)
+            .padding(.vertical, SearchMetric.bizPillPad)
+            .background(Hue.paper, in: shape)
+            .overlay(shape.strokeBorder(Hue.chipEdge, lineWidth: SearchMetric.bizChipLine))
+    }
+
+    private func words(lines: Int?) -> some View {
+        Text(text)
+            .font(.sans(17))
+            .foregroundStyle(Hue.ink)
+            .lineSpacing(SearchMetric.bizPillLineGap)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The full height open, three lines' shut; nil until the probe has measured, so the first frame lays out naturally.
+    private var boxHeight: CGFloat? {
+        guard fullHeight > 0 else { return nil }
+        return expanded ? fullHeight : clampedHeight
+    }
+
+    /// The words set twice out of sight, in full and at three lines. Text measuring text: nothing reads the scroll.
+    private var probe: some View {
+        ZStack(alignment: .top) {
+            words(lines: nil)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+            words(lines: SearchMetric.bizPillLines)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { clampedHeight = $0 }
+        }
+        .hidden()
+        .accessibilityHidden(true)
+    }
+}
+
 /// Back, Share and •••, the Profile's glass circles where the Profile has them (BP app place-pages 11, the
 /// place-pages 08 mock): white glass on the cover, solid white with a hairline on a page with no photo. They
 /// stay put while the page scrolls under them. Share opens the app's share sheet; ••• Apple's menu, whose one
@@ -749,8 +879,8 @@ private struct PlaceLogo: View {
                     .overlay { Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
                     .padding(ProfileMetric.ring)
                     .background(Hue.paper, in: Circle())
-                    .frame(width: ProfileMetric.picture + 2 * ProfileMetric.ring,
-                           height: ProfileMetric.picture + 2 * ProfileMetric.ring)
+                    .frame(width: BusinessPage.logoDisc + 2 * ProfileMetric.ring,
+                           height: BusinessPage.logoDisc + 2 * ProfileMetric.ring)
                     // On the cover's foot: a press on the cover dims it whole, with the page.
                     .dimsOverPicture()
             }
