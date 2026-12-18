@@ -191,9 +191,6 @@ struct SearchPage: View {
     private var cards: [FeedCardItem]? { townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards }
     /// The Town feed's News, which typing finds (search-helpful 07).
     private var news: [TownNews] { townFeed.news }
-    /// Around town's shuffle: a new one each visit, since the shell builds the tab again on every
-    /// switch, and the same one back from an Event page, so the grid never moves under the thumb.
-    @State private var seed = UInt64.random(in: 0 ... .max)
     @Environment(Opener.self) private var opener
     /// Each page follows the tilt on its own: a pushed row's page has its own.
     @State private var tilt = PhoneTilt()
@@ -481,7 +478,7 @@ struct SearchPage: View {
     @ViewBuilder private var modeBody: some View {
         switch mode {
         case .rest:
-            SearchAtRest(seed: seed)
+            SearchAtRest()
         case .wall:
             LogoWall(items: model.row(.business))
         case .sports:
@@ -683,8 +680,6 @@ struct ShelfTitle: View {
 struct Shelf: View {
     let kind: SearchItem.Kind
     let items: [SearchItem]
-    /// New in St. Joseph's cards wear the New tag.
-    var new = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -696,7 +691,7 @@ struct Shelf: View {
                     case .school:
                         RowCrest(item: item).modifier(MiddlePop(off: items.count < SearchMetric.popFewest))
                     default:
-                        PhotoCard(item: item, new: new)
+                        PhotoCard(item: item)
                     }
                 }
             }
@@ -879,8 +874,6 @@ struct PhotoCard: View {
     let item: SearchItem
     /// nil fills a grid column.
     var width: CGFloat? = SearchMetric.cardWidth
-    /// New in St. Joseph's cards wear the mock's yellow New tag (five-tabs 04).
-    var new = false
     @Environment(SearchModel.self) private var model
     @Environment(Opener.self) private var opener
 
@@ -891,7 +884,6 @@ struct PhotoCard: View {
                 SearchPhoto(item: item)
                     .frame(maxWidth: .infinity)
                     .frame(height: SearchMetric.cardPhoto)
-                    .overlay(alignment: .topLeading) { if new { NewTag() } }
                     .clipShape(RoundedRectangle(cornerRadius: Radius.photoCard, style: .continuous))
                 Text(item.name)
                     .font(.sansSemibold(15))
@@ -911,8 +903,7 @@ struct PhotoCard: View {
             .frame(width: width)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         }
-        // New in St. Joseph's say so first; the tag itself is hidden from VoiceOver.
-        .accessibilityLabel([new ? "New" : nil, item.name, item.line(.now)].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([item.name, item.line(.now)].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func tap() {

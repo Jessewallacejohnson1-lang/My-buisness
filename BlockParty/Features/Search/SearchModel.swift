@@ -85,8 +85,6 @@ struct SearchItem: Identifiable, Hashable {
     var board: TownBoardRoute? = nil
     /// A Town feed News item: it opens as its Town card does (search-helpful 07).
     var news: TownNews? = nil
-    /// `sub` already says an Event's when, as the row it sits on words it: Tomorrow's row says "7:30 PM" alone.
-    var subIsWhen = false
     /// A Thin place taken out (`POI.thinAt`): typing finds it and its page opens, but no row, shelf or tile shows it.
     var takenOut = false
 
@@ -94,7 +92,7 @@ struct SearchItem: Identifiable, Hashable {
     /// time is worked out at `now`, as `SearchModel.events` first wrote it, so "In 20 min" ticks down to Now
     /// (BP app happening-now 07).
     func line(_ now: Date) -> String? {
-        let when = kind == .event && !subIsWhen ? card.flatMap { YouCalendar.event(from: $0) }.map(SearchModel.eventLine(now: now)) : nil
+        let when = kind == .event ? card.flatMap { YouCalendar.event(from: $0) }.map(SearchModel.eventLine(now: now)) : nil
         let parts = [when ?? sub, next.flatMap { Self.day($0, now: now) }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -1049,116 +1047,6 @@ final class SearchModel {
                               keywords: ["event", card.what].compactMap { $0 },   // its host and place find it lower (`results`)
                               card: card)
         })
-    }
-
-    // MARK: Search at rest (five-tabs 04, the mock's round 2)
-
-    /// Most cards on a resting row, and tiles in Around town.
-    static let restRowMax = 10
-    /// From this hour to midnight the first row is Tomorrow (first-look 05).
-    static let tomorrowFrom = 21
-    static let aroundMax = 60
-
-    /// The part of the day the first row is named for, and when it ends: morning from 5 to noon,
-    /// afternoon to 5 PM, then tonight until 5 the next morning; from 9 PM to midnight, tomorrow's
-    /// (first-look 05), until 5 the morning after. Working words.
-    static func dayPart(_ now: Date) -> (title: String, ends: Date) {
-        let cal = Town.gregorian, hour = cal.component(.hour, from: now)
-        func at(_ hour: Int, daysOn: Int = 0) -> Date {
-            let day = cal.date(byAdding: .day, value: daysOn, to: now) ?? now
-            return cal.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? now
-        }
-        switch hour {
-        case tomorrowFrom...: return ("Tomorrow", at(5, daysOn: 2))
-        case 5..<12: return ("This morning", at(12))
-        case 12..<17: return ("This afternoon", at(17))
-        case 17...: return ("Tonight", at(5, daysOn: 1))
-        default: return ("Tonight", at(5))
-        }
-    }
-
-    /// The first row: today's Events with a photo on now or starting before this part of the day
-    /// ends, those on now first and the all-day ones last, then the places open now that have a page
-    /// and a photo, `restRowMax` in all. Each says when: "Now", "6:30 PM", or how long the place
-    /// stays open. A row of photos: an Event with none waits under the Events pill (picked).
-    func happening(at now: Date) -> [SearchItem] {
-        let ends = Self.dayPart(now).ends, cal = Town.gregorian
-        // From 9 PM, tomorrow's: those starting from 5 AM to 5 AM (`TimeWords.fits`), so an exhibit on for weeks stays out.
-        let tomorrow = cal.component(.hour, from: now) >= Self.tomorrowFrom
-            ? (cal.date(byAdding: .day, value: -1, to: ends) ?? ends) ..< ends : nil
-        let feed = Dictionary((lastShown?.cards ?? []).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let on = events.compactMap { item -> (SearchItem, EventWhen)? in
-            guard item.card?.image.isPhoto == true, let when = item.card?.when else { return nil }
-            var item = item
-            if let tomorrow {
-                // Only what starts tomorrow, as Daily's tomorrow (first-look 01): one already on tonight stays out.
-                guard Town.day(when.start) > Town.day(now),
-                      TimeWords.fits(start: when.start, end: when.end, timed: when.timed, in: tomorrow, now: now,
-                                     calendar: cal) else { return nil }
-                item.sub = when.timed ? Town.clock(when.start) : "All day"
-                item.subIsWhen = true
-            } else {
-                guard when.end > now, when.start < ends else { return nil }
-                item.sub = item.line(now)
-            }
-            return (item, when)
-        }
-        .sorted { a, b in
-            // Tomorrow's keep the Town feed's order, timed first.
-            let order = { (i: SearchItem, w: EventWhen) in
-                (w.timed ? 0 : 1, tomorrow == nil && w.isOn(now) ? 0 : 1, tomorrow == nil ? 0 : feed[i.card?.id ?? ""] ?? .max, w.start) }
-            return order(a.0, a.1) < order(b.0, b.1)
-        }
-        .map(\.0)
-        let open = places.filter { $0.opens && !$0.photos.isEmpty && !$0.takenOut }.compactMap { place -> SearchItem? in
-            guard let status = place.hours?.status(at: now) else { return nil }
-            switch status {
-            case .open, .closesSoon, .always:
-                var place = place
-                place.sub = PlaceHours.words(status)
-                place.photo = place.photo ?? place.photos.first.map { .saved($0) }
-                return place
-            case .closed, .offSeason: return nil
-            }
-        }
-        return Array((on + Self.ordered(open)).prefix(Self.restRowMax))
-    }
-
-    /// New in St. Joseph: the Events with a photo Block Party added in the last 7 days, newest first,
-    /// leaving out games, repeating series (a school's season or a weekly class isn't news) and what
-    /// the row above already shows (`without`), `restRowMax` at most; `all` gives every one, for the
-    /// row's own page. Not places: the one added in October was new to Block Party, not new in town
-    /// (ticket 04's comments).
-    func fresh(at now: Date, without shown: [SearchItem] = [], all: Bool = false) -> [SearchItem] {
-        let since = now.addingTimeInterval(-7 * 24 * 3600), shownIDs = Set(shown.map(\.id))
-        let new = events.filter { item in
-            guard let card = item.card, let added = card.createdAt, card.image.isPhoto else { return false }
-            return added > since && card.game == nil && card.recurrence == nil && !shownIDs.contains(item.id)
-        }
-        .sorted { ($0.card?.createdAt ?? .distantPast) > ($1.card?.createdAt ?? .distantPast) }
-        return all ? new : Array(new.prefix(Self.restRowMax))
-    }
-
-    /// Around town: Instagram's Explore of what's around town, every Event with a photo and every
-    /// place with a page, by its cover, dealt by `seed` (a new one each time Search opens),
-    /// `aroundMax` at most and whole blocks of five. Only what opens: a tile never does nothing.
-    /// Each tile's spot comes from the seed and its own id, so an Event leaving the feed takes only
-    /// its own tile with it and the rest hold still.
-    func aroundTown(seed: UInt64) -> [SearchItem] {
-        let shown = events.filter { $0.card?.image.isPhoto == true }
-            + places.filter { $0.opens && !$0.photos.isEmpty && !$0.takenOut }.map { place in
-                var place = place
-                place.photo = place.photos.first.map { .saved($0) }
-                return place
-            }
-        let spot = { (item: SearchItem) in
-            var hasher = Hasher()
-            hasher.combine(seed)
-            hasher.combine(item.id)
-            return hasher.finalize()
-        }
-        let tiles = shown.map { ($0, spot($0)) }.sorted { $0.1 < $1.1 }.map(\.0).prefix(Self.aroundMax)
-        return Array(tiles.prefix(tiles.count - tiles.count % ExploreBlock.tiles))
     }
 
     #if DEBUG

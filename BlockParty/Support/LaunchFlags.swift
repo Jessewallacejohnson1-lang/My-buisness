@@ -445,6 +445,9 @@ nonisolated enum LaunchFlags {
         /// discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live public Events from
         /// `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
         case searchChip = "-search-chip"
+        /// `-search-no-friends-going` (with `-open-tab search` and `-town-samples`) gives All's friends row no friend
+        /// Going, so it shows Suggested for you, the sample neighbours' cards (BP app backlog 75).
+        case searchNoFriendsGoing = "-search-no-friends-going"
         /// `-search-focus` (with `-open-tab search`) opens Search on the recents, as after a tap on the field
         /// (`-search-words` opens that way too).
         case searchFocus = "-search-focus"
