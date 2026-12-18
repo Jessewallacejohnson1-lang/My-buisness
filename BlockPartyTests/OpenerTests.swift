@@ -236,16 +236,39 @@ final class OpenerTests: XCTestCase {
         let (opener, _, _, _, box) = await made(tab: .town)
         opener.open(.tab(.town))
         XCTAssertEqual(box.selected, [])
-        opener.open(.tab(.you))
-        XCTAssertEqual(box.selected, [.you])
+        opener.open(.tab(.search))
+        XCTAssertEqual(box.selected, [.search])
+    }
+
+    /// Your Profile is a page on the shell's stack, over whatever tab is up (you-tab 17): no tab changes.
+    func testYourProfilePushesOverTheTab() async {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        opener.open(.profile)
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
+        XCTAssertEqual(opener.path.count, 1)
+        XCTAssertEqual(box.selected, [])
+    }
+
+    /// A second tap while it slides in, or a claim's alert while it is open, never stacks a second Profile; once
+    /// you're back off it, it opens again.
+    func testYourProfileNeverStacks() async {
+        let (opener, _, _, _, _) = await made(tab: .town)
+        opener.open(.profile)
+        opener.open(.profile)
+        XCTAssertEqual(opener.path.count, 1)
+        opener.path.removeLast()
+        opener.open(.profile)
+        XCTAssertEqual(opener.path.count, 1)
     }
 
     /// You's Find Groups: the Friends tab, asked to turn to its Groups tab (you-tab 16).
     func testFindGroupsOpensTheFriendsGroupsTab() async {
-        let (opener, _, _, _, box) = await made(tab: .you)
+        let (opener, _, _, _, box) = await made(tab: .town)
+        opener.open(.profile)
         opener.open(.groupsTab)
         XCTAssertEqual(box.selected, [.friends])
         XCTAssertTrue(opener.askGroups)
+        XCTAssertEqual(opener.path.count, 0, "off your Profile, so the Friends tab shows (you-tab 17)")
     }
 
     /// View on Map: our map on the Event's spot; with no spot known, Apple Maps at its place; the tap is counted.
@@ -539,7 +562,8 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.last, .tab(.town))
         waiting.tapped(.you)
         opener.openWaiting(&waiting, ready: true)
-        XCTAssertEqual(box.selected, [.town, .you])
+        XCTAssertEqual(box.selected, [.town], "a claim's alert opens your Profile, not a tab")
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
     }
 
     /// An alert's link opens as the same link from anywhere: its Event's page.
@@ -586,16 +610,17 @@ final class OpenerTests: XCTestCase {
         XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "once")
     }
 
-    /// Your own code opens your Profile, the You tab, over anything pushed; with no signal nothing opens.
+    /// Your own code opens your Profile alone on the stack, over anything pushed; with no signal nothing opens.
     func testYourOwnCodeOpensYouAndAnUnreadOneNothing() async {
         let (opener, _, _, _, box) = await made()
         opener.open(.event(card("e1")))
         opener.open(.code("me-1", addFriend: false))
-        XCTAssertEqual(opener.path.count, 0)
-        XCTAssertEqual(box.selected, [.you])
+        XCTAssertEqual(opener.path.count, 1)
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
+        XCTAssertEqual(box.selected, [])
         await opener.open(.code("nobody", addFriend: false))?.value
         XCTAssertEqual(opener.last, .nothing)
-        XCTAssertEqual(opener.path.count, 0)
+        XCTAssertEqual(opener.path.count, 1)
     }
 
     /// A Group's link opens the Group's page from a fresh read; one you can't see yet says so; no signal, nothing.
@@ -655,6 +680,8 @@ final class OpenerTests: XCTestCase {
             (["-group-admin", "admin"], .push(TownGroup.sample(admin: "admin"))),
             (["-open-event", "E2"], .push(card("e2"))),
             (["-open-map"], .townMap),
+            (["-open-profile"], .push(ProfileRoute())),
+            (["-open-tab", "you"], .push(ProfileRoute())),
         ]
         for (flags, move) in cases {
             let (opener, _, _, _, _) = await made()
@@ -694,14 +721,17 @@ final class OpenerTests: XCTestCase {
         XCTAssertTrue(Opener.launchOpens([]).isEmpty)
     }
 
-    /// The tab a run starts on: Friends, then your Profile, then `-open-tab`'s; any other, Town.
+    /// The tab a run starts on: Friends, then `-open-tab`'s; any other, Town. Your Profile is a page over it
+    /// (you-tab 17), and `-profile-settings` has put it on the stack already.
     func testTheLaunchTab() {
         XCTAssertNil(Opener.launchTab([]))
         XCTAssertEqual(Opener.launchTab(["-open-tab", "search"]), .search)
         XCTAssertEqual(Opener.launchTab(["-open-tab", "insights"]), .insights)
-        XCTAssertEqual(Opener.launchTab(["-open-profile", "-open-tab", "search"]), .you)
+        XCTAssertEqual(Opener.launchTab(["-open-profile", "-open-tab", "search"]), .search)
+        XCTAssertNil(Opener.launchTab(["-open-tab", "you"]))
         XCTAssertEqual(Opener.launchTab(["-open-friends", "-open-profile"]), .friends)
         XCTAssertNil(Opener.launchTab(["-open-tab", "map"]))
+        XCTAssertTrue(Opener.launchOpens(["-open-tab", "you", "-profile-settings"]).isEmpty)
     }
 
     // MARK: Back where you left off, and the Event page's open count

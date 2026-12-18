@@ -295,6 +295,13 @@ struct SearchPage: View {
         GlassEffectContainer(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 SportsTitle(word: head.word)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Your Profile's round button, centred on the wordmark's line (you-tab 17).
+                    .overlay(alignment: .bottomTrailing) {
+                        YouButton()
+                            .padding(.trailing, YouButtonMetric.side)
+                            .padding(.bottom, SearchMetric.sportsTitleLift + (SearchMetric.sportsWordmark - YouButtonMetric.ring) / 2)
+                    }
                 fieldRow
                     .padding(.top, SearchMetric.sportsFieldTop)
                 chips

@@ -10,18 +10,15 @@
 import SwiftUI
 
 extension Opener {
-    /// The tab a screenshot run starts on: `-open-friends`, then `-open-profile` (You), then `-open-tab <tab>`; nil
-    /// for Town.
+    /// The tab a screenshot run starts on: `-open-friends`, then `-open-tab <tab>`; nil for Town. Your Profile is a
+    /// page over Town since you-tab 17: `-open-profile` and `-open-tab you` open it (`launchOpens`).
     static func launchTab(_ flags: [String] = LaunchFlags.passed) -> Tab? {
         if flags.contains(LaunchFlags.Flag.openFriends.rawValue) { return .friends }
-        // Your Profile is the You tab now (five-tabs 03); the old flag still lands there.
-        if flags.contains(LaunchFlags.Flag.openProfile.rawValue) { return .you }
         switch LaunchFlags.values(.openTab, in: flags).first {
         case "town": return .town
         case "insights": return .insights
         case "friends": return .friends
         case "search": return .search
-        case "you": return .you
         default: return nil
         }
     }
@@ -31,6 +28,12 @@ extension Opener {
     static func launchOpens(_ flags: [String] = LaunchFlags.passed) -> [Target] {
         let value = { (flag: LaunchFlags.Flag) in LaunchFlags.values(flag, in: flags).first }
         var opens: [Target] = []
+        // `-open-profile` or `-open-tab you`: your Profile over Town, as its round button opens it (you-tab 17).
+        // `-profile-settings` has put it on the stack already, with Settings over it (`MainTabsView`).
+        if flags.contains(LaunchFlags.Flag.openProfile.rawValue) || LaunchFlags.values(.openTab, in: flags).first == "you",
+           !flags.contains(LaunchFlags.Flag.profileSettings.rawValue), !flags.contains(LaunchFlags.Flag.profileBottom.rawValue) {
+            opens.append(.profile)
+        }
         // `-open-notifications`: the bell's screen, whose only real way in is a tap.
         if flags.contains(LaunchFlags.Flag.openNotifications.rawValue) { opens.append(.notifications) }
         // `-open-team <uuid>`: that local school's page (school-activities 02).

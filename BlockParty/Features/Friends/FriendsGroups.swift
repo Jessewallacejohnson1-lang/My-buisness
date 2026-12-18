@@ -245,6 +245,11 @@ nonisolated enum GroupsTabCardMetric {
     static let nameTop: CGFloat = 16
     static let lineTop: CGFloat = 4
     static let membersTop: CGFloat = 12
+    /// Meetup's members row (friends 17, the friends 16 mock): 20 pt faces, each tucked a third under the one before,
+    /// 8 pt to the words.
+    static let face: CGFloat = 20
+    static let faceTuck: CGFloat = 7
+    static let facesGap: CGFloat = 8
     static let gap: CGFloat = 27
     static let listTop: CGFloat = 16
     /// A starred program's school logo at its photo's bottom right, and its games' gap under its card (the mock's
@@ -323,7 +328,7 @@ struct GroupsTabCard: View {
         let members = actions.member(group).count
         NavigationLink(value: group) {
             MeetupCard(label: group.kind, name: group.name, lines: Self.lines(group, now: Date()),
-                       members: members >= GroupJoinRow.countFrom ? "\(members) members" : nil) {
+                       members: Self.membersLine(group.faces, count: members), faces: group.faces) {
                 GroupsTabCardPicture(group: group)
             } corner: {
                 EmptyView()
@@ -332,6 +337,17 @@ struct GroupsTabCard: View {
         // A photo that opens something takes the Picture press (taste.md 2026-12-02).
         .buttonStyle(.press(.picture(corner: 0)))
         .padding(.horizontal, GroupsTabCardMetric.side)
+    }
+
+    /// The words beside its faces (friends 17): "Dale, Marlene and 16 others", up to two friends by first name; "12
+    /// members" with no friend in it; nil under 3 members (first-look 04).
+    static func membersLine(_ faces: [GroupFace], count: Int) -> String? {
+        guard count >= GroupJoinRow.countFrom else { return nil }
+        let friends = faces.filter { $0.friend == true }.map { GroupPage.firstName($0.displayName) }.filter { !$0.isEmpty }
+            .prefix(2)
+        guard !friends.isEmpty else { return "\(count) members" }
+        let others = count - friends.count
+        return "\(friends.joined(separator: ", ")) and \(others) \(others == 1 ? "other" : "others")"
     }
 
     /// "Meets tomorrow 6 PM", then where: the row's words (`GroupJoinRow.line`) split on their own lines, the members
@@ -351,6 +367,8 @@ struct MeetupCard<Picture: View, Corner: View>: View {
     let name: String
     let lines: [String]
     var members: String? = nil
+    /// The faces before `members`, three at most (friends 17).
+    var faces: [GroupFace] = []
     @ViewBuilder var picture: Picture
     @ViewBuilder var corner: Corner
 
@@ -395,10 +413,24 @@ struct MeetupCard<Picture: View, Corner: View>: View {
                     .padding(.top, m.lineTop)
             }
             if let members {
-                Text(members)
-                    .appleFont(14, weight: .semibold)
-                    .foregroundStyle(Hue.ink)
-                    .padding(.top, m.membersTop)
+                HStack(spacing: m.facesGap) {
+                    if !faces.isEmpty {
+                        // Each face over the one before, as Meetup and the mock stack them (the Town card's pile
+                        // stacks the other way).
+                        HStack(spacing: -m.faceTuck) {
+                            ForEach(faces.prefix(3)) { face in
+                                Avatar(avatarUrl: face.avatarUrl, size: m.face)
+                                    .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: 1.5))
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                    Text(members)
+                        .appleFont(14, weight: .semibold)
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                }
+                .padding(.top, m.membersTop)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

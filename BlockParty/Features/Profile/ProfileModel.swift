@@ -101,6 +101,7 @@ final class ProfileModel {
         account = self.supabase.auth.userId
         // From the phone's copy at once, so nothing opens on "Add your name" and fades to it.
         displayName = Interests.displayName(phone) ?? ""
+        avatarUrl = phone.string(forKey: Interests.avatarKey)
         interestIds = Interests.get(phone)
         #if DEBUG
         // `-town-samples`: the switches show on and their taps write nowhere, as Join's do;
@@ -326,10 +327,11 @@ final class ProfileModel {
 
     // MARK: - The phone's copy
 
-    /// Your name and Interests on the phone, so screens have them at once and offline.
+    /// Your name, photo and Interests on the phone, so screens have them at once and offline.
     private func keep() {
         phone.set(interestIds, forKey: Interests.interestsKey)
         phone.set(displayName.isEmpty ? nil : displayName, forKey: Interests.nameKey)
+        phone.set(avatarUrl, forKey: Interests.avatarKey)
     }
 
     /// Signed out: the phone's copy goes, and the old un-scoped onboarded flag, so another account
@@ -337,6 +339,7 @@ final class ProfileModel {
     static func forget(_ phone: UserDefaults = .standard) {
         phone.removeObject(forKey: Interests.interestsKey)
         phone.removeObject(forKey: Interests.nameKey)
+        phone.removeObject(forKey: Interests.avatarKey)
         phone.removeObject(forKey: Interests.legacyOnboardedKey)
         phone.removeObject(forKey: OnboardingStore.interestsKey)   // picks from a flow this account finished
     }

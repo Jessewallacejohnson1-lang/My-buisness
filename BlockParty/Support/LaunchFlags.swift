@@ -330,7 +330,7 @@ nonisolated enum LaunchFlags {
         /// Add friend, Cancel, Confirm and Delete fail and `-friends-limit` makes Add friend hit the daily limit.
         case openFriends = "-open-friends"
         /// `-open-map` raises the map on launch, a full-screen cover with its own close X (BP app
-        /// references/map-reset); its real ways in are taps (the Town bar's map button, the round map on a Profile), so
+        /// references/map-reset); its real ways in are taps (Search's small map, an Event page's map), so
         /// this is the only headless way into it. The `-map-*` flags set its camera, clock and open card.
         case openMap = "-open-map"
         /// `-open-notifications` raises the screen behind the bell, whose only real way in is a tap; `-notice-samples`
@@ -341,7 +341,7 @@ nonisolated enum LaunchFlags {
         /// Town's, City Council Meeting on the City's, also the City Council board's meeting) carries a hearted card
         /// with 12 hearts, so its Event page shows the heart red from the row's card alone (inside-cards 27).
         case openPage = "-open-page"
-        /// `-open-profile` opens the You tab, your Profile (BP app five-tabs 03), as `-open-tab you` does. Add
+        /// `-open-profile` pushes your Profile over Town (BP app five-tabs 03, you-tab 17), as `-open-tab you` does. Add
         /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
         /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
         /// sample plans, your counts show 24 friends and 9 following, the share circle, Edit profile and the round map
@@ -351,7 +351,7 @@ nonisolated enum LaunchFlags {
         /// Going; under `-town-offline` the plans without the counts. A Profile has no cover.
         case openProfile = "-open-profile"
         /// `-open-tab town|insights|friends|search|you` opens the app on that tab (`insights` only on an Owner's bar;
-        /// any other value, or no flag, opens Town; `-open-profile` wins and opens You). `town` is the Town feed
+        /// any other value, or no flag, opens Town). `town` is the Town feed
         /// inside `TownView`'s scroll under `TownBar`: it reads `get_town_feed` (the Town's approved Events, found ones
         /// included, in the database's order) in DEBUG as in release, so with none to show it shows the empty state.
         /// `friends` opens the Friends tab, its week on top (five-tabs 17). `search` opens Search, whose places load
@@ -362,8 +362,8 @@ nonisolated enum LaunchFlags {
         /// whose Join group follows the samples and offline flags (under `-town-samples` it writes nowhere); typed
         /// words find real neighbours, or the sample ones under `-town-samples`, and the schools and their activities,
         /// an activity with its star (under `-town-samples` a star follows nowhere); recents start from the mockup's
-        /// five until something is searched. `you` is your Profile (five-tabs 03). `-open-tab map` is dead: the map is
-        /// no longer a tab.
+        /// five until something is searched. `you` opens Town with your Profile pushed over it, as `-open-profile` does
+        /// (you-tab 17: You left the bar for the round button). `-open-tab map` is dead: the map is no longer a tab.
         case openTab = "-open-tab"
         /// `-open-team <uuid>` pushes the page of the local school with that id (school-activities 02).
         case openTeam = "-open-team"
@@ -412,8 +412,8 @@ nonisolated enum LaunchFlags {
         /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
         /// `-review-queue-preview` shows the queue with no account.
         case profileModeration = "-profile-moderation"
-        /// `-profile-settings` (with `-open-tab you` or `-open-profile`) opens You's Settings, on the stack from the
-        /// first frame as a page put back is. `-profile-bottom` also scrolls it to Log out.
+        /// `-profile-settings` opens your Profile and its Settings over it, on the stack from the first frame as a page
+        /// put back is. `-profile-bottom` also scrolls it to Log out.
         case profileSettings = "-profile-settings"
         /// `-read-ahead-log` prints one line each time a photo or logo comes on screen, with its address: `ReadAhead:
         /// READY <kind> <url>` when it is drawn in its first frame, `ReadAhead: BLANK <kind> <url>` when it still has
@@ -620,7 +620,8 @@ nonisolated enum LaunchFlags {
         /// `-town-samples` makes every screen show its samples: nothing leaves the phone, every write is answered on
         /// the phone (codebase-health-3 07) and every read in the server's own shape (`SampleAnswers`, 24), the reads open
         /// to everyone as the live server answered on the day they were saved, so Search's places and the Town's Groups
-        /// stay real; `-town-offline` beats it when both are passed.
+        /// stay real (five Groups carry sample members and faces, friends 17); `-town-offline` beats it when both are
+        /// passed.
         /// The Town feed reads `TownFixtures.feedRows`: the sample Events `e1` to `e7` (for `-open-event`), no
         /// postings, views and opens going nowhere; the Farmers Market sample (`e2`) carries a photo saved of its
         /// place, so the credit chip and Report photo show on fixed data. Join and the heart succeed and write nowhere,

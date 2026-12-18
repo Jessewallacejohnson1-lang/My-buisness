@@ -258,8 +258,7 @@ struct TownView: View {
         // the bar brings its own soft edge instead (`StatusEdge`, `BarEdge`), which
         // also covers the status band when the bar is away. Height stays the constant 58pt.
         .safeAreaInset(edge: .top, spacing: 0) {
-            TownBar(onOpenMap: { opener.open(.townMap) },
-                        onOpenNotifications: { opener.open(.notifications) },
+            TownBar(onOpenNotifications: { opener.open(.notifications) },
                         onOpenPage: { opener.open(.townPage($0)) },
                         chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
                         chromeFloating: chromeFloating,

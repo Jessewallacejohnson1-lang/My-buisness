@@ -7,8 +7,8 @@ import SwiftUI
 
 /// The destinations, in bar order (2026-09-18; Search took Business's slot on
 /// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
-/// the Block Party tab left on 2026-12-10, five-tabs 17: a neighbour's bar is four tabs, an
-/// Owner's keeps Insights in its place, `bar(business:)`).
+/// the Block Party tab left on 2026-12-10, five-tabs 17, and You on 2026-12-17 for the round button at the top right,
+/// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`).
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
@@ -23,8 +23,6 @@ enum Tab: Int, CaseIterable, Identifiable {
     case friends
     /// Search: the magnifier that sat at the Town bar's leading edge until 2026-09-29.
     case search
-    /// Their own profile.
-    case you
 
     var id: Int { rawValue }
 
@@ -34,7 +32,6 @@ enum Tab: Int, CaseIterable, Identifiable {
         case .insights: return "Insights"
         case .friends:  return "Friends"
         case .search:   return "Search"
-        case .you:      return "You"
         }
     }
 
@@ -50,16 +47,15 @@ enum Tab: Int, CaseIterable, Identifiable {
         case .insights: return "chart.bar"
         case .friends:  return "person.2"
         case .search:   return "magnifyingglass"
-        case .you:      return "person"
         }
     }
 
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's is Town, Insights, Search and You (the Create tab in Friends' slot
-    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends, Search and You
-    /// (five-tabs 17).
+    /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (five-tabs 17).
+    /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
     }
@@ -216,7 +212,7 @@ struct RootView: View {
     }
 }
 
-/// The authed shell: the five tabs and the sheets and covers they open.
+/// The authed shell: the tabs and the pages, sheets and covers they open.
 struct MainTabsView: View {
     /// In its own app when that's on the phone, else in the in-app browser.
     private var openLink: (URL) -> Void { opener.openLink }
@@ -264,9 +260,12 @@ struct MainTabsView: View {
             session.resume(left)
             if let tab = Tab(rawValue: left.tab) { _tabs = State(initialValue: TabSelection(tab)) }
         }
-        // DEBUG `-profile-settings`: Settings on the stack from the first frame, as a page put back is (`ProfileView`
-        // holds its page).
-        if ProfileView.debugSettings() { session.opener.push(SettingsRoute()) }
+        // DEBUG `-profile-settings`: your Profile and Settings over it on the stack from the first frame, as a page put
+        // back is (`ProfileView` holds Settings' page).
+        if ProfileView.debugSettings() {
+            session.opener.open(.profile)
+            session.opener.push(SettingsRoute())
+        }
     }
 
     private static var firstTab: Tab {
@@ -285,12 +284,6 @@ struct MainTabsView: View {
     private var friendsBook: FriendsBook { session.friendsBook }
     private var chats: ChatBook { session.chats }
     private var you: YouModel { session.you }
-    /// Switched to your Place and You shows it: the tab bar's You is its logo (business-accounts 14).
-    private var youPlace: PostingAs? {
-        let owner = session.owner
-        guard owner.youShows(places: searchModel.items, placesLoaded: searchModel.placesLoaded) != .profile else { return nil }
-        return owner.postingAs(places: searchModel.items)
-    }
     private var notices: Notices { session.notices }
     private var opener: Opener { session.opener }
     /// Your Going in your iPhone Calendar, kept up to date from here while its switch in
@@ -305,7 +298,7 @@ struct MainTabsView: View {
     @State private var reveal = PostReveal()
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
     @State private var tabBarCompact = false
-    /// Your profile: the You tab's photo in the bar, and New post's name line.
+    /// Your profile: New post's name line.
     private var profile: ProfileModel { session.profile }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -372,9 +365,9 @@ struct MainTabsView: View {
         // (business-accounts 03). Closing it reads your Place again; See your page opens it.
         .fullScreenCover(item: Bindable(session.owner).setup) { start in
             BusinessSetup(api: session.owner.api, start: start, seeRequest: {
-                // You under the cover first, so the cover goes down onto it, not onto the tab it came from; its row,
-                // read at the launch, reads again meanwhile (business-accounts 19).
-                opener.open(.tab(.you))
+                // Your Profile under the cover first, so the cover goes down onto it, not onto the tab it came from;
+                // its row, read at the launch, reads again meanwhile (business-accounts 19).
+                opener.open(.profile)
                 session.owner.setup = nil
                 Task { await session.owner.refresh() }
             }) { page in
@@ -555,10 +548,9 @@ struct MainTabsView: View {
             ReadTab(tabs) { tabs in
                 // The Post button beside the bar (`PostButton.shows`); elsewhere it shrinks away and the bar takes its room
                 // (BP app backlog 45). The launch's yellow lands on it (five-tabs 17).
-                let posting = PostButton.shows(on: tabs.tab, asPlace: session.owner.asPlace)
+                let posting = PostButton.shows(on: tabs.tab)
                 ZStack(alignment: .bottomTrailing) {
-                    BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select,
-                                     avatarURL: profile.avatarUrl, place: youPlace, compact: tabBarCompact,
+                    BlockPartyTabBar(tabs: bar, selection: tabs.tab, onSelect: select, compact: tabBarCompact,
                                      friendsDot: friendsBook.dot || chats.unread,
                                      friendsLabel: friendsBook.dot ? "Friends, new friend request"
                                          : chats.unread ? "Friends, unread message" : nil,
@@ -623,10 +615,6 @@ struct MainTabsView: View {
         // Places, businesses and the Town feed's Events (five-tabs 04).
         case .search:
             SearchPage(model: searchModel)
-        // Your Profile, with your full Calendar and Agenda (five-tabs 03).
-        case .you:
-            // Switched to your Place, its page (business-accounts 14); else your Profile.
-            OwnerYou(me: session.profile) { ProfileView(model: session.profile, likes: session.likes) }
         }
     }
 
