@@ -665,10 +665,13 @@ final class PostOutbox {
     /// and the pill says it didn't go up. `live`: the Town reads again, and the faded card goes once it has. `lines`
     /// start reading with the check, so the line never holds it up. The task is a test's to wait on.
     @discardableResult
-    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads = PostLines.Reads(),
+    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads? = nil,
                ask: @escaping () async -> NewEventCheck, live: @escaping () async -> Void) -> Task<Void, Never> {
         self.sent = sent
         let inbox = inbox ?? .shared
+        // Made here, not as the default: its main-actor closures in a default argument are a warning, and GitHub's
+        // build fails on one (docs/rules/swift-traps.md).
+        let lines = lines ?? PostLines.Reads()
         let found = PostLines.Found(lines, post: sent.id)
         #if DEBUG
         // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
