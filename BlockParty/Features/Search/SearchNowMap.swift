@@ -183,14 +183,7 @@ struct SearchNowMap: View {
         .overlay(alignment: .topTrailing) {
             // The weather in the Happening pill's own look: its charcoal, height and words.
             if let weather {
-                Button { show(nil) } label: {
-                    HStack(spacing: NowMapFrame.weatherGap) {
-                        Image(systemName: weather.symbol)
-                            .symbolRenderingMode(.multicolor)
-                            .font(.glyph(NowMapFrame.weatherGlyph))
-                        Text(weather.temperature).font(.displaySemi(NowMapFrame.pillWords))
-                    }
-                }
+                Button { show(nil) } label: { WeatherPillWords(weather: weather) }
                 .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
                 .padding(NowMapFrame.inset)
                 .accessibilityHidden(true)

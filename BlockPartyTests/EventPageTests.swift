@@ -25,6 +25,34 @@ final class EventPageTests: XCTestCase {
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
 
+    /// Which Events' pages read the weather (inside-cards 42), photo page or not: a spot on our map, a place line, an hour
+    /// within Apple's 10 days; never a game or one called off. All day, the photo page reads the day's high.
+    func testWhichEventsAskForTheWeather() throws {
+        let now = try XCTUnwrap(Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12)))
+        func card(day: String = "2026-12-11", time: String = "7 PM", spot: Bool = true, place: String? = "Millstream Park",
+                  allDay: Bool = false, off: Bool = false) -> FeedCardItem {
+            var item = FeedCardItem(id: "e", title: "Music", dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                    goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
+                                    eventDate: day, startTime: allDay ? nil : time)
+            (item.location, item.allDay, item.cancelled) = (place, allDay, off)
+            if spot { item.spot = .at(CLLocationCoordinate2D(latitude: 45.56, longitude: -94.32)) }
+            return item
+        }
+        for photo in [true, false] {
+            let ask = try XCTUnwrap(EventPage.weatherAsk(card(), game: false, photo: photo, now: now))
+            XCTAssertEqual(Town.gregorian.component(.hour, from: ask.hour), 19)
+            XCTAssertFalse(ask.day)
+        }
+        XCTAssertNil(EventPage.weatherAsk(card(spot: false), game: false, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(place: nil), game: false, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(day: "2026-12-21"), game: false, photo: true, now: now))
+        XCTAssertNotNil(EventPage.weatherAsk(card(day: "2026-12-19"), game: false, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(), game: true, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(off: true), game: false, photo: true, now: now))
+        XCTAssertEqual(EventPage.weatherAsk(card(allDay: true), game: false, photo: true, now: now)?.day, true)
+        XCTAssertEqual(EventPage.weatherAsk(card(allDay: true), game: false, photo: false, now: now)?.day, false)
+    }
+
     /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,
     /// and an empty file stays as it is.
     func testALogoIsCutToWhatsDrawn() throws {
