@@ -297,6 +297,10 @@ private struct ForYouCard: View {
                     if let credit = item.image.attribution { PhotoCredit(names: [credit]) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: OpeningMetric.cardCorner, style: .continuous))
+                // The blurred photo spills far past the card (a clip doesn't stop touches): without this the next
+                // card's spill took the tap, and VoiceOver's frame was three cards wide.
+                .contentShape([.interaction, .accessibility],
+                              RoundedRectangle(cornerRadius: OpeningMetric.cardCorner, style: .continuous))
                 .cardZoomSource(zoomKey, corner: OpeningMetric.cardCorner)
         }
         .buttonStyle(.press(.picture(corner: OpeningMetric.cardCorner)))
