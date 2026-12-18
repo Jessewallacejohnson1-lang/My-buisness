@@ -65,7 +65,8 @@ nonisolated enum SchoolEvents {
             .replacingOccurrences(of: #"\s+(Grade\s+)?\d+(-\d+)?$"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"^Boys/Girls\s+"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? activity : name
+        // The league's "Hockey - Girls" as a person says it: "Girls Hockey".
+        return name.isEmpty ? activity : TeamSeasonWords.sportName(name)
     }
 
     /// The card's grey top line: its activity, only when the title doesn't already name it ("Robotics" over
@@ -83,9 +84,13 @@ nonisolated enum SchoolEvents {
     private static let plain: Set<String> = ["boys", "girls", "team", "club", "and", "the", "competitive", "middle", "school"]
 
     /// The card's place line on its school's page: a place at the school itself is its room ("Kennedy Community
-    /// School Kennedy Gym" is "Kennedy Gym") or nothing; anywhere else, as the Town card says it.
+    /// School Kennedy Gym" is "Kennedy Gym") or nothing; anywhere else, as the Town card says it, then without its last
+    /// "School" ("Buffalo Lake-Hector-Stewart High"): the line is never cut, and one too long left a pin alone.
     static func place(_ tries: [String], school: String) -> [String] {
-        guard let first = tries.first, first.localizedCaseInsensitiveContains(school) else { return tries }
+        guard let first = tries.first, first.localizedCaseInsensitiveContains(school) else {
+            let short = tries.last?.replacingOccurrences(of: #"\s+School$"#, with: "", options: .regularExpression)
+            return tries + [short].compactMap { $0 }.filter { !tries.contains($0) }
+        }
         let rest = first.replacingOccurrences(of: school, with: "", options: .caseInsensitive)
             .trimmingCharacters(in: CharacterSet(charactersIn: ",").union(.whitespaces))
         // What follows the school's name after a comma is its town or street, not a room.

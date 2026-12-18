@@ -1126,8 +1126,8 @@ struct CommunityAPI {
         return try? Supabase.decode(data)
     }
 
-    /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read as you, so
-    /// each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
+    /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read by anyone,
+    /// as you when signed in, so each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
     func schoolFeed(_ id: String) async throws -> SchoolFeed? {
         struct Row: Decodable {
             let event: UpcomingEvent?
@@ -1139,7 +1139,7 @@ struct CommunityAPI {
             }
         }
         struct Read: Decodable { let coming: [Row]; let past: [Row] }
-        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id]))
+        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id], anon: true))
         func cards(_ rows: [Row]) -> [SchoolFeed.Card] {
             rows.compactMap { row in row.event.map { SchoolFeed.Card(event: $0, activity: row.activity) } }
         }

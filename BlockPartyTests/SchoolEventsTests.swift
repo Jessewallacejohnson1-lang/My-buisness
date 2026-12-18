@@ -50,6 +50,7 @@ final class SchoolEventsTests: XCTestCase {
         XCTAssertEqual(SchoolEvents.name("Boys/Girls Nordic Skiing"), "Nordic Skiing")
         XCTAssertEqual(SchoolEvents.name("Sports Sampler Grade 6"), "Sports Sampler")
         XCTAssertEqual(SchoolEvents.name("VEX Robotics"), "VEX Robotics")
+        XCTAssertEqual(SchoolEvents.name("Hockey - Girls"), "Girls Hockey")
     }
 
     /// The activity rides over a title only when the title doesn't name it (Mock 4: "Robotics" over the Rumble).
@@ -69,6 +70,8 @@ final class SchoolEventsTests: XCTestCase {
         XCTAssertEqual(SchoolEvents.place(["Kennedy Community School, St. Joseph", school], school: school), [])
         XCTAssertEqual(SchoolEvents.place([school], school: school), [])
         XCTAssertEqual(SchoolEvents.place(["Rogers High School Fieldhouse"], school: school), ["Rogers High School Fieldhouse"])
+        XCTAssertEqual(SchoolEvents.place(["Buffalo Lake-Hector-Stewart High School"], school: school),
+                       ["Buffalo Lake-Hector-Stewart High School", "Buffalo Lake-Hector-Stewart High"], "a shorter try last")
     }
 
     /// Over the top's 168 pt (the logo four times the mock's) and 6 pt: the Schools step's sheet.
