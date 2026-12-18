@@ -1,4 +1,10 @@
--- Morning report 2026-12-18. No Event or News taken out this morning.
+-- Morning report 2026-12-18.
+
+-- 0. Botanical Dye Workshop shown twice on Jan 16 and Jan 17 at Milk & Honey Ciders: the cidery's events page gave
+-- "Avon Folk School course" (a title that names no event), its Facebook events the named workshop. Kept: Botanical
+-- Dye Workshop f65cb077 (Jan 16) and 0eb65134 (Jan 17), whose About says what you do.
+update public.club_events set status = 'rejected', review_reason = 'wrong_title'
+where id in ('f3fe2631-5c6d-47b4-b8fb-861c140dfe66', 'f650b727-1ba7-4dfc-b845-c353db3c5f23');
 
 -- 1. Four JV games at CSB's holiday tournament, read from Cathedral's Bound calendar, came in with no level in the
 -- title, so they read as varsity. Cathedral's own calendar names each "(Junior Varsity)". The Albany-Sartell varsity
