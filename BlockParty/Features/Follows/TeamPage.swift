@@ -69,8 +69,6 @@ nonisolated enum SchoolFeedMetric {
     /// The chips' foot to the first card: 172 pt from the screen's top under a 62 pt clock.
     static let feedTop: CGFloat = 12
     static let star: CGFloat = 26
-    /// A game today: the big card on its photo.
-    static let bigGame: CGFloat = 257
     /// Scrolled past this, the chips leave on a down scroll and come back on an up scroll, as the Town bar does.
     static let chipsStay: CGFloat = 40
     /// The scroll's top to the first card.
@@ -303,7 +301,7 @@ struct TeamPage: View {
         let item = FeedCardItem(card.event)
         if SchoolEvents.big(card, now: now) {
             FeedEventCard(item: Self.onPhoto(item, card.event), onShare: { ShareCenter.shared.present(.event(item)) },
-                          inset: TownFeedMetric.cardInset, gameHeight: SchoolFeedMetric.bigGame)
+                          inset: TownFeedMetric.cardInset, schoolGame: true)
         } else {
             SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
                            school: SmallCardSchool(
