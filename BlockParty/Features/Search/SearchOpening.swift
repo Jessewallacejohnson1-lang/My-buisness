@@ -97,21 +97,22 @@ enum SearchOpening {
         return Array((fits + fill).sorted { $0.starts < $1.starts }.prefix(rowMost))
     }
 
-    /// This weekend: from now to the end of Sunday; Monday to Thursday, the coming Friday to Sunday.
+    /// This weekend, Friday to the end of Sunday: Monday to Thursday, the coming one.
     static func weekend(_ now: Date) -> Range<Date> {
         let cal = Town.gregorian, today = cal.startOfDay(for: now)
         // Days to next Monday: Sunday 1, Monday 7, Saturday 2 (weekday 1 is Sunday).
         let days = (9 - cal.component(.weekday, from: now)) % 7
         let monday = cal.date(byAdding: .day, value: days == 0 ? 7 : days, to: today) ?? now
         let friday = cal.date(byAdding: .day, value: -3, to: monday) ?? now
-        return max(now, friday) ..< monday
+        return friday ..< monday
     }
 
-    /// This weekend's Events, most Going first, ties soonest first, none that For you shows.
+    /// The Events that start this weekend and aren't over, most Going first, ties soonest first, none that For you
+    /// shows. One that began before it (a winter session, a lights display on for weeks) isn't this weekend's.
     static func popular(_ cards: [FeedCardItem], without shown: Set<String>, now: Date) -> [DailyEvent] {
         let weekend = weekend(now)
         return Array(events(cards, now: now)
-            .filter { !shown.contains($0.id) && $0.starts < weekend.upperBound && $0.ends > weekend.lowerBound }
+            .filter { !shown.contains($0.id) && weekend.contains($0.starts) }
             .sorted { ($0.item.goingCount, $1.starts) > ($1.item.goingCount, $0.starts) }
             .prefix(rowMost))
     }

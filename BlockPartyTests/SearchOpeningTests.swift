@@ -75,16 +75,17 @@ final class SearchOpeningTests: XCTestCase {
 
     // MARK: Popular this weekend
 
-    /// This weekend: now to Sunday's end from Friday on; Monday to Thursday, the coming Friday to Sunday.
+    /// This weekend, Friday to Sunday's end; Monday to Thursday, the coming one.
     func testTheWeekend() {
         XCTAssertEqual(SearchOpening.weekend(at(3, 10)), at(6, 0) ..< at(9, 0), "Tuesday: the coming weekend")
-        XCTAssertEqual(SearchOpening.weekend(at(6, 8)), at(6, 8) ..< at(9, 0), "Friday: from now")
-        XCTAssertEqual(SearchOpening.weekend(at(7, 15)), at(7, 15) ..< at(9, 0), "Saturday")
-        XCTAssertEqual(SearchOpening.weekend(at(8, 9)), at(8, 9) ..< at(9, 0), "Sunday: what's left of it")
+        XCTAssertEqual(SearchOpening.weekend(at(6, 8)), at(6, 0) ..< at(9, 0), "Friday")
+        XCTAssertEqual(SearchOpening.weekend(at(7, 15)), at(6, 0) ..< at(9, 0), "Saturday")
+        XCTAssertEqual(SearchOpening.weekend(at(8, 9)), at(6, 0) ..< at(9, 0), "Sunday")
         XCTAssertEqual(SearchOpening.weekend(at(9, 9)), at(13, 0) ..< at(16, 0), "Monday: next weekend")
     }
 
-    /// Most Going first, ties soonest first; never one For you shows, one with no photo, or one outside the weekend.
+    /// Most Going first, ties soonest first; never one For you shows, one with no photo, one outside the weekend, one
+    /// that began before it or one that's over.
     func testPopularIsMostGoingFirst() {
         let cards = [card("Fri", day: 6, time: "6 PM", going: 5), card("Kiss", day: 7, time: "1 PM", going: 38),
                      card("Sun", day: 8, time: "2 PM", going: 24), card("SatAM", day: 7, time: "9 AM", going: 24),
@@ -94,5 +95,11 @@ final class SearchOpeningTests: XCTestCase {
                        ["Kiss", "SatAM", "Sun", "Fri"])
         XCTAssertEqual(SearchOpening.popular(cards, without: ["Kiss"], now: at(3, 10)).map(\.item.title),
                        ["SatAM", "Sun", "Fri"], "never one For you already shows")
+        var session = card("Session", day: 2, time: "9 AM", going: 90)
+        session.endAt = at(20, 17)
+        XCTAssertFalse(SearchOpening.popular(cards + [session], without: [], now: at(7, 10)).contains { $0.item.title == "Session" },
+                       "on all weekend, but it began on Monday")
+        XCTAssertEqual(SearchOpening.popular(cards, without: [], now: at(7, 14)).map(\.item.title), ["Kiss", "Sun"],
+                       "Saturday afternoon: Friday's and the morning's are over")
     }
 }
