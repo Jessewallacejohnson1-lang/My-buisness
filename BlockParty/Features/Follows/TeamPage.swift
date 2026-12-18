@@ -60,6 +60,8 @@ nonisolated enum SchoolFeedMetric {
     static let logoInset: CGFloat = 16
     static let chipsTop: CGFloat = 6
     static let chip: CGFloat = 34
+    /// Above and under a chip, to make its 34 pt a 44 pt target.
+    static let chipReach: CGFloat = 5
     static let chipGap: CGFloat = 8
     static let chipSide: CGFloat = 16
     /// A chip's words from its edges (picked: the mock's).
@@ -94,9 +96,19 @@ struct TeamPage: View {
     private var profile: TeamProfile? { model.profile }
 
     var body: some View {
+        // On the minute, so a page left open past midnight moves its big card and chips to the new day.
+        TimelineView(.everyMinute) { context in
+            page(now: context.date)
+        }
+        // A refresh that took a picked activity's last coming Event takes its pick too: no chip is left to clear it.
+        .onChange(of: model.feed.map { SchoolEvents.chips($0.coming, now: .now) } ?? []) { _, ids in
+            if let picked, !ids.contains(picked) { self.picked = nil }
+        }
+    }
+
+    private func page(now: Date) -> some View {
         let colors = schoolColors
-        let now = Date()
-        ScrollView(showsIndicators: false) {
+        return ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
                 if let activity = activity(picked) {
                     pickedRow(activity, colors)
@@ -170,18 +182,28 @@ struct TeamPage: View {
     @ViewBuilder
     private func chips(_ colors: SchoolColors, now: Date) -> some View {
         let ids = model.feed.map { SchoolEvents.chips($0.coming, now: now) } ?? []
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: SchoolFeedMetric.chipGap) {
-                if let id = team.id ?? profile?.id {
-                    SchoolFollowChip(target: FollowTarget(type: .team, id: id), name: title)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: SchoolFeedMetric.chipGap) {
+                    if let id = team.id ?? profile?.id {
+                        SchoolFollowChip(target: FollowTarget(type: .team, id: id), name: title)
+                    }
+                    ForEach(ids.compactMap(activity), id: \.id) { activity in
+                        chip(activity, colors)
+                    }
                 }
-                ForEach(ids.compactMap(activity), id: \.id) { activity in
-                    chip(activity, colors)
-                }
+                .padding(.horizontal, SchoolFeedMetric.chipSide)
+                // Drawn 34 pt, 44 pt to the finger: the room above and under is the scroll's own.
+                .padding(.vertical, SchoolFeedMetric.chipReach)
             }
-            .padding(.horizontal, SchoolFeedMetric.chipSide)
+            .frame(height: SchoolFeedMetric.chip + 2 * SchoolFeedMetric.chipReach)
+            .padding(.vertical, -SchoolFeedMetric.chipReach)
+            // A picked chip cut at the edge comes whole into view, its x with it.
+            .onChange(of: picked) { _, id in
+                guard let id else { return }
+                withAnimation(reduceMotion ? nil : Motion.smooth) { reader.scrollTo(id) }
+            }
         }
-        .frame(height: SchoolFeedMetric.chip)
     }
 
     private func chip(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
@@ -206,7 +228,7 @@ struct TeamPage: View {
             .frame(height: SchoolFeedMetric.chip)
             .background(Capsule().fill(on ? Hue.nameOnDark : .clear))
             .overlay(Capsule().strokeBorder(Hue.nameOnDark.opacity(on ? 0 : 0.24), lineWidth: 1))
-            .contentShape(Capsule())
+            .contentShape(Rectangle().inset(by: -SchoolFeedMetric.chipReach))
         }
         .buttonStyle(.press(.squish))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -623,8 +645,6 @@ struct ActivityStar: View {
     let target: FollowTarget
     let name: String
     let look: Look
-    /// On the school's page the tap slides the row into Following.
-    var slides = false
     /// The disc's size (`ActivityStarDisc`).
     var diameter = SchoolMetric.star
 
@@ -637,9 +657,7 @@ struct ActivityStar: View {
         let failures = actions.followFailureCount(target)
         Button {
             tappedAt = failures
-            withAnimation(slides ? (reduceMotion ? .easeInOut(duration: 0.15) : Motion.select) : nil) {
-                actions.toggleFollow(target)
-            }
+            actions.toggleFollow(target)
         } label: {
             glyph(following)
                 .frame(width: PageMetric.tapMin, height: box.height)
@@ -794,7 +812,7 @@ private struct SchoolFollowChip: View {
                 .padding(.horizontal, FollowMetric.pagePad)
                 .frame(height: SchoolFeedMetric.chip)
                 .background(Capsule().fill(following ? Hue.nameOnDark.opacity(0.16) : Hue.nameOnDark))
-                .contentShape(Capsule())
+                .contentShape(Rectangle().inset(by: -SchoolFeedMetric.chipReach))
         }
         .buttonStyle(.press(.squish))
         .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)

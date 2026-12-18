@@ -308,7 +308,7 @@ struct SmallEventCard: View {
     private var glyphInk: Color { school == nil ? Hue.rowGlyph : SmallCardSchool.glyph }
 
     private func spoken(now: Date) -> String {
-        [school?.label, school?.title ?? item.title, item.cardWhen(at: now)?.spoken, Self.place(item).first, item.hostName.isEmpty ? nil : item.hostName,
+        [school?.label, school?.title ?? item.title, item.cardWhen(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
          PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }
