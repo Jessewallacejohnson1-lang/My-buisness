@@ -87,7 +87,7 @@ struct SearchNowMap: View {
                 // Read again each hour, and when the card turns to tomorrow.
                 .task(id: weatherKey(tomorrow: shown.tomorrow)) {
                     #if DEBUG
-                    if LaunchFlags.has(.eventWeather) { weather = .sample; return }
+                    if LaunchFlags.has(.eventWeather) { weather = .sample(); return }
                     #endif
                     let key = weatherKey(tomorrow: shown.tomorrow)
                     if let last = Self.lastWeather, last.key == key { weather = last.weather; return }

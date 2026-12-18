@@ -51,6 +51,12 @@ final class EventPageTests: XCTestCase {
         XCTAssertNil(EventPage.weatherAsk(card(off: true), game: false, photo: true, now: now))
         XCTAssertEqual(EventPage.weatherAsk(card(allDay: true), game: false, photo: true, now: now)?.day, true)
         XCTAssertEqual(EventPage.weatherAsk(card(allDay: true), game: false, photo: false, now: now)?.day, false)
+        // On now, all day: one ask for the day, not a new one each hour.
+        let today = card(day: "2026-12-10", allDay: true)
+        let later = try XCTUnwrap(Town.gregorian.date(byAdding: .hour, value: 3, to: now))
+        XCTAssertEqual(EventPage.weatherAsk(today, game: false, photo: true, now: now),
+                       EventPage.weatherAsk(today, game: false, photo: true, now: later))
+        XCTAssertEqual(EventPage.weatherAsk(card(), game: false, photo: true, now: now)?.photo, true)
     }
 
     /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,

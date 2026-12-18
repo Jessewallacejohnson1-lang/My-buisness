@@ -312,10 +312,10 @@ struct EventPage: View {
             weatherFailed = false
             guard let ask = weatherAsk else { return }
             #if DEBUG
-            if LaunchFlags.has(.eventWeather) { weather = .sample; return }
+            if LaunchFlags.has(.eventWeather) { weather = .sample(dark: ask.photo); return }
             #endif
             let read = await EventWeather.load(at: CLLocationCoordinate2D(latitude: ask.latitude, longitude: ask.longitude),
-                                               hour: ask.hour, day: ask.day)
+                                               hour: ask.hour, day: ask.day, dark: ask.photo)
             withAnimation(reduceMotion ? nil : Motion.smooth) {
                 weather = read
                 weatherFailed = read == nil
@@ -1313,7 +1313,7 @@ struct EventPage: View {
             let shape = RoundedRectangle(cornerRadius: EventLook.musicCardCorner, style: .continuous)
             VStack(spacing: 0) {
                 if let place {
-                    placeRows(place, weather: weatherHour != nil && !weatherFailed)
+                    placeRows(place, weather: weatherAsk != nil && !weatherFailed)
                         .padding(.horizontal, EventLook.musicRowInset)
                         .padding(.top, EventLook.lumaCardTop)
                         .padding(.bottom, EventLook.lumaCardMap)
@@ -1412,8 +1412,11 @@ struct EventPage: View {
     /// Event's spot on our map, with a place line; never a game or an Event called off. An all-day Event on the photo
     /// page reads its day's high.
     struct WeatherAsk: Equatable {
+        /// The hour, or the day's start when `day`: an all-day Event on now asks once for its day, not each hour.
         let hour: Date
         let day: Bool
+        /// The photo page: Apple's mark for a dark ground.
+        let photo: Bool
         let latitude: Double
         let longitude: Double
     }
@@ -1421,14 +1424,11 @@ struct EventPage: View {
     static func weatherAsk(_ item: FeedCardItem, game: Bool, photo: Bool, now: Date = .now) -> WeatherAsk? {
         guard !game, !item.cancelled, let hour = item.when?.weatherHour(now, allDay: item.allDay),
               placeText(item) != nil, case .ourMap(let at)? = EventMapRoute.route(item) else { return nil }
-        return WeatherAsk(hour: hour, day: photo && item.allDay, latitude: at.latitude, longitude: at.longitude)
+        let day = photo && item.allDay
+        return WeatherAsk(hour: day ? Town.gregorian.startOfDay(for: hour) : hour, day: day, photo: photo,
+                          latitude: at.latitude, longitude: at.longitude)
     }
 
-    /// The hour Location's weather is for (inside-cards 38): none for a game or an Event called off.
-    private var weatherHour: Date? {
-        guard !current.cancelled, game == nil else { return nil }
-        return current.when?.weatherHour(.now, allDay: current.allDay)
-    }
 
     // MARK: The map (inside-cards 19)
 

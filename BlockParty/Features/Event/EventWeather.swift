@@ -17,17 +17,16 @@ struct EventWeather {
     let temperature: String
     /// What VoiceOver says: "Snow, 22 degrees Fahrenheit".
     let spoken: String
-    /// Apple's Weather mark for a light ground (the map's).
+    /// Apple's Weather mark: for a light ground (the map's), or the white one for a dark ground (the photo page's
+    /// chip, inside-cards 42).
     let mark: UIImage
-    /// Apple's Weather mark for a dark ground, white: the photo page's chip (inside-cards 42).
-    let markDark: UIImage
     let legal: URL
 
     /// The hour's forecast and Apple's mark, or nil when either fails (logged: a page that quietly shows no weather
     /// would go unnoticed). `day`: the high of `hour`'s day instead, for an all-day Event on the photo page
-    /// (inside-cards 42).
-    static func load(at spot: CLLocationCoordinate2D, hour: Date, day: Bool = false) async -> EventWeather? {
-        await read(at: spot) { service, place in
+    /// (inside-cards 42), with Apple's mark for a dark ground.
+    static func load(at spot: CLLocationCoordinate2D, hour: Date, day: Bool = false, dark: Bool = false) async -> EventWeather? {
+        await read(at: spot, dark: dark) { service, place in
             if day {
                 guard let start = Town.gregorian.dateInterval(of: .day, for: hour)?.start,
                       let end = Town.gregorian.date(byAdding: .day, value: 1, to: start),
@@ -80,7 +79,7 @@ struct EventWeather {
     }
 
     /// One forecast (symbol, temperature, condition) at `spot`, with Apple's mark; nil when either fails, logged.
-    private static func read(at spot: CLLocationCoordinate2D,
+    private static func read(at spot: CLLocationCoordinate2D, dark: Bool = false,
                              _ forecast: (WeatherService, CLLocation) async throws -> (String, Measurement<UnitTemperature>, WeatherCondition)?)
         async -> EventWeather? {
         let service = WeatherService.shared
@@ -89,13 +88,12 @@ struct EventWeather {
             guard let (symbol, temperature, condition) = try await forecast(service, CLLocation(latitude: spot.latitude, longitude: spot.longitude))
             else { return nil }
             let attribution = try await credit
-            async let light = URLSession.shared.data(from: attribution.combinedMarkLightURL)
-            async let dark = URLSession.shared.data(from: attribution.combinedMarkDarkURL)
-            guard let mark = UIImage(data: try await light.0), let markDark = UIImage(data: try await dark.0)
-            else { Log.network("EventWeather: Apple's mark didn't read"); return nil }
+            let (data, _) = try await URLSession.shared.data(from: dark ? attribution.combinedMarkDarkURL
+                                                                        : attribution.combinedMarkLightURL)
+            guard let mark = UIImage(data: data) else { Log.network("EventWeather: Apple's mark didn't read"); return nil }
             return EventWeather(symbol: symbol, temperature: degrees(temperature),
                                 spoken: "\(condition.description), \(temperature.formatted(.measurement(width: .wide, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))",
-                                mark: mark, markDark: markDark, legal: attribution.legalPageURL)
+                                mark: mark, legal: attribution.legalPageURL)
         } catch {
             Log.network("EventWeather: \(error)")
             return nil
@@ -104,7 +102,7 @@ struct EventWeather {
 
     #if DEBUG
     /// `-event-weather`'s hour: snow at 22°, under a drawn copy of Apple's mark.
-    @MainActor static var sample: EventWeather {
+    @MainActor static func sample(dark: Bool = false) -> EventWeather {
         func drawn(_ ink: Color) -> UIImage {
             let mark = ImageRenderer(content: HStack(spacing: 1) {
                 Image(systemName: "applelogo").font(.glyph(30))
@@ -114,7 +112,7 @@ struct EventWeather {
             return mark.uiImage ?? UIImage()
         }
         return EventWeather(symbol: "cloud.snow", temperature: "22°", spoken: "Snow, 22 degrees Fahrenheit",
-                            mark: drawn(.black), markDark: drawn(.white), legal: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!)
+                            mark: drawn(dark ? .white : .black), legal: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!)
     }
     #endif
 
@@ -188,7 +186,7 @@ struct WeatherChip: View {
             InAppBrowser.open(weather.legal)
         } label: {
             HStack(spacing: Self.gap) {
-                Image(uiImage: weather.markDark)
+                Image(uiImage: weather.mark)
                     .resizable()
                     .scaledToFit()
                     .frame(width: Self.markWidth)
