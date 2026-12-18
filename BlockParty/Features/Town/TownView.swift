@@ -164,8 +164,7 @@ struct TownView: View {
                                             now: townFeed.posterClock(at: context.date),
                                             onNearEnd: { Task { await townFeed.loadMore() } },
                                             loadingMore: townFeed.loadingMore,
-                                            bigFrom: TownFeedItem.town(townFeed.entries ?? [], eventOfTheDay: nil)
-                                                + items.drop { $0.id != TownFeedItem.caughtUp.id })
+                                            bigFrom: townFeed.bigFrom)
                                 // The poster comes, changes and goes, and the cards make room,
                                 // rather than popping.
                                 .animation(Motion.smooth, value: top)

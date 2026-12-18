@@ -2598,6 +2598,32 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id),
                        ["event:a", "caught-up", "again:0:y", "again:0:a", "again:1:y", "again:1:a"])
     }
+
+    /// Hiding an Event in the mix turns no other card past the line big or small (town-feed 87): the rule counts the
+    /// mix as the phone holds it, before what you hid.
+    func testHidingAnEventInTheMixLeavesTheOthersBigOrSmall() async {
+        let leaves = now + 86_400
+        let later = (1...8).map { n in
+            TownFeedEntry(card: FeedCardItem(id: "l\(n)", title: "l\(n)", dateChip: "", metaLine: "",
+                                             image: .eventPhoto(URL(string: "https://example.com/l\(n).jpg")!),
+                                             recurrence: nil, goingCount: 0, goingAvatars: [], likeCount: 0,
+                                             isLiked: false, isJoined: false),
+                          leavesAt: leaves)
+        }
+        let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
+                            choose: { _ in nil },
+                            readLater: { later },
+                            readMore: { _, _, _ in later.map { .init(kind: .again, id: $0.id) } })
+        await town.reload(at: now)
+        await town.loadMore()
+        let big = { Set(SmallCards.big(town.bigFrom.compactMap { item in item.eventCard.map { (item.id, $0) } })) }
+        let before = big()
+        XCTAssertTrue(before.contains("again:0:l1"), "the mix's first own photo is big")
+        await town.hides.hide(id: "l1", host: "", mute: false)
+        town.hides.undoEnded("l1")
+        XCTAssertFalse(town.column(eventOfTheDay: [], now: now).map(\.id).contains("again:0:l1"), "it leaves the column")
+        XCTAssertEqual(big(), before, "and no other card past the line turns big or small")
+    }
 }
 
 

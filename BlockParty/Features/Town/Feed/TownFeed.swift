@@ -272,19 +272,31 @@ final class TownFeed {
     /// you hid or muted. Nothing past an empty list, which keeps its own quiet screen.
     func past(_ ranked: [TownFeedEntry]) -> [TownFeedItem] {
         guard !ranked.isEmpty else { return [] }
-        let at = holding ? heldClock : clock
-        let cards = Dictionary((ranked + later.filter { $0.leavesAt > at }).compactMap(\.card)
-                                   .filter { !hides.isHidden($0) }.map { ($0.id, $0) },
-                               uniquingKeysWith: { first, _ in first })
-        var items: [TownFeedItem] = [.caughtUp]
-        for (round, rows) in rounds.enumerated() {
-            let before = items.count
-            defer { if round == rounds.count - 1 { lastRoundBlank = items.count == before } }
-            for row in rows where row.kind == .again {
-                if let card = cards[row.id] { items.append(.again(card, round: round)) }
-            }
+        let items = mix(ranked)
+        if !rounds.isEmpty {
+            var drew = false
+            if case .again(_, let round)? = items.last { drew = round == rounds.count - 1 }
+            lastRoundBlank = !drew
         }
-        return items
+        return [.caughtUp] + items
+    }
+
+    /// The mix's cards, round after round in `get_town_more`'s order, from `list` and the later Events: never one that
+    /// has left or you hid or muted, or with `all` every one the phone holds, as `bigFrom` counts them.
+    func mix(_ list: [TownFeedEntry], all: Bool = false) -> [TownFeedItem] {
+        let at = holding ? heldClock : clock
+        let cards = Dictionary((list + later.filter { all || $0.leavesAt > at }).compactMap(\.card)
+                                   .filter { all || !hides.isHidden($0) }.map { ($0.id, $0) },
+                               uniquingKeysWith: { first, _ in first })
+        return rounds.enumerated().flatMap { round, rows in
+            rows.filter { $0.kind == .again }.compactMap { row in cards[row.id].map { TownFeedItem.again($0, round: round) } }
+        }
+    }
+
+    /// What the column's one-big-in-six rule counts over (town-feed 87): the feed's whole read, then the mix before
+    /// what has left or you hid, so a card that goes never turns another big or small under a finger.
+    var bigFrom: [TownFeedItem] {
+        TownFeedItem.town(entries ?? [], eventOfTheDay: nil) + mix(entries ?? [], all: true)
     }
 
     /// Near the end of the column: the mix's next round. The first reads the later Events, then its order.
