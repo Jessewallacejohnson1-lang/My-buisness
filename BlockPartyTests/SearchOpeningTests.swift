@@ -73,6 +73,24 @@ final class SearchOpeningTests: XCTestCase {
         XCTAssertEqual(SearchOpening.forYou(cards, order: nil, now: at(3, 19)).map(\.item.title), ["Morning", "Brunch"])
     }
 
+    /// An Event on now stays among today's while a later one is still to start; ten cards at most.
+    func testForYouKeepsWhatIsOnNowAndShowsTenAtMost() {
+        var on = card("On", time: "9 AM")
+        on.endAt = at(3, 12)
+        let cards = [on] + (0..<12).map { card("E\($0)", time: "\(1 + $0 % 9) PM") }
+        let all = order(Dictionary(uniqueKeysWithValues: cards.map { ($0.id, (1.0, true)) }))
+        let shown = SearchOpening.forYou(cards, order: all, now: at(3, 10))
+        XCTAssertEqual(shown.first?.item.title, "On", "on now, so soonest")
+        XCTAssertEqual(shown.count, SearchOpening.rowMost)
+    }
+
+    /// Nothing today or tomorrow, or nothing this weekend: the row goes, and the next moves up.
+    func testEmptyDaysLeaveNoCards() {
+        let later = [card("Next week", day: 10, time: "6 PM", going: 9)]
+        XCTAssertTrue(SearchOpening.forYou(later, order: nil, now: at(3, 10)).isEmpty)
+        XCTAssertTrue(SearchOpening.popular(later, without: [], now: at(3, 10)).isEmpty)
+    }
+
     // MARK: Popular this weekend
 
     /// This weekend, Friday to Sunday's end; Monday to Thursday, the coming one.
