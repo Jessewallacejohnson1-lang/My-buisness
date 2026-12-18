@@ -4,7 +4,7 @@
 //  `references/event-list-luma/`): Luma's Home row. An 80 pt picture on the left, then the host's face and
 //  name, the title, when and the Place, a divider from the words to the screen's edge. Most Events are this;
 //  at most one in six keeps the big photo card (`SmallCards.big`). The Going section at the feed's top and
-//  the Going page list the same rows, and the Places to try after "You're all caught up" take its look.
+//  the Going page list the same rows, as does the mix past "You're all caught up" (town-feed 92).
 //
 //  It holds still under a finger as every Town card does (ticket 86); a tap opens the Event page and a hold
 //  opens Apple's menu (`TownCardHold`). No heart and no faces on the row.
@@ -67,7 +67,7 @@ extension FeedCardItem {
     var ownPicture: Bool { game == nil && image.isPhoto && !coverOnly && !scene }
 }
 
-/// The row's shape, its picture and words given: the Event's, or a Place to try.
+/// The row's shape, its picture and words given.
 struct SmallCardLayout<Picture: View, Words: View>: View {
     @ViewBuilder let picture: Picture
     @ViewBuilder let words: Words

@@ -153,6 +153,16 @@ final class SupabaseRequestTests: XCTestCase {
         _ = try await community.getMyLikes(from: "2026-11-01")
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_my_likes")
         XCTAssertEqual(lastBody, ["p_from": "2026-11-01"])
+        // The mix (town-feed 92): the round, the Events the phone holds and the last ones shown; live, the database's
+        // ids alone.
+        let id = UUID().uuidString
+        _ = try await community.getTownMore(round: 2, shown: [id, "e1"], last: ["e1", id])
+        XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_town_more")
+        let body = try XCTUnwrap(server.lastBody as? [String: Any])
+        XCTAssertEqual(body.count, 3, "no p_opened: the mix has no Places")
+        XCTAssertEqual(body["p_round"] as? Int, 2)
+        XCTAssertEqual(body["p_shown"] as? [String], [id])
+        XCTAssertEqual(body["p_last"] as? [String], [id])
     }
 
     // MARK: - Writes
@@ -370,7 +380,9 @@ final class SupabaseRequestTests: XCTestCase {
         let liked = try await CommunityAPI(db).getMyLikes(from: "2026-01-01")
         XCTAssertEqual(liked.events.count + liked.news.count, YouCalendar.likedRows(now: Date()).count)
         let later = try await CommunityAPI(db).getTownFeedLater()
-        XCTAssertTrue(later.isEmpty, "no later samples")
+        XCTAssertEqual(later.count, TownFixtures.laterRows(now: Date()).count, "the later samples, every row")
+        let round = try await CommunityAPI(db).getTownMore(round: 1, shown: ["e1", "e2", "e3", "e4"], last: ["e4"])
+        XCTAssertEqual(round.map(\.id), ["e4", "e1", "e2", "e3"], "the samples' mix takes their own ids, turned on by three")
         await XCTAssertThrowsStatus(404, message: "no sample answer") {
             _ = try await db.rest("no_such_read", anon: true)
         }

@@ -19,8 +19,6 @@ struct TownView: View {
     @Environment(Opener.self) private var opener
     /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
     @Environment(EventOfTheDay.self) private var eventOfTheDay
-    /// A place as Search holds it, by `places.id`: the feed's places to try (town-feed 23).
-    @Environment(SearchModel.self) private var search
     /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
     @Environment(YouModel.self) private var you
     @Environment(RealLifeActions.self) private var actions
@@ -153,7 +151,6 @@ struct TownView: View {
                         // Scrolled down it holds as the list under it does, and moves on at the top.
                         TimelineView(.everyMinute) { context in
                             let items = townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: context.date,
-                                                        places: search.place,
                                                         going: GoingSection.events(model: you, actions: actions,
                                                                                    now: context.date) ?? [])
                                 .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }

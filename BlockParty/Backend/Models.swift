@@ -552,10 +552,10 @@ nonisolated enum TownFeedLine: Hashable {
     case post(TownPost)
 }
 
-/// One line of a round past the Town feed's later Events (`get_town_more`, town-feed 23): a place to
-/// try, or an Event or News item from the ranked list, again. An unknown kind is never drawn.
+/// One line of a round of the mix past the Town feed's line (`get_town_more`, town-feed 92): an Event the phone
+/// holds, the list's or a later one, again. An unknown kind is never drawn.
 nonisolated struct TownMoreRow: Decodable, Hashable, Sendable {
-    enum Kind: String, Decodable, Sendable { case place, again, unknown }
+    enum Kind: String, Decodable, Sendable { case again, unknown }
     let kind: Kind
     let id: String
 }

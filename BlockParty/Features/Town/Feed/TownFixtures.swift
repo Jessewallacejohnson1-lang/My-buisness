@@ -431,6 +431,22 @@ enum TownFixtures {
         ].sorted { ($0["leaves_at"] as? String ?? "") < ($1["leaves_at"] as? String ?? "") }
     }
 
+    /// The sample answer to `get_town_feed`'s later Events (`p_later`, town-feed 92): three more weeks out, not yet at
+    /// their show-from day, which the mix past "You're all caught up" draws with the list's.
+    static func laterRows(now: Date) -> [[String: Any]] {
+        [
+            event(id: "e8", title: "Holiday lights walk", host: "St. Joseph Parks & Rec", hostAvatar: true,
+                  time: "6 PM", place: "Millstream Park", photo: true, days: 12, going: 18,
+                  category: .families, now: now),
+            event(id: "e9", title: "Advent lessons and carols", host: "Saint John's Abbey", hostAvatar: true,
+                  time: "7 PM", place: "Saint John's Abbey", photo: true, days: 18, going: 9,
+                  category: .musicArts, now: now),
+            event(id: "e10", title: "Winter book swap", host: "Great River Regional Library", hostAvatar: false,
+                  time: "10 AM", place: "St. Joseph Library", photo: true, days: 25, going: 4,
+                  category: .books, now: now),
+        ]
+    }
+
     /// `-town-spots`: where the samples are on the map (inside-cards 19), off the places table: the park concert today,
     /// the market in two days, the organ recital next week, the trail cleanup at Sauk Centre's trailhead 50 km out, the
     /// choral concert that's over; the council meeting Online, at no one place; the pancake breakfast with no spot yet.

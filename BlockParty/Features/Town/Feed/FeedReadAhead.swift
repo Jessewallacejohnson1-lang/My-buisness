@@ -70,12 +70,12 @@ extension TownFeedItem {
     func pictures(width: CGFloat, inset side: CGFloat = TownFeedMetric.contentInset) -> FeedPictures {
         let cardWidth = width - 2 * side
         switch self {
-        case .event(let item), .again(.event(let item), _):
+        case .event(let item), .again(let item, _):
             return .of(item, width: cardWidth)
         case .eventOfTheDay(let event):
             // The poster's photo is square (a flyer whole, as on a card).
             return .of(event.item, width: cardWidth, aspect: 1)
-        case .news(let news), .again(.news(let news), _):
+        case .news(let news):
             var pictures = FeedPictures()
             if let photo = news.photoSource, let url = photo.url {
                 let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(photo.cardAspect))
@@ -84,7 +84,7 @@ extension TownFeedItem {
             }
             if let picture = news.picture, picture.kind == .logo { pictures.logos.append(picture.url) }
             return pictures
-        case .post(let post), .again(.post(let post), _):
+        case .post(let post):
             var pictures = FeedPictures()
             let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(post.photoAspect))
             // The first photo only: the rest wait for a swipe.
@@ -99,8 +99,6 @@ extension TownFeedItem {
             pictures.faces = [posting.authorAvatar].compactMap { $0 }
             pictures.height = box.height + 120
             return pictures
-        case .place(let place, _):
-            return FeedPictures(logos: [place.logo?.url].compactMap { $0 })
         case .caughtUp, .going:
             return FeedPictures()
         }

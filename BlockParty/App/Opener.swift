@@ -190,8 +190,6 @@ final class Opener {
             if last == .push(AnyHashable(ProfileRoute())), !path.isEmpty { return nil }
             push(ProfileRoute())
         case .place(let item):
-            // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
-            OpenedPlaces.add(item.placeID)
             return openWhole(item)
         case .map(let event): viewOnMap(event)
         case .townMap:

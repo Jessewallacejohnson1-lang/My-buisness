@@ -45,7 +45,7 @@ struct TownFeedColumn: View {
     var onCardOnScreen: ((String, Bool) -> Void)? = nil
     /// The clock the Event of the day poster reads ("Now"); the Town feed ticks it each minute.
     var now = Date()
-    /// One of the last few cards came on screen: the Town feed asks for its next round (town-feed 23).
+    /// One of the last cards came on screen: the Town feed asks for the mix's next round (town-feed 92).
     var onNearEnd: (() -> Void)? = nil
     /// A round on its way: a card's skeleton under the last card.
     var loadingMore = false
@@ -64,8 +64,9 @@ struct TownFeedColumn: View {
     /// How many cards get the entrance cascade. Past this the delay would outlast
     /// the scroll that reveals them, so the rest simply appear.
     private static let entranceCardCount = 6
-    /// How many cards from the end the next round is asked for.
-    private static let nearEnd = 5
+    /// How many cards from the end the next round is asked for: 5 small cards are under one screen, and the first
+    /// round is two reads, so with fewer the end would show its skeleton each time (town-feed 92).
+    private static let nearEnd = 15
 
     var body: some View {
         // Which Event cards stay big, once for the column (town-feed 87).
@@ -87,7 +88,7 @@ struct TownFeedColumn: View {
                         .onScrollVisibilityChange(threshold: 0.5) { visible in
                             if let id = item.seenID { onCardOnScreen?(id, visible) }
                         }
-                        // Five from the end, so the next round is in before the last card. The pictures of the
+                        // `nearEnd` from the end, so the next round is in before the last card. The pictures of the
                         // two screens below it are asked for now, so they come on drawn (BP app tab-lag 03).
                         .onAppear {
                             if index >= items.count - Self.nearEnd { onNearEnd?() }
@@ -130,7 +131,7 @@ struct TownFeedColumn: View {
                 posting: posting,
                 onShare: { Self.share(posting) }
             )
-        case .event(let event), .again(.event(let event), _):
+        case .event(let event), .again(let event, _):
             // A game keeps its card; one in six Events with its own photo stays big, the rest are small (town-feed 87).
             if big || event.game != nil {
                 FeedEventCard(
@@ -146,14 +147,12 @@ struct TownFeedColumn: View {
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
                 .padding(.horizontal, TownFeedMetric.cardInset)
-        case .news(let news), .again(.news(let news), _):
+        case .news(let news):
             TownNewsCard(news: news, inset: TownFeedMetric.cardInset)
-        case .post(let post), .again(.post(let post), _):
+        case .post(let post):
             FeedPostCard(post: post)
         case .caughtUp:
             CaughtUpLine()
-        case .place(let place, _):
-            PlaceCard(place: place)
         }
     }
 

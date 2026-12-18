@@ -803,14 +803,14 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"], "it lands when the finger lifts")
     }
 
-    /// News you've seen stays gone past the list: repeats are asked of Events and posts only.
+    /// The mix past the list is Events alone (town-feed 92): News and posts are never sent for it.
     func testNewsIsNotAskedForAgainPastTheList() async throws {
         let news = TownNews(id: "n1", place: "Cow", words: "Scoops", post: try XCTUnwrap(URL(string: "https://x.example/p")),
                             leavesAt: .distantFuture)
         let event = TownFeed.entry(row("e1"))
         var asked: [String] = []
         let town = TownFeed(read: { [event, TownFeedEntry(item: .news(news), leavesAt: .distantFuture)] },
-                            readMore: { _, _, shown in asked = shown; return [] })
+                            readMore: { _, shown, _ in asked = shown; return [] })
         await town.reload(at: now)
         await town.loadMore()
         XCTAssertEqual(asked, ["e1"])
@@ -2428,50 +2428,60 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.views.unsent, [])
     }
 
-    // MARK: After the best (town-feed 23)
+    // MARK: The mix (town-feed 92)
 
-    private func place(_ id: String) -> SearchItem {
-        let logo = SearchLogo(placeId: id, row: .init(url: URL(string: "https://x/\(id).webp")!, hue: 0, chroma: false))
-        return SearchItem(id: "p:\(id)", kind: .business, name: "Place \(id)", logo: logo, placeID: id)
-    }
-
-    func testNearTheEndTheFirstRoundBringsTheLineLaterEventsAndPlaces() async {
+    func testNearTheEndTheFirstRoundBringsTheLineAndTheMix() async {
         let asked = Box<[Int]>([])
         let town = TownFeed(read: { [self] in [row("a"), row("b")].map(TownFeed.entry) },
-                            readLater: { [self] in [row("x"), row("b")].map(TownFeed.entry) },
-                            readMore: { round, opened, shown in
+                            readLater: { [self] in [row("x"), row("b"), row("left", leavesIn: -1)].map(TownFeed.entry) },
+                            readMore: { round, shown, last in
                                 asked.value.append(round)
-                                XCTAssertEqual(opened, ["p2"])
-                                XCTAssertEqual(shown, ["a", "b"], "the list on screen: the only repeats")
-                                return [.init(kind: .place, id: "p1"), .init(kind: .place, id: "gone"),
-                                        .init(kind: .place, id: "p2"), .init(kind: .unknown, id: "?")]
-                            },
-                            opened: { ["p2"] })
+                                XCTAssertEqual(shown, ["a", "b", "x", "left"],
+                                               "the list's Events in its order, then the later ones not in it")
+                                XCTAssertEqual(last, ["a", "b"], "before the first round, the list's tail")
+                                return [.init(kind: .again, id: "x"), .init(kind: .again, id: "a"),
+                                        .init(kind: .again, id: "left"), .init(kind: .unknown, id: "b"),
+                                        .init(kind: .again, id: "b")]
+                            })
         await town.reload(at: now)
         XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id), ["event:a", "event:b", "caught-up"],
                        "the list ends on the line at once; nothing past it until its end comes near")
         await town.loadMore()
-        let items = town.column(eventOfTheDay: [], now: now) { ["p1", "p2"].contains($0) ? self.place($0) : nil }
-        XCTAssertEqual(items.map(\.id), ["event:a", "event:b", "caught-up", "event:x", "place:0:p:p1", "place:0:p:p2"],
-                       "b is already above; a place Search can't open, and an unknown kind, are left out")
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id),
+                       ["event:a", "event:b", "caught-up", "again:0:x", "again:0:a", "again:0:b"],
+                       "Events only, the list's and the later ones; one that has left, and an unknown kind, are left out")
         XCTAssertEqual(asked.value, [0])
     }
 
-    func testEachRoundAppendsBelowWithRepeatsOfOnlyWhatsStillAbove() async {
-        let town = TownFeed(read: { [self] in [row("a"), row("b")].map(TownFeed.entry) },
-                            readMore: { round, _, _ in
-                                round == 0 ? [.init(kind: .place, id: "p1")]
-                                    : [.init(kind: .place, id: "p1"), .init(kind: .again, id: "a"),
-                                       .init(kind: .again, id: "hidden-or-gone")]
+    func testEachRoundAppendsBelowAndTellsTheLastOnesShown() async {
+        let lasts = Box<[[String]]>([])
+        let town = TownFeed(read: { [self] in [row("a"), row("b"), row("c")].map(TownFeed.entry) },
+                            readMore: { round, _, last in
+                                lasts.value.append(last)
+                                return (round == 0 ? ["c", "a", "b"] : ["b", "c", "a"]).map { .init(kind: .again, id: $0) }
                             })
         await town.reload(at: now)
         await town.loadMore()
         await town.loadMore()
-        let items = town.column(eventOfTheDay: [], now: now) { $0 == "p1" ? self.place($0) : nil }
-        XCTAssertEqual(items.map(\.id), ["event:a", "event:b", "caught-up", "place:0:p:p1", "place:1:p:p1",
-                                         "again:1:a"])
-        XCTAssertEqual(items.last?.hideID, "a", "Not interested on a repeat folds it in place")
-        XCTAssertNil(items.last?.eventID, "a repeat's view is counted where it first showed")
+        let items = town.column(eventOfTheDay: [], now: now)
+        XCTAssertEqual(items.map(\.id), ["event:a", "event:b", "event:c", "caught-up", "again:0:c", "again:0:a",
+                                         "again:0:b", "again:1:b", "again:1:c", "again:1:a"],
+                       "round after round, the same Event once in each")
+        XCTAssertEqual(lasts.value, [["a", "b", "c"], ["c", "a", "b"]], "the round before's, for the seam")
+        XCTAssertEqual(items.last?.hideID, "a", "Not interested on a card in the mix folds it in place")
+        XCTAssertNil(items.last?.eventID, "nothing past the line counts a view")
+    }
+
+    func testALaterEventInTheMixCountsNoView() async {
+        let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
+                            readLater: { [self] in [row("x")].map(TownFeed.entry) },
+                            readMore: { _, _, _ in [.init(kind: .again, id: "x")] })
+        await town.reload(at: now)
+        town.cameBack(at: now)
+        await town.loadMore()
+        town.cardOnScreen("x", true, at: now)
+        town.cardOnScreen("x", false, at: now.addingTimeInterval(2))
+        XCTAssertEqual(views(town), [])
     }
 
     func testAFreshOrderClearsWhatsPastTheListAndARoundItOvertookNeverLands() async {
@@ -2480,7 +2490,7 @@ final class TownFeedEventsTests: XCTestCase {
         let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
                             readMore: { _, _, _ in
                                 if reorder.value { await feedBox.value?.reload() }
-                                return [.init(kind: .place, id: "p1")]
+                                return [.init(kind: .again, id: "a")]
                             })
         feedBox.value = town
         await town.reload(at: now)
@@ -2507,7 +2517,7 @@ final class TownFeedEventsTests: XCTestCase {
         let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
                             readMore: { _, _, _ in
                                 if fail.value { throw Offline() }
-                                return [.init(kind: .place, id: "p1")]
+                                return [.init(kind: .again, id: "a")]
                             })
         await town.reload(at: now)
         await town.loadMore(at: now)
@@ -2530,39 +2540,37 @@ final class TownFeedEventsTests: XCTestCase {
         await town.loadMore()
         await town.loadMore()
         await town.loadMore()
-        XCTAssertEqual(asked.value, 1, "past an empty round the end asks no more (town-feed 89)")
+        XCTAssertEqual(asked.value, 1, "past an empty round the end asks no more (town-feed 89; a town under 12 Events)")
         XCTAssertEqual(town.rounds.count, 1)
         await town.reload(at: now)
         await town.loadMore()
         XCTAssertEqual(asked.value, 2, "a fresh order asks again")
     }
 
-    func testARoundSearchCantDrawEndsTheAskingUntilSearchDrawsIt() async {
+    func testARoundThatDrawsNothingEndsTheAsking() async {
         let asked = Box(0)
         let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
-                            readMore: { _, _, _ in asked.value += 1; return [.init(kind: .place, id: "p1")] })
+                            readMore: { _, _, _ in asked.value += 1; return [.init(kind: .again, id: "gone")] })
         await town.reload(at: now)
         await town.loadMore()
-        XCTAssertEqual(town.column(eventOfTheDay: [], now: now) { _ in nil }.map(\.id), ["event:a", "caught-up"],
-                       "Search hasn't read its places yet: the round draws nothing")
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id), ["event:a", "caught-up"],
+                       "an Event the phone no longer holds draws nothing")
         await town.loadMore()
         XCTAssertEqual(asked.value, 1, "a round that drew nothing ends the asking")
-        XCTAssertEqual(town.column(eventOfTheDay: [], now: now) { self.place($0) }.map(\.id),
-                       ["event:a", "caught-up", "place:0:p:p1"])
-        await town.loadMore()
-        XCTAssertEqual(asked.value, 2, "once Search draws it, the end asks again")
     }
 
-    func testALaterEventSaidNotInterestedToStaysOut() async {
+    func testAnEventSaidNotInterestedToLeavesEveryRound() async {
         let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
                             choose: { _ in nil },
                             readLater: { [self] in [row("x"), row("y")].map(TownFeed.entry) },
-                            readMore: { _, _, _ in [] })
+                            readMore: { _, _, _ in ["x", "y", "a"].map { .init(kind: .again, id: $0) } })
         await town.reload(at: now)
+        await town.loadMore()
         await town.loadMore()
         await town.hides.hide(id: "x", host: "City of St. Joseph", mute: false)
         town.hides.undoEnded("x")
-        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id), ["event:a", "caught-up", "event:y"])
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id),
+                       ["event:a", "caught-up", "again:0:y", "again:0:a", "again:1:y", "again:1:a"])
     }
 }
 

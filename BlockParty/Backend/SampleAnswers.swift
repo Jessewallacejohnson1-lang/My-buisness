@@ -27,7 +27,10 @@ enum SampleAnswers {
         let query = request.url?.query ?? ""
         let user = args["p_user"] as? String
         let built: Any? = switch path {
-        case "rpc/get_town_feed": args["p_later"] as? Bool == true ? [] : TownFixtures.feedRows(now: now)
+        case "rpc/get_town_feed":
+            args["p_later"] as? Bool == true ? TownFixtures.laterRows(now: now) : TownFixtures.feedRows(now: now)
+        // The mix (town-feed 92): every Event the phone holds, each round turned on by three, so rounds differ.
+        case "rpc/get_town_more": mixRound(args["p_shown"] as? [String] ?? [], round: args["p_round"] as? Int ?? 0)
         case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
@@ -80,6 +83,12 @@ enum SampleAnswers {
         case "rpc/event_place_name", "rpc/get_group_calendar": Data("null".utf8)
         default: nil
         }
+    }
+
+    /// A round of the mix as `get_town_more` sends it, `ids` turned on by three a round: no weights, every round.
+    static func mixRound(_ ids: [String], round: Int) -> [[String: Any]] {
+        let turn = ids.isEmpty ? 0 : round * 3 % ids.count
+        return (ids[turn...] + ids[..<turn]).map { ["kind": "again", "id": $0] as [String: Any] }
     }
 
     /// The run's Going taps by Event, which the client keeps on the phone: who's Going shows everyone once you are.

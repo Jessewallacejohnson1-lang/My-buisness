@@ -454,20 +454,20 @@ struct CommunityAPI {
         return lines
     }
 
-    /// Past the ranked feed (town-feed 23): the 20 soonest Events past their show-from day, in the
-    /// feed's own rows, under the same rules. Never kept on disk.
+    /// Past the ranked feed, for the mix (town-feed 92): every Event of the next 30 days not yet at its show-from
+    /// day, in the feed's own rows, under the same rules. Never kept on disk.
     func getTownFeedLater() async throws -> [TownFeedRow] {
         let data = try await db.rpc("get_town_feed", ["p_news": false, "p_later": true], anon: true)
         return try Self.townFeedRows(from: data)
     }
 
-    /// One round past the later Events (town-feed 23): places to try and repeats, as kinds and ids
-    /// in `get_town_more`'s order. `opened`: the places whose page this phone opened, which go last;
-    /// `shown`: the ids of the list on screen, the only ones a repeat can be. Ids that aren't the
-    /// database's (samples) are left out, as a list of them would be refused.
-    func getTownMore(round: Int, opened: [String], shown: [String]) async throws -> [TownMoreRow] {
-        let ids = { (ids: [String]) in ids.filter { UUID(uuidString: $0) != nil } }
-        let data = try await db.rpc("get_town_more", ["p_round": round, "p_opened": ids(opened), "p_shown": ids(shown)],
+    /// One round of the mix (town-feed 92), as kinds and ids in `get_town_more`'s order. `shown`: the Events the
+    /// phone holds, the list's in its order then the later ones, the only ones a round can be; `last`: the last ones
+    /// the column showed, kept out of the round's first 20. Live, ids that aren't the database's are left out, as a
+    /// list of them would be refused; the samples' answer takes their own.
+    func getTownMore(round: Int, shown: [String], last: [String]) async throws -> [TownMoreRow] {
+        let ids = { (ids: [String]) in self.db.mode == .live ? ids.filter { UUID(uuidString: $0) != nil } : ids }
+        let data = try await db.rpc("get_town_more", ["p_round": round, "p_shown": ids(shown), "p_last": ids(last)],
                                     anon: true)
         return try JSONDecoder().decode([TownMoreRow].self, from: data)
     }

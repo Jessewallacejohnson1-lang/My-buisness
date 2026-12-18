@@ -101,8 +101,8 @@ nonisolated enum LaunchFlags {
         case feedScrolled = "-feed-scrolled"
         /// `-feed-scrolled-y <pt>` picks where the feed's jump lands (and jumps on its own, without `-feed-scrolled`),
         /// so a state inside the 44 pt fade band can be held still. It jumps again once the live list is in, so
-        /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it
-        /// (town-feed 23).
+        /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it,
+        /// the mix (town-feed 92).
         case feedScrolledY = "-feed-scrolled-y"
         /// `-forget-photos` empties the kept photos and logos (the feed's photo cache and the logo cache) at launch, so
         /// a `-read-ahead-log` count of `READY` and `BLANK` lines starts cold on a phone that can't be wiped (tab-lag
