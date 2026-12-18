@@ -4614,13 +4614,13 @@ test('an Exhibition game is live; an exhibition is not', async () => {
   assert.equal((await q(false)).rows[0].live, false);
 });
 
-test('the later list comes up full with middle school sports gone', async () => {
+test('the later list leaves out middle school sports', async () => {
   await reset();
   for (const n of [1, 2, 3]) {
-    const id = await add(`Game ${n}`, '2026-12-01', { start_time: '4 PM', source_name: `School ${n}`, shows_from: '2026-11-20' });
+    const id = await add(`Game ${n}`, '2026-11-01', { start_time: '4 PM', source_name: `School ${n}`, shows_from: '2026-10-20' });
     await db.query(`update public.club_events set interests = '{watch_sports,middle_school}', interests_tagged_at = now() where id = $1`, [id]);
   }
-  await add('Concert', '2026-12-02', { start_time: '7 PM', source_name: 'Hall', shows_from: '2026-11-20' });
+  await add('Concert', '2026-11-02', { start_time: '7 PM', source_name: 'Hall', shows_from: '2026-10-20' });
   await db.exec('set role anon');
   const { rows } = await db.query(`select card->>'title' as title from public.get_town_feed(($1::timestamp at time zone 'America/Chicago'), true, true)`, [NOW]);
   assert.deepEqual(rows.map((r) => r.title), ['Concert']);
