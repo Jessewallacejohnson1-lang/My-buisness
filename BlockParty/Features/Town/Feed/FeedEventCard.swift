@@ -35,6 +35,8 @@ struct FeedEventCard: View {
     let debugAutoplay: Bool
     /// Its sides: the Town feed's 8 (`TownFeedMetric.cardInset`).
     let inset: CGFloat
+    /// A game's height: the Town card's 208, a school page's photo card 257 (BP app school-feed 02).
+    let gameHeight: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     /// Read so the card's one-line labels can take a second line at accessibility
@@ -64,11 +66,12 @@ struct FeedEventCard: View {
     @Environment(\.feedViews) private var taps
 
     init(item: FeedCardItem, onShare: (() -> Void)? = nil, debugAutoplay: Bool = false,
-         inset: CGFloat = TownFeedMetric.contentInset) {
+         inset: CGFloat = TownFeedMetric.contentInset, gameHeight: CGFloat = SplitGameCard.Metric.height) {
         self.item = item
         self.onShare = onShare
         self.debugAutoplay = debugAutoplay
         self.inset = inset
+        self.gameHeight = gameHeight
     }
 
     var body: some View {
@@ -495,7 +498,7 @@ struct FeedEventCard: View {
         if dynamicTypeSize.isAccessibilitySize {
             card.aspectRatio(1, contentMode: .fit)
         } else if item.game != nil {
-            card.frame(height: SplitGameCard.Metric.height)
+            card.frame(height: gameHeight)
         } else {
             card.aspectRatio(CGFloat(item.image.cardAspect), contentMode: .fit)
         }

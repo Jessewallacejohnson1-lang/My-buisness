@@ -489,15 +489,15 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(meetings.map(\.title), ["City Council Meeting"])
 
         // Nothing found for a sample: an Event's parts, places and player lines, its place's name, a post's comments,
-        // a Group's Calendar and Events, a school activity's Events.
+        // a Group's Calendar and Events, a school's Events.
         let parts = await api.parts(event: "e1")
         XCTAssertTrue(parts.isEmpty)
         let places = await api.morePlaces(event: "e1")
         XCTAssertTrue(places.isEmpty)
         let lines = await api.playerStats(event: "e1")
         XCTAssertNil(lines)
-        let activity = try await api.activityEvents(UUID().uuidString)
-        XCTAssertTrue(activity.isEmpty)
+        let school = try await api.schoolFeed(UUID().uuidString)
+        XCTAssertEqual(school.map { $0.coming.count + $0.past.count }, 0)
         let name = try await api.eventPlaceName("e1")
         XCTAssertNil(name)
         let comments = try await api.postComments("p1")

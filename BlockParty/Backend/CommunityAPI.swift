@@ -1126,9 +1126,24 @@ struct CommunityAPI {
         return try? Supabase.decode(data)
     }
 
-    /// One activity's coming events, soonest first: its row's arrow (school-activities 02).
-    func activityEvents(_ id: String) async throws -> [TeamProfile.ActivityEvent] {
-        try Supabase.decode(await db.rpc("activity_events", ["p_activity": id], anon: true))
+    /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read as you, so
+    /// each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
+    func schoolFeed(_ id: String) async throws -> SchoolFeed? {
+        struct Row: Decodable {
+            let event: UpcomingEvent?
+            let activity: String?
+            private enum Keys: String, CodingKey { case activity }
+            init(from decoder: Decoder) throws {
+                event = try? UpcomingEvent(from: decoder)
+                activity = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .activity)
+            }
+        }
+        struct Read: Decodable { let coming: [Row]; let past: [Row] }
+        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id]))
+        func cards(_ rows: [Row]) -> [SchoolFeed.Card] {
+            rows.compactMap { row in row.event.map { SchoolFeed.Card(event: $0, activity: row.activity) } }
+        }
+        return read.map { SchoolFeed(coming: cards($0.coming), past: cards($0.past)) }
     }
 
     /// The Town's own page or its City's (follows 04), or another by its id (a campus calendar's,

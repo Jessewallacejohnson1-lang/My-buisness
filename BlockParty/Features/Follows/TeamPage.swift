@@ -7,7 +7,9 @@
 //  using glass", with the school's events back: glass back and Follow, a small logo and name that fold into
 //  the bar as you scroll, the events card, then search and the activities in dark cards; each activity's
 //  star slides its row up into Following. Mock (version 2): https://claude.ai/artifact/LeS4sSai7DLT7qTqGgTYx5
-//  (`references/school-search/`).
+//  (`references/school-search/`). Jesse, 2026-12-17 (BP app school-feed 02, Mock 4): the page is a feed of the
+//  school's Events under one small row, the name left and the logo right, and a row of chips (Follow, then
+//  activities) in place of the events card, the search and the activity lists; the colour fade kept.
 //
 
 import SwiftUI
@@ -40,15 +42,49 @@ nonisolated enum SchoolMetric {
     static let hairline: CGFloat = 0.5
 }
 
+/// Mock 4's sizes (BP app school-feed 02; `references/school-feed/brief.md`): a 58 pt row under the clock, folding to
+/// the PageBar's 44 as the page scrolls; the chips 6 pt under it; the first card 172 pt from the top of the screen.
+nonisolated enum SchoolFeedMetric {
+    static let row: CGFloat = 58
+    static let foldedRow: CGFloat = 44
+    /// Back's 44 pt target, 6 pt in from the left, as the PageBar's.
+    static let backInset: CGFloat = 6
+    /// The name's left edge from the screen's.
+    static let nameX: CGFloat = 52
+    static let name: CGFloat = 22
+    /// A long name shrinks to this, then takes two lines.
+    static let nameSmall: CGFloat = 18
+    static let foldedName: CGFloat = 17
+    static let logo: CGFloat = 40
+    static let foldedLogo: CGFloat = 28
+    static let logoInset: CGFloat = 16
+    static let chipsTop: CGFloat = 6
+    static let chip: CGFloat = 34
+    static let chipGap: CGFloat = 8
+    static let chipSide: CGFloat = 16
+    /// A chip's words from its edges (picked: the mock's).
+    static let chipPad: CGFloat = 14
+    /// The chips' foot to the first card: 172 pt from the screen's top under a 62 pt clock.
+    static let feedTop: CGFloat = 12
+    static let star: CGFloat = 26
+    /// A game today: the big card on its photo.
+    static let bigGame: CGFloat = 257
+    /// Scrolled past this, the chips leave on a down scroll and come back on an up scroll, as the Town bar does.
+    static let chipsStay: CGFloat = 40
+    /// The scroll's top to the first card.
+    static var top: CGFloat { row + chipsTop + chip + feedTop }
+}
+
 struct TeamPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(RealLifeActions.self) private var actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: TeamPageModel
-    @State private var query = ""
-    @State private var opened: TeamProfile.Activity?
+    /// The activity whose chip is picked: the feed shows its Events alone.
+    @State private var picked: String?
     @State private var teamPage: TeamSeasonRoute?
     @State private var fold = SchoolFoldBox()
-    @Namespace private var rows
+    @State private var chipsShown = true
 
     init(team: Game.Team) {
         _model = State(initialValue: TeamPageModel(team: team))
@@ -59,62 +95,38 @@ struct TeamPage: View {
 
     var body: some View {
         let colors = schoolColors
+        let now = Date()
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 0) {
-                SchoolTop(fold: fold, logo: profile?.logo.flatMap(URL.init(string:)) ?? team.logo,
-                          initial: team.initial, name: title)
-                if model.failed {
-                    // The page couldn't be read: one message, where the events would be.
-                    Text(SchoolEvents.tryAgain)
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, SchoolMetric.rowPad)
-                        .padding(.vertical, 24)
-                        .schoolCard()
-                        .transition(.opacity)
-                } else {
-                    SchoolEventsCard(events: model.events)
-                    // A town team plays one sport (school-search 12): its page is its events, with Follow up top.
-                    if profile.map({ $0.activities.count > 1 }) ?? !team.oneSport {
-                        SchoolSearchField(query: $query)
-                            .padding(.top, SchoolMetric.gap)
-                    }
-                    if let profile {
-                        if profile.activities.count > 1 {
-                            lists(profile.activities)
-                                .transition(.opacity)
-                        }
-                    } else if !team.oneSport {
-                        SchoolRowsSkeleton()
-                            .transition(.opacity)
-                    }
+            LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
+                if let activity = activity(picked) {
+                    pickedRow(activity, colors)
                 }
+                feed(now: now)
             }
-            // Each read's skeleton cross-fades into what came (design.md, Loading).
-            .animation(Motion.smooth, value: profile == nil)
+            .animation(Motion.smooth, value: model.feed == nil)
             .animation(Motion.smooth, value: model.failed)
-            .padding(.horizontal, SchoolMetric.side)
-            .padding(.top, SchoolMetric.bar)
+            .padding(.top, SchoolFeedMetric.top)
             .padding(.bottom, 40)
             .background(alignment: .top) { Self.fade(colors) }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            SchoolFold.progress(geometry.contentOffset.y + geometry.contentInsets.top)
-        } action: { _, progress in
-            fold.progress = progress
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { old, new in
+            scrolled(from: old, to: new)
         }
-        .scrollDismissesKeyboard(.interactively)
         // Its own task: SwiftUI cancelled the refresh's task as the page it refreshed changed under it
         // (measured: every read ended "cancelled" 0.4 s in).
         .refreshable { await Task { await model.load(actions) }.value }
         .background(colors.deep.ignoresSafeArea())
-        .overlay(alignment: .top) { bar(colors) }
+        .overlay(alignment: .top) {
+            SchoolFeedBar(fold: fold, name: title, logo: profile?.logo.flatMap(URL.init(string:)) ?? team.logo,
+                          initial: team.initial, ground: colors.deep, chipsShown: chipsShown, back: { dismiss() }) {
+                chips(colors, now: now)
+            }
+        }
         // Light words on the school's colour.
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $opened) { ActivityEvents(activity: $0, api: model.api) }
         .navigationDestination(item: $teamPage) { TeamSeasonPage(route: $0) }
         .task { await model.load(actions) }
         // The clock goes white over the school's colour, as iOS inks it over any dark page (Jesse,
@@ -137,129 +149,165 @@ struct TeamPage: View {
             .padding(.top, -400)
     }
 
-    /// Back, the folded title and Follow, in the school's tinted glass; the bar fills in behind them as the
-    /// top folds away (the mock's 55% of the deep shade over a blur).
-    private func bar(_ colors: SchoolColors) -> some View {
-        ZStack {
-            SchoolBarTitle(fold: fold, title: profile?.short ?? team.short)
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.glyph(20, weight: .semibold))
-                        .foregroundStyle(Hue.nameOnDark)
-                        .frame(width: SchoolMetric.bar, height: SchoolMetric.bar)
-                        .glassEffect(.regular.tint(colors.glass).interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back")
-                Spacer()
-                if let id = team.id ?? profile?.id {
-                    SchoolFollow(target: FollowTarget(type: .team, id: id), name: title, tint: colors.glass)
-                }
-            }
-            .padding(.horizontal, SchoolMetric.barSide)
+    /// The fold follows the finger both ways; the chips stay near the top, then leave on a down scroll and come back
+    /// on an up scroll (the Town bar's spring).
+    private func scrolled(from old: CGFloat, to new: CGFloat) {
+        fold.progress = min(1, max(0, new / SchoolFeedMetric.row))
+        let shown = new < SchoolFeedMetric.chipsStay || (new < old ? true : new > old ? false : chipsShown)
+        guard shown != chipsShown else { return }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.34, dampingFraction: 0.9)) {
+            chipsShown = shown
         }
-        .frame(height: SchoolMetric.bar)
-        .background { SchoolBarGround(fold: fold, color: colors.deep).ignoresSafeArea(edges: .top) }
     }
 
+    private func activity(_ id: String?) -> TeamProfile.Activity? {
+        id.flatMap { id in profile?.activities.first { $0.id == id } }
+    }
+
+    // MARK: - Chips
+
+    /// Follow, then one chip per activity with Events coming, soonest next Event first.
     @ViewBuilder
-    private func lists(_ all: [TeamProfile.Activity]) -> some View {
-        let shown = query.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(query) }
-        let mine = shown.filter { actions.follow(target($0)).isFollowing }
-        let rest = shown.filter { !actions.follow(target($0)).isFollowing }
-        VStack(spacing: 0) {
-            card("Following", mine)
-            card("Activities", rest)
-            if shown.isEmpty {
-                Text(all.isEmpty ? "No activities yet" : "No activities match")
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .schoolCard()
-                    .padding(.top, SchoolMetric.gap)
+    private func chips(_ colors: SchoolColors, now: Date) -> some View {
+        let ids = model.feed.map { SchoolEvents.chips($0.coming, now: now) } ?? []
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: SchoolFeedMetric.chipGap) {
+                if let id = team.id ?? profile?.id {
+                    SchoolFollowChip(target: FollowTarget(type: .team, id: id), name: title)
+                }
+                ForEach(ids.compactMap(activity), id: \.id) { activity in
+                    chip(activity, colors)
+                }
             }
+            .padding(.horizontal, SchoolFeedMetric.chipSide)
         }
+        .frame(height: SchoolFeedMetric.chip)
     }
 
-    /// A card of rows under its heading. Both cards stay on the page, an empty one folded to nothing, so a starred
-    /// row slides from one to the other as it slid under the headings before there were cards (origin/main): the
-    /// row stays whole as it travels, each heading fades in or out where it sits and moves with its own rows, and
-    /// a card's ground grows or folds with them.
-    private func card(_ heading: String, _ activities: [TeamProfile.Activity]) -> some View {
-        let empty = activities.isEmpty
-        return VStack(spacing: 0) {
-            if !empty {
-                Text(heading)
-                    .font(.displaySemi(15))
-                    .foregroundStyle(Hue.nameOnDark.opacity(0.7))
-                    .padding(.top, 10)
-                    .padding(.bottom, 4)
-                    .accessibilityAddTraits(.isHeader)
-                    .transition(.opacity)
+    private func chip(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
+        let on = picked == activity.id
+        return Button {
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.select) {
+                picked = on ? nil : activity.id
             }
-            ForEach(Array(activities.enumerated()), id: \.element.id) { index, activity in
-                row(activity, first: index == 0)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, empty ? 0 : SchoolMetric.cardPad)
-        .schoolCard(shown: !empty)
-        .padding(.top, empty ? 0 : SchoolMetric.gap)
-    }
-
-    private func row(_ activity: TeamProfile.Activity, first: Bool) -> some View {
-        HStack(spacing: 12) {
-            ActivityStar(target: target(activity), name: activity.name, look: .disc(schoolColors.star), slides: true)
-            Button {
-                if activity.kind == "sport" { teamPage = TeamSeasonRoute(activity: activity, team: team) } else { opened = activity }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: Self.symbol(activity))
-                        .font(.glyph(17, weight: .regular))
-                        .foregroundStyle(Hue.nameOnDark)
-                        .frame(width: SchoolMetric.icon, height: SchoolMetric.icon)
+        } label: {
+            HStack(spacing: 6) {
+                Text(SchoolEvents.name(activity.name))
+                    .font(.sansSemibold(15))
+                    .lineLimit(1)
+                if on {
+                    Image(systemName: "xmark")
+                        .font(.glyph(11, weight: .bold))
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(activity.name)
-                            .font(.sans(17))
-                            .foregroundStyle(Hue.nameOnDark)
-                            .lineLimit(1)
-                        Text(Self.line(activity))
-                            .font(.sans(13))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.5))
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if opens(activity) {
+                }
+            }
+            .foregroundStyle(on ? colors.top : Hue.nameOnDark)
+            .padding(.horizontal, SchoolFeedMetric.chipPad)
+            .frame(height: SchoolFeedMetric.chip)
+            .background(Capsule().fill(on ? Hue.nameOnDark : .clear))
+            .overlay(Capsule().strokeBorder(Hue.nameOnDark.opacity(on ? 0 : 0.24), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// A picked activity's title: a sport's opens its team page; its star follows it.
+    private func pickedRow(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
+        let sport = activity.kind == "sport"
+        return HStack(spacing: 12) {
+            Button {
+                teamPage = TeamSeasonRoute(activity: activity, team: team)
+            } label: {
+                HStack(spacing: 6) {
+                    Text(SchoolEvents.name(activity.name))
+                        .appleFont(18, weight: .semibold)
+                        .foregroundStyle(Hue.nameOnDark)
+                        .lineLimit(1)
+                    if sport {
                         Image(systemName: "chevron.right")
-                            .font(.glyph(15, weight: .semibold))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.35))
+                            .font(.sans(17))
+                            .foregroundStyle(Hue.nameOnDark.opacity(0.5))
                             .accessibilityHidden(true)
                     }
                 }
-                .frame(minHeight: SchoolMetric.rowHeight)
+                .frame(minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.press(.squish))
-            .disabled(!opens(activity))
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(activity.kind == "sport" ? "Opens the team's page"
-                               : activity.next == nil ? "" : "Shows what's coming up")
+            .buttonStyle(.press(.dim))
+            .disabled(!sport)
+            .accessibilityHint(sport ? "Opens the team's page" : "")
+            Spacer(minLength: 0)
+            ActivityStar(target: FollowTarget(type: .activity, id: activity.id), name: activity.name,
+                         look: .disc(colors.star), diameter: SchoolFeedMetric.star)
         }
-        .padding(.horizontal, SchoolMetric.rowPad)
-        .overlay(alignment: .top) {
-            if !first { SchoolRule() }
-        }
-        .matchedGeometryEffect(id: activity.id, in: rows)
+        .padding(.horizontal, SmallCardMetric.side)
+        .transition(.opacity)
     }
 
-    /// A sport opens its team's page (BP app team-pages 01); anything else its coming events, when it has one.
-    private func opens(_ activity: TeamProfile.Activity) -> Bool { activity.kind == "sport" || activity.next != nil }
+    // MARK: - Feed
 
-    private func target(_ activity: TeamProfile.Activity) -> FollowTarget {
-        FollowTarget(type: .activity, id: activity.id)
+    @ViewBuilder
+    private func feed(now: Date) -> some View {
+        if let feed = model.feed {
+            let coming = feed.coming.filter(shown)
+            let past = feed.past.filter(shown)
+            ForEach(coming) { card($0, now: now) }
+            if !past.isEmpty {
+                Text("Past")
+                    .appleFont(18, weight: .semibold)
+                    .foregroundStyle(Hue.nameOnDark)
+                    .frame(minHeight: PageMetric.tapMin)
+                    .padding(.horizontal, SmallCardMetric.side)
+                    .padding(.top, 6)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(past) { card($0, now: now) }
+            }
+            if coming.isEmpty && past.isEmpty {
+                quiet("No events yet")
+            }
+        } else if model.failed {
+            quiet(SchoolEvents.tryAgain)
+        } else {
+            SchoolFeedSkeleton()
+                .transition(.opacity)
+        }
+    }
+
+    private func shown(_ card: SchoolFeed.Card) -> Bool { picked == nil || card.activity == picked }
+
+    @ViewBuilder
+    private func card(_ card: SchoolFeed.Card, now: Date) -> some View {
+        let item = FeedCardItem(card.event)
+        if SchoolEvents.big(card, now: now) {
+            FeedEventCard(item: Self.onPhoto(item, card.event), onShare: { ShareCenter.shared.present(.event(item)) },
+                          inset: TownFeedMetric.cardInset, gameHeight: SchoolFeedMetric.bigGame)
+        } else {
+            SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
+                           school: SmallCardSchool(
+                               label: SchoolEvents.label(title: item.title, activity: activity(card.activity)?.name),
+                               title: SchoolEvents.title(item.title),
+                               place: SchoolEvents.place(SmallEventCard.place(item), school: title)))
+        }
+    }
+
+    /// A game today always on a photo (Jesse, 2026-12-17: "always choose the image as card background"): its team's
+    /// action photo, else the photo the Town feed picks for it.
+    private static func onPhoto(_ item: FeedCardItem, _ event: UpcomingEvent) -> FeedCardItem {
+        var item = item
+        item.game = item.game?.onPhoto(event.placePicture?.kind == .photo ? event.placePicture : nil)
+        return item
+    }
+
+    private func quiet(_ words: String) -> some View {
+        Text(words)
+            .font(.sans(15))
+            .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, SchoolMetric.rowPad)
+            .padding(.vertical, 24)
+            .transition(.opacity)
     }
 
     struct SchoolColors {
@@ -550,12 +598,14 @@ struct SchoolFollowLabel: View {
 struct ActivityStarDisc: View {
     let following: Bool
     let fill: Color
+    /// The circle: 24 pt in a row, 26 on a school feed's title row (Mock 4).
+    var diameter = SchoolMetric.star
 
     var body: some View {
         Image(systemName: following ? "star.fill" : "star")
             .font(.glyph(13, weight: .semibold))
             .foregroundStyle(following ? Hue.onBrandDisc : Hue.nameOnDark)
-            .frame(width: SchoolMetric.star, height: SchoolMetric.star)
+            .frame(width: diameter, height: diameter)
             .background(Circle().fill(following ? fill : Hue.nameOnDark.opacity(0.16)))
     }
 }
@@ -575,6 +625,8 @@ struct ActivityStar: View {
     let look: Look
     /// On the school's page the tap slides the row into Following.
     var slides = false
+    /// The disc's size (`ActivityStarDisc`).
+    var diameter = SchoolMetric.star
 
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -605,7 +657,7 @@ struct ActivityStar: View {
     /// The star's room in its row, and the tap's height.
     private var box: CGSize {
         switch look {
-        case .disc: CGSize(width: SchoolMetric.star, height: PageMetric.tapMin)
+        case .disc: CGSize(width: diameter, height: PageMetric.tapMin)
         case .bare: CGSize(width: SearchMetric.star, height: SearchMetric.row)
         }
     }
@@ -615,7 +667,7 @@ struct ActivityStar: View {
         let symbol = following ? "star.fill" : "star"
         switch look {
         case .disc(let fill):
-            ActivityStarDisc(following: following, fill: fill)
+            ActivityStarDisc(following: following, fill: fill, diameter: diameter)
         case .bare(let fill):
             Image(systemName: symbol)
                 .font(.glyph(SearchMetric.starGlyph, weight: .regular))
@@ -633,48 +685,144 @@ struct ActivityStar: View {
     }
 }
 
-/// An activity's coming events, from its row's arrow: a plain list.
-private struct ActivityEvents: View {
-    let activity: TeamProfile.Activity
-    let api: CommunityAPI
-
-    @State private var events: [TeamProfile.ActivityEvent]?
-    @State private var failed = false
+/// A school's top row (Mock 4): Back, the school's name in Font Dubai and its logo bare at the right, folding from 58 pt
+/// to the PageBar's 44 as the page scrolls (the name in Inter Tight, the logo 28 pt) onto a blur of the school's
+/// colour; the chips under it. Its own view, so only it redraws as the scroll moves.
+struct SchoolFeedBar<Chips: View>: View {
+    let fold: SchoolFoldBox
+    let name: String
+    let logo: URL?
+    let initial: String
+    let ground: Color
+    let chipsShown: Bool
+    let back: () -> Void
+    @ViewBuilder let chips: Chips
 
     var body: some View {
-        NavigationStack {
-            List {
-                if failed {
-                    Text(FeedStateCopy.retryMessage).foregroundStyle(Hue.inkSecondary)
-                } else if let events, events.isEmpty {
-                    Text("No events yet").foregroundStyle(Hue.inkSecondary)
+        let p = fold.progress
+        let logoSide = SchoolFeedMetric.logo - (SchoolFeedMetric.logo - SchoolFeedMetric.foldedLogo) * p
+        VStack(spacing: SchoolFeedMetric.chipsTop) {
+            HStack(spacing: 0) {
+                Button(action: back) {
+                    Image(systemName: "chevron.left")
+                        .font(.glyph(20, weight: .semibold))
+                        .foregroundStyle(Hue.nameOnDark)
+                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
+                        .contentShape(Rectangle())
                 }
-                ForEach(events ?? []) { event in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text([TeamPage.day(event.date), event.time].compactMap { $0 }.joined(separator: " · "))
-                            .font(.sansSemibold(15))
-                        Text([event.title, event.location].compactMap { $0 }.joined(separator: " · "))
-                            .font(.sans(15))
-                            .foregroundStyle(Hue.inkSecondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .navigationTitle(activity.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .overlay {
-                if events == nil && !failed {
-                    VStack(spacing: 16) { ForEach(0..<3, id: \.self) { _ in SkeletonLine(height: 16) } }
-                        .padding(24)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .shimmering()
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel("Back")
+                .padding(.leading, SchoolFeedMetric.backInset)
+                ZStack(alignment: .leading) {
+                    SchoolFeedName(name: name)
+                        .opacity(1 - p)
+                    Text(name)
+                        .font(.displaySemi(SchoolFeedMetric.foldedName))
+                        .foregroundStyle(Hue.nameOnDark)
+                        .lineLimit(1)
+                        .opacity(p)
                         .accessibilityHidden(true)
                 }
+                .padding(.leading, SchoolFeedMetric.nameX - SchoolFeedMetric.backInset - PageMetric.tapMin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                LogoDisc(logo: logo, initial: initial, logoSide: logoSide, letter: .display(20), fits: true, disc: false,
+                         lift: .page)
+                    .frame(width: logoSide, height: logoSide)
+                    .padding(.leading, 12)
+                    .padding(.trailing, SchoolFeedMetric.logoInset)
+                    .accessibilityHidden(true)
+            }
+            .frame(height: SchoolFeedMetric.row - (SchoolFeedMetric.row - SchoolFeedMetric.foldedRow) * p)
+            .zIndex(1)
+            if chipsShown {
+                chips
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .presentationDetents([.medium, .large])
-        .task {
-            do { events = try await api.activityEvents(activity.id) } catch { failed = true }
+        .padding(.bottom, chipsShown ? SchoolFeedMetric.chipsTop : 0)
+        .clipped()
+        .background { SchoolBarGround(fold: fold, color: ground).ignoresSafeArea(edges: .top) }
+    }
+}
+
+/// The name at rest: Font Dubai 22 on one line; too long, 18; longer still, 18 on two lines.
+private struct SchoolFeedName: View {
+    let name: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line(SchoolFeedMetric.name)
+            line(SchoolFeedMetric.nameSmall)
+            Text(name)
+                .font(.display(SchoolFeedMetric.nameSmall))
+                .foregroundStyle(Hue.nameOnDark)
+                .lineLimit(2)
         }
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func line(_ size: CGFloat) -> some View {
+        Text(name)
+            .font(.display(size))
+            .foregroundStyle(Hue.nameOnDark)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// Follow, the first chip: the app's Follow in white with ink words on the school's colour, "Following" on white 16%.
+/// One tap follows the whole school; a refused tap turns back with the shake; no account, sign-up.
+private struct SchoolFollowChip: View {
+    let target: FollowTarget
+    let name: String
+
+    @Environment(RealLifeActions.self) private var actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tappedAt = 0
+
+    var body: some View {
+        let following = actions.follow(target).isFollowing
+        let failures = actions.followFailureCount(target)
+        Button {
+            tappedAt = failures
+            actions.toggleFollow(target)
+        } label: {
+            Text(following ? "Following" : "Follow")
+                .font(.displaySemi(15))
+                .foregroundStyle(following ? Hue.nameOnDark : Hue.onBrandDisc)
+                .lineLimit(1)
+                .padding(.horizontal, FollowMetric.pagePad)
+                .frame(height: SchoolFeedMetric.chip)
+                .background(Capsule().fill(following ? Hue.nameOnDark.opacity(0.16) : Hue.nameOnDark))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.press(.squish))
+        .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: following)
+        .accessibilityLabel("\(following ? "Following" : "Follow"), \(name)")
+        .accessibilityAddTraits(following ? .isSelected : [])
+        .onAppear { actions.followOpened(target) }
+        .onDisappear { actions.followClosed(target) }
+    }
+}
+
+/// The feed's small cards in their own shape while it loads, light on the school's colour.
+private struct SchoolFeedSkeleton: View {
+    var body: some View {
+        VStack(spacing: TownFeedMetric.cardGap) {
+            ForEach(0..<5, id: \.self) { _ in
+                SmallCardLayout(divider: SmallCardSchool.divider) {
+                    SkeletonBlock(cornerRadius: SmallCardMetric.corner)
+                } words: {
+                    SkeletonLine(widthFraction: 0.7, height: 16)
+                        .padding(.top, SmallCardMetric.titleTop)
+                    SkeletonLine(widthFraction: 0.45, height: 14)
+                        .padding(.top, SmallCardMetric.titleBottom)
+                }
+            }
+        }
+        .opacity(0.25)
+        .shimmering()
+        .accessibilityHidden(true)
     }
 }
