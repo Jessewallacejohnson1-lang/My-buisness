@@ -92,13 +92,17 @@ final class FriendsPillsTests: XCTestCase {
 
     // MARK: The tabs' pictures (friends 20)
 
-    func testEachMainTabShowsMockEsPictureInLightAndDarkAndStarredKeepsTheStar() {
+    func testEachMainTabShowsMockEsPictureAndFriendsOutlineGoesLightInDark() throws {
+        func drawn(_ picture: ImageResource, _ style: UIUserInterfaceStyle) throws -> Data {
+            let image = try XCTUnwrap(UIImage(resource: picture).imageAsset?.image(with: UITraitCollection(userInterfaceStyle: style)))
+            XCTAssertEqual(image.size, CGSize(width: 26, height: 22))
+            return UIGraphicsImageRenderer(size: image.size).pngData { _ in image.draw(at: .zero) }
+        }
         for pill in [FriendsPill.chats, .friends, .groups, .going] {
-            guard let picture = pill.picture else { return XCTFail("\(pill) has no picture") }
-            for style in [UIUserInterfaceStyle.light, .dark] {
-                let image = UIImage(resource: picture).withConfiguration(UITraitCollection(userInterfaceStyle: style).imageConfiguration)
-                XCTAssertEqual(image.size, CGSize(width: 26, height: 22), "\(pill) \(style.rawValue)")
-            }
+            let picture = try XCTUnwrap(pill.picture, "\(pill) has no picture")
+            // Lines inside a colour stay ink in dark mode; only Friends' outlined person sits on the page and goes light.
+            let changes = try drawn(picture, .light) != drawn(picture, .dark)
+            XCTAssertEqual(changes, pill == .friends, "\(pill)")
         }
         XCTAssertNil(FriendsPill.starred.picture)
     }

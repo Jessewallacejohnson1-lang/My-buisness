@@ -144,8 +144,9 @@ enum FriendsPill: Hashable, Identifiable {
         }
     }
 
-    /// Mock E's coloured picture over the word, the same on every tab (Jesse picked A, friends 20; its lines go light
-    /// in dark mode, his yes). Starred keeps Apple's star, mock E drew none; a program tab shows its school's logo.
+    /// Mock E's coloured picture over the word, the same on every tab (Jesse picked A, friends 20). In dark mode only
+    /// Friends' outlined person, drawn on the page, goes light; lines inside a colour stay ink. Starred keeps Apple's
+    /// star, mock E drew none; a program tab shows its school's logo.
     var picture: ImageResource? {
         switch self {
         case .chats: .tabChats
