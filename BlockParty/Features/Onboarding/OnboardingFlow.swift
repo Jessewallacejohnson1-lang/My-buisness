@@ -739,6 +739,8 @@ struct OnboardingFlow: View {
     /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
     @State private var deletingEmpty = false
     @State private var noAccountLine: String?
+    /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
+    @State private var afterTaken: (() -> Void)?
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
@@ -872,6 +874,16 @@ struct OnboardingFlow: View {
                            },
                            another: { Task { await deleteEmptyAccount() } })
         }
+        // Create account's email already has an account (onboarding 69). Each way in turns the screen into Log in first,
+        // so Apple or Google with no account here gets "No account found", not a new account.
+        .sheet(isPresented: Binding(get: { form.taken }, set: { form.taken = $0 }),
+               onDismiss: { afterTaken?(); afterTaken = nil }) {
+            TakenEmailSheet(password: closeTaken({ [store] in store.open(.logIn) }, then: { submitAccount() }),
+                            apple: closeTaken({ [store] in store.open(.logIn) }, then: { signIn(.apple) }),
+                            google: closeTaken({ [store] in store.open(.logIn) }, then: { signIn(.google) }),
+                            facebook: closeTaken({ [store] in store.open(.logIn) }, then: { signIn(.facebook) }),
+                            forgot: closeTaken({ [store] in store.open(.forgot) }, then: { }))
+        }
         // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
             AppearanceStore.shared.holdClock("account", white)
@@ -884,6 +896,7 @@ struct OnboardingFlow: View {
         .onAppear {
             guard let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) else { return }
             form.email = "sam.rivera@example.com"
+            if LaunchFlags.has(.signUpTaken) { form.password = "joetown!" }
             store.open(way)
         }
         #endif
@@ -1379,6 +1392,14 @@ struct OnboardingFlow: View {
                 if stuck != nil { Task { await AuthStore.shared.signOut() } }
                 return stuck
             }
+        }
+    }
+
+    /// A tap on "You already have an account": the sheet closes, the screen moves, then `then` runs.
+    private func closeTaken(_ move: @escaping () -> Void, then: @escaping () -> Void) -> () -> Void {
+        {
+            afterTaken = { go(move)(); then() }
+            form.taken = false
         }
     }
 
