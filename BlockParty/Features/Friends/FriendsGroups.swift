@@ -415,9 +415,15 @@ struct MeetupCard<Picture: View, Corner: View>: View {
             if let members {
                 HStack(spacing: m.facesGap) {
                     if !faces.isEmpty {
-                        FriendFaces(friends: faces.map { FeedFriend(name: $0.displayName ?? "",
-                                                                    photo: $0.avatarUrl.flatMap(URL.init(string:))) },
-                                    size: m.face, tuck: m.faceTuck)
+                        // Each face over the one before, as Meetup and the mock stack them (the Town card's pile
+                        // stacks the other way).
+                        HStack(spacing: -m.faceTuck) {
+                            ForEach(faces.prefix(3)) { face in
+                                Avatar(avatarUrl: face.avatarUrl, size: m.face)
+                                    .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: 1.5))
+                            }
+                        }
+                        .accessibilityHidden(true)
                     }
                     Text(members)
                         .appleFont(14, weight: .semibold)
