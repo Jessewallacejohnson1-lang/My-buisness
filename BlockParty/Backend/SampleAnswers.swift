@@ -30,7 +30,9 @@ enum SampleAnswers {
         case "rpc/get_town_feed":
             args["p_later"] as? Bool == true ? TownFixtures.laterRows(now: now) : TownFixtures.feedRows(now: now)
         // The mix (town-feed 92): every Event the phone holds, each round turned on by three, so rounds differ.
-        case "rpc/get_town_more": mixRound(args["p_shown"] as? [String] ?? [], round: args["p_round"] as? Int ?? 0)
+        case "rpc/get_town_more":
+            mixRound(args["p_shown"] as? [String] ?? [], last: args["p_last"] as? [String] ?? [],
+                     round: args["p_round"] as? Int ?? 0)
         case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
@@ -85,10 +87,16 @@ enum SampleAnswers {
         }
     }
 
-    /// A round of the mix as `get_town_more` sends it, `ids` turned on by three a round: no weights, every round.
-    static func mixRound(_ ids: [String], round: Int) -> [[String: Any]] {
+    /// A round of the mix as `get_town_more` sends it, with none of its weights: `ids` turned on by three a round, and
+    /// the last of `last` (20, or half the round when smaller) kept out of its first spots of that size, as the server
+    /// keeps them.
+    static func mixRound(_ ids: [String], last: [String], round: Int) -> [[String: Any]] {
+        let seam = min(20, ids.count / 2)
+        let held = Set(last.suffix(seam))
         let turn = ids.isEmpty ? 0 : round * 3 % ids.count
-        return (ids[turn...] + ids[..<turn]).map { ["kind": "again", "id": $0] as [String: Any] }
+        let turned = Array(ids[turn...] + ids[..<turn])
+        let first = turned.filter { !held.contains($0) }.prefix(seam)
+        return (first + turned.filter { !first.contains($0) }).map { ["kind": "again", "id": $0] as [String: Any] }
     }
 
     /// The run's Going taps by Event, which the client keeps on the phone: who's Going shows everyone once you are.

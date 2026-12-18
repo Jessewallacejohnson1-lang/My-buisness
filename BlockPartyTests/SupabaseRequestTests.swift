@@ -381,8 +381,11 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(liked.events.count + liked.news.count, YouCalendar.likedRows(now: Date()).count)
         let later = try await CommunityAPI(db).getTownFeedLater()
         XCTAssertEqual(later.count, TownFixtures.laterRows(now: Date()).count, "the later samples, every row")
+        let listed = TownFixtures.townEntries().filter { $0.leavesAt > Date() }.compactMap(\.card)
+        XCTAssertGreaterThanOrEqual(listed.count + later.count, 12, "the sample mix goes round after round, as a town of 12 does")
         let round = try await CommunityAPI(db).getTownMore(round: 1, shown: ["e1", "e2", "e3", "e4"], last: ["e4"])
-        XCTAssertEqual(round.map(\.id), ["e4", "e1", "e2", "e3"], "the samples' mix takes their own ids, turned on by three")
+        XCTAssertEqual(round.map(\.id), ["e1", "e2", "e4", "e3"],
+                       "the samples' own ids turned on by three, with e4, shown last, kept out of the round's first half")
         await XCTAssertThrowsStatus(404, message: "no sample answer") {
             _ = try await db.rest("no_such_read", anon: true)
         }
