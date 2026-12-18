@@ -91,6 +91,22 @@ enum LocalSports {
         }
     }
 
+    /// An activity's own season, by the MSHSL's 2026-27 calendar (BP app school-feed 05): a sport's, but Girls Tennis
+    /// and Girls Swim & Dive play in the fall, Boys Volleyball in the spring, and Dance in the winter. nil for a name
+    /// that is no sport.
+    static func season(of activity: String) -> Season? {
+        let words = Set(activity.lowercased().split { !$0.isLetter }.map(String.init))
+        if words.contains("dance") { return .winter }
+        guard let sport = sport(of: activity) else { return nil }
+        let girls = words.contains("girls") && !words.contains("boys")
+        let boys = words.contains("boys") && !words.contains("girls")
+        switch sport.name {
+        case "Tennis" where girls, "Swim & Dive" where girls: return .fall
+        case "Volleyball" where boys: return .spring
+        default: return sport.season
+        }
+    }
+
     /// The words that tell a team from its school's others: the name without the sport, Boys or Girls first.
     /// "Alpine Skiing - Boys" is "Boys Alpine"; "Volleyball (girls)" is "Girls"; Saint Ben's "Basketball" is "".
     static func variant(of activity: String, sport: Sport) -> String {

@@ -232,10 +232,9 @@ struct TeamPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// A picked activity's title: a sport's opens its team page; its star follows it.
+    /// A picked activity's title opens its own page, a sport's its team page (school-feed 03); its star follows it.
     private func pickedRow(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
-        let sport = activity.kind == "sport"
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             Button {
                 teamPage = TeamSeasonRoute(activity: activity, team: team)
             } label: {
@@ -244,19 +243,16 @@ struct TeamPage: View {
                         .appleFont(18, weight: .semibold)
                         .foregroundStyle(Hue.nameOnDark)
                         .lineLimit(1)
-                    if sport {
-                        Image(systemName: "chevron.right")
-                            .font(.sans(17))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.5))
-                            .accessibilityHidden(true)
-                    }
+                    Image(systemName: "chevron.right")
+                        .font(.sans(17))
+                        .foregroundStyle(Hue.nameOnDark.opacity(0.5))
+                        .accessibilityHidden(true)
                 }
                 .frame(minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press(.dim))
-            .disabled(!sport)
-            .accessibilityHint(sport ? "Opens the team's page" : "")
+            .accessibilityHint("Opens its page")
             Spacer(minLength: 0)
             ActivityStar(target: FollowTarget(type: .activity, id: activity.id), name: activity.name,
                          look: .disc(colors.star), diameter: SchoolFeedMetric.star)

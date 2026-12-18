@@ -278,17 +278,31 @@ final class TeamSeasonModel {
     /// The next game's Event card, for its page and Going.
     private(set) var nextCard: FeedCardItem?
     private(set) var failed = false
+    /// A club's or arts activity's coming Events, from its school's `school_feed` (BP app school-feed 03); nil for a
+    /// sport and until read.
+    private(set) var coming: [SchoolFeed.Card]?
+    /// Its `activity_seasons` row for this school year: when it starts, and Sign up.
+    private(set) var row: ActivitySeason?
 
     init(route: TeamSeasonRoute, supabase: Supabase? = nil) {
         self.route = route
         api = CommunityAPI(supabase ?? .app)
     }
 
+    var isSport: Bool { route.activity.kind == "sport" }
+
     func load() async {
-        if let read = try? await api.teamSeason(route.activity.id) {
+        let id = route.activity.id
+        async let seasonRow = try? api.activitySeason(id)
+        async let read = try? api.teamSeason(id)
+        if let read = await read {
             season = read.season
             nextCard = read.next
         }
+        if !isSport, let team = route.team.id ?? season?.team.id, let feed = try? await api.schoolFeed(team) {
+            coming = feed.coming.filter { $0.activity == id }
+        }
+        row = await seasonRow
         failed = season == nil
     }
 }
@@ -311,6 +325,8 @@ extension CommunityAPI {
 nonisolated enum TeamSeasonMetric {
     static let photos: CGFloat = 300
     static let logo: CGFloat = 60
+    /// The school's logo at the top of a page with no photo (school-feed 03, mock phone 4).
+    static let bigLogo: CGFloat = 132
     static let opponent: CGFloat = 32
     static let side: CGFloat = 52
     static let number: CGFloat = 36
@@ -352,8 +368,10 @@ struct TeamSeasonPage: View {
                 VStack(spacing: 0) {
                     who
                     if let season = model.season {
-                        content(season)
-                            .transition(.opacity)
+                        Group {
+                            if model.isSport { content(season) } else { comingUp }
+                        }
+                        .transition(.opacity)
                     } else if model.failed {
                         Text(FeedStateCopy.retryMessage)
                             .font(.sans(15))
@@ -401,24 +419,40 @@ struct TeamSeasonPage: View {
         return model.season?.photos.first { $0.url == url }?.credit
     }
 
+    private var urls: [URL] {
+        (model.season?.photos ?? []).compactMap { URL(string: $0.url) }.filter { !gone.contains($0) }
+    }
+
+    /// Read, and no photo of it found: the school's logo stands in at the top, and the name row drops its own.
+    private var noPhoto: Bool { model.season != nil && urls.isEmpty }
+
     private func photos(_ colors: TeamPage.SchoolColors) -> some View {
-        let urls = (model.season?.photos ?? []).compactMap { URL(string: $0.url) }.filter { !gone.contains($0) }
+        let urls = urls
         return ZStack(alignment: .bottom) {
-            if urls.isEmpty {
+            if noPhoto {
+                // The school's logo, 132 pt, centred on its colour lit to its own colour, top to foot (mock phone 4).
+                LinearGradient(colors: [colors.lit, colors.top], startPoint: .top, endPoint: .bottom)
+                LogoDisc(logo: logo, initial: short.initial, logoSide: TeamSeasonMetric.bigLogo,
+                         letter: .sansSemibold(60), fits: true, disc: false)
+                    .frame(width: TeamSeasonMetric.bigLogo, height: TeamSeasonMetric.bigLogo)
+                    .frame(maxHeight: .infinity)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            } else if urls.isEmpty {
                 colors.lit
             } else {
                 PhotoPager(urls: urls, page: $page, shown: $shown, value: "Photo \((page ?? 0) + 1) of \(urls.count)",
                            onFailure: { gone.insert($0) })
             }
             // Under the clock and the bar's buttons, and into the team's colour at the foot.
-            VStack(spacing: 0) {
+            if !noPhoto { VStack(spacing: 0) {
                 LinearGradient(colors: [Hue.nameShadow.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 110)
                 Spacer()
                 LinearGradient(colors: [.clear, colors.lit], startPoint: .top, endPoint: .bottom)
                     .frame(height: 120)
             }
-            .allowsHitTesting(false)
+            .allowsHitTesting(false) }
             if urls.count > 1 {
                 HStack(spacing: 5) {
                     ForEach(urls.indices, id: \.self) { i in
@@ -449,9 +483,11 @@ struct TeamSeasonPage: View {
 
     private var who: some View {
         HStack(spacing: 12) {
-            LogoDisc(logo: logo, initial: short.initial, logoSide: TeamSeasonMetric.logo,
-                     letter: .sansSemibold(28), fits: true, disc: false)
-                .frame(width: TeamSeasonMetric.logo, height: TeamSeasonMetric.logo)
+            if !noPhoto {
+                LogoDisc(logo: logo, initial: short.initial, logoSide: TeamSeasonMetric.logo,
+                         letter: .sansSemibold(28), fits: true, disc: false)
+                    .frame(width: TeamSeasonMetric.logo, height: TeamSeasonMetric.logo)
+            }
             Text(title)
                 .font(.display(24))
                 .foregroundStyle(Hue.nameOnDark)
@@ -459,6 +495,7 @@ struct TeamSeasonPage: View {
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(minHeight: TeamSeasonMetric.logo)
         .padding(.horizontal, 5)
         .padding(.top, 4)
         .accessibilityElement(children: .combine)
@@ -514,13 +551,9 @@ struct TeamSeasonPage: View {
         let lines = TeamSeasonWords.lines(season)
         let meetBlocks = TeamSeasonWords.meetBlocks(season)
         if season.season == nil, season.next == nil, lines.isEmpty, meetBlocks.isEmpty, season.players.isEmpty {
-            Text(TeamSeasonWords.isMeetSport(season) ? "No results yet" : "No games yet")
-                .font(.sans(15))
-                .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .schoolCard()
-                .padding(.top, SchoolMetric.gap)
+            // Out of its season, when it comes back or starts, in place of "No games yet" (school-feed 03).
+            QuietCard(words: TeamSeasonWords.isMeetSport(season) ? "No results yet" : "No games yet",
+                      quiet: ActivityQuiet.make(name: route.activity.name, sport: true, row: model.row, now: .now))
         }
         if !meetBlocks.isEmpty {
             recordCard(meetBlocks)
@@ -531,6 +564,36 @@ struct TeamSeasonPage: View {
         if !lines.isEmpty { results(lines, scoring: season.scoring) }
         let leaders = TeamSeasonWords.leaders(season)
         if !leaders.isEmpty { leadersCard(leaders) }
+    }
+
+    /// A club's or arts activity's Events, soonest first, as the school page's small cards; nothing coming, the empty
+    /// card (mock phones 3 and 4).
+    @ViewBuilder
+    private var comingUp: some View {
+        let coming = model.coming ?? []
+        if coming.isEmpty {
+            QuietCard(words: "Nothing coming up",
+                      quiet: ActivityQuiet.make(name: route.activity.name, sport: false, row: model.row, now: .now))
+        } else {
+            let school = model.season?.team.name ?? route.team.name
+            VStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
+                Text("Coming up")
+                    .appleFont(18, weight: .semibold)
+                    .foregroundStyle(Hue.nameOnDark)
+                    .frame(minHeight: PageMetric.tapMin)
+                    .padding(.horizontal, SmallCardMetric.side)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(coming) { card in
+                    let item = FeedCardItem(card.event)
+                    SmallEventCard(item: item, onShare: { ShareCenter.shared.present(.event(item)) },
+                                   school: SmallCardSchool(label: nil, title: SchoolEvents.title(item.title),
+                                                           place: SchoolEvents.place(SmallEventCard.place(item),
+                                                                                     school: school)))
+                }
+            }
+            .padding(.horizontal, -SchoolMetric.side)
+            .padding(.top, 8)
+        }
     }
 
     /// Overall, the conference's and the average score; for a meet sport its duals, furthest finish and best score.
@@ -755,6 +818,53 @@ struct TeamSeasonPage: View {
 
     private var schoolColors: TeamPage.SchoolColors {
         TeamPage.colors(model.season?.team.colors?.compactMap(Game.Team.rgb(hex:)) ?? route.team.colors)
+    }
+}
+
+/// The team page's empty card: its plain words, or "Off season" over when it comes back or starts, and Sign up (BP app
+/// school-feed 03, mock phones 5 and 6).
+private struct QuietCard: View {
+    let words: String
+    let quiet: ActivityQuiet
+    @State private var signUp: SafariLink?
+
+    var body: some View {
+        VStack(spacing: 2) {
+            if let small = quiet.small {
+                Text(small)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            }
+            if let big = quiet.big {
+                Text(big)
+                    .font(.sansSemibold(17))
+                    .foregroundStyle(Hue.nameOnDark)
+            } else {
+                Text(words)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            }
+            if let url = quiet.signUp {
+                Button { signUp = SafariLink(url: url) } label: {
+                    Text("Sign up")
+                        .font(.displaySemi(15))
+                        .foregroundStyle(Hue.onBrandDisc)
+                        .padding(.horizontal, 20)
+                        .frame(height: 36)
+                        .background(Capsule().fill(Hue.nameOnDark))
+                        .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(.press(.squish))
+                .padding(.top, 14)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .accessibilityElement(children: .combine)
+        .schoolCard()
+        .padding(.top, SchoolMetric.gap)
+        .sheet(item: $signUp) { SafariView(url: $0.url).ignoresSafeArea() }
     }
 }
 
