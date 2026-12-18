@@ -359,6 +359,8 @@ struct MainTabsView: View {
                 // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
                 // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
+                // The post as it starts to fall, over New post while it fades (backlog 64).
+                .overlay { PostFallLayer(reveal: reveal) }
                 .presentationBackground(.clear)
         }
         // The business setup: from a business sign-up once the app is up, or a Place page's "Is this yours?"
@@ -410,6 +412,8 @@ struct MainTabsView: View {
             let tabs = tabs
             opener.tab = { tabs.tab }
             opener.select = { [self] in select($0) }
+            // The pill's "Your post didn't go up": New post again with why, while it still waits (backlog 64).
+            opener.newPost = { [self] in if PostOutbox.shared.reopen() { create() } }
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {
@@ -495,9 +499,15 @@ struct MainTabsView: View {
         reveal.open(reduceMotion: reduceMotion)
     }
 
-    /// A post New post saved: faded on Town until the check answers; a yes reads Town again.
+    /// A post New post saved: from the Post button it falls into it as New post closes (backlog 64; Reduce Motion
+    /// skips the fall); faded on Town until the check answers, which the button and the pill say; a yes reads Town again.
     private func posted(_ sent: PostOutbox.Sent) {
-        PostOutbox.shared.check(sent, api: CommunityAPI(.app)) { await townFeed.reload() }
+        if reveal.presented, !reduceMotion, var fall = sent.fall {
+            fall.compact = tabBarCompact
+            reveal.drop(fall)
+        }
+        let api = CommunityAPI(.app)
+        PostOutbox.shared.check(sent, button: reveal, ask: { await api.checkNewEvent(sent.id) }) { await townFeed.reload() }
     }
 
     /// What New post's Event shared: the pill says it at once, and Town reads again so it's there.
@@ -570,6 +580,9 @@ struct MainTabsView: View {
             // The Post button's circle, over the bar, under New post.
             PostRevealCircle(reveal: reveal, compact: tabBarCompact)
                 .zIndex(11)
+            // The post falling into the button, over its circle (backlog 64).
+            PostFallLayer(reveal: reveal)
+                .zIndex(12)
             // THE `.environment(\.colorScheme, .light)` THAT USED TO BE HERE IS GONE.
             //
             // It existed because the app was light-only BY CONSTRUCTION — every `Hue`

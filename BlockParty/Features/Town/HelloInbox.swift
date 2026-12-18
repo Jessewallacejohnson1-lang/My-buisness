@@ -28,6 +28,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case added(Added)
         /// Your own Event, shared from New event (BP app town-plus): live, or waiting for its check.
         case posted(Posted)
+        /// Your own post, once its check answered (BP app backlog 64): up, or not.
+        case post(Post)
         /// Your Claim, decided by Jesse or turned down by a rival's link (BP app business-accounts 04).
         case claim(Claim)
     }
@@ -71,6 +73,16 @@ struct HelloItem: Codable, Hashable, Identifiable {
             FeedCardItem(UpcomingEvent(id: eventId, title: title, eventDate: eventDate, startTime: startTime,
                                        location: location, goingCount: 0, createdAt: "", imageUrl: photo?.absoluteString))
         }
+    }
+
+    /// "You posted", or "Your post didn't go up": a neighbour's post after its check (backlog 64).
+    struct Post: Codable, Hashable {
+        let id: String
+        /// At the pill's left: as your Place its mark, else the post's first photo, else your picture.
+        let picture: URL?
+        /// `picture` is a photo, drawn round and filled; else a logo on white.
+        let photo: Bool
+        let up: Bool
     }
 
     /// "Clemens Library added an event": the newest of the day's, how many, and every one's id.
@@ -175,6 +187,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .moment(let moment): "moment:\(moment.rawValue)"
         case .added(let added): "added:\(added.name):\(added.day)"
         case .posted(let posted): "posted:\(posted.eventId)"
+        case .post(let post): "post:\(post.id)"
         case .claim(let claim): "claim:\(claim.id):\(claim.linked ? "linked" : "turned_down")"
         }
     }
@@ -183,7 +196,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// who joined, then what you follow added.
     var rank: Int {
         switch what {
-        case .moment, .posted, .claim: 0
+        case .moment, .posted, .post, .claim: 0
         case .final: 1
         case .accepted: 2
         case .joined: 3
@@ -196,7 +209,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var waitsForYourDay: Bool {
         switch what {
         case .joined, .added: true
-        case .moment, .final, .accepted, .posted, .claim: false
+        case .moment, .final, .accepted, .posted, .post, .claim: false
         }
     }
 
@@ -205,7 +218,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var yours: Bool {
         switch what {
         case .moment(let moment): moment.yours
-        case .posted: true
+        case .posted, .post: true
         case .joined, .accepted, .final, .added, .claim: false
         }
     }
@@ -214,7 +227,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
-        case .final, .moment, .added, .posted, .claim: nil
+        case .final, .moment, .added, .posted, .post, .claim: nil
         }
     }
 
@@ -242,6 +255,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : NewEventCopy.waiting,
                               target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
+        // Up, a tap opens it; not, New post again with why (backlog 64).
+        case .post(let post):
+            HelloDrop.Message(text: post.up ? NewPostCopy.posted : NewPostCopy.notPosted,
+                              target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo)
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
@@ -275,6 +292,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .posted(let posted):
             ("You", "shared \(posted.title)." + (posted.live ? "" : " It goes up once it's checked."),
              posted.photo.map { Picture.place($0) } ?? Picture.tick)
+        case .post(let post):
+            (post.up ? "You" : "Your post", post.up ? "posted." : "didn't go up.",
+             post.picture.map { post.photo ? Picture.place($0) : Picture.logo($0) } ?? Picture.tick)
         case .claim(let claim):
             (claim.place, claim.linked ? "is yours. You can post as it now." : ". Write to \(PhotoReport.address)",
              claim.photo == true ? .place(claim.logo) : .logo(claim.logo))
@@ -543,7 +563,7 @@ final class HelloInbox {
     func forgetAccount() {
         items.removeAll {
             switch $0.what {
-            case .accepted, .added, .posted, .claim: true
+            case .accepted, .added, .posted, .post, .claim: true
             case .joined, .final, .moment: false
             }
         }
@@ -646,4 +666,19 @@ final class HelloInbox {
         return items
     }
     #endif
+}
+
+extension HelloItem.Post {
+    /// What the pill shows of a post the check answered.
+    init(_ sent: PostOutbox.Sent, up: Bool) {
+        id = sent.id
+        self.up = up
+        if sent.asPlace {
+            picture = sent.mark?.url
+            photo = sent.mark?.kind == .photo
+        } else {
+            picture = sent.photoURL ?? sent.picture
+            photo = true
+        }
+    }
 }

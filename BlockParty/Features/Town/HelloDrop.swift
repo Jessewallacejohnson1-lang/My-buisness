@@ -28,6 +28,10 @@ enum HelloDrop {
         case place(String)
         /// An email to Jesse: your Claim couldn't be confirmed (business-accounts 04).
         case mail(URL)
+        /// Your post, up: its own page (BP app backlog 64).
+        case post(String)
+        /// Your post, not up: New post again, with why (backlog 64).
+        case newPost
     }
 
     /// One Event in a count's list (hello-drop 10): its picture, title, and when · where.

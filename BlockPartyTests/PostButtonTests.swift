@@ -1,11 +1,13 @@
 //
 //  PostButtonTests.swift
-//  The Post button's place beside the tab bar and the circle that opens New post (BP app backlog 45).
+//  The Post button's place beside the tab bar and the circle that opens New post (BP app backlog 45), and after Post
+//  the post's fall into it and the check's answer on it and the pill (backlog 64).
 //
 
 import XCTest
 @testable import BlockParty
 
+@MainActor
 final class PostButtonTests: XCTestCase {
     /// On Jesse's 402 pt phone the bar narrows from 360 pt to 290, and the button sits on its bottom line.
     func testTheButtonSitsBesideTheBarOnItsBottomLine() {
@@ -28,5 +30,74 @@ final class PostButtonTests: XCTestCase {
                 XCTAssertLessThan(d, r, "\(screen): corner \(corner) left out")
             }
         }
+    }
+
+    // MARK: After Post (backlog 64)
+
+    /// The post leaves from where New post drew it, at full size, and meets the button's top as a 32 pt circle, then
+    /// is gone into it.
+    func testThePostFallsFromNewPostOntoTheButton() throws {
+        let screen = CGSize(width: 402, height: 874)
+        let fall = PostFall(words: "Flowers on my walk today", wordsSize: 17, wordsFrame: CGRect(x: 16, y: 230, width: 370, height: 22),
+                            photo: nil, photoFrame: CGRect(x: 0, y: 266, width: 402, height: 222))
+        let start = try XCTUnwrap(fall.pose(at: 0, in: screen))
+        XCTAssertEqual(start.centre, CGPoint(x: 201, y: 230 + 258 / 2), "the words and photo as one card, at its middle")
+        XCTAssertEqual(start.scale.width, 1)
+        let hit = try XCTUnwrap(fall.pose(at: PostFall.hit, in: screen))
+        let button = PostButtonMetric.centre(in: screen)
+        XCTAssertEqual(hit.centre.x, button.x, accuracy: 0.01)
+        XCTAssertEqual(hit.centre.y + PostFall.round / 2, button.y - PostButtonMetric.size / 2, accuracy: 0.01,
+                       "its bottom on the button's top")
+        XCTAssertEqual(hit.scale.width * 258, PostFall.round, accuracy: 0.01, "the card's height cut round to 32 pt")
+        XCTAssertNil(fall.pose(at: PostFall.gone, in: screen))
+    }
+
+    private func sent(_ id: String) -> PostOutbox.Sent {
+        var draft = NewPostDraft()
+        draft.words = "Flowers on my walk today"
+        return PostOutbox.Sent(id: id, draft: draft, photos: [], name: "Sam", picture: nil,
+                               photoURL: URL(string: "https://example.com/\(id).jpg"))
+    }
+
+    private func inbox(_ name: String) -> HelloInbox {
+        let keep = UserDefaults(suiteName: name)!
+        keep.removePersistentDomain(forName: name)
+        return HelloInbox(keep: keep)
+    }
+
+    /// A yes turns the + into its check, and only then the pill says "You posted", its tap opening the post.
+    func testAYesTurnsThePlusIntoTheCheckThenSaysYouPosted() async {
+        let inbox = inbox(#function)
+        let button = PostReveal()
+        var held: (checked: Bool, said: Bool)?
+        button.pause = { _ in held = (button.checked, !inbox.items.isEmpty) }
+        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, ask: { .live }, live: {}).value
+        XCTAssertEqual(held?.checked, true, "the check holds")
+        XCTAssertEqual(held?.said, false, "the pill waits for the check")
+        XCTAssertEqual(button.checks, 1)
+        XCTAssertFalse(button.checked, "back to the + as the pill drops")
+        XCTAssertEqual(button.shakes, 0)
+        let said = inbox.items.last?.message(town: [])
+        XCTAssertEqual(said?.text, "You posted")
+        XCTAssertEqual(said?.target, .post("p1"))
+        XCTAssertEqual(said?.logo, URL(string: "https://example.com/p1.jpg"), "the post's photo at its left")
+    }
+
+    /// A no adds neither "You posted" nor the check: the + shakes, and the pill says it didn't go up, its tap
+    /// opening New post again with why.
+    func testANoShakesThePlusAndSaysItDidntGoUp() async {
+        let inbox = inbox(#function)
+        let button = PostReveal()
+        button.pause = { _ in }
+        let outbox = PostOutbox()
+        await outbox.check(sent("p2"), button: button, inbox: inbox, ask: { .declined("Keep it kind.") }, live: {}).value
+        XCTAssertEqual(button.checks, 0)
+        XCTAssertEqual(button.shakes, 1)
+        XCTAssertFalse(inbox.items.contains { if case .post(let post) = $0.what { post.up } else { false } })
+        let said = inbox.items.last?.message(town: [])
+        XCTAssertEqual(said?.text, "Your post didn't go up")
+        XCTAssertEqual(said?.target, .newPost)
+        XCTAssertTrue(outbox.reopen())
+        XCTAssertEqual(outbox.back?.reason, "Keep it kind.")
     }
 }

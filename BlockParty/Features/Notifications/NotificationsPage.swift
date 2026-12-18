@@ -347,6 +347,14 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
+        // Your post, up (backlog 64): its own page while the Town feed has it.
+        case .post(let post):
+            if post.up, let found = townFeed.shown.lazy.compactMap(\.post).first(where: { $0.id == post.id }) {
+                NavigationLink(value: PostRoute(post: found)) { padded(words).contentShape(Rectangle()) }
+                    .buttonStyle(.press(.row))
+            } else {
+                padded(words).accessibilityElement(children: .combine)
+            }
         // "ROCORI added 6 events." opens ROCORI's page; one Event, or no page known, its Event (added-pill 04).
         case .added(let added):
             if let open = opener?.bellRow(added, town: town, follows: HelloInbox.shared.follows) {

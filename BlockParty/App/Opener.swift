@@ -97,6 +97,8 @@ final class Opener {
     /// The tab on screen and the shell's switch to another, set by the shell.
     @ObservationIgnored var tab: () -> Tab = { .town }
     @ObservationIgnored var select: (Tab) -> Void = { _ in }
+    /// New post again with why, from the pill's "Your post didn't go up" (backlog 64): the shell's.
+    @ObservationIgnored var newPost: () -> Void = {}
     /// A website: its own app when it's on the phone, else the in-app browser (Jesse, 2026-11-06, backlog 21).
     @ObservationIgnored var openLink: (URL) -> Void = { url in
         Task {
@@ -251,6 +253,14 @@ final class Opener {
         // Your Claim linked: your Place's page.
         case .place(let entry): openPlace(entry: entry)
         case .mail(let url): openOutside(url)
+        // Your post (backlog 64): its own page, from the Town feed's read; not there, Town.
+        case .post(let id):
+            if let post = feed.shown.lazy.compactMap(\.post).first(where: { $0.id == id }) {
+                push(PostRoute(post: post))
+            } else {
+                open(.tab(.town))
+            }
+        case .newPost: newPost()
         }
     }
 
