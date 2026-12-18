@@ -83,6 +83,20 @@ struct HelloItem: Codable, Hashable, Identifiable {
         /// `picture` is a photo, drawn round and filled; else a logo on white.
         let photo: Bool
         let up: Bool
+        /// Up, the post's own line in place of "You posted" (backlog 72); nil in one saved before.
+        var line: String? = nil
+        /// Up, what the pill's Send hands the share sheet (backlog 72).
+        var share: Share? = nil
+
+        /// The post as its card's share sends it (`SharePayload.post`).
+        struct Share: Codable, Hashable {
+            let words: String
+            let name: String
+            let photo: URL?
+            let face: URL?
+
+            var payload: SharePayload { .post(words: words, name: name, photo: photo, face: face) }
+        }
     }
 
     /// "Clemens Library added an event": the newest of the day's, how many, and every one's id.
@@ -257,8 +271,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
                               target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
         // Up, a tap opens it; not, New post again with why (backlog 64).
         case .post(let post):
-            HelloDrop.Message(text: post.up ? NewPostCopy.posted : NewPostCopy.notPosted,
-                              target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo)
+            HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
+                              target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo,
+                              send: post.up ? post.share : nil)
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
@@ -670,9 +685,14 @@ final class HelloInbox {
 
 extension HelloItem.Post {
     /// What the pill shows of a post the check answered.
-    init(_ sent: PostOutbox.Sent, up: Bool) {
+    init(_ sent: PostOutbox.Sent, up: Bool, line: String? = nil) {
         id = sent.id
         self.up = up
+        self.line = line
+        if up {
+            share = Share(words: sent.draft.words, name: sent.name, photo: sent.photoURL,
+                          face: sent.asPlace ? sent.mark?.url : sent.picture)
+        }
         if sent.asPlace {
             picture = sent.mark?.url
             photo = sent.mark?.kind == .photo
