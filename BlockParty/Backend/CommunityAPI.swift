@@ -869,12 +869,13 @@ struct CommunityAPI {
     }
 
     /// Your own posts already up, oldest first, as `read events` lets you read your own rows: the pill's firsts and
-    /// milestones after Post (BP app backlog 72). nil when the read fails, so no first is guessed.
-    func myPosts() async -> [PostLines.Own]? {
+    /// milestones after Post (BP app backlog 72), all but `post`, the one just sent. nil when the read fails, so no first is guessed.
+    func myPosts(leaving post: String) async -> [PostLines.Own]? {
         struct Row: Decodable { let createdAt: String; let imageUrl: String?; let asPlace: String?; let asPage: String? }
         guard let uid = try? db.userID else { return nil }
         let query: Supabase.Query = [("select", "created_at,image_url,as_place,as_page"), ("submitted_by", "eq.\(uid)"),
-                                     ("kind", "eq.post"), ("status", "eq.approved"), ("order", "created_at.asc"),
+                                     ("kind", "eq.post"), ("status", "eq.approved"), ("id", "neq.\(post)"),
+                                     ("order", "created_at.asc"),
                                      ("limit", "200")]
         guard let rows: [Row] = try? Supabase.decode(await db.rest("club_events", query)) else { return nil }
         return rows.compactMap { row in

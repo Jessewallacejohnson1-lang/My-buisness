@@ -306,7 +306,8 @@ enum PostLines {
 extension PostLines {
     /// What the pill's line reads while the post falls and its check runs: a test hands it fakes.
     struct Reads {
-        var own: @MainActor () async -> [Own]? = { nil }
+        /// Your posts already up, all but this one (its id): approved meanwhile, it would count twice.
+        var own: @MainActor (_ leaving: String) async -> [Own]? = { _ in nil }
         var weather: @MainActor () async -> [WeatherDay]? = { nil }
         var town: @MainActor () -> [DailyEvent] = { [] }
         var name: @MainActor () -> String? = { nil }
@@ -320,8 +321,8 @@ extension PostLines {
         var own: [Own]?
         var weather: [WeatherDay]?
 
-        init(_ reads: Reads) {
-            Task { self.own = await reads.own() }
+        init(_ reads: Reads, post: String) {
+            Task { self.own = await reads.own(post) }
             Task { self.weather = await reads.weather() }
         }
     }

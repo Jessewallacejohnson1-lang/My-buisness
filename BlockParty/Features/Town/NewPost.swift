@@ -669,7 +669,7 @@ final class PostOutbox {
                ask: @escaping () async -> NewEventCheck, live: @escaping () async -> Void) -> Task<Void, Never> {
         self.sent = sent
         let inbox = inbox ?? .shared
-        let found = PostLines.Found(lines)
+        let found = PostLines.Found(lines, post: sent.id)
         #if DEBUG
         // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
         let told = LaunchFlags.value(.postAnswer)
@@ -1565,6 +1565,10 @@ enum NewPostCopy {
     /// The pill after Post (backlog 64; Jesse: "top pill falls and says you posted"), and after a no.
     static let posted = "You posted"
     static let notPosted = "Your post didn't go up"
+    /// The same pill after your post's line (backlog 72): Instagram's "Done posting. Want to send it directly to friends?"
+    /// and Meta AI's "Send it to friends across apps", shortened, since the pill already said it's up.
+    static let ask = "Send it to friends?"
+    static let send = "Send"
     /// On the photos once there are several: the picker reopens to add, drop or reorder (town-feed 46).
     static let editPhotos = "Edit"
     /// A tap on the photo: move and zoom it (backlog 32).

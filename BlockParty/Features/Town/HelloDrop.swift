@@ -492,6 +492,7 @@ struct HelloDropView: View {
     static let sendHeight: CGFloat = 32
     static let sendPad: CGFloat = 16
     static let sendGap: CGFloat = 12
+    static let sendTarget: CGFloat = 44
     static let holdHello: Duration = .seconds(1.2)
     /// 4 s; 10 s with VoiceOver on, so there's time to reach it and open it. DEBUG
     /// `-hello-drop-hold` keeps it 10 s too, so a recorded tap lands on the message.
@@ -588,10 +589,12 @@ struct HelloDropView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(step == .message && moment == nil ? .isButton : [])
                 .accessibilityValue(rows == nil ? "" : expanded ? "Open" : "Closed")
-                .accessibilityAction(named: PostOfferCopy.send) {
+                .accessibilityActions {
                     if offering, let send = said?.send {
-                        ShareCenter.shared.present(send.payload)
-                        dismiss()
+                        Button(NewPostCopy.send) {
+                            ShareCenter.shared.present(send.payload)
+                            dismiss()
+                        }
                     }
                 }
             if expanded, let rows {
@@ -666,7 +669,7 @@ struct HelloDropView: View {
     private func lineWords(_ said: HelloDrop.Message, photos: Int) -> some View {
         HStack(spacing: Self.gap) {
             if !expanded, photos > 0 { picture(said, photos: photos) }
-            words(offering ? PostOfferCopy.ask : said.text)
+            words(offering ? NewPostCopy.ask : said.text)
                 .font(.sansSemibold(15))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -705,13 +708,15 @@ struct HelloDropView: View {
             ShareCenter.shared.present(send.payload)
             dismiss()
         } label: {
-            Text(PostOfferCopy.send)
+            Text(NewPostCopy.send)
                 .font(.displaySemi(15))
                 .foregroundStyle(Hue.surface.onLightCanvas)
                 .padding(.horizontal, Self.sendPad)
                 .frame(height: Self.sendHeight)
                 .background(Hue.ink.onLightCanvas, in: Capsule())
-                .contentShape(Capsule())
+                // 44 pt to the finger, 32 pt to the eye: a tap just off it still sends, not opens the post.
+                .padding(.vertical, (Self.sendTarget - Self.sendHeight) / 2)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish))
     }
@@ -958,7 +963,7 @@ extension HelloDropView {
                 try? await Task.sleep(for: Self.holdHello)
                 guard !Task.isCancelled else { return }
                 withAnimation(reduceMotion ? Motion.smooth : Motion.bentoExpand) { offering = true }
-                AccessibilityNotification.Announcement(PostOfferCopy.ask).post()
+                AccessibilityNotification.Announcement(NewPostCopy.ask).post()
             }
             if let colors = message.confetti {
                 try? await Task.sleep(for: .seconds(0.3))
@@ -1001,11 +1006,4 @@ extension HelloDropView {
             dropNext()
         }
     }
-}
-
-/// The pill's offer after your post is up (BP app backlog 72): Instagram's "Done posting. Want to send it directly to
-/// friends?" and Meta AI's "Send it to friends across apps", shortened, since the pill already said it's up.
-enum PostOfferCopy {
-    static let ask = "Send it to friends?"
-    static let send = "Send"
 }
