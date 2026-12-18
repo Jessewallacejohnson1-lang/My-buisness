@@ -14,27 +14,39 @@ import SwiftUI
 
 struct SearchAtRest: View {
     @Environment(SearchModel.self) private var model
+    @Environment(TownFeed.self) private var townFeed
     @Environment(FriendsBook.self) private var book
+    /// The reader's order has had its first read (landed or failed): For you's picks wait for it, so its cards never
+    /// change under a thumb when it lands. Kept once true, so a retry of a failed read doesn't bring the shimmer back.
+    @State private var orderRead = false
 
     var body: some View {
         // Each minute, so an Event that started says Now and today's cards turn to tomorrow's.
         TimelineView(.everyMinute) { context in
             // Under DEBUG `-daily-hour` holds it too, so the cards can be shot at any hour.
             let now = DailyClock.now(context.date)
-            let loading = !model.eventsLoaded
+            let loading = !model.eventsLoaded || !orderRead
             let cards = model.events.compactMap(\.card)
             let forYou = loading ? [] : SearchOpening.forYou(cards, order: model.calendar.order, now: now)
             VStack(alignment: .leading, spacing: 0) {
                 // The map first (happening-now 09), on the map's own clock.
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
-                OpeningFriends(now: now)
-                ForYouDeck(events: forYou, loading: loading, now: now)
-                PopularRow(events: loading ? [] : SearchOpening.popular(cards, without: Set(forYou.map(\.id)), now: now),
-                           loading: loading, now: now)
+                if townFeed.failed && townFeed.entries == nil {
+                    // Nothing read and the read failed: the Town feed's words, until the next visit reads again.
+                    FailedLine()
+                } else {
+                    OpeningFriends(now: now, loading: loading)
+                    ForYouDeck(events: forYou, loading: loading, now: now)
+                    PopularRow(events: loading ? [] : SearchOpening.popular(cards, without: Set(forYou.map(\.id)), now: now),
+                               loading: loading, now: now)
+                }
             }
         }
-        // Suggested for you reads what the Friends tab reads, on Search's own visit: someone who opens Search
-        // before Friends still sees the people they may know.
-        .visitTask { await book.refreshSuggestions() }
+        .onChange(of: model.calendar.events != nil || model.calendar.failed, initial: true) { _, read in
+            if read { orderRead = true }
+        }
+        // Suggested for you reads what the Friends tab reads, on Search's own visit when it has none yet: someone who
+        // opens Search before Friends still sees the people they may know.
+        .visitTask { if book.suggested.isEmpty { await book.refreshSuggestions() } }
     }
 }

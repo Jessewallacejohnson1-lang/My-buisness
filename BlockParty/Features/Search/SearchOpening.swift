@@ -133,13 +133,17 @@ enum SearchOpening {
 /// the Friends tab's suggestion cards; with neither, nothing, and For you moves up.
 struct OpeningFriends: View {
     let now: Date
+    /// The Town feed is still being read: no row yet, so Suggested for you never shows and then turns into friends.
+    let loading: Bool
     @Environment(TownFeed.self) private var townFeed
     @Environment(SearchModel.self) private var model
     @Environment(FriendsBook.self) private var book
 
     var body: some View {
-        let plans = SearchOpening.friends(going)
-        if !plans.isEmpty {
+        let plans = loading ? [] : SearchOpening.friends(going)
+        if loading {
+            EmptyView()
+        } else if !plans.isEmpty {
             ShelfTitle(title: "Friends are going", shelf: nil, chevron: false)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: OpeningMetric.noteGap) {
@@ -306,8 +310,13 @@ private struct ForYouCard: View {
         .buttonStyle(.press(.picture(corner: OpeningMetric.cardCorner)))
         // Beside the link's own tap, so its page zooms out of this card.
         .simultaneousGesture(TapGesture().onEnded { opener.markZoom(zoomKey, for: item.id) })
-        // The mock's 0 10 30 -12 at 35%: a soft shadow tucked under the card (picked to match).
-        .shadow(color: .black.opacity(0.3), radius: 10, y: 12)
+        // The mock's 0 10 30 -12 at 35%: a soft shadow tucked under the card (picked to match), cast by a plain card
+        // shape behind it, so the blurred photo isn't drawn a second time for it on every frame of a scroll.
+        .background {
+            RoundedRectangle(cornerRadius: OpeningMetric.cardCorner, style: .continuous)
+                .fill(Hue.poster)
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 12)
+        }
         .accessibilityLabel([when, item.title, item.whereLine].compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -412,13 +421,14 @@ private struct PopularCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var item: FeedCardItem { event.item }
+    private var when: String { SearchModel.eventLine(now: now)(event) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
                     photo
-                    Text(SearchModel.eventLine(now: now)(event))
+                    Text(when)
                         .font(.sansSemibold(13))
                         .foregroundStyle(Hue.inkSecondary)
                         .padding(.top, OpeningMetric.whenTop)
@@ -440,7 +450,7 @@ private struct PopularCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press(.picture(corner: OpeningMetric.popularCorner)))
-            .accessibilityLabel([SearchModel.eventLine(now: now)(event), item.title, item.whereLine]
+            .accessibilityLabel([when, item.title, item.whereLine]
                 .compactMap { $0 }.joined(separator: ", "))
             social
                 .padding(.top, OpeningMetric.socialTop)
