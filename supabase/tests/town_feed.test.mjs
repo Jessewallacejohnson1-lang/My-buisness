@@ -2998,7 +2998,7 @@ test('Event of the day is never a followers-only Event, even for its followers',
 
 // Games leave the Town feed (BP app game-card 38, Jesse 2026-11-30: "leaves town feed but people can find games in bp
 // tab"): a game reaches it only for whoever follows one of its teams, or that sport of one, unless it is a Big game.
-test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too; Going or a friend never keeps one; no middle school game; Later Events and Event of the day keep theirs (game-card 38, 46)', async () => {
+test('a game reaches the Town feed only for its teams\' followers unless it is Big, far away too; Going or a friend never keeps one; no middle school game; Later Events the same; Event of the day keeps its games (game-card 38, 46; town-feed 92)', async () => {
   await reset();
   await schools();
   const plain = await game('Cathedral Volleyball vs Sartell', day(1), 'Volleyball', ['cathedral', 'sartell'],
@@ -3031,10 +3031,17 @@ test('a game reaches the Town feed only for its teams\' followers unless it is B
   await db.query(`insert into public.event_likes (event_id, user_id) values ($1, $2)`, [plain, ME]);
   assert.deepEqual(await seen(), BIG, 'Going, a friend Going, a Heart');
   await db.exec('reset role; delete from public.event_rsvps; delete from public.event_likes');
-  // Later Events keep every game (Jesse: "they stay"): one past its show-from day is there, Big or not.
-  await game('Cathedral Volleyball vs Apollo', day(30), 'Volleyball', ['cathedral', 'apollo'], { importance: 3 });
+  // Later Events go by the same rule since the mix (town-feed 92): a game not yet at its show-from day is there for its
+  // teams' followers, and a Big one for everyone.
+  await game('Cathedral Volleyball vs Apollo', day(29), 'Volleyball', ['cathedral', 'apollo'], { importance: 3 });
+  await game('Apollo Football vs Cathedral', day(29), 'Football', ['apollo', 'cathedral']);
   await signIn(ME);
-  assert.ok((await later(nowTown())).includes('Cathedral Volleyball vs Apollo'), 'Later Events');
+  assert.deepEqual((await later(nowTown())).sort(), ['Apollo Football vs Cathedral'], 'Later Events: the Big game only');
+  await follow(ME, 'team', 'apollo');
+  await signIn(ME);
+  assert.deepEqual((await later(nowTown())).sort(), ['Apollo Football vs Cathedral', 'Cathedral Volleyball vs Apollo'],
+                   "Later Events: and your team's");
+  await db.exec('reset role; delete from public.town_follows');
   // Event of the day still offers the day's standout game to anyone (the Block Party tab keeps every game).
   await standouts(day(1), [plain]);
   await signIn(ME);
@@ -3504,120 +3511,245 @@ test("the City's and Joetown's other Events lift for their followers; a Place yo
   await noPlaces();
 });
 
-// After the best, and the loop (town-feed 23): the 20 soonest Events past their show-from day, and each round's
-// places and repeats past them.
+// The mix (town-feed 92): past "You're all caught up", the Events of the next 30 days, each once a round, in a new
+// mixed order each round. Later Events are the Events of those 30 days not yet at their show-from day, under the list's
+// rules; get_town_more gives each round's order of what the phone holds.
 async function later(at) {
   const { rows } = await db.query(
     `select title from public.flat_town_feed(($1::timestamp at time zone 'America/Chicago'), false, true)`, [at]);
   return rows.map((r) => r.title);
 }
-async function more(round, opened = [], shown = [], at = '2026-10-08 12:00') {
+const MIX_AT = '2026-10-08 12:00';
+// What the phone holds, as it sends it: the list's Events in the list's order (no News, no posts), then the later ones.
+async function holds(at = MIX_AT) {
+  const read = async (late) => (await db.query(
+    `select id from public.get_town_feed(($1::timestamp at time zone 'America/Chicago'), $2, $3) where kind = 'event'`,
+    [at, !late, late])).rows.map((r) => r.id);
+  return [...(await read(false)), ...(await read(true))];
+}
+// One round's order, read `draw` seconds past `at`: p_now pinned, so the same draw gives the same order.
+async function mix(round, shown, last = [], at = MIX_AT, draw = 0) {
   const { rows } = await db.query(
-    `select m.kind, coalesce(p.name, e.title, b.title) as name
-     from public.get_town_more(p_round => $1, p_opened => $2::uuid[], p_shown => $4::uuid[],
-                               p_now => ($3::timestamp at time zone 'America/Chicago')) with ordinality m(kind, id, n)
-     left join public.places p on p.id = m.id
+    `select m.kind, m.id, e.title, e.source_name as host, cardinality(e.team_ids) = 2 and e.sport is not null as game
+     from public.get_town_more(p_round => $1, p_shown => $2::uuid[], p_last => $3::uuid[],
+                               p_now => ($4::timestamp at time zone 'America/Chicago') + $5 * interval '1 second')
+          with ordinality m(kind, id, n)
      left join public.club_events e on e.id = m.id
-     left join public.board_items b on b.id = m.id
-     order by m.n`, [round, opened, at, shown]);
-  return rows.map((r) => `${r.kind}:${r.name}`);
+     order by m.n`, [round, shown, last, at, draw]);
+  for (const r of rows) assert.equal(r.kind, 'again', 'a round is the Events the phone holds, again');
+  return rows;
 }
-async function place(name, type = 'cafe', logo = true) {
-  await db.exec('reset role');
-  const { rows: [{ id }] } = await db.query(
-    `insert into public.places (lat, lon, family, name, entry_id, primary_type, search_logo) values (45.5, -94.3, 'business', $1, $2, $3, $4) returning id`,
-    [name, name.toLowerCase().replace(/\W+/g, '-'), type, logo ? JSON.stringify({ url: `https://x/${name}.webp` }) : null]);
-  return id;
-}
+const october = (n) => `2026-10-${String(n).padStart(2, '0')}`;
 
-test('later Events: past their show-from day, soonest first, 20 at a time, under the ranked list\'s rules', async () => {
+test('later Events: every Event of the next 30 days not yet at its show-from day, soonest first, under the ranked list\'s rules (town-feed 92)', async () => {
   await reset();
   await add('Next week', '2026-10-12', { start_time: '6 PM' });
-  await add('Craft fair', '2026-12-05', { start_time: '10 AM' });
-  await add('Concert', '2026-12-01', { start_time: '7 PM', source_name: 'Choir' });
-  await add('Muted bingo', '2026-11-30', { start_time: '6 PM', source_name: "Sal's" });
-  const hidden = await add('Hidden trivia', '2026-11-29', { start_time: '6 PM', source_name: 'Taproom' });
-  for (let n = 1; n <= 25; n += 1) await add(`Far ${String(n).padStart(2, '0')}`, `2027-01-${String(n).padStart(2, '0')}`, { source_name: `Host ${n}` });
+  await add('Craft fair', '2026-11-05', { start_time: '10 AM' });
+  await add('Concert', '2026-11-01', { start_time: '7 PM', source_name: 'Choir' });
+  await add('Muted bingo', '2026-10-31', { start_time: '6 PM', source_name: "Sal's" });
+  const hidden = await add('Hidden trivia', '2026-10-30', { start_time: '6 PM', source_name: 'Taproom' });
+  // 25 more inside the 30 days, and the day after them.
+  for (let n = 1; n <= 25; n += 1) await add(`Soon ${String(n).padStart(2, '0')}`, n <= 9 ? october(22 + n) : `2026-11-0${Math.min(n - 9, 7)}`, { source_name: `Host ${n}` });
+  await add('Day 31', '2026-11-08', { start_time: '10 AM', source_name: 'Fair board' });
+  await add('Far', '2027-01-05', { start_time: '10 AM', source_name: 'Fair board' });
   await signIn(ME);
   await db.query('select public.set_not_interested($1)', [hidden]);
   await db.exec('reset role');
   await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, $2, $2)`, [ME, "Sal's"]);
   await db.exec('set role authenticated');
-  assert.deepEqual(await titles('2026-10-08 12:00'), ['Next week'], 'the ranked list keeps its own window');
-  const rows = await later('2026-10-08 12:00');
-  assert.equal(rows.length, 20);
-  assert.deepEqual(rows.slice(0, 4), ['Concert', 'Craft fair', 'Far 01', 'Far 02'],
-                   'soonest first; Not interested and Mute keep theirs out; nothing already in the ranked list');
+  assert.deepEqual(await titles(MIX_AT), ['Next week'], 'the ranked list keeps its own window');
+  const rows = await later(MIX_AT);
+  assert.equal(rows.length, 27, 'every one of the 30 days: no cut at 20');
+  assert.deepEqual(rows.slice(0, 2), ['Soon 01', 'Soon 02'], 'soonest first');
+  assert.ok(rows.includes('Concert') && rows.includes('Craft fair'));
+  assert.ok(!rows.includes('Day 31') && !rows.includes('Far'), 'nothing past the 30 days');
+  assert.ok(!rows.includes('Hidden trivia') && !rows.includes('Muted bingo'), 'Not interested and Mute keep theirs out');
+  assert.ok(!rows.includes('Next week'), 'nothing already in the ranked list');
   await db.exec('reset role; reset request.jwt.claim.sub; set role anon');
-  assert.deepEqual((await later('2026-10-08 12:00')).slice(0, 2), ['Hidden trivia', 'Muted bingo'],
-                   'signed out: the same, with nothing hidden');
+  const out = await later(MIX_AT);
+  assert.equal(out.length, 29, 'signed out: the same, with nothing hidden');
   await db.exec('reset role');
 });
 
-test('places to try: those Search opens, any kind, what you follow first, then the most followed', async () => {
+test('the mix: a round holds every Event of the next 30 days once, the list\'s and those not in it yet; none past 30 days, over, called off, muted, hidden or a game you don\'t follow (town-feed 92)', async () => {
   await reset();
-  await noPlaces();
-  const cafe = await place('Cafe');
-  const bakery = await place('Bakery', 'bakery');
-  const shop = await place('Shop', 'clothing_store');
-  await place('Bank', 'bank');
-  const gone = await place('Gone', 'bar');
-  await db.query(`update public.places set closed_at = now() where id = $1`, [gone]);
-  await place('No logo', 'bar', false);
-  await place('Muted bar', 'bar');
-  await place('Quiet deli', 'sandwich_shop');
+  await schools();
+  await add('Bake sale', '2026-10-09', { start_time: '9 AM', source_name: 'Church' });
+  await add('Book club', '2026-10-10', { start_time: '6 PM', source_name: 'Library' });
+  for (let n = 0; n < 10; n += 1) await add(`Night ${n}`, october(9 + n), { start_time: '8 PM', source_name: `Host ${n}` });
+  for (const d of ['2026-10-13', '2026-10-20', '2026-10-27']) await add('Trivia', d, { start_time: '7 PM', source_name: 'Taproom' });
+  // In the list (its show-from day has come) but 43 days out.
+  await add('Gala', '2026-11-20', { start_time: '6 PM', source_name: 'Arts council', shows_from: '2026-10-01' });
+  // Not yet at their show-from day: new to you.
+  await add('Harvest dinner', '2026-10-30', { start_time: '5 PM', source_name: 'Legion' });
+  await add('Craft fair', '2026-11-06', { start_time: '10 AM', source_name: 'Quilters' });
+  await add('Far fair', '2026-11-12', { start_time: '10 AM', source_name: 'Fair board' });
+  await game('Cathedral Volleyball vs Sartell', '2026-10-25', 'Volleyball', ['cathedral', 'sartell'], { importance: 3 });
+  const hockey = await game('Sartell Hockey vs Apollo', '2026-10-26', 'Hockey', ['sartell', 'apollo'], { importance: 3 });
+  await game('Apollo Football vs Sartell: Homecoming', '2026-10-24', 'Football', ['apollo', 'sartell']);
+  // On the phone from its 7 AM read; by noon the walk is over, the concert called off, the bar muted, the show hidden.
+  await add('Morning walk', '2026-10-08', { start_time: '7 AM', end_at: '2026-10-08 09:00-05', source_name: 'Walkers' });
+  const off = await add('Concert', '2026-10-15', { start_time: '7 PM', source_name: 'Choir' });
+  await add('Loud night', '2026-10-11', { start_time: '9 PM', source_name: 'Loud bar' });
+  const quilt = await add('Quilt show', '2026-10-12', { start_time: '1 PM', source_name: 'Quilt guild' });
+  await follow(ME, 'team', 'cathedral');
   await signIn(ME);
+  const phone = await holds('2026-10-08 07:00');
+  assert.ok(!phone.includes(hockey), "a game you don't follow never reaches the phone, past the line either");
+  await db.query('select public.set_not_interested($1)', [quilt]);
   await db.exec('reset role');
-  for (const [who, id] of [['c1', cafe], ['c2', cafe], ['c3', cafe], ['c4', bakery], ['c5', bakery]]) {
-    await people(db, `00000000-0000-0000-0000-0000000000${who}`);
-    await db.query(`insert into public.town_follows (follower_id, target_type, target_id) values ($1, 'place', $2)`,
-      [`00000000-0000-0000-0000-0000000000${who}`, id]);
+  await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, 'Loud bar', 'Loud bar')`, [ME]);
+  await db.query('update public.club_events set cancelled_at = now() where id = $1', [off]);
+  await signIn(ME);
+  const others = ['Bake sale', 'Book club', 'Craft fair', 'Harvest dinner',
+                  ...Array.from({ length: 10 }, (_, n) => `Night ${n}`), 'Trivia'].sort();
+  const rounds = [];
+  for (const round of [0, 1, 2, 3]) {
+    const rows = await mix(round, phone);
+    rounds.push(rows);
+    assert.deepEqual(rows.filter((r) => !r.game).map((r) => r.title).sort(), others,
+                     `round ${round}: every other Event once, one card a series, the new ones too`);
+    assert.equal(new Set(rows.map((r) => r.id)).size, rows.length, 'each once');
   }
-  await db.query(`insert into public.town_follows (follower_id, target_type, target_id) values ($1, 'place', $2)`, [ME, shop]);
-  await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, 'Muted bar', 'Muted bar')`, [ME]);
-  await db.exec('set role authenticated');
-  const mine = await more(0);
-  assert.deepEqual(mine.slice(0, 3), ['place:Shop', 'place:Cafe', 'place:Bakery'], 'round 0 has no repeats');
-  assert.deepEqual(mine.slice(3).sort(), ['place:Bank', 'place:Quiet deli'], 'any kind of place, never a closed one');
-  await db.exec('reset role; reset request.jwt.claim.sub; set role anon');
-  const out = await more(0);
-  assert.deepEqual(out.slice(0, 3), ['place:Cafe', 'place:Bakery', 'place:Shop'],
-                   'signed out: the most followed first, your own follow counted as any neighbour\'s');
-  assert.deepEqual(out.slice(3).sort(), ['place:Bank', 'place:Muted bar', 'place:Quiet deli'],
-                   'nothing muted; never a place Search can\'t open');
+  assert.deepEqual([...new Set(rounds.flat().filter((r) => r.game).map((r) => r.title))].sort(),
+                   ['Apollo Football vs Sartell: Homecoming', 'Cathedral Volleyball vs Sartell'],
+                   "your team's game and the Big one, never a game you don't follow");
+  assert.deepEqual((await mix(0, [...phone, ...phone].reverse())).filter((r) => !r.game).map((r) => r.title).sort(), others,
+                   'an id sent twice still comes once');
   await db.exec('reset role');
-  await noPlaces();
 });
 
-test('a later round: unopened places first, a new order each round, one repeat under 7 days old after every 3', async () => {
+test('the mix never puts the same host twice in a row (town-feed 66), round after round', async () => {
+  await reset();
+  const hosts = ['Taproom', 'Library', 'Legion'];
+  for (let n = 0; n < 24; n += 1) await add(`Night ${n}`, october(9 + (n % 20)), { start_time: '7 PM', source_name: hosts[n % 3] });
+  await db.exec('set role anon');
+  const phone = await holds();
+  assert.equal(phone.length, 24);
+  for (let draw = 0; draw < 20; draw += 1) {
+    for (const round of [0, 1]) {
+      const rows = await mix(round, phone, [], MIX_AT, draw);
+      assert.equal(rows.length, 24);
+      const twice = rows.filter((r, i) => i > 0 && r.host === rows[i - 1].host);
+      assert.deepEqual(twice, [], `draw ${draw}, round ${round}`);
+    }
+  }
+  await db.exec('reset role');
+});
+
+test("the mix: the last 20 shown never come in the next round's first 20, nor in a small round's first half (town-feed 92)", async () => {
+  await reset();
+  for (let n = 0; n < 50; n += 1) await add(`Show ${n}`, october(9 + (n % 23)), { start_time: '7 PM', source_name: `Host ${n}` });
+  await db.exec('set role anon');
+  const phone = await holds();
+  assert.equal(phone.length, 50);
+  for (let draw = 0; draw < 20; draw += 1) {
+    const first = (await mix(0, phone, phone.slice(-20), MIX_AT, draw)).map((r) => r.id);
+    assert.equal(first.length, 50);
+    assert.deepEqual(first.slice(0, 20).filter((id) => phone.slice(-20).includes(id)), [], `round 0, draw ${draw}: past the list's tail`);
+    const next = (await mix(1, phone, first.slice(-20), MIX_AT, draw)).map((r) => r.id);
+    assert.deepEqual(next.slice(0, 20).filter((id) => first.slice(-20).includes(id)), [], `round 1, draw ${draw}: past the round before`);
+  }
+  await db.exec('reset role');
+  // 24 Events: half the round, 12, held back from its first 12 spots.
+  await reset();
+  for (let n = 0; n < 24; n += 1) await add(`Show ${n}`, october(9 + (n % 20)), { start_time: '7 PM', source_name: `Host ${n}` });
+  await db.exec('set role anon');
+  const small = await holds();
+  for (let draw = 0; draw < 20; draw += 1) {
+    const ten = (await mix(0, small, small.slice(-10), MIX_AT, draw)).map((r) => r.id);
+    assert.deepEqual(ten.slice(0, 12).filter((id) => small.slice(-10).includes(id)), [], `the last 10, draw ${draw}`);
+    const twenty = (await mix(0, small, small.slice(-20), MIX_AT, draw)).map((r) => r.id);
+    assert.deepEqual(twenty.slice(0, 12).filter((id) => small.slice(-12).includes(id)), [],
+                     `of the last 20, the 12 nearest the seam, draw ${draw}`);
+  }
+  await db.exec('reset role');
+});
+
+test('the mix: over 200 draws the Events new to you come earlier than the list\'s, and a game never gets that lift (town-feed 92)', async () => {
+  await reset();
+  await schools();
+  for (let n = 0; n < 20; n += 1) await add(`Listed ${n}`, october(9 + (n % 12)), { start_time: '7 PM', source_name: `Host ${n}` });
+  for (let n = 0; n < 8; n += 1) await add(`Coming ${n}`, october(23 + n), { start_time: '7 PM', source_name: `Later host ${n}` });
+  await game('Apollo Football vs Sartell', '2026-10-27', 'Football', ['apollo', 'sartell']);
+  await game('Sartell Football vs Apollo', '2026-11-03', 'Football', ['sartell', 'apollo']);
+  await db.exec('set role anon');
+  const phone = await holds();
+  assert.equal(phone.length, 30, '20 from the list, 8 new, the 2 Big games new too');
+  const spots = { Listed: [], Coming: [], game: [] };
+  for (let draw = 0; draw < 200; draw += 1) {
+    (await mix(0, phone, [], MIX_AT, draw)).forEach((r, i) => spots[r.game ? 'game' : r.title.split(' ')[0]].push(i));
+  }
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  assert.equal(spots.Listed.length, 200 * 20);
+  assert.ok(mean(spots.Coming) < mean(spots.Listed) - 3, `new ${mean(spots.Coming)} against the list's ${mean(spots.Listed)}`);
+  assert.ok(mean(spots.game) > mean(spots.Coming) + 3, `a new game ${mean(spots.game)} against new Events ${mean(spots.Coming)}`);
+  await db.exec('reset role');
+});
+
+test('the mix: at most one card in five a game, the rest wait for the next round (town-feed 92)', async () => {
+  await reset();
+  await schools();
+  for (let n = 0; n < 14; n += 1) await add(`Night ${n}`, october(9 + n), { start_time: '7 PM', source_name: `Host ${n}` });
+  const games = [];
+  for (let n = 0; n < 10; n += 1) {
+    games.push(await game(`Cathedral Volleyball vs Sartell ${n}`, october(9 + 2 * n), 'Volleyball', ['cathedral', 'sartell'],
+                          { importance: 3 }));
+  }
+  await follow(ME, 'team', 'cathedral');
+  await signIn(ME);
+  const phone = await holds();
+  assert.equal(phone.length, 24, 'a school follower holds all ten games');
+  const seen = new Set();
+  for (let round = 0; round < 8; round += 1) {
+    const rows = await mix(round, phone);
+    const at = rows.map((r, i) => (r.game ? i : null)).filter((i) => i !== null);
+    assert.ok(at.length >= 1 && at.length <= 4, `round ${round}: ${at.length} games beside 14 other Events`);
+    at.forEach((i, k) => k > 0 && assert.ok(i - at[k - 1] >= 5, `round ${round}: games at ${at}`));
+    assert.equal(rows.length, 14 + at.length, 'every other Event still comes');
+    rows.filter((r) => r.game).forEach((r) => seen.add(r.id));
+  }
+  assert.ok(seen.size > 4, `the games left out come in later rounds: ${seen.size} of 10 in 8 rounds`);
+  await db.exec('reset role');
+});
+
+test('the mix: a round of 11 shows once and the feed ends; 12 go round again (town-feed 92)', async () => {
+  await reset();
+  for (let n = 0; n < 11; n += 1) await add(`Night ${n}`, october(9 + n), { start_time: '7 PM', source_name: `Host ${n}` });
+  await db.exec('set role anon');
+  const eleven = await holds();
+  assert.equal((await mix(0, eleven)).length, 11);
+  assert.deepEqual(await mix(1, eleven), [], '5 Events on repeat is not a feed');
+  assert.deepEqual(await mix(2, eleven), []);
+  await db.exec('reset role');
+  await add('Night 11', october(21), { start_time: '7 PM', source_name: 'Host 11' });
+  await db.exec('set role anon');
+  const twelve = await holds();
+  assert.equal((await mix(1, twelve)).length, 12);
+  assert.deepEqual(await mix(0, []), [], 'nothing sent, nothing drawn');
+  await db.exec('reset role');
+});
+
+test('the mix answers an app from before it: its old arguments and no p_last get its own list again, and no Places (town-feed 92)', async () => {
   await reset();
   await noPlaces();
-  const ids = [];
-  for (const n of ['A', 'B', 'C', 'D', 'E', 'F', 'G']) ids.push(await place(`Place ${n}`));
-  const shown = [
-    await add('Fresh fest', '2026-10-20', { created_at: '2026-10-05 12:00-05' }),
-    await add('Fresh run', '2026-10-21', { created_at: '2026-10-07 12:00-05' }),
-    await add('Old gala', '2026-10-22', { created_at: '2026-09-25 12:00-05' })];
-  // Put out this week but not on the phone's list (past its show-from day, say): never a repeat.
-  await add('Fresh but far', '2026-12-20', { created_at: '2026-10-07 12:00-05' });
-  await news('Fresh special', '2026-10-06 12:00');
-  await news('Old special', '2026-09-20 12:00');
-  shown.push(...(await db.query(`select id from public.board_items`)).rows.map((r) => r.id));
-  await signIn(ME);
-  assert.ok(!(await more(1, [ids[0], ids[1]])).some((r) => r.startsWith('again:')), 'no list sent: no repeats');
-  const one = await more(1, [ids[0], ids[1]], shown);
-  assert.deepEqual(one.map((r) => r.split(':')[0]),
-    ['place', 'place', 'place', 'again', 'place', 'place', 'place', 'again', 'place', 'again']);
-  const places = one.filter((r) => r.startsWith('place:'));
-  assert.deepEqual(places.slice(-2).sort(), ['place:Place A', 'place:Place B'], 'the ones you opened go last');
-  assert.deepEqual(one.filter((r) => r.startsWith('again:')).sort(), ['again:Fresh fest', 'again:Fresh run', 'again:Fresh special'],
-                   'nothing older than 7 days comes back');
-  const orders = [];
-  for (const round of [2, 3, 4]) orders.push((await more(round, [ids[0], ids[1]], shown)).filter((r) => r.startsWith('place:')));
-  assert.ok(orders.some((o) => o.slice(0, 5).join() !== places.slice(0, 5).join()), 'each round its own order');
-  assert.deepEqual(await more(1, [ids[0], ids[1]], shown), one, 'and the same round asked again, the same');
-  for (const o of orders) assert.deepEqual(o.slice(-2).sort(), ['place:Place A', 'place:Place B']);
   await db.exec('reset role');
+  await db.query(`insert into public.places (lat, lon, family, name, entry_id, primary_type, search_logo)
+                  values (45.5, -94.3, 'business', 'Cafe', 'cafe', 'cafe', '{"url":"https://x/cafe.webp"}')`);
+  for (let n = 1; n <= 12; n += 1) await add(`Night ${n}`, day(n), { start_time: '7 PM', source_name: `Host ${n}` });
+  await db.exec('set role anon');
+  const { rows } = await db.query(`select id from public.get_town_feed(p_news => true) where kind = 'event'`);
+  const list = rows.map((r) => r.id);
+  for (const round of [0, 1]) {
+    const { rows: got } = await db.query(
+      `select kind, id from public.get_town_more(p_round => $1, p_opened => '{}'::uuid[], p_shown => $2::uuid[])`, [round, list]);
+    assert.deepEqual(new Set(got.map((r) => r.kind)), new Set(['again']), `round ${round}: no Places`);
+    assert.deepEqual(got.map((r) => r.id).sort(), [...list].sort());
+  }
+  assert.deepEqual((await db.query('select * from public.get_town_more()')).rows, []);
+  await db.exec('reset role');
+  const { rows: [{ n }] } = await db.query(`select count(*)::int as n from pg_proc where proname = 'get_town_more'`);
+  assert.equal(n, 1, 'one get_town_more for PostgREST to pick');
   await noPlaces();
 });
 
