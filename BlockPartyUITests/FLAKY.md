@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-17 · `LaunchBallTests.testATapOnceTheYellowIsGoneReachesTown` · red, then green on its second try in
+  `xc.sh test` on the Mac (you-tab 17's Ship after merging main, minutes after a restart; the change adds a Town bar
+  button, not the launch) · cause not found
 - 2026-12-13 · `EventCardPhotoTapTests.testADragOnThePhotoScrollsTheFeed` · red, then green on its second try in
   `xc.sh test` on the Mac (notifications 06's run, which touched no Town card; load near 20 after a cold build) · cause
   not found
