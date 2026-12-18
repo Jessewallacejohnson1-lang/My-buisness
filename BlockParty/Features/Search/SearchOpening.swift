@@ -389,6 +389,8 @@ struct PopularRow: View {
             }
             .contentMargins(.horizontal, SearchMetric.side, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
+            // Attend's shadows.
+            .scrollClipDisabled()
             .accessibilityIdentifier("search-popular")
         }
     }
