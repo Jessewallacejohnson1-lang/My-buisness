@@ -297,12 +297,8 @@ struct FeedPostCard: View {
     }
 
     private func share() {
-        let name = post.poster.name
-        ShareCenter.shared.present(
-            SharePayload(story: ShareStory(title: post.words.isEmpty ? name : post.words, line: name, photo: post.photo,
-                                           mark: .of(face: post.posterPhoto, name: name)),
-                         shareText: post.words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(post.words)")
-        )
+        ShareCenter.shared.present(.post(words: post.words, name: post.poster.name, photo: post.photo,
+                                         face: post.posterPhoto))
     }
 }
 

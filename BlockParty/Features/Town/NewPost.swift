@@ -636,6 +636,8 @@ final class PostOutbox {
         /// Posted as your Place: its card's mark (`PostingAs.mark`), else its initial, not a person.
         var asPlace = false
         var mark: PlacePicture? = nil
+        /// That Place's or page's id: its own firsts and milestones (backlog 72).
+        var placeID: String? = nil
         var state = State.posting
         /// Its first photo as it went up: the pill's picture (backlog 64).
         var photoURL: URL? = nil
@@ -659,13 +661,15 @@ final class PostOutbox {
     var back: Back?
 
     /// The check on a saved post (`ask`), and its answer on the Post button and the pill (backlog 64): a yes turns the +
-    /// into its check, then the pill says "You posted"; a no shakes the +, and the pill says it didn't go up. `live`:
-    /// the Town reads again, and the faded card goes once it has. The task is a test's to wait on.
+    /// into its check, then the pill says the post's own line and offers to send it (backlog 72); a no shakes the +,
+    /// and the pill says it didn't go up. `live`: the Town reads again, and the faded card goes once it has. `lines`
+    /// start reading with the check, so the line never holds it up. The task is a test's to wait on.
     @discardableResult
-    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, ask: @escaping () async -> NewEventCheck,
-               live: @escaping () async -> Void) -> Task<Void, Never> {
+    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads = PostLines.Reads(),
+               ask: @escaping () async -> NewEventCheck, live: @escaping () async -> Void) -> Task<Void, Never> {
         self.sent = sent
         let inbox = inbox ?? .shared
+        let found = PostLines.Found(lines, post: sent.id)
         #if DEBUG
         // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
         let told = LaunchFlags.value(.postAnswer)
@@ -687,7 +691,12 @@ final class PostOutbox {
                     // Up and read back from the feed: its picked photos' tmp files are done with (backlog 20).
                     for photo in sent.photos { photo.removeFiles() }
                 }
-                await button.answer(true) { inbox.add(.post(HelloItem.Post(sent, up: true))) }
+                await button.answer(true) {
+                    let context = PostLines.Context(now: lines.now(), photos: sent.photos.count,
+                                                    place: sent.placeID.map { ($0, sent.name) }, name: lines.name(),
+                                                    own: found.own, weather: found.weather, town: lines.town())
+                    inbox.add(.post(HelloItem.Post(sent, up: true, line: PostLines.pick(context, phone: lines.phone))))
+                }
             case .declined(let reason):
                 // The card, the shake and the pill say it at once, never while the post still falls; VoiceOver hears
                 // the pill's own words as it drops.
@@ -1525,6 +1534,7 @@ struct NewPostSheet: View {
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
                                          name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark,
+                                         placeID: asPlace?.id,
                                          photoURL: input.imageURL.flatMap(URL.init(string:)), fall: fall))
                 leave()
             }
@@ -1555,6 +1565,10 @@ enum NewPostCopy {
     /// The pill after Post (backlog 64; Jesse: "top pill falls and says you posted"), and after a no.
     static let posted = "You posted"
     static let notPosted = "Your post didn't go up"
+    /// The same pill after your post's line (backlog 72): Instagram's "Done posting. Want to send it directly to friends?"
+    /// and Meta AI's "Send it to friends across apps", shortened, since the pill already said it's up.
+    static let ask = "Send it to friends?"
+    static let send = "Send"
     /// On the photos once there are several: the picker reopens to add, drop or reorder (town-feed 46).
     static let editPhotos = "Edit"
     /// A tap on the photo: move and zoom it (backlog 32).

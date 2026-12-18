@@ -282,11 +282,12 @@ nonisolated enum Hue {
 
     // MARK: Onboarding's deep step (BP app onboarding 48, mock v5)
 
-    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67): top, middle and bottom of a
-    /// full-screen gradient, real clouds banked low over it. White words and chrome on it; in the dark it stays.
-    static let daySkyTop    = Color(hex: 0x2F72BE)
-    static let daySkyMiddle = Color(hex: 0x4F95D8)
-    static let daySkyBottom = Color(hex: 0x8EC6F0)
+    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67; a third darker on his pick B,
+    /// 2026-12-17, onboarding 70, so the circles stand out): top, middle and bottom of a full-screen gradient, real
+    /// clouds banked low over it. White words and chrome on it; in the dark it stays.
+    static let daySkyTop    = Color(hex: 0x1B4A86)
+    static let daySkyMiddle = Color(hex: 0x2B62A6)
+    static let daySkyBottom = Color(hex: 0x5B93C9)
     /// The soft blue shadow under the white words on the sky, so a cloud behind them can't swallow them.
     static let daySkyShadow = Color(hex: 0x143C6E, alpha: 0.45)
     /// The chrome on it: faint white words (white at 78%), and the dashes' track.

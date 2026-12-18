@@ -507,7 +507,12 @@ struct MainTabsView: View {
             reveal.drop(fall)
         }
         let api = CommunityAPI(.app)
-        PostOutbox.shared.check(sent, button: reveal, ask: { await api.checkNewEvent(sent.id) }) { await townFeed.reload() }
+        let lines = PostLines.Reads(own: { await api.myPosts(leaving: $0) },
+                                    weather: { await EventWeather.days(at: NowMapFrame.center) },
+                                    town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
+        PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewEvent(sent.id) }) {
+            await townFeed.reload()
+        }
     }
 
     /// What New post's Event shared: the pill says it at once, and Town reads again so it's there.

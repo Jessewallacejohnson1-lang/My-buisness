@@ -65,22 +65,35 @@ final class PostButtonTests: XCTestCase {
         return HelloInbox(keep: keep)
     }
 
-    /// A yes turns the + into its check, and only then the pill says "You posted", its tap opening the post.
+    /// A phone of its own for the post's line, on a plain Tuesday afternoon: only the plain lines match.
+    private func lines(_ name: String) -> PostLines.Reads {
+        let phone = UserDefaults(suiteName: name + ".lines")!
+        phone.removePersistentDomain(forName: name + ".lines")
+        let tuesday = Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 14))!
+        return PostLines.Reads(name: { "Sam" }, now: { tuesday }, phone: phone)
+    }
+
+    /// A yes turns the + into its check, and only then the pill says the post's own line, its tap opening the post,
+    /// and offers to send it (backlog 72): one pill, once.
     func testAYesTurnsThePlusIntoTheCheckThenSaysYouPosted() async {
         let inbox = inbox(#function)
         let button = PostReveal()
         var held: (checked: Bool, said: Bool)?
         button.pause = { _ in held = (button.checked, !inbox.items.isEmpty) }
-        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, ask: { .live }, live: {}).value
+        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, lines: lines(#function), ask: { .live },
+                                 live: {}).value
         XCTAssertEqual(held?.checked, true, "the check holds")
         XCTAssertEqual(held?.said, false, "the pill waits for the check")
         XCTAssertEqual(button.checks, 1)
         XCTAssertFalse(button.checked, "back to the + as the pill drops")
         XCTAssertEqual(button.shakes, 0)
+        XCTAssertEqual(inbox.items.count, 1, "one pill, once")
         let said = inbox.items.last?.message(town: [])
-        XCTAssertEqual(said?.text, "You posted")
+        XCTAssertTrue(PostLines.lines(.plain).map { PostLines.fill($0, name: "Sam") }.contains(said?.text ?? ""),
+                      "a plain line, with the name: \(said?.text ?? "none")")
         XCTAssertEqual(said?.target, .post("p1"))
         XCTAssertEqual(said?.logo, URL(string: "https://example.com/p1.jpg"), "the post's photo at its left")
+        XCTAssertEqual(said?.send?.payload.shareText, "Sam: Flowers on my walk today", "Send shares the post")
     }
 
     /// A no adds neither "You posted" nor the check: the + shakes, and the pill says it didn't go up, its tap
@@ -98,6 +111,7 @@ final class PostButtonTests: XCTestCase {
         XCTAssertFalse(inbox.items.contains { if case .post(let post) = $0.what { post.up } else { false } })
         let said = inbox.items.last?.message(town: [])
         XCTAssertEqual(said?.text, "Your post didn't go up")
+        XCTAssertNil(said?.send, "no offer to send a post that didn't go up")
         XCTAssertEqual(said?.target, .newPost)
         XCTAssertTrue(outbox.reopen())
         XCTAssertEqual(outbox.back?.reason, "Keep it kind.")

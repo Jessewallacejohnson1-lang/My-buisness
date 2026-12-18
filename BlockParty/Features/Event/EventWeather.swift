@@ -45,6 +45,30 @@ struct EventWeather {
         }
     }
 
+    /// The town's days from `PostLines.weatherFrom` to today, for the line after a post (BP app backlog 72); nil when
+    /// the read fails, logged.
+    static func days(at spot: CLLocationCoordinate2D, now: Date = Date()) async -> [PostLines.WeatherDay]? {
+        let end = Town.gregorian.date(byAdding: .day, value: 1, to: now) ?? now
+        do {
+            let days = try await WeatherService.shared.weather(
+                for: CLLocation(latitude: spot.latitude, longitude: spot.longitude),
+                including: .daily(startDate: PostLines.weatherFrom(now), endDate: end))
+            let storms: Set<WeatherCondition> = [.thunderstorms, .isolatedThunderstorms, .scatteredThunderstorms,
+                                                 .strongStorms]
+            let rains: Set<WeatherCondition> = [.rain, .heavyRain, .drizzle]
+            return days.map { day in
+                PostLines.WeatherDay(day: Town.day(day.date),
+                                     snow: day.precipitationAmountByType.snowfallAmount.amount.converted(to: .inches).value,
+                                     low: day.lowTemperature.converted(to: .fahrenheit).value,
+                                     high: day.highTemperature.converted(to: .fahrenheit).value,
+                                     storm: storms.contains(day.condition), rain: rains.contains(day.condition))
+            }
+        } catch {
+            Log.network("EventWeather: the days for a post's line: \(error)")
+            return nil
+        }
+    }
+
     /// One forecast (symbol, temperature, condition) at `spot`, with Apple's mark; nil when either fails, logged.
     private static func read(at spot: CLLocationCoordinate2D,
                              _ forecast: (WeatherService, CLLocation) async throws -> (String, Measurement<UnitTemperature>, WeatherCondition)?)
