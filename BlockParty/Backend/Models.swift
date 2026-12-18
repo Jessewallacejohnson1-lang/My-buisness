@@ -86,13 +86,16 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     var alwaysPrivate = false
     /// When a neighbour started it, as `get_groups` sends it; nil for a Group from the town's list.
     var created: String? = nil
+    /// Up to 3 members for its card on the Groups tab, friends first, then the newest in (BP app friends 17): none
+    /// signed out, or for a private Group seen from outside.
+    var faces: [GroupFace] = []
 
     /// You run it (start-a-group 04): its Admin, who edits, hands over and closes it. A turned-down Group has none.
     var isAdmin: Bool { requests != nil && status != .rejected }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, kind2, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
-             status, invitedBy, imageUrl, asked, requests, eventsBy, alwaysPrivate, created
+             status, invitedBy, imageUrl, asked, requests, eventsBy, alwaysPrivate, created, faces
         case isPrivate = "private"
     }
 
@@ -136,6 +139,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         eventsBy = try? c.decodeIfPresent(String.self, forKey: .eventsBy)
         alwaysPrivate = (try? c.decodeIfPresent(Bool.self, forKey: .alwaysPrivate)) ?? false
         created = try? c.decodeIfPresent(String.self, forKey: .created)
+        faces = ((try? c.decodeIfPresent([Lenient<GroupFace>].self, forKey: .faces)) ?? []).compactMap(\.value)
     }
 }
 

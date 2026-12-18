@@ -7,11 +7,13 @@
 
 import SwiftUI
 
-/// One face on a Group page: a member, as `get_group_faces` sends them.
+/// One face on a Group page: a member, as `get_group_faces` sends them, or under a Groups tab card (`get_groups`).
 nonisolated struct GroupFace: Identifiable, Hashable, Decodable, Sendable {
     let userId: String
     var displayName: String? = nil
     var avatarUrl: String? = nil
+    /// Your friend: `get_groups`' faces say so (friends 17); `get_group_faces`' don't.
+    var friend: Bool? = nil
 
     var id: String { userId }
 }

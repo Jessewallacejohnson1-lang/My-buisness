@@ -620,7 +620,8 @@ nonisolated enum LaunchFlags {
         /// `-town-samples` makes every screen show its samples: nothing leaves the phone, every write is answered on
         /// the phone (codebase-health-3 07) and every read in the server's own shape (`SampleAnswers`, 24), the reads open
         /// to everyone as the live server answered on the day they were saved, so Search's places and the Town's Groups
-        /// stay real; `-town-offline` beats it when both are passed.
+        /// stay real (five Groups carry sample members and faces, friends 17); `-town-offline` beats it when both are
+        /// passed.
         /// The Town feed reads `TownFixtures.feedRows`: the sample Events `e1` to `e7` (for `-open-event`), no
         /// postings, views and opens going nowhere; the Farmers Market sample (`e2`) carries a photo saved of its
         /// place, so the credit chip and Report photo show on fixed data. Join and the heart succeed and write nowhere,
