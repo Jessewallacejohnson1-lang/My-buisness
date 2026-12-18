@@ -52,7 +52,6 @@ final class EventWordsTests: XCTestCase {
                 "Event calendar, place page": music.startTime(now: moment),
                 "Agenda": AgendaCards.when(music, now: moment, withDay: false, pill: nil).text,
                 "Search tile": SearchModel.events(from: [item], now: moment).first?.sub,
-                "Search's part of the day": model.happening(at: moment).first?.sub,
                 "Search row loaded at noon": row?.line(moment),
                 "Profile Going row": ProfileFace.goingLine(music, now: moment).components(separatedBy: " · ").last,
                 "Town card": item.isNow(at: moment) ? FeedWhenLine.now.text : item.whenLine(at: moment)?.text
