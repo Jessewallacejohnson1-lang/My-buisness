@@ -88,9 +88,11 @@ final class PostButtonTests: XCTestCase {
     func testANoShakesThePlusAndSaysItDidntGoUp() async {
         let inbox = inbox(#function)
         let button = PostReveal()
-        button.pause = { _ in }
         let outbox = PostOutbox()
+        var during: PostOutbox.State?
+        button.pause = { _ in during = outbox.sent?.state }
         await outbox.check(sent("p2"), button: button, inbox: inbox, ask: { .declined("Keep it kind.") }, live: {}).value
+        XCTAssertEqual(during, .posting, "the card says it with the shake and the pill, not while the post falls")
         XCTAssertEqual(button.checks, 0)
         XCTAssertEqual(button.shakes, 1)
         XCTAssertFalse(inbox.items.contains { if case .post(let post) = $0.what { post.up } else { false } })

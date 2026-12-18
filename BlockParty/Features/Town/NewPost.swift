@@ -689,9 +689,12 @@ final class PostOutbox {
                 }
                 await button.answer(true) { inbox.add(.post(HelloItem.Post(sent, up: true))) }
             case .declined(let reason):
-                self.sent?.state = .notPosted(reason)
-                AccessibilityNotification.Announcement("This post didn't go up").post()
-                await button.answer(false) { inbox.add(.post(HelloItem.Post(sent, up: false))) }
+                // The card, the shake and the pill say it at once, never while the post still falls.
+                await button.answer(false) {
+                    if self.sent?.id == sent.id { self.sent?.state = .notPosted(reason) }
+                    AccessibilityNotification.Announcement("This post didn't go up").post()
+                    inbox.add(.post(HelloItem.Post(sent, up: false)))
+                }
             case .waiting:
                 self.sent?.state = .waiting
             }
