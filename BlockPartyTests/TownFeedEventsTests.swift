@@ -2518,18 +2518,44 @@ final class TownFeedEventsTests: XCTestCase {
                             readMore: { _, _, _ in
                                 if fail.value { throw Offline() }
                                 return [.init(kind: .again, id: "a")]
-                            })
+                            },
+                            waitToRetry: { _ in })
         await town.reload(at: now)
         await town.loadMore(at: now)
-        XCTAssertTrue(town.rounds.isEmpty)
+        XCTAssertTrue(town.rounds.isEmpty, "it failed, and so did its one try by itself, `retryWait` on")
         XCTAssertFalse(town.loadingMore, "a failed round leaves no skeleton")
         XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id), ["event:a", "caught-up"],
                        "offline the list still ends on the line, which asks again when it comes back on screen")
         fail.value = false
-        await town.loadMore(at: now + TownFeed.retryWait - 1)
+        await town.loadMore(at: now + 2 * TownFeed.retryWait - 1)
         XCTAssertTrue(town.rounds.isEmpty, "not asked again at once: offline the end never asks without a stop")
-        await town.loadMore(at: now + TownFeed.retryWait)
+        await town.loadMore(at: now + 2 * TownFeed.retryWait)
         XCTAssertEqual(town.rounds.count, 1)
+    }
+
+    /// Sat at the very end, no card comes on screen to ask again: a failed round is asked once more by itself,
+    /// `retryWait` on, and a second failure asks no third time; a fresh order meanwhile asks nothing (town-feed 92).
+    func testAFailedRoundIsAskedOnceMoreByItself() async {
+        let asked = Box(0)
+        let waited = Box<[TimeInterval]>([])
+        let town = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
+                            readMore: { _, _, _ in asked.value += 1; throw Offline() },
+                            waitToRetry: { waited.value.append($0) })
+        await town.reload(at: now)
+        await town.loadMore(at: now)
+        XCTAssertEqual(waited.value, [TownFeed.retryWait], "one wait, after the first failure only")
+        XCTAssertEqual(asked.value, 2, "asked again with the column not asking, and no third time")
+        XCTAssertFalse(town.loadingMore)
+
+        let feedBox = Box<TownFeed?>(nil)
+        let freshAsked = Box(0)
+        let fresh = TownFeed(read: { [self] in [row("a")].map(TownFeed.entry) },
+                             readMore: { _, _, _ in freshAsked.value += 1; throw Offline() },
+                             waitToRetry: { _ in await feedBox.value?.reload() })
+        feedBox.value = fresh
+        await fresh.reload(at: now)
+        await fresh.loadMore(at: now)
+        XCTAssertEqual(freshAsked.value, 1, "a fresh order while it waited drops the try")
     }
 
     func testAnEmptyRoundEndsTheAskingUntilAFreshOrder() async {

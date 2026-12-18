@@ -128,6 +128,8 @@ final class TownFeed {
     /// Events this phone holds (the list's in its order, then the later ones) and the last ones the column showed.
     private let readLater: () async throws -> [TownFeedEntry]
     private let readMore: (Int, [String], [String]) async throws -> [TownMoreRow]
+    /// Waits out `retryWait` before a failed round is asked once more by itself; a test's comes back at once.
+    private let waitToRetry: (TimeInterval) async -> Void
     /// Keeps which Events of the day have had their one showing (town-feed 41), on the phone for the day.
     private let keepPosters: ([String]) -> Void
     /// Those shown so far, and those that have left the top: they go only when a fresh order lands, so
@@ -149,6 +151,7 @@ final class TownFeed {
          live: LiveGames? = nil,
          readLater: @escaping () async throws -> [TownFeedEntry] = { [] },
          readMore: @escaping (Int, [String], [String]) async throws -> [TownMoreRow] = { _, _, _ in [] },
+         waitToRetry: @escaping (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
          deletePost: @escaping (TownPost) async throws -> Void = { _ in },
          postersShown: [String] = [],
          keepPosters: @escaping ([String]) -> Void = { _ in },
@@ -164,6 +167,7 @@ final class TownFeed {
         self.live = live
         self.readLater = readLater
         self.readMore = readMore
+        self.waitToRetry = waitToRetry
         hides = FeedHides(choose: choose, readMuted: readMuted, deletePost: deletePost)
         views = FeedViews(send: send)
     }
@@ -285,8 +289,9 @@ final class TownFeed {
 
     /// Near the end of the column: the mix's next round. The first reads the later Events, then its order.
     /// One at a time; none past a round that drew nothing (town-feed 89); a failed one is asked again
-    /// when the end comes near again, once `retryWait` has passed.
-    func loadMore(at now: Date = Date()) async {
+    /// when the end comes near again, once `retryWait` has passed, and once by itself then, for a reader already
+    /// at the very end, where no card comes on screen to ask (town-feed 92). `retrying`: that once.
+    func loadMore(at now: Date = Date(), retrying: Bool = false) async {
         guard !loadingMore, let entries, !entries.isEmpty, !lastRoundBlank,
               failedAt.map({ now.timeIntervalSince($0) >= Self.retryWait }) ?? true else { return }
         loadingMore = true
@@ -313,6 +318,13 @@ final class TownFeed {
             guard mine == moreRead else { return }
             failedAt = now
             Log.network("TownFeed: round \(round) past the list: \(error)")
+            loadingMore = false
+            guard !retrying else { return }
+            await waitToRetry(Self.retryWait)
+            // Not if a fresh order or a new account came (`clearMore`), or the end asked again meanwhile.
+            guard mine == moreRead, failedAt == now else { return }
+            await loadMore(at: now.addingTimeInterval(Self.retryWait), retrying: true)
+            return
         }
         loadingMore = false
     }
