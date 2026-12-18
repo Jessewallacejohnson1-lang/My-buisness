@@ -89,4 +89,17 @@ final class FriendsPillsTests: XCTestCase {
         later.ends = later.starts.addingTimeInterval(3600)
         XCTAssertEqual(FriendsChatWords.when(later, now: morning), Town.format(later.starts, "MMM d"))
     }
+
+    // MARK: The tabs' pictures (friends 20)
+
+    func testEachMainTabShowsMockEsPictureInLightAndDarkAndStarredKeepsTheStar() {
+        for pill in [FriendsPill.chats, .friends, .groups, .going] {
+            guard let picture = pill.picture else { return XCTFail("\(pill) has no picture") }
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                let image = UIImage(resource: picture).withConfiguration(UITraitCollection(userInterfaceStyle: style).imageConfiguration)
+                XCTAssertEqual(image.size, CGSize(width: 26, height: 22), "\(pill) \(style.rawValue)")
+            }
+        }
+        XCTAssertNil(FriendsPill.starred.picture)
+    }
 }
