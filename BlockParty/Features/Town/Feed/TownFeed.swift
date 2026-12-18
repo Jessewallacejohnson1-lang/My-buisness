@@ -251,8 +251,6 @@ final class TownFeed {
     private(set) var later: [TownFeedEntry] = []
     /// Each round of the mix, in `get_town_more`'s order: Events the list or `later` holds.
     private(set) var rounds: [[TownMoreRow]] = []
-    /// How many of the last Events the column showed each round is told (`p_last`): none of them comes in its first 20.
-    static let seam = 20
     /// A round on its way: the column ends in a card's skeleton.
     private(set) var loadingMore = false
     /// Numbers the rounds' reads, so one that a fresh order or a new account overtook never lands.
@@ -295,13 +293,14 @@ final class TownFeed {
         let mine = moreRead, round = rounds.count
         do {
             let newLater = round == 0 ? try await readLater() : later
-            // What the phone holds: the list's Events in its order (no News, no posts), then the later ones. The last
-            // ones the column showed: the list's tail before the first round, then the round before's.
+            // What the phone holds: the list's Events in its order (no News, no posts), then the later ones. What the
+            // column showed last: the list's before the first round, then the round before's; `get_town_more` keeps
+            // the tail it needs.
             let listed = shown.compactMap(\.card).map(\.id)
             let inList = Set(listed)
             let held = listed + newLater.compactMap(\.card).map(\.id).filter { !inList.contains($0) }
             let last = rounds.last.map { $0.filter { $0.kind == .again }.map(\.id) } ?? listed
-            let rows = try await readMore(round, held, Array(last.suffix(Self.seam)))
+            let rows = try await readMore(round, held, last)
             guard mine == moreRead else { return }
             if round == 0 {
                 actions?.read(newLater.compactMap(\.card))
