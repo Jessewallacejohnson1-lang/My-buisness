@@ -875,8 +875,9 @@ struct OnboardingFlow: View {
                            another: { Task { await deleteEmptyAccount() } })
         }
         // Create account's email already has an account (onboarding 69). Each way in turns the screen into Log in first,
-        // so Apple or Google with no account here gets "No account found", not a new account.
-        .sheet(isPresented: Binding(get: { form.taken }, set: { form.taken = $0 }),
+        // so Apple or Google with no account here gets "No account found", not a new account. Only over Create account:
+        // a slow answer that lands after Back stays shut, and coming back to Create account starts clean.
+        .sheet(isPresented: Binding(get: { form.taken && store.account == .create }, set: { form.taken = $0 }),
                onDismiss: { afterTaken?(); afterTaken = nil }) {
             TakenEmailSheet(password: closeTaken(to: .logIn) { submitAccount() },
                             apple: closeTaken(to: .logIn) { signIn(.apple) },
@@ -884,6 +885,7 @@ struct OnboardingFlow: View {
                             facebook: closeTaken(to: .logIn) { signIn(.facebook) },
                             forgot: closeTaken(to: .forgot) {})
         }
+        .onChange(of: store.account) { _, way in if way == .create { form.taken = false } }
         // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
             AppearanceStore.shared.holdClock("account", white)
