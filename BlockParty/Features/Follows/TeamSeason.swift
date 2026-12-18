@@ -354,7 +354,11 @@ struct TeamSeasonPage: View {
     /// The Town's colleges, whose teams keep Follow; a high school's or younger team gets a star (BP app team-pages 07,
     /// Jesse 2026-12-09). A new town adds its own, as the Town feed's `own_teams`.
     static let colleges: Set<String> = ["saint-johns", "saint-benedict"]
-    private var title: String { TeamSeasonWords.title(short: short, activity: route.activity.name) }
+    /// "Kennedy PTO": a club's or arts activity's name as its chip says it (school-feed 03, the mock).
+    private var title: String {
+        let name = route.activity.name
+        return TeamSeasonWords.title(short: short, activity: model.isSport ? name : SchoolEvents.name(name))
+    }
     /// The school's short name and logo: the page it came from, else `team_season`'s (a page opened
     /// from a link carries neither).
     private var short: String { route.team.short.isEmpty ? (model.season?.team.short ?? "") : route.team.short }
