@@ -32,8 +32,9 @@ nonisolated enum OpeningMetric {
     static let nameTop: CGFloat = 6
 
     // For you: one big card a screen wide, the next peeking.
-    /// The card is the page less this: 16 of margin, 10 of gap and 22 of the next card.
-    static let cardInset: CGFloat = 48
+    /// The card is the row's width inside its 16 pt margins less this: 354 on a 402 pt phone, 10 of gap and 22 of
+    /// the next card showing.
+    static let cardInset: CGFloat = 16
     static let cardHeight: CGFloat = 440
     static let cardCorner: CGFloat = 26
     static let cardGap: CGFloat = 10
