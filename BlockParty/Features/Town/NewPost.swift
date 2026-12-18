@@ -552,8 +552,8 @@ final class NewPostModel {
     func save(api: CommunityAPI) async -> NewPostInput? {
         guard ready, !saving else { return nil }
         #if DEBUG
-        // `-post-declined`: nothing goes up; the check says no (`PostOutbox.check`).
-        if LaunchFlags.has(.postDeclined) { return draft.input(id: id, photos: [], aspect: nil) }
+        // `-post-answer yes|no`: nothing goes up; the check answers as told (`PostOutbox.check`).
+        if LaunchFlags.has(.postAnswer) { return draft.input(id: id, photos: [], aspect: nil) }
         #endif
         saving = true
         problem = nil
@@ -667,8 +667,9 @@ final class PostOutbox {
         self.sent = sent
         let inbox = inbox ?? .shared
         #if DEBUG
-        // `-post-declined`: no without asking, for the proof of a no.
-        let asked: () async -> NewEventCheck = LaunchFlags.has(.postDeclined) ? { .declined("Keep it kind.") } : ask
+        // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
+        let told = LaunchFlags.value(.postAnswer)
+        let asked: () async -> NewEventCheck = told == nil ? ask : { told == "no" ? .declined("Keep it kind.") : .live }
         #else
         let asked = ask
         #endif

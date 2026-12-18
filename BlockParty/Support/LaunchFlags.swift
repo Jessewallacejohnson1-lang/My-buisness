@@ -263,9 +263,10 @@ nonisolated enum LaunchFlags {
         /// puts the cursor at their end, so words ending in `@b` show the `@` row (town-feed 60; your friends are the
         /// sample ones under `-town-samples`). Opening a post to edit, it replaces that post's words too.
         case newPostWords = "-new-post-words"
-        /// `-post-declined` makes New post's Post save nothing and the check answer no ("Keep it kind.") without being
-        /// asked, so the Post button shakes and the pill says "Your post didn't go up" with no live data (BP app backlog 64).
-        case postDeclined = "-post-declined"
+        /// `-post-answer yes|no` makes New post's Post save nothing and the check answer as told without being asked, so
+        /// the Post button's check and "You posted" (yes; its tap finds no post and opens Town), or its shake and "Your
+        /// post didn't go up" (no, "Keep it kind."), are recorded with no live data (BP app backlog 64).
+        case postAnswer = "-post-answer"
         /// `-notice-samples` fills the bell's screen and the hello pill's memory with the sample changes (a moved
         /// Kennedy volleyball game, Apollo's Fall Concert and more) and Marlene's sample post naming you 5 minutes ago,
         /// which opens on its own page (town-feed 60), kept apart from the phone's real ones. Pair it with
