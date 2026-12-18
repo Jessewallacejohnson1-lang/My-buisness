@@ -29,8 +29,8 @@
             }
           ],
           "glass" : true,
-          "image-name" : "bp-mark.svg",
-          "name" : "bp-mark",
+          "image-name" : "house.svg",
+          "name" : "house",
           "position" : {
             "scale" : 1.02,
             "translation-in-points" : [

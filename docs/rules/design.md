@@ -86,8 +86,7 @@ allowlist of the palettes named below). A call split across lines is still caugh
     system font **silently**; `testEveryFaceIsBundled` catches it.
     `registerBlockPartyFonts()` registers every bundled ttf, so each face self-registers.
 - **Brand artwork** `[prose]` — the app icon is Jesse's Icon Composer file
-  `BlockParty/AppIcon.icon` (2026-10-29): **"Bp!" in black on solid BP yellow (the logo's own B, a p at the logo's small-letter height, a `!` leaning 12°), flat
-  like Spotify's**, letters lifted slightly (edge highlight, 25% neutral shadow), with dark, tinted and clear looks. Edit it in Icon Composer, never by hand;
+  `BlockParty/AppIcon.icon` (2026-12-18): **a black house with a chimney on solid BP yellow `#FCE804`, soft edges, the roof reaching past the walls (Dec 18, 2026; from `house.py 3 30 52 30 1` in BP app's `references/app-icon/house/`)**, lifted slightly (edge highlight, 25% neutral shadow), with dark, tinted and clear looks. Edit it in Icon Composer, never by hand;
   `LaunchMark` is its Default export inset 36 px (see `BlockPartyMark`). The one-line
   `Wordmark` still comes from `docs/brand/source-logo-1254.png` through
   `scripts/brand/wordmark.py`, whose `AppIcon`/`LaunchMark` outputs are retired.
