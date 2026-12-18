@@ -255,7 +255,7 @@ final class Opener {
         case .mail(let url): openOutside(url)
         // Your post (backlog 64): its own page, from the Town feed's read; not there, Town.
         case .post(let id):
-            if let post = feed.shown.lazy.compactMap(\.post).first(where: { $0.id == id }) {
+            if let post = feed.post(id) {
                 push(PostRoute(post: post))
             } else {
                 open(.tab(.town))

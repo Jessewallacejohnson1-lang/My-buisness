@@ -349,7 +349,7 @@ private struct HelloItemRow: View {
             }
         // Your post, up (backlog 64): its own page while the Town feed has it.
         case .post(let post):
-            if post.up, let found = townFeed.shown.lazy.compactMap(\.post).first(where: { $0.id == post.id }) {
+            if post.up, let found = townFeed.post(post.id) {
                 NavigationLink(value: PostRoute(post: found)) { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {

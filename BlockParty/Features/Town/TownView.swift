@@ -38,7 +38,7 @@ struct TownView: View {
 
     /// Your post the check just let up, on top for the session (`PostOutbox.justPosted`), while the feed has it.
     private var justPosted: TownPost? {
-        PostOutbox.shared.justPosted.flatMap { id in townFeed.shown.lazy.compactMap(\.post).first { $0.id == id } }
+        PostOutbox.shared.justPosted.flatMap { townFeed.post($0) }
     }
 
     /// Skeleton, retry or cards: what the Town feed's cross-fade keys on.

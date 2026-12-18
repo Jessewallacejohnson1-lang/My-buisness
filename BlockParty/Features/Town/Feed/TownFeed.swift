@@ -212,6 +212,9 @@ final class TownFeed {
                   top: top)
     }
 
+    /// A neighbour's post the feed shows, by its id: your post's pill and bell row open it (BP app backlog 64).
+    func post(_ id: String) -> TownPost? { shown.lazy.compactMap(\.post).first { $0.id == id } }
+
     /// What's still on, events and news, in the database's order: not an event you hid, nor
     /// anything from a host you muted (ticket 21). A game's card carries its newest score.
     var shown: [TownFeedEntry] {

@@ -689,10 +689,10 @@ final class PostOutbox {
                 }
                 await button.answer(true) { inbox.add(.post(HelloItem.Post(sent, up: true))) }
             case .declined(let reason):
-                // The card, the shake and the pill say it at once, never while the post still falls.
+                // The card, the shake and the pill say it at once, never while the post still falls; VoiceOver hears
+                // the pill's own words as it drops.
                 await button.answer(false) {
                     if self.sent?.id == sent.id { self.sent?.state = .notPosted(reason) }
-                    AccessibilityNotification.Announcement("This post didn't go up").post()
                     inbox.add(.post(HelloItem.Post(sent, up: false)))
                 }
             case .waiting:
