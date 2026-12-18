@@ -16,18 +16,19 @@ struct SearchAtRest: View {
     @Environment(SearchModel.self) private var model
     @Environment(TownFeed.self) private var townFeed
     @Environment(FriendsBook.self) private var book
-    /// The reader's order has had its first read (landed or failed): For you's picks wait for it, so its cards never
-    /// change under a thumb when it lands. Kept once true, so a retry of a failed read doesn't bring the shimmer back.
-    @State private var orderRead = false
+    /// The reader's order as it stood when this visit began: For you picks with it, so an order that lands mid-visit
+    /// waits for the next one rather than changing the cards under a thumb. Waiting for the order's read instead left
+    /// For you shimmering for over 45 s on BP Build, signed out.
+    @State private var order: CalendarOrder?
 
     var body: some View {
         // Each minute, so an Event that started says Now and today's cards turn to tomorrow's.
         TimelineView(.everyMinute) { context in
             // Under DEBUG `-daily-hour` holds it too, so the cards can be shot at any hour.
             let now = DailyClock.now(context.date)
-            let loading = !model.eventsLoaded || !orderRead
+            let loading = !model.eventsLoaded
             let cards = model.events.compactMap(\.card)
-            let forYou = loading ? [] : SearchOpening.forYou(cards, order: model.calendar.order, now: now)
+            let forYou = loading ? [] : SearchOpening.forYou(cards, order: order, now: now)
             VStack(alignment: .leading, spacing: 0) {
                 // The map first (happening-now 09), on the map's own clock.
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
@@ -42,9 +43,7 @@ struct SearchAtRest: View {
                 }
             }
         }
-        .onChange(of: model.calendar.events != nil || model.calendar.failed, initial: true) { _, read in
-            if read { orderRead = true }
-        }
+        .visitTask { order = model.calendar.order }
         // Suggested for you reads what the Friends tab reads, on Search's own visit when it has none yet: someone who
         // opens Search before Friends still sees the people they may know.
         .visitTask { if book.suggested.isEmpty { await book.refreshSuggestions() } }
