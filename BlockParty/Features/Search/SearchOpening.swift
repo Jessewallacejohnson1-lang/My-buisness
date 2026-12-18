@@ -161,9 +161,12 @@ struct OpeningFriends: View {
     }
 
     /// What the Friends tab's Friends are going reads: the Town feed's cards and the games a friend is Going to.
-    /// Under DEBUG `-daily-samples`, its samples.
+    /// Under DEBUG `-daily-samples`, its samples; `-search-no-friends-going`, none.
     private var going: [DailyEvent] {
-        DailyEvent.sampleFriendsGoing(now: now) ?? FriendsHomePage.going(
+        #if DEBUG
+        if LaunchFlags.has(.searchNoFriendsGoing) { return [] }
+        #endif
+        return DailyEvent.sampleFriendsGoing(now: now) ?? FriendsHomePage.going(
             FriendsHomePage.cards(feed: townFeed.cards, hides: townFeed.hides, calendar: model.calendar, now: now),
             now: now)
     }
