@@ -14,6 +14,7 @@ import SwiftUI
 
 struct SearchAtRest: View {
     @Environment(SearchModel.self) private var model
+    @Environment(FriendsBook.self) private var book
 
     var body: some View {
         // Each minute, so an Event that started says Now and today's cards turn to tomorrow's.
@@ -32,5 +33,8 @@ struct SearchAtRest: View {
                            loading: loading, now: now)
             }
         }
+        // Suggested for you reads what the Friends tab reads, on Search's own visit: someone who opens Search
+        // before Friends still sees the people they may know.
+        .visitTask { await book.refreshSuggestions() }
     }
 }
