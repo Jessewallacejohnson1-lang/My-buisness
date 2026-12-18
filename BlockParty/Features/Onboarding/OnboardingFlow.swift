@@ -878,11 +878,11 @@ struct OnboardingFlow: View {
         // so Apple or Google with no account here gets "No account found", not a new account.
         .sheet(isPresented: Binding(get: { form.taken }, set: { form.taken = $0 }),
                onDismiss: { afterTaken?(); afterTaken = nil }) {
-            TakenEmailSheet(password: closeTaken({ [store] in store.open(.logIn) }, then: { submitAccount() }),
-                            apple: closeTaken({ [store] in store.open(.logIn) }, then: { signIn(.apple) }),
-                            google: closeTaken({ [store] in store.open(.logIn) }, then: { signIn(.google) }),
-                            facebook: closeTaken({ [store] in store.open(.logIn) }, then: { signIn(.facebook) }),
-                            forgot: closeTaken({ [store] in store.open(.forgot) }, then: { }))
+            TakenEmailSheet(password: closeTaken(to: .logIn) { submitAccount() },
+                            apple: closeTaken(to: .logIn) { signIn(.apple) },
+                            google: closeTaken(to: .logIn) { signIn(.google) },
+                            facebook: closeTaken(to: .logIn) { signIn(.facebook) },
+                            forgot: closeTaken(to: .forgot) {})
         }
         // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
@@ -1395,10 +1395,10 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// A tap on "You already have an account": the sheet closes, the screen moves, then `then` runs.
-    private func closeTaken(_ move: @escaping () -> Void, then: @escaping () -> Void) -> () -> Void {
+    /// A tap on "You already have an account": the sheet closes, the screen becomes `way`, then `then` runs.
+    private func closeTaken(to way: OnboardingAccount, then: @escaping () -> Void) -> () -> Void {
         {
-            afterTaken = { go(move)(); then() }
+            afterTaken = { go { [store] in store.open(way) }(); then() }
             form.taken = false
         }
     }

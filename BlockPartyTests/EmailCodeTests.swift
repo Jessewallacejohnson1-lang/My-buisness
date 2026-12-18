@@ -83,11 +83,14 @@ final class EmailCodeTests: XCTestCase {
         for answer in [FakeServer.Answer(body: #"{"id":"made-up","email":"avery@example.com","identities":[]}"#),
                        FakeServer.Answer(status: 422, body: #"{"code":422,"error_code":"email_exists"}"#)] {
             let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+            server.answers["signup"] = .init(status: 503)
+            await form.submit(.create, auth: auth) { XCTFail("went on"); return nil }
+            XCTAssertEqual(form.message, AuthStore.Words.offline)
             server.answers["signup"] = answer
             await form.submit(.create, auth: auth) { XCTFail("went on"); return nil }
             XCTAssertTrue(form.taken)
-            XCTAssertNil(form.message)
-            XCTAssertEqual(form.refusals, 0)
+            XCTAssertNil(form.message, "an earlier line doesn't stay behind the sheet")
+            XCTAssertEqual(form.refusals, 1, "no shake for taken")
             XCTAssertNil(form.codeFor)
         }
     }

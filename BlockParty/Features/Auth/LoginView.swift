@@ -178,11 +178,11 @@ final class AccountForm {
         case .create where !auth.hasAccount:
             codeFor = nil
             #if DEBUG
-            if LaunchFlags.has(.signUpTaken) { taken = true; return }
+            if LaunchFlags.has(.signUpTaken) { message = nil; taken = true; return }
             #endif
             let made = await auth.signUp(email: mail, password: password)
             if made.needsCode { askForCode(after: .create) }
-            if made.error == AuthStore.Words.taken { taken = true; return }
+            if made.error == AuthStore.Words.taken { message = nil; taken = true; return }
             refused = made.error
         case .logIn, .create:
             refused = nil
