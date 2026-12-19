@@ -73,8 +73,6 @@ final class AppSession {
         self.liveGames = liveGames ?? LiveGames(listen: { _ in })
         let chats = chats ?? ChatBook(supabase: supabase)
         self.chats = chats
-        // An alert for the chat on screen drops no banner (notifications 03).
-        Push.openChatID = { [weak chats] in chats?.open?.chatID }
         actions.memberWritten = { member in
             Task { await chats.refresh() }
             // A private Group you left isn't yours to walk back into, and one still waiting goes (start-a-group 09).
@@ -83,6 +81,8 @@ final class AppSession {
         groups.onRead = { [weak actions] in actions?.read($0) }
         groups.onChange = { [weak searchModel] in searchModel?.show($0) }
         searchModel.readGroups = { [weak groups] in await groups?.read() }
+        // A hide reached the server, which leaves it out of the calendar's read too (BP app backlog 20).
+        townFeed.hides.landed = { [weak calendar = searchModel.calendar] in Task { await calendar?.load() } }
         self.searchModel = searchModel
         calendar = searchModel.calendar
         self.friendsBook = friendsBook
@@ -156,6 +156,8 @@ final class AppSession {
         ShareCenter.shared.friends = friendsBook
         ShareCenter.shared.groups = groups
         ShareCenter.shared.actions = actions
+        // An alert for the chat on screen drops no banner (notifications 03); here for the same reason, a global.
+        Push.openChatID = { [weak chats] in chats?.open?.chatID }
         recordOpen()
         takeFollows()
         await withDiscardingTaskGroup { jobs in

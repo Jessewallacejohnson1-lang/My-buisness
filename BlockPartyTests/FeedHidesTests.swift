@@ -61,6 +61,22 @@ final class FeedHidesTests: XCTestCase {
         XCTAssertEqual(left(hides), ["a", "b", "c"])
     }
 
+    /// Each choice that reaches the server says so, so the Event calendar reads again (BP app backlog 20); one that
+    /// doesn't go through says nothing.
+    func testEachChoiceThatLandsTellsTheCalendar() async {
+        let chooser = FeedChooser()
+        let hides = newHides(chooser)
+        var landed = 0
+        hides.landed = { landed += 1 }
+        await hides.hide(id: "a", host: "Parks", mute: false)
+        XCTAssertEqual(landed, 1, "Not interested")
+        await hides.undoHide()
+        XCTAssertEqual(landed, 2, "its Undo")
+        chooser.error = URLError(.notConnectedToInternet)
+        await hides.hide(id: "b", host: "Parks", mute: true)
+        XCTAssertEqual(landed, 2, "a Mute that didn't go through")
+    }
+
     // MARK: Report (ticket 22)
 
     func testReportSendsTheReasonThenTheCardFoldsAndUndoLiftsOnlyTheHide() async throws {

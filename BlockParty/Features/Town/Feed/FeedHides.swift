@@ -47,6 +47,9 @@ final class FeedHides {
     private let readMuted: () async throws -> [MutedHost]
     /// Where your own post's Delete goes (town-feed 29).
     private let deletePost: (TownPost) async throws -> Void
+    /// A Not interested, Mute, their Undo or an Unmute reached the server: the Event calendar reads again, so the Week
+    /// on Friends, Search's calendar and Place pages agree with the Town feed (BP app backlog 20).
+    @ObservationIgnored var landed: () -> Void = {}
 
     init(choose: @escaping (FeedChoice) async throws -> String?,
          readMuted: @escaping () async throws -> [MutedHost],
@@ -126,6 +129,7 @@ final class FeedHides {
             let host = try await send.value
             if mute, let host { muteKeys[hostName] = host }
             muted = nil
+            landed()
         } catch {
             Log.network("TownFeed: \(mute ? "Mute" : "Not interested") not sent: \(error)")
             if mute { mutedNames.remove(hostName) } else { hiddenIDs.remove(id) }
@@ -151,6 +155,7 @@ final class FeedHides {
         } else {
             _ = try? await choose(.undoNotInterested(hide.id))
         }
+        landed()
     }
 
     /// The Undo line's 5 seconds are up: the card goes.
@@ -178,6 +183,7 @@ final class FeedHides {
         do {
             _ = try await choose(.unmute(host.host))
             mutedNames.remove(host.name)
+            landed()
             return true
         } catch {
             Log.network("TownFeed: Unmute not sent: \(error)")
