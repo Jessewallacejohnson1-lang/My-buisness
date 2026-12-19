@@ -296,7 +296,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             }
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : posted.waiting ? NewEventCopy.waiting : NewEventCopy.notLive,
-                              target: posted.live ? .event(posted.card) : posted.waiting ? .town : .newEvent,
+                              target: posted.live ? .event(posted.card) : posted.waiting ? .town : .newEvent(posted),
                               logo: posted.photo, photo: true)
         // Up, a tap opens it; not, New post again with why (backlog 64).
         case .post(let post):
@@ -560,17 +560,22 @@ final class HelloInbox {
             guard case .posted(let posted) = item.what, posted.waiting else { return nil }
             return posted.eventId
         }
+        // Only rows still waiting change: another freshen meanwhile may have said it already. A decided one moves to
+        // the top, stamped now.
         if !waiting.isEmpty, let statuses = await status(waiting) {
+            var decided: [HelloItem] = []
             items = items.compactMap { item in
-                guard case .posted(var posted) = item.what, waiting.contains(posted.eventId) else { return item }
+                guard case .posted(var posted) = item.what, posted.waiting, waiting.contains(posted.eventId) else { return item }
                 switch statuses[posted.eventId.lowercased()] {
                 case "approved": posted.live = true
                 case "rejected": posted.turnedDown = true
                 case nil: return nil
                 default: return item
                 }
-                return HelloItem(what: .posted(posted), at: item.at)
+                decided.append(HelloItem(what: .posted(posted), at: Date()))
+                return nil
             }
+            items += decided
             save()
         }
         for item in items {

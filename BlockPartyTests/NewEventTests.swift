@@ -322,7 +322,17 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(no.1.row(town: []).words, "Pint Night didn't go up.")
         XCTAssertEqual(no.1.row(town: []).picture, .turnedDown)
         XCTAssertEqual(no.1.message(town: [])?.text, NewEventCopy.notLive)
-        XCTAssertEqual(no.1.message(town: [])?.target, .newEvent)
+        XCTAssertEqual(no.1.message(town: [])?.target, .newEvent(no.0))
+        XCTAssertEqual(inbox.items.suffix(2).map(\.id), ["posted:yes", "posted:no"], "decided: to the top, stamped now")
+        var draft = NewEventDraft(now: Date(timeIntervalSince1970: 1_900_000_000))
+        draft.again(no.0, now: Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(draft.name, "Pint Night")
+        XCTAssertEqual(draft.place, "Bad Habit Brewing")
+        XCTAssertEqual(Town.day(draft.when), "2026-11-30")
+        XCTAssertEqual(NewEventDraft.clock(draft.when), "19:00")
+        let kept = draft.when
+        draft.again(no.0, now: Date(timeIntervalSince1970: 1_900_000_000))
+        XCTAssertEqual(draft.when, kept, "a day gone by keeps the time New post picked")
         XCTAssertTrue(try! XCTUnwrap(posted("still")).1.told, "still waiting: untouched")
 
         asked = []

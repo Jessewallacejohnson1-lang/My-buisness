@@ -160,7 +160,11 @@ struct NotificationsPage: View {
             if phase == .active { Task { await readAlerts() } }
         }
         // Your own Events' cards, read again on every visit, so their rows open with today's hearts.
-        .task { await inbox.freshen() }
+        // Review's answer for your waiting Events comes with it (break-it 03): shown here, so the pill doesn't say it.
+        .task {
+            await inbox.freshen()
+            if looking { inbox.toldAll() }
+        }
         // What you follow, read on every visit through the pill's own read (the session's client and account), so an
         // "added" row shows its own follow's picture, as the pill does (added-pill 01). A failed read keeps the
         // pictures the rows have.
@@ -353,7 +357,7 @@ private struct HelloItemRow: View {
                 NavigationLink(value: NoticeEventRoute(item: card ?? posted.card)) { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else if !posted.waiting {
-                Button { shell.newEvent() } label: { padded(words).contentShape(Rectangle()) }
+                Button { shell.newEvent(posted) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)

@@ -64,6 +64,19 @@ nonisolated struct NewEventDraft: Equatable {
         return seven > now ? seven : defaultWhen(now: now)
     }
 
+    /// Your Event turned down in Review, as it went out (BP app break-it 03): its day and time while still to come.
+    mutating func again(_ posted: HelloItem.Posted, now: Date = Date()) {
+        name = posted.title
+        place = posted.location
+        let day = posted.eventDate.split(separator: "-").compactMap { Int($0) }
+        let clock = posted.startTime.split(separator: ":").compactMap { Int($0) }
+        if day.count == 3, clock.count >= 2,
+           let at = Town.gregorian.date(from: DateComponents(year: day[0], month: day[1], day: day[2],
+                                                               hour: clock[0], minute: clock[1])), at > now {
+            when = at
+        }
+    }
+
     /// "19:00", the Town's clock. The feed reads 24-hour time; Apple's "7:00 PM" carries a narrow
     /// no-break space its reader doesn't take (`start_minutes`, migration 20261026182034).
     static func clock(_ date: Date) -> String {
@@ -851,8 +864,9 @@ struct NewPostSheet: View {
     var group: TownGroup? = nil
     /// New event on this day, from a Group page's week or Plan an Event (start-a-group 13); nil keeps the usual time.
     var day: Date? = nil
-    /// Opens with Event on: your Event turned down in Review, shared again (BP app break-it 03).
-    var asEvent = false
+    /// Opens with Event on and this Event's name, day, time and place: yours, turned down in Review, to share it
+    /// again (BP app break-it 03).
+    var again: HelloItem.Posted? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
     /// (BP app backlog 45). Else it closes as a sheet does.
     var close: (() -> Void)? = nil
@@ -1016,7 +1030,10 @@ struct NewPostSheet: View {
                 model.restore(back)
                 PostOutbox.shared.back = nil
             } else {
-                if asEvent { model.setEvent(true) }
+                if let again {
+                    model.setEvent(true)
+                    model.eventModel.draft.again(again)
+                }
                 #if DEBUG
                 // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker.
                 // Several, comma-separated, as if picked in that order (town-feed 46).
