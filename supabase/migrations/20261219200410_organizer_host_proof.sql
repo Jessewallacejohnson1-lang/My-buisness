@@ -4,10 +4,11 @@
 -- found under that name: 'St. Joseph Lions Club' (15 upcoming Events) or 'SJU Athletics' (62) could be anyone's.
 --
 --   propose_place  refuses a Town Block Party doesn't have ('proposal_bad_town'): another word skipped the name check.
---   publish_ask    an Organizer ask under a name Events arrive by (club_events.source_name, sources.name,
---                  host_entries.name) makes no page: it stays open for an agent, who makes the page and gives the
---                  asker a waiting Claim Jesse approves (Jesse's rule, business-accounts 05: an Organizer we already
---                  have becomes a Claim). A Place's ask is unchanged: card_host never finds a Place by its typed name.
+--   publish_ask    an ask under a name Events arrive by (club_events.source_name, sources.name, host_entries.name)
+--                  or a local school's name makes no page: it stays open for an agent, who checks the asker's proof,
+--                  makes the page and gives them a waiting Claim Jesse approves (Jesse's rule, business-accounts 05: an
+--                  Organizer we already have becomes a Claim). An Organizer page it does make gets source name 'ask:<id>',
+--                  so it hosts no found Event until an agent sets one after proof.
 --
 -- Copied from the live functions (20261219014249_request_answer_reaches_owner.sql,
 -- 20261208045913_place_proposal_hidden_spot.sql) with only those lines added. Roll back: apply those two again.
@@ -97,13 +98,15 @@ begin
     update public.place_proposals set state = 'declined', note = 'already here', decided_at = now() where id = p_id;
     return null;
   end if;
-  -- A host whose Events Block Party already finds: its page would be their host on every card (card_host, rank 3), so
-  -- the asker proves it first. Left open for an agent, who makes the page and links it as a waiting Claim for Jesse
+  -- A host Block Party already finds Events by, or a local school: the asker proves it first, for a Place too (its page
+  -- posts under that name). Left open for an agent, who makes the page and links it as a waiting Claim for Jesse
   -- (decide_proposal; source-registry, "An owner asked for a page"). The app says it's waiting.
-  if r.kind = 'page' and private.name_key(r.name) in (
-       select private.name_key(e.source_name) from public.club_events e where e.source_name is not null
+  if private.name_key(r.name) in (
+       select private.name_key(e.source_name) from public.club_events e
        union select private.name_key(s.name) from public.sources s
-       union select private.name_key(h.name) from public.host_entries h) then
+       union select private.name_key(h.name) from public.host_entries h
+       union select private.name_key(n) from public.teams t cross join unnest(t.school_name || t.aliases) n
+             where t.local) then
     return null;
   end if;
   if r.kind = 'place' and (p_lat is null or p_lon is null) then raise exception 'ask_needs_pin'; end if;
@@ -123,7 +126,9 @@ begin
     v_target := v_slug;
   else
     insert into public.town_pages (town, slug, name, kind, source_name, organizer, links)
-    values (r.town, v_slug, r.name, 'Organizer', r.name, true, v_links)
+    -- A source name no Event carries: an unproved page never hosts found Events, even ones that arrive under its name
+    -- later. An agent sets the Events' own once the owner proves it.
+    values (r.town, v_slug, r.name, 'Organizer', 'ask:' || r.id, true, v_links)
     returning id::text into v_target;
   end if;
   insert into public.place_claims (user_id, kind, target, state, proof, typed, decided_at)

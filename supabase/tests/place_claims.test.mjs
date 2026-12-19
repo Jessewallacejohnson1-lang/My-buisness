@@ -371,8 +371,8 @@ test('an Organizer\'s page needs no street and no pin', async () => {
   await reset();
   const id = await propose(OWNER, 'Joetown Winter Rock Festival', null, 'page');
   const page = await publish(id, null, null);
-  const [g] = (await db.query('select name, organizer, links from public.town_pages where id::text = $1', [page])).rows;
-  assert.deepEqual(g, { name: 'Joetown Winter Rock Festival', organizer: true,
+  const [g] = (await db.query('select name, organizer, links, source_name from public.town_pages where id::text = $1', [page])).rows;
+  assert.deepEqual(g, { name: 'Joetown Winter Rock Festival', organizer: true, source_name: `ask:${id}`,
                         links: [{ kind: 'instagram', url: 'https://instagram.com/joetownrocks' }] });
   assert.deepEqual([(await claimOf(OWNER)).kind, (await claimOf(OWNER)).state], ['page', 'linked']);
 });
@@ -385,6 +385,8 @@ test('an Organizer ask under a host\'s name makes no page: it waits for an agent
     values ('Pancake Breakfast', 'approved', 'St. Joseph Lions Club', current_date + 3, '08:00')`);
   const id = await propose(OWNER, 'St Joseph Lions Club', null, 'page');
   assert.equal(await publish(id, null, null), null, 'no page');
+  const place = await propose(RIVAL, 'ST. JOSEPH LIONS CLUB');
+  assert.equal(await publish(place), null, 'nor a Place posting under its name');
   assert.deepEqual([(await proposalOf(id)).state, (await claimOf(OWNER))], ['open', undefined], 'left open, nothing linked');
   assert.equal((await db.query(`select count(*)::int as n from public.town_pages where name ilike '%lions%'`)).rows[0].n, 0);
   const page = (await db.query(`insert into public.town_pages (town, slug, name, kind, source_name, organizer)
