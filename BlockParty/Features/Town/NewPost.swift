@@ -1033,6 +1033,8 @@ struct NewPostSheet: View {
                 if let again {
                     model.setEvent(true)
                     model.eventModel.draft.again(again)
+                    // New post's own place row: Share hands it to the Event (`shareEvent`).
+                    model.draft.place = again.location
                 }
                 #if DEBUG
                 // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker.
