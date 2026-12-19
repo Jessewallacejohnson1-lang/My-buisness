@@ -28,6 +28,8 @@ final class NewsPostWords {
     private(set) var words: [String: NewsCaption] = [:]
     /// Each read News with none: its card opens its post.
     private(set) var none: Set<String> = []
+    /// Each read News's place id, words or none: its card's logo and name open the place (BP app news-card-deals).
+    private(set) var places: [String: String] = [:]
     /// A read is on its way.
     private(set) var reading = false
     @ObservationIgnored private var waiting: Set<String> = []
@@ -62,8 +64,10 @@ final class NewsPostWords {
             try? await Task.sleep(for: gather)
             let ids = waiting
             if let got = try? await load(ids.sorted()) {
-                words.merge(got) { $1 }
-                none.formUnion(ids.subtracting(got.keys))
+                let said = got.filter { !$0.value.text.isEmpty }
+                words.merge(said) { $1 }
+                places.merge(got.compactMapValues(\.placeID)) { $1 }
+                none.formUnion(ids.subtracting(said.keys))
             }
             waiting.subtract(ids)
         }
@@ -82,7 +86,7 @@ extension TownNews {
     /// Its place's page, once its words are read with the place's id; the News page's header and a no-photo post's
     /// (post-card 03) open it.
     @MainActor var placeRow: FollowRow? {
-        NewsPostWords.shared.words[id]?.placeID.map {
+        NewsPostWords.shared.places[id].map {
             FollowRow(targetType: .place, targetId: $0, name: place, kind: nil, picture: picture?.url.absoluteString,
                       pictureKind: picture?.kind == .logo ? "logo" : nil)
         }

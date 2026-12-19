@@ -495,16 +495,16 @@ struct CommunityAPI {
         guard !ids.isEmpty else { return [:] }
         let rows: [Row] = try Supabase.decode(await db.rest("board_items", [
             ("select", "id,post_words,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
-            ("post_words", "not.is.null"),
         ], anon: true))
         let entries = Set(rows.compactMap(\.placeEntryId)).sorted()
         let places: [Place] = entries.isEmpty ? [] : try Supabase.decode(await db.rest("places", [
             ("select", "id,entry_id"), ("entry_id", "in.(\(entries.map { "\"\($0)\"" }.joined(separator: ",")))"),
         ], anon: true))
+        // A News with no words of its own comes with "" and its place's id, so its card's logo still opens the place.
         return Dictionary(rows.compactMap { row in
-            row.postWords.map { words in
-                (row.id, NewsCaption(text: words, placeID: places.first { $0.entryId == row.placeEntryId }?.id))
-            }
+            let place = places.first { $0.entryId == row.placeEntryId }?.id
+            guard row.postWords != nil || place != nil else { return nil }
+            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place))
         }, uniquingKeysWith: { first, _ in first })
     }
 
