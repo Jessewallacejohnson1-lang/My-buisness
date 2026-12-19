@@ -151,6 +151,28 @@ final class EventCalendarModel {
         onShow(now)
     }
 
+    // MARK: Hides
+
+    /// Not interested or Mute, as it is tapped (BP app backlog 20): out of every screen the calendar feeds at once. The
+    /// next read always lands, so an Undo brings it back.
+    func drop(_ hide: FeedHide) {
+        guard let events else { return }
+        rows = nil
+        show(events.filter { $0.item.id != hide.id && !(hide.mute && !hide.hostName.isEmpty && $0.item.hostName == hide.hostName) })
+    }
+
+    /// The hides reached the server: one read a second after the last, however fast they were tapped.
+    func reread() {
+        rereading?.cancel()
+        rereading = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await load()
+        }
+    }
+
+    @ObservationIgnored private var rereading: Task<Void, Never>?
+
     // MARK: Games
 
     /// The calendar's games the Town feed leaves out (BP app game-card 38: a game reaches the feed only for its teams'

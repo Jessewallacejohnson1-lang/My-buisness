@@ -317,7 +317,12 @@ test('an owner asks for their page, and a second ask while one is open is refuse
   const p = await proposalOf(id);
   assert.deepEqual([p.name, p.kind, p.town, p.state, p.website, p.instagram],
                    ['Joetown Winter Rock Festival', 'page', TOWN, 'open', 'joetownrocks.com', 'instagram.com/joetownrocks']);
-  await assert.rejects(propose(OWNER, 'Another Cafe'), /proposal_open/);
+  // Ticket 21: a request the AI check never read is sent again with what was typed now; once read, it's refused.
+  assert.equal(await propose(OWNER, 'Another Cafe'), id, 'a never-read request is sent again, no second row');
+  assert.equal((await proposalOf(id)).name, 'Another Cafe');
+  await db.query('update public.place_proposals set checked_at = now() where id = $1', [id]);
+  await assert.rejects(propose(OWNER, 'Third Cafe'), /proposal_open/);
+  await assert.rejects(claim(OWNER, 'own-cafe'), /claim_proposal_open/, 'a Claim waits while a request is open');
   await assert.rejects(propose(RIVAL, 'No Street Cafe', ' '), /proposal_needs_address/, 'a business gives its street');
   await assert.rejects(propose(RIVAL, 'x'), /proposal_bad_name/);
   await assert.rejects(propose(KID, 'Kid Cafe'), /claim_owner_age/);

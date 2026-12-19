@@ -355,10 +355,10 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
-        // Your post, up (backlog 64): its own page while the Town feed has it.
+        // Your post, up (backlog 64): its own page, from the Town feed or read by its id (backlog 20).
         case .post(let post):
-            if post.up, let found = townFeed.post(post.id) {
-                NavigationLink(value: PostRoute(post: found)) { padded(words).contentShape(Rectangle()) }
+            if post.up {
+                Button { shell.openPost(post.id) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)
@@ -382,6 +382,10 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
+        // Your request turned down (business-accounts 21): Add your business at Find, to send a new one.
+        case .request:
+            Button { shell.open(hello: .addBusiness) } label: { padded(words).contentShape(Rectangle()) }
+                .buttonStyle(.press(.row))
         }
     }
 

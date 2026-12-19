@@ -150,6 +150,34 @@ extension ClaimAPI {
     }
 }
 
+extension ClaimAPI {
+    /// Your Add your business request, turned down in the bell's last 7 days, with why (business-accounts 21): only
+    /// your newest, so one you sent again after it says nothing.
+    func turnedDown(now: Date = Date()) async throws -> [HelloItem.Request] {
+        struct Row: Decodable { let id: String; let name: String; let state: String; let note: String?; let decidedAt: String? }
+        let rows: [Row] = try Supabase.decode(await db.rest("place_proposals", [
+            ("select", "id,name,state,note,decided_at"), ("user_id", "eq.\(try db.userID)"),
+            ("order", "created_at.desc"), ("limit", "1")]))
+        guard let row = rows.first, row.state == "declined", let at = DateHelpers.timestamp(row.decidedAt),
+              now.timeIntervalSince(at) < Double(HelloInbox.days) * 86_400 else { return [] }
+        return [HelloItem.Request(id: row.id, name: row.name, why: Self.why(row.note), at: at)]
+    }
+
+    /// A turn-down's note in the owner's words: the server's own notes (`decide_proposal`, `publish_ask`) as the setup
+    /// says them; an agent's or the AI check's as written.
+    static func why(_ note: String?) -> String? {
+        guard let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty else { return nil }
+        return switch note {
+        case "already here": "It's already in Block Party."
+        case "someone runs it": "This business already has an owner."
+        case "the owner runs another page": "You already run a business page."
+        case "the owner was turned down there": "We couldn't confirm you run it."
+        case "the owner has another Claim waiting": "You already have a request waiting."
+        default: note
+        }
+    }
+}
+
 /// The CLAIMS line: the label at the left, "2 waiting · 4 linked ›" at the right, which opens Linked.
 struct ClaimsLabel: View {
     let waiting: Int

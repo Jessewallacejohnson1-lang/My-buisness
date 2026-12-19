@@ -460,9 +460,14 @@ final class RealLifeActions {
     }
 
     /// A page with Follow opened: reads its count and friends (`follow_card`), settled the same
-    /// way. A read that fails keeps the last one; the button works without it.
+    /// way. A read that fails keeps the last one; the button works without it, and the log says so (BP app backlog 20:
+    /// failing quietly, every page would show followers "Follow").
     func refreshFollow(_ target: FollowTarget) async {
-        guard let card = try? await readFollow(target) else { return }
+        let card: FollowCard
+        do { card = try await readFollow(target) } catch {
+            if !(error is CancellationError) { Log.network("Follow: follow_card \(target.type) \(target.id): \(error)") }
+            return
+        }
         base[Self.key(target)] = Tally(on: card.following, count: card.followers ?? 0)
         followFriends[target] = (card.friends, card.friendsCount)
         settle([Self.key(target).kind])

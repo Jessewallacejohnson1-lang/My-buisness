@@ -32,6 +32,9 @@ enum HelloDrop {
         case post(String)
         /// Your post, not up: New post again, with why (backlog 64).
         case newPost
+        /// Your Add your business request, turned down: Add your business at Find, to send a new one
+        /// (business-accounts 21).
+        case addBusiness
     }
 
     /// One Event in a count's list (hello-drop 10): its picture, title, and when · where.
@@ -432,6 +435,9 @@ struct HelloDropView: View {
     /// What it says next, and the reads behind it.
     let pill: HelloPill
     let open: @MainActor (HelloDrop.Target) -> Void
+    /// Onboarding's Done pill is up on the hello pill's spot: what arrives waits under it, and drops once it goes
+    /// (BP app backlog 20).
+    var held = false
 
     private enum Step { case hidden, hello, message }
 
@@ -565,6 +571,9 @@ struct HelloDropView: View {
         // Something found while the app is open drops when it may: a first you made at once.
         .onChange(of: pill.waiting?.id) { _, next in
             if next != nil { dropNext() }
+        }
+        .onChange(of: held) { _, held in
+            if !held, !start() { dropNext() }
         }
     }
 
@@ -898,7 +907,7 @@ extension HelloDropView {
     @discardableResult
     private func start() -> Bool {
         // The pill's yes last: it marks the day said.
-        guard HelloDrop.allowed, launch.finished, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
+        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
               !HelloDrop.later, step == .hidden, run == nil, let morning = pill.morning() else { return false }
         hello = morning.hello
         run = Task {
@@ -932,7 +941,7 @@ extension HelloDropView {
     /// Whatever the pill says next, once it may come down. Not from the background: leaving
     /// un-tells an item, and dropping it then would mark it told, unseen.
     private func dropNext() {
-        guard HelloDrop.allowed, launch.finished, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
+        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
               scenePhase != .background, step == .hidden, run == nil, let next = pill.drop() else { return }
         run = Task { await show(next, fromHello: false) }
     }
