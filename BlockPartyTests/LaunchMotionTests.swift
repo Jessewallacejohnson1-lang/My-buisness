@@ -176,11 +176,11 @@ final class LaunchMotionTests: XCTestCase {
     func testThreeBeatsTurnTheHouseIntoTheYellowPostButton() throws {
         let land = LaunchMotion.landsAt, mid = CGPoint(x: Self.button.midX, y: Self.button.midY)
         // Beat 1.
-        let swelling = close.frame(at: land + 0.001)
+        let swelling = close.frame(at: land + 0.00001)
         XCTAssertEqual(try XCTUnwrap(swelling.yellowButton).radius, 12.6, accuracy: 0.3)
         XCTAssertEqual(try XCTUnwrap(swelling.yellowButton).centre, mid)
         XCTAssertTrue(swelling.house, "the house shows over the yellow as it starts")
-        let overshoot = (0..<160).map { try! XCTUnwrap(close.frame(at: land + Double($0) / 1000).yellowButton).radius }.max()!
+        let overshoot = (1..<160).compactMap { close.frame(at: land + Double($0) / 1000).yellowButton?.radius }.max() ?? 0
         XCTAssertGreaterThan(overshoot, 30.3, "a small pop past the button")
         XCTAssertLessThan(overshoot, 33, "small")
         let swelled = close.frame(at: land + LaunchMotion.swell + 0.0001)

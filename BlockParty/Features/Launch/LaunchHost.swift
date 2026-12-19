@@ -244,7 +244,8 @@ private struct LaunchDrawing: View {
             .compositingGroup()
             .shadow(color: .black.opacity(0.17 * landing), radius: 8, x: 0, y: 5)
             .shadow(color: .black.opacity(0.10 * landing), radius: 1.5, x: 0, y: 1)
-            .opacity(frame.yellowOpacity)
+            // Gone once the yellow button covers it, so no black hairline rims the button (recorded 2026-12-19).
+            .opacity(frame.house ? frame.yellowOpacity : 0)
             // The house, drawn as a shape at its size on screen, never a picture drawn large and shrunk: Bp!
             // shrunk that way went jagged (recorded 2026-11-07, BP app references/launch-glitch). The launch
             // screen's `LaunchHouse` is this shape at 90 pt.
@@ -254,24 +255,24 @@ private struct LaunchDrawing: View {
                 .scaleEffect(frame.zoom)
                 .position(frame.centre)
                 .opacity(frame.house ? frame.markOpacity : 0)
-            // Beat 1: the yellow swells out over the landed circle and is the Post button.
-            if let button = frame.yellowButton {
-                Circle()
-                    .fill(Hue.brandDisc)
-                    .frame(width: 2 * button.radius, height: 2 * button.radius)
-                    .position(button.centre)
-                // Beat 2, the dot; beat 3, the button's own + stretching out of it, at its size on screen.
-                if frame.plus > 0 {
-                    PlusGlyph(size: max(frame.dot, frame.plus), line: frame.dot)
-                        .foregroundStyle(Hue.onBrandDisc)
-                        .position(button.centre)
-                } else if frame.dot > 0 {
-                    Circle()
-                        .fill(Hue.onBrandDisc)
-                        .frame(width: frame.dot, height: frame.dot)
-                        .position(button.centre)
-                }
-            }
+            // Beat 1: the yellow swells out over the landed circle and is the Post button. Always in the tree, shown by
+            // opacity: an `if` here left the whole launch blank on screen from the hold's end (recorded 2026-12-19).
+            let button = frame.yellowButton ?? LaunchMotion.Disc(centre: frame.centre, radius: 0)
+            Circle()
+                .fill(Hue.brandDisc)
+                .frame(width: 2 * button.radius, height: 2 * button.radius)
+                .position(button.centre)
+                .opacity(frame.yellowButton == nil ? 0 : 1)
+            // Beat 2, the dot; beat 3, the button's own + stretching out of it, at its size on screen.
+            Circle()
+                .fill(Hue.onBrandDisc)
+                .frame(width: frame.dot, height: frame.dot)
+                .position(button.centre)
+                .opacity(frame.dot > 0 && frame.plus == 0 ? 1 : 0)
+            PlusGlyph(size: max(frame.dot, frame.plus), line: frame.dot)
+                .foregroundStyle(Hue.onBrandDisc)
+                .position(button.centre)
+                .opacity(frame.plus > 0 ? 1 : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(true)
