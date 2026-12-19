@@ -22,8 +22,10 @@ import XCTest
 final class OnboardingNextBarTests: XCTestCase {
 
     /// The progress bar, by what VoiceOver reads on it.
+    /// The dashes' "Step n of 8": this adult's sign-up has the business page's dash too (BP app backlog 65), so the
+    /// loop's step n is dash n + 1 from Interests on.
     private func bar(_ app: XCUIApplication, _ step: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 7")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 8")).firstMatch
     }
 
     /// The bar's frame once it has held still for 0.3 s (the keyboard leaving carries it down).
@@ -74,9 +76,9 @@ final class OnboardingNextBarTests: XCTestCase {
         XCTAssertEqual(riding.width, app.frame.width - 32, accuracy: 0.5, "not the wide round pill")
         XCTAssertEqual(riding.height, 48, accuracy: 0.5)
         next.tap()
-        // What Mom calls you: starts on the first name, so Next may go on.
+        // What do friends call you?: starts on the first name, so Next may go on.
         let shown = app.textFields["Your name"]
-        XCTAssertTrue(shown.waitForExistence(timeout: 3), "never reached What Mom calls you")
+        XCTAssertTrue(shown.waitForExistence(timeout: 3), "never reached What do friends call you?")
         XCTAssertEqual(shown.value as? String, "Avery")
         next.tap()
         // Photo (onboarding 57): the Reference's round pill, 16 pt in from each side and 58 pt up, faded until a
@@ -96,7 +98,7 @@ final class OnboardingNextBarTests: XCTestCase {
         let no = app.buttons["No thanks"]
         XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's Birthday")
         no.tap()
-        XCTAssertTrue(bar(app, 2).waitForExistence(timeout: 3), "never reached step 2")
+        XCTAssertTrue(bar(app, 3).waitForExistence(timeout: 3), "never reached Interests")
         let home = resting(next)
         XCTAssertEqual(home.height, 48, accuracy: 0.5)   // Luma's flat pill (onboarding 34)
         XCTAssertEqual(home.width, app.frame.width - 40, accuracy: 0.5, "not every step's pill, 20 pt in from each side")
@@ -142,16 +144,16 @@ final class OnboardingNextBarTests: XCTestCase {
                 next.tap()
             case 6:
                 next.tap()
-                ContactsPrompt.allow { bar(app, 6).exists }
+                ContactsPrompt.allow { bar(app, 7).exists }
             default:
                 next.tap()
             }
-            XCTAssertTrue(bar(app, step).waitForExistence(timeout: 3), "never reached step \(step)")
+            XCTAssertTrue(bar(app, step + 1).waitForExistence(timeout: 3), "never reached step \(step)")
             XCTAssertEqual(settled(next, at: home), home, "Next bar moved on step \(step)")
         }
 
         app.buttons["Back"].tap()
-        XCTAssertTrue(bar(app, 5).waitForExistence(timeout: 3))
+        XCTAssertTrue(bar(app, 6).waitForExistence(timeout: 3))
         XCTAssertEqual(next.frame, home, "Next bar moved going back")
     }
 }

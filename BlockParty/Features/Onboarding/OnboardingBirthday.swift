@@ -16,15 +16,19 @@ nonisolated enum OnboardingAge {
         max(0, calendar.dateComponents([.year], from: birthday, to: now).year ?? 0)
     }
 
+    /// Where the wheel opens before a birthday is picked: Jan 1, 2000 (BP app backlog 65).
+    static let wheelStart = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1))!
+
     /// The day as the device keeps it and `town_profiles.birthday` takes it: "2001-10-24".
     static let day = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
 }
 
-/// The field: "Birthday · 25 years old" in the small grey label, over the date in a box. Onboarding's
+/// The field: "Birthday · 25 years old" in the small grey label, over the date in a box; with no date yet, "Birthday"
+/// over a grey "Pick your birthday" (BP app backlog 65). Onboarding's
 /// Birthday step draws it in the Big art look, a white box with a soft edge (BP app onboarding 43); the
 /// Going chat's birthday ask, on its white sheet, keeps Luma's grey box.
 struct OnboardingBirthdayField: View {
-    let date: Date
+    let date: Date?
     let now: Date
     var bigArt = false
 
@@ -33,13 +37,14 @@ struct OnboardingBirthdayField: View {
     static let cakeImage = "BirthdayCake"
 
     var body: some View {
-        let age = OnboardingAge.years(from: date, to: now)
+        let label = date.map { "Birthday · \(OnboardingAge.years(from: $0, to: now)) years old" } ?? "Birthday"
         VStack(alignment: .leading, spacing: 0) {
-            OnboardingFieldLabel("Birthday · \(age) years old", color: bigArt ? Hue.bigArtWords : Hue.inkSecondary)
-            Text(date.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: OnboardingAge.calendar.timeZone)))
+            OnboardingFieldLabel(label, color: bigArt ? Hue.bigArtWords : Hue.inkSecondary)
+            Text(date.map { $0.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: OnboardingAge.calendar.timeZone)) }
+                 ?? "Pick your birthday")
                 .font(.apple(17))
                 .monospacedDigit()
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(date == nil ? Hue.inkSecondary : Hue.ink)
                 .contentTransition(.numericText())
                 .padding(.vertical, 12)
                 .modifier(BirthdayBox(bigArt: bigArt))

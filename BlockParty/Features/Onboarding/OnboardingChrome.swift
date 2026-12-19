@@ -687,11 +687,12 @@ struct OnboardingLink: View {
     let title: String
     /// Grey words while it waits: Send code again's minute between codes (BP app onboarding-fixes 07).
     var greyed = false
+    var size: CGFloat = 15
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.apple(15, weight: .semibold))
+                .font(.apple(size, weight: .semibold))
                 .foregroundStyle(greyed ? Hue.inkSecondary : Hue.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
