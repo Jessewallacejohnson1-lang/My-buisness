@@ -552,6 +552,9 @@ nonisolated struct TownPost: Hashable, Identifiable, Sendable {
         return name + (with.isEmpty ? " is" : with) + (place.isEmpty ? "" : " at \(place)") + "."
     }
 
+    /// With a photo it draws as the post card, as a business's News does (BP app post-card 04); with none, Facebook's post.
+    var drawsAsPostCard: Bool { photo != nil }
+
     /// Every photo, the first first: what the card swipes through.
     var photos: [URL] { (photo.map { [$0] } ?? []) + morePhotos }
 

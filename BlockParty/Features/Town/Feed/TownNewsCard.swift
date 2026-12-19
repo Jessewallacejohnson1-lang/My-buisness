@@ -57,10 +57,6 @@ struct TownNewsCard: View {
     /// The post card's photos, full screen (post-card 02), and the one on show.
     @State private var photosOpen = false
     @State private var photoPage: Int?
-    /// The post card's words: "… more" opened, and their folded and whole heights, which say whether any are hidden.
-    @State private var wordsOpen = false
-    @State private var foldedHeight: CGFloat = 0
-    @State private var wholeHeight: CGFloat = 0
     @State private var likeBurst = FeedLikeBurst()
     @Namespace private var zoom
 
@@ -219,57 +215,13 @@ struct TownNewsCard: View {
     /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
     /// which opens the rest in place.
     private func postWords(named: Bool = true) -> some View {
-        let folded = !wordsOpen
-        return wordsText(named: named)
-            .lineLimit(folded ? PostCardMetric.lines : nil)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
-            // The whole of it, measured unseen, says whether the fold hides any.
-            .background(alignment: .top) {
-                wordsText(named: named).hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if folded && wholeHeight > foldedHeight + 1 {
-                    Button {
-                        withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
-                    } label: {
-                        HStack(spacing: 0) {
-                            // The words under it fade out over 26 pt, then white under "… more" itself.
-                            LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
-                                           endPoint: .trailing)
-                                .frame(width: PostCardMetric.moreFade)
-                            Text("… more")
-                                .appleFont(14)
-                                .foregroundStyle(Hue.inkSecondary)
-                                .padding(.leading, PostCardMetric.moreGap)
-                                .background(Hue.surface)
-                        }
-                        .fixedSize()
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press(.dim))
-                    .accessibilityLabel("More")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // As on Instagram, a tap anywhere on the folded words opens them: "… more" alone is under 44 pt.
-            .contentShape(Rectangle())
-            .onTapGesture {
-                guard folded && wholeHeight > foldedHeight + 1 else { return }
-                withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
-            }
+        StripWords(text: wordsText(named: named))
     }
 
-    private func wordsText(named: Bool) -> some View {
+    private func wordsText(named: Bool) -> Text {
         let said = words.words[news.id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let rest = said.isEmpty ? (news.facts ?? news.words) : said
-        let line = named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
-        return line
-            .appleFont(14)
-            .lineHeight(.multiple(factor: PostCardMetric.wordsLine))
-            .foregroundStyle(Hue.ink)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+        return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
     }
 
     // MARK: - With no photo (post-card 03)
@@ -457,6 +409,74 @@ struct TownNewsCard: View {
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo,
                    mark: .of(news.picture?.kind == .logo ? news.picture : nil, name: news.place))
+    }
+}
+
+/// A post's words in its Strip (BP app post-card 02 and 04): cut at two lines, "… more" in grey at the second line's end
+/// opening the rest in place; as on Instagram, a tap anywhere on the folded words opens them too ("… more" alone is under
+/// 44 pt). Links in the words (a neighbour's `@` names and `#` tags) take Instagram's blue.
+struct StripWords: View {
+    let text: Text
+    /// False just after a link in the words took the tap, so the tap under it doesn't also open them.
+    var opens: () -> Bool = { true }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open = false
+    /// The folded and whole heights, which say whether the fold hides any.
+    @State private var foldedHeight: CGFloat = 0
+    @State private var wholeHeight: CGFloat = 0
+
+    private var hides: Bool { !open && wholeHeight > foldedHeight + 1 }
+
+    var body: some View {
+        styled
+            .lineLimit(open ? nil : PostCardMetric.lines)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
+            .background(alignment: .top) {
+                styled.hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if hides {
+                    Button(action: unfold) {
+                        HStack(spacing: 0) {
+                            // The words under it fade out over 26 pt, then white under "… more" itself.
+                            LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
+                                           endPoint: .trailing)
+                                .frame(width: PostCardMetric.moreFade)
+                            Text("… more")
+                                .appleFont(14)
+                                .foregroundStyle(Hue.inkSecondary)
+                                .padding(.leading, PostCardMetric.moreGap)
+                                .background(Hue.surface)
+                        }
+                        .fixedSize()
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.dim))
+                    .accessibilityLabel("More")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard hides, opens() else { return }
+                unfold()
+            }
+    }
+
+    private var styled: some View {
+        text
+            .appleFont(14)
+            .lineHeight(.multiple(factor: PostCardMetric.wordsLine))
+            .foregroundStyle(Hue.ink)
+            .tint(Hue.link)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func unfold() {
+        withAnimation(reduceMotion ? nil : Motion.snappy) { open = true }
     }
 }
 

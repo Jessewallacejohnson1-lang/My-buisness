@@ -48,6 +48,10 @@ struct FeedPostCard: View {
     private var thread: CommentThread? { CommentThread.existing(post.id) }
     @State private var commentsOpen = false
     @State private var openedComments = false
+    /// The post card's photos, full screen (post-card 04), and its heart burst.
+    @State private var photosOpen = false
+    @State private var likeBurst = FeedLikeBurst()
+    @Namespace private var zoom
 
     /// Card A's measurements (checkin1.py `.fb`): 16 pt sides, a 40 pt picture 10 pt from the name, words
     /// 16 on 22 with 10 above and 12 below, the row 14 pt in, an 8 pt band. A business's News with no photo takes them
@@ -69,6 +73,21 @@ struct FeedPostCard: View {
     private var mine: Bool { given.editable(by: AuthStore.shared.userId) }
 
     var body: some View {
+        Group {
+            if sendable && post.drawsAsPostCard { postCard } else { classic }
+        }
+        .sheet(isPresented: $commentsOpen) {
+            if let thread { FeedCommentSheet(thread: thread) }
+        }
+        .task {
+            guard opensComments, !openedComments else { return }
+            openedComments = true
+            openComments()
+        }
+    }
+
+    /// Facebook's post: with no photo, and in the share sheet's picture.
+    private var classic: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .padding(.horizontal, Metric.side)
@@ -100,19 +119,181 @@ struct FeedPostCard: View {
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(isPresented: $commentsOpen) {
-            if let thread { FeedCommentSheet(thread: thread) }
-        }
-        .task {
-            guard opensComments, !openedComments else { return }
-            openedComments = true
-            openComments()
-        }
     }
 
     private func openComments() {
         _ = CommentThread.of(post, api: CommunityAPI(.app))
         commentsOpen = true
+    }
+
+    // MARK: - The post card (post-card 04)
+
+    /// A neighbour's post with a photo reads as a business's News post (BP app post-card 04; Jesse, 2026-12-15, "Yes to
+    /// number 2"): the photo in its own shape (several swipe, with the dots under them), their face and name on its top
+    /// right, the ••• white on its top left; under it, on the same rounded card, the Strip (`PostCardMetric`).
+    private var postCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A tap opens the photos once the double tap's window has closed; a double tap hearts it instead.
+            Button(action: openPhotos) {
+                PostPhotos(urls: post.photos, aspect: post.photoAspect, page: $photoPage, counter: false, zooms: true,
+                           label: post.words.isEmpty ? "Photos from \(post.poster.name)" : "Photos")
+                    .contentShape(Rectangle())
+                    .gesture(PhotoDoubleTap { heartFromPhoto(at: $0) })
+            }
+                .buttonStyle(FeedCardLinkStyle())
+                .feedCardLikeBurst(likeBurst, reduceMotion: reduceMotion)
+                .overlay(alignment: .topTrailing) { posterPill }
+                .overlay(alignment: .topLeading) { photoMenu }
+                .matchedTransitionSource(id: "photos", in: zoom)
+                .accessibilityHint("Opens the photos")
+                .onChange(of: photoPage) { _, page in if (page ?? 0) > 0 { taps?.tapped(post.id, .photo) } }
+            strip
+        }
+        .background(Hue.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
+                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+        }
+        .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
+        // A hold opens the ••• menu's own items in Apple's menu.
+        .contextMenu { holdItems }
+        .padding(.horizontal, TownFeedMetric.cardInset)
+        .fullScreenCover(isPresented: $photosOpen) {
+            CoverPhotoViewer(photos: post.photos.map { PlacePicture(url: $0, kind: .photo) }, page: $photoPage,
+                             fallbackAspect: CGFloat(post.photoAspect), zooms: true)
+                .navigationTransition(.zoom(sourceID: "photos", in: zoom))
+        }
+        .accessibilityIdentifier("post-card")
+    }
+
+    /// The row, their name and words (two lines and "… more"), then when: "2h".
+    private var strip: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let actions {
+                actionRow(actions)
+                    .padding(.top, PostCardMetric.rowTop)
+            }
+            StripWords(text: stripText, opens: { Date().timeIntervalSince(linkTappedAt) > 0.4 })
+                .padding(.top, PostCardMetric.wordsTop)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard let target = PostWords.target(url, names: post.atNames) else { return .discarded }
+                    linkTappedAt = Date()
+                    open(target)
+                    return .handled
+                })
+                .accessibilityElement(children: .combine)
+                .accessibilityActions {
+                    ForEach(links, id: \.self) { target in
+                        Button(PostWords.label(target)) { open(target) }
+                    }
+                }
+            Text(DateHelpers.ago(post.posted))
+                .appleFont(12)
+                .foregroundStyle(Hue.inkSecondary)
+                .lineLimit(1)
+                .padding(.top, PostCardMetric.whenTop)
+        }
+        .padding(.horizontal, PostCardMetric.side)
+        .padding(.bottom, PostCardMetric.bottom)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var stripText: Text {
+        let name = Text(post.poster.name).fontWeight(.semibold)
+        guard !post.words.isEmpty else { return name }
+        return Text("\(name) \(Text(PostWords.attributed(post.words, names: post.atNames)))")
+    }
+
+    /// Their name on the photo's credit pill and their face beside it, as a business's News post card has its place's
+    /// (post-card 02); a tap opens their page (or the Place's, for a post as a Place).
+    private var posterPill: some View {
+        Button(action: openPoster) {
+            HStack(spacing: HostMarkDisc.gap) {
+                PhotoCredit(names: [post.poster.name], spoken: false)
+                    .padding(-PhotoCredit.edgeInset)
+                Avatar(post.posterPhoto, size: HostMarkDisc.side)
+                    .overlay(Circle().strokeBorder(Hue.surface, lineWidth: HostMarkDisc.ring))
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
+            }
+            .frame(minHeight: PhotoChip.height)
+            .padding(PhotoChip.inset)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityLabel(post.poster.name)
+        .accessibilityHint("Opens their page")
+    }
+
+    /// Whose page the pill opens: the Place's for a post as a Place, else the neighbour's own.
+    private var posterRow: FollowRow? {
+        if let host = post.host { return host }
+        return FollowRow(targetType: .profile, targetId: post.poster.id, name: post.poster.name, kind: nil,
+                         picture: nil, pictureKind: nil)
+    }
+
+    private func openPoster() {
+        guard let row = posterRow, let opener, opener.opens(row) else { return }
+        opener.open(row)
+    }
+
+    /// The ••• white on the photo's top left (44 pt to the finger): Report stays one tap away (App Review).
+    @ViewBuilder private var photoMenu: some View {
+        Group {
+            if mine {
+                Menu {
+                    ownItems
+                } label: {
+                    FeedCardMenuGlyph(color: .white)
+                }
+                .menuStyle(.button)
+                .buttonStyle(MenuPressStyle())
+                .accessibilityLabel("More options")
+            } else {
+                FeedCardMenuButton(color: .white) { menuPresented = true }
+            }
+        }
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+        .padding(.leading, PostCardMetric.side - 4)
+        .padding(.top, PhotoChip.inset - (MeetupPillStyle.minTarget - PhotoChip.height) / 2)
+        .modifier(FeedCardMenuSheet(isPresented: $menuPresented, post: post))
+        .confirmationDialog("Delete post?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Haptics.light()
+                Task { await feed?.hides.delete(post) }
+            }
+        } message: {
+            Text("You can't undo this.")
+        }
+    }
+
+    @ViewBuilder private var ownItems: some View {
+        if let feed {
+            Button(PostEditCopy.edit, systemImage: "pencil") { feed.hides.editing = post }
+        }
+        Button(PostEditCopy.delete, systemImage: "trash", role: .destructive) { deleting = true }
+    }
+
+    /// Held: your own post's Edit and Delete; someone else's Share, then the ••• sheet (Not interested, Report).
+    @ViewBuilder private var holdItems: some View {
+        if mine {
+            ownItems
+        } else {
+            Button("Share", systemImage: "square.and.arrow.up", action: share)
+            Button("More options", systemImage: "ellipsis") { menuPresented = true }
+        }
+    }
+
+    private func openPhotos() {
+        taps?.tapped(post.id, .photo)
+        photosOpen = true
+    }
+
+    /// The photo's double tap: hearts, never un-hearts, with the heart burst where it landed; signed out, nothing.
+    private func heartFromPhoto(at point: CGPoint) {
+        guard let actions, actions.canAct else { return }
+        if !actions.heart(post).isHearted { actions.toggleHeart(post) }
+        likeBurst.fire(at: point)
     }
 
     // MARK: - Header
