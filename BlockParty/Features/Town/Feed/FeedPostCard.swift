@@ -79,6 +79,15 @@ struct FeedPostCard: View {
         .sheet(isPresented: $commentsOpen) {
             if let thread { FeedCommentSheet(thread: thread) }
         }
+        .modifier(FeedCardMenuSheet(isPresented: $menuPresented, post: post))
+        .confirmationDialog("Delete post?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Haptics.light()
+                Task { await feed?.hides.delete(post) }
+            }
+        } message: {
+            Text("You can't undo this.")
+        }
         .task {
             guard opensComments, !openedComments else { return }
             openedComments = true
@@ -141,11 +150,12 @@ struct FeedPostCard: View {
                     .gesture(PhotoDoubleTap { heartFromPhoto(at: $0) })
             }
                 .buttonStyle(FeedCardLinkStyle())
+                // On the photos alone: after the overlays, the ••• and the pill said it too.
+                .accessibilityHint("Opens the photos")
                 .feedCardLikeBurst(likeBurst, reduceMotion: reduceMotion)
                 .overlay(alignment: .topTrailing) { posterPill }
                 .overlay(alignment: .topLeading) { photoMenu }
                 .matchedTransitionSource(id: "photos", in: zoom)
-                .accessibilityHint("Opens the photos")
                 .onChange(of: photoPage) { _, page in if (page ?? 0) > 0 { taps?.tapped(post.id, .photo) } }
             strip
         }
@@ -168,7 +178,7 @@ struct FeedPostCard: View {
         .accessibilityIdentifier("post-card")
     }
 
-    /// The row, their name and words (two lines and "… more"), then when: "2h".
+    /// The row, their name line and words (two lines and "… more"), then when and who sees it: "2h · Public".
     private var strip: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let actions {
@@ -189,7 +199,7 @@ struct FeedPostCard: View {
                         Button(PostWords.label(target)) { open(target) }
                     }
                 }
-            Text(DateHelpers.ago(post.posted))
+            Text(subLine)
                 .appleFont(12)
                 .foregroundStyle(Hue.inkSecondary)
                 .lineLimit(1)
@@ -200,10 +210,18 @@ struct FeedPostCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Facebook's name line ("**Marlene** is with **Sam** at **Sal's**."), the names and the Place in semibold, then the words.
     private var stripText: Text {
-        let name = Text(post.poster.name).fontWeight(.semibold)
-        guard !post.words.isEmpty else { return name }
-        return Text("\(name) \(Text(PostWords.attributed(post.words, names: post.atNames)))")
+        var line = Text("")
+        var rest = Substring(post.line)
+        let bolds = boldNames
+        while let r = bolds.compactMap({ rest.range(of: $0) }).min(by: { $0.lowerBound < $1.lowerBound }) {
+            line = Text("\(line)\(String(rest[..<r.lowerBound]))\(Text(String(rest[r])).fontWeight(.semibold))")
+            rest = rest[r.upperBound...]
+        }
+        line = Text("\(line)\(String(rest))")
+        guard !post.words.isEmpty else { return line }
+        return Text("\(line) \(Text(PostWords.attributed(post.words, names: post.atNames)))")
     }
 
     /// Their name on the photo's credit pill and their face beside it, as a business's News post card has its place's
@@ -222,6 +240,8 @@ struct FeedPostCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish))
+        // A long name cuts short of the ••• on the left.
+        .padding(.leading, PostCardMetric.side + 44)
         .accessibilityLabel(post.poster.name)
         .accessibilityHint("Opens their page")
     }
@@ -254,18 +274,11 @@ struct FeedPostCard: View {
                 FeedCardMenuButton(color: .white) { menuPresented = true }
             }
         }
-        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+        // Two shadows, so it holds its edge on a pale sky.
+        .shadow(color: .black.opacity(0.45), radius: 2, y: 0.5)
+        .shadow(color: .black.opacity(0.3), radius: 6, y: 1)
         .padding(.leading, PostCardMetric.side - 4)
         .padding(.top, PhotoChip.inset - (MeetupPillStyle.minTarget - PhotoChip.height) / 2)
-        .modifier(FeedCardMenuSheet(isPresented: $menuPresented, post: post))
-        .confirmationDialog("Delete post?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Haptics.light()
-                Task { await feed?.hides.delete(post) }
-            }
-        } message: {
-            Text("You can't undo this.")
-        }
     }
 
     @ViewBuilder private var ownItems: some View {
@@ -330,10 +343,7 @@ struct FeedPostCard: View {
                 // Your own post (town-feed 44; Jesse at Check-in 1: "i agree"): Apple's menu from the •••, Edit and then
                 // Delete in red, which asks first in Apple's dialog (the `isPresented` form 26.5 has).
                 Menu {
-                    if let feed {
-                        Button(PostEditCopy.edit, systemImage: "pencil") { feed.hides.editing = post }
-                    }
-                    Button(PostEditCopy.delete, systemImage: "trash", role: .destructive) { deleting = true }
+                    ownItems
                 } label: {
                     FeedCardMenuGlyph()
                 }
@@ -341,17 +351,8 @@ struct FeedPostCard: View {
                 .menuStyle(.button)
                 .buttonStyle(MenuPressStyle())
                 .accessibilityLabel("More options")
-                .confirmationDialog("Delete post?", isPresented: $deleting, titleVisibility: .visible) {
-                    Button("Delete", role: .destructive) {
-                        Haptics.light()
-                        Task { await feed?.hides.delete(post) }
-                    }
-                } message: {
-                    Text("You can't undo this.")
-                }
             } else if sendable {
                 FeedCardMenuButton { menuPresented = true }
-                    .modifier(FeedCardMenuSheet(isPresented: $menuPresented, post: post))
             }
         }
     }
@@ -360,11 +361,16 @@ struct FeedPostCard: View {
     private var nameLine: AttributedString {
         var line = AttributedString(post.line)
         line.font = .sans(15)
-        let tagged = post.tagged.count > 2 ? [post.tagged[0].name, "\(post.tagged.count - 1) others"] : post.tagged.map(\.name)
-        for bold in [post.poster.name] + tagged + [post.place ?? ""] where !bold.isEmpty {
+        for bold in boldNames {
             if let range = line.range(of: bold) { line[range].font = .sansSemibold(15) }
         }
         return line
+    }
+
+    /// The poster, the friends they're with and the Place, as the name line says them.
+    private var boldNames: [String] {
+        let tagged = post.tagged.count > 2 ? [post.tagged[0].name, "\(post.tagged.count - 1) others"] : post.tagged.map(\.name)
+        return ([post.poster.name] + tagged + [post.place ?? ""]).filter { !$0.isEmpty }
     }
 
     /// "2h · Public", or "· Friends" when only friends see it.
