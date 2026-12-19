@@ -10,8 +10,8 @@
 //  cropped off.
 //
 //  The icon (Dec 18, 2026 revision) is Jesse's Icon Composer file, `BlockParty/AppIcon.icon`:
-//  a black house with a chimney on solid BP yellow, soft edges (`house.py 3 30 52 30 1` in BP app's
-//  `references/app-icon/house/`), lifted slightly (edge highlight, soft shadow), with its own dark,
+//  a black house with a chimney on solid BP yellow, curvy edges and round corners (`curvy.svg` in BP app's
+//  `references/app-icon/chunky/`), lifted slightly (edge highlight, soft shadow), with its own dark,
 //  tinted and clear looks. `DailyMark` and the opening animation stay Bp! until their own mock.
 //  It replaced "Bp!" (Oct 29), which replaced the stacked "Block / Party." of Oct 8, the one-line
 //  wordmark lockup of Sep 19 and the Aug 25 wave figure; those masters are retired.

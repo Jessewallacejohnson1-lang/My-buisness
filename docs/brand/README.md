@@ -1,7 +1,7 @@
 # Block Party — the mark
 
 The app icon is Jesse's Icon Composer file `BlockParty/AppIcon.icon`:
-a black house with a chimney on solid BP yellow `#FCE804`, soft edges, the roof reaching past the walls (Dec 18, 2026; from `house.py 3 30 52 30 1` in BP app's `references/app-icon/house/`), lifted slightly by Apple's edge highlight and a 25% neutral shadow, with dark, tinted and clear looks.
+a black house with a chimney on solid BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in BP app's `references/app-icon/chunky/`), lifted slightly by Apple's edge highlight and a 25% neutral shadow, with dark, tinted and clear looks.
 Edit it in Icon Composer. `DailyMark` and the opening animation stay Bp! until their own mock. It replaced `Bp!` (Oct 29, 2026).
 `LaunchMark` (the icon inside the app) is its Default export inset 36 px, corners
 filled flat yellow. It replaced the stacked `Block` / `Party.` of Oct 8 and the
