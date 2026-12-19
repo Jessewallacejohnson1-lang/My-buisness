@@ -669,6 +669,22 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 0, "the Town feed, not the last Event page")
     }
 
+    /// A post's link (backlog 80) waits for the app to be ready, then opens the post for whoever may see it, else Town.
+    func testAPostsLinkWaitsThenOpensThePostOrTown() async {
+        let (opener, _, _, _, _) = await made(tab: .search)
+        let id = "5b2c3d4e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+        let post = TownPost(id: id, poster: .init(id: "sam-1", name: "Sam Rivera"), words: "Snow day", posted: now,
+                            leavesAt: now.addingTimeInterval(86_400))
+        opener.readPost = { $0 == id ? post : nil }
+        var waiting = Opener.Waiting()
+        XCTAssertTrue(waiting.opened(PostLink.link(for: id.uppercased())!, signedOut: false))
+        XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+        XCTAssertEqual(opener.last, .push(PostRoute(post: post)))
+        await opener.open(.postLink("9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"))?.value
+        XCTAssertEqual(opener.last, .tab(.town), "not shown to you: Town")
+    }
+
     /// At a cold start the list on screen is the one kept on the phone: a link to an Event it lacks reads the feed
     /// once more, and opens its page when that read has it.
     func testAnEventsLinkReadsTheFeedOnceMoreFirst() async {

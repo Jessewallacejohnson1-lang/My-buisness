@@ -305,6 +305,9 @@ nonisolated enum Hue {
     static let followGlass  = Color(hex: 0xFFFFFF, alpha: 0.45)
     /// That glass as it shows over the night, measured on BP Build (iOS 26.5): the ground `LogoInk` reads a logo's ink against.
     static let followGlassSeen = Color(hex: 0xD3D4E0)
+    /// A post's ••• sheet (BP app backlog 80, mock `references/walk-small-fixes/` e "New"): Apple's sheet glass tinted
+    /// warm white, the mock's own rgba(255, 252, 240, 0.72).
+    static let menuGlass    = Color(hex: 0xFFFCF0, alpha: 0.72)
     /// The glass behind a pale logo that vanishes on the milky one: the night's own colour, so it shows dark.
     static let followGlassDark = Color(hex: 0x171B30, alpha: 0.8)
 

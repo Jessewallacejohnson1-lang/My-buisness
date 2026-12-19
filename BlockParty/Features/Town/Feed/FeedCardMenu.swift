@@ -16,8 +16,14 @@
 //  halfway; a solid surface keeps iOS 26 and 27 alike.
 //
 //  Not interested and Mute (ticket 21, mock https://claude.ai/artifact/HAJWN4Zj2Xh4wAeJA5UNcg)
-//  sit in their own group under Edit your interests, Instagram's crossed-out eye beside the
-//  first. Either closes the sheet; the card goes once it has closed (`FeedCardMenuSheet`).
+//  sit in their own group, Instagram's crossed-out eye beside the first. Either closes the sheet;
+//  the card goes once it has closed (`FeedCardMenuSheet`). Edit your interests left every sheet
+//  (BP app backlog 80, Jesse 2026-12-18).
+//
+//  A neighbour's post's ••• (backlog 80, mock `references/walk-small-fixes/` e "New", Facebook's
+//  ••• sheet the Reference) is Apple's own sheet glass, tinted warm white, which iOS 26 floats in
+//  from the screen's edges at this height: the reason small on top, Interested and Not interested,
+//  then Copy link and Report, then Something went wrong (`PostMenu`).
 //
 //  Report (ticket 22, mock https://claude.ai/artifact/JrbAPcf2yQaf8bfH1CKppP) ends that group in
 //  red, as Instagram's does (BP app references/report/). It slides the same sheet to the reasons,
@@ -35,6 +41,7 @@
 
 import CoreLocation
 import SwiftUI
+import UIKit
 
 struct FeedCardMenu: View {
     let why: String
@@ -50,11 +57,12 @@ struct FeedCardMenu: View {
     var opensOnReasons = false
     /// Wrong info asks for a note (backlog 26): only with a real account, as the server keeps none without one.
     var asksNote = false
+    /// A neighbour's post (backlog 80): its glass menu in place of the grey one.
+    var post: PostMenu? = nil
 
     private enum Pane { case menu, reasons, note, thanks }
 
     @State private var height: CGFloat = 220
-    @State private var editingInterests = false
     /// nil until a row moves it: the menu, or the reasons when it opens on them.
     @State private var pane: Pane?
     @State private var sending: ReportReason?
@@ -85,15 +93,15 @@ struct FeedCardMenu: View {
             case .thanks: thanks.transition(slide)
             }
         }
-        .padding(.horizontal, 16)
+        // The post's glass rows run 6 pt from its edge, the mock's; the grey groups 16.
+        .padding(.horizontal, post == nil ? 16 : 6)
         .padding(.bottom, 16)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
         // The note is a full page, as Nextdoor's: at its own height the keyboard pushed the sheet down, then up again.
         .presentationDetents([pane == .note ? .large : .height(height)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Hue.surface)
-        .sheet(isPresented: $editingInterests) { FeedInterestEditorDestination() }
+        .modifier(MenuGround(glass: post != nil))
     }
 
     private var slide: AnyTransition {
@@ -115,7 +123,80 @@ struct FeedCardMenu: View {
         withAnimation(.spring(response: 0.42, dampingFraction: 1)) { pane = next }
     }
 
-    private var menu: some View {
+    @ViewBuilder private var menu: some View {
+        if let post { postMenu(post) } else { greyMenu }
+    }
+
+    // MARK: A post's glass menu (backlog 80)
+
+    /// The mock's rows: the reason small and centred, then three groups split by a faint 8 pt band.
+    private func postMenu(_ post: PostMenu) -> some View {
+        VStack(spacing: 0) {
+            Text(why)
+                .font(.sans(13))
+                .foregroundStyle(Hue.inkSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.top, 25)
+                .padding(.bottom, 10)
+            if let onHide {
+                // `menu-interested`
+                postRow("plus.circle", "Interested", "More posts like this") { post.interested?() }
+                // `menu-not-interested`
+                postRow("minus.circle", "Not interested", "Fewer posts like this") { onHide(false) }
+                band
+            }
+            // `menu-copy-link`
+            postRow("link", "Copy link") {
+                if let link = post.link { UIPasteboard.general.url = link }
+            }
+            if onReport != nil {
+                // `menu-report`
+                postRow("exclamationmark.bubble", "Report", tint: Hue.report, closes: false) { go(.reasons) }
+            }
+            band
+            // `menu-went-wrong`
+            postRow("ant", "Something went wrong") { openURL(post.mail) }
+        }
+    }
+
+    private var band: some View {
+        Rectangle().fill(Hue.ink.opacity(0.05)).frame(height: 8).padding(.vertical, 4)
+    }
+
+    private func postRow(_ icon: String, _ title: String, _ line: String? = nil, tint: Color = Hue.ink,
+                         closes: Bool = true, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            if closes {
+                Haptics.light()
+                dismiss()
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.sans(20))
+                    .frame(width: Metric.iconWidth)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.sans(17))
+                    if let line {
+                        Text(line).font(.sans(13)).foregroundStyle(Hue.inkSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.row))
+    }
+
+    // MARK: The grey menu (News, and a held Town card's Report)
+
+    private var greyMenu: some View {
         VStack(spacing: 0) {
             VStack(spacing: 6) {
                 Text("Why you're seeing this")
@@ -131,28 +212,6 @@ struct FeedCardMenu: View {
             .padding(.horizontal, 8)
             .padding(.top, Metric.titleTop)
             .padding(.bottom, 20)
-
-            group {
-                Button { editingInterests = true } label: {
-                    HStack(spacing: Metric.iconGap) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.sans(20))
-                            .frame(width: Metric.iconWidth)
-                        Text("Edit your interests")
-                            .font(.sans(17))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.right")
-                            .font(.sansSemibold(13))
-                            .foregroundStyle(Hue.inkSecondary)
-                    }
-                    .foregroundStyle(Hue.ink)
-                    .padding(.leading, Metric.rowLeading)
-                    .padding(.trailing, 16)
-                    .frame(minHeight: Metric.rowHeight)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.row))
-            }
 
             if let onHide {
                 group {
@@ -452,6 +511,40 @@ struct FeedCardMenu: View {
     }
 }
 
+/// What a neighbour's post's ••• adds (backlog 80): Interested (nil signed out), its link, and the mail Something went
+/// wrong opens.
+struct PostMenu {
+    var interested: (() -> Void)?
+    let link: URL?
+    let mail: URL
+
+    /// The menu's top line: a Friends-only post's poster by first name, else where it was posted (Jesse, 2026-12-18).
+    static func why(_ post: TownPost) -> String {
+        guard post.friendsOnly else { return "Posted in \(Town.everyday)" }
+        let first = post.poster.name.split(separator: " ").first.map(String.init) ?? post.poster.name
+        return "You're friends with \(first)"
+    }
+
+    /// The bug row's email: what went wrong, with the post's link when it has one.
+    static func mail(link: URL?) -> URL {
+        PhotoReport.mail(subject: "Something went wrong",
+                         body: "What went wrong:\n\n" + (link.map { "On this post: \($0.absoluteString)" } ?? ""))
+    }
+}
+
+/// The sheet's ground: Apple's own glass under the warm white tint for a post, else the grey menu's solid surface.
+private struct MenuGround: ViewModifier {
+    let glass: Bool
+
+    func body(content: Content) -> some View {
+        if glass {
+            content.background(Hue.menuGlass.ignoresSafeArea())
+        } else {
+            content.presentationBackground(Hue.surface)
+        }
+    }
+}
+
 /// A Town card's ••• sheet with Not interested and Mute (ticket 21): the choice waits until the
 /// sheet has closed, so the card it hangs on isn't taken away under it. Off the Town feed (no
 /// `TownFeed` around) or signed out, the sheet has neither row. A News post's sheet (news-menu)
@@ -486,7 +579,7 @@ struct FeedCardMenuSheet: ViewModifier {
         _isPresented = isPresented
         id = post.id
         hostName = ""
-        why = "Posted in \(Town.everyday)"
+        why = PostMenu.why(post)
         report = nil
         card = nil
         self.post = post
@@ -511,8 +604,15 @@ struct FeedCardMenuSheet: ViewModifier {
                          onHide: onHide,
                          reasons: card.map { ReportReason.offered(photo: report != nil, found: $0.found) }
                             ?? (post == nil ? [] : ReportReason.offered(photo: false, found: false)),
-                         onReport: onReport, opensOnReasons: reasonsFirst, asksNote: actions.hasAccount)
+                         onReport: onReport, opensOnReasons: reasonsFirst, asksNote: actions.hasAccount,
+                         post: post.map(postMenu))
         }
+    }
+
+    private func postMenu(_ post: TownPost) -> PostMenu {
+        let link = PostLink.link(for: post.id)
+        let interested: (() -> Void)? = canAct ? { [feed, id] in Task { await feed?.hides.interested(id: id) } } : nil
+        return PostMenu(interested: interested, link: link, mail: PostMenu.mail(link: link))
     }
 
     private var canAct: Bool { feed != nil && actions.canAct }

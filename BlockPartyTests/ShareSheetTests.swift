@@ -312,6 +312,25 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertNil(YourCode.userID(from: EventLink.link(for: Self.realID)!))
     }
 
+    /// A post's link (backlog 80) is the website's `/p/<id>` and reads back as its post; nothing else does.
+    func testAPostsLinkNamesItAndNothingElse() {
+        XCTAssertEqual(PostLink.link(for: Self.realID.uppercased())?.absoluteString, "https://blockpartymn.com/p/\(Self.realID)")
+        XCTAssertEqual(PostLink.postID(from: URL(string: "https://www.blockpartymn.com/p/\(Self.realID)")!), Self.realID)
+        XCTAssertNil(PostLink.postID(from: EventLink.link(for: Self.realID)!))
+        XCTAssertNil(EventLink.eventID(from: PostLink.link(for: Self.realID)!))
+        XCTAssertNil(PostLink.link(for: "sample-post-1"), "a sample has no link")
+    }
+
+    /// Its ••• names a friend's Friends-only post's poster by first name, else the town (backlog 80).
+    func testAPostsMenuSaysWhyItIsThere() {
+        var post = TownPost(id: "p1", poster: .init(id: "a", name: "Avery Test"), words: "Snow day", posted: .now,
+                            leavesAt: .now)
+        XCTAssertEqual(PostMenu.why(post), "Posted in \(Town.everyday)")
+        post.friendsOnly = true
+        XCTAssertEqual(PostMenu.why(post), "You're friends with Avery")
+        XCTAssertTrue(PostMenu.mail(link: PostLink.link(for: Self.realID)).absoluteString.hasPrefix("mailto:"))
+    }
+
     // MARK: A place (BP app place-pages 11)
 
     /// A place's share shows its name and what it is over its own photo, never its logo, and Copy link adds the website.
