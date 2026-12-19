@@ -517,8 +517,8 @@ struct FriendsHomePage: View {
         var rows = accepted.map(Row.accepted)
         rows += going.map(Row.goingCard)
         if !requests.isEmpty { rows.append(.requests) }
-        let nobody = nobody(friends: friends, requests: requests, going: going)
-        if nobody { rows.append(.ways) }
+        let empty = nobody(friends: friends, requests: requests, going: going)
+        if empty { rows.append(.ways) }
         if !friends.isEmpty {
             rows += [.title("Your friends", more: friends.count < allFriends ? .allFriends : nil)] + friends.map(Row.friend)
         }
@@ -526,7 +526,7 @@ struct FriendsHomePage: View {
         if !suggested.isEmpty {
             rows += [.title("Suggested for you", more: nil)] + suggested.prefix(FriendsMetric.suggestionsShown).map(Row.suggestion)
         }
-        if !nobody { rows.append(.ways) }
+        if !empty { rows.append(.ways) }
         return rows
     }
 
