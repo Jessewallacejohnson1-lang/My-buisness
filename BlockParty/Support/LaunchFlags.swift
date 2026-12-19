@@ -167,10 +167,10 @@ nonisolated enum LaunchFlags {
         /// down. Nothing here can scroll, so without it that state can't be screenshotted; pair with `-feed-scrolled`
         /// for content under the band. It wins over `-feed-bar-back`.
         case headerCollapsed = "-header-collapsed"
-        /// `-hello-crowd town|place|plain` (with `-town-samples -claim linked`): 8 s after launch the pill reads your Events'
-        /// crowds and drops one (business-accounts 28): Bad Habit Brewing's town record (212 Going), its own record (148)
-        /// or a plain thank-you (64), the other two waiting behind the bell. The pill's memory starts empty, as
-        /// `-hello-later`'s; the day's hello stays away.
+        /// `-hello-crowd town|place|plain|all` (with `-town-samples -claim linked`): 14 s after launch the pill reads
+        /// your Events' crowds and drops one (business-accounts 28): Bad Habit Brewing's town record (212 Going), its
+        /// own record (148) or a plain thank-you (64); `all` reads all three, the oldest dropping and the rest behind
+        /// the bell. The pill's memory starts empty, as `-hello-later`'s; the day's hello stays away.
         case helloCrowd = "-hello-crowd"
         /// `-hello-drop` shows the hello pill on every launch, 8 s after launch so a recording that starts after launch
         /// (eyes.py settles 6 s) sees it drop. Any other launch flag keeps the day's hello away (except

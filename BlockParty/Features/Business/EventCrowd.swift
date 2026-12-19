@@ -161,17 +161,29 @@ enum CrowdLines {
 /// yellow and black.
 enum LogoConfetti {
     static func colors(_ image: CGImage, most: Int = 3) -> [UInt32] {
-        let side = 64
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        let drew: Bool = pixels.withUnsafeMutableBytes { raw in
-            guard let context = CGContext(data: raw.baseAddress, width: side, height: side, bitsPerComponent: 8,
-                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+        // Drawn at 256, then each 4 x 4 block averaged to 64 x 64: a box shrink, so a share near a line (Bad Habit
+        // Brewing's black, 12%) comes out as palette.py's proof did, whatever the logo's own size.
+        let side = 64, big = side * 4
+        var large = [UInt8](repeating: 0, count: big * big * 4)
+        let drew: Bool = large.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(data: raw.baseAddress, width: big, height: big, bitsPerComponent: 8,
+                                          bytesPerRow: big * 4, space: CGColorSpaceCreateDeviceRGB(),
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             context.interpolationQuality = .high
-            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: big, height: big))
             return true
         }
         guard drew else { return [] }
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        for y in 0..<side {
+            for x in 0..<side {
+                for c in 0..<4 {
+                    var sum = 0
+                    for dy in 0..<4 { for dx in 0..<4 { sum += Int(large[((y * 4 + dy) * big + x * 4 + dx) * 4 + c]) } }
+                    pixels[(y * side + x) * 4 + c] = UInt8(sum / 16)
+                }
+            }
+        }
         var buckets: [Int: [(Double, Double, Double)]] = [:]
         var dark = 0, total = 0
         for p in stride(from: 0, to: pixels.count, by: 4) {

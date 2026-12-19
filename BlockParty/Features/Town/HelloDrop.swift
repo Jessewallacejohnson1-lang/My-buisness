@@ -380,7 +380,7 @@ enum HelloDrop {
         LaunchFlags.has(.helloWelcome)
     }
 
-    /// DEBUG `-hello-crowd town|place|plain`: your Events' crowds are read 8 s after launch, that one first.
+    /// DEBUG `-hello-crowd town|place|plain`: your Events' crowds are read 14 s after launch, that one first.
     static var debugCrowd: String? {
         LaunchFlags.value(.helloCrowd)
     }
@@ -535,7 +535,7 @@ struct HelloDropView: View {
             #if DEBUG
             if HelloDrop.debugCrowd != nil {
                 UserDefaults.standard.set(Town.day(Date()), forKey: HelloDrop.dayKey)
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .seconds(14))
                 await pill.readClaims()
                 return
             }
