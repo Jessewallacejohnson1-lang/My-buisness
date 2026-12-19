@@ -666,7 +666,8 @@ final class PostOutbox {
     /// start reading with the check, so the line never holds it up. The task is a test's to wait on.
     @discardableResult
     func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads? = nil,
-               ask: @escaping () async -> NewEventCheck, live: @escaping () async -> Void) -> Task<Void, Never> {
+               ask: @escaping () async -> (check: NewEventCheck, kind: String?),
+               live: @escaping () async -> Void) -> Task<Void, Never> {
         self.sent = sent
         let inbox = inbox ?? .shared
         // Made here, not as the default: its main-actor closures in a default argument are a warning, and GitHub's
@@ -674,14 +675,16 @@ final class PostOutbox {
         let lines = lines ?? PostLines.Reads()
         let found = PostLines.Found(lines, post: sent.id)
         #if DEBUG
-        // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
+        // `-post-answer yes|no|yes:<kind>`: the answer without asking, for a proof with no live data.
         let told = LaunchFlags.value(.postAnswer)
-        let asked: () async -> NewEventCheck = told == nil ? ask : { told == "no" ? .declined("Keep it kind.") : .live }
+        let asked: () async -> (check: NewEventCheck, kind: String?) = told == nil ? ask : {
+            told == "no" ? (.declined("Keep it kind."), nil) : (.live, told?.split(separator: ":").dropFirst().first.map(String.init))
+        }
         #else
         let asked = ask
         #endif
         return Task {
-            let answer = await asked()
+            let (answer, kind) = await asked()
             guard self.sent?.id == sent.id else { return }
             switch answer {
             case .live:
@@ -697,7 +700,8 @@ final class PostOutbox {
                 await button.answer(true) {
                     let context = PostLines.Context(now: lines.now(), photos: sent.photos.count,
                                                     place: sent.placeID.map { ($0, sent.name) }, name: lines.name(),
-                                                    own: found.own, weather: found.weather, town: lines.town())
+                                                    own: found.own, weather: found.weather, town: lines.town(),
+                                                    read: PostLines.Kind(read: kind))
                     inbox.add(.post(HelloItem.Post(sent, up: true, line: PostLines.pick(context, phone: lines.phone))))
                 }
             case .declined(let reason):

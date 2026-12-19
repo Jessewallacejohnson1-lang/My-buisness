@@ -265,7 +265,8 @@ nonisolated enum LaunchFlags {
         case newPostWords = "-new-post-words"
         /// `-post-answer yes|no` makes New post's Post save nothing and the check answer as told without being asked, so
         /// the Post button's check and "You posted" (yes; its tap finds no post and opens Town), or its shake and "Your
-        /// post didn't go up" (no, "Keep it kind."), are recorded with no live data (BP app backlog 64).
+        /// post didn't go up" (no, "Keep it kind."), are recorded with no live data (BP app backlog 64). `yes:<kind>`
+        /// answers yes with the post check's kind (`pet`, `sadNews`...), so its line is recorded (backlog 74).
         case postAnswer = "-post-answer"
         /// `-notice-samples` fills the bell's screen and the hello pill's memory with the sample changes (a moved
         /// Kennedy volleyball game, Apollo's Fall Concert and more) and Marlene's sample post naming you 5 minutes ago,
