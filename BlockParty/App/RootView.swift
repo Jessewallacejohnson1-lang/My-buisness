@@ -510,7 +510,7 @@ struct MainTabsView: View {
         let lines = PostLines.Reads(own: { await api.myPosts(leaving: $0) },
                                     weather: { await EventWeather.days(at: NowMapFrame.center) },
                                     town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
-        PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewEvent(sent.id) }) {
+        PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
             await townFeed.reload()
         }
     }
