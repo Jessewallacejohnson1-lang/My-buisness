@@ -730,8 +730,8 @@ private struct ChatMessages: View {
                         let lastOfRun = next?.senderID != message.senderID || message.host || next?.host == true
                             || (next.map { ChatWords.needsStamp($0, after: message) } ?? true)
                         // An Event's card joins nothing: the bubbles beside it keep their round corners.
-                        let joinsAbove = !firstOfRun && message.card == nil && last?.card == nil
-                        let joinsBelow = !lastOfRun && message.card == nil && next?.card == nil
+                        let joinsAbove = !firstOfRun && !message.isCard && last?.isCard != true
+                        let joinsBelow = !lastOfRun && !message.isCard && next?.isCard != true
                         let rises = message.id == rising && !message.host
                         ChatBubble(message: message, thread: thread, sender: names[message.senderID] ?? message.sender,
                                    names: names, showsName: isGroup && firstOfRun, showsFace: lastOfRun, isGroup: isGroup,
@@ -1243,6 +1243,24 @@ private struct ChatBubbleBody: View {
                 }
             }
             .overlay { ChatBigHeart(go: hearts, reduceMotion: reduceMotion) }
+        case .post(let post):
+            Group {
+                if let post {
+                    ChatPostCard(post: post)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("\(spokenSender) sent a post by \(post.poster.name)"
+                                            + (post.words.isEmpty ? "" : ": \(post.words)") + ", \(ChatWords.agoSpoken(message.at))")
+                } else {
+                    // Taken down, its poster blocked, or a Friends-only one this reader can't see.
+                    Text("This post isn't available.")
+                        .appleFont(14)
+                        .foregroundStyle(Hue.chatGrey)
+                        .padding(.horizontal, ChatMetric.bubbleX)
+                        .padding(.vertical, ChatMetric.bubbleY)
+                        .overlay(RoundedRectangle(cornerRadius: ChatMetric.bubbleCorner, style: .continuous).stroke(Hue.chatRing))
+                }
+            }
+            .overlay { ChatBigHeart(go: hearts, reduceMotion: reduceMotion) }
         }
     }
 }
@@ -1672,6 +1690,51 @@ private struct ChatEventCard: View {
     }
 
     private var line: String { card.whenAndWhere }
+}
+
+/// A neighbour's post in the chat (BP app backlog 73): Instagram's shared post, measured (`references/post-in-chat/`):
+/// the light fill, its poster's face and name over the photo in its own shape, two lines of words under (four with no
+/// photo). It opens the post's own page, as the bell does.
+private struct ChatPostCard: View {
+    let post: TownPost
+
+    var body: some View {
+        NavigationLink(value: PostRoute(post: post)) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: ChatMetric.postFaceGap) {
+                    Avatar(post.posterPhoto, size: ChatMetric.postFace,
+                           blank: post.host == nil ? .figure : .initial(post.poster.name))
+                    Text(post.poster.name)
+                        .appleFont(15, weight: .semibold)
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, ChatMetric.postFaceInset)
+                .frame(height: ChatMetric.postTop, alignment: .leading)
+                if let photo = post.photo {
+                    Hue.chatFill
+                        .frame(height: ChatMetric.postWidth / post.photoAspect)
+                        .overlay { FeedCardURLPhoto(url: photo, loadingFill: Hue.chatFill).pictureGrows() }
+                        .clipped()
+                }
+                if !post.words.isEmpty {
+                    Text(post.words)
+                        .appleFont(15)
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(post.photo == nil ? 4 : 2)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, ChatMetric.postInsetX)
+                        .padding(.top, post.photo == nil ? 0 : ChatMetric.postWordsTop)
+                        .padding(.bottom, ChatMetric.postWordsBottom)
+                }
+            }
+            .frame(width: ChatMetric.postWidth, alignment: .leading)
+            .background(Hue.chatFill)
+            .clipShape(RoundedRectangle(cornerRadius: ChatMetric.postCorner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: ChatMetric.postCorner, style: .continuous))
+        }
+        .buttonStyle(.press(post.photo == nil ? .squish : .picture(corner: ChatMetric.postCorner)))
+    }
 }
 
 /// I'm in, Maybe, Can't, under an Event sent to you.

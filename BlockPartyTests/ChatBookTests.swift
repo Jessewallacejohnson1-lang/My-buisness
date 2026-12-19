@@ -184,6 +184,30 @@ final class ChatBookTests: XCTestCase {
         XCTAssertNil(rows[1].sender, "a banned sender goes unnamed")
     }
 
+    /// Backlog 73: a post comes in the card column as the Town feed sends it; one its reader can't see comes as null.
+    func testAPostReadsAsThePostAndAGoneOneAsNothing() throws {
+        let rows = try ChatAPI.messages(from: Data(#"""
+        [{"id":"s1","client_id":"c1","sender_id":"ANA","kind":"post","body":null,"photo_path":null,"photo_w":null,"photo_h":null,
+          "card":{"id":"p7","title":"Farmers market is packed today","location":null,"image_url":"https://example.com/p.jpg",
+                  "created_at":"2026-12-18T15:00:00+00:00","leaves_at":"2026-12-25T15:00:00+00:00","heart_count":2,
+                  "hearted":false,"kind":"post",
+                  "poster":{"id":"ana","name":"Ana Lee","photo":null,"tagged":[],"aspect":1.5,"friends_only":false}},
+          "created_at":"2026-12-18T17:00:00+00:00","host":false,"sender":null},
+         {"id":"s2","client_id":"c2","sender_id":"ANA","kind":"post","body":null,"photo_path":null,"photo_w":null,"photo_h":null,
+          "card":null,"created_at":"2026-12-18T17:01:00+00:00","host":false,"sender":null}]
+        """#.utf8))
+        XCTAssertEqual(rows.count, 2, "a gone post keeps its message")
+        guard case .post(let post?) = rows[0].content else { return XCTFail("a post, read whole") }
+        XCTAssertEqual(post.id, "p7")
+        XCTAssertEqual(post.poster.name, "Ana Lee")
+        XCTAssertEqual(post.words, "Farmers market is packed today")
+        XCTAssertEqual(post.photoAspect, 1.5)
+        XCTAssertTrue(rows[0].isCard)
+        XCTAssertEqual(rows[0].quote.kind, "post")
+        guard case .post(nil) = rows[1].content else { return XCTFail("isn't available") }
+        XCTAssertEqual(ChatWords.quoted(ChatQuote(kind: "post", body: nil)), "Post")
+    }
+
     func testAGoingChatJoinsBeforeItReadsAndOpensNoTypingChannel() async throws {
         server.answers["rpc/join_going_chat"] = .init(body: #""g9""#)
         server.answers["rpc/get_chat_messages"] = .init(body: "[]")

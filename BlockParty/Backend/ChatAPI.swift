@@ -81,6 +81,8 @@ struct ChatMessage: Identifiable, Hashable {
         case photo(path: String?, width: Int, height: Int)
         /// nil: the Event is gone, or kept to adults from someone under 18.
         case event(FeedCardItem?)
+        /// A neighbour's post (BP app backlog 73). nil: taken down, or one its reader can't see.
+        case post(TownPost?)
     }
 
     /// `refused`: the server said no for a reason a retry can't change, so it offers none.
@@ -128,6 +130,8 @@ enum ChatDraft {
     case text(String)
     case photo(path: String, width: Int, height: Int)
     case event(String)
+    /// A neighbour's post, by its id: the server tells it from an Event by its row.
+    case post(String)
 }
 
 /// What a sent message came back as.
@@ -174,6 +178,15 @@ struct ChatAPI {
     }
 
     static func messages(from data: Data) throws -> [ChatMessage] {
+        /// The card column: an Event's card, or a post's row as the Town feed sends it. Neither reads: nil, never the chat.
+        struct Card: Decodable {
+            let event: UpcomingEvent.Lenient?
+            let post: TownPost?
+            init(from decoder: Decoder) {
+                event = UpcomingEvent.Lenient(from: decoder)
+                if case .post(let post)? = (try? CommunityAPI.FeedRow(from: decoder))?.line { self.post = post } else { post = nil }
+            }
+        }
         struct Row: Decodable {
             let id: String
             let clientId: String
@@ -183,7 +196,7 @@ struct ChatAPI {
             let photoPath: String?
             let photoW: Int?
             let photoH: Int?
-            let card: UpcomingEvent.Lenient?
+            let card: Card?
             let createdAt: String
             let sender: Neighbor?
             let host: Bool?
@@ -196,7 +209,8 @@ struct ChatAPI {
             switch row.kind {
             case "text": content = .text(row.body ?? "")
             case "photo": content = .photo(path: row.photoPath, width: row.photoW ?? 1, height: row.photoH ?? 1)
-            case "event": content = .event(row.card?.value.map { FeedCardItem($0) })
+            case "event": content = .event(row.card?.event?.value.map { FeedCardItem($0) })
+            case "post": content = .post(row.card?.post)
             default: return nil
             }
             var reply = row.reply
@@ -220,7 +234,7 @@ struct ChatAPI {
             args["p_photo"] = path
             args["p_w"] = width
             args["p_h"] = height
-        case .event(let id): args["p_event"] = id
+        case .event(let id), .post(let id): args["p_event"] = id
         }
         let rows: [ChatSent] = try Supabase.decode(await db.rpc("send_chat_message", args))
         guard let sent = rows.first else { throw SupabaseError(message: "The message didn't send.", status: nil) }
