@@ -32,6 +32,8 @@ enum HelloDrop {
         case post(String)
         /// Your post, not up: New post again, with why (backlog 64).
         case newPost
+        /// Your Event, turned down in Review: New post with Event on, to share it again (BP app break-it 03).
+        case newEvent
         /// Your Add your business request, turned down: Add your business at Find, to send a new one
         /// (business-accounts 21).
         case addBusiness

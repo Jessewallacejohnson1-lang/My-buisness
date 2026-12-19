@@ -239,6 +239,8 @@ final class AppSession {
         Task { await owner.refresh() }
         Task { await notices.refresh() }
         Task { await chats.refresh() }
+        // Review may have decided your Event (BP app break-it 03): the bell's row and the pill say it.
+        Task { await HelloInbox.shared.freshen() }
     }
 
     /// Back to the app: today's open, the friends dot and the bell.

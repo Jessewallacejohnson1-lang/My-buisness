@@ -98,6 +98,8 @@ enum NewEventCopy {
     static let offline = "Couldn't share. Check your connection and try again."
     static let live = "Your event is live"
     static let waiting = "Shared. It goes up once it's checked."
+    /// Turned down in Review (BP app break-it 03), as a post's "didn't go up".
+    static let notLive = "Your event didn't go up"
     /// The day's 10 used (BP app feed-learns 17; Jesse, 2026-12-02: "Try again later", as the limit runs 24 hours).
     static let dayLimit = "You've posted \(CommunityAPI.dayLimit) times today. Try again later."
 }
@@ -849,6 +851,8 @@ struct NewPostSheet: View {
     var group: TownGroup? = nil
     /// New event on this day, from a Group page's week or Plan an Event (start-a-group 13); nil keeps the usual time.
     var day: Date? = nil
+    /// Opens with Event on: your Event turned down in Review, shared again (BP app break-it 03).
+    var asEvent = false
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
     /// (BP app backlog 45). Else it closes as a sheet does.
     var close: (() -> Void)? = nil
@@ -1012,6 +1016,7 @@ struct NewPostSheet: View {
                 model.restore(back)
                 PostOutbox.shared.back = nil
             } else {
+                if asEvent { model.setEvent(true) }
                 #if DEBUG
                 // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker.
                 // Several, comma-separated, as if picked in that order (town-feed 46).
