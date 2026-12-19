@@ -699,13 +699,32 @@ def kept_lines(db, today, dry_run, every=False):
                 db.rest("POST", "team_seasons?on_conflict=team_id,activity_id,season", season_row,
                         prefer="resolution=merge-duplicates,return=minimal")
             if rows:  # hidden is never sent, so a hidden player stays hidden
-                db.rest("POST", "player_season_stats?on_conflict=team_id,activity_id,season,pkey", rows,
-                        prefer="resolution=merge-duplicates,return=minimal")
+                read_at = today.isoformat() + "T12:00:00Z"
+                db.rest("POST", "player_season_stats?on_conflict=team_id,activity_id,season,pkey",
+                        [{**r, "read_at": read_at} for r in rows], prefer="resolution=merge-duplicates,return=minimal")
+                gone = drop_stale_players(db, activity, season_row["season"], rows, today)
+                if gone:
+                    lines.append(f"- Team season for {what}: {gone} old player rows removed")
         r = season_row
         conf = f", {r['conf_wins']}-{r['conf_losses']} {r['conf_name']}" if r["conf_name"] else ""
         lines.append(f"- Team season for {what} {r['season']}: {r['wins']}-{r['losses']}"
                      f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players")
     return lines
+
+
+def drop_stale_players(db, activity, season, rows, today):
+    """After a read with players, delete the activity's season rows this read did not return and last read more than 7
+    days ago (BP app team-pages 10; Jesse's yes 2026-12-19): a player who left the list, or a row under an older key
+    (Apollo's name-keyed rows from before team-pages 06 showed each player twice). A hidden row stays; a read with no
+    players, or one 7 days fresh, removes nothing. Returns how many went."""
+    if not rows:
+        return 0
+    keys = ",".join('"' + r["pkey"].replace("\\", "\\\\").replace('"', '\\"') + '"' for r in rows)
+    cutoff = (today - timedelta(days=7)).isoformat()
+    gone = db.rest("DELETE", f"player_season_stats?activity_id=eq.{activity}&season=eq.{quote(season)}"
+                             f"&hidden=is.false&read_at=lt.{cutoff}&pkey=not.in.({quote(keys, safe=',')})",
+                   prefer="return=representation")
+    return len(gone or [])
 
 
 # High schools (BP app team-pages 02) ------------------------------------------------------------------------------
@@ -1354,6 +1373,20 @@ def selftest():
             ok = False
             print(f"FAIL {what}: {got!r} != {want!r}")
     check("fall season", season("football", date(2026, 12, 8)), "2026")
+
+    class Gone:
+        calls = []
+
+        def rest(self, method, path, body=None, prefer=None):
+            self.calls.append((method, path))
+            return [{"pkey": "x"}, {"pkey": "y"}]
+    fake = Gone()
+    check("stale players: a read's keys stay, quoted, and only old unhidden rows of its season go",
+          (drop_stale_players(fake, "a1", "2026-27", [{"pkey": "4·D. Sells"}, {"pkey": 'T. "Tj" Lee'}], date(2026, 12, 20)),
+           fake.calls),
+          (2, [("DELETE", "player_season_stats?activity_id=eq.a1&season=eq.2026-27&hidden=is.false"
+                          "&read_at=lt.2026-12-13&pkey=not.in.(%224%C2%B7D.%20Sells%22,%22T.%20%5C%22Tj%5C%22%20Lee%22)")]))
+    check("stale players: a read with none removes nothing", drop_stale_players(fake, "a1", "2026", [], date(2026, 12, 20)), 0)
     check("winter season in January", season("hockey", date(2027, 1, 9)), "2026-27")
     check("spring season", season("baseball", date(2026, 12, 8)), "2026")
     s = schedule(SCHEDULE, "2026-27")

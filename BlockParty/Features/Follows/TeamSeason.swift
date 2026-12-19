@@ -4,8 +4,8 @@
 //  2026-12-07: "make team pages inside schools, like the Johnny's football team... slide through photos of the team and
 //  then like a win-loss record and player stats", then "yes buildall" to the mock,
 //  https://claude.ai/artifact/VRoUpKTTfC9XH4MtFaAVmm, `references/team-page/`). A sport's row on a school's page opens
-//  it: the team's photos to swipe, its name, the season's record, the next game, every result and the stat leaders;
-//  All player stats opens the table. What it reads is `team_season` (supabase/migrations/*_team_seasons.sql).
+//  it: the team's photos to swipe, its name, the season's record, then Schedule and Players tabs (team-pages 10,
+//  mock `references/sports-page/`). What it reads is `team_season` (supabase/migrations/*_team_season*.sql).
 //
 
 import SwiftUI
@@ -23,6 +23,8 @@ nonisolated struct TeamSeason: Decodable, Hashable {
     /// How a meet sport is scored, decided once by the morning job's MEETS (codebase-health-4 10): "points" ("563
     /// pts"), "strokes" (golf, bare) or "score" (gymnastics, bare, its best on the record card); nil for a game sport.
     var scoring: String? = nil
+    /// Every game of the season, oldest first (team-pages 10); nil from a server before 10, and for a meet sport.
+    var schedule: Games? = nil
     let tabs: [Tab]
     let players: [Player]
 
@@ -62,6 +64,38 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         let home: Bool
         let other: Other
         struct Other: Decodable, Hashable { let name: String; let logo: String? }
+    }
+
+    /// One game of the schedule: an Event's (its id, so its row opens the game page) or one the source read alone.
+    struct Game: Decodable, Hashable {
+        let id: String?
+        let date: String
+        let time: String?
+        let home: Bool?
+        let other: Next.Other
+        let us: Int?
+        let them: Int?
+
+        var mark: String? {
+            guard let us, let them else { return nil }
+            return us > them ? "W" : us < them ? "L" : "T"
+        }
+    }
+
+    /// The schedule's rows, each read on its own: one row the app can't read never blanks the page.
+    struct Games: Decodable, Hashable {
+        let rows: [Game]
+        init(rows: [Game]) { self.rows = rows }
+        init(from decoder: Decoder) throws {
+            var list = try decoder.unkeyedContainer()
+            var rows: [Game] = []
+            while !list.isAtEnd { if let game = try list.decode(Maybe.self).game { rows.append(game) } }
+            self.rows = rows
+        }
+        private struct Maybe: Decodable {
+            let game: Game?
+            init(from decoder: Decoder) { game = try? Game(from: decoder) }
+        }
     }
 
     struct Result: Decodable, Hashable {
@@ -136,17 +170,73 @@ nonisolated enum TeamSeasonWords {
         [wins, losses] .map(String.init).joined(separator: "–") + ((ties ?? 0) > 0 ? "–\(ties!)" : "")
     }
 
-    /// The record card: Overall, the conference's, and the average score, as many as there are.
-    static func blocks(_ season: TeamSeason.Season, games: Int) -> [(String, String)] {
+    /// The record card: Overall and the conference's, as many as there are; Last 4 sits beside them (`lastFour`).
+    static func blocks(_ season: TeamSeason.Season) -> [(String, String)] {
         var out = [(record(season.wins, season.losses, season.ties), "Overall")]
         if let conf = season.conf, let w = season.confWins, let l = season.confLosses {
             out.append((record(w, l, season.confTies), conf))
         }
-        if games > 0, let pf = season.pointsFor, let pa = season.pointsAgainst {
-            out.append(("\(Int((Double(pf) / Double(games)).rounded()))–\(Int((Double(pa) / Double(games)).rounded()))",
-                        "Avg. score"))
+        return out
+    }
+
+    // MARK: The schedule (team-pages 10)
+
+    /// The Schedule tab's games, oldest first: `schedule`, else (a server before 10) the results and the next game.
+    static func games(_ season: TeamSeason) -> [TeamSeason.Game] {
+        if let rows = season.schedule?.rows { return rows }
+        var out = season.results.reversed().map {
+            TeamSeason.Game(id: nil, date: $0.date, time: nil, home: $0.home,
+                            other: .init(name: $0.other, logo: $0.logo), us: $0.us, them: $0.them)
+        }
+        if let next = season.next {
+            out.append(TeamSeason.Game(id: next.id, date: next.date, time: next.time, home: next.home,
+                                       other: next.other, us: nil, them: nil))
         }
         return out
+    }
+
+    /// The record card's Last 4: the newest four finals' W, L or T, oldest at the left (the mock's W W W L).
+    static func lastFour(_ games: [TeamSeason.Game]) -> [String] {
+        games.compactMap(\.mark).suffix(4).map { $0 }
+    }
+
+    /// The schedule cut by month, as theScore's: "December" over its games.
+    static func months(_ games: [TeamSeason.Game]) -> [(month: String, games: [TeamSeason.Game])] {
+        var out: [(month: String, games: [TeamSeason.Game])] = []
+        for game in games {
+            let month = DateHelpers.townDay(game.date).map { monthFormatter.string(from: $0) } ?? ""
+            if out.last?.month == month { out[out.count - 1].games.append(game) } else { out.append((month, [game])) }
+        }
+        return out
+    }
+
+    /// A game's day disc: "19" over "SAT".
+    static func disc(_ date: String) -> (day: String, weekday: String) {
+        guard let day = DateHelpers.townDay(date) else { return ("", "") }
+        return (String(Town.gregorian.component(.day, from: day)), weekdayFormatter.string(from: day).uppercased())
+    }
+
+    /// Days from today on the Town's clock: 0 today, below 0 a day gone; nil for a date the app can't read.
+    static func days(_ date: String, now: Date) -> Int? {
+        DateHelpers.townDay(date).map { Town.days(from: now, to: $0) }
+    }
+
+    /// A row's right side: a final's score, "No score" for a day gone with none, else its time.
+    static func trailing(_ game: TeamSeason.Game, now: Date) -> String {
+        if let us = game.us, let them = game.them { return "\(us)–\(them)" }
+        if let days = days(game.date, now: now), days < 0 { return "No score" }
+        return game.time ?? ""
+    }
+
+    /// Display only, on the Town's clock.
+    private static let monthFormatter = townFormatter("MMMM")
+    private static let weekdayFormatter = townFormatter("EEE")
+    private static func townFormatter(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = Town.timeZone
+        f.dateFormat = format
+        return f
     }
 
     // MARK: Meet sports (team-pages 04)
@@ -277,6 +367,8 @@ final class TeamSeasonModel {
     private(set) var season: TeamSeason?
     /// The next game's Event card, for its page and Going.
     private(set) var nextCard: FeedCardItem?
+    /// Each scheduled game's Event card by its id, so its row opens the game page (team-pages 10).
+    private(set) var cards: [String: FeedCardItem] = [:]
     private(set) var failed = false
     /// A club's or arts activity's coming Events, from its school's `school_feed` (BP app school-feed 03); nil for a
     /// sport and until read.
@@ -298,6 +390,9 @@ final class TeamSeasonModel {
         if let read = await read {
             season = read.season
             nextCard = read.next
+            cards = read.cards
+            // A server before team-pages 10 sends no schedule: the next game's row still opens its page.
+            if let next = read.season.next, cards[next.id] == nil { cards[next.id] = read.next }
         }
         if !isSport, let team = route.team.id ?? season?.team.id, let feed = try? await api.schoolFeed(team) {
             // Yesterday's finals lead `school_feed`'s coming list; they aren't coming up.
@@ -309,16 +404,25 @@ final class TeamSeasonModel {
 }
 
 extension CommunityAPI {
-    /// One team's page (`team_season`), and its next game's Event card, read as `get_event_card` gives one.
-    func teamSeason(_ activity: String) async throws -> (season: TeamSeason, next: FeedCardItem?)? {
+    /// One team's page (`team_season`), its next game's Event card and each scheduled game's, read as
+    /// `get_event_card` gives one; a card the app can't read leaves its row as one that doesn't open.
+    func teamSeason(_ activity: String) async throws
+        -> (season: TeamSeason, next: FeedCardItem?, cards: [String: FeedCardItem])? {
         let data = try await db.rpc("team_season", ["p_activity": activity], anon: true)
         guard let season = try? Supabase.decode(data, as: TeamSeason.self) else { return nil }
-        let card = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
-            .flatMap { ($0["next"] as? [String: Any])?["card"] }
-            .flatMap { try? JSONSerialization.data(withJSONObject: [["card": $0]]) }
-            .flatMap { try? Self.myGoingRows(from: $0).first }
-            .map { FeedCardItem($0) }
-        return (season, card)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        var cards: [String: FeedCardItem] = [:]
+        for row in json?["schedule"] as? [[String: Any]] ?? [] {
+            if let id = row["id"] as? String, let card = Self.teamCard(row["card"]) { cards[id] = card }
+        }
+        return (season, Self.teamCard((json?["next"] as? [String: Any])?["card"]), cards)
+    }
+
+    /// An Event card inside `team_season`'s answer, read as `get_event_card` gives one.
+    static func teamCard(_ card: Any?) -> FeedCardItem? {
+        guard let card, !(card is NSNull),
+              let data = try? JSONSerialization.data(withJSONObject: [["card": card]]) else { return nil }
+        return (try? myGoingRows(from: data).first).map { FeedCardItem($0) }
     }
 }
 
@@ -332,8 +436,21 @@ nonisolated enum TeamSeasonMetric {
     static let side: CGFloat = 52
     static let number: CGFloat = 36
     static let dot: CGFloat = 6
-    static let shownResults = 5
+    /// The schedule (theScore's, the mock): a 42 pt day disc, a 26 pt logo, 62 pt rows, the tabs' 46 pt row.
+    static let dayDisc: CGFloat = 42
+    static let rowLogo: CGFloat = 26
+    static let gameRow: CGFloat = 62
+    static let tabs: CGFloat = 46
+    /// The rule between two games starts past the disc and the logo.
+    static let ruleInset: CGFloat = 70
+    /// Last 4's discs.
+    static let mark: CGFloat = 26
+    /// A Leaders tile's width once there are more than three to swipe.
+    static let tile: CGFloat = 118
 }
+
+/// The team page's two tabs (team-pages 10).
+enum TeamTab: String, CaseIterable { case schedule = "Schedule", players = "Players" }
 
 struct TeamSeasonPage: View {
     @Environment(\.dismiss) private var dismiss
@@ -342,9 +459,11 @@ struct TeamSeasonPage: View {
     @State private var page: Int? = 0
     @State private var shown: Set<URL> = []
     @State private var gone: Set<URL> = []
-    @State private var allResults = false
-    @State private var stats = false
     @State private var folded = false
+    @State private var tab: TeamTab = .schedule
+    /// Where the inline tabs' top and the bar's foot sit on screen: once the tabs pass under the bar, a copy shows in it.
+    @State private var tabsTop: CGFloat = .infinity
+    @State private var barFoot: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(route: TeamSeasonRoute) {
@@ -406,11 +525,6 @@ struct TeamSeasonPage: View {
         .overlay(alignment: .top) { bar(colors) }
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: $stats) {
-            if let season = model.season {
-                TeamStatsPage(season: season, title: title, colors: colors)
-            }
-        }
         .task { await model.load() }
         .onAppear { AppearanceStore.shared.releaseClock() }
     }
@@ -507,15 +621,44 @@ struct TeamSeasonPage: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// The team has a Players tab: its school or college posts player stats.
+    private var hasTabs: Bool { !(model.season?.tabs.isEmpty ?? true) }
+    /// The inline tabs have passed under the bar, so the bar shows its copy (the mock's pinned look).
+    private var pinned: Bool { hasTabs && tabsTop < barFoot }
+
     private func bar(_ colors: TeamPage.SchoolColors) -> some View {
-        ZStack {
-            Text(title)
-                .font(.displaySemi(17))
-                .foregroundStyle(Hue.nameOnDark)
-                .lineLimit(1)
-                .padding(.horizontal, SchoolMetric.titleInset)
+        VStack(spacing: 0) {
+            barRow(colors)
+            if pinned {
+                TeamTabs(tab: $tab)
+                    .transition(.opacity)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + SchoolMetric.bar } action: { barFoot = $0 }
+        .background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(colors.deep.opacity(0.55))
                 .opacity(folded ? 1 : 0)
-                .accessibilityHidden(true)
+                .ignoresSafeArea(edges: .top)
+        }
+        .animation(.easeOut(duration: reduceMotion ? 0 : 0.2), value: pinned)
+    }
+
+    private func barRow(_ colors: TeamPage.SchoolColors) -> some View {
+        ZStack {
+            HStack(spacing: 8) {
+                LogoDisc(logo: logo, initial: short.initial, logoSide: TeamSeasonMetric.rowLogo,
+                         letter: .sansBold(12), fits: true, disc: false)
+                    .frame(width: TeamSeasonMetric.rowLogo, height: TeamSeasonMetric.rowLogo)
+                Text(title)
+                    .font(.displaySemi(17))
+                    .foregroundStyle(Hue.nameOnDark)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, SchoolMetric.titleInset - TeamSeasonMetric.rowLogo - 8)
+            .opacity(folded ? 1 : 0)
+            .accessibilityHidden(true)
             HStack {
                 Button { dismiss() } label: {
                     Image(systemName: "chevron.left")
@@ -539,13 +682,6 @@ struct TeamSeasonPage: View {
             .padding(.horizontal, SchoolMetric.barSide)
         }
         .frame(height: SchoolMetric.bar)
-        .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(colors.deep.opacity(0.55))
-                .opacity(folded ? 1 : 0)
-                .ignoresSafeArea(edges: .top)
-        }
     }
 
     // MARK: Cards
@@ -555,20 +691,36 @@ struct TeamSeasonPage: View {
         // A team with nothing read yet (most high schools until their morning read): one plain line, not a blank page.
         let lines = TeamSeasonWords.lines(season)
         let meetBlocks = TeamSeasonWords.meetBlocks(season)
-        if season.season == nil, season.next == nil, lines.isEmpty, meetBlocks.isEmpty, season.players.isEmpty {
+        let meet = TeamSeasonWords.isMeetSport(season)
+        let games = meet ? [] : TeamSeasonWords.games(season)
+        if season.season == nil, season.next == nil, lines.isEmpty, games.isEmpty, meetBlocks.isEmpty,
+           season.players.isEmpty {
             // Out of its season, when it comes back or starts, in place of "No games yet" (school-feed 03).
             QuietCard(words: TeamSeasonWords.isMeetSport(season) ? "No results yet" : "No games yet",
                       quiet: ActivityQuiet.make(name: route.activity.name, sport: true, row: model.row, now: .now))
         }
         if !meetBlocks.isEmpty {
-            recordCard(meetBlocks)
+            recordCard(meetBlocks, last: [])
         } else if let record = season.season {
-            recordCard(TeamSeasonWords.blocks(record, games: season.results.count))
+            recordCard(TeamSeasonWords.blocks(record), last: TeamSeasonWords.lastFour(games))
         }
-        if let next = season.next { nextGame(next, season) }
-        if !lines.isEmpty { results(lines, scoring: season.scoring) }
-        let leaders = TeamSeasonWords.leaders(season)
-        if !leaders.isEmpty { leadersCard(leaders) }
+        if hasTabs {
+            TeamTabs(tab: $tab)
+                .padding(.horizontal, -SchoolMetric.side)
+                .padding(.top, 14)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { tabsTop = $0 }
+                .accessibilityHidden(pinned)
+        }
+        if !hasTabs || tab == .schedule {
+            if let next = season.next { nextGame(next, season) }
+            if meet {
+                if !lines.isEmpty { results(lines, scoring: season.scoring) }
+            } else if !games.isEmpty {
+                schedule(games)
+            }
+        } else {
+            PlayersTab(season: season)
+        }
     }
 
     /// A club's or arts activity's Events, soonest first, as the school page's small cards; nothing coming, the empty
@@ -602,7 +754,7 @@ struct TeamSeasonPage: View {
     }
 
     /// Overall, the conference's and the average score; for a meet sport its duals, furthest finish and best score.
-    private func recordCard(_ blocks: [(String, String)]) -> some View {
+    private func recordCard(_ blocks: [(String, String)], last: [String]) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
                 VStack(spacing: 2) {
@@ -621,6 +773,30 @@ struct TeamSeasonPage: View {
                     if i > 0 { Rectangle().fill(Hue.nameOnDark.opacity(0.15)).frame(width: 0.5).padding(.vertical, 4) }
                 }
             }
+            if !last.isEmpty {
+                VStack(spacing: 2) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(last.enumerated()), id: \.offset) { _, mark in
+                            Text(mark)
+                                .font(.sansBold(14))
+                                .foregroundStyle(mark == "W" ? Hue.onBrandDisc : Hue.nameOnDark)
+                                .frame(width: TeamSeasonMetric.mark, height: TeamSeasonMetric.mark)
+                                .background(Circle().fill(mark == "W" ? Hue.now : Hue.nameOnDark.opacity(0.14)))
+                        }
+                    }
+                    .frame(height: 36)
+                    Text("Last \(last.count)")
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.nameOnDark.opacity(0.65))
+                }
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Hue.nameOnDark.opacity(0.15)).frame(width: 0.5).padding(.vertical, 4)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Last \(last.count): " + last.map { ["W": "win", "L": "loss", "T": "tie"][$0] ?? $0 }
+                    .joined(separator: ", "))
+            }
         }
         .padding(.vertical, 14)
         .accessibilityElement(children: .combine)
@@ -630,7 +806,27 @@ struct TeamSeasonPage: View {
 
     private func nextGame(_ next: TeamSeason.Next, _ season: TeamSeason) -> some View {
         VStack(spacing: 0) {
-            heading(TeamSeasonWords.isMeetSport(season) ? "Next meet" : "Next game")
+            if let card = model.nextCard {
+                // The whole card opens the game; Attend stays its own button (Jesse's pick 1: the arrow goes).
+                NavigationLink(value: card) { matchup(next, season).contentShape(Rectangle()) }
+                    .buttonStyle(.press(.row))
+                    .accessibilityHint("Opens the game")
+                NextGameButtons(card: card)
+                    .padding(.horizontal, SchoolMetric.rowPad)
+                    .padding(.bottom, 10)
+            } else {
+                matchup(next, season)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .schoolCard()
+        .padding(.top, SchoolMetric.gap)
+    }
+
+    private func matchup(_ next: TeamSeason.Next, _ season: TeamSeason) -> some View {
+        VStack(spacing: 0) {
+            let word = TeamSeasonWords.isMeetSport(season) ? "Next meet" : "Next game"
+            heading(TeamSeasonWords.days(next.date, now: .now) == 0 ? "\(word) · Today" : word)
             HStack {
                 side(logo: logo, name: short)
                 VStack(spacing: 2) {
@@ -652,15 +848,91 @@ struct TeamSeasonPage: View {
                     .foregroundStyle(Hue.nameOnDark.opacity(0.6))
                     .padding(.bottom, 10)
             }
-            if let card = model.nextCard {
-                NextGameButtons(card: card)
+        }
+    }
+
+    /// The season by month, theScore's: a day disc, the other team, a final's score or the time; a game with its
+    /// Event opens its page.
+    private func schedule(_ games: [TeamSeason.Game]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(TeamSeasonWords.months(games).enumerated()), id: \.offset) { _, month in
+                Text(month.month)
+                    .appleFont(18, weight: .bold)
+                    .foregroundStyle(Hue.nameOnDark)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, SchoolMetric.rowPad)
-                    .padding(.bottom, 10)
+                    .padding(.top, 18)
+                    .padding(.bottom, 6)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(month.games.enumerated()), id: \.offset) { i, game in
+                    gameRow(game)
+                        .overlay(alignment: .top) {
+                            if i > 0 {
+                                Rectangle().fill(Hue.nameOnDark.opacity(0.08)).frame(height: 1)
+                                    .padding(.leading, TeamSeasonMetric.ruleInset)
+                            }
+                        }
+                }
             }
         }
-        .accessibilityElement(children: .contain)
-        .schoolCard()
-        .padding(.top, SchoolMetric.gap)
+        .padding(.horizontal, -SchoolMetric.side)
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private func gameRow(_ game: TeamSeason.Game) -> some View {
+        if let id = game.id, let card = model.cards[id] {
+            NavigationLink(value: card) { gameLine(game, opens: true) }
+                .buttonStyle(.press(.row))
+        } else {
+            gameLine(game, opens: false)
+        }
+    }
+
+    private func gameLine(_ game: TeamSeason.Game, opens: Bool) -> some View {
+        let disc = TeamSeasonWords.disc(game.date)
+        let today = TeamSeasonWords.days(game.date, now: .now) == 0
+        return HStack(spacing: 12) {
+            VStack(spacing: 1) {
+                Text(disc.day).font(.sansBold(16))
+                Text(disc.weekday)
+                    .appleFont(9, weight: .semibold)
+                    .foregroundStyle(today ? schoolColors.top : Hue.nameOnDark.opacity(0.6))
+            }
+            .monospacedDigit()
+            .foregroundStyle(today ? Hue.onBrandDisc : Hue.nameOnDark)
+            .frame(width: TeamSeasonMetric.dayDisc, height: TeamSeasonMetric.dayDisc)
+            .background(Circle().fill(today ? Hue.nameOnDark : Hue.nameOnDark.opacity(0.1)))
+            LogoDisc(logo: game.other.logo.flatMap(URL.init(string:)), initial: game.other.name.initial,
+                     logoSide: TeamSeasonMetric.rowLogo, letter: .sansBold(12), fits: true, disc: false)
+                .frame(width: TeamSeasonMetric.rowLogo, height: TeamSeasonMetric.rowLogo)
+            Text(game.other.name)
+                .font(.sans(17))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let mark = game.mark {
+                HStack(spacing: 5) {
+                    Text(mark).foregroundStyle(mark == "W" ? Hue.now : Hue.nameOnDark.opacity(0.5))
+                    Text(TeamSeasonWords.trailing(game, now: .now))
+                }
+                .font(.sansSemibold(16))
+                .monospacedDigit()
+            } else {
+                Text(TeamSeasonWords.trailing(game, now: .now))
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            }
+            Image(systemName: "chevron.right")
+                .font(.glyph(12, weight: .semibold))
+                .foregroundStyle(Hue.nameOnDark.opacity(0.35))
+                .opacity(opens ? 1 : 0)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Hue.nameOnDark)
+        .padding(.horizontal, SchoolMetric.rowPad)
+        .frame(height: TeamSeasonMetric.gameRow)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private func side(logo: URL?, name: String) -> some View {
@@ -676,23 +948,9 @@ struct TeamSeasonPage: View {
     }
 
     private func results(_ all: [TeamSeason.Meet], scoring: String?) -> some View {
-        let more = all.count > TeamSeasonMetric.shownResults
-        return VStack(spacing: 0) {
-            HStack {
-                heading("Results")
-                if more {
-                    Button(allResults ? "Less" : "All \(all.count)") {
-                        withAnimation(reduceMotion ? nil : Motion.smooth) { allResults.toggle() }
-                    }
-                    .font(.sansSemibold(15))
-                    .foregroundStyle(Hue.nameOnDark)
-                    .buttonStyle(.press(.dim))
-                    .contentShape(Rectangle().inset(by: -13))
-                    .padding(.trailing, SchoolMetric.rowPad)
-                }
-            }
-            ForEach(Array((allResults ? all : Array(all.prefix(TeamSeasonMetric.shownResults))).enumerated()),
-                    id: \.offset) { i, r in
+        VStack(spacing: 0) {
+            heading("Results")
+            ForEach(Array(all.enumerated()), id: \.offset) { i, r in
                 HStack(spacing: 12) {
                     if r.kind == "meet" {
                         // A meet of many teams has no one opponent: the sport's symbol in a quiet disc (the mock).
@@ -754,56 +1012,6 @@ struct TeamSeasonPage: View {
                 .overlay(alignment: .top) { if i > 0 { SchoolRule() } }
                 .accessibilityElement(children: .combine)
             }
-        }
-        .padding(.vertical, SchoolMetric.cardPad)
-        .schoolCard()
-        .padding(.top, SchoolMetric.gap)
-    }
-
-    private func leadersCard(_ leaders: [TeamSeasonWords.Leader]) -> some View {
-        VStack(spacing: 0) {
-            heading("Leaders")
-            ForEach(Array(leaders.enumerated()), id: \.offset) { i, l in
-                Button { stats = true } label: {
-                    HStack(spacing: 12) {
-                        Text(l.uni ?? "–")
-                            .font(.sansSemibold(15))
-                            .frame(width: TeamSeasonMetric.number, height: TeamSeasonMetric.number)
-                            .background(Circle().fill(Hue.nameOnDark.opacity(0.14)))
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(l.label).font(.sans(13)).foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                            Text(l.name).font(.sans(17)).lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text(l.value).font(.sansSemibold(17)).monospacedDigit()
-                            Text(l.unit).font(.sans(13)).foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                        }
-                    }
-                    .foregroundStyle(Hue.nameOnDark)
-                    .frame(minHeight: SchoolMetric.rowHeight)
-                    .padding(.horizontal, SchoolMetric.rowPad)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.row))
-                .overlay(alignment: .top) { if i > 0 { SchoolRule() } }
-                .accessibilityElement(children: .combine)
-            }
-            Button { stats = true } label: {
-                HStack {
-                    Text("All player stats").font(.sans(17))
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.glyph(15, weight: .semibold))
-                        .foregroundStyle(Hue.nameOnDark.opacity(0.35))
-                }
-                .foregroundStyle(Hue.nameOnDark)
-                .frame(minHeight: SchoolMetric.rowHeight)
-                .padding(.horizontal, SchoolMetric.rowPad)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.row))
-            .overlay(alignment: .top) { SchoolRule() }
         }
         .padding(.vertical, SchoolMetric.cardPad)
         .schoolCard()
@@ -878,7 +1086,7 @@ private struct QuietCard: View {
     }
 }
 
-/// The next game's Going, and its Event page: a white pill as the mock drew it, see-through once you're going.
+/// The next game's Going: a white pill as the mock drew it, see-through once you're going (the card opens the game).
 private struct NextGameButtons: View {
     let card: FeedCardItem
     @Environment(RealLifeActions.self) private var actions
@@ -895,64 +1103,129 @@ private struct NextGameButtons: View {
             }
             .buttonStyle(.press(.squish))
             .accessibilityAddTraits(going ? .isSelected : [])
-            NavigationLink(value: card) {
-                Image(systemName: "chevron.right")
-                    .font(.glyph(17, weight: .semibold))
-                    .foregroundStyle(Hue.nameOnDark)
-                    .frame(width: SchoolMetric.bar, height: SchoolMetric.bar)
-                    .background(Circle().fill(Hue.nameOnDark.opacity(0.2)))
-            }
-            .buttonStyle(.press(.squish))
-            .accessibilityLabel("Game page")
         }
         .animation(.easeInOut(duration: RealLifeActions.flip), value: going)
     }
 }
 
-/// Every player's season, a tab at a time, sorted by the column tapped (theScore's player stats, the mock's phone 3).
-struct TeamStatsPage: View {
-    let season: TeamSeason
-    let title: String
-    let colors: TeamPage.SchoolColors
+/// The page's two tabs, theScore's: the words left, a white line under the picked one sliding to the next (team-pages 10,
+/// the mock). The page shows it under the record, and the bar a copy once that one passes under it.
+private struct TeamTabs: View {
+    @Binding var tab: TeamTab
+    @Namespace private var line
 
-    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        HStack(spacing: 28) {
+            ForEach(TeamTab.allCases, id: \.self) { t in
+                Button {
+                    guard t != tab else { return }
+                    Haptics.selection()
+                    withAnimation(Motion.snappy) { tab = t }
+                } label: {
+                    Text(t.rawValue)
+                        .font(.displaySemi(16))
+                        .foregroundStyle(Hue.nameOnDark.opacity(t == tab ? 1 : 0.5))
+                        .padding(.bottom, 11)
+                        .overlay(alignment: .bottom) {
+                            if t == tab {
+                                Rectangle().fill(Hue.nameOnDark).frame(height: 3)
+                                    .matchedGeometryEffect(id: "line", in: line)
+                            }
+                        }
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.dim))
+                .accessibilityAddTraits(t == tab ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .frame(height: TeamSeasonMetric.tabs)
+        .overlay(alignment: .bottom) { Rectangle().fill(Hue.nameOnDark.opacity(0.12)).frame(height: 1) }
+    }
+}
+
+/// The Players tab (theScore's player stats, the mock's B): the leaders as tiles, sideways past three, then every
+/// player's line a stat tab at a time, sorted by the column tapped.
+private struct PlayersTab: View {
+    let season: TeamSeason
+
     @State private var tab: String = ""
     @State private var sortBy: [String: String] = [:]
 
     var body: some View {
+        let leaders = TeamSeasonWords.leaders(season)
         let current = season.tabs.first { $0.name == tab } ?? season.tabs.first
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: SchoolMetric.gap) {
+        VStack(spacing: 0) {
+            if season.players.isEmpty {
+                Text("No player stats yet")
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .schoolCard()
+                    .padding(.top, SchoolMetric.gap)
+            } else {
+                if !leaders.isEmpty { tiles(leaders) }
                 if season.tabs.count > 1 {
                     Picker("Stats", selection: $tab) {
                         ForEach(season.tabs, id: \.name) { Text($0.name).tag($0.name) }
                     }
                     .pickerStyle(.segmented)
+                    .padding(.top, SchoolMetric.gap)
                 }
-                if let current { table(current) }
+                if let current { table(current).padding(.horizontal, -SchoolMetric.side) }
             }
-            .padding(.horizontal, SchoolMetric.side)
-            .padding(.top, 8)
-            .padding(.bottom, 40)
         }
-        .background(LinearGradient(colors: [colors.top, colors.deep], startPoint: .top, endPoint: .center).ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
-        .navigationTitle("\(title) stats")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(colors.deep, for: .navigationBar)
-        .toolbar(.visible, for: .navigationBar)
         .onAppear { if tab.isEmpty { tab = season.tabs.first?.name ?? "" } }
+    }
+
+    /// Three side by side; more swipe sideways, each the width of three.
+    @ViewBuilder
+    private func tiles(_ leaders: [TeamSeasonWords.Leader]) -> some View {
+        if leaders.count > 3 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(leaders.enumerated()), id: \.offset) { _, l in
+                        tile(l).frame(width: TeamSeasonMetric.tile)
+                    }
+                }
+                .padding(.horizontal, 1)
+            }
+            .scrollClipDisabled()
+            .padding(.top, 14)
+        } else {
+            HStack(spacing: 8) {
+                ForEach(Array(leaders.enumerated()), id: \.offset) { _, l in tile(l) }
+            }
+            .padding(.top, 14)
+        }
+    }
+
+    private func tile(_ l: TeamSeasonWords.Leader) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(l.label).font(.sans(12)).foregroundStyle(Hue.nameOnDark.opacity(0.6)).lineLimit(1)
+            Text(l.value).font(.sansBold(24)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(l.name).font(.sans(13)).lineLimit(1).minimumScaleFactor(0.85)
+        }
+        .foregroundStyle(Hue.nameOnDark)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .schoolCard()
+        .accessibilityElement(children: .combine)
     }
 
     private func table(_ t: TeamSeason.Tab) -> some View {
         let by = sortBy[t.name] ?? t.sort
         let rows = TeamSeasonWords.ranked(season.players, tab: t.name, by: by)
-        return Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 0) {
+        return Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 0) {
             GridRow {
                 Text("Player").gridColumnAlignment(.leading)
                 ForEach(t.cols, id: \.self) { col in
                     Button { sortBy[t.name] = col } label: {
-                        Text(col).foregroundStyle(Hue.nameOnDark.opacity(col == by ? 1 : 0.6))
+                        Text(col).foregroundStyle(Hue.nameOnDark.opacity(col == by ? 1 : 0.55))
                     }
                     .buttonStyle(.press(.dim))
                     .contentShape(Rectangle().inset(by: -14))
@@ -961,36 +1234,36 @@ struct TeamStatsPage: View {
                 }
             }
             .font(.sansSemibold(12))
-            .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            .foregroundStyle(Hue.nameOnDark.opacity(0.55))
             .frame(minHeight: 32)
             ForEach(rows) { p in
-                Divider().overlay(Hue.nameOnDark.opacity(0.12))
+                Rectangle().fill(Hue.nameOnDark.opacity(0.07)).frame(height: 1)
+                    .gridCellColumns(t.cols.count + 1)
+                    .padding(.horizontal, -SchoolMetric.rowPad)
                 GridRow {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 0) {
                         Text(p.uni ?? "")
-                            .font(.sans(12))
                             .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                            .frame(width: 20, alignment: .leading)
+                            .frame(width: 26, alignment: .leading)
                         Text(p.name).lineLimit(1).minimumScaleFactor(0.85)
                     }
                     .gridColumnAlignment(.leading)
                     ForEach(t.cols, id: \.self) { col in
                         Text(TeamSeasonWords.shown(p.stats[t.name]?[col]))
-                            .fontWeight(col == by ? .semibold : .regular)
+                            .fontWeight(col == by ? .bold : .regular)
                     }
                 }
                 .font(.sans(15))
                 .monospacedDigit()
                 .foregroundStyle(Hue.nameOnDark)
-                .frame(minHeight: 46)
+                .frame(minHeight: 40)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(([p.name] + t.cols.map { "\($0) \(TeamSeasonWords.shown(p.stats[t.name]?[$0]))" })
                     .joined(separator: ", "))
             }
         }
         .padding(.horizontal, SchoolMetric.rowPad)
-        .padding(.vertical, SchoolMetric.cardPad)
-        .schoolCard()
+        .padding(.top, 10)
         .animation(.easeInOut(duration: 0.2), value: by)
     }
 }
