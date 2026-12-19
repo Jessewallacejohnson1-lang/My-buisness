@@ -71,6 +71,18 @@ final class NewsPageTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - clock, .milliseconds(900), "it doesn't wait out the second once the read says none")
     }
 
+    /// Kwik Trip's holiday specials had no words of their own, so its card's logo and name opened nothing (Jesse,
+    /// 2026-12-19, BP app references/news-card-deals): the place's id comes with the read either way.
+    func testANewsWithNoWordsStillKnowsItsPlace() async {
+        let store = NewsPostWords { _ in ["k": NewsCaption(text: "", placeID: "kwik")] }
+        store.gather = .milliseconds(1)
+        store.want("k")
+        await settle(store)
+        XCTAssertNil(store.words["k"], "no words of its own: its card still opens its post")
+        XCTAssertTrue(store.none.contains("k"))
+        XCTAssertEqual(store.places["k"], "kwik", "its logo and name open its place")
+    }
+
     func testTheLineSaysWhereThePostWasMade() {
         XCTAssertEqual(news("1").via, "Facebook")
         XCTAssertEqual(news("2", post: "https://www.instagram.com/p/DfqTiPZmKHW/").via, "Instagram")

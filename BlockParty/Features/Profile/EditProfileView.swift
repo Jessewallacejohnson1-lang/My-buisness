@@ -96,7 +96,10 @@ struct EditProfileView: View {
             }
             #endif
         }
-        // Opened before Profile's read landed: its bio comes in then, unless you've typed one.
+        // Opened before Profile's read landed: its name, Interests and bio come in then, unless you've
+        // changed them, so Save never sends the empty ones the sheet opened with (break-it 02).
+        .onChange(of: model.displayName) { old, new in if name == old { name = new } }
+        .onChange(of: model.interestIds) { old, new in if interests == old { interests = new } }
         .onChange(of: model.bio) { old, new in if bio == old { bio = new } }
         .onChange(of: pick) { _, item in
             guard let item else { return }

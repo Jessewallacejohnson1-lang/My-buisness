@@ -236,12 +236,12 @@ final class SupabaseRequestTests: XCTestCase {
     }
 
     func testProfileSaveSendsNullToClearANameAndLeavesTheBioAlone() async throws {
-        try await profiles.upsert(displayName: nil, avatarUrl: nil, interests: ["music"], onboarded: false)
+        try await profiles.upsert(displayName: "", avatarUrl: nil, interests: ["music"], onboarded: false)
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/town_profiles?on_conflict=user_id")
         XCTAssertEqual(last.value(forHTTPHeaderField: "Prefer"), "resolution=merge-duplicates,return=minimal")
         let body = try XCTUnwrap(server.lastBody as? [String: Any])
         XCTAssertTrue(body["display_name"] is NSNull)
-        XCTAssertTrue(body["avatar_url"] is NSNull)
+        XCTAssertNil(body["avatar_url"], "no photo picked: the stored one stays (break-it 02)")
         XCTAssertEqual(body["user_id"] as? String, "test-user")
         XCTAssertNil(body["bio"])
         XCTAssertNil(body["cover_url"])
