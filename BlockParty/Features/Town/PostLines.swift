@@ -10,9 +10,13 @@
 import Foundation
 
 enum PostLines {
-    /// Every kind backlog 72 knows without reading the post, in the order they win (SPEC.md, Rules). The post's own
-    /// kinds (photos of a sky, help, life news) wait for backlog 74.
+    /// Every kind, in the order they win (SPEC.md, Rules): backlog 72's, known without reading the post, and the
+    /// post's own (backlog 74), which the post check names (`Kind.read`).
     enum Kind: String, CaseIterable {
+        case sadNews, lostPet
+        case found, givingAway, selling, question, offeringHelp
+        case thanks, birthday, newBaby, graduation, movedHere, newHome, newBusiness
+        case sky, nature, pet, food, aroundTown
         case firstPost, firstPhoto, firstPlace, tenth, hundredth, year
         case newYear, valentines, stPatricks, easter, mothersDay, fathersDay, memorialDay, fourth, summer, school
         case halloween, thanksgiving, christmasEve, christmas, newYearsEve
@@ -22,11 +26,45 @@ enum PostLines {
         case earlyMorning, lateNight
         case friday, saturday, sunday
         case plain
+
+        /// The kinds the post check may name, by these same names (`moderate-post`'s KIND_RULE). Sad news and a lost
+        /// pet win over every other kind, firsts too (Jesse, 2026-12-18); help comes before life news, and a photo's
+        /// kind before several photos.
+        static let read: Set<Kind> = Set(lastWords + help + lifeNews + photo)
+        static let lastWords: [Kind] = [.sadNews, .lostPet]
+        static let help: [Kind] = [.found, .givingAway, .selling, .question, .offeringHelp]
+        static let lifeNews: [Kind] = [.thanks, .birthday, .newBaby, .graduation, .movedHere, .newHome, .newBusiness]
+        static let photo: [Kind] = [.sky, .nature, .pet, .food, .aroundTown]
+
+        /// The check's name for a post, when it is one of `read`.
+        init?(read name: String?) {
+            guard let kind = name.flatMap(Kind.init(rawValue:)), Self.read.contains(kind) else { return nil }
+            self = kind
+        }
     }
 
     /// "{n}" is the first name (a Place's name, posting as it), "{place}" the Place, "{town}" the town's own name.
     static func lines(_ kind: Kind) -> [String] {
         switch kind {
+        case .sadNews: ["Your post is up, {n}", "Thinking of you, {n}."]
+        case .lostPet: ["Hoping for good news, {n}", "Thinking of you, {n}"]
+        case .found: ["That was thoughtful, {n}", "Nice of you to post, {n}"]
+        case .givingAway: ["Passing it on, {n}", "That's generous, {n}"]
+        case .selling: ["Happy selling, {n}!", "Good luck with it, {n}"]
+        case .question: ["Good question, {n}", "Worth asking, {n}"]
+        case .offeringHelp: ["Lending a hand, {n}!", "Thanks for pitching in, {n}"]
+        case .thanks: ["Kind of you to share, {n}!", "Nice way to say thanks, {n}!"]
+        case .birthday: ["Cheers to the birthday, {n}!", "Birthday joy shared, {n}!"]
+        case .newBaby: ["Sweet news to share, {n}!", "Congrats on the baby, {n}!"]
+        case .graduation: ["Congrats to the grad, {n}!", "Cap and gown day, {n}!"]
+        case .movedHere: ["Welcome to {town}, {n}!"]
+        case .newHome: ["New home, new chapter, {n}!"]
+        case .newBusiness: ["A warm welcome, {n}!", "A new spot in town, {n}!"]
+        case .sky: ["Nice sky, {n}!", "A sky worth sharing, {n}!"]
+        case .nature: ["Out in nature, {n}!", "Fresh from outside, {n}!"]
+        case .pet: ["Look who's here, {n}!", "Meet the pet, {n}!"]
+        case .food: ["Dig in, {n}!", "Looks tasty, {n}!"]
+        case .aroundTown: ["Around town, {n}!", "Love this spot, {n}!"]
         case .firstPost: ["Exciting first post, {n}!"]
         case .firstPhoto: ["Your first photo, {n}!", "First picture up, {n}!"]
         case .firstPlace: ["{place} is up, {n}!", "{place} posted, {n}!"]
@@ -121,11 +159,16 @@ enum PostLines {
         var weather: [WeatherDay]? = nil
         /// The Town feed's Events as the screen shows them.
         var town: [DailyEvent] = []
+        /// The post's own kind, as the post check named it (backlog 74); nil when it named none.
+        var read: Kind? = nil
     }
 
     /// Every kind that matches, in the order they win; a first or milestone carries the key that makes it once ever.
     static func kinds(_ c: Context) -> [(kind: Kind, once: String?)] {
+        let read = c.read.flatMap { Kind.read.contains($0) ? $0 : nil }
+        if let read, Kind.lastWords.contains(read) { return [(read, nil)] }
         var out: [(Kind, String?)] = firsts(c)
+        if let read, Kind.help.contains(read) || Kind.lifeNews.contains(read) { out.append((read, nil)) }
         if let holiday = holiday(c.now) { out.append((holiday, nil)) }
         out += weather(c.weather ?? [], now: c.now).map { ($0, nil) }
         let today = Town.day(c.now)
@@ -138,6 +181,7 @@ enum PostLines {
         if c.town.contains(where: { Town.day($0.starts) == today && !$0.isOver(c.now) && festive($0.item) }) {
             out.append((.townDay, nil))
         }
+        if let read, Kind.photo.contains(read) { out.append((read, nil)) }
         if c.photos > 1 { out.append((.severalPhotos, nil)) }
         let calendar = Town.gregorian
         let hour = calendar.component(.hour, from: c.now)

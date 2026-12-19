@@ -80,7 +80,7 @@ final class PostButtonTests: XCTestCase {
         let button = PostReveal()
         var held: (checked: Bool, said: Bool)?
         button.pause = { _ in held = (button.checked, !inbox.items.isEmpty) }
-        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, lines: lines(#function), ask: { .live },
+        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, lines: lines(#function), ask: { (.live, nil) },
                                  live: {}).value
         XCTAssertEqual(held?.checked, true, "the check holds")
         XCTAssertEqual(held?.said, false, "the pill waits for the check")
@@ -96,6 +96,15 @@ final class PostButtonTests: XCTestCase {
         XCTAssertEqual(said?.send?.payload.shareText, "Sam: Flowers on my walk today", "Send shares the post")
     }
 
+    /// The kind the check names picks the line's deck (BP app backlog 74): a pet photo hears a pet line.
+    func testTheCheckNamesTheKindAndThePillSaysItsLine() async {
+        let inbox = inbox(#function)
+        await PostOutbox().check(sent("p3"), button: PostReveal(), inbox: inbox, lines: lines(#function),
+                                 ask: { (.live, "pet") }, live: {}).value
+        let said = inbox.items.last?.message(town: [])?.text ?? ""
+        XCTAssertTrue(PostLines.lines(.pet).map { PostLines.fill($0, name: "Sam") }.contains(said), "a pet line: \(said)")
+    }
+
     /// A no adds neither "You posted" nor the check: the + shakes, and the pill says it didn't go up, its tap
     /// opening New post again with why.
     func testANoShakesThePlusAndSaysItDidntGoUp() async {
@@ -104,7 +113,7 @@ final class PostButtonTests: XCTestCase {
         let outbox = PostOutbox()
         var during: PostOutbox.State?
         button.pause = { _ in during = outbox.sent?.state }
-        await outbox.check(sent("p2"), button: button, inbox: inbox, ask: { .declined("Keep it kind.") }, live: {}).value
+        await outbox.check(sent("p2"), button: button, inbox: inbox, ask: { (.declined("Keep it kind."), nil) }, live: {}).value
         XCTAssertEqual(during, .posting, "the card says it with the shake and the pill, not while the post falls")
         XCTAssertEqual(button.checks, 0)
         XCTAssertEqual(button.shakes, 1)

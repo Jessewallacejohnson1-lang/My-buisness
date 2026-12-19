@@ -37,6 +37,34 @@ final class PostLinesTests: XCTestCase {
                       "Christmas's one line just said: the next kind that matches, Friday evening")
     }
 
+    /// The post's own kind (BP app backlog 74): sad news and a lost pet win over everything, a first and Christmas too;
+    /// help and life news come after firsts and before holidays; a photo's kind before several photos; none, or a name
+    /// the app doesn't take, is backlog 72's order.
+    func testTheCheckedKindTakesItsPlaceInTheOrder() {
+        let christmas = at(2026, 12, 25, 18)
+        func kinds(_ read: String?, own: [PostLines.Own] = [], photos: Int = 0) -> [PostLines.Kind] {
+            PostLines.kinds(.init(now: christmas, photos: photos, own: own, read: PostLines.Kind(read: read))).map(\.kind)
+        }
+        XCTAssertEqual(kinds("sadNews"), [.sadNews])
+        XCTAssertEqual(kinds("lostPet", photos: 2), [.lostPet])
+        XCTAssertEqual(kinds("birthday"), [.firstPost, .birthday, .christmas, .friday, .plain])
+        XCTAssertEqual(kinds("selling"), [.firstPost, .selling, .christmas, .friday, .plain])
+        XCTAssertEqual(kinds("pet", photos: 2), [.firstPost, .christmas, .pet, .severalPhotos, .friday, .plain])
+        XCTAssertEqual(kinds(nil), [.firstPost, .christmas, .friday, .plain])
+        XCTAssertEqual(kinds("plain"), kinds(nil), "only the kinds the check may name")
+        XCTAssertEqual(kinds("dragon"), kinds(nil))
+    }
+
+    /// A checked kind says its own deck's lines, with the town and the name in.
+    func testACheckedKindPicksItsDeck() {
+        let phone = phone(#function)
+        let tuesday = at(2026, 12, 15)
+        let sad = PostLines.pick(.init(now: tuesday, name: "Sam", own: own(3, from: tuesday), read: .sadNews), phone: phone)
+        XCTAssertTrue(["Your post is up, Sam", "Thinking of you, Sam."].contains(sad), sad)
+        XCTAssertEqual(PostLines.pick(.init(now: tuesday, name: "Sam", read: .movedHere), phone: phone),
+                       "Welcome to \(Town.townPage), Sam!")
+    }
+
     /// The first post ever is said once ever on a phone, even when the account reads as new again.
     func testTheFirstPostIsSaidOnce() {
         let phone = phone(#function)
