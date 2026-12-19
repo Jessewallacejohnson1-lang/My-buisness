@@ -42,7 +42,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .facebook:  "Find your Facebook friends"
         case .facebookFriends: "Facebook friends here"
         case .profile:   "What's your name?"
-        case .called:    "What Mom calls you"
+        case .called:    "What do friends call you?"
         case .photo:     "Add a profile picture"
         case .birthday:  "When's your birthday?"
         case .interests: "What do you love doing?"
@@ -86,7 +86,7 @@ enum OnboardingStep: Int, CaseIterable {
 
     /// The link in the slot under the Next bar, where the step has one.
     var slot: String? {
-        self == .friends || self == .facebook ? "Not now" : nil
+        self == .friends || self == .facebook || self == .alerts ? "Not now" : nil
     }
 }
 
@@ -370,11 +370,17 @@ final class OnboardingStore {
 
     /// The dashed steps this person will see, one dash each (a skipped one has none).
     private var dashedSteps: [OnboardingStep] { OnboardingStep.allCases.filter { $0.dashed && !skips($0) } }
-    var barTotal: Int { dashedSteps.count }
+    /// The business page is a step of its own for 18 and up, so it has a dash and Next from Birthday moves the bar
+    /// (BP app backlog 65). It shows once the wheel says 18 or older.
+    private var businessDash: Bool { birthday.map { OnboardingAge.years(from: $0, to: .now) >= 18 } ?? false }
+    var barTotal: Int { dashedSteps.count + (businessDash ? 1 : 0) }
     /// 1 to `barTotal` from Birthday on; 0 before it, where no dashes show.
-    var barIndex: Int { dashedSteps.filter { $0.rawValue <= step.rawValue }.count }
+    var barIndex: Int {
+        let passedBusiness = businessDash && (askingBusiness || step.rawValue > OnboardingStep.birthday.rawValue)
+        return dashedSteps.filter { $0.rawValue <= step.rawValue }.count + (passedBusiness ? 1 : 0)
+    }
 
-    /// The name shown, as typed on "What Mom calls you", trimmed; nil while it holds nothing but spaces.
+    /// The name shown, as typed on "What do friends call you?", trimmed; nil while it holds nothing but spaces.
     var displayName: String? { Self.trimmed(name) }
     /// The first and last name as typed, trimmed, and at most the 80 characters the server keeps (a longer one would
     /// refuse the whole save, photo and all).
@@ -384,7 +390,7 @@ final class OnboardingStore {
     /// "What's your name?" may go on with both names (launch-ready 25).
     var namesDone: Bool { first != nil && last != nil }
 
-    /// "What Mom calls you" may go on: it needs a name. The photo is optional (Skip), and the bio is no longer
+    /// "What do friends call you?" may go on: it needs a name. The photo is optional (Skip), and the bio is no longer
     /// asked (onboarding 55): one typed before then still saves.
     var profileDone: Bool { displayName != nil }
 
@@ -493,15 +499,24 @@ final class OnboardingStore {
         }
         guard let after = OnboardingStep.allCases.first(where: { $0.rawValue > step.rawValue && !skips($0) }),
               after != .alerts else { return toDone() }
-        // "What Mom calls you" starts on the first name (launch-ready 25).
+        // "What do friends call you?" starts on the first name (launch-ready 25).
         if after == .called, displayName == nil, let first { name = first }
         move(to: after, forward: true)
     }
 
     /// Back a step. On the first question it is the flow's sign-out instead (launch-ready 25): the account stays, and
-    /// Log in brings it back here. None on the ask: Apple's question is its only way on (notifications 05).
+    /// Log in brings it back here. The ask goes back where it came from (BP app backlog 65): Contacts, Find your
+    /// friends, or the business page a yes left.
     func back() {
-        guard step != firstQuestion, step != .alerts,
+        if step == .alerts, let from = beforeAlerts {
+            beforeAlerts = nil
+            if let before = from.step { return move(to: before, forward: false) }
+            defaults.removeObject(forKey: Self.setupKey)
+            businessAnswered = false
+            askingBusiness = true
+            return move(to: .birthday, forward: false)
+        }
+        guard step != firstQuestion,
               let before = OnboardingStep.allCases.last(where: { $0.rawValue < step.rawValue && !skips($0) }) else { return }
         move(to: before, forward: false)
     }
@@ -579,7 +594,7 @@ final class OnboardingStore {
         businessAnswered = true
         guard yes else { return next(now: now) }
         defaults.set(true, forKey: Self.setupKey)
-        toDone()
+        toDone(from: .business)
     }
 
     /// The business setup's turn, once: true when a sign-up just said yes (`OwnerModel.openSetupIfAsked`).
@@ -653,8 +668,20 @@ final class OnboardingStore {
 
     /// Every way to Done (Contacts' Next, Not now, contacts refused, a business's yes) passes the ask first, once,
     /// while this phone hasn't answered Apple (BP app notifications 05: most neighbours skip Contacts).
-    private func toDone() {
-        alertsAnswered ? finish() : move(to: .alerts, forward: true)
+    private func toDone(from: OnboardingScreen? = nil) {
+        guard !alertsAnswered else { return finish() }
+        beforeAlerts = from ?? .step(step)
+        move(to: .alerts, forward: true)
+    }
+
+    /// Where the ask came from, for its Back; not kept, so after a relaunch Back goes to Contacts.
+    private var beforeAlerts: OnboardingScreen?
+
+    /// Not now on the ask: Done with Apple's question unasked. The app asks at the first moment alerts help
+    /// (`PushAsk`, notifications 05; BP app backlog 65).
+    func skipAlerts() {
+        guard step == .alerts, !finishedHere else { return }
+        finish()
     }
 
     /// Apple's alerts question answered on the ask, either way: Done. Only once, and only from the ask: a second
@@ -734,6 +761,8 @@ struct OnboardingFlow: View {
     @State private var suggestions: [FollowSuggestion]?
     /// Next on Interests: its circles burst, then the step moves on (onboarding 48).
     @State private var bursting = false
+    /// The Birthday field was tapped: the wheel is up though nothing is picked yet (BP app backlog 65).
+    @State private var wheelAsked = false
     /// This launch's last Apple sign-in code, so deleting an account it just made takes BlockParty off Apple's list.
     @State private var appleCode: Data?
     /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
@@ -809,7 +838,7 @@ struct OnboardingFlow: View {
     }
 
     private var bottomClear: CGFloat {
-        if screen == .step(.birthday) { return Self.birthdayClear }
+        if wheelUp { return Self.birthdayClear }
         // Enter the code's block sits over the number pad by itself, with Next in it.
         if store.account?.takesCode == true { return 0 }
         return keyboardUp ? Self.keyboardClear : Self.slotClear
@@ -909,6 +938,8 @@ struct OnboardingFlow: View {
         .onChange(of: store.step) { _, step in
             if step == .follow || step == .schools { readAgain() }
             bursting = false
+            // A fresh start (sign-out, Close) opens Birthday empty again.
+            if step == .welcome { wheelAsked = false }
         }
         // A pick lifts places into the first rows.
         .onChange(of: store.interests) { readAhead() }
@@ -972,10 +1003,7 @@ struct OnboardingFlow: View {
                     if store.screen == .step(store.firstQuestion) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(form.busy || form.signingIn || screen == .step(.alerts))
-                    // None on the ask, as Instagram's: Apple's question is its only way on (notifications 05).
-                    .opacity(screen == .step(.alerts) ? 0 : 1)
-                    .accessibilityHidden(screen == .step(.alerts))
+                    .disabled(form.busy || form.signingIn)
                     // On the first Name step it signs out, so VoiceOver says so.
                     .accessibilityLabel(screen == .step(store.firstQuestion) ? "Log out" : "Back")
                 OnboardingProgressBar(index: store.barIndex, total: store.barTotal, deep: screen.deep)
@@ -1004,7 +1032,7 @@ struct OnboardingFlow: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if screen == .step(.birthday) {
+            if wheelUp {
                 OnboardingBirthdayWheel(date: birthday, now: .now, canvas: Hue.bigArtCanvas, homeBar: short ? 0 : 34)
                     .ignoresSafeArea(.container, edges: .bottom)
                     .transition(.move(edge: .bottom))
@@ -1025,9 +1053,15 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// The wheel's date: today until it turns, as Instagram's starts.
+    /// The wheel's date: Jan 1, 2000 until it turns; nothing is picked till then (BP app backlog 65).
     private var birthday: Binding<Date> {
-        Binding(get: { [store] in store.birthday ?? .now }, set: { [store] in store.birthday = $0 })
+        Binding(get: { [store] in store.birthday ?? OnboardingAge.wheelStart }, set: { [store] in store.birthday = $0 })
+    }
+
+    /// The Birthday step's wheel is up: once the field is tapped, or with a birthday already there (Facebook's, or
+    /// one picked before Back).
+    private var wheelUp: Bool {
+        screen == .step(.birthday) && (wheelAsked || store.birthday != nil)
     }
 
     /// The screen that is up: the store says which, and what it wears.
@@ -1227,8 +1261,15 @@ struct OnboardingFlow: View {
     @ViewBuilder private var stepAnswer: some View {
         switch store.step {
         case .birthday:
-            OnboardingBirthdayField(date: store.birthday ?? .now, now: .now, bigArt: true)
-                .padding(.top, 24)
+            // Empty until picked; a tap brings the wheel up as a keyboard comes (BP app backlog 65).
+            Button {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { wheelAsked = true }
+            } label: {
+                OnboardingBirthdayField(date: store.birthday, now: .now, bigArt: true)
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityHint(wheelUp ? "" : "Opens the date wheel")
+            .padding(.top, 24)
             OnboardingGenderRow(pick: Binding(get: { store.gender }, set: { store.gender = $0 }))
         default:
             EmptyView()
@@ -1242,7 +1283,7 @@ struct OnboardingFlow: View {
     private var bottom: some View {
         let next = store.nextBar(form: form, suggestions: suggestions)
         let profilePart = screen.profilePart
-        let onWheel = screen == .step(.birthday)
+        let onWheel = wheelUp
         return VStack(spacing: 6) {
             // The Facebook step's link spins on its pill and shakes it on a no, as the Welcome's pills do.
             let linking = screen == .step(.facebook)
@@ -1264,8 +1305,13 @@ struct OnboardingFlow: View {
         if screen == .business {
             OnboardingLink(title: "No thanks", action: go { [store] in store.answerBusiness(false) })
         } else if let title = screen.step?.slot {
-            OnboardingLink(title: title, action: go { [store] in
-                if store.step == .facebook { store.next() } else { store.skipFriends() }
+            // The ask's Not now at the mock's 17 pt (BP app backlog 65).
+            OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: go { [store] in
+                switch store.step {
+                case .facebook: store.next()
+                case .alerts: store.skipAlerts()
+                default: store.skipFriends()
+                }
             })
         } else {
             Color.clear

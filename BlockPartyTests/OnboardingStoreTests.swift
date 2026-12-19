@@ -47,7 +47,7 @@ final class OnboardingStoreTests: XCTestCase {
 
     func testRelaunchResumesOnTheSameStep() {
         let store = OnboardingStore(defaults: defaults)
-        for _ in 0..<4 { store.next() }   // Welcome, Name, What Mom calls you, Photo
+        for _ in 0..<4 { store.next() }   // Welcome, Name, What do friends call you?, Photo
         XCTAssertEqual(OnboardingStore(defaults: defaults).step, .birthday)
     }
 
@@ -241,7 +241,7 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertTrue(store.screen.white, "white (launch-ready 30)")
         store.next()
         XCTAssertEqual(store.step, .called)
-        XCTAssertEqual(store.step.question, "What Mom calls you", "Jesse's words")
+        XCTAssertEqual(store.step.question, "What do friends call you?", "Jesse's pick, BeReal's words (BP app backlog 65)")
         XCTAssertTrue(store.screen.white)
         store.next()
         XCTAssertEqual(store.step, .photo)
@@ -1014,8 +1014,8 @@ final class OnboardingStoreTests: XCTestCase {
     // MARK: The alerts ask (BP app notifications 05)
 
     /// Every way to Done passes the ask while this phone hasn't answered Apple: Not now on Find your friends included,
-    /// which skips Contacts (most neighbours). Its one Next is the only way on: no back, and a second answer moves
-    /// nothing.
+    /// which skips Contacts (most neighbours). Back goes where it came from (BP app backlog 65), and a second answer
+    /// moves nothing.
     func testEveryWayToDonePassesTheAskOnce() {
         let notNow = OnboardingStore(defaults: defaults)
         while notNow.step != .friends { notNow.next() }
@@ -1024,7 +1024,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(notNow.barIndex, notNow.barTotal, "its dash is the last")
         XCTAssertFalse(notNow.finished)
         notNow.back()
-        XCTAssertEqual(notNow.step, .alerts, "no back on the ask")
+        XCTAssertEqual(notNow.step, .friends, "Back from the ask goes to Find your friends, skipping Contacts as it came")
+        notNow.skipFriends()
         notNow.answeredAlerts()
         XCTAssertTrue(notNow.finished)
         XCTAssertTrue(notNow.finishedHere)
@@ -1033,6 +1034,59 @@ final class OnboardingStoreTests: XCTestCase {
         let early = onContacts()
         early.answeredAlerts()
         XCTAssertFalse(early.finished, "an answer off the ask moves nothing")
+    }
+
+    /// Not now under the ask's Next: Done with Apple's question unasked, for the app to ask later (BP app backlog 65).
+    func testNotNowOnTheAskFinishesUnasked() {
+        XCTAssertEqual(OnboardingStep.alerts.slot, "Not now")
+        let store = onContacts()
+        store.next()
+        XCTAssertEqual(store.step, .alerts)
+        store.skipAlerts()
+        XCTAssertTrue(store.finished)
+        XCTAssertTrue(store.finishedHere)
+        XCTAssertFalse(store.alertsAnswered, "Apple's question is still to come")
+    }
+
+    /// Back from the ask returns to Contacts, or to the business page a yes came from, which asks again.
+    func testBackFromTheAskGoesWhereItCameFrom() {
+        let contacts = onContacts()
+        contacts.next()
+        contacts.back()
+        XCTAssertEqual(contacts.step, .contacts)
+
+        defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+        let owner = onBirthday()
+        owner.birthday = day("1990-05-01")
+        owner.next()
+        owner.answerBusiness(true)
+        XCTAssertEqual(owner.step, .alerts)
+        owner.back()
+        XCTAssertEqual(owner.screen, .business, "back on the business page, to answer again")
+        XCTAssertFalse(OnboardingStore.takeSetup(defaults), "the yes taken back opens no business setup")
+        owner.answerBusiness(false)
+        XCTAssertEqual(owner.step, .interests)
+    }
+
+    /// The business page has a dash of its own for 18 and up, so every Next moves the bar (BP app backlog 65).
+    func testTheBusinessPageMovesTheBar() {
+        let adult = onBirthday()
+        adult.birthday = day("1990-05-01")
+        XCTAssertEqual(adult.barTotal, 8)
+        XCTAssertEqual(adult.barIndex, 1)
+        adult.next()
+        XCTAssertTrue(adult.askingBusiness)
+        XCTAssertEqual(adult.barIndex, 2)
+        adult.answerBusiness(false)
+        XCTAssertEqual(adult.step, .interests)
+        XCTAssertEqual(adult.barIndex, 3)
+
+        defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+        let teen = onBirthday()
+        teen.birthday = day("2011-05-01")
+        XCTAssertEqual(teen.barTotal, 7, "no business page under 18, so no dash")
+        teen.next()
+        XCTAssertEqual(teen.barIndex, 2)
     }
 
     /// A phone that has answered Apple's question before (a second account on it) goes straight to Done.
