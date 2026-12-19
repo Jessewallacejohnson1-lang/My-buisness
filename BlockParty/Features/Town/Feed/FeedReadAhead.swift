@@ -86,7 +86,8 @@ extension TownFeedItem {
             return pictures
         case .post(let post):
             var pictures = FeedPictures()
-            let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(post.photoAspect))
+            // Edge to edge, the column's width: at the card's, the photo was decoded twice (BP app backlog 20).
+            let box = CGSize(width: width, height: width / CGFloat(post.photoAspect))
             // The first photo only: the rest wait for a swipe.
             pictures.photos = post.photos.prefix(1).map { .init(url: $0, box: box) }
             pictures.faces = [post.posterPhoto].compactMap { $0 }

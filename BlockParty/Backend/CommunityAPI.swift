@@ -1260,6 +1260,14 @@ struct CommunityAPI {
         }
     }
 
+    /// One post by its id (`get_post`, BP app backlog 20), as the Town feed sends it, by its rules on who sees what; nil
+    /// when it can't be read or isn't shown to you.
+    func post(_ id: String) async -> TownPost? {
+        guard let data = try? await db.rpc("get_post", ["p_id": id]),
+              let lines = try? Self.townFeedLines(from: data) else { return nil }
+        return lines.lazy.compactMap { if case .post(let post) = $0 { post } else { nil } }.first
+    }
+
     /// `get_my_mentions`' rows: each a post as the Town feed sends it, and how it names you. One that doesn't read
     /// as a post is left out, never the bell.
     nonisolated static func namedRows(from data: Data) throws -> [NamedNotice] {

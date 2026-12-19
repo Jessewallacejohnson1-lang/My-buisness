@@ -466,8 +466,11 @@ struct InsightsChange: View {
     var body: some View {
         HStack(spacing: 5) {
             if let change {
-                Text("\(change >= 0 ? "↗" : "↘") \(tenths ? InsightsWords.percent(change) : "\(Int(abs(change).rounded()))%")")
+                let amount = tenths ? InsightsWords.percent(change) : "\(Int(abs(change).rounded()))%"
+                Text("\(change >= 0 ? "↗" : "↘") \(amount)")
                     .foregroundStyle(change >= 0 ? Hue.now : Hue.inkSecondary)
+                    // VoiceOver read the arrow's name, "north east arrow" (BP app backlog 20).
+                    .accessibilityLabel("\(change >= 0 ? "Up" : "Down") \(amount)")
             } else {
                 Text("—").font(.sansSemibold(16)).foregroundStyle(Hue.ink)
                     .accessibilityLabel("No change to compare yet")
