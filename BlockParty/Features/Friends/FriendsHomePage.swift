@@ -156,7 +156,7 @@ struct FriendsHomePage: View {
                                 }
                             }
                         case .friends:
-                            FriendsFacesRow(friends: book.friends)
+                            FriendsFacesRow(friends: book.friends, loaded: book.loaded)
                             home(groups: groups, going: going)
                         case .groups:
                             GroupCardsList(groups: groups.mine + groups.open, programs: starred.shown, words: groupWords)
@@ -400,7 +400,11 @@ struct FriendsHomePage: View {
 
     /// No friends, no requests and nobody going: the page `pageRows` leads with the ways-in card.
     private func nobody(going: [DailyEvent]) -> Bool {
-        book.friends.isEmpty && book.requests.isEmpty && going.isEmpty
+        Self.nobody(friends: book.friends, requests: book.requests, going: going)
+    }
+
+    private static func nobody(friends: [Neighbor], requests: [Neighbor], going: [DailyEvent]) -> Bool {
+        friends.isEmpty && requests.isEmpty && going.isEmpty
     }
 
     /// "Going to Trivia Night": the first Event on the page a friend is going to.
@@ -513,7 +517,7 @@ struct FriendsHomePage: View {
         var rows = accepted.map(Row.accepted)
         rows += going.map(Row.goingCard)
         if !requests.isEmpty { rows.append(.requests) }
-        let nobody = friends.isEmpty && requests.isEmpty && going.isEmpty
+        let nobody = nobody(friends: friends, requests: requests, going: going)
         if nobody { rows.append(.ways) }
         if !friends.isEmpty {
             rows += [.title("Your friends", more: friends.count < allFriends ? .allFriends : nil)] + friends.map(Row.friend)

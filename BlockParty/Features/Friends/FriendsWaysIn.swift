@@ -29,6 +29,8 @@ extension FriendsMetric {
     static let wayLabelTop: CGFloat = 8
     /// "Copied" shows this long (Invite friends' Copy link, start-a-group 07).
     static let copiedHold: Duration = .seconds(1.5)
+    /// Snapchat, Instagram and Facebook say "Copied" this long before their app opens (friends 21). Picked.
+    static let copiedBeforeOpen: Duration = .seconds(0.6)
     /// The empty page, from the approved draft.
     static let emptyTop: CGFloat = 56
     static let ghost: CGFloat = 64
@@ -55,6 +57,9 @@ enum FriendsInvite {
 /// Profile). Messages shows only where the phone can send texts, as the share row's does. Under them, once Facebook is
 /// on, Instagram's Connect to Facebook row (friends 14, `FacebookWayRow`).
 struct FriendsWaysCard: View {
+    /// The app whose button was just tapped: its word says "Copied" until the app opens.
+    @State private var copied: FriendsInviteApp?
+
     var body: some View {
         VStack(spacing: 0) {
             ways
@@ -82,22 +87,33 @@ struct FriendsWaysCard: View {
                     FriendsInvitePresenter.messages()
                 }
             }
-            way("Snapchat", fill: Hue.snapchat) {
+            way(copied == .snapchat ? "Copied" : "Snapchat", fill: Hue.snapchat) {
                 Image("SnapchatGhost").resizable().scaledToFit().frame(width: FriendsMetric.wayBrandGlyph)
-            } action: { FriendsInviteApp.snapchat.send() }
-            way("Instagram", fill: .clear) {
+            } action: { send(.snapchat) }
+            way(copied == .instagram ? "Copied" : "Instagram", fill: .clear) {
                 Image("InstagramMark").resizable().scaledToFit().frame(width: FriendsMetric.wayBrandGlyph - 2)
                     .foregroundStyle(.white)
                     .frame(width: FriendsMetric.wayCircle, height: FriendsMetric.wayCircle)
                     .background(Circle().fill(Hue.instagram))
-            } action: { FriendsInviteApp.instagram.send() }
-            way("Facebook", fill: Hue.surface) {
+            } action: { send(.instagram) }
+            way(copied == .facebook ? "Copied" : "Facebook", fill: Hue.surface) {
                 Image("FacebookLogo").resizable().scaledToFit()
-            } action: { FriendsInviteApp.facebook.send() }
+            } action: { send(.facebook) }
         }
         .padding(.top, FriendsMetric.waysPadTop)
         .padding(.bottom, FriendsMetric.waysPadBottom)
         .padding(.horizontal, FriendsMetric.waysPadSide)
+    }
+
+    /// The link copied, "Copied" under the button for a beat so the paste waiting in the app is no surprise, then the app.
+    private func send(_ app: FriendsInviteApp) {
+        app.copy()
+        copied = app
+        Task {
+            try? await Task.sleep(for: FriendsMetric.copiedBeforeOpen)
+            app.open()
+            copied = nil
+        }
     }
 
     /// One button, sharing the card's width evenly with the others (the mock's four).
@@ -112,7 +128,7 @@ struct FriendsWaysCard: View {
 /// app that isn't on the phone gets Apple's share sheet with the same words. Later (Snap Kit, a Meta app ID), Snapchat
 /// and Instagram can open with the invite in place.
 @MainActor
-enum FriendsInviteApp {
+enum FriendsInviteApp: Equatable {
     case snapchat, instagram, facebook
 
     var scheme: URL {
@@ -123,9 +139,12 @@ enum FriendsInviteApp {
         }
     }
 
-    func send() {
+    func copy() {
         UIPasteboard.general.url = FriendsInvite.link
         Haptics.light()
+    }
+
+    func open() {
         UIApplication.shared.open(scheme) { opened in
             if !opened { FriendsInvitePresenter.shareSheet() }
         }

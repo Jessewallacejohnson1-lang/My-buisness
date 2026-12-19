@@ -48,13 +48,19 @@ nonisolated enum FriendsFacesPick {
 struct FriendsFacesRow: View {
     /// Your friends, as the page lists them.
     let friends: [Neighbor]
+    /// The friends read has landed: until then the row shows grey faces, never contacts that then swap for friends.
+    let loaded: Bool
     /// Contacts read on this visit; nil until read, or when contacts aren't allowed.
     @State private var contacts: [PhoneContact]?
+    /// Contacts allowed, the read still out: grey faces, not the Contacts face.
+    @State private var reading = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: FriendsFacesMetric.gap) {
-                if !friends.isEmpty {
+            LazyHStack(alignment: .top, spacing: FriendsFacesMetric.gap) {
+                if !loaded || reading {
+                    ghosts(FriendsFacesMetric.ghosts + 1)
+                } else if !friends.isEmpty {
                     NavigationLink(value: FriendsRoute.contacts) {
                         slot("Add") { roundGlyph("plus", size: 22) }
                     }
@@ -85,8 +91,10 @@ struct FriendsFacesRow: View {
                         slot("Contacts") { roundGlyph("person.crop.circle.badge.plus", size: 24) }
                     }
                     .buttonStyle(.press(.squish))
+                    // A grey face acts like one: it opens Contacts too (the review, taste.md's alive line).
                     ForEach(0..<FriendsFacesMetric.ghosts, id: \.self) { _ in
-                        slot(" ") { Circle().fill(Hue.ghostFace) }
+                        NavigationLink(value: FriendsRoute.contacts) { slot(" ") { Circle().fill(Hue.ghostFace) } }
+                            .buttonStyle(.press(.squish))
                             .accessibilityHidden(true)
                     }
                 }
@@ -98,15 +106,24 @@ struct FriendsFacesRow: View {
         .visitTask { await read() }
     }
 
-    /// Only once contacts are allowed: the row never asks.
+    /// Only once contacts are allowed (the row never asks), and only for someone with no friends, who sees them.
     private func read() async {
         switch CNContactStore.authorizationStatus(for: .contacts) {
         case .notDetermined, .denied, .restricted:
             contacts = nil
         default:
+            guard friends.isEmpty else { return }
+            if contacts == nil { reading = true }
             let store = CNContactStore()
             let all = await Task.detached { ContactsMatch.read(store) }.value
             contacts = FriendsFacesPick.contacts(all)
+            reading = false
+        }
+    }
+
+    private func ghosts(_ count: Int) -> some View {
+        ForEach(0..<count, id: \.self) { _ in
+            slot(" ") { Circle().fill(Hue.ghostFace) }.accessibilityHidden(true)
         }
     }
 
