@@ -93,8 +93,7 @@ struct FeedCardMenu: View {
             case .thanks: thanks.transition(slide)
             }
         }
-        // The post's glass rows run 6 pt from its edge, the mock's; the grey groups 16.
-        .padding(.horizontal, post == nil ? 16 : 6)
+        .padding(.horizontal, 16)
         .padding(.bottom, 16)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -159,6 +158,9 @@ struct FeedCardMenu: View {
             // `menu-went-wrong`
             postRow("ant", "Something went wrong") { openURL(post.mail) }
         }
+        // The mock's rows run 6 pt from the glass's edge and end 26 pt above it; the other panes keep the sheet's 16.
+        .padding(.horizontal, -10)
+        .padding(.bottom, -16)
     }
 
     private var band: some View {
