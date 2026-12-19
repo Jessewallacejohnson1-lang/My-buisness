@@ -481,7 +481,9 @@ struct AccountFields: View {
             ForEach(0..<6, id: \.self) { i in
                 ZStack {
                     if i < digits.count {
-                        Text(String(digits[i])).foregroundStyle(Hue.ink)
+                        // At its own width: a 26 pt 6, 0 or 8 is wider than the 16 pt slot, which cut its edge
+                        // (onboarding-fixes 13); the slots stay 22 pt apart.
+                        Text(String(digits[i])).foregroundStyle(Hue.ink).fixedSize()
                     } else if i == digits.count, focus == .code {
                         Capsule().fill(Hue.ink).frame(width: 2, height: 28)
                             .phaseAnimator([1.0, 0.0]) { $0.opacity($1) } animation: { _ in .linear(duration: 0.01).delay(0.53) }
