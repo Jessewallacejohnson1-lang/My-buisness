@@ -176,8 +176,8 @@ private nonisolated enum TownBarMetric {
     /// 6pt after the period, 11pt wide. The lockup, wordmark and chevron, is centred as one.
     static let chevronGap: CGFloat = 6
     static let chevronSize: CGFloat = 11
-    /// The lockup's width: `BlockPartyWordmark.aspect` 4.8657 × 31, the gap and the chevron.
-    static let lockupWidth: CGFloat = 150.8 + chevronGap + chevronSize
+    /// The lockup's width: `BlockPartyWordmark.aspect` 4.9768 × 31, the gap and the chevron.
+    static let lockupWidth: CGFloat = 154.3 + chevronGap + chevronSize
 
     /// Full size where the centred lockup clears the bell; smaller on a narrower phone. The
     /// trailing side takes `rowInset + YouButtonMetric.ring + controlGap + glyphTap` = 109pt.

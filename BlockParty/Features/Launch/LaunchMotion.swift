@@ -33,7 +33,7 @@ nonisolated struct LaunchMotion {
     static let nameDown: CGFloat = 0.2975
     /// The word's ink in `LaunchWord`'s 305 x 90 pt picture, in its middle: 275 pt wide (Jesse,
     /// "try 275") and the wordmark's aspect tall (BP app references/robinhood-opening/make_still.py).
-    static let nameInk = CGSize(width: 275, height: 275 / 4.8657)
+    static let nameInk = CGSize(width: 275, height: 275 / 4.9768)
     /// The still holds this long once the app draws: The Fork's measured word hold (Jesse,
     /// 2026-12-02: "Yes, I agree").
     static let hold = 0.35
