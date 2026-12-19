@@ -126,10 +126,8 @@ struct TownNewsCard: View {
                         .padding(.horizontal, -NewsCardMetric.side)
                         .padding(.top, NewsCardMetric.photoTop)
                 } else if let facts = news.facts {
-                    Text(facts)
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .lineLimit(2)
+                    // A long line (a deal's every price) folds at two lines with "… more"; a tap opens and closes it.
+                    StripWords(text: Text(facts), size: 15, color: Hue.inkSecondary, lineFactor: nil, closes: true)
                         .padding(.top, NewsCardMetric.lineTop)
                 }
             }
@@ -297,8 +295,27 @@ struct TownNewsCard: View {
         likeBurst.fire(at: point)
     }
 
-    /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d".
+    /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d". A tap on them
+    /// opens the place's page, as on the no-photo post (Jesse, 2026-12-19, `references/news-card-deals/`).
     private var bandHeader: some View {
+        let row = news.placeRow.flatMap { opener?.opens($0) == true ? $0 : nil }
+        return HStack(spacing: 0) {
+            Button {
+                guard let row else { return }
+                taps?.tapped(news.id, .place, news: true)
+                opener?.open(row)
+            } label: {
+                bandHeaderFace.contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.squish))
+            .allowsHitTesting(row != nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityRemoveTraits(row == nil ? .isButton : [])
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var bandHeaderFace: some View {
         HStack(spacing: NewsCardMetric.markGap) {
             HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
                          name: news.place.isEmpty ? "News" : news.place, size: NewsCardMetric.mark)
@@ -419,6 +436,12 @@ struct StripWords: View {
     let text: Text
     /// False just after a link in the words took the tap, so the tap under it doesn't also open them.
     var opens: () -> Bool = { true }
+    /// The News card's short line: SF 15 in grey on its own line height, and a tap on the opened words folds them again,
+    /// as Instagram's caption does (Jesse, 2026-12-19, `references/news-card-deals/`).
+    var size: CGFloat = 14
+    var color: Color = Hue.ink
+    var lineFactor: CGFloat? = PostCardMetric.wordsLine
+    var closes = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var open = false
@@ -445,7 +468,7 @@ struct StripWords: View {
                                            endPoint: .trailing)
                                 .frame(width: PostCardMetric.moreFade)
                             Text("… more")
-                                .appleFont(14)
+                                .appleFont(size)
                                 .foregroundStyle(Hue.inkSecondary)
                                 .padding(.leading, PostCardMetric.moreGap)
                                 .background(Hue.surface)
@@ -459,17 +482,22 @@ struct StripWords: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture {
+            // Only while there is something to open or fold: else the tap goes on to the card around it (the News page).
+            .gesture(TapGesture().onEnded {
+                if closes, open {
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { open = false }
+                    return
+                }
                 guard hides, opens() else { return }
                 unfold()
-            }
+            }, isEnabled: hides || (closes && open))
     }
 
     private var styled: some View {
         text
-            .appleFont(14)
-            .lineHeight(.multiple(factor: PostCardMetric.wordsLine))
-            .foregroundStyle(Hue.ink)
+            .appleFont(size)
+            .lineHeight(lineFactor.map { .multiple(factor: $0) })
+            .foregroundStyle(color)
             .tint(Hue.link)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
