@@ -299,34 +299,37 @@ struct TownNewsCard: View {
     /// words have brought the place's id, as the News page's header does.
     private var textPostHeader: some View {
         let row = news.placeRow.flatMap { opener?.opens($0) == true ? $0 : nil }
-        return Button {
-            guard let row else { return }
-            taps?.tapped(news.id, .place, news: true)
-            opener?.open(row)
-        } label: {
-            HStack(spacing: FeedPostCard.Metric.pictureGap) {
-                HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
-                             name: news.place.isEmpty ? "News" : news.place, size: FeedPostCard.Metric.picture)
-                VStack(alignment: .leading, spacing: 0) {
-                    if !news.place.isEmpty {
-                        Text(news.place)
-                            .font(.sansSemibold(15))
-                            .foregroundStyle(Hue.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+        // Only the logo and name press, as on a neighbour's post: the rest of the row is the card's.
+        return HStack(spacing: 0) {
+            Button {
+                guard let row else { return }
+                taps?.tapped(news.id, .place, news: true)
+                opener?.open(row)
+            } label: {
+                HStack(spacing: FeedPostCard.Metric.pictureGap) {
+                    HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
+                                 name: news.place.isEmpty ? "News" : news.place, size: FeedPostCard.Metric.picture)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !news.place.isEmpty {
+                            Text(news.place)
+                                .font(.sansSemibold(15))
+                                .foregroundStyle(Hue.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(news.when())
+                            .font(.sans(13))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .lineLimit(1)
                     }
-                    Text(news.when())
-                        .font(.sans(13))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.press(.squish))
+            .allowsHitTesting(row != nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityRemoveTraits(row == nil ? .isButton : [])
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.press(.squish))
-        .allowsHitTesting(row != nil)
-        .accessibilityElement(children: .combine)
-        .accessibilityRemoveTraits(row == nil ? .isButton : [])
     }
 
     private func openPhotos() {
