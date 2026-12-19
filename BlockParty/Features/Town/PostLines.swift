@@ -165,7 +165,7 @@ enum PostLines {
 
     /// Every kind that matches, in the order they win; a first or milestone carries the key that makes it once ever.
     static func kinds(_ c: Context) -> [(kind: Kind, once: String?)] {
-        let read = c.read.flatMap { Kind.read.contains($0) ? $0 : nil }
+        let read = c.read
         if let read, Kind.lastWords.contains(read) { return [(read, nil)] }
         var out: [(Kind, String?)] = firsts(c)
         if let read, Kind.help.contains(read) || Kind.lifeNews.contains(read) { out.append((read, nil)) }
@@ -181,7 +181,7 @@ enum PostLines {
         if c.town.contains(where: { Town.day($0.starts) == today && !$0.isOver(c.now) && festive($0.item) }) {
             out.append((.townDay, nil))
         }
-        if let read, Kind.photo.contains(read) { out.append((read, nil)) }
+        if let read, Kind.photo.contains(read), c.photos > 0 { out.append((read, nil)) }
         if c.photos > 1 { out.append((.severalPhotos, nil)) }
         let calendar = Town.gregorian
         let hour = calendar.component(.hour, from: c.now)

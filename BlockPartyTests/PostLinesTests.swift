@@ -51,6 +51,7 @@ final class PostLinesTests: XCTestCase {
         XCTAssertEqual(kinds("selling"), [.firstPost, .selling, .christmas, .friday, .plain])
         XCTAssertEqual(kinds("pet", photos: 2), [.firstPost, .christmas, .pet, .severalPhotos, .friday, .plain])
         XCTAssertEqual(kinds(nil), [.firstPost, .christmas, .friday, .plain])
+        XCTAssertEqual(kinds("pet"), kinds(nil), "a photo's kind needs a photo")
         XCTAssertEqual(kinds("plain"), kinds(nil), "only the kinds the check may name")
         XCTAssertEqual(kinds("dragon"), kinds(nil))
     }
