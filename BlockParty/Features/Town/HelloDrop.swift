@@ -35,6 +35,8 @@ enum HelloDrop {
         /// Your Add your business request, turned down: Add your business at Find, to send a new one
         /// (business-accounts 21).
         case addBusiness
+        /// Your Event's crowd: its Insights (business-accounts 28).
+        case insights(HelloItem.Crowd)
     }
 
     /// One Event in a count's list (hello-drop 10): its picture, title, and when · where.
@@ -345,7 +347,7 @@ enum HelloDrop {
     static var allowed: Bool {
         #if DEBUG
         // A New event proof (`-new-event-photo`) records the pill its Share drops.
-        forced || later || debugFinal != nil
+        forced || later || debugFinal != nil || debugCrowd != nil
             || !LaunchFlags.any || LaunchFlags.has(.newEventPhoto)
         #else
         return true
@@ -376,6 +378,11 @@ enum HelloDrop {
     /// DEBUG `-hello-welcome`: the very first open's welcome, whatever this phone has seen.
     static var forcedWelcome: Bool {
         LaunchFlags.has(.helloWelcome)
+    }
+
+    /// DEBUG `-hello-crowd town|place|plain`: your Events' crowds are read 8 s after launch, that one first.
+    static var debugCrowd: String? {
+        LaunchFlags.value(.helloCrowd)
     }
 
     /// DEBUG `-hello-final win|loss`: Saint John's final against Gustavus drops 8 s after launch.
@@ -526,6 +533,12 @@ struct HelloDropView: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .task {
             #if DEBUG
+            if HelloDrop.debugCrowd != nil {
+                UserDefaults.standard.set(Town.day(Date()), forKey: HelloDrop.dayKey)
+                try? await Task.sleep(for: .seconds(8))
+                await pill.readClaims()
+                return
+            }
             if let won = HelloDrop.debugFinal {
                 try? await Task.sleep(for: .seconds(8))
                 if let final = HelloItem.Final(TeamFinal.sample(won: won)),

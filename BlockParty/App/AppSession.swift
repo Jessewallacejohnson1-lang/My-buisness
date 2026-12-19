@@ -103,6 +103,10 @@ final class AppSession {
         owner = OwnerModel(supabase: supabase)
         opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
         opener.readPost = { [api = CommunityAPI(supabase)] in await api.post($0) }
+        opener.readInsight = { [api = InsightsAPI(db: supabase)] crowd in
+            let mine = OwnerModel.Mine(target: crowd.target, state: .linked, kind: crowd.kind)
+            return try? await api.read(mine, days: 90).items.first { $0.id == crowd.eventId }
+        }
         opener.readChats = { [weak chats] in
             await chats?.refresh()
             return chats?.chats

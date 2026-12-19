@@ -119,6 +119,8 @@ final class Opener {
     @ObservationIgnored var readChats: () async -> [Chat]? = { nil }
     /// One post by its id (`get_post`), for one past the Town feed's loaded cards (BP app backlog 20).
     @ObservationIgnored var readPost: (String) async -> TownPost? = { _ in nil }
+    /// An Event's insights on the page it's on, for its crowd's pill and row (business-accounts 28); nil when unread.
+    @ObservationIgnored var readInsight: (HelloItem.Crowd) async -> Insights.Item? = { _ in nil }
     /// Whether a Place's page would draw whole in its first frame: its cover photo decoded, its Events read.
     @ObservationIgnored var placeDrawn: (SearchItem) -> Bool = { _ in true }
     /// Reads what `placeDrawn` waits on.
@@ -265,6 +267,15 @@ final class Opener {
         case .post(let id): openPost(id)
         case .newPost: newPost()
         case .addBusiness: addBusiness()
+        case .insights(let crowd): openInsights(crowd)
+        }
+    }
+
+    /// Your Event's crowd (business-accounts 28): its Event insights once read, else the page's Insights.
+    @discardableResult
+    func openInsights(_ crowd: HelloItem.Crowd) -> Task<Void, Never> {
+        Task {
+            if let item = await readInsight(crowd) { push(InsightsItemRoute(item: item)) } else { push(InsightsRoute()) }
         }
     }
 

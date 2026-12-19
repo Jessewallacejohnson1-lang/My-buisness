@@ -45,6 +45,9 @@ final class HelloPill {
         var claims: @MainActor () async -> [HelloItem.Claim]? = { nil }
         /// Your Add your business request turned down in the last 7 days (business-accounts 21); nil as `claims`.
         var requests: @MainActor () async -> [HelloItem.Request]? = { nil }
+        /// Your Events over in the last 7 days with 10 Going or more (business-accounts 28), less those `known`; nil
+        /// as `claims`.
+        var crowds: @MainActor (_ known: Set<String>) async -> [HelloItem.Crowd]? = { _ in nil }
     }
 
     /// What the day's line is worked out from: your Going, your groups, and the Town feed's cards
@@ -290,12 +293,16 @@ final class HelloPill {
         askPictures()
     }
 
-    /// Your Claims Jesse decided, into the pill's memory at when he did: each once (business-accounts 04).
+    /// Your Claims Jesse decided, into the pill's memory at when he did: each once (business-accounts 04); then your
+    /// Events' crowds, at when each was over (business-accounts 28).
     func readClaims() async {
         guard let read = await reads.claims() else { return }
         let now = clock()
         for claim in read { inbox.add(.claim(claim), at: claim.at, now: now) }
         for request in await reads.requests() ?? [] { inbox.add(.request(request), at: request.at, now: now) }
+        for crowd in await reads.crowds(Set(inbox.items.map(\.id))) ?? [] {
+            inbox.add(.crowd(crowd), at: crowd.ended, now: now)
+        }
         askPictures()
     }
 
@@ -388,6 +395,7 @@ extension HelloPill.Reads {
                     }
             },
             claims: { try? await ClaimAPI(db: supabase).decided() },
-            requests: { try? await ClaimAPI(db: supabase).turnedDown() })
+            requests: { try? await ClaimAPI(db: supabase).turnedDown() },
+            crowds: { known in try? await ClaimAPI(db: supabase).crowds(known: known) })
     }
 }
