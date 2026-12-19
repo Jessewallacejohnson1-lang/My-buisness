@@ -168,7 +168,7 @@ private nonisolated enum TownBarMetric {
     static let offlinePillHeight: CGFloat = 38
     static let offlinePillGap: CGFloat = 8
     static let offlinePillShadow: Double = 0.12
-    /// The centred wordmark's height. 31 runs the lockup 151pt wide — 18 → 24 → 31
+    /// The centred wordmark's height. 31 runs the word 154pt wide — 18 → 24 → 31
     /// over three passes on 2026-09-19, Jesse each time. It still clears the bell
     /// beside it, with the bar's 58pt content height as the hard ceiling.
     static let wordmarkHeight: CGFloat = 31
@@ -176,8 +176,8 @@ private nonisolated enum TownBarMetric {
     /// 6pt after the period, 11pt wide. The lockup, wordmark and chevron, is centred as one.
     static let chevronGap: CGFloat = 6
     static let chevronSize: CGFloat = 11
-    /// The lockup's width: `BlockPartyWordmark.aspect` 4.9768 × 31, the gap and the chevron.
-    static let lockupWidth: CGFloat = 154.3 + chevronGap + chevronSize
+    /// The lockup's width: the wordmark at its height, the gap and the chevron.
+    static let lockupWidth: CGFloat = BlockPartyWordmark.aspect * wordmarkHeight + chevronGap + chevronSize
 
     /// Full size where the centred lockup clears the bell; smaller on a narrower phone. The
     /// trailing side takes `rowInset + YouButtonMetric.ring + controlGap + glyphTap` = 109pt.
