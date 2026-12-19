@@ -411,8 +411,8 @@ private struct HelloItemFace: View {
         case .place(let url):
             NoticeFace(url: url)
         case .tick:
-            // The pill's own tick, finished, at the row's 44 pt.
-            HelloTick(stage: 3)
+            // The green tick, at the row's 44 pt.
+            HelloTick()
                 .scaleEffect(NoticeMetric.face / HelloTick.size)
                 .frame(width: NoticeMetric.face, height: NoticeMetric.face)
         }

@@ -337,8 +337,6 @@ final class ShareCenter: ObservableObject {
         }
     }
 
-    private var isEvent: Bool { payload?.isEvent ?? false }
-
     /// Messages only makes sense on a device that can send texts.
     var canSendMessages: Bool { MessagesComposer.canSend }
 }

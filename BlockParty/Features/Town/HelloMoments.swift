@@ -21,29 +21,19 @@ private struct CheckShape: Shape {
     }
 }
 
-/// A chunky green ball: its ring draws clockwise from 12 o'clock, it fills with a small pop,
-/// then a black check strokes across. `stage` 0 shows nothing, 3 the finished tick.
+/// A chunky green ball with a black check across it.
 struct HelloTick: View {
-    let stage: Int
     static let size: CGFloat = 38
 
     var body: some View {
         ZStack {
-            Circle()
-                .trim(from: 0, to: stage >= 1 ? 1 : 0)
-                .stroke(Hue.now, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .padding(2.5)
             Circle()
                 .fill(Hue.now)
                 // Lit from above and a darker rim below, so it reads as a ball, not a dot.
                 .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.32), .clear],
                                                       startPoint: .top, endPoint: .center)))
                 .overlay(Circle().strokeBorder(.black.opacity(0.14), lineWidth: 2))
-                .scaleEffect(stage >= 2 ? 1 : 0.82)
-                .opacity(stage >= 2 ? 1 : 0)
             CheckShape()
-                .trim(from: 0, to: stage >= 3 ? 1 : 0)
                 .stroke(Hue.ink.onLightCanvas, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
                 .frame(width: 15, height: 11)
                 .offset(y: 0.5)
@@ -53,7 +43,7 @@ struct HelloTick: View {
     }
 }
 
-/// Duolingo's feel: one smooth rise under the ring, then a crisp click as the check lands.
+/// The Post button's haptic, on one engine.
 enum TickHaptics {
     private static var engine: CHHapticEngine?
 
