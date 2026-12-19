@@ -25,12 +25,6 @@
 //  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; nothing opens a page.
 //  A Newsroom's News keeps the cards above.
 //
-//  A business's, a school's or a team's News with its own photo is a post instead, in the Town feed and Liked alike
-//  (BP app post-card 02, mock `references/post-opens-page/`): the photo card on top, and under it, on the same rounded
-//  card, the Strip: heart, comment and share, the place's name and its words cut at two lines with "… more", then the
-//  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; nothing opens a page.
-//  A Newsroom's News keeps the cards above.
-//
 
 import SwiftUI
 
@@ -253,6 +247,12 @@ struct TownNewsCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // As on Instagram, a tap anywhere on the folded words opens them: "… more" alone is under 44 pt.
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard folded && wholeHeight > foldedHeight + 1 else { return }
+                withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
+            }
     }
 
     private var wordsText: some View {
