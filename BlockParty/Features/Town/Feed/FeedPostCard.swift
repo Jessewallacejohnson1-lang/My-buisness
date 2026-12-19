@@ -156,8 +156,9 @@ struct FeedPostCard: View {
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
         }
         .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
-        // A hold opens the ••• menu's own items in Apple's menu.
-        .contextMenu { holdItems }
+        // A hold opens the ••• menu's own items in Apple's menu, the card lifting into its share card as a Town card's does
+        // (`TownCardHold`; taste/town.md 2026-12-08).
+        .contextMenu { holdItems } preview: { HoldShareCard(story: sharePayload.story, cancelled: false) }
         .padding(.horizontal, TownFeedMetric.cardInset)
         .fullScreenCover(isPresented: $photosOpen) {
             CoverPhotoViewer(photos: post.photos.map { PlacePicture(url: $0, kind: .photo) }, page: $photoPage,
@@ -479,9 +480,12 @@ struct FeedPostCard: View {
     }
 
     private func share() {
-        ShareCenter.shared.present(.post(words: post.words, name: post.poster.name, photo: post.photo,
-                                         face: post.posterPhoto,
-                                         sends: .init(id: post.id, friendsOnly: post.friendsOnly, mine: mine)))
+        ShareCenter.shared.present(sharePayload)
+    }
+
+    private var sharePayload: SharePayload {
+        .post(words: post.words, name: post.poster.name, photo: post.photo, face: post.posterPhoto,
+              sends: .init(id: post.id, friendsOnly: post.friendsOnly, mine: mine))
     }
 }
 
