@@ -1,7 +1,9 @@
 // Fixed stories for People you may know (supabase/migrations/*_people_you_may_know.sql): who is
-// on your list and in what order, everyone who never is, and a reason that names nothing either
-// did (BP app docs/plans/daily-tab, ticket 22; town-feed tickets 15 and 28; town-feed 91 added a
-// source worked out from Going, whose reason is only "similar"). Run in PGlite
+// on your list and in what order (mutual friends, shared Group, follower, shared habit, New
+// neighbour), everyone who never is, and a reason that names no Event, Going, day or place
+// (BP app docs/plans/daily-tab, ticket 22; town-feed tickets 15 and 28). Since town-feed 91 a
+// shared habit (3 or more Goings to one Interest's Events in about half a year, adults with all
+// three switches on, both ways) is a source, sent as one true-or-false, `similar_events`. Run in PGlite
 // like the others: `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
