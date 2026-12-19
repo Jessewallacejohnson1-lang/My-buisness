@@ -40,7 +40,8 @@ enum SampleAnswers {
         case "rpc/get_town_calendar": calendarRows(now: now)
         case "club_events" where query.contains("place_entry_id"):
             calendarRows(now: now).prefix(6).map { ["id": ($0["card"] as? [String: Any])?["id"] ?? ""] }
-        case "rpc/get_friends": FriendsBook.samplePage().map { row($0.neighbor, ["kind": $0.kind]) }
+        case "rpc/get_friends":
+            LaunchFlags.has(.friendsNone) ? [] : FriendsBook.samplePage().map { row($0.neighbor, ["kind": $0.kind]) }
         case "rpc/get_blocked": Neighbor.samples.filter { $0.relation == .blocked }.map { row($0) }
         case "rpc/friends_dot": true
         case "rpc/get_people_you_may_know": Neighbor.sampleSuggestions.map { row($0) }
