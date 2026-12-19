@@ -100,7 +100,7 @@ struct TeamPage: View {
         }
         // A refresh that took a picked activity's last coming Event takes its pick too: no chip is left to clear it.
         .onChange(of: model.feed.map { SchoolEvents.chips($0.coming, now: .now) } ?? []) { _, ids in
-            if let picked, !ids.contains(picked) { self.picked = nil }
+            if let picked, picked != SchoolEvents.moreID, !ids.contains(picked) { self.picked = nil }
         }
     }
 
@@ -108,10 +108,17 @@ struct TeamPage: View {
         let colors = schoolColors
         return ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
-                if let activity = activity(picked) {
-                    pickedRow(activity, colors)
+                if picked == SchoolEvents.moreID {
+                    // More: each activity with nothing coming, a row that opens its page (school-feed 03).
+                    VStack(spacing: 0) {
+                        ForEach(more(now: now).compactMap(activity), id: \.id) { pickedRow($0, colors) }
+                    }
+                } else {
+                    if let activity = activity(picked) {
+                        pickedRow(activity, colors)
+                    }
+                    feed(now: now)
                 }
-                feed(now: now)
             }
             .animation(Motion.smooth, value: model.feed == nil)
             .animation(Motion.smooth, value: model.failed)
@@ -176,7 +183,13 @@ struct TeamPage: View {
 
     // MARK: - Chips
 
-    /// Follow, then one chip per activity with Events coming, soonest next Event first.
+    /// The activities with nothing coming, More's rows; none until the feed has loaded.
+    private func more(now: Date) -> [String] {
+        guard let feed = model.feed, let profile else { return [] }
+        return SchoolEvents.more(profile.activities.map(\.id), chips: SchoolEvents.chips(feed.coming, now: now))
+    }
+
+    /// Follow, then one chip per activity with Events coming, soonest next Event first, then More.
     @ViewBuilder
     private func chips(_ colors: SchoolColors, now: Date) -> some View {
         let ids = model.feed.map { SchoolEvents.chips($0.coming, now: now) } ?? []
@@ -187,7 +200,11 @@ struct TeamPage: View {
                         SchoolFollowChip(target: FollowTarget(type: .team, id: id), name: title)
                     }
                     ForEach(ids.compactMap(activity), id: \.id) { activity in
-                        chip(activity, colors)
+                        chip(activity.id, SchoolEvents.name(activity.name), colors)
+                    }
+                    if !more(now: now).isEmpty {
+                        chip(SchoolEvents.moreID, "More", colors)
+                            .id(SchoolEvents.moreID)
                     }
                 }
                 .padding(.horizontal, SchoolFeedMetric.chipSide)
@@ -204,15 +221,15 @@ struct TeamPage: View {
         }
     }
 
-    private func chip(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
-        let on = picked == activity.id
+    private func chip(_ id: String, _ name: String, _ colors: SchoolColors) -> some View {
+        let on = picked == id
         return Button {
             withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.select) {
-                picked = on ? nil : activity.id
+                picked = on ? nil : id
             }
         } label: {
             HStack(spacing: 6) {
-                Text(SchoolEvents.name(activity.name))
+                Text(name)
                     .font(.sansSemibold(15))
                     .lineLimit(1)
                 if on {

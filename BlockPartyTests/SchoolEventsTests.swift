@@ -36,6 +36,12 @@ final class SchoolEventsTests: XCTestCase {
     }
 
     /// Only a game today, or yesterday's final, gets the big photo card (Jesse, 2026-12-17).
+    /// school-feed 03: More lists every activity without a chip, in the school's order.
+    func testMoreIsEveryActivityWithNothingComing() {
+        XCTAssertEqual(SchoolEvents.more(["band", "bb", "bowl", "choir"], chips: ["bowl", "bb"]), ["band", "choir"])
+        XCTAssertEqual(SchoolEvents.more(["bb"], chips: ["bb"]), [])
+    }
+
     func testOnlyAGameTodayOrYesterdaysFinalIsBig() throws {
         XCTAssertTrue(SchoolEvents.big(try card("today", "2026-11-11", game: true), now: now))
         XCTAssertTrue(SchoolEvents.big(try card("final", "2026-11-10", final: [2, 1]), now: now))

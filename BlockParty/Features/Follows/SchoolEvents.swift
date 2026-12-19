@@ -41,6 +41,14 @@ nonisolated enum SchoolEvents {
         }
     }
 
+    /// The More chip's key: picked, it lists the activities with nothing coming (school-feed 03).
+    static let moreID = "more"
+
+    /// The activities with no chip (nothing coming), in the school's order: what More lists.
+    static func more(_ all: [String], chips: [String]) -> [String] {
+        all.filter { !chips.contains($0) }
+    }
+
     /// Before today: yesterday's final, which `school_feed` puts on top.
     static func before(_ card: SchoolFeed.Card, now: Date) -> Bool {
         Town.midnight(card.event.eventDate).map { Town.days(from: now, to: $0) < 0 } ?? false
