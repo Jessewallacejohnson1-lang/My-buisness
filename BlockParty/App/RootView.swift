@@ -396,7 +396,12 @@ struct MainTabsView: View {
             .environment(searchModel)
             .environment(session.calendar)
         }
-        .onChange(of: codeReady, initial: true) { if codeReady { session.owner.openSetupIfAsked() } }
+        .onChange(of: codeReady, initial: true) {
+            guard codeReady else { return }
+            session.owner.openSetupIfAsked()
+            // Nothing opened: a held welcome never waits on a setup that isn't coming.
+            if session.owner.setup == nil { setupClosed() }
+        }
         // Every way the cover goes down: a sign-up's held welcome drops then (business-accounts 27).
         .onChange(of: session.owner.setup == nil) { _, closed in if closed { setupClosed() } }
         // An Owner's bar has Insights, a neighbour's not (five-tabs 17): off a tab the bar no longer has, back to Town.
