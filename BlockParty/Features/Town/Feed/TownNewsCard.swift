@@ -127,7 +127,7 @@ struct TownNewsCard: View {
                         .padding(.top, NewsCardMetric.photoTop)
                 } else if let facts = news.facts {
                     // A long line (a deal's every price) folds at two lines with "… more"; a tap opens and closes it.
-                    StripWords(text: Text(facts), size: 15, color: Hue.inkSecondary, lineFactor: nil, closes: true)
+                    StripWords(text: Text(facts), size: 15, color: Hue.inkSecondary, lineFactor: nil)
                         .padding(.top, NewsCardMetric.lineTop)
                 }
             }
@@ -430,18 +430,16 @@ struct TownNewsCard: View {
 }
 
 /// A post's words in its Strip (BP app post-card 02 and 04): cut at two lines, "… more" in grey at the second line's end
-/// opening the rest in place; as on Instagram, a tap anywhere on the folded words opens them too ("… more" alone is under
+/// opening the rest in place, and a tap on them folds them again; as on Instagram, a tap anywhere on the folded words opens them too ("… more" alone is under
 /// 44 pt). Links in the words (a neighbour's `@` names and `#` tags) take Instagram's blue.
 struct StripWords: View {
     let text: Text
     /// False just after a link in the words took the tap, so the tap under it doesn't also open them.
     var opens: () -> Bool = { true }
-    /// The News card's short line: SF 15 in grey on its own line height, and a tap on the opened words folds them again,
-    /// as Instagram's caption does (Jesse, 2026-12-19, `references/news-card-deals/`).
+    /// The News card's short line: SF 15 in grey on its own line height.
     var size: CGFloat = 14
     var color: Color = Hue.ink
     var lineFactor: CGFloat? = PostCardMetric.wordsLine
-    var closes = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var open = false
@@ -484,13 +482,15 @@ struct StripWords: View {
             .contentShape(Rectangle())
             // Only while there is something to open or fold: else the tap goes on to the card around it (the News page).
             .gesture(TapGesture().onEnded {
-                if closes, open {
+                guard opens() else { return }
+                // A tap on the opened words folds them again (Jesse, 2026-12-19: "opens and closes",
+                // `references/news-card-deals/`).
+                if open {
                     withAnimation(reduceMotion ? nil : Motion.snappy) { open = false }
-                    return
+                } else if hides {
+                    unfold()
                 }
-                guard hides, opens() else { return }
-                unfold()
-            }, isEnabled: hides || (closes && open))
+            }, isEnabled: hides || open)
     }
 
     private var styled: some View {
