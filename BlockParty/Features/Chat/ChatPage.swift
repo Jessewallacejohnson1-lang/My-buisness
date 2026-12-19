@@ -1258,6 +1258,7 @@ private struct ChatBubbleBody: View {
                         .padding(.horizontal, ChatMetric.bubbleX)
                         .padding(.vertical, ChatMetric.bubbleY)
                         .overlay(RoundedRectangle(cornerRadius: ChatMetric.bubbleCorner, style: .continuous).stroke(Hue.chatRing))
+                        .accessibilityLabel("\(spokenSender) sent a post. This post isn't available.")
                 }
             }
             .overlay { ChatBigHeart(go: hearts, reduceMotion: reduceMotion) }
