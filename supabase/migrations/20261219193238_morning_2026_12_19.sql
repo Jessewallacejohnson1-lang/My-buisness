@@ -22,3 +22,25 @@ begin
      and location = 'St. John the Baptist Parish Center, Collegeville';
   alter table public.club_events enable trigger club_events_moved;
 end $$;
+
+-- event-times check (morning 2026-12-19), each against its host's own page:
+-- Live Music: Steel Rail (033e8dac): Sal's page says Sal's Bar & Grill; the Event had the spot but no place name.
+-- Free Holiday Movies at Quarry Cinema (5627b2a7): quarrycinema.com says "Showtime: 10am"; the Event said all day.
+do $$
+begin
+  insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
+  select id, title, 'by hand', 'fixed', 'By hand: Sal''s own event page names Sal''s Bar & Grill.',
+         jsonb_build_object('location', location)
+  from public.club_events where id = '033e8dac-7181-48af-a8c4-12932b16b0f3' and location is null;
+  insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
+  select id, title, 'by hand', 'fixed', 'By hand: Quarry Cinema''s page says Showtime: 10am.',
+         jsonb_build_object('start_time', start_time)
+  from public.club_events where id = '5627b2a7-af25-4f83-a09a-6f4a2d122787' and start_time is null;
+
+  alter table public.club_events disable trigger club_events_moved;
+  update public.club_events set location = 'Sal''s Bar'
+   where id = '033e8dac-7181-48af-a8c4-12932b16b0f3' and location is null;
+  update public.club_events set start_time = '10 AM'
+   where id = '5627b2a7-af25-4f83-a09a-6f4a2d122787' and start_time is null;
+  alter table public.club_events enable trigger club_events_moved;
+end $$;
