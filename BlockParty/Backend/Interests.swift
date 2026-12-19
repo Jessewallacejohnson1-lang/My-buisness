@@ -9,8 +9,6 @@ import Foundation
 struct Interest: Identifiable, Hashable {
     let id: String
     let label: String
-    /// Everyday words for it: Search's concepts and Daily's topics read them.
-    let keywords: [String]
 }
 
 /// One thing to pick on the interests step: its words and the interests it saves. One can save two
@@ -57,83 +55,38 @@ struct InterestRow: Identifiable {
 enum Interests {
     static let all: [Interest] = [
         // Outdoors
-        Interest(id: "outdoors", label: "Outdoors & nature",
-                 keywords: ["outdoors", "nature", "hike", "hiking", "trail", "walk", "park", "garden", "woods",
-                            "birding", "prairie", "picnic", "arboretum", "camping"]),
-        Interest(id: "lakes_biking", label: "Lakes & biking",
-                 keywords: ["lake", "swim", "beach", "paddle", "kayak", "canoe", "fishing", "bike", "biking",
-                            "cycling", "gravel"]),
+        Interest(id: "outdoors", label: "Outdoors & nature"),
+        Interest(id: "lakes_biking", label: "Lakes & biking"),
         // Food & drink
-        Interest(id: "coffee", label: "Coffee shops",
-                 keywords: ["coffee", "café", "cafe", "espresso", "latte", "bakery", "tea"]),
-        Interest(id: "dining", label: "Food & dining",
-                 keywords: ["food", "restaurant", "dinner", "lunch", "breakfast", "brunch", "dining", "supper",
-                            "fish fry", "pancake", "pizza", "eat"]),
-        Interest(id: "bars", label: "Bars & breweries",
-                 keywords: ["bar", "pub", "brewery", "taproom", "beer", "cider", "wine", "tasting", "cocktail",
-                            "happy hour"]),
-        Interest(id: "markets", label: "Markets & shopping",
-                 keywords: ["market", "farmers market", "shopping", "shop", "store", "boutique", "sale",
-                            "vendor", "produce", "holiday market"]),
+        Interest(id: "coffee", label: "Coffee shops"),
+        Interest(id: "dining", label: "Food & dining"),
+        Interest(id: "bars", label: "Bars & breweries"),
+        Interest(id: "markets", label: "Markets & shopping"),
         // Arts & music
-        Interest(id: "live_music", label: "Live music",
-                 keywords: ["music", "concert", "band", "open mic", "choir", "jazz", "orchestra", "recital",
-                            "singing", "dj"]),
-        Interest(id: "art_theater", label: "Art & theater",
-                 keywords: ["art", "exhibit", "gallery", "theater", "theatre", "musical", "dance",
-                            "film", "movie", "comedy", "museum"]),
-        Interest(id: "crafts", label: "Crafts & making",
-                 keywords: ["craft", "crafts", "making", "maker", "pottery", "knitting", "sewing", "quilt",
-                            "painting class", "woodworking", "diy", "workshop"]),
-        Interest(id: "talks", label: "Talks & lectures",
-                 keywords: ["talk", "lecture", "speaker", "panel", "seminar", "presentation", "author",
-                            "history", "learn"]),
-        Interest(id: "books", label: "Library & books",
-                 keywords: ["library", "book", "books", "reading", "book club", "story time", "writing", "poetry"]),
+        Interest(id: "live_music", label: "Live music"),
+        Interest(id: "art_theater", label: "Art & theater"),
+        Interest(id: "crafts", label: "Crafts & making"),
+        Interest(id: "talks", label: "Talks & lectures"),
+        Interest(id: "books", label: "Library & books"),
         // Fun
-        Interest(id: "games", label: "Games & trivia",
-                 keywords: ["games", "trivia", "bingo", "cards", "board game", "meat raffle", "raffle", "puzzle",
-                            "chess", "cribbage", "bowling"]),
-        Interest(id: "festivals", label: "Festivals & holidays",
-                 keywords: ["festival", "fest", "fair", "parade", "holiday", "christmas", "halloween",
-                            "trick or treat", "fourth of july", "celebration", "block party"]),
+        Interest(id: "games", label: "Games & trivia"),
+        Interest(id: "festivals", label: "Festivals & holidays"),
         // Sports & health
-        Interest(id: "watch_sports", label: "Watch sports",
-                 keywords: ["football", "basketball", "volleyball", "hockey", "baseball", "softball",
-                            "soccer", "wrestling", "cross country", "athletics", "bennies", "johnnies", "tournament"]),
-        Interest(id: "play_sports", label: "Play sports",
-                 keywords: ["pickleball", "league", "rec", "pickup", "disc golf", "golf", "tennis", "fun run",
-                            "5k", "run", "race", "skating", "volleyball league", "softball league"]),
-        Interest(id: "health", label: "Health & wellness",
-                 keywords: ["health", "wellness", "yoga", "fitness", "gym", "workout", "pilates", "meditation",
-                            "clinic", "screening", "blood drive", "mental health"]),
+        Interest(id: "watch_sports", label: "Watch sports"),
+        Interest(id: "play_sports", label: "Play sports"),
+        Interest(id: "health", label: "Health & wellness"),
         // Community
-        Interest(id: "faith", label: "Faith & church",
-                 keywords: ["church", "faith", "mass", "parish", "worship", "prayer", "abbey", "bible", "vespers",
-                            "fellowship", "ministry", "monastery"]),
-        Interest(id: "families_kids", label: "Families & kids",
-                 keywords: ["kids", "kid", "family", "families", "children", "child", "parents", "youth", "toddler",
-                            "baby", "playground", "story time", "teen"]),
-        Interest(id: "campus", label: "Campus",
-                 keywords: ["campus", "college", "university", "csb", "sju", "saint ben", "saint john", "bennies",
-                            "johnnies", "student"]),
-        Interest(id: "networking", label: "Business & networking",
-                 keywords: ["networking", "business", "career", "job fair", "chamber", "mixer", "professional",
-                            "entrepreneur", "small business", "rotary", "lions club"]),
+        Interest(id: "faith", label: "Faith & church"),
+        Interest(id: "families_kids", label: "Families & kids"),
+        Interest(id: "campus", label: "Campus"),
+        Interest(id: "networking", label: "Business & networking"),
         // Students (Jesse, 2026-10-30): what's on for a school age, for students and their parents
-        Interest(id: "college", label: "College",
-                 keywords: ["college", "college student", "university", "student life", "undergrad", "scsu",
-                            "st. cloud state", "dorm"]),
-        Interest(id: "high_school", label: "High school",
-                 keywords: ["high school", "high schooler", "teen", "varsity", "homecoming", "prom", "jv"]),
-        Interest(id: "middle_school", label: "Middle school",
-                 keywords: ["middle school", "junior high", "jh", "6th grade", "7th grade", "8th grade", "tween"]),
+        Interest(id: "college", label: "College"),
+        Interest(id: "high_school", label: "High school"),
+        Interest(id: "middle_school", label: "Middle school"),
         // Civics
-        Interest(id: "town_meetings", label: "Town meetings",
-                 keywords: ["city council", "council", "town hall", "school board", "commission", "city hall", "election", "vote", "civic"]),
-        Interest(id: "volunteering", label: "Volunteering & giving",
-                 keywords: ["volunteer", "volunteering", "giving", "donate", "donation", "charity", "fundraiser",
-                            "food shelf", "drive", "benefit"]),
+        Interest(id: "town_meetings", label: "Town meetings"),
+        Interest(id: "volunteering", label: "Volunteering & giving"),
     ]
 
     /// The 18 interests before 2026-10-25 and where each went. A pick that split keeps both

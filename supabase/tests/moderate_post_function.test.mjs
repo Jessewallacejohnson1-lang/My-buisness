@@ -154,6 +154,28 @@ test('submit, no answer: it stays pending and claimed for the Review queue; sent
   assert.deepEqual([notWritten.status, notWritten.answer], [502, { ok: false, reason: 'Could not auto-check.' }]);
 });
 
+test('submit, a post (backlog 74): the same reading names its kind, sent back only with a yes', async () => {
+  const claimed = { rpc: { claim_submit: { data: true, error: null } }, rows: { club_events: POST } };
+  const pet = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...yes, kind: 'pet' }] });
+  assert.deepEqual([pet.status, pet.answer, pet.asked.map((a) => a.rule)], [200, { ok: true, reason: '', kind: 'pet' }, ['post']]);
+  const unsure = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...yes, kind: 'none' }] });
+  assert.deepEqual(unsure.answer, { ok: true, reason: '' });
+  const declined = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...no('Keep it kind.'), kind: 'pet' }] });
+  assert.deepEqual(declined.answer, { ok: false, reason: 'Keep it kind.' });
+  // An Event is never asked, and a kind it gives anyway stays off its answer.
+  const event = await send({ submit: 'e1' }, { ...claimed, rows: { club_events: EVENT }, answers: [{ ...yes, kind: 'pet' }] });
+  assert.deepEqual(event.answer, { ok: true, reason: '' });
+  // What each was asked: the kind's rule follows the post's own, for a post alone.
+  const systems = [];
+  for (const row of [POST, EVENT]) {
+    const ask = async ({ system }) => (systems.push(system),
+      Response.json({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify(yes) }] }));
+    await handle({ submit: 'e1' }, ME, fakeDb({ ...claimed, rows: { club_events: row } }), ask);
+  }
+  assert.match(systems[0], /^You moderate posts[\s\S]*"kind": "<one name or none>"\}$/);
+  assert.doesNotMatch(systems[1], /kind"/);
+});
+
 const CLUB = { name: 'Thursday Runners', kind: 'Running', image_url: PHOTO('user-1/group-g1.jpg') };
 const newGroup = (answers) => send({ group: 'g1' }, {
   rpc: { claim_group_check: { data: true, error: null } }, rows: { clubs: CLUB }, answers,
@@ -405,6 +427,14 @@ test("a comment: read with its post's words; a yes shows it, a no declines it wi
     [409, { ok: false, reason: 'Not checked.' }, ['claim_comment']]);
   assert.deepEqual(steps(await comment([], { rpc: { claim_comment: { data: null, error: { message: 'down' } } } })),
     [502, failure, ['claim_comment']]);
+});
+
+test("a comment on a News: read with the News's headline (BP app news 03)", async () => {
+  const onNews = await comment([yes], { rows: { event_comments: { body: 'Dropping off cans', news_id: 'n1' },
+                                                board_items: { title: 'Annual Food Drive' } } });
+  assert.deepEqual(onNews.calls.slice(1, 3), [{ read: 'event_comments', where: { id: 'c1' } },
+                                              { read: 'board_items', where: { id: 'n1' } }]);
+  assert.deepEqual(onNews.asked[0].says, ['News: Annual Food Drive\nComment: Dropping off cans']);
 });
 
 test('a recheck: a reported posting read again once; no takes it out as reported, no answer hands the claim back', async () => {

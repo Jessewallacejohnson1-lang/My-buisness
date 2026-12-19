@@ -1,13 +1,13 @@
 //
 //  ChatPicker.swift
-//  Block Party — who an Event goes to (BP app five-tabs 05, share-sheet 01, backlogs 48 and 53). The share sheet's people
+//  Block Party — who an Event or a post (backlog 73) goes to (BP app five-tabs 05, share-sheet 01, backlogs 48 and 53). The share sheet's people
 //  row shows them as faces a tap picks, then one Send (backlog 53); its Search opens Send to, Instagram's share sheet: tap
 //  faces to pick them, write a message if you like, and one Send. A new message's people are `NewMessagePage`.
 //
 
 import SwiftUI
 
-/// Who an Event can go to, and who it has gone to: your chats first, then your Groups with no chat yet, then friends
+/// Who an Event or a post can go to, and who it has gone to: your chats first, then your Groups with no chat yet, then friends
 /// you haven't one with. Kept as the sheet opened: a send moves a chat up the list behind it, and the face under your
 /// thumb mustn't move.
 @MainActor @Observable
@@ -20,8 +20,10 @@ final class ChatSendList {
         var person: Neighbor? = nil
     }
 
-    /// The Event being sent.
-    let card: FeedCardItem
+    /// The Event or the post being sent (backlog 73).
+    let sends: ChatDraft
+    /// A Friends-only post: only friends, one to one, since no one else could open it.
+    let friendsOnly: Bool
     let chats: ChatBook
     let book: FriendsBook
     /// Nil until read.
@@ -32,8 +34,9 @@ final class ChatSendList {
     /// half went never sends its card twice.
     @ObservationIgnored private var clients: [String: (card: String, words: String)] = [:]
 
-    init(card: FeedCardItem, chats: ChatBook, book: FriendsBook) {
-        self.card = card
+    init(sends: ChatDraft, friendsOnly: Bool = false, chats: ChatBook, book: FriendsBook) {
+        self.sends = sends
+        self.friendsOnly = friendsOnly
         self.chats = chats
         self.book = book
     }
@@ -41,9 +44,12 @@ final class ChatSendList {
     func load(groups townGroups: GroupsModel?, actions: RealLifeActions?) async {
         guard targets == nil else { return }
         await book.refresh()
-        let groups = await chats.groupsToSend(Self.yourGroups(townGroups, actions: actions))
+        let groups = friendsOnly ? [] : await chats.groupsToSend(Self.yourGroups(townGroups, actions: actions))
         guard targets == nil else { return }
-        targets = chats.messages.filter { !$0.waiting && $0.kind != .going }.map { Target(id: $0.id, name: $0.title, chat: $0) }
+        let friends = Set(book.friends.map(\.id))
+        targets = chats.messages.filter { !$0.waiting && $0.kind != .going }
+            .filter { !friendsOnly || ($0.kind == .direct && $0.others.count == 1 && friends.contains($0.others[0].id)) }
+            .map { Target(id: $0.id, name: $0.title, chat: $0) }
             + groups.map { Target(id: $0.id, name: $0.name, group: $0) }
             + book.friends.filter { chats.chat(with: $0) == nil }.map { Target(id: $0.id, name: $0.displayName, person: $0) }
     }
@@ -96,8 +102,7 @@ final class ChatSendList {
     private func sendCard(to target: Target) async throws -> String {
         var chat = target.chat?.id
         if let group = target.group?.id { chat = try await chats.api.joinGroup(group) }
-        return try await chats.api.send(chat: chat, to: target.person?.id, client: client(target.id).card,
-                                        .event(card.id)).chatId
+        return try await chats.api.send(chat: chat, to: target.person?.id, client: client(target.id).card, sends).chatId
     }
 
     private func client(_ id: String) -> (card: String, words: String) {

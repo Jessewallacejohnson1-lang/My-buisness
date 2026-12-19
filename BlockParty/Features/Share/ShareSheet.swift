@@ -28,7 +28,7 @@ struct ShareHost: View {
 
 struct ShareSheet: View {
     let payload: SharePayload
-    /// Whether the people row shows: an Event, shared by someone signed in.
+    /// Whether the people row shows: an Event or a post (backlog 73), shared by someone signed in.
     private let withPeople: Bool
     /// The sheet's height: Hypelist's, top 88 pt down the screen, when the people row shows; else it ends just under
     /// the apps (Jesse at Check-in 2).
@@ -60,7 +60,7 @@ struct ShareSheet: View {
         // The sample screens' people, so Send to can be photographed with no account (`-town-samples -chat-samples`).
         account = account || (Supabase.app.mode.samples && LaunchFlags.has(.chatSamples))
         #endif
-        let people = payload.card != nil && center.chats != nil && center.friends != nil && account
+        let people = payload.sends != nil && center.chats != nil && center.friends != nil && account
         let height = people ? room : min(room, ShareMetric.peopleTop + ShareMetric.rowFoot)
         self.payload = payload
         self.withPeople = people
@@ -235,8 +235,8 @@ struct ShareSheet: View {
     // MARK: The people an Event goes to
 
     private func loadPeople() async {
-        guard withPeople, let card = payload.card, let chats = center.chats, let book = center.friends else { return }
-        let list = ChatSendList(card: card, chats: chats, book: book)
+        guard withPeople, let sends = payload.sends, let chats = center.chats, let book = center.friends else { return }
+        let list = ChatSendList(sends: sends, friendsOnly: payload.post?.friendsOnly == true, chats: chats, book: book)
         self.list = list
         await list.load(groups: center.groups, actions: center.actions)
     }

@@ -212,6 +212,40 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(merch.photos, [], "one picture: nothing to swipe")
     }
 
+    /// News draws as Nextdoor's local news card (BP app news 02): large with its post's own photo, small without; a
+    /// Big News you've looked at twice comes with poster's small, and draws small though it has its photo.
+    func testNewsWithItsOwnPhotoIsLargeUntilTheFeedSaysSmall() throws {
+        let json = """
+        [{"id":"n1","title":"Annual Food Drive","image_url":"https://x/news/food.webp","source_name":"Minnesota Street Market",
+         "created_at":"2026-12-13T15:49:29+00:00","leaves_at":"2099-12-30T06:00:00+00:00","kind":"news",
+         "poster":{"aspect":1},"source_url":"https://www.facebook.com/x/posts/1"},
+         {"id":"n2","title":"Annual Food Drive","image_url":"https://x/news/food.webp","source_name":"Minnesota Street Market",
+         "created_at":"2026-12-13T15:49:29+00:00","leaves_at":"2099-12-30T06:00:00+00:00","kind":"news",
+         "poster":{"aspect":1,"small":true},"source_url":"https://www.facebook.com/x/posts/1"},
+         {"id":"n3","title":"Flight Friday","image_url":null,"source_name":"The Wandering Cow","poster":null,
+         "created_at":"2026-12-13T15:49:29+00:00","leaves_at":"2099-12-30T06:00:00+00:00","kind":"news",
+         "source_url":"https://www.instagram.com/p/x/"}]
+        """
+        let lines = try CommunityAPI.townFeedLines(from: Data(json.utf8))
+        guard lines.count == 3, case .news(let big) = lines[0], case .news(let third) = lines[1],
+              case .news(let plain) = lines[2] else { return XCTFail("\(lines)") }
+        XCTAssertTrue(big.large, "its own photo: the large card")
+        XCTAssertFalse(third.large, "the feed says small: the small card")
+        XCTAssertNotNil(third.photo, "it keeps its photo for its page")
+        XCTAssertFalse(plain.large, "no photo: the small card")
+    }
+
+    /// A large News's photo is 16:9, but a flyer keeps its own shape up to 4:5 tall (news 02's Check-in 2).
+    func testAFlyerNewsKeepsItsOwnShapeUpTo4By5() {
+        var news = TownNews(id: "n1", place: "WELL & Company", words: "Black Friday", post: URL(string: "https://x")!,
+                            leavesAt: Date(), photo: URL(string: "https://x/1.webp"), photoAspect: 0.5)
+        XCTAssertEqual(NewsCardMetric.photoAspect(news), 16.0 / 9.0, "a photo: 16:9")
+        news.photoIsFlyer = true
+        XCTAssertEqual(NewsCardMetric.photoAspect(news), 0.8, "a very tall flyer: 4:5")
+        news.photoAspect = 3
+        XCTAssertEqual(NewsCardMetric.photoAspect(news), 3, "a wide banner flyer: its own shape")
+    }
+
     /// A News whose photo is its post's own graphic (town-feed 77) says so in poster's flyer, and every picture of
     /// its post rides in poster's photos, in order; under the graphic its words show whole, as no headline says them.
     func testNewsWithItsPostsGraphicCarriesItAndEveryPicture() throws {

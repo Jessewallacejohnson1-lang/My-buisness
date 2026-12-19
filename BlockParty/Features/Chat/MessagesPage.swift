@@ -176,6 +176,17 @@ nonisolated enum ChatMetric {
     /// What goes up: the same 1290 as a post's photo.
     static let photoUpload: CGFloat = 1290
     static let eventWidth: CGFloat = 250
+    /// A post (backlog 73), measured off Instagram's shared post in a DM (`references/post-in-chat/`): 240 pt wide, 18 pt
+    /// corners, a 56 pt top with a 32 pt face 10 pt in and the name at 57, words 14 pt in.
+    static let postWidth: CGFloat = 240
+    static let postCorner: CGFloat = 18
+    static let postTop: CGFloat = 56
+    static let postFace: CGFloat = 32
+    static let postFaceInset: CGFloat = 10
+    static let postFaceGap: CGFloat = 15
+    static let postInsetX: CGFloat = 14
+    static let postWordsTop: CGFloat = 10
+    static let postWordsBottom: CGFloat = 14
     static let eventPhoto: CGFloat = 150
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80

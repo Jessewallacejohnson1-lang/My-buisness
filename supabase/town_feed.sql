@@ -1,5 +1,5 @@
 -- The same creator never twice in a row (BP app town-feed 66, Jesse 2026-11-13). Takes the Town feed's cards in their
--- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News, 3 a must-know), and gives
+-- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News; 3 was a must-know's, news 02), and gives
 -- back the order to show them in, as places in that list. Every spot keeps its lane, so live stays on top and News keeps
 -- its spots. Each spot takes the first card of its lane not yet placed whose creator isn't the one above, so a card
 -- moves down only past the next creator's card. A pair still touching after that (one creator all that's left at the
@@ -346,7 +346,8 @@ as $$
   -- ago), and only what can pass `real_events`' game and Varsity rules: a game the caller follows must name one of
   -- `my_teams`. The same Events come out as before, worked out for half as many (launch-ready 35: the 100-person test).
   -- Later Events (p_later, the mix: town-feed 92) reach `laterDays` ahead, so a school follower's far-off games are
-  -- never read.
+  -- never read. A meet's teams are every school of ours in it too (`meet_teams`, town-feed 95): a follower of any
+  -- of them sees it.
   window_ids as materialized (
     select array(select e.id from public.club_events e, town
                  where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
@@ -357,7 +358,7 @@ as $$
                                             or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                               then coalesce(e.importance, 0) >= 4
                               else not e.followers_only end)
-                        or array_append(coalesce(e.team_ids, '{}'), e.activity_team) && (select mt.ids from my_teams mt))
+                        or (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) && (select mt.ids from my_teams mt))
                    and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                                     and coalesce(e.importance, 0) < 4
                                     and ('middle_school' = any(e.interests)
@@ -392,7 +393,7 @@ as $$
     from public.club_events e
     -- The teams the Event names and its sport or activity name, through sport_base once (`offset 0` as below)
     -- and only for a caller who follows something of the schools: most don't, and no name is read for them.
-    cross join lateral (select x.n, array_append(coalesce(e.team_ids, '{}'), e.activity_team) as teams,
+    cross join lateral (select x.n, (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) as teams,
                                case when f.follows then private.sport_base(x.n) end as base,
                                case when f.follows then private.sport_gender(x.n) end as gender
                         from (select coalesce(e.sport, e.activity_name) as n) x,
@@ -406,7 +407,7 @@ as $$
     -- With it, the side of the game it plays as (daily-tab 27): the co-op's when the co-op plays, else its own; the
     -- first pick that is a side, as a school can be named only as the Event's `activity_team` (ROCORI's calendar lists
     -- the River Lakes co-op's games).
-    cross join lateral (select case when e.team_ids is not null or e.activity_team is not null then
+    cross join lateral (select case when e.team_ids is not null or e.activity_team is not null or e.meet_teams is not null then
       (select array[(array_agg(x.label order by x.ord, x.label))[1],
                     (array_agg(x.team order by x.ord, x.label) filter (where x.team = any(e.team_ids)))[1]]
        from (select m.label, m.ord,
@@ -730,14 +731,19 @@ as $$
   news as (
     select n.id, n.title, n.blurb, n.category, n.source_name, n.source_url, n.shows_at as published_at, n.place_entry_id,
            n.leaves_at, n.importance, n.image_url, n.poster, n.place_picture, n.heart_count, n.hearted,
-           -- Must-know (feed-learns 05): both agents marked it a real alert, and it went up in the last 24 hours.
+           -- Must-know (feed-learns 05): both agents marked it a real alert, and it went up in the last 24 hours. It
+           -- places by its score like all News (Jesse, 2026-12-09, BP app news 02); the admin's Score line still says it.
            n.must_know and p_now < n.shows_at + make_interval(hours => (w->>'mustKnowHours')::int) as must_know,
+           -- Big News (BP app news 02): the news-desk's pick of the day (board_items.big_news_on, news 01), on its day
+           -- and the next.
+           coalesce((select b.big_news_on >= t.today - 1 from public.board_items b where b.id = n.id), false) as big,
            (select array_agg(x order by x) from unnest(n.interests) x where x = any(me.interests)) as matched
     from private.news_cards(array(select b.id from public.board_items b
                                   where p_news and not p_later and b.status = 'published'
                                     and b.published_at > p_now - interval '30 days' and b.published_at <= p_now), p_now) n
     cross join weights
     cross join me
+    cross join town t
     -- Not from a host you muted (ticket 21): a found Event's host is its place's name, as news's is.
     where not exists (select 1 from muted m where m.host = n.source_name)
       -- Nor one you said Not interested to (news-menu).
@@ -809,11 +815,12 @@ as $$
   news_scored as (
     -- News on the Events' scale (feed-learns 05; Jesse, 2026-11-29): a post's recipe by age, 1 plus your interest, its
     -- importance and what your taps taught (no lower than × 0.8), the whole halving every 24 hours. A place's stories are
-    -- placed best first, each further one counting half, as a host's Events are; a must-know is none of them. One you've
-    -- seen is out of the feed, a must-know aside: it stays its 24 hours unless you hide it.
+    -- placed best first, each further one counting half, as a host's Events are. One you've seen is out of the feed
+    -- (news 02), but Big News stays for your first three looks (`looks`, public.see_news): big, big, then small;
+    -- a must-know for two, so a fast scroll past an alert gets it once more (news 02's Check-in 2).
     select n.*, n.raw * power((w->>'repeatHost')::float8, n.of_place - 1) as score
-    from (select n.*, row_number() over (partition by n.must_know, n.source_name order by n.raw desc, n.published_at desc, n.id) as of_place
-          from (select n.*,
+    from (select n.*, row_number() over (partition by n.source_name order by n.raw desc, n.published_at desc, n.id) as of_place
+          from (select n.*, coalesce(v.times, 0) as looks,
                        (1 + (w->>'interest')::float8 * case when n.matched is not null then 1 else 0 end
                           + (w->>'importance')::float8 * (coalesce(n.importance, 3) - 1)
                           + (w->>'learned')::float8 * coalesce(ln.up, 0))
@@ -823,8 +830,8 @@ as $$
                 from news n
                 cross join weights
                 left join learned_rest ln on ln.item_id = n.id
-                where n.must_know
-                   or not exists (select 1 from public.news_views v where v.item_id = n.id and v.user_id = auth.uid())) n) n
+                left join public.news_views v on v.item_id = n.id and v.user_id = auth.uid()
+                where v.item_id is null or (n.big and v.times < 3) or (n.must_know and v.times < 2)) n) n
     cross join weights
   ),
   posts_scored as (
@@ -957,13 +964,15 @@ as $$
   -- card in 5 is News (`every`), so a story the cap pushes down waits for the next open spot, never two together. Story i
   -- (by score) lands at spot every * i + the most of (want_j - every * j) over the stories at or above it, `want` being
   -- its spot with no cap. One whose spot falls past the last Event waits for a later open; a town with next to no Events
-  -- shows what it has.
+  -- shows what it has. Big News comes first, wanting the first spot after the live cards and the top five (news 02).
   news_want as (
     select n.id, n.source_name, n.i,
-           c.k + (select count(*) from ordered o where o.live is null and o.top is null and o.score > n.score) + n.i as want
-    from (select n.id, n.source_name, n.score,
-                 row_number() over (order by n.score desc, n.published_at desc, n.id) as i
-          from news_scored n where not n.must_know) n
+           c.k + n.i + case when n.big then 0
+                            else (select count(*) from ordered o where o.live is null and o.top is null and o.score > n.score) end
+             as want
+    from (select n.id, n.source_name, n.score, n.big,
+                 row_number() over (order by n.big desc, n.score desc, n.published_at desc, n.id) as i
+          from news_scored n) n
     cross join first_cards c
   ),
   news_spots as (
@@ -973,19 +982,12 @@ as $$
     cross join first_cards c
     where w.spot - w.i <= c.events or c.events - c.k < c.every - 1
   ),
-  -- A must-know (feed-learns 05) goes first, the newest first, outside the cap. Then Events and posts, each after the
-  -- stories placed above it.
+  -- Events and posts, each after the stories placed above it. A must-know no longer goes first (news 02).
   spots as (
     select x.id, x.spacing, x.lane, x.creator, row_number() over (order by x.place, x.id)::int as spot
     from (
-      -- Its own lane (3), so the creator rule never moves it off the top.
-      select n.id, 1::float8 as spacing, 3 as lane, lower(btrim(n.source_name)) as creator,
-             row_number() over (order by n.published_at desc, n.id) - 1000000 as place
-      from news_scored n
-      where n.must_know
-      union all
-      select o.id, o.spacing, case when o.live is null and o.top is null then 1 else 0 end, o.creator,
-             o.nth + (select count(*) from news_spots ns where ns.spot - ns.i < o.nth)
+      select o.id, o.spacing, case when o.live is null and o.top is null then 1 else 0 end as lane, o.creator,
+             o.nth + (select count(*) from news_spots ns where ns.spot - ns.i < o.nth) as place
       from ordered o
       union all
       select ns.id, 1::float8, 2, lower(btrim(ns.source_name)), ns.spot
@@ -1082,7 +1084,11 @@ as $$
          n.heart_count, n.hearted, n.place_picture,
          n.blurb, null::uuid, false,
          'news'::text, n.source_url,
-         n.poster,
+         -- Its comments' count when it has any, the pill's (news 03); Big News you've looked at twice draws small at
+         -- the third look (news 02). With neither and no photo, still null.
+         nullif(coalesce(n.poster, '{}'::jsonb)
+           || jsonb_strip_nulls(jsonb_build_object('comments', nullif(private.comment_count(n.id), 0)))
+           || case when n.big and n.looks >= 2 then '{"small": true}'::jsonb else '{}'::jsonb end, '{}'::jsonb),
          null::jsonb, s.spot
   from news_scored n
   join placed s on s.id = n.id

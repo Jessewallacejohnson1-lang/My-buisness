@@ -74,7 +74,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
   placeholders, tab bar icons), and text reaching for it is a bug. The tab bar has no
   labels (2026-09-27).
   - **Faces.** Every title and heading, Event, News and game card titles included, is **Font
-    Dubai** (the app's own, one weight, `scripts/font-dubai/`) via `Font.display`; button words and
+    Dubai** (the app's own, one weight, `scripts/font-dubai/`) via `Font.display`, but for the Town
+    feed's small Event row (SF Medium 17, town-feed 87) and News card (SF Semibold 17, news 02); button words and
     smaller headers are **Inter Tight** SemiBold via `Font.displaySemi` (OFL licence alongside;
     Jesse, 2026-11-02 and 2026-12-01); body/UI/data are Apple's **SF
     Pro** via `Font.sans*`/`Font.mono*`, with numbers tabular via `.monospacedDigit()` (BP Body,
@@ -86,8 +87,7 @@ allowlist of the palettes named below). A call split across lines is still caugh
     system font **silently**; `testEveryFaceIsBundled` catches it.
     `registerBlockPartyFonts()` registers every bundled ttf, so each face self-registers.
 - **Brand artwork** `[prose]` — the app icon is Jesse's Icon Composer file
-  `BlockParty/AppIcon.icon` (2026-10-29): **"Bp!" in black on solid BP yellow (the logo's own B, a p at the logo's small-letter height, a `!` leaning 12°), flat
-  like Spotify's**, letters lifted slightly (edge highlight, 25% neutral shadow), with dark, tinted and clear looks. Edit it in Icon Composer, never by hand;
+  `BlockParty/AppIcon.icon` (2026-12-18): **a black house with a chimney on solid BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in BP app's `references/app-icon/chunky/`)**, lifted slightly (edge highlight, 25% neutral shadow), with dark, tinted and clear looks. Edit it in Icon Composer, never by hand;
   `LaunchMark` is its Default export inset 36 px (see `BlockPartyMark`). The one-line
   `Wordmark` still comes from `docs/brand/source-logo-1254.png` through
   `scripts/brand/wordmark.py`, whose `AppIcon`/`LaunchMark` outputs are retired.

@@ -29,6 +29,8 @@ struct Neighbor: Identifiable, Hashable, Codable {
     var sharedGroup: String? = nil
     /// True when the only reason for a People you may know card is that they joined lately (BP app first-look 03).
     var newNeighbor: Bool? = nil
+    /// True when you both keep Going to the same kind of Event (BP app town-feed 91). Never says which.
+    var similarEvents: Bool? = nil
     var id: String { userId }
 
     /// "Sam" of "Sam Rivera", for the friend sheet's words.
@@ -43,10 +45,13 @@ struct Neighbor: Identifiable, Hashable, Codable {
     }
 
     /// A suggestion's reason (`suggest-reason`): the friends you share, else the group you're both
-    /// in, else "New in St. Joseph" for a neighbour who joined lately (BP app first-look 03), else
-    /// Instagram's "Suggested for you" (`suggest-header`) for someone who follows you, which is never said.
+    /// in, else "Similar interests" for an adult who keeps Going to the same kind of Event (BP app
+    /// town-feed 91; never which Events), else "New in St. Joseph" for a neighbour who joined lately
+    /// (BP app first-look 03), else Instagram's "Suggested for you" (`suggest-header`) for someone who
+    /// follows you, which is never said.
     var suggestLine: String {
         mutualLine ?? sharedGroup.map { "Both in \($0)" }
+            ?? (similarEvents == true ? "Similar interests" : nil)
             ?? (newNeighbor == true ? "New in \(Town.everyday)" : "Suggested for you")
     }
 
@@ -165,15 +170,17 @@ extension Neighbor {
     }
 
     /// INVENTED, for `-town-samples`: People you may know, strongest first, as the server orders
-    /// them: shared friends, then a group, then someone who follows you (no photo).
+    /// them: shared friends, then a group, then someone who follows you (no photo), then someone who keeps
+    /// Going to the same kind of Event (town-feed 91).
     static let sampleSuggestions: [Neighbor] = [
-        ("Kim Thao", "farmers-market", 4, nil), ("Hal Pedersen", "memorial-park", 2, nil),
-        ("Ana Samuels", "saint-bens", 1, nil), ("Joe Brandt", "downtown", 0, "Lions Club"),
-        ("Liv Norberg", nil, 0, nil),
-    ].map { name, photo, mutual, group in
+        ("Kim Thao", "farmers-market", 4, nil, false), ("Hal Pedersen", "memorial-park", 2, nil, false),
+        ("Ana Samuels", "saint-bens", 1, nil, false), ("Joe Brandt", "downtown", 0, "Lions Club", false),
+        ("Liv Norberg", nil, 0, nil, false), ("Mae Olson", "millstream-arts-festival", 0, nil, true),
+    ].map { name, photo, mutual, group, similar in
         Neighbor(userId: "sample:suggest:\(name)", displayName: name,
                  avatarUrl: photo.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg")?.absoluteString },
-                 since: "2026-05-11T10:00:00Z", relation: .stranger, mutualFriends: mutual, sharedGroup: group)
+                 since: "2026-05-11T10:00:00Z", relation: .stranger, mutualFriends: mutual, sharedGroup: group,
+                 similarEvents: similar ? true : nil)
     }
     #else
     static let samples: [Neighbor] = []

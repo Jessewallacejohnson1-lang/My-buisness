@@ -9,9 +9,11 @@
 //  shows `LaunchMark`, which is the app icon's own export with its outer margin
 //  cropped off.
 //
-//  The icon (Oct 29, 2026 revision) is Jesse's Icon Composer file, `BlockParty/AppIcon.icon`:
-//  "Bp!" in black on solid BP yellow (the logo's own B, a p at the logo's small-letter height), its "!" leaning 12°, letters lifted slightly (edge highlight, soft shadow), with its own dark,
-//  tinted and clear looks. It replaced the stacked "Block / Party." of Oct 8, the one-line
+//  The icon (Dec 18, 2026 revision) is Jesse's Icon Composer file, `BlockParty/AppIcon.icon`:
+//  a black house with a chimney on solid BP yellow, curvy edges and round corners (`curvy.svg` in BP app's
+//  `references/app-icon/chunky/`), lifted slightly (edge highlight, soft shadow), with its own dark,
+//  tinted and clear looks. `DailyMark` and the opening animation stay Bp! until their own mock.
+//  It replaced "Bp!" (Oct 29), which replaced the stacked "Block / Party." of Oct 8, the one-line
 //  wordmark lockup of Sep 19 and the Aug 25 wave figure; those masters are retired.
 //
 //  `LaunchMark` is Icon Composer's Default export (1024 px) inset by 36 px on every side,

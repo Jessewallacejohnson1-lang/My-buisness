@@ -454,6 +454,9 @@ final class ChatThread {
         case .event(let card):
             guard let card else { throw SupabaseError(message: "That Event is gone.", status: nil) }
             return .event(card.id)
+        case .post(let post):
+            guard let post else { throw SupabaseError(message: "That post is gone.", status: nil) }
+            return .post(post.id)
         case .photo(let path, let width, let height):
             if let path { return .photo(path: path, width: width, height: height) }
             guard let jpeg = picked[message.id]?.jpegData(compressionQuality: ChatMetric.photoQuality) else {
@@ -562,12 +565,21 @@ extension ChatMessage {
         if case .event(let card) = content { card } else { nil }
     }
 
-    /// What a reply to it quotes: its words, "Photo" or its Event's title.
+    /// An Event or a post: a card of its own, never joined to the bubbles around it.
+    var isCard: Bool {
+        switch content {
+        case .event, .post: true
+        case .text, .photo: false
+        }
+    }
+
+    /// What a reply to it quotes: its words, "Photo", its Event's title or its post's words.
     var quote: ChatQuote {
         switch content {
         case .text(let words): ChatQuote(senderId: senderID, kind: "text", name: sender?.displayName, body: words, answers: serverID)
         case .photo: ChatQuote(senderId: senderID, kind: "photo", name: sender?.displayName, answers: serverID)
         case .event(let card): ChatQuote(senderId: senderID, kind: "event", name: sender?.displayName, body: card?.title, answers: serverID)
+        case .post(let post): ChatQuote(senderId: senderID, kind: "post", name: sender?.displayName, body: post?.words, answers: serverID)
         }
     }
 }
@@ -579,6 +591,7 @@ enum ChatWords {
         let said: String = switch chat.lastKind {
         case "photo": "Sent a photo"
         case "event": "Sent an Event"
+        case "post": "Sent a post"
         default: chat.lastBody ?? ""
         }
         if chat.lastMine { return "You: \(said)" }
@@ -621,6 +634,7 @@ enum ChatWords {
         switch quote.kind {
         case "photo": return "Photo"
         case "event": return quote.body ?? "Event"
+        case "post": return quote.body.flatMap { $0.isEmpty ? nil : $0 } ?? "Post"
         default: return quote.body ?? ""
         }
     }

@@ -48,6 +48,9 @@ struct PhotoPager: View {
                         if let open {
                             Button(action: open) { photo(url) }
                                 .buttonStyle(.press(.picture(corner: 0)))
+                                // Still loading, it neither presses nor opens a black viewer, as the Event page's
+                                // photo waits (BP app backlog 20).
+                                .disabled(!Self.isShown(url, in: shown))
                         } else {
                             photo(url)
                         }

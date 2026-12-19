@@ -576,9 +576,11 @@ struct CommunityAPI {
             /// A News's photo is its post's own graphic, and every picture of its post when it has several (town-feed 77).
             let flyer: Bool
             let photos: [URL]
-            /// A post's shown comments (backlog 38).
+            /// A post's or a News's shown comments (backlog 38, BP app news 03).
             let comments: Int
-            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments }
+            /// A Big News at your third look: draw it small (BP app news 02).
+            let small: Bool
+            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small }
             init(from decoder: Decoder) {
                 value = try? Poster(from: decoder)
                 let keys = try? decoder.container(keyedBy: Keys.self)
@@ -590,6 +592,7 @@ struct CommunityAPI {
                 photos = (keys.flatMap { try? $0.decodeIfPresent([String].self, forKey: .photos) } ?? [])
                     .compactMap(URL.init(string:))
                 comments = keys.flatMap { try? $0.decodeIfPresent(Int.self, forKey: .comments) } ?? 0
+                small = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .small) } ?? false
             }
         }
 
@@ -622,7 +625,8 @@ struct CommunityAPI {
                                       learned: reason == "learned" ? reasonName : nil,
                                       hearted: hearted ?? false, heartCount: heartCount ?? 0,
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
-                                      photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? []))
+                                      photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
+                                      small: poster?.small ?? false, comments: poster?.comments ?? 0))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,
@@ -888,11 +892,14 @@ struct CommunityAPI {
     /// The instant check on your own pending Event (`moderate-post` `submit`, BP app town-plus): live,
     /// or no with the reason. Anything else, the day's 10 used or no answer, leaves it waiting
     /// for Review.
-    func checkNewEvent(_ id: String) async -> NewEventCheck {
-        struct Answer: Decodable { let ok: Bool; let reason: String? }
+    func checkNewEvent(_ id: String) async -> NewEventCheck { await checkNewPost(id).check }
+
+    /// The same check on your everyday post, with the post's kind when it named one (BP app backlog 74): the pill's line.
+    func checkNewPost(_ id: String) async -> (check: NewEventCheck, kind: String?) {
+        struct Answer: Decodable { let ok: Bool; let reason: String?; let kind: String? }
         guard let data = try? await db.invoke("moderate-post", ["submit": id]),
-              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return .waiting }
-        return Self.check(ok: answer.ok, reason: answer.reason)
+              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.waiting, nil) }
+        return (Self.check(ok: answer.ok, reason: answer.reason), answer.kind)
     }
 
     /// An edit of your own live post (`moderate-post` `edit`, BP app town-feed 44): its words, Place and `@` names, put up
@@ -1255,6 +1262,14 @@ struct CommunityAPI {
         try Self.townFeedLines(from: await db.rpc("get_tag_posts", ["p_tag": tag])).compactMap {
             if case .post(let post) = $0 { post } else { nil }
         }
+    }
+
+    /// One post by its id (`get_post`, BP app backlog 20), as the Town feed sends it, by its rules on who sees what; nil
+    /// when it can't be read or isn't shown to you.
+    func post(_ id: String) async -> TownPost? {
+        guard let data = try? await db.rpc("get_post", ["p_id": id]),
+              let lines = try? Self.townFeedLines(from: data) else { return nil }
+        return lines.lazy.compactMap { if case .post(let post) = $0 { post } else { nil } }.first
     }
 
     /// `get_my_mentions`' rows: each a post as the Town feed sends it, and how it names you. One that doesn't read

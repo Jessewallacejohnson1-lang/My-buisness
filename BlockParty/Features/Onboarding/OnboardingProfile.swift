@@ -1,6 +1,6 @@
 //
 //  OnboardingProfile.swift
-//  Block Party — onboarding's Name, What Mom calls you and Photo steps in October's look with today's parts (BP app
+//  Block Party — onboarding's Name, What do friends call you? and Photo steps in October's look with today's parts (BP app
 //  onboarding 66, Jesse 2026-12-13: "yes, this one, but update it for today"; mock `references/name-photo-today/`).
 //  The BlockParty. name top left, a big question under it, the names typed on stacked underlined lines, and October's
 //  grey face for the photo, at the mock's spots. The answers live in `OnboardingStore`; `OnboardingFlow` owns the
@@ -101,7 +101,7 @@ struct OnboardingNameStep: View {
     }
 }
 
-/// "What Mom calls you" and one name line, the name shown, filled with the first name.
+/// "What do friends call you?" and one name line, the name shown, filled with the first name.
 struct OnboardingCalledStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool

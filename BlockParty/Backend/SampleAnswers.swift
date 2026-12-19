@@ -161,7 +161,7 @@ enum SampleAnswers {
         let card = cards.first { $0["id"] as? String == event }
         let names = Set((card?["friends_going"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String })
         let friends = Neighbor.samples.filter { $0.relation == .friends && names.contains($0.firstName) }
-        let neighbors = Neighbor.samples.filter { $0.relation == .stranger } + Neighbor.sampleSuggestions.suffix(2)
+        let neighbors = Neighbor.samples.filter { $0.relation == .stranger } + Neighbor.sampleSuggestions.prefix(5).suffix(2)
         let yours = going[event] ?? (card?["going"] as? Bool ?? false)
         return (friends + neighbors).prefix(yours ? 500 : GoingWords.most).map { row($0) }
     }

@@ -113,7 +113,7 @@ survives the monochrome system, because the map is content rather than chrome.
 
 | Helper | Maps to | Use |
 |---|---|---|
-| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
+| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Not the Town feed's small Event row (SF Medium 17, BP app town-feed 87) nor its News card (SF Semibold 17, Jesse 2026-12-14, BP app news 02). Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
 | `Font.displaySemi(_)` | **Inter Tight** `InterTight-SemiBold` | Button words (Attend, Follow, Continue) and smaller headers |
 | `Font.sans(_)` | system regular | Body |
 | `Font.sansMedium/Semibold/Bold(_)` | system medium/semibold/bold | UI emphasis |
@@ -169,13 +169,9 @@ SF Symbols, small and quiet (`.font(.system(size: 12–13, weight: .medium))`), 
 
 ## Logo & app icon
 
-The icon is **"Bp!"** (Oct 29, 2026 revision), Jesse's Icon Composer file
-`BlockParty/AppIcon.icon`: black "Bp!" on solid BP yellow `#FCE804` (the logo's own B; the p drawn to the
-logo's small letters, 75% of the B's height with stems as heavy), flat like
-Spotify's, the letters lifted slightly as Spotify's green is (Apple's edge highlight and
-a 25% neutral shadow), the `!` Yahoo-style (Fraunces Black Soft's stem over a dot the size of the logo's period, the stem
-leaning 12°), with dark (yellow on near-black),
-tinted and clear looks. Edit it in Icon Composer. It replaced the stacked "Block /
+The icon is **the house**, Jesse's Icon Composer file `BlockParty/AppIcon.icon`:
+a black house with a chimney on solid BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in BP app's `references/app-icon/chunky/`), flat, lifted slightly by Apple's edge highlight and a 25% neutral shadow, with dark (yellow on near-black),
+tinted and clear looks. Edit it in Icon Composer. `DailyMark` and the opening animation stay Bp! until their own mock. It replaced "Bp!" (Oct 29, 2026), which replaced the stacked "Block /
 Party." of Oct 8, which replaced the one-line "BlockParty." lockup of Sep 19 and the
 Aug 25 wave figure (Jesse, 2026-09-19: "remove that logo with a person, totally
 delete it").

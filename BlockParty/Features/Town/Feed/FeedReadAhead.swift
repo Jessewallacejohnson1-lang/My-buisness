@@ -77,16 +77,19 @@ extension TownFeedItem {
             return .of(event.item, width: cardWidth, aspect: 1)
         case .news(let news):
             var pictures = FeedPictures()
-            if let photo = news.photoSource, let url = photo.url {
-                let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(photo.cardAspect))
-                pictures.photos.append(.init(url: url, box: box))
-                pictures.height = box.height + 60
+            // The large card's photo, at the white card's width in 16:9, a flyer in its own shape (BP app news 02); the
+            // small card has none.
+            if news.large, let url = news.photo {
+                let box = CGSize(width: cardWidth, height: cardWidth / NewsCardMetric.photoAspect(news))
+                pictures.photos.append(.init(url: url, box: box, fit: news.photoIsFlyer))
+                pictures.height = box.height + 160
             }
             if let picture = news.picture, picture.kind == .logo { pictures.logos.append(picture.url) }
             return pictures
         case .post(let post):
             var pictures = FeedPictures()
-            let box = CGSize(width: cardWidth, height: cardWidth / CGFloat(post.photoAspect))
+            // Edge to edge, the column's width: at the card's, the photo was decoded twice (BP app backlog 20).
+            let box = CGSize(width: width, height: width / CGFloat(post.photoAspect))
             // The first photo only: the rest wait for a swipe.
             pictures.photos = post.photos.prefix(1).map { .init(url: $0, box: box) }
             pictures.faces = [post.posterPhoto].compactMap { $0 }
