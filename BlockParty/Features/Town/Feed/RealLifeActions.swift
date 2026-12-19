@@ -385,15 +385,6 @@ final class RealLifeActions {
         guard hasAccount else { return }
         let wasFollowing = follow(target, unread: unread).isFollowing
         toggle(Self.key(target), from: wasFollowing)
-        guard !wasFollowing, canAct else { return }
-        let first: HelloMoment? = switch target.type {
-        case .place: .firstPlace
-        case .profile: .firstPerson
-        case .team, .activity: .firstTeam
-        case .club: .firstGroup
-        case .page, .board: nil
-        }
-        if let first { HelloMoments.shared.reach(first) }
     }
 
     /// Follows with no tap and never unfollows: onboarding's Follow 3 picks (BP app onboarding 22),

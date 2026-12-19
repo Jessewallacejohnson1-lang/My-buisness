@@ -88,7 +88,7 @@ struct SharePayload: Identifiable {
     let id = UUID()
     var story: ShareStory
     let shareText: String
-    /// An Event's share, the one that counts toward "Shared your first event!" (hello-drop 02).
+    /// An Event's share: it sends the Event's link alone (`sendsLinkAlone`).
     var isEvent = false
     /// The Event's id, so a share that went out counts in the weekly numbers (town-feed 26).
     var eventID: String?
@@ -255,9 +255,8 @@ final class ShareCenter: ObservableObject {
         guard let presenter else { return }
         Haptics.light()
         let vc = UIActivityViewController(activityItems: activityItems(), applicationActivities: nil)
-        let event = isEvent, id = payload?.eventID
+        let id = payload?.eventID
         vc.completionWithItemsHandler = { _, completed, _, _ in
-            if completed, event { Task { @MainActor in HelloMoments.shared.reach(.firstShare) } }
             if completed { Task { @MainActor in Self.recordShare(id) } }
         }
         vc.popoverPresentationController?.sourceView = presenter.view
@@ -272,14 +271,13 @@ final class ShareCenter: ObservableObject {
     func sendMessages() {
         guard let presenter, let payload else { return }
         Haptics.light()
-        let event = isEvent, id = payload.eventID
+        let id = payload.eventID
         let alone = payload.sendsLinkAlone
         let card = alone ? nil : renderedImage()
         MessagesComposer.present(from: presenter,
                                  text: alone ? payload.copied : card == nil ? payload.shareText : "",
                                  image: card,
                                  sent: {
-                                     if event { HelloMoments.shared.reach(.firstShare) }
                                      Self.recordShare(id)
                                  })
     }
@@ -338,8 +336,6 @@ final class ShareCenter: ObservableObject {
             }
         }
     }
-
-    private var isEvent: Bool { payload?.isEvent ?? false }
 
     /// Messages only makes sense on a device that can send texts.
     var canSendMessages: Bool { MessagesComposer.canSend }

@@ -345,7 +345,7 @@ enum HelloDrop {
     static var allowed: Bool {
         #if DEBUG
         // A New event proof (`-new-event-photo`) records the pill its Share drops.
-        forced || later || debugMoment != nil || debugFinal != nil
+        forced || later || debugFinal != nil
             || !LaunchFlags.any || LaunchFlags.has(.newEventPhoto)
         #else
         return true
@@ -381,12 +381,6 @@ enum HelloDrop {
     /// DEBUG `-hello-final win|loss`: Saint John's final against Gustavus drops 8 s after launch.
     static var debugFinal: Bool? {
         LaunchFlags.value(.helloFinal).map { $0 == "win" }
-    }
-
-    /// DEBUG `-hello-moment <name>` (`firstEvent`, `tenthEvent`, `firstFriend`...): that moment
-    /// drops 8 s after launch, said or not, and the day's hello stays away.
-    static var debugMoment: HelloMoment? {
-        LaunchFlags.value(.helloMoment).flatMap { HelloMoment(rawValue: $0) }
     }
 }
 
@@ -448,11 +442,8 @@ struct HelloDropView: View {
     /// A count's line, tapped: the pill is open down into its Events (hello-drop 10).
     @State private var expanded = false
     @State private var run: Task<Void, Never>?
-    /// A first or milestone on the pill: it hugs its words and the tick (hello-drop 02).
-    @State private var moment: HelloMoment?
     /// Your post's line has held: the same pill now offers to send it (BP app backlog 72).
     @State private var offering = false
-    @State private var tick = 0
     @State private var confetti = 0
     /// A final's confetti colours (empty: BP's).
     @State private var confettiColors: [UInt32] = []
@@ -543,13 +534,6 @@ struct HelloDropView: View {
                 }
                 return
             }
-            if let shown = HelloDrop.debugMoment {
-                try? await Task.sleep(for: .seconds(8))
-                if let next = pill.say(HelloItem(what: .moment(shown), at: Date())) {
-                    run = Task { await show(next, fromHello: false) }
-                }
-                return
-            }
             if HelloDrop.later {
                 UserDefaults.standard.set(Town.day(Date()), forKey: HelloDrop.dayKey)
                 try? await Task.sleep(for: .seconds(8))
@@ -560,10 +544,10 @@ struct HelloDropView: View {
             if !start() { await later() }
         }
         .onChange(of: launch.finished) { _, done in
-            if done, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil, !start() { Task { await later() } }
+            if done, HelloDrop.debugFinal == nil, !start() { Task { await later() } }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil, !start() {
+            if phase == .active, HelloDrop.debugFinal == nil, !start() {
                 Task { await later() }
             }
             if phase == .background, pill.wentAway() { dismiss() }
@@ -596,7 +580,7 @@ struct HelloDropView: View {
                 .onTapGesture { tapped() }
                 .gesture(drag)
                 .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(step == .message && moment == nil ? .isButton : [])
+                .accessibilityAddTraits(step == .message ? .isButton : [])
                 .accessibilityValue(rows == nil ? "" : expanded ? "Open" : "Closed")
                 .accessibilityActions {
                     if offering, let send = said?.send {
@@ -622,7 +606,7 @@ struct HelloDropView: View {
         .padding(.horizontal, Self.side)
     }
 
-    /// What the closed pill says: the hello, a first with its tick, or a line with its picture.
+    /// What the closed pill says: the hello, or a line with its picture.
     private var line: some View {
         ZStack {
             if step == .hello {
@@ -633,19 +617,7 @@ struct HelloDropView: View {
                     .transition(.asymmetric(insertion: .opacity,
                                             removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
-            if step == .message, let moment {
-                HStack(spacing: 10) {
-                    Text(moment.text)
-                        .font(.sansSemibold(15))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    HelloTick(stage: tick)
-                }
-                .padding(.leading, 22)
-                .padding(.trailing, 10)
-                .transition(.asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.2).delay(0.12)),
-                                        removal: .opacity))
-            } else if step == .message, let said {
+            if step == .message, let said {
                 // A long count drops its photos to one, then none, before its words cut off; any other
                 // line keeps its picture and cuts off at the width (taste/town.md 2026-10-26).
                 ViewThatFits(in: .horizontal) {
@@ -817,10 +789,8 @@ struct HelloDropView: View {
         if case .events(let rows)? = said?.target { rows } else { nil }
     }
 
-    /// A first closes; a count opens down into its Events, or closes when open; any other line opens
-    /// what it names.
+    /// A count opens down into its Events, or closes when open; any other line opens what it names.
     private func tapped() {
-        if moment != nil { dismiss(); return }
         guard step == .message, let said else { return }
         if rows != nil {
             if expanded { dismiss(); return }
@@ -907,7 +877,7 @@ extension HelloDropView {
     @discardableResult
     private func start() -> Bool {
         // The pill's yes last: it marks the day said.
-        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
+        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugFinal == nil,
               !HelloDrop.later, step == .hidden, run == nil, let morning = pill.morning() else { return false }
         hello = morning.hello
         run = Task {
@@ -941,13 +911,12 @@ extension HelloDropView {
     /// Whatever the pill says next, once it may come down. Not from the background: leaving
     /// un-tells an item, and dropping it then would mark it told, unseen.
     private func dropNext() {
-        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
+        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugFinal == nil,
               scenePhase != .background, step == .hidden, run == nil, let next = pill.drop() else { return }
         run = Task { await show(next, fromHello: false) }
     }
 
-    /// One answer on the pill, from the hello or straight down: a first or milestone with its
-    /// tick, else its line, a win with its team's confetti.
+    /// One answer on the pill, from the hello or straight down: its line, a win with its team's confetti.
     private func show(_ next: HelloPill.Say, fromHello: Bool) async {
         // Its picture in memory first, 0.5 s at most, so it comes down drawn (added-pill 05); sent away meanwhile,
         // it stays away, and its item stays new (added-pill review). Down, it's told.
@@ -956,13 +925,6 @@ extension HelloDropView {
         pill.shown()
         let comeIn = reduceMotion ? Motion.smooth : fromHello ? Motion.bentoExpand : Motion.sheet
         switch next {
-        case .moment(let shown):
-            moment = shown
-            tick = 0
-            withAnimation(comeIn) { step = .message }
-            AccessibilityNotification.Announcement(shown.text).post()
-            try? await Task.sleep(for: .seconds(fromHello ? 0.3 : 0.38))
-            await celebrate(shown)
         case .line(let message):
             said = message
             withAnimation(comeIn) { step = .message }
@@ -984,12 +946,6 @@ extension HelloDropView {
         await finish(after: Self.stay)
     }
 
-    /// The tick, its haptics, then confetti for the 10th and 100th.
-    private func celebrate(_ moment: HelloMoment) async {
-        await HelloTick.play(reduceMotion: reduceMotion, stage: $tick)
-        if moment.confetti, !reduceMotion { confetti += 1 }
-    }
-
     private func finish(after wait: Duration) async {
         try? await Task.sleep(for: wait)
         guard !Task.isCancelled else { return }
@@ -1006,8 +962,6 @@ extension HelloDropView {
             expanded = false
             said = nil
             offering = false
-            moment = nil
-            tick = 0
             run = nil
             pill.gone()
             confettiColors = []
