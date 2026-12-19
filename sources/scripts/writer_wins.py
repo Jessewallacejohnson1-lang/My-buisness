@@ -55,6 +55,8 @@ FIELDS = {
     # What the morning's model shortens a News title to; whether one fits is write_judged.headline_fits.
     "news title": {"shape": "text", "max": 30, "briefs": ("judge.md", "morning.md", "feed-judge.md", SKILL)},
     "news line": {"shape": "text", "max": 75, "briefs": ("judge.md", "feed-judge.md")},  # a News card's second line
+    # A deal or sale's second line, each item with its price; the card folds it at two lines (BP app news-card-deals).
+    "deal line": {"shape": "text", "max": 160, "briefs": ("judge.md", "feed-judge.md")},
     "description": {"shape": "text", "max": 1000, "briefs": ("judge.md", "describe.md", "feed-judge.md")},  # the About
     # The Event page's price line wraps (watch-every-place 53, Jesse: "prices up to 100 letters").
     "price": {"shape": "text", "max": 100, "briefs": ("judge.md", "describe.md", "feed-judge.md")},
@@ -438,9 +440,11 @@ def t_each_limit_is_one_number():
     """The writer, the describe step, the tag and audience steps and the readers hold an Event's facts to FIELDS
     (codebase-health-3 12): a price of 100 letters comes through whole, one of 101 is cut; a 24-letter "what" stays."""
     import write_judged as wj, morning, audience, read_events
-    assert set(FIELDS) == {"title", "news title", "news line", "description", "price", "what", "ages", "for_gender"}
-    assert (FIELDS["title"]["max"], FIELDS["news title"]["max"], FIELDS["news line"]["max"], FIELDS["description"]["max"],
-            FIELDS["price"]["max"], FIELDS["what"]["max"]) == (40, 30, 75, 1000, 100, 24), "no limit's value changes"
+    assert set(FIELDS) == {"title", "news title", "news line", "deal line", "description", "price", "what", "ages",
+                           "for_gender"}
+    assert (FIELDS["title"]["max"], FIELDS["news title"]["max"], FIELDS["news line"]["max"], FIELDS["deal line"]["max"],
+            FIELDS["description"]["max"], FIELDS["price"]["max"], FIELDS["what"]["max"]) == (40, 30, 75, 160, 1000, 100,
+                                                                                            24), "no limit's value changes"
     price = "Free for Outdoor U members and CSB+SJU students; $10 per person or $20 per family for nonmembers, " + "abc"
     row = lambda **kw: _plan([_read(**kw)], [])["events"][0]["row"]
     assert len(price[:100]) == 100 and row(price=price[:100])["price"] == price[:100], "100 letters come whole"
