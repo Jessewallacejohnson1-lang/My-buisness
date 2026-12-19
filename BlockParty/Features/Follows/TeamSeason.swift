@@ -434,7 +434,6 @@ nonisolated enum TeamSeasonMetric {
     static let bigLogo: CGFloat = 132
     static let opponent: CGFloat = 32
     static let side: CGFloat = 52
-    static let number: CGFloat = 36
     static let dot: CGFloat = 6
     /// The schedule (theScore's, the mock): a 42 pt day disc, a 26 pt logo, 62 pt rows, the tabs' 46 pt row.
     static let dayDisc: CGFloat = 42
@@ -717,6 +716,10 @@ struct TeamSeasonPage: View {
                 if !lines.isEmpty { results(lines, scoring: season.scoring) }
             } else if !games.isEmpty {
                 schedule(games)
+            } else if hasTabs {
+                // Its players are posted but no game yet: the tab says so rather than stand blank.
+                QuietCard(words: "No games yet",
+                          quiet: ActivityQuiet.make(name: route.activity.name, sport: true, row: model.row, now: .now))
             }
         } else {
             PlayersTab(season: season)
@@ -1113,6 +1116,7 @@ private struct NextGameButtons: View {
 private struct TeamTabs: View {
     @Binding var tab: TeamTab
     @Namespace private var line
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 28) {
@@ -1120,7 +1124,7 @@ private struct TeamTabs: View {
                 Button {
                     guard t != tab else { return }
                     Haptics.selection()
-                    withAnimation(Motion.snappy) { tab = t }
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { tab = t }
                 } label: {
                     Text(t.rawValue)
                         .font(.displaySemi(16))

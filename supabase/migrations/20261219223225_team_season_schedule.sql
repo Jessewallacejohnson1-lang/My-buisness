@@ -154,3 +154,7 @@ as $$
 $$;
 revoke execute on function public.team_season(uuid) from public;
 grant execute on function public.team_season(uuid) to anon, authenticated;
+
+-- The morning reader removes a team's old player rows (team-pages 10, Jesse's second named yes): the Watch key may
+-- delete them. `hidden` rows stay by the reader's own filter.
+grant delete on public.player_season_stats to watch;
