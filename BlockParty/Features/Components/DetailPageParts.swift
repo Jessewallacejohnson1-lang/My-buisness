@@ -121,6 +121,8 @@ struct CoverPhotoViewer: View {
     let fallbackAspect: CGFloat
     /// With no photos: a bundled one (a Profile's town photo, until they pick a cover).
     var image: UIImage? = nil
+    /// Two fingers lift a photo where it sits and it springs back, as a post's does (BP app post-card 02).
+    var zooms = false
     @Environment(\.dismiss) private var dismiss
     /// How far a drag down has carried the photo; past `closeAt` (or flicked) it closes.
     @State private var drop: CGFloat = 0
@@ -144,6 +146,7 @@ struct CoverPhotoViewer: View {
                                 FeedCardURLPhoto(url: photo.url, loadingFill: .clear)
                             }
                                 .frame(width: fit.width, height: fit.height)
+                                .modifier(Zooms(on: zooms))
                                 .frame(width: proxy.size.width, height: proxy.size.height)
                                 .id(index)
                         }
@@ -229,6 +232,13 @@ struct CoverPhotoViewer: View {
             func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
                 other.view is UIScrollView
             }
+        }
+    }
+
+    private struct Zooms: ViewModifier {
+        let on: Bool
+        func body(content: Content) -> some View {
+            if on { content.pinchToZoom(slot: .black) } else { content }
         }
     }
 

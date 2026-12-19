@@ -19,6 +19,18 @@
 //  (small); under them a post's heart and comment pills and share (comments: news 03). Liked keeps the photo or
 //  white card.
 //
+//  A business's, a school's or a team's News with its own photo is a post instead, in the Town feed and Liked alike
+//  (BP app post-card 02, mock `references/post-opens-page/`): the photo card on top, and under it, on the same rounded
+//  card, the Strip: heart, comment and share, the place's name and its words cut at two lines with "… more", then the
+//  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; nothing opens a page.
+//  A Newsroom's News keeps the cards above.
+//
+//  A business's, a school's or a team's News with its own photo is a post instead, in the Town feed and Liked alike
+//  (BP app post-card 02, mock `references/post-opens-page/`): the photo card on top, and under it, on the same rounded
+//  card, the Strip: heart, comment and share, the place's name and its words cut at two lines with "… more", then the
+//  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; nothing opens a page.
+//  A Newsroom's News keeps the cards above.
+//
 
 import SwiftUI
 
@@ -44,10 +56,19 @@ struct TownNewsCard: View {
     /// A tap is waiting for its words: a second tap doesn't push the page twice.
     @State private var opening = false
     @State private var commentsOpen = false
+    /// The post card's photos, full screen (post-card 02), and the one on show.
+    @State private var photosOpen = false
+    @State private var photoPage: Int?
+    /// The post card's words: "… more" opened, and their folded and whole heights, which say whether any are hidden.
+    @State private var wordsOpen = false
+    @State private var foldedHeight: CGFloat = 0
+    @State private var wholeHeight: CGFloat = 0
+    @State private var likeBurst = FeedLikeBurst()
+    @Namespace private var zoom
 
     var body: some View {
         Group {
-            if nextdoor { bandCard } else { classic }
+            if news.drawsAsPost { postCard } else if nextdoor { bandCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Only while it's on screen does a heart the server turns back shake here.
@@ -137,6 +158,122 @@ struct TownNewsCard: View {
         .padding(TownFeedMetric.cardInset)
         .background(Hue.fill)
         .accessibilityIdentifier(news.large ? "news-card-large" : "news-card-small")
+    }
+
+    // MARK: - The post card (post-card 02)
+
+    /// Today's photo card on top, its heart gone to the Strip under it, on one rounded white card.
+    private var postCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let photo = news.photoSource {
+                // A tap opens the photos once the double tap's window has closed; a double tap hearts it instead.
+                Button(action: openPhotos) {
+                    NewsPhotoFace(news: news, photo: photo, heartRoom: 0, inPost: true)
+                        .id(photo.url)
+                        .contentShape(Rectangle())
+                        .gesture(PhotoDoubleTap { heartFromPhoto(at: $0) })
+                }
+                .buttonStyle(FeedCardLinkStyle())
+                .feedCardLikeBurst(likeBurst, reduceMotion: reduceMotion)
+                .matchedTransitionSource(id: "photos", in: zoom)
+                .accessibilityLabel(spoken)
+                .accessibilityHint("Opens the photos")
+            }
+            strip
+        }
+        .background(Hue.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
+                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+        }
+        .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .padding(.horizontal, inset)
+        .fullScreenCover(isPresented: $photosOpen) {
+            CoverPhotoViewer(photos: news.viewerPhotos, page: $photoPage,
+                             fallbackAspect: CGFloat(news.photoAspect ?? 4.0 / 5.0), zooms: true)
+                .navigationTransition(.zoom(sourceID: "photos", in: zoom))
+        }
+        .accessibilityIdentifier("news-post-card")
+    }
+
+    /// The Strip: the row, the words, then the day and where it was posted (the mock's measures, `PostCardMetric`).
+    private var strip: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            bandRow
+                .padding(.top, PostCardMetric.rowTop)
+            postWords
+                .padding(.top, PostCardMetric.wordsTop)
+            Text(news.postedLine())
+                .appleFont(12)
+                .foregroundStyle(Hue.inkSecondary)
+                .lineLimit(1)
+                .padding(.top, PostCardMetric.whenTop)
+        }
+        .padding(.horizontal, PostCardMetric.side)
+        .padding(.bottom, PostCardMetric.bottom)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The place's name in semibold, then its post's own words (else its short line), two lines and "… more", which
+    /// opens the rest in place.
+    private var postWords: some View {
+        let folded = !wordsOpen
+        return wordsText
+            .lineLimit(folded ? PostCardMetric.lines : nil)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
+            // The whole of it, measured unseen, says whether the fold hides any.
+            .background(alignment: .top) {
+                wordsText.hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if folded && wholeHeight > foldedHeight + 1 {
+                    Button {
+                        withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
+                    } label: {
+                        Text("… more")
+                            .appleFont(14)
+                            .foregroundStyle(Hue.inkSecondary)
+                            .padding(.leading, PostCardMetric.moreFade)
+                            .background {
+                                LinearGradient(stops: [.init(color: Hue.surface.opacity(0), location: 0),
+                                                       .init(color: Hue.surface, location: PostCardMetric.moreSolid)],
+                                               startPoint: .leading, endPoint: .trailing)
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.dim))
+                    .accessibilityLabel("More")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var wordsText: some View {
+        let said = words.words[news.id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rest = said.isEmpty ? (news.facts ?? news.words) : said
+        return Text("\(Text(news.place).fontWeight(.semibold)) \(rest)")
+            .appleFont(14)
+            .lineHeight(.multiple(factor: PostCardMetric.wordsLine))
+            .foregroundStyle(Hue.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func openPhotos() {
+        taps?.tapped(news.id, .photo, news: true)
+        photoPage = 0
+        photosOpen = true
+    }
+
+    /// The photo's double tap: hearts, never un-hearts, with the heart burst where it landed; signed out, nothing.
+    private func heartFromPhoto(at point: CGPoint) {
+        guard actions.canAct else { return }
+        if !actions.heart(news).isHearted { actions.toggleHeart(news) }
+        likeBurst.fire(at: point)
     }
 
     /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d".
@@ -254,6 +391,29 @@ struct TownNewsCard: View {
     }
 }
 
+/// The post card's Strip (BP app post-card 02), the approved mock's measures (`references/post-opens-page/mock.src.html`,
+/// Instagram's feed post in points): 14 from the photo to the icons, 12 from the card's edge to the heart's drawn edge,
+/// 16 from the icons to the words, SF 14 on 18 at two lines, 10 to the day, 14 under it.
+enum PostCardMetric {
+    /// The row is 44 with its 28 pt icons in the middle, each drawn 3 inside its box: 3 + 8 + 3 = 14 to the icons.
+    static let rowTop: CGFloat = 3
+    /// The mock's 12 from the icons' foot to the words' line box: 8 of the row and 3 of the box are under them already.
+    static let wordsTop: CGFloat = 1
+    static let whenTop: CGFloat = 7
+    static let bottom: CGFloat = 14
+    static let side: CGFloat = 12
+    static let lines = 2
+    static let wordsLine: CGFloat = 18.0 / 14.0
+    /// "… more" fades the words under it in over 28 pt, white from 26 on.
+    static let moreFade: CGFloat = 28
+    static let moreSolid: CGFloat = 26.0 / 28.0
+    /// The card's hairline (0.5 pt at 8% black) and its shadow (0 6 20 at 6%).
+    static let hairline: Double = 0.08
+    static let shadow: Double = 0.06
+    static let shadowBlur: CGFloat = 20
+    static let shadowY: CGFloat = 6
+}
+
 /// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,
 /// `references/news-small-big/`).
 enum NewsCardMetric {
@@ -331,6 +491,8 @@ private struct NewsPhotoFace: View {
     let photo: FeedCardImageSource
     /// The heart's room on the right of the words, none signed out.
     let heartRoom: CGFloat
+    /// On a post card (post-card 02): its words go to the Strip, and the card's own corners hold it.
+    var inPost = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -355,7 +517,7 @@ private struct NewsPhotoFace: View {
         .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1 : photo.cardAspect, contentMode: .fit)
         .overlay(alignment: .bottomLeading) { words }
         .overlay(alignment: .topTrailing) { mark }
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: inPost ? 0 : Radius.card, style: .continuous))
     }
 
     /// As an Event's over its photo: the headline, 4 pt under it when, then its words (2 lines; Jesse at town-feed 53's
@@ -374,7 +536,7 @@ private struct NewsPhotoFace: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             CardTime(text: news.when(), item: nil, color: .white)
-            if let facts = flyer ? news.flyerWords : news.facts {
+            if !inPost, let facts = flyer ? news.flyerWords : news.facts {
                 Text(facts)
                     .font(.sans(13))
                     .foregroundStyle(.white.opacity(0.85))
@@ -405,6 +567,26 @@ private struct NewsPhotoFace: View {
 }
 
 extension TownNews {
+    /// Its post's photos for the viewer (post-card 02): every one in order, else its one photo.
+    var viewerPhotos: [PlacePicture] {
+        (photos.isEmpty ? photo.map { [$0] } ?? [] : photos).map { PlacePicture(url: $0, kind: .photo) }
+    }
+
+    /// The post card's last line (post-card 02): the day the place posted it and where, "November 11 · Instagram";
+    /// a site's name without its ending, as a photo's credit says it (taste/town.md 2026-10-19).
+    func postedLine() -> String {
+        [published?.formatted(.dateTime.month(.wide).day()), Self.postedOn(post)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    nonisolated static func postedOn(_ url: URL) -> String? {
+        var host = (url.host() ?? "").lowercased()
+        for prefix in ["www.", "m."] where host.hasPrefix(prefix) { host = String(host.dropFirst(prefix.count)) }
+        if host == "instagram.com" || host.hasSuffix(".instagram.com") { return "Instagram" }
+        if ["facebook.com", "fb.com", "fb.me"].contains(host) || host.hasSuffix(".facebook.com") { return "Facebook" }
+        guard let dot = host.lastIndex(of: "."), dot > host.startIndex else { return host.isEmpty ? nil : host }
+        return String(host[..<dot])
+    }
+
     /// The place's logo; a photo is its cover, which News never shows (BP app town-feed 40).
     var logo: URL? { picture?.kind == .logo ? picture?.url : nil }
 
