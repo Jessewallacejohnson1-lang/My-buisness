@@ -281,6 +281,7 @@ id: city-of-st-joseph
 status: active
 tier: watched
 category: gov
+newsroom: yes
 added_by: agent:claude
 sources:
   - url: https://www.stjosephmn.gov/common/modules/iCalendar/iCalendar.aspx?catID=25&feed=calendar
@@ -551,6 +552,7 @@ id: mn-511
 status: active
 tier: watched
 category: gov
+newsroom: yes
 added_by: agent:claude
 sources:
   - url: https://api-511x-mn.carsprogram.org/events/map-features?eventClassifications=closures,workZones
@@ -578,6 +580,7 @@ id: stearns-county
 status: active
 tier: watched
 category: gov
+newsroom: yes
 added_by: agent:claude
 sources:
   - url: https://content.civicplus.com/api/content/mn-stearnscounty/
@@ -2001,10 +2004,11 @@ Notes: Proposed by discovery on 2026-09-24 from osm, www.joetown.org. Mapped at 
 ## Newsleaders of St. Joseph and Sartell-St. Stephen
 ```yaml
 id: joseph-newsleaders-of-sartell-st-st-step
-aka: ["The Newsleaders"]
+aka: ["The Newsleaders", "Newsleaders"]
 status: active
 tier: watched
 category: newspaper
+newsroom: yes
 added_by: agent:discover
 phone: "+13203637741"
 sources:
@@ -2351,6 +2355,7 @@ id: joseph-office-post-st
 status: active
 tier: watched
 category: amenity=post_office
+newsroom: yes
 added_by: agent:discover
 aka: ["United States Postal Service"]
 sources:
@@ -2660,6 +2665,7 @@ id: association-electric-stearns
 status: active
 tier: listed
 category: professional-services
+newsroom: yes
 added_by: agent:discover
 address: "29643 Frontage Rd"
 phone: "+18009620655"
@@ -6782,6 +6788,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 id: minnesota-public-radio
 status: proposed
 tier: listed
+newsroom: yes
 place_type: "Business"
 address: "31802 County Road 159"
 phone: "(320) 363-7702"
