@@ -18,7 +18,7 @@
 --   9. comment_readers,        the push for an @ of you on a News, "replied to you", which opens the bell. From
 --      alert_comment           20261212215115_comment_push_reaches_runner.sql.
 --
--- The Town feed's News row carries the pill's count (`comments` in poster): 20261214161846_news_small_big.sql's copy.
+-- The Town feed's News row carries the pill's count (`comments` in poster): 20261219014800_news_small_big.sql's copy (remade 2026-12-18 in place of 20261214162921, never applied).
 -- Live on 2026-12-14: no News has comments; posts' comments are untouched.
 --
 -- Roll back: re-run each function from the file named beside it and the two rules from 20261121051250_comments_work.sql,
