@@ -392,8 +392,15 @@ struct FriendsHomePage: View {
                          route: FriendsRoute.requests)
                 .padding(.horizontal, FriendsCardMetric.listSide)
         case .friend(let person): FriendMessageRow(person: person, line: goingLine(person, going: going))
-        case .ways: FriendsWaysCard().padding(.top, FriendsMetric.sectionTop)
+        case .ways:
+            // Right under the faces row with nobody yet (the mock's 6 pt); at the page's foot, a section's gap.
+            FriendsWaysCard().padding(.top, nobody(going: going) ? FriendsMetric.waysUnderFaces : FriendsMetric.sectionTop)
         }
+    }
+
+    /// No friends, no requests and nobody going: the page `pageRows` leads with the ways-in card.
+    private func nobody(going: [DailyEvent]) -> Bool {
+        book.friends.isEmpty && book.requests.isEmpty && going.isEmpty
     }
 
     /// "Going to Trivia Night": the first Event on the page a friend is going to.
