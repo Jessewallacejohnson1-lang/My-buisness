@@ -300,7 +300,8 @@ final class TeamSeasonModel {
             nextCard = read.next
         }
         if !isSport, let team = route.team.id ?? season?.team.id, let feed = try? await api.schoolFeed(team) {
-            coming = feed.coming.filter { $0.activity == id }
+            // Yesterday's finals lead `school_feed`'s coming list; they aren't coming up.
+            coming = feed.coming.filter { $0.activity == id && !SchoolEvents.before($0, now: .now) }
         }
         row = await seasonRow
         failed = season == nil
@@ -431,8 +432,7 @@ struct TeamSeasonPage: View {
     private var noPhoto: Bool { model.season != nil && urls.isEmpty }
 
     private func photos(_ colors: TeamPage.SchoolColors) -> some View {
-        let urls = urls
-        return ZStack(alignment: .bottom) {
+        ZStack(alignment: .bottom) {
             if noPhoto {
                 // The school's logo, 132 pt, centred on its colour lit to its own colour, top to foot (mock phone 4).
                 LinearGradient(colors: [colors.lit, colors.top], startPoint: .top, endPoint: .bottom)
@@ -487,7 +487,8 @@ struct TeamSeasonPage: View {
 
     private var who: some View {
         HStack(spacing: 12) {
-            if !noPhoto {
+            // Once read, so a page with no photo never shows it only to take it away.
+            if model.season != nil && !noPhoto {
                 LogoDisc(logo: logo, initial: short.initial, logoSide: TeamSeasonMetric.logo,
                          letter: .sansSemibold(28), fits: true, disc: false)
                     .frame(width: TeamSeasonMetric.logo, height: TeamSeasonMetric.logo)
@@ -830,26 +831,12 @@ struct TeamSeasonPage: View {
 private struct QuietCard: View {
     let words: String
     let quiet: ActivityQuiet
-    @State private var signUp: SafariLink?
 
     var body: some View {
         VStack(spacing: 2) {
-            if let small = quiet.small {
-                Text(small)
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-            }
-            if let big = quiet.big {
-                Text(big)
-                    .font(.sansSemibold(17))
-                    .foregroundStyle(Hue.nameOnDark)
-            } else {
-                Text(words)
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-            }
+            lines
             if let url = quiet.signUp {
-                Button { signUp = SafariLink(url: url) } label: {
+                Button { InAppBrowser.open(url) } label: {
                     Text("Sign up")
                         .font(.displaySemi(15))
                         .foregroundStyle(Hue.onBrandDisc)
@@ -865,10 +852,29 @@ private struct QuietCard: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
-        .accessibilityElement(children: .combine)
         .schoolCard()
         .padding(.top, SchoolMetric.gap)
-        .sheet(item: $signUp) { SafariView(url: $0.url).ignoresSafeArea() }
+    }
+
+    /// Read as one line by VoiceOver; Sign up stays its own button.
+    private var lines: some View {
+        VStack(spacing: 2) {
+            if let small = quiet.small {
+                Text(small)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            }
+            if let big = quiet.big {
+                Text(big)
+                    .font(.sansSemibold(17))
+                    .foregroundStyle(Hue.nameOnDark)
+            } else {
+                Text(words)
+                    .font(.sans(15))
+                    .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
