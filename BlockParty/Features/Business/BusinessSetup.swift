@@ -407,10 +407,13 @@ struct BusinessSetup: View {
             }
             .padding(.top, 24)
             Spacer()
-            pill("Next", allowed: flow.kindPicked) { flow.kindNext() }
+            // Onboarding's yellow glass Next, butter until a row is ticked (BP app taste, onboarding 2026-12-09).
+            OnboardingNextBar(title: "Next", allowed: flow.kindPicked, glass: true) { flow.kindNext() }
                 .padding(.bottom, 8)
         }
         .padding(.horizontal, 20)
+        // No box here: back from Find, Next holds its spot while Find's keyboard goes down.
+        .ignoresSafeArea(.keyboard)
     }
 
     /// One answer: its words, then the tick on the right, a hairline under it (mock look A, 76 pt).
@@ -443,7 +446,7 @@ struct BusinessSetup: View {
     private var find: some View {
         VStack(alignment: .leading, spacing: 0) {
             if flow.kindAsked {
-                topButton("chevron.left", label: "Back") { flow.backToKind() }
+                topButton("chevron.left", label: "Back") { naming = false; flow.backToKind() }
             } else {
                 topButton("chevron.left", label: "Close") { done(nil) }
             }
