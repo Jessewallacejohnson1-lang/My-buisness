@@ -25,7 +25,7 @@ struct BlockPartyWordmark: View {
 
     /// Width over height of the exported crop (1075 × 216, the joined mark of 2026-12-19, BP app references/wordmark-joins), so a caller only ever
     /// picks one number. Re-measure on every re-export — `wordmark.py` prints it.
-    static let aspect: CGFloat = 4.9768
+    nonisolated static let aspect: CGFloat = 4.9768
 
     var body: some View {
         Image("Wordmark")
