@@ -81,8 +81,10 @@ final class AppSession {
         groups.onRead = { [weak actions] in actions?.read($0) }
         groups.onChange = { [weak searchModel] in searchModel?.show($0) }
         searchModel.readGroups = { [weak groups] in await groups?.read() }
-        // A hide reached the server, which leaves it out of the calendar's read too (BP app backlog 20).
-        townFeed.hides.landed = { [weak calendar = searchModel.calendar] in Task { await calendar?.load() } }
+        // A hide leaves the calendar at once; once it reaches the server, which leaves it out too, the calendar reads again
+        // (BP app backlog 20).
+        townFeed.hides.hid = { [weak calendar = searchModel.calendar] in calendar?.drop($0) }
+        townFeed.hides.landed = { [weak calendar = searchModel.calendar] in calendar?.reread() }
         self.searchModel = searchModel
         calendar = searchModel.calendar
         self.friendsBook = friendsBook

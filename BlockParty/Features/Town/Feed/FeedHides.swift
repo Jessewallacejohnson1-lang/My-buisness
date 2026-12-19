@@ -47,8 +47,10 @@ final class FeedHides {
     private let readMuted: () async throws -> [MutedHost]
     /// Where your own post's Delete goes (town-feed 29).
     private let deletePost: (TownPost) async throws -> Void
-    /// A Not interested, Mute, their Undo or an Unmute reached the server: the Event calendar reads again, so the Week
-    /// on Friends, Search's calendar and Place pages agree with the Town feed (BP app backlog 20).
+    /// Not interested, Mute or a report's hide, as it is tapped: the Event calendar takes it out at once, so the Week on
+    /// Friends, Search's calendar and Place pages agree with the Town feed (BP app backlog 20).
+    @ObservationIgnored var hid: (FeedHide) -> Void = { _ in }
+    /// One of those, their Undo or an Unmute reached the server: the calendar reads again, which brings an undone one back.
     @ObservationIgnored var landed: () -> Void = {}
 
     init(choose: @escaping (FeedChoice) async throws -> String?,
@@ -80,7 +82,9 @@ final class FeedHides {
     /// The report already went; Undo lifts only the hide.
     func hideReported(id: String, host: String) {
         hiddenIDs.insert(id)
-        showUndo(FeedHide(id: id, hostName: host, mute: false))
+        let hide = FeedHide(id: id, hostName: host, mute: false)
+        showUndo(hide)
+        hid(hide)
     }
 
     /// Your own post, deleted from its ••• (town-feed 29): out at once, with no Undo; one the server
@@ -121,7 +125,9 @@ final class FeedHides {
     /// back. A newer one ends the last one's Undo.
     func hide(id: String, host hostName: String, mute: Bool) async {
         if mute { mutedNames.insert(hostName) } else { hiddenIDs.insert(id) }
-        showUndo(FeedHide(id: id, hostName: hostName, mute: mute))
+        let hide = FeedHide(id: id, hostName: hostName, mute: mute)
+        showUndo(hide)
+        hid(hide)
         let choose = self.choose
         let send = Task { try await choose(mute ? .mute(id) : .notInterested(id)) }
         sending = send
@@ -134,6 +140,7 @@ final class FeedHides {
             Log.network("TownFeed: \(mute ? "Mute" : "Not interested") not sent: \(error)")
             if mute { mutedNames.remove(hostName) } else { hiddenIDs.remove(id) }
             if undo?.id == id { undo = nil }
+            landed()
             Haptics.error()
         }
     }

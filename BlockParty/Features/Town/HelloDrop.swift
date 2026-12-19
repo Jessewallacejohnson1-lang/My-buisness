@@ -570,7 +570,7 @@ struct HelloDropView: View {
             if next != nil { dropNext() }
         }
         .onChange(of: held) { _, held in
-            if !held { dropNext() }
+            if !held, !start() { dropNext() }
         }
     }
 
@@ -904,7 +904,7 @@ extension HelloDropView {
     @discardableResult
     private func start() -> Bool {
         // The pill's yes last: it marks the day said.
-        guard HelloDrop.allowed, launch.finished, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
+        guard HelloDrop.allowed, launch.finished, !held, HelloDrop.debugMoment == nil, HelloDrop.debugFinal == nil,
               !HelloDrop.later, step == .hidden, run == nil, let morning = pill.morning() else { return false }
         hello = morning.hello
         run = Task {

@@ -115,7 +115,7 @@ final class PostButtonTests: XCTestCase {
         var answerFirst: CheckedContinuation<Void, Never>?
         let first = outbox.check(sent("p1"), button: button, inbox: inbox, lines: lines(#function),
                                  ask: { await withCheckedContinuation { answerFirst = $0 }; return (.live, nil) }, live: {})
-        await Task.yield()
+        while answerFirst == nil { await Task.yield() }
         await outbox.check(sent("p2"), button: button, inbox: inbox, lines: lines(#function), ask: { (.waiting, nil) },
                            live: {}).value
         answerFirst?.resume()

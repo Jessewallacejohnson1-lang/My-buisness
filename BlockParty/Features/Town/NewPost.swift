@@ -720,12 +720,22 @@ final class PostOutbox {
 
     /// The post's first photo, decoded as its card draws it (edge to edge) before the faded card gives way to the card
     /// read back: else that card showed grey while its photo loaded (BP app backlog 20).
-    static func photoReady(_ sent: Sent) async {
+    private static func decodePhoto(_ sent: Sent) async {
         guard let url = sent.photoURL, let first = sent.photos.first,
               let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.screen
         else { return }
-        let width = screen.bounds.width
-        await FeedCardImageLoader.shared.ready(url, box: CGSize(width: width, height: width / first.aspect), scale: screen.scale)
+        // The card's shape: the post's own inside 4:5 to 1.91:1, as `TownPost.photoAspect` keeps it.
+        let width = screen.bounds.width, aspect = min(max(first.aspect, 4.0 / 5.0), 1.91)
+        await FeedCardImageLoader.shared.ready(url, box: CGSize(width: width, height: width / aspect), scale: screen.scale)
+    }
+
+    /// `decodePhoto`, for 2 s at most: a stalled download never holds the faded card.
+    static func photoReady(_ sent: Sent, within limit: Duration = .seconds(2)) async {
+        // Whichever ends first finishes the stream (a second finish does nothing); not a task group, which waits for both.
+        let (ended, end) = AsyncStream<Void>.makeStream()
+        Task { await decodePhoto(sent); end.finish() }
+        Task { try? await Task.sleep(for: limit); end.finish() }
+        for await _ in ended {}
     }
 
     /// "This post didn't go up" tapped, on its card or the pill: back into New post. False once it isn't waiting.

@@ -723,21 +723,15 @@ struct BusinessSetup: View {
 
     @ViewBuilder private var problem: some View {
         if let line = flow.line {
-            Label { Text(line) } icon: { Image(systemName: "exclamationmark.circle.fill") }
-                .labelStyle(ProblemLine(good: line == ClaimFlow.sentAgain))
+            Group {
+                if line == ClaimFlow.sentAgain { Text(line) }
+                else { Label { Text(line) } icon: { Image(systemName: "exclamationmark.circle.fill") } }
+            }
                 .font(.apple(15))
                 .foregroundStyle(Hue.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
                 .transition(.opacity)
-        }
-    }
-
-    /// The problem's line: Apple's own label, or its words alone for good news.
-    private struct ProblemLine: LabelStyle {
-        let good: Bool
-        func makeBody(configuration: Configuration) -> some View {
-            if good { configuration.title } else { Label(configuration) }
         }
     }
 
