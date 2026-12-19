@@ -259,9 +259,12 @@ struct CommunityAPI {
     }
 
     /// A new Group (`start_group`, BP app start-a-group 02): pending, with you in it, until its checks say yes.
-    /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it.
-    func startGroup(id: String, name: String, kind: String?, photo: URL?, isPrivate: Bool = false) async throws {
+    /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it. Its About and second Kind since
+    /// start-a-group 11.
+    func startGroup(id: String, name: String, kind: String?, kind2: String? = nil, about: String = "", photo: URL?,
+                    isPrivate: Bool = false) async throws {
         _ = try await db.rpc("start_group", ["p_id": id, "p_name": name, "p_kind": kind ?? NSNull(),
+                                             "p_kind2": kind2 ?? NSNull(), "p_about": about.isEmpty ? NSNull() : about,
                                              "p_photo": photo?.absoluteString ?? NSNull(), "p_private": isPrivate])
     }
 
@@ -308,6 +311,7 @@ struct CommunityAPI {
             "p_club": id, "p_name": checks ? draft.cleanName : NSNull(), "p_kind": draft.kind ?? NSNull(), "p_about": draft.about,
             "p_photo": photo?.absoluteString ?? NSNull(), "p_private": draft.isPrivate,
             "p_events_by": draft.eventsBy.rawValue, "p_editors": editors.map { Array($0) } ?? NSNull(),
+            "p_kind2": draft.kind2 ?? NSNull(),
         ])
         return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) as? Bool) ?? false
     }
@@ -325,6 +329,33 @@ struct CommunityAPI {
         let uid = try db.userID.lowercased()
         let n = UUID().uuidString.prefix(8).lowercased()
         return try await db.upload(bucket: "event-images", path: "\(uid)/group-\(id)-\(n).jpg", jpeg, type: "image/jpeg")
+    }
+
+    /// An Owner's photo or logo for their Place, in their own avatars folder, where `edit_place` takes it from
+    /// (business-accounts 17).
+    func uploadPlaceFile(_ data: Data, entry: String, type: String) async throws -> URL {
+        let uid = try db.userID.lowercased()
+        let n = UUID().uuidString.prefix(8).lowercased()
+        #if DEBUG
+        // Showing samples nothing is sent: the file stays on the phone, so the page still draws it.
+        if db.mode != .live {
+            let file = FileManager.default.temporaryDirectory.appending(path: "place-\(n).\(type)")
+            try data.write(to: file)
+            return file
+        }
+        #endif
+        return try await db.upload(bucket: "avatars", path: "\(uid)/place-\(entry)-\(n).\(type)", data,
+                                   type: type == "png" ? "image/png" : "image/jpeg")
+    }
+
+    /// Saves what the Owner changed on their Place's page, live at once (`edit_place`, business-accounts 17).
+    func editPlace(_ entry: String, _ changes: [String: Any]) async throws {
+        try await db.rpc("edit_place", ["p_entry": entry, "p_changes": changes])
+    }
+
+    /// The phone the Edit page starts with; only the Place's Owner gets one.
+    func placePhone(_ entry: String) async -> String? {
+        try? Supabase.decode(await db.rpc("place_phone", ["p_entry": entry]), as: String?.self) ?? nil
     }
 
     /// A Group's members but you, longest in first, and whether you picked each to add Events (`get_group_members`).
@@ -357,23 +388,13 @@ struct CommunityAPI {
         _ = try await db.rpc("invite_to_group", ["p_club": id, "p_users": friends])
     }
 
-    /// A Group's card colour and Pinned (`get_group_look`, start-a-group 10); Pinned only to its members and Admin.
-    /// nil for a Group you may not see. Signed out, with the public key.
-    func groupLook(_ id: String) async throws -> GroupLook? {
-        try Supabase.decode(await db.rpc("get_group_look", ["p_club": id], anon: true), as: GroupLook?.self)
-    }
-
-    /// The Admin's card colour and Pinned (`set_group_look`): both each time, nil clearing it.
-    func setGroupLook(_ id: String, _ look: GroupLook) async throws {
-        _ = try await db.rpc("set_group_look", ["p_club": id, "p_colour": look.colour?.rawValue ?? NSNull(),
-                                                "p_pinned": look.pinned ?? NSNull()])
-    }
-
-    /// The faces on a Group page's cards (`get_group_faces`), the next get-together's adds for `next`; nil to anyone
-    /// not inside the Group.
-    func groupFaces(_ id: String, next: TownGroup.Meeting?) async throws -> GroupFaces? {
-        try Supabase.decode(await db.rpc("get_group_faces", ["p_club": id, "p_day": next?.day ?? NSNull(),
-                                                             "p_time": next?.time ?? NSNull()]), as: GroupFaces?.self)
+    /// The faces on a Group page (`get_group_faces`): its members with you left out (the page shows "You"), the
+    /// invited to its Admin, and who the Admin is; nil to anyone not inside the Group.
+    func groupFaces(_ id: String) async throws -> GroupFaces? {
+        var faces = try Supabase.decode(await db.rpc("get_group_faces", ["p_club": id]), as: GroupFaces?.self)
+        let me = (try? db.userID)?.lowercased()
+        faces?.members.removeAll { $0.userId.lowercased() == me }
+        return faces
     }
 
     /// A member's Add on one get-together, or taking it back (`set_group_add`): who added it shows on the Next card.
@@ -433,20 +454,20 @@ struct CommunityAPI {
         return lines
     }
 
-    /// Past the ranked feed (town-feed 23): the 20 soonest Events past their show-from day, in the
-    /// feed's own rows, under the same rules. Never kept on disk.
+    /// Past the ranked feed, for the mix (town-feed 92): every Event of the next 30 days not yet at its show-from
+    /// day, in the feed's own rows, under the same rules. Never kept on disk.
     func getTownFeedLater() async throws -> [TownFeedRow] {
         let data = try await db.rpc("get_town_feed", ["p_news": false, "p_later": true], anon: true)
         return try Self.townFeedRows(from: data)
     }
 
-    /// One round past the later Events (town-feed 23): places to try and repeats, as kinds and ids
-    /// in `get_town_more`'s order. `opened`: the places whose page this phone opened, which go last;
-    /// `shown`: the ids of the list on screen, the only ones a repeat can be. Ids that aren't the
-    /// database's (samples) are left out, as a list of them would be refused.
-    func getTownMore(round: Int, opened: [String], shown: [String]) async throws -> [TownMoreRow] {
-        let ids = { (ids: [String]) in ids.filter { UUID(uuidString: $0) != nil } }
-        let data = try await db.rpc("get_town_more", ["p_round": round, "p_opened": ids(opened), "p_shown": ids(shown)],
+    /// One round of the mix (town-feed 92), as kinds and ids in `get_town_more`'s order. `shown`: the Events the
+    /// phone holds, the list's in its order then the later ones, the only ones a round can be; `last`: the last ones
+    /// the column showed, kept out of the round's first 20. Live, ids that aren't the database's are left out, as a
+    /// list of them would be refused; the samples' answer takes their own.
+    func getTownMore(round: Int, shown: [String], last: [String]) async throws -> [TownMoreRow] {
+        let ids = { (ids: [String]) in self.db.mode == .live ? ids.filter { UUID(uuidString: $0) != nil } : ids }
+        let data = try await db.rpc("get_town_more", ["p_round": round, "p_shown": ids(shown), "p_last": ids(last)],
                                     anon: true)
         return try JSONDecoder().decode([TownMoreRow].self, from: data)
     }
@@ -851,6 +872,23 @@ struct CommunityAPI {
         }
     }
 
+    /// Your own posts already up, oldest first, as `read events` lets you read your own rows: the pill's firsts and
+    /// milestones after Post (BP app backlog 72), all but `post`, the one just sent. nil when the read fails, so no first is guessed.
+    func myPosts(leaving post: String) async -> [PostLines.Own]? {
+        struct Row: Decodable { let createdAt: String; let imageUrl: String?; let asPlace: String?; let asPage: String? }
+        guard let uid = try? db.userID else { return nil }
+        let query: Supabase.Query = [("select", "created_at,image_url,as_place,as_page"), ("submitted_by", "eq.\(uid)"),
+                                     ("kind", "eq.post"), ("status", "eq.approved"), ("id", "neq.\(post)"),
+                                     ("order", "created_at.asc"),
+                                     ("limit", "200")]
+        guard let rows: [Row] = try? Supabase.decode(await db.rest("club_events", query)) else { return nil }
+        return rows.compactMap { row in
+            DateHelpers.timestamp(row.createdAt).map {
+                PostLines.Own(created: $0, photo: row.imageUrl?.isEmpty == false, place: row.asPlace ?? row.asPage)
+            }
+        }
+    }
+
     /// The instant check on your own pending Event (`moderate-post` `submit`, BP app town-plus): live,
     /// or no with the reason. Anything else, the day's 10 used or no answer, leaves it waiting
     /// for Review.
@@ -951,12 +989,14 @@ struct CommunityAPI {
         return try Supabase.decode(await db.rpc("activities_next", ["p_teams": teams], anon: true))
     }
 
-    /// The activities you follow, by id: your own `town_follows` rows, which no one else can read. The stars on
-    /// Search's typed activities (school-search 01). No account throws.
+    /// The activities you follow, by id, in the order you starred them: your own `town_follows` rows, which no one
+    /// else can read. The stars on Search's typed activities (school-search 01), and the Friends tab's starred programs
+    /// (friends 18). No account throws.
     func followedActivities() async throws -> [String] {
         struct Row: Decodable { let targetId: String }
         let rows: [Row] = try Supabase.decode(await db.rest("town_follows", [("select", "target_id"),
-                                                                             ("target_type", "eq.activity")]))
+                                                                             ("target_type", "eq.activity"),
+                                                                             ("order", "created_at,id")]))
         return rows.map(\.targetId)
     }
 
@@ -966,6 +1006,22 @@ struct CommunityAPI {
     func getNeighbor(_ userId: String) async throws -> Neighbor? {
         let rows: [Neighbor] = try Supabase.decode(await db.rpc("get_neighbor", ["p_user": userId]))
         return rows.first
+    }
+
+    /// Report a person from their sheet (BP app launch-ready 38): their name, photo and bio as they stand go to the
+    /// Review queue, never who reported.
+    func reportPerson(_ userId: String, reason: ReportReason) async throws {
+        try await db.rpc("report_person", ["p_user": userId, "p_reason": reason.rawValue])
+    }
+
+    /// The Review queue's Reported people: one row a person with open reports, oldest first. Admins only.
+    func reportedPeople() async throws -> [ReportedPerson] {
+        try Supabase.decode(await db.rpc("get_person_reports"))
+    }
+
+    /// Keep (the reports go) or Remove (their photo and bio cleared, their name Neighbor, then the reports go).
+    func settlePersonReport(_ userId: String, remove: Bool) async throws {
+        try await db.rpc("settle_person_report", ["p_person": userId, "p_remove": remove])
     }
 
     /// Neighbours whose name, or a later word of it, starts with `words`: `search_neighbors`,
@@ -1074,9 +1130,24 @@ struct CommunityAPI {
         return try? Supabase.decode(data)
     }
 
-    /// One activity's coming events, soonest first: its row's arrow (school-activities 02).
-    func activityEvents(_ id: String) async throws -> [TeamProfile.ActivityEvent] {
-        try Supabase.decode(await db.rpc("activity_events", ["p_activity": id], anon: true))
+    /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read by anyone,
+    /// as you when signed in, so each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
+    func schoolFeed(_ id: String) async throws -> SchoolFeed? {
+        struct Row: Decodable {
+            let event: UpcomingEvent?
+            let activity: String?
+            private enum Keys: String, CodingKey { case activity }
+            init(from decoder: Decoder) throws {
+                event = try? UpcomingEvent(from: decoder)
+                activity = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .activity)
+            }
+        }
+        struct Read: Decodable { let coming: [Row]; let past: [Row] }
+        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id], anon: true))
+        func cards(_ rows: [Row]) -> [SchoolFeed.Card] {
+            rows.compactMap { row in row.event.map { SchoolFeed.Card(event: $0, activity: row.activity) } }
+        }
+        return read.map { SchoolFeed(coming: cards($0.coming), past: cards($0.past)) }
     }
 
     /// The Town's own page or its City's (follows 04), or another by its id (a campus calendar's,

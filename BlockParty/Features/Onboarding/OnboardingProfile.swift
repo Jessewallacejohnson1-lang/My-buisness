@@ -1,39 +1,41 @@
 //
 //  OnboardingProfile.swift
-//  Block Party — onboarding's Profile as Clubhouse's two steps (BP app onboarding 55, Jesse 2026-11-22: "keep my
-//  words remove the people use real names on bp and and slice the where you type pill by 20 percent i agree").
-//  "What's your name?" over a First name and a Last name box side by side, then "What Mom calls you" over one box,
-//  at Clubhouse's sizes and spots (BP app `references/profile-clubhouse/SPEC.md`), white boxes with a thin grey edge on
-//  white (BP app launch-ready 25 and 30, `references/code-step-fixes/mock.html`). Then "Add a profile pic" (onboarding 57):
-//  the light blue face circle on the same white, its line under the title as Instagram's (launch-ready 26), at the
-//  spots measured in BP app `references/profile-pic-tip/SPEC.md`. The answers live in `OnboardingStore`;
-//  `OnboardingFlow` owns the backdrop, the back arrow, Skip and the Next pill.
+//  Block Party — onboarding's Name, What Mom calls you and Photo steps in October's look with today's parts (BP app
+//  onboarding 66, Jesse 2026-12-13: "yes, this one, but update it for today"; mock `references/name-photo-today/`).
+//  The BlockParty. name top left, a big question under it, the names typed on stacked underlined lines, and October's
+//  grey face for the photo, at the mock's spots. The answers live in `OnboardingStore`; `OnboardingFlow` owns the
+//  white backdrop, the back chevron, Skip and the yellow glass Next.
 //  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
 //
 
 import SwiftUI
 import PhotosUI
 
-/// Clubhouse's spots, in points from the screen's top (its question's ink starts 140 pt down).
-enum ClubhouseStep {
-    static let questionTop: CGFloat = 134
-    /// The name box: 20% narrower than the screen-wide box Clubhouse's two make (Jesse), Clubhouse's 40 pt tall.
-    static let nameBoxTop: CGFloat = 214
-    /// The question's one line at 22 pt, as drawn (measured 26.3, so the box lands on Clubhouse's 214).
-    static let questionLine: CGFloat = 26
-    static let nameBoxWidth: CGFloat = 290
-    static let nameBoxHeight: CGFloat = 40
-    /// First name and Last name share the one box's width, 10 pt apart (launch-ready 25's mock: 140 each).
-    static let namesGap: CGFloat = 10
+/// The mock's spots, in points from the screen's top (`references/name-photo-today/index.html`, its CSS).
+enum NamePhotoStep {
+    static let side: CGFloat = 28
+    static let wordmarkTop: CGFloat = 138
+    static let wordmarkWidth: CGFloat = 158
+    static let questionTop: CGFloat = 196
+    static let questionLine: CGFloat = 36
+    /// The two name lines: 58 pt tall, their tops at 262 and 330.
+    static let fieldTop: CGFloat = 262
+    static let fieldHeight: CGFloat = 58
+    static let fieldGap: CGFloat = 10
+    static let underline: CGFloat = 1.5
+    /// The grey line under the names, its top at 400.
+    static let hintTop: CGFloat = 400
+    /// The Photo step's line, its top at 240, and the 170 pt face, its top at 330.
+    static let lineTop: CGFloat = 240
+    static let lineHeight: CGFloat = 20
+    static let faceTop: CGFloat = 330
 }
 
 /// Which name box has the keyboard.
 enum NameBox: Hashable { case first, last, shown }
 
-/// "Add a profile pic"'s spots on the Reference's 874 pt screen (onboarding 57, `references/profile-pic-tip/SPEC.md`).
+/// The Photo step's top row and Next (onboarding 57; kept by onboarding 66).
 enum ProfilePicStep {
-    /// The title's ink starts 146 pt down.
-    static let titleTop: CGFloat = 139
     /// The top row (back and Skip) comes down so its middle is Skip's, 94.5 pt down.
     static let rowTop: CGFloat = 72.5
     static let skipHeight: CGFloat = 35
@@ -41,34 +43,37 @@ enum ProfilePicStep {
     /// under it), 48 tall and round (Jesse: "same size next button just round").
     static let nextSide: CGFloat = 16
     static let nextLift: CGFloat = 58 - 34
-    /// The line sits 8 pt under the title, as Instagram's (launch-ready 26's mock: its top 180 pt down).
-    static let tipUnderTitle: CGFloat = 8
-    /// What the step keeps clear over the safe area's bottom: Next in its spot, and 92 more, so the face's middle
-    /// lands where the mock's does, 448 pt down.
-    static let bottomClear: CGFloat = OnboardingNextBar.height + nextLift + 92
 }
 
-/// The question on Clubhouse's steps: Apple's font, 22 pt regular, centred.
-struct OnboardingClubhouseQuestion: View {
-    let words: String
+/// The BlockParty. name over the step's question, both at the left (onboarding 66).
+private struct NamePhotoHeader: View {
+    let step: OnboardingStep
     @AccessibilityFocusState.Binding var focused: Bool
 
     var body: some View {
-        Text(words)
-            .font(.apple(22))
-            .foregroundStyle(Hue.ink)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, FollowGridMetric.gutter)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($focused)
+        let mark = NamePhotoStep.wordmarkWidth / BlockPartyWordmark.aspect
+        VStack(alignment: .leading, spacing: 0) {
+            BlockPartyWordmark(height: mark)
+                .foregroundStyle(Hue.ink)
+                .accessibilityHidden(true)
+            Text(step.question)
+                .appleFont(30, weight: .bold)
+                .tracking(-0.5)
+                .foregroundStyle(Hue.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: NamePhotoStep.questionLine, alignment: .leading)
+                .padding(.top, NamePhotoStep.questionTop - NamePhotoStep.wordmarkTop - mark)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($focused)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, NamePhotoStep.wordmarkTop)
     }
 }
 
-/// "What's your name?" over First name and Last name side by side (launch-ready 25), the keyboard up on First name as
-/// the step arrives (not under VoiceOver, so the question is heard first). Return moves to Last name, then goes on
-/// once both are in.
+/// "What's your name?" over First name and Last name on two lines, the keyboard up on First name as the step
+/// arrives (not under VoiceOver, so the question is heard first). Return moves to Last name, then goes on once
+/// both are in.
 struct OnboardingNameStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
@@ -80,20 +85,23 @@ struct OnboardingNameStep: View {
 
     var body: some View {
         OnboardingNameQuestion(step: .profile, headingFocused: $headingFocused) {
-            HStack(spacing: ClubhouseStep.namesGap) {
-                OnboardingNameBox(text: $store.firstName, prompt: "First name", content: .givenName, box: .first,
-                                  width: Self.half, typing: typing) { typing.wrappedValue = .last }
-                OnboardingNameBox(text: $store.lastName, prompt: "Last name", content: .familyName, box: .last,
-                                  width: Self.half, typing: typing, submit: submit)
+            VStack(alignment: .leading, spacing: NamePhotoStep.fieldGap) {
+                OnboardingNameLine(text: $store.firstName, prompt: "First name", content: .givenName, box: .first,
+                                   typing: typing) { typing.wrappedValue = .last }
+                OnboardingNameLine(text: $store.lastName, prompt: "Last name", content: .familyName, box: .last,
+                                   typing: typing, submit: submit)
             }
+            Text("So friends and neighbors know it's you.")
+                .appleFont(14)
+                .foregroundStyle(Hue.inkSecondary)
+                .padding(.top, NamePhotoStep.hintTop - NamePhotoStep.fieldTop - 2 * NamePhotoStep.fieldHeight
+                         - NamePhotoStep.fieldGap)
         }
         .onAppear { if !voiceOver { typing.wrappedValue = .first } }
     }
-
-    private static let half = (ClubhouseStep.nameBoxWidth - ClubhouseStep.namesGap) / 2
 }
 
-/// "What Mom calls you" and one name box, the name shown (launch-ready 25), filled with the first name.
+/// "What Mom calls you" and one name line, the name shown, filled with the first name.
 struct OnboardingCalledStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
@@ -104,100 +112,91 @@ struct OnboardingCalledStep: View {
 
     var body: some View {
         OnboardingNameQuestion(step: .called, headingFocused: $headingFocused) {
-            OnboardingNameBox(text: $store.name, prompt: "Your name", content: .nickname, box: .shown,
-                              width: ClubhouseStep.nameBoxWidth, typing: typing, submit: submit)
+            OnboardingNameLine(text: $store.name, prompt: "Your name", content: .nickname, box: .shown,
+                               typing: typing, submit: submit)
         }
         .onAppear { if !voiceOver { typing.wrappedValue = .shown } }
     }
 }
 
-/// A Name step's question with its boxes under it, in Clubhouse's spots.
-private struct OnboardingNameQuestion<Boxes: View>: View {
+/// A Name step's header with its lines under it, in the mock's spots.
+private struct OnboardingNameQuestion<Lines: View>: View {
     let step: OnboardingStep
     @AccessibilityFocusState.Binding var headingFocused: Bool
-    @ViewBuilder let boxes: Boxes
+    @ViewBuilder let lines: Lines
 
     var body: some View {
-        VStack(spacing: 0) {
-            OnboardingClubhouseQuestion(words: step.question, focused: $headingFocused)
-            boxes
-                .padding(.top, ClubhouseStep.nameBoxTop - ClubhouseStep.questionTop - ClubhouseStep.questionLine)
+        VStack(alignment: .leading, spacing: 0) {
+            NamePhotoHeader(step: step, focused: $headingFocused)
+            VStack(alignment: .leading, spacing: 0) { lines }
+                .padding(.top, NamePhotoStep.fieldTop - NamePhotoStep.questionTop - NamePhotoStep.questionLine)
             Spacer(minLength: 0)
         }
-        .padding(.top, ClubhouseStep.questionTop)
+        .padding(.horizontal, NamePhotoStep.side)
         .ignoresSafeArea(.container, edges: .top)
     }
 }
 
-/// One white name box, 40 pt tall, its words centred at 22 pt (launch-ready 25's mock), with a thin grey edge on the
-/// white step, ink while typed in (launch-ready 30).
-private struct OnboardingNameBox: View {
+/// One name typed on a line, October's (onboarding 66): 26 pt words over a 1.5 pt line, grey while empty, ink once
+/// typed in or while it has the keyboard.
+private struct OnboardingNameLine: View {
     @Binding var text: String
     let prompt: String
     let content: UITextContentType
     let box: NameBox
-    let width: CGFloat
     var typing: FocusState<NameBox?>.Binding
     let submit: () -> Void
 
     var body: some View {
-        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Hue.bigArtHint))
+        let lit = typing.wrappedValue == box || !text.isEmpty
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Hue.nameLineHint))
             .textContentType(content)
             .textInputAutocapitalization(.words)
             .autocorrectionDisabled()
             .submitLabel(.next)
             .onSubmit(submit)
             .focused(typing, equals: box)
-            .appleFont(22)
-            .foregroundStyle(Hue.hingeInk)
-            .tint(Hue.hingeInk)
-            .multilineTextAlignment(.center)
-            // 4 pt in from each side, so a long first name fits a half box.
-            .padding(.horizontal, 4)
-            .padding(.vertical, 4)
-            // 40 pt, growing with large text so its words aren't cut.
-            .frame(width: width)
-            .frame(minHeight: ClubhouseStep.nameBoxHeight)
-            .background(Hue.hingeWhite, in: RoundedRectangle(cornerRadius: Radius.nameBox, style: .continuous))
-            .whiteBoxEdge(RoundedRectangle(cornerRadius: Radius.nameBox, style: .continuous),
-                          focused: typing.wrappedValue == box)
-            // The whole box takes the tap.
+            .appleFont(26)
+            .foregroundStyle(Hue.ink)
+            .tint(Hue.ink)
+            .padding(.bottom, 6)
+            // 58 pt, growing with large text so its words aren't cut.
+            .frame(maxWidth: .infinity, minHeight: NamePhotoStep.fieldHeight, alignment: .bottomLeading)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(lit ? Hue.ink : Hue.nameLine)
+                    .frame(height: NamePhotoStep.underline)
+            }
+            .animation(.easeOut(duration: 0.15), value: lit)
+            // The whole line takes the tap.
             .contentShape(Rectangle())
             .onTapGesture { typing.wrappedValue = box }
             .accessibilityLabel(prompt)
     }
 }
 
-/// "Add a profile pic" with its line under it, as Instagram's (launch-ready 26), over the light blue circle.
+/// "Add a profile picture" and its line over October's grey face (onboarding 66).
 struct OnboardingPhotoStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(OnboardingStep.photo.question)
-                .font(.apple(28, weight: .bold))
-                .foregroundStyle(Hue.hingeInk)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, FollowGridMetric.gutter)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($headingFocused)
-            Text("Neighbors spot you faster at events with a profile picture")
-                .font(.apple(15))
-                .foregroundStyle(Hue.hingeSub)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 40)
-                .padding(.top, ProfilePicStep.tipUnderTitle)
-            // On a short phone the spacers give way first.
-            Spacer(minLength: 16)
+            VStack(alignment: .leading, spacing: 0) {
+                NamePhotoHeader(step: .photo, focused: $headingFocused)
+                Text("So friends know it's you.")
+                    .appleFont(15)
+                    .foregroundStyle(Hue.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: NamePhotoStep.lineHeight, alignment: .top)
+                    .padding(.top, NamePhotoStep.lineTop - NamePhotoStep.questionTop - NamePhotoStep.questionLine)
+            }
+            .padding(.horizontal, NamePhotoStep.side)
             OnboardingProfilePhoto(store: store)
-            Spacer(minLength: 16)
+                .padding(.top, NamePhotoStep.faceTop - NamePhotoStep.lineTop - NamePhotoStep.lineHeight)
+            Spacer(minLength: 0)
         }
-        .padding(.top, ProfilePicStep.titleTop)
-        .padding(.bottom, ProfilePicStep.bottomClear)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea(.container, edges: .top)
         // Laid out as if the Name step's keyboard were already gone, so the circle arrives in its spot
         // and only the pill rides down with the keyboard (it crossed the circle on the way).
@@ -207,10 +206,9 @@ struct OnboardingPhotoStep: View {
     }
 }
 
-/// The face circle at the Reference's 184 pt (onboarding 57, `references/profile-pic-tip/SPEC.md`): light blue with the
-/// app's blank figure while empty and a soft white glow, shimmering while a picked photo loads (an iCloud one can
-/// take a while), then the photo filling it; a black camera badge on its lower right. A tap opens Apple's photo
-/// picker, or asks library or camera when the phone has one, and the photo goes through Adjust's circle before it lands.
+/// October's grey face, 170 pt (onboarding 66): the app's blank picture while empty, shimmering while a picked photo
+/// loads (an iCloud one can take a while), then the photo filling it. A tap opens Apple's photo picker, or asks
+/// library or camera when the phone has one, and the photo goes through Adjust's circle before it lands.
 struct OnboardingProfilePhoto: View {
     @Bindable var store: OnboardingStore
 
@@ -225,10 +223,7 @@ struct OnboardingProfilePhoto: View {
     /// The camera's photo, held until the camera has gone so Adjust can come up.
     @State private var taken: UIImage?
 
-    static let side: CGFloat = 184
-    /// The camera badge: 47 pt, its middle 67.5 right of the circle's and 64.5 under it.
-    private static let badge: CGFloat = 47
-    private static let badgeSpot = CGSize(width: 67.5, height: 64.5)
+    static let side: CGFloat = 170
     private static let shape = FaceShape()
     private static var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
@@ -279,9 +274,8 @@ struct OnboardingProfilePhoto: View {
         ZStack {
             // Loading is a skeleton (LoadingGuardTests): the empty circle shimmers while the photo comes in.
             Group {
-                if loading { Self.shape.fill(Hue.profilePicBlue).shimmering() } else { Self.shape.fill(Hue.profilePicBlue) }
+                if loading { Self.shape.fill(Hue.blankAvatar).shimmering() } else { Self.shape.fill(Hue.blankAvatar) }
             }
-            .shadow(color: Hue.hingeWhite.opacity(0.55), radius: 12)
             if let picked = store.photo.flatMap(UIImage.init(data:)) {
                 Image(uiImage: picked)
                     .resizable()
@@ -290,21 +284,11 @@ struct OnboardingProfilePhoto: View {
                     .clipShape(Self.shape)
                     .transition(.opacity)
             } else if !loading {
-                BlankFigure().fill(Hue.profilePicFigure).clipShape(Self.shape)
+                BlankFigure().fill(Hue.blankAvatarFigure).clipShape(Self.shape)
             }
         }
         .frame(width: Self.side, height: Self.side)
-        // Before the badge, so all of the badge takes a tap, its part outside the circle too.
         .contentShape(Self.shape)
-        .overlay {
-            Image(systemName: "camera.fill")
-                .font(.glyph(18, weight: .semibold))
-                .foregroundStyle(Hue.hingeWhite)
-                .frame(width: Self.badge, height: Self.badge)
-                .background(Hue.hingePill, in: Circle())
-                .overlay { Circle().strokeBorder(Hue.hingeWhite, lineWidth: 2) }
-                .offset(Self.badgeSpot)
-        }
     }
 }
 

@@ -209,6 +209,23 @@ const editRead = { says: ['Group name: Thursday Runners\nKind of group: Running\
                           PHOTO('user-1/group-g1-3.jpg')] };
 const shape = (r) => [r.status, r.answer, r.calls.map((c) => c.rpc ?? c.remove)];
 
+test('a new Group with an About and two Kinds: both readings are shown them (start-a-group 11)', async () => {
+  const r = await send({ group: 'g1' }, {
+    rpc: { claim_group_check: { data: true, error: null } },
+    rows: { clubs: { ...CLUB, kind2: 'Walking', description: 'A slow 5k from the Millstream.' } }, answers: [yes, yes],
+  });
+  const read = { says: ['Group name: Thursday Runners\nKind of group: Running, Walking\nAbout: A slow 5k from the Millstream.',
+                        PHOTO('user-1/group-g1.jpg')] };
+  assert.deepEqual([r.status, r.asked], [200, [{ rule: 'group', ...read }, { rule: 'group second', ...read }]]);
+});
+
+test("an Admin's edit with two Kinds: both readings are shown both (start-a-group 11)", async () => {
+  const r = await groupEdit({ ...EDIT, kind2: 'Walking' }, [yes, yes], { apply_group_edit: { data: true, error: null } });
+  const read = { says: ['Group name: Thursday Runners\nKind of group: Running, Walking\nAbout: A slow 5k from the Millstream.',
+                        PHOTO('user-1/group-g1-3.jpg')] };
+  assert.deepEqual([r.status, r.asked], [200, [{ rule: 'group', ...read }, { rule: 'group second', ...read }]]);
+});
+
 test("a Group edit: a replaced photo comes down first; both yes puts it live, anything less keeps the Group as it was " +
      "and takes the new photo down", async () => {
   assert.deepEqual(await groupEdit(EDIT, [yes, yes], { apply_group_edit: { data: true, error: null } }), {

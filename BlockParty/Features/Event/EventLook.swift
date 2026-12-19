@@ -32,10 +32,32 @@ enum EventLook {
     nonisolated static let saturation: Double = 1.25
     /// A picture whose mean brightness is over this is pale.
     static let pale: Double = 0.6
-    /// A flyer never crops: full width, at most this tall, starting under the clock, this much melt under it.
-    static let flyerMax: CGFloat = 420
-    static let flyerTop: CGFloat = 62
-    static let flyerBottom: CGFloat = 24
+    /// An Event's picture is a rounded card on the page's colour, as Luma's (BP app card-opens-luma 01): 20 pt in from
+    /// each side, 14 pt corners, its top 58 pt under the safe area (24 under the back button's foot, 120 on a 62 pt
+    /// safe area), the title's caps 28.5 pt under it as the mock's (a 20 pt gap to a 32 on 39 title), and a soft
+    /// shadow (the mock's black 35%, 30 pt blur, 8 down).
+    static let cardSide: CGFloat = 20
+    static let cardCorner: CGFloat = 14
+    static let cardTop: CGFloat = 58
+    static let cardBottom: CGFloat = 21.5
+    static let cardShadow: CGFloat = 15
+    static let cardShadowY: CGFloat = 8
+    static let cardShadowOpacity = 0.35
+    /// A photo keeps its own shape between these (width over height), cropped around its focus past them; a flyer never
+    /// crops: full width up to the tallest, narrower and centred past it.
+    static let cardWidest: CGFloat = 1.91
+    static let cardTallest: CGFloat = 0.8
+
+    /// The card's size on a page `width` wide, for a picture `aspect` (width over height).
+    static func card(aspect: CGFloat, flyer: Bool, width: CGFloat) -> CGSize {
+        let full = max(width - 2 * cardSide, 0)
+        guard aspect > 0 else { return CGSize(width: full, height: full) }
+        if flyer {
+            let height = min(full / aspect, full / cardTallest)
+            return CGSize(width: height * aspect, height: height)
+        }
+        return CGSize(width: full, height: full / min(max(aspect, cardTallest), cardWidest))
+    }
     /// The round glass back button, measured: 34 pt, 4.5 under the safe area, 19 in.
     static let glass: CGFloat = 34
     static let glassTop: CGFloat = 4.5
@@ -67,6 +89,10 @@ enum EventLook {
     /// The two big buttons: 73 pt with full round ends, 14 apart, 20 under the lines, a 22 pt glyph over the word.
     static let button: CGFloat = 73
     static let buttonGap: CGFloat = 14
+    /// The photo page's weather row (inside-cards 42, the mock's A): 6 under the date and place, the pill 8 from
+    /// Apple's chip.
+    static let weatherRowTop: CGFloat = 6
+    static let weatherRowGap: CGFloat = 8
     static let buttonsTop: CGFloat = 20
     static let buttonGlyph: CGFloat = 22
     static let buttonWord: CGFloat = 16
@@ -567,9 +593,6 @@ private struct EventMelt: View {
     let pale: Bool
     let ready: Bool
     let width: CGFloat
-    /// A flyer's own frame, smaller than the melt's: the copy is the flyer's decode stretched to fill `width`, so
-    /// one decode serves both (it's blurred anyway). Nil, the copy fills its frame, as the photo above it does.
-    var sharp: CGSize? = nil
 
     var body: some View {
         let reach = pale ? EventLook.meltToPale : EventLook.meltTo
@@ -597,63 +620,31 @@ private struct EventMelt: View {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var copy: some View {
-        if let sharp, sharp.width > 0, sharp.height > 0 {
-            FeedCardURLPhoto(url: url, loadingFill: Hue.gameNight)
-                .frame(width: sharp.width, height: sharp.height)
-                .scaleEffect(max(width / sharp.width, height / sharp.height))
-                // Moved toward its focus, as a photo filling this frame is.
-                .offset(FeedCardURLPhoto.offset(image: sharp, box: CGSize(width: width, height: height),
-                                                 focus: FeedCardImageLoader.shared.focus(for: url)))
-                .frame(width: width, height: height)
-                .clipped()
-        } else {
-            FeedCardURLPhoto(url: url, loadingFill: Hue.gameNight)
-                .frame(height: height)
-                .clipped()
-        }
+    private var copy: some View {
+        FeedCardURLPhoto(url: url, loadingFill: Hue.gameNight)
+            .frame(height: height)
+            .clipped()
     }
 }
 
-/// A flyer whole over its own melt: never cropped, full width, at most 420 pt tall, starting under the clock
-/// so the island never covers its title (taste/event-page.md, 2026-11-05).
-struct EventFlyerHero: View {
+/// An Event's picture as a rounded card (BP app card-opens-luma 01): a photo filling it around its focus, or a flyer
+/// whole in a card of its own shape. No melt and no blur: the page's colour is behind it.
+struct EventCardPhoto: View {
     let url: URL
-    /// Width over height.
-    let aspect: CGFloat
-    let width: CGFloat
-    let pale: Bool
+    let size: CGSize
+    /// Called off: black and white, as on its card (Jesse, 2026-10-17).
     let cancelled: Bool
-    let ready: Bool
     let onReady: () -> Void
     let onFailure: () -> Void
 
-    /// The flyer's size at this width.
-    static func size(aspect: CGFloat, width: CGFloat) -> CGSize {
-        let height = min(width / aspect, EventLook.flyerMax * width / EventLook.mockWidth)
-        return CGSize(width: height * aspect, height: height)
-    }
-
-    /// The hero's height: the clock's band, the flyer, and the melt's start under it.
-    static func height(aspect: CGFloat, width: CGFloat) -> CGFloat {
-        EventLook.flyerTop + size(aspect: aspect, width: width).height + EventLook.flyerBottom
-    }
-
     var body: some View {
-        let size = Self.size(aspect: aspect, width: width)
-        let height = Self.height(aspect: aspect, width: width)
-        Color.clear
-            .frame(height: height)
-            .background(alignment: .top) {
-                EventMelt(url: url, height: height, pale: pale, ready: ready, width: width, sharp: size)
-            }
-            .overlay(alignment: .top) {
-                FeedCardURLPhoto(url: url, onReady: onReady, onFailure: onFailure, loadingFill: Hue.gameNight)
-                    .frame(width: size.width, height: size.height)
-                    .clipped()
-                    .padding(.top, EventLook.flyerTop)
-            }
+        FeedCardURLPhoto(url: url, onReady: onReady, onFailure: onFailure, loadingFill: Hue.gameNight)
+            .frame(width: size.width, height: size.height)
+            // The Event page's tap opens it whole: the picture grows in its card under a finger.
+            .pictureGrows()
+            .clipShape(RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous))
             .grayscale(cancelled ? 1 : 0)
+            .shadow(color: .black.opacity(EventLook.cardShadowOpacity), radius: EventLook.cardShadow, x: 0, y: EventLook.cardShadowY)
     }
 }
 
@@ -1149,7 +1140,7 @@ struct EventAbout: View {
     }
 }
 
-/// More this week, under About (first-look 08, Eventbrite's Upcoming events): each a Place page's Event row, its
+/// More this week, the page's last section (first-look 08, Eventbrite's Upcoming events): each a Place page's Event row, its
 /// picture, title and "Thu, Dec 10 · 7:30 PM"; a tap opens its Event page.
 struct EventMoreThisWeek: View {
     let events: [DailyEvent]

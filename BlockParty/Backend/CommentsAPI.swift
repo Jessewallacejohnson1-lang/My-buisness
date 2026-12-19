@@ -46,6 +46,19 @@ nonisolated struct ReportedComment: Identifiable, Equatable, Decodable, Sendable
     let reason: String
 }
 
+/// A reported person as the Review queue shows them (BP app launch-ready 38): their name, photo and bio as the newest
+/// report kept them, every reason, how many reports and when the first came.
+nonisolated struct ReportedPerson: Identifiable, Equatable, Decodable, Sendable {
+    let personId: String
+    let name: String?
+    let avatarUrl: String?
+    let bio: String?
+    let reasons: [String]
+    let reports: Int
+    let firstAt: String?
+    var id: String { personId }
+}
+
 extension CommunityAPI {
     /// A post's shown comments, oldest first, as you may see them (no one either side blocked).
     func postComments(_ post: String) async throws -> [PostComment] {

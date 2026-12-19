@@ -123,26 +123,30 @@ extension ClaimAPI {
             ("select", "id,kind,target,state,decided_at"), ("user_id", "eq.\(try db.userID)"),
             ("state", "in.(linked,turned_down)"), ("or", "(proof.is.null,proof.eq.jesse)"), ("decided_at", "gte.\(since)")]))
         guard !rows.isEmpty else { return [] }
-        struct Named: Decodable { let entryId: String?; let id: String?; let name: String; let logoUrl: String?; let picture: String? }
+        struct Named: Decodable { let entryId: String?; let id: String?; let name: String }
         let places = rows.filter { $0.kind == "place" }.map(\.target)
         let pages = rows.filter { $0.kind == "page" }.map(\.target)
         var names: [String: Named] = [:]
         if !places.isEmpty {
             let read: [Named] = try Supabase.decode(await db.rest("places", [
-                ("select", "entry_id,name,logo_url"), ("entry_id", "in.(\(places.joined(separator: ",")))")]))
+                ("select", "entry_id,name"), ("entry_id", "in.(\(places.joined(separator: ",")))")]))
             for n in read { if let key = n.entryId { names[key] = n } }
         }
         if !pages.isEmpty {
             let read: [Named] = try Supabase.decode(await db.rest("town_pages", [
-                ("select", "id,name,picture"), ("id", "in.(\(pages.joined(separator: ",")))")]))
+                ("select", "id,name"), ("id", "in.(\(pages.joined(separator: ",")))")]))
             for n in read { if let key = n.id { names[key] = n } }
         }
-        return rows.compactMap { row in
-            guard let named = names[row.target] else { return nil }
-            return HelloItem.Claim(id: row.id, entry: row.kind == "place" ? row.target : nil, place: named.name,
-                                   logo: (named.logoUrl ?? named.picture).flatMap(URL.init(string:)),
-                                   linked: row.state == "linked", at: DateHelpers.timestamp(row.decidedAt) ?? now)
+        var claims: [HelloItem.Claim] = []
+        for row in rows {
+            guard let named = names[row.target] else { continue }
+            // Its mark by the one rule, as its Town card shows it, not the map pin (codebase-health-4 01).
+            let mark = try? await Self.mark(db, kind: row.kind, target: row.target)
+            claims.append(HelloItem.Claim(id: row.id, entry: row.kind == "place" ? row.target : nil, place: named.name,
+                                          logo: mark?.url, linked: row.state == "linked",
+                                          at: DateHelpers.timestamp(row.decidedAt) ?? now, photo: mark?.kind == .photo))
         }
+        return claims
     }
 }
 

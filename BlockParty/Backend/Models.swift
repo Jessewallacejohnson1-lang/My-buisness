@@ -55,6 +55,8 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     let id: String
     var name: String
     var kind: String? = nil
+    /// Its second Kind (start-a-group 11): set only beside a first.
+    var kind2: String? = nil
     var schedule: String? = nil
     var location: String? = nil
     var about: String? = nil
@@ -82,13 +84,18 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     /// Private can't be turned off, told only to its Admin: started by someone under 18 (SPEC decision 5), or by
     /// someone who hasn't added a birthday.
     var alwaysPrivate = false
+    /// When a neighbour started it, as `get_groups` sends it; nil for a Group from the town's list.
+    var created: String? = nil
+    /// Up to 3 members for its card on the Groups tab, friends first, then the newest in (BP app friends 17): none
+    /// signed out, or for a private Group seen from outside.
+    var faces: [GroupFace] = []
 
     /// You run it (start-a-group 04): its Admin, who edits, hands over and closes it. A turned-down Group has none.
     var isAdmin: Bool { requests != nil && status != .rejected }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, kind, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
-             status, invitedBy, imageUrl, asked, requests, eventsBy, alwaysPrivate
+        case id, name, kind, kind2, schedule, location, about, pageUrl, photos, logo, meetings, memberCount, joined,
+             status, invitedBy, imageUrl, asked, requests, eventsBy, alwaysPrivate, created, faces
         case isPrivate = "private"
     }
 
@@ -112,6 +119,7 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         id = try c.decode(String.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
+        kind2 = try? c.decodeIfPresent(String.self, forKey: .kind2)
         schedule = try? c.decodeIfPresent(String.self, forKey: .schedule)
         location = try? c.decodeIfPresent(String.self, forKey: .location)
         about = try? c.decodeIfPresent(String.self, forKey: .about)
@@ -130,6 +138,8 @@ nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
         requests = try? c.decodeIfPresent(Int.self, forKey: .requests)
         eventsBy = try? c.decodeIfPresent(String.self, forKey: .eventsBy)
         alwaysPrivate = (try? c.decodeIfPresent(Bool.self, forKey: .alwaysPrivate)) ?? false
+        created = try? c.decodeIfPresent(String.self, forKey: .created)
+        faces = ((try? c.decodeIfPresent([Lenient<GroupFace>].self, forKey: .faces)) ?? []).compactMap(\.value)
     }
 }
 
@@ -549,10 +559,10 @@ nonisolated enum TownFeedLine: Hashable {
     case post(TownPost)
 }
 
-/// One line of a round past the Town feed's later Events (`get_town_more`, town-feed 23): a place to
-/// try, or an Event or News item from the ranked list, again. An unknown kind is never drawn.
+/// One line of a round of the mix past the Town feed's line (`get_town_more`, town-feed 92): an Event the phone
+/// holds, the list's or a later one, again. An unknown kind is never drawn.
 nonisolated struct TownMoreRow: Decodable, Hashable, Sendable {
-    enum Kind: String, Decodable, Sendable { case place, again, unknown }
+    enum Kind: String, Decodable, Sendable { case again, unknown }
     let kind: Kind
     let id: String
 }
@@ -663,11 +673,8 @@ struct TeamProfile: Decodable, Hashable {
     let games: [Game]
     /// Every activity the school lists, in its order (school-activities 02); empty from an older read.
     var activities: [Activity] = []
-    /// The school's events from yesterday on, each once, on the first of its activities (school-search 06); empty
-    /// from an older read.
-    var events: [ActivityEvent] = []
 
-    private enum CodingKeys: String, CodingKey { case id, name, short, logo, colors, games, activities, events }
+    private enum CodingKeys: String, CodingKey { case id, name, short, logo, colors, games, activities }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -678,7 +685,6 @@ struct TeamProfile: Decodable, Hashable {
         colors = try c.decodeIfPresent([String].self, forKey: .colors)
         games = try c.decode([Game].self, forKey: .games)
         activities = (try? c.decodeIfPresent([Activity].self, forKey: .activities)) ?? []
-        events = (try? c.decodeIfPresent([ActivityEvent].self, forKey: .events)) ?? []
     }
 
     /// One of the school's activities: "Girls Soccer", its note ("St. Cloud Crush co-op"), whether
@@ -698,17 +704,6 @@ struct TeamProfile: Decodable, Hashable {
             let date: String
             let time: String?
         }
-    }
-
-    /// One of an activity's coming events (`activity_events`), or one of the school's (`events`), which names its
-    /// activity.
-    struct ActivityEvent: Decodable, Hashable, Identifiable {
-        let id: String
-        let title: String
-        let date: String
-        let time: String?
-        let location: String?
-        var activity: String? = nil
     }
 
     struct Game: Decodable, Hashable, Identifiable {

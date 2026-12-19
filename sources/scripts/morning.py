@@ -474,18 +474,38 @@ def waiting_lines(db):
     return [f"- Waiting on a logo: {len(rows)} games, teams {named}" + (", and more" if len(teams) > 10 else "")] if rows else []
 
 
+def since_span(db, today):
+    """(the last report's row or None, today, the created_at filter from its save to 5 AM today, Chicago time)."""
+    last = db.rest("GET", f"morning_reports?select=saved_at&day=lt.{today}&order=day.desc&limit=1") or []
+    day = date.fromisoformat(str(today))
+    return last, day, last and (f"&created_at=gt.{quote(last[0]['saved_at'])}"
+                                f"&created_at=lt.{quote(datetime(day.year, day.month, day.day, 5, tzinfo=LOCAL).isoformat())}")
+
+
+def maybe_since(db, today):
+    """The Events written since the last report (the evening's social checks) beside the live ones that day they may be,
+    as the morning's own "Maybe the same": a check's notes end in its answer, which no one reads (BP app backlog 61). A
+    read that fails is one line, never a lost report."""
+    head = "Maybe the same, written since the last report:"
+    try:
+        last, _, span = since_span(db, today)
+        ids = {e["id"] for e in db.rest("GET", f"club_events?select=id&status=eq.approved&kind=eq.event&cancelled_at=is.null{span}")
+               or []} if last else set()
+        pairs = maybe_same(write_judged.kept_apart(write_judged.listed_in_db(db), ids)) if ids else []
+    except Exception as e:
+        return [f"{head} not read ({' '.join(str(e).split())[:200]})"]
+    return [head] * bool(pairs) + [f"- {p}" for p in pairs]
+
+
 def since_lines(db, today):
     """What the evening's social watches and any chat wrote after the last report and before this morning's run, still
     showing: Nov 4's evening wrote 5 Events and 5 News, 2 of them doubles, and no list named them. A read that fails is
     one line, never a lost report."""
     head = "Since the last report:"
     try:
-        last = db.rest("GET", f"morning_reports?select=saved_at&day=lt.{today}&order=day.desc&limit=1") or []
+        last, day, span = since_span(db, today)
         if not last:
             return []
-        day = date.fromisoformat(str(today))
-        span = (f"&created_at=gt.{quote(last[0]['saved_at'])}"
-                f"&created_at=lt.{quote(datetime(day.year, day.month, day.day, 5, tzinfo=LOCAL).isoformat())}")
         events = db.rest("GET", "club_events?select=event_date,end_at,all_day,start_time,title,location,source_name"
                                 f"&status=eq.approved&kind=eq.event&cancelled_at=is.null&event_date=gte.{day}{span}") or []
         news = db.rest("GET", f"board_items?select=title,source_name&status=eq.published{span}") or []
@@ -1498,6 +1518,7 @@ def finish(run, dry_run):
                        ("league finals", lambda: league_finals(run, dry_run)),
                        ("live games ahead", lambda: live_ahead(db, today)),
                        ("since the last report", lambda: since_lines(db, today)),
+                       ("maybe the same since", lambda: maybe_since(db, today)),
                        ("event photos", lambda: photo_lines(db, today)),
                        ("photo judge", lambda: judged_lines(run.folder)),
                        ("feed judge", lambda: feed_judge.report_lines(db, today)),
@@ -2142,6 +2163,19 @@ def selftest():
                        for p in since.asked[1:3])
                    and f"at=gt.{quote('2026-11-04T12:15:00+00:00')}&hours->from->>at=lt.{quote('2026-11-05T11:00:00+00:00')}" in since.asked[3],
                    "from the last report's save to before this morning's run, Chicago time"))
+    # backlog 61: the Dec 8 evening check wrote Krewe's "Flour & Flower Pizza Night" beside the bakery's own "Pizza night",
+    # and its "Maybe the same" note ended in the check's answer.
+    pizza = [write_judged.listed(id="7c530fce", title="Pizza night", event_date="2026-12-14", start_time=None, all_day=True,
+                                 location="Flour & Flower Bakery", source_name="Flour & Flower Bakery", source_uid="page:p"),
+             write_judged.listed(id="1c9f53e5", title="Flour & Flower Pizza Night", event_date="2026-12-14", start_time="5 PM",
+                                 location="Krewe", source_name="Krewe", source_uid="page:k")]
+    evening = FakeDb(answers={"morning_reports": [{"saved_at": "2026-12-08T13:00:00+00:00"}], "club_events": [{"id": "1c9f53e5"}],
+                              "rpc/listed_for_writer": pizza})
+    checks.append((maybe_since(evening, date(2026, 12, 9)) == [
+        "Maybe the same, written since the last report:", "- 'Flour & Flower Pizza Night' and 'Pizza night' on 2026-12-14"]
+                   and maybe_since(FakeDb(answers={"morning_reports": [{"saved_at": "x"}], "club_events": []}), date(2026, 12, 9)) == []
+                   and maybe_since(SinceDb(down=True), date(2026, 12, 9))[0].startswith("Maybe the same, written since the last report: not read"),
+                   "an Event the evening wrote beside one it may be is asked in the report; none, no line; a failed read, one line"))
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "pages.json").write_text(json.dumps([{"file": "instagram-c1", "url": "https://www.instagram.com/p/C1/",

@@ -89,4 +89,21 @@ final class FriendsPillsTests: XCTestCase {
         later.ends = later.starts.addingTimeInterval(3600)
         XCTAssertEqual(FriendsChatWords.when(later, now: morning), Town.format(later.starts, "MMM d"))
     }
+
+    // MARK: The tabs' pictures (friends 20)
+
+    func testEachMainTabShowsMockEsPictureAndFriendsOutlineGoesLightInDark() throws {
+        func drawn(_ picture: ImageResource, _ style: UIUserInterfaceStyle) throws -> Data {
+            let image = try XCTUnwrap(UIImage(resource: picture).imageAsset?.image(with: UITraitCollection(userInterfaceStyle: style)))
+            XCTAssertEqual(image.size, CGSize(width: 26, height: 22))
+            return UIGraphicsImageRenderer(size: image.size).pngData { _ in image.draw(at: .zero) }
+        }
+        for pill in [FriendsPill.chats, .friends, .groups, .going] {
+            let picture = try XCTUnwrap(pill.picture, "\(pill) has no picture")
+            // Lines inside a colour stay ink in dark mode; only Friends' outlined person sits on the page and goes light.
+            let changes = try drawn(picture, .light) != drawn(picture, .dark)
+            XCTAssertEqual(changes, pill == .friends, "\(pill)")
+        }
+        XCTAssertNil(FriendsPill.starred.picture)
+    }
 }

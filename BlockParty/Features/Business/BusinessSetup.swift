@@ -3,7 +3,7 @@
 //  Block Party — the business setup (BP app docs/plans/business-accounts, ticket 03; screens 2, 4 and 5 of
 //  `references/business-screens/mock.html`, Jesse's yes 2026-12-05 and 2026-12-06): Find your business, Confirm it's
 //  yours, the code, then "You're all set" or "We'll check it". From sign-up it starts at Find; from a Place page's
-//  "Is this your business?", at Confirm. Closing it before the proof leaves a normal account; once a code was
+//  "Is this yours?", at Confirm. Closing it before the proof leaves a normal account; once a code was
 //  sent, the Claim waits for Jesse's check as a request does.
 //
 
@@ -31,6 +31,8 @@ final class ClaimFlow {
     var local = ""
     var code = ""
     private(set) var sentTo: String?
+    /// A minute after each code, "I didn't get the code" is greyed out (BP app onboarding-fixes 07).
+    let resendWait = ResendWait()
     /// "Add your business" (business-accounts 05): an Organizer's page, not a Place; its name, street and links.
     var addPage = false
     var addName = ""
@@ -88,7 +90,7 @@ final class ClaimFlow {
         }
     }
 
-    /// A tap on a match: "Is this your business?", with its picture and name.
+    /// A tap on a match: "Is this yours?", with its picture and name.
     func pick(_ place: PlaceMatch) {
         picked = place
         line = nil
@@ -106,7 +108,7 @@ final class ClaimFlow {
         step = .find
     }
 
-    /// "Not here? Add your business": Add's intro, with Find's words as its name.
+    /// "Not here? Add it": Add's intro, with Find's words as its name.
     func add() {
         let typed = query.trimmingCharacters(in: .whitespaces)
         if addName.isEmpty || addFrom != typed { addName = typed }
@@ -153,7 +155,7 @@ final class ClaimFlow {
 
     /// Send on Add: the AI check reads it like a post (Jesse, 2026-12-07). Two yeses: its page is live and you run
     /// it, "You're all set". Two noes: why, here, to fix and send again. Else an agent looks: "We'll check it". A name
-    /// BlockParty already has: that page's own "Is this your business?".
+    /// BlockParty already has: that page's own "Is this yours?".
     func propose() async {
         guard addAllowed, !busy else { return }
         busy = true
@@ -231,6 +233,7 @@ final class ClaimFlow {
         do {
             try await api.claim(picked, typed: fromFind ? query : nil)
             sentTo = try await api.sendCode(ClaimAPI.local(local))
+            resendWait.start()
             line = nil
             step = .code
         } catch {
@@ -274,13 +277,14 @@ final class ClaimFlow {
         }
     }
 
-    /// "I didn't get the code": another one.
+    /// "I didn't get the code": another one. A tap inside the minute sends nothing.
     func resend() async {
-        guard !busy else { return }
+        guard !busy, !resendWait.waiting else { return }
         busy = true
         defer { busy = false }
         do {
             sentTo = try await api.sendCode(ClaimAPI.local(local))
+            resendWait.start()
             line = "Sent again."
         } catch {
             line = ClaimAPI.words(error)
@@ -379,7 +383,7 @@ struct BusinessSetup: View {
                 await flow.search()
                 return
             }
-            // Back from "Is this your business?": the matches for these words are already here.
+            // Back from "Is this yours?": the matches for these words are already here.
             if riding == nil, flow.answered == typed { return }
             let began = Date.now
             riding = began
@@ -439,7 +443,7 @@ struct BusinessSetup: View {
         .onTapGesture { naming = true }
     }
 
-    /// The matches, rising in one after another, then "Not here? Add your business".
+    /// The matches, rising in one after another, then "Not here? Add it" (business-accounts 24).
     private var matches: some View {
         VStack(alignment: .leading, spacing: 0) {
             let found = flow.matches ?? []
@@ -462,7 +466,7 @@ struct BusinessSetup: View {
                         .font(.sans(16))
                         .foregroundStyle(Hue.ink)
                         .padding(.top, 8)
-                    pill("Add your business", allowed: true) { flow.add() }
+                    pill("Add it", allowed: true) { flow.add() }
                         .padding(.top, 16)
                 }
                 .multilineTextAlignment(.center)
@@ -470,14 +474,14 @@ struct BusinessSetup: View {
                 .padding(.top, 28)
             } else if flow.matches != nil {
                 Button { Haptics.selection(); flow.add() } label: {
-                    Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add your business").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
+                    Text("\(Text("Not here?").foregroundStyle(Hue.inkSecondary)) \(Text("Add it").font(.sansSemibold(16)).foregroundStyle(Hue.ink))")
                         .font(.sans(16))
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(.row))
                 .padding(.top, 8)
-                .accessibilityLabel("Add your business")
+                .accessibilityLabel("Not here? Add it")
                 .modifier(Rise(index: found.count))
             }
         }
@@ -488,7 +492,7 @@ struct BusinessSetup: View {
         search.items.first { $0.entryId == place.entryId }
     }
 
-    // MARK: - Is this your business? (Jesse, 2026-12-06: "showing them there pfp and name they click yes and we veirfy")
+    // MARK: - Is this yours? (business-accounts 24; Jesse, 2026-12-06: "showing them there pfp and name they click yes and we veirfy")
 
     @ViewBuilder private var match: some View {
         if let place = flow.picked {
@@ -497,7 +501,7 @@ struct BusinessSetup: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer()
                 logo(side: 120)
-                Text(place.isPage ? "Is this your page?" : "Is this your business?")
+                Text("Is this yours?")
                     .font(.display(28))
                     .foregroundStyle(Hue.ink)
                     .multilineTextAlignment(.center)
@@ -581,9 +585,10 @@ struct BusinessSetup: View {
             problem
             pill("Next", allowed: flow.code.filter(\.isNumber).count == 6) { await flow.check() }
                 .padding(.top, 16)
-            OnboardingLink(title: "I didn't get the code") { Task { await flow.resend() } }
+            OnboardingLink(title: "I didn't get the code", greyed: flow.resendWait.waiting) { Task { await flow.resend() } }
                 .frame(maxWidth: .infinity)
-                .disabled(flow.busy)
+                .disabled(flow.busy || flow.resendWait.waiting)
+                .animation(.easeInOut(duration: 0.2), value: flow.resendWait.waiting)
             Spacer()
         }
         .padding(.horizontal, 20)
@@ -841,10 +846,12 @@ private struct MatchMark: View {
                     // Its letter until the logo is in (or when it can't load), as Search's letter disc.
                     .background { if logos.image(for: logo.url) == nil { LetterDisc(initial: item.initial, side: side) } else { Hue.fill } }
                     .clipShape(Circle())
-            } else if let item {
+            } else if let item, item.logo != nil || place.picture == nil {
                 PlaceMark(item: item, side: side)
             } else {
-                Avatar(avatarUrl: place.logoUrl, size: side, blank: .initial(place.name, font: side * 0.4))
+                // No Search logo but a picture: the match's picture by the one rule (a logo only in its photos, else
+                // its photo; codebase-health-4 01), as a Town card's mark draws it.
+                HostMarkDisc(picture: place.picture, name: place.name, size: side, ringColor: .clear)
             }
         }
         .frame(width: side, height: side)

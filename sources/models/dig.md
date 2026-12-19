@@ -87,6 +87,8 @@ the page); `meta_says` is that page's own words for the picture (its alt text), 
   same kind of event in another town than the Event's place: read the `page_title` (Sartell's Veterans Day parade
   on St. Cloud's).
 - A flyer only as event-photo.md says: its words true of this Event and its date.
+- Nothing on event-photo.md's "These never run" list, a picture with another app's or company's screen on it (a
+  browser tab, a pop-up, an app's buttons) included: none instead.
 - None, when no picture passes event-photo.md's caption test.
 
 Answer as event-photo.md says.

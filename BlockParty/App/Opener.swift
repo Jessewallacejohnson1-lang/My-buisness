@@ -45,9 +45,14 @@ final class Opener {
         case place(SearchItem)
         /// View on Map: our map on its bubble, or Apple Maps at its place (`EventMapRoute`).
         case map(FeedCardItem)
-        /// The map from the Town bar's yellow disc or the You tab's Map.
+        /// The map, full screen (a screenshot run's `-open-map`; its taps are Search's map and an Event page's).
         case townMap
         case tab(Tab)
+        /// Your Profile, pushed: the round button at the top right of Town and Search (you-tab 17), your own code, a
+        /// claim's alert. Switched to your Place, its page (`OwnerYou`).
+        case profile
+        /// The Friends tab on its Groups tab: an empty Groups tab's Find Groups on You (you-tab 16).
+        case groupsTab
         /// A neighbour's code from the iPhone camera (friends 07). `addFriend`: opened with no account, the request
         /// goes first.
         case code(String, addFriend: Bool)
@@ -65,6 +70,8 @@ final class Opener {
         case townMap
         case link(URL)
         case tab(Tab)
+        /// The Friends tab on its Groups tab: an empty Groups tab's Find Groups on You (you-tab 16).
+        case groupsTab
         case groupNotReady
         case nothing
     }
@@ -75,14 +82,23 @@ final class Opener {
     var showMap = false
     /// A Group's link the Town can't see yet.
     var groupNotReady = false
+    /// The Friends tab turns to its Groups tab, then sets this back (`.groupsTab`).
+    var askGroups = false
 
+    /// What a DEBUG screenshot run's flags open (`launch`, codebase-health-4 07), opened once with what waits; always
+    /// empty in Release.
+    @ObservationIgnored var atLaunch: [Target] = []
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
     @ObservationIgnored private(set) var last: Move = .nothing
+    /// The Town card just tapped, for its page's zoom (`CardZoom`).
+    @ObservationIgnored var zoomFrom: (key: UUID, id: String, at: Date)?
 
     /// The tab on screen and the shell's switch to another, set by the shell.
     @ObservationIgnored var tab: () -> Tab = { .town }
     @ObservationIgnored var select: (Tab) -> Void = { _ in }
+    /// New post again with why, from the pill's "Your post didn't go up" (backlog 64): the shell's.
+    @ObservationIgnored var newPost: () -> Void = {}
     /// A website: its own app when it's on the phone, else the in-app browser (Jesse, 2026-11-06, backlog 21).
     @ObservationIgnored var openLink: (URL) -> Void = { url in
         Task {
@@ -139,6 +155,12 @@ final class Opener {
         })
     }
 
+    /// The first day from `today` the Event calendar has Events on, else `today` (you-tab 16): Find Events never opens
+    /// on an empty day while there's one ahead.
+    func firstEventDay(from today: Date) -> Date {
+        YouCalendar.firstDay(with: calendar.days, from: today)
+    }
+
     /// Whether `target` opens anything: a host only when it has a page, a Place only when Search can open it.
     func opens(_ target: Target) -> Bool {
         guard case .host(let row) = target else { return true }
@@ -165,9 +187,11 @@ final class Opener {
         case .following: push(FollowingRoute())
         case .notifications: push(NotificationsRoute())
         case .calendar(let day): push(CalendarRoute(day: day))
+        case .profile:
+            // Already on top (a second tap while it slides in, a claim's alert while it is open): no second copy.
+            if last == .push(AnyHashable(ProfileRoute())), !path.isEmpty { return nil }
+            push(ProfileRoute())
         case .place(let item):
-            // Opened from anywhere: the Town feed's next round of places puts it last (town-feed 23).
-            OpenedPlaces.add(item.placeID)
             return openWhole(item)
         case .map(let event): viewOnMap(event)
         case .townMap:
@@ -176,6 +200,11 @@ final class Opener {
         case .tab(let tab):
             if self.tab() != tab { select(tab) }
             last = .tab(tab)
+        case .groupsTab:
+            // From your Profile, a page on the stack since you-tab 17: off it, so the tab shows.
+            path = NavigationPath()
+            askGroups = true
+            open(.tab(.friends))
         case .news(let post):
             // A post with no words read is its post; one whose words may be read waits to know.
             guard post.via != nil else { openNewsLink(post); return nil }
@@ -224,6 +253,14 @@ final class Opener {
         // Your Claim linked: your Place's page.
         case .place(let entry): openPlace(entry: entry)
         case .mail(let url): openOutside(url)
+        // Your post (backlog 64): its own page, from the Town feed's read; not there, Town.
+        case .post(let id):
+            if let post = feed.post(id) {
+                push(PostRoute(post: post))
+            } else {
+                open(.tab(.town))
+            }
+        case .newPost: newPost()
         }
     }
 
@@ -279,7 +316,9 @@ final class Opener {
     /// opens where it can be seen (Jesse, 2026-11-06). The answer is the reads some kinds wait on first, for tests.
     @discardableResult
     func openWaiting(_ waiting: inout Waiting, ready: Bool) -> [Task<Void, Never>] {
-        waiting.take(ready: ready).compactMap { kind in
+        let launched = ready ? atLaunch.compactMap { open($0) } : []
+        if ready { atLaunch = [] }
+        return launched + waiting.take(ready: ready).compactMap { kind in
             switch kind {
             case .code(let id, let addFriend): return open(.code(id, addFriend: addFriend))
             case .groupLink(let id): return open(.groupLink(id))
@@ -288,7 +327,7 @@ final class Opener {
             case .tap(.link): break
             case .tap(.bell): open(.notifications)
             case .tap(.town): open(.tab(.town))
-            case .tap(.you): open(.tab(.you))
+            case .tap(.you): open(.profile)
             // The chats are read first, since a new one may not be on the list yet; one that still isn't (left, or
             // blocked since) opens Messages (notifications 02).
             case .tap(.chat(let id)):
@@ -300,6 +339,15 @@ final class Opener {
             return nil
         }
     }
+
+    #if DEBUG
+    /// Hands a screenshot run's opens (`launchOpens`) to the opener, to open with what waits; a sample Group is read
+    /// first, so its page knows whether you're in it.
+    func launch(_ flags: [String] = LaunchFlags.passed) {
+        atLaunch = Self.launchOpens(flags)
+        for case .group(let group) in atLaunch { actions.read([group]) }
+    }
+    #endif
 
     /// Back after iOS shut the app down: the Event page on top while the feed still has it (`LeftOff`).
     func reopen(_ id: String?) {
@@ -376,13 +424,13 @@ final class Opener {
     }
 
     /// A neighbour's code (friends 07): their page on the shell's stack, over the map, once `get_neighbor` answers;
-    /// your own opens your Profile, the You tab. With no signal then, nothing opens and they scan again (Jesse,
+    /// your own opens your Profile. With no signal then, nothing opens and they scan again (Jesse,
     /// 2026-11-06). `addFriend`: the request goes first, so the page opens on Cancel request.
     private func openCode(_ id: String, addFriend: Bool) -> Task<Void, Never>? {
         showMap = false
         if id == userId() {
             path = NavigationPath()
-            open(.tab(.you))
+            open(.profile)
             return nil
         }
         guard hasAccount() else { last = .nothing; return nil }

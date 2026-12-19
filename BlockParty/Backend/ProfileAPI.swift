@@ -113,6 +113,19 @@ struct ProfileAPI {
                           prefer: "resolution=merge-duplicates,return=minimal")
     }
 
+    /// How many Business & networking Events you're Going to or went to, called-off ones aside: two offer your
+    /// LinkedIn as the pick does (BP app onboarding-fixes 08). RLS keeps the read to your own Going.
+    func networkingGoing() async throws -> Int {
+        struct Row: Decodable { let eventId: String }
+        let rows: [Row] = try Supabase.decode(await db.rest("event_rsvps", [
+            ("select", "event_id,club_events!inner(id)"),
+            ("user_id", "eq.\(try db.userID)"),
+            ("club_events.interests", "cs.{\(LinkedIn.interest)}"),
+            ("club_events.cancelled_at", "is.null"),
+        ]))
+        return rows.count
+    }
+
     /// One of Profile's switches, "plans_to_friends" (town-feed 28), "plans_to_neighbors" (inside-cards 36) or "suggest_me" (daily-tab
     /// 22): only that column of the caller's own row, so a tap never touches their name or photo.
     func setSwitch(_ column: String, _ on: Bool) async throws {

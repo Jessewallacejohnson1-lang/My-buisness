@@ -48,6 +48,17 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(InsightsWords.signed(-2), "-2")
     }
 
+    /// Followers' change counts all followers, as Instagram's (business-accounts 26): the mock's 196 → 214 is 9.2%.
+    func testFollowersChangeCountsAllFollowers() throws {
+        XCTAssertEqual(InsightsWords.followerChange(214, net: 18).map(InsightsWords.percent), "9.2%")
+        XCTAssertNil(InsightsWords.followerChange(18, net: 18), "no followers when the period began")
+        XCTAssertEqual(InsightsWords.followerChange(150, net: 50).map(InsightsWords.percent), "50%")
+        let drop = try XCTUnwrap(InsightsWords.followerChange(196, net: -18))
+        XCTAssertLessThan(drop, 0)
+        XCTAssertEqual(InsightsWords.percent(drop), "8.4%")
+        XCTAssertEqual(InsightsWords.percent(9.96), "10%", "rounds to 10, so whole")
+    }
+
     func testTheSortChipsOrderTheRowsAndTiesKeepTheServersOrder() throws {
         func item(_ id: String, day: String, views: Int, hearts: Int = 0, going: Int = 0) -> Insights.Item {
             Insights.Item(id: id, kind: "event", title: id, day: day, time: nil, image: nil, views: views, viewsAll: views,

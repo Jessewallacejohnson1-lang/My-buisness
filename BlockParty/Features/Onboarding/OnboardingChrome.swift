@@ -36,12 +36,12 @@ struct OnboardingHingeFade: View {
     }
 }
 
-/// What lies behind every onboarding screen after the Welcome: Luma's pale grey, so white cards stand off it
-/// (mock v8 `--canvas`), or white on the account screens. A step in the Big art look
-/// passes its colour: solid for the top 150 pt, then fading into the near-white canvas by 440 pt.
+/// What lies behind every onboarding screen after the Welcome: the app's white (BP app backlog 46; Luma's pale grey,
+/// mock v8 `--canvas`, before). A step in the Big art look passes its colour: solid for the top 150 pt, then fading
+/// into the white by 440 pt.
 struct OnboardingBackdrop: View {
     var tint: Color? = nil
-    /// Interests' Dusk over everything (onboarding 48): fades in and out as the step comes and goes.
+    /// Interests' blue day sky over everything (onboarding 48, 67): fades in and out as the step comes and goes.
     var deep = false
     /// Follow 3's night over that (onboarding 50).
     var night = false
@@ -51,7 +51,7 @@ struct OnboardingBackdrop: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            tint == nil ? Hue.onboardingCanvas : Hue.bigArtCanvas
+            Hue.onboardingCanvas
             // One colour under a still mask, so a move between steps glides the colour alone.
             (tint ?? Hue.onboardingCanvas)
                 .frame(height: BigArt.fadeEnd)
@@ -61,8 +61,8 @@ struct OnboardingBackdrop: View {
                                            .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
+            OnboardingDaySky(drifting: deep).opacity(deep ? 1 : 0)
             // Mock v5: the top colour to 32% down, then into the bottom one.
-            sky(Hue.deepTop, Hue.deepBottom).opacity(deep ? 1 : 0)
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
             // White in the dark too, as Hinge's fade was: these screens' words and boxes are the light ones.
             Hue.hingeWhite.opacity(white ? 1 : 0)
@@ -75,6 +75,69 @@ struct OnboardingBackdrop: View {
         LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: 0.32),
                                .init(color: bottom, location: 1)],
                        startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// Interests' blue day sky (BP app onboarding 67, Jesse's sky A and motion 2, Drift with depth): a three-stop gradient
+/// with one bank of real clouds low and to the right, 482 x 174 pt on a 402 pt screen, its left edge 40 pt off the
+/// screen's, resting on the bottom edge; other widths scale it. The bank is two copies under opposite masks: the far top
+/// drifts 12 pt each way over 70 s, the near bottom 26 pt over 44 s, eased in and out, from the centre, on under Follow 3's
+/// night so nothing jumps as it fades. Reduce Motion, and any time the sky is gone, hold both still at the centre.
+struct OnboardingDaySky: View {
+    var drifting = true
+
+    @State private var far: CGFloat = 0
+    @State private var near: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let width: CGFloat = 402
+    private static let clouds = CGSize(width: 482, height: 174)
+    private static let left: CGFloat = -40
+    /// Clouds: Thomas Bresson, Wikimedia Commons, CC BY 3.0 (credited on the Photo credits page).
+    private static let image = "InterestClouds"
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = geo.size.width / Self.width
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [Hue.daySkyTop, Hue.daySkyMiddle, Hue.daySkyBottom],
+                               startPoint: .top, endPoint: .bottom)
+                ZStack {
+                    bank(scale: scale, from: 0.25, to: 0.6, far: true).offset(x: far * scale)
+                    bank(scale: scale, from: 0.25, to: 0.6, far: false).offset(x: near * scale)
+                }
+                .offset(x: Self.left * scale)
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear { drift(drifting && !reduceMotion) }
+        .onChange(of: drifting && !reduceMotion) { _, on in drift(on) }
+    }
+
+    /// From the centre out to one side, then side to side forever, eased at each end; or still at the centre.
+    private func drift(_ on: Bool) {
+        withTransaction(Transaction(animation: nil)) { far = 0; near = 0 }
+        guard on else { return }
+        sway($far, reach: 12, each: 70)
+        sway($near, reach: 26, each: 44)
+    }
+
+    private func sway(_ layer: Binding<CGFloat>, reach: CGFloat, each: TimeInterval) {
+        withAnimation(.easeOut(duration: each / 2)) { layer.wrappedValue = reach } completion: {
+            withAnimation(.easeInOut(duration: each).repeatForever(autoreverses: true)) { layer.wrappedValue = -reach }
+        }
+    }
+
+    /// The far copy shows the bank's top (solid to `from`, gone by `to`), the near one its bottom (the reverse).
+    private func bank(scale: CGFloat, from: CGFloat, to: CGFloat, far: Bool) -> some View {
+        Image(Self.image)
+            .resizable()
+            .frame(width: Self.clouds.width * scale, height: Self.clouds.height * scale)
+            .mask {
+                LinearGradient(stops: [.init(color: far ? .black : .clear, location: from),
+                                       .init(color: far ? .clear : .black, location: to)],
+                               startPoint: .top, endPoint: .bottom)
+            }
     }
 }
 
@@ -145,8 +208,8 @@ struct OnboardingProgressBar: View {
 }
 
 /// What sits over a question in Luma's look: a 52 pt grey circle holding a small grey SF Symbol where
-/// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line.
-struct OnboardingHeading: View {
+/// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line, and what goes under it.
+struct OnboardingHeading<Below: View>: View {
     /// nil on Log in, whose Google pill takes the circle's room (onboarding 39).
     let symbol: String?
     /// Create account shows the black BlockParty. name in the circle's row, 180 pt wide, its left edge
@@ -154,28 +217,57 @@ struct OnboardingHeading: View {
     var wordmark = false
     let question: String
     @AccessibilityFocusState.Binding var focused: Bool
-
-    static let disc: CGFloat = 52
+    /// How far the question and what's under it draw below their spot: Enter the code's block drops to the middle
+    /// (onboarding-fixes 10). One offset, so they move as one, and the measured column stays the same.
+    var drop: CGFloat = 0
+    /// Enter the code only: the question and what's under it move as one piece. Fixed for a screen's life.
+    var moves = false
+    @ViewBuilder var below: Below
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if wordmark {
                 BlockPartyWordmark(height: 180 / BlockPartyWordmark.aspect)
                     .foregroundStyle(Hue.ink)
-                    .frame(height: Self.disc)
+                    .frame(height: OnboardingHeadingRow.height)
                     .accessibilityHidden(true)   // like the circle it replaces: the title is the heading
             } else if let symbol {
                 Image(systemName: symbol)
                     .font(.glyph(24, weight: .regular))
                     .foregroundStyle(Hue.onboardingIcon)
-                    .frame(width: Self.disc, height: Self.disc)
+                    .frame(width: OnboardingHeadingRow.height, height: OnboardingHeadingRow.height)
                     .background(Hue.onboardingField, in: Circle())
                     .accessibilityHidden(true)
             }
-            OnboardingQuestion(question)
-                .accessibilityFocused($focused)
+            if moves {
+                block
+                    // One piece: what's under the question settles inside it before the whole moves, so a line set as
+                    // the screen comes (Enter the code's email) doesn't slide on its own path.
+                    .geometryGroup()
+                    .offset(y: drop)
+            } else {
+                block
+            }
         }
     }
+
+    private var block: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Its words fade when they change (Contacts' "You're one of the first here"); what's under it doesn't.
+            OnboardingQuestion(question)
+                .contentTransition(.opacity)
+                .accessibilityFocused($focused)
+                // Enter the code's title is centred over its box (onboarding-fixes 11); every other step's stays left.
+                .multilineTextAlignment(moves ? .center : .leading)
+                .frame(maxWidth: moves ? .infinity : nil)
+            below
+        }
+    }
+}
+
+/// The circle's (or the name's) row over a question.
+enum OnboardingHeadingRow {
+    static let height: CGFloat = 52
 }
 
 /// What sits over a question in the Big art look (BP app onboarding 43, mock v2 `.pic`, `.q`, `.sub`):
@@ -593,12 +685,14 @@ struct OnboardingFieldLabel: View {
 /// sink to 95% and dim under the finger.
 struct OnboardingLink: View {
     let title: String
+    /// Grey words while it waits: Send code again's minute between codes (BP app onboarding-fixes 07).
+    var greyed = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.apple(15, weight: .semibold))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(greyed ? Hue.inkSecondary : Hue.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

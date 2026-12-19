@@ -43,8 +43,8 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         // `DynamicTypeAuditTests.notDevelopedYet`, ready to move one line.
 
         "EditProfileView.swift:$connectingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
-        "LinkedInCard.swift:$showing": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
-        "RootView.swift:$askingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
+        "ProfileView.swift:$addingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10, from Add your LinkedIn, onboarding-fixes 08): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
+        "BusinessPage.swift:$editing": .notYetAudited(reason: "Edit page (business-accounts 17): Apple's grouped form in a sheet that scrolls, so larger text wraps and scrolls; its Days and times sheet has a fixed height. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "InsightsPage.swift:$showingAbout": .notYetAudited(reason: "About Insights (business-accounts 11): a list of what each number counts in a sheet that scrolls, so larger text wraps and scrolls. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "OnboardingPhone.swift:$countryOpen": .notYetAudited(reason: "Phone's two countries in Apple's sheet (onboarding 44): a title and two rows. Its height is fixed, so larger text would scroll off. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "OnboardingPhone.swift:$whyOpen": .notYetAudited(reason: "Phone's What if my number changes? in Apple's sheet (onboarding 44): a title, two lines and Got it. Its height is fixed, so larger text would run off. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
@@ -75,7 +75,6 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "ProfileView.swift:$editing": .notYetAudited(reason: "Edit profile. A form at AX5 is exactly where truncation hurts — high priority."),
         "ProfileView.swift:$showAbout": .notYetAudited(reason: "About. Long copy."),
         "OnboardingSchools.swift:$opened": .notYetAudited(reason: "A school's pop-up on onboarding's Schools step (onboarding 61): the school page's crest, name, search and one-line activity rows, which truncate at the largest sizes. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
-        "TeamPage.swift:$opened": .notYetAudited(reason: "A school activity's coming events (school-activities 02): a plain List of dates and titles, which wraps at any size. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfilePage.swift:$showingPhoto": .notYetAudited(reason: "A profile's photo, whole, with only a close button: no text to grow."),
         "BusinessPage.swift:$showingPhotos": .notYetAudited(reason: "A business's cover photos, whole (`CoverPhotoViewer`), with only a close button: no text to grow."),
         "ProfileView.swift:$showModeration": .notYetAudited(reason: "Moderation. Long copy."),
@@ -88,8 +87,10 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "ShareSheet.swift:$searchOpen": .notYetAudited(reason: "Send to, the share sheet's Search (BP app backlog 48): Apple's sheet over it with a search capsule, faces three across with one-line names that truncate at the largest sizes, and a message box and Send that rise once a face is picked. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ChatPage.swift:$sendingEvent": .notYetAudited(reason: "Send an Event, a chat's + (messages 02): a title and a list of Events, a one-line title and a one-line date each, which truncate at the largest sizes; the sheet's short height is set for the default size and it opens to large. The audit waits until chat has a seed of its own."),
         "ChatPage.swift:$open": .notYetAudited(reason: "A chat's photo, whole, with only a close button: no text to scale."),
-        "ChatRoomRow.swift:$asking": .notYetAudited(reason: "A Going or Group chat's one birthday ask (five-tabs 06 and 07): a headline, a line, onboarding's own field and Apple's wheel, as its birthday step."),
+        "ChatRoomRow.swift:$gate.asking": .notYetAudited(reason: "A Going chat's one birthday ask (five-tabs 06 and 07): a headline, a line, onboarding's own field and Apple's wheel, as its birthday step."),
+        "GroupPage.swift:$gate.asking": .notYetAudited(reason: "The same birthday ask as ChatRoomRow.swift:$gate.asking, from a Group page's Group chat tab (start-a-group 14)."),
         "EventGoing.swift:$open": .notYetAudited(reason: "Who's going (inside-cards 36): a headline, a line and a button at Luma's measured height, then a scrolling list of first names. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
+        "EventPage.swift:$showingPhotos": .notYetAudited(reason: "An Event's photos, whole (`CoverPhotoViewer`, card-opens-luma 04), with only a close button: no text to grow."),
         "EventPage.swift:$calendarShown": .notYetAudited(reason: "Apple's own add-to-Calendar sheet (EventKitUI), from the Event page's day row (event-page-formats 06) — system UI, scales on its own."),
     ]
 

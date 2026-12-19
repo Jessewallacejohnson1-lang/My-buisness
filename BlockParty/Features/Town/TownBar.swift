@@ -1,7 +1,7 @@
 //
 //  TownBar.swift
-//  Block Party — the Town tab's fixed top bar: the wordmark centred, the map disc and a
-//  notifications bell trailing.
+//  Block Party — the Town tab's fixed top bar: the wordmark centred, a notifications bell and
+//  your Profile's round button trailing.
 //
 //  Replaces `Masthead`, the 34pt wordmark + date line that used to scroll away with
 //  the content. This bar is chrome: it is present immediately (no spring entrance),
@@ -24,6 +24,10 @@
 //  it went down too, as the Friends tab in the bar's middle, its dot with it (BP app
 //  docs/plans/five-tabs, ticket 02); the leading edge was empty until Instagram's + took it
 //  the same day, opening New post (BP app references/post-screen; New event before it, town-plus). The wordmark stays centred.
+//
+//  On 2026-12-17 the yellow map disc left and your Profile's round button took the trailing edge, the bell 4pt
+//  beside it (BP app you-tab 17, references/profile-top-right). The full map opens from Search's map and an Event
+//  page's.
 //
 //  The marks are BARE INK, not discs. That is what the reference does, and
 //  it is also the only thing the width budget allows — see `controls`.
@@ -136,10 +140,6 @@ nonisolated enum TownBarRules {
 /// The bar's fixed geometry, in one place. `nonisolated` for the same reason as
 /// `TownBarRules`: these are constants, not state.
 private nonisolated enum TownBarMetric {
-    /// The map button's disc: Instagram's button circle, 44pt (MEASURED 2026-09-27,
-    /// `references/soft-top-edge/instagram-top.mov`; Jesse: same size as theirs).
-    /// Was 50 until then.
-    static let mapSide: CGFloat = 44
     /// A side button's touch box, and the frosted circle drawn in it while the bar
     /// floats: Instagram's circle, 44pt (MEASURED, as above).
     static let glyphTap: CGFloat = 44
@@ -152,15 +152,12 @@ private nonisolated enum TownBarMetric {
     static let bellInkTop: CGFloat = 0
     /// The row's padding: Instagram's circles sit 16pt in from the screen's edges,
     /// and its marks stay put inside them whether or not the circle shows (MEASURED,
-    /// as above). Was 4 until 2026-09-27, which put the bare ink itself on 16pt.
-    static let rowInset: CGFloat = 16
-    /// Between the map disc and the bell's touch box: 4pt (Jesse, 2026-09-27), so the
-    /// centred logo still clears the disc on a 375pt phone. Instagram has no third
-    /// button to measure.
+    /// as above). Was 4 until 2026-09-27, which put the bare ink itself on 16pt. The
+    /// round button's right edge sits there too, as the App Store's does (you-tab 17).
+    static let rowInset: CGFloat = YouButtonMetric.side
+    /// Between the bell's touch box and the round button: 4pt (Jesse, 2026-09-27, for the
+    /// map disc that sat there until 2026-12-17; you-tab 17's mock keeps it).
     static let controlGap: CGFloat = 4
-    /// The glyph's square, inside the disc: the old 24 scaled with the disc
-    /// (24 × 44/50). PICKED.
-    static let mapGlyphSize: CGFloat = 21
     /// How white the frosted circle is over the blurred feed. Instagram's reads
     /// 68–83% of the way from what is behind it to white (MEASURED over wood, a
     /// keyboard, a grey room, a black video). At 0.6 ours read 68–74%; 0.68 lands
@@ -172,8 +169,8 @@ private nonisolated enum TownBarMetric {
     static let offlinePillGap: CGFloat = 8
     static let offlinePillShadow: Double = 0.12
     /// The centred wordmark's height. 31 runs the lockup 151pt wide — 18 → 24 → 31
-    /// over three passes on 2026-09-19, Jesse each time. It still clears the map
-    /// disc beside it, with the bar's 58pt content height as the hard ceiling.
+    /// over three passes on 2026-09-19, Jesse each time. It still clears the bell
+    /// beside it, with the bar's 58pt content height as the hard ceiling.
     static let wordmarkHeight: CGFloat = 31
     /// The wordmark's chevron, Instagram's logo menu (follows 04, `references/city-pages/mock.html`):
     /// 6pt after the period, 11pt wide. The lockup, wordmark and chevron, is centred as one.
@@ -182,10 +179,10 @@ private nonisolated enum TownBarMetric {
     /// The lockup's width: `BlockPartyWordmark.aspect` 4.8657 × 31, the gap and the chevron.
     static let lockupWidth: CGFloat = 150.8 + chevronGap + chevronSize
 
-    /// Full size where the centred lockup clears the map disc; smaller on a narrower phone. The
-    /// trailing side takes `rowInset + glyphTap + controlGap + mapSide` = 108pt.
+    /// Full size where the centred lockup clears the bell; smaller on a narrower phone. The
+    /// trailing side takes `rowInset + YouButtonMetric.ring + controlGap + glyphTap` = 109pt.
     static func lockupScale(barWidth: CGFloat) -> CGFloat {
-        let trailing = rowInset + glyphTap + controlGap + mapSide
+        let trailing = rowInset + YouButtonMetric.ring + controlGap + glyphTap
         return max(0.5, min(1, (barWidth / 2 - trailing) / (lockupWidth / 2)))
     }
     /// The menu's pictures: the Town logo and the City's initial, 30pt as Apple's menu draws an icon.
@@ -235,10 +232,7 @@ final class BarTravel {
 struct TownBar: View {
     /// The bell's dot; absent in previews and demo screens.
     @Environment(Notices.self) private var notices: Notices?
-    /// The map button → the town map. No longer the trailing control: it slid left
-    /// to make room for the bell, and now sits between the mark and the bar's edge.
-    var onOpenMap: () -> Void = {}
-    /// The trailing bell → notifications.
+    /// The bell → notifications.
     var onOpenNotifications: () -> Void = {}
     /// The wordmark's menu → the Town's own page or its City's (follows 04).
     var onOpenPage: (TownPageKind) -> Void = { _ in }
@@ -334,7 +328,7 @@ struct TownBar: View {
 
     // MARK: - Layers
 
-    /// The mark centred, controls either side — the shape Instagram's feed header
+    /// The mark centred, controls beside it — the shape Instagram's feed header
     /// has trained everyone to read. All of it belongs to the top of the feed and
     /// all of it leaves together.
     ///
@@ -347,31 +341,28 @@ struct TownBar: View {
     /// Jost wordmark it replaced (Jesse, 2026-09-19).
     /// Two controls now, both trailing, and the centred mark still has to clear them.
     ///
-    /// The lockup is 150.8pt wide (`BlockPartyWordmark.aspect` 4.8657 × 31), so it
-    /// claims 75.4pt either side of the midline. The trailing side consumes
-    /// `rowInset 16 + glyphTap 44 + controlGap 4 + mapSide 44` = 108pt, which leaves
-    /// `W/2 − 183.4`: **+4.1pt at 375, +13.1 at 393, +36.6 at 440**. Break-even is
-    /// 366.8pt, below every iPhone that runs this OS. The leading side is empty: Instagram's +
-    /// sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
+    /// The lockup with its chevron is 167.8pt wide (`lockupWidth`), so it claims 83.9pt
+    /// either side of the midline. The trailing side consumes `rowInset 16 + ring 45 +
+    /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 192.9`: **+3.6pt at 393,
+    /// +8.1 at 402, +27.1 at 440**; under 385.8pt (a 375pt phone) the lockup shrinks to fit
+    /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side is empty:
+    /// Instagram's + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
     ///
     /// The bell is a bare mark at home and only sits in a frosted circle
-    /// while the bar floats (`chromeFloating`), as Instagram's do. The map disc is
-    /// the one control that is always an object. (A disc LEADING would trip
-    /// `TownBarTests.testBrandLockupLeavesTheLeadingHeaderAreaBlank`, which
-    /// allows under 20 saturated pixels in the leading 18% of the bar against the
-    /// roughly 7,800 a yellow disc puts there.)
+    /// while the bar floats (`chromeFloating`), as Instagram's do. Your Profile's
+    /// round button (`YouButton`) is always an object, as the App Store's is.
     private var controls: some View {
         // The leading side is empty since the Post button beside the tab bar took the + (BP app backlog 45).
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            mapButton
-            Spacer(minLength: 0).frame(width: TownBarMetric.controlGap)
             bellButton
+            Spacer(minLength: 0).frame(width: TownBarMetric.controlGap)
+            YouButton()
         }
         .padding(.horizontal, TownBarMetric.rowInset)
         .overlay {
-            // Only the lockup takes a touch; the controls either side keep theirs. On a phone too
-            // narrow for it beside the map disc (under 384pt) it shrinks to fit rather than overlap.
+            // Only the lockup takes a touch; the controls beside it keep theirs. On a phone too
+            // narrow for it beside the bell (under 386pt) it shrinks to fit rather than overlap.
             GeometryReader { proxy in
                 pagesMenu
                     .scaleEffect(TownBarMetric.lockupScale(barWidth: proxy.size.width))
@@ -379,8 +370,8 @@ struct TownBar: View {
             }
         }
         // Chrome that has left the screen must stop TAKING TAPS. The first version
-        // of the fade did not, and an invisible map disc swallowed touches at the
-        // top of a scrolled feed. VoiceOver gets the same treatment: gone is gone.
+        // of the fade did not, and an invisible map disc (here until 2026-12-17)
+        // swallowed touches at the top of a scrolled feed. VoiceOver gets the same treatment: gone is gone.
         .allowsHitTesting(!chromeHidden)
         .accessibilityHidden(chromeHidden)
     }
@@ -408,7 +399,6 @@ struct TownBar: View {
                 }
                 .contentShape(Rectangle())
         }
-        // The map disc beside it runs the same style, without the tick.
         .buttonStyle(.press(.squish, haptic: true))
         .accessibilityLabel(label)
         .accessibilityHint(hint)
@@ -495,39 +485,6 @@ struct TownBar: View {
     private var brandMark: some View {
         BlockPartyWordmark(height: TownBarMetric.wordmarkHeight)
             .foregroundStyle(Hue.ink)
-    }
-
-    /// A TRUE circle, deliberately — the one exception to this system's 12pt rounded
-    /// squares (Jesse's call, 2026-09-18). It inherits the round silhouette the
-    /// avatar held in this corner, so the swap reads as a change of purpose rather
-    /// than a change of layout.
-    private static let mapShape = Circle()
-
-    /// The yellow map disc: a SOLID circle in the exact brand yellow (`Hue.brandDisc`),
-    /// with `Hue.onBrandDisc` ink. It sits inboard of the bell rather than
-    /// on the bar's trailing edge, at Instagram's 44pt button size — the one control
-    /// that is always an object.
-    ///
-    /// It was Liquid Glass tinted with the yellow at 68% until 2026-09-24. Two
-    /// things killed it (Jesse, Q1 A): a tint is not the brand yellow (it went
-    /// mustard over photos, and taste.md says exactly `#FCE804`, never a tint), and
-    /// glass composites outside the view's own layer, so it arrived and left out of
-    /// step with the rest of the bar. A plain view fades, slides and clips with its
-    /// neighbours. `TownBarTests.testMapDiscIsExactBrandYellow` guards the colour.
-    ///
-    /// The press is the squish without the haptic: opening the map is not a
-    /// commit (Jesse, Q4 A).
-    private var mapButton: some View {
-        let side = TownBarMetric.mapSide
-        return Button(action: onOpenMap) {
-            MapPinGlyph(size: TownBarMetric.mapGlyphSize)
-                .foregroundStyle(Hue.onBrandDisc)
-                .frame(width: side, height: side)
-                .background(Self.mapShape.fill(Hue.brandDisc))
-                .contentShape(Self.mapShape)
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel("Open the town map")
     }
 }
 

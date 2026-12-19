@@ -25,6 +25,40 @@ final class EventPageTests: XCTestCase {
 
     private static let photoURL = URL(string: "https://example.com/walk.jpg")!
 
+    /// Which Events' pages read the weather (inside-cards 42), photo page or not: a spot on our map, a place line, an hour
+    /// within Apple's 10 days; never a game or one called off. All day, the photo page reads the day's high.
+    func testWhichEventsAskForTheWeather() throws {
+        let now = try XCTUnwrap(Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12)))
+        func card(day: String = "2026-12-11", time: String = "7 PM", spot: Bool = true, place: String? = "Millstream Park",
+                  allDay: Bool = false, off: Bool = false) -> FeedCardItem {
+            var item = FeedCardItem(id: "e", title: "Music", dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                    goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
+                                    eventDate: day, startTime: allDay ? nil : time)
+            (item.location, item.allDay, item.cancelled) = (place, allDay, off)
+            if spot { item.spot = .at(CLLocationCoordinate2D(latitude: 45.56, longitude: -94.32)) }
+            return item
+        }
+        for photo in [true, false] {
+            let ask = try XCTUnwrap(EventPage.weatherAsk(card(), game: false, photo: photo, now: now))
+            XCTAssertEqual(Town.gregorian.component(.hour, from: ask.hour), 19)
+            XCTAssertFalse(ask.day)
+        }
+        XCTAssertNil(EventPage.weatherAsk(card(spot: false), game: false, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(place: nil), game: false, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(day: "2026-12-21"), game: false, photo: true, now: now))
+        XCTAssertNotNil(EventPage.weatherAsk(card(day: "2026-12-19"), game: false, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(), game: true, photo: true, now: now))
+        XCTAssertNil(EventPage.weatherAsk(card(off: true), game: false, photo: true, now: now))
+        XCTAssertEqual(EventPage.weatherAsk(card(allDay: true), game: false, photo: true, now: now)?.day, true)
+        XCTAssertEqual(EventPage.weatherAsk(card(allDay: true), game: false, photo: false, now: now)?.day, false)
+        // On now, all day: one ask for the day, not a new one each hour.
+        let today = card(day: "2026-12-10", allDay: true)
+        let later = try XCTUnwrap(Town.gregorian.date(byAdding: .hour, value: 3, to: now))
+        XCTAssertEqual(EventPage.weatherAsk(today, game: false, photo: true, now: now),
+                       EventPage.weatherAsk(today, game: false, photo: true, now: later))
+        XCTAssertEqual(EventPage.weatherAsk(card(), game: false, photo: true, now: now)?.photo, true)
+    }
+
     /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,
     /// and an empty file stays as it is.
     func testALogoIsCutToWhatsDrawn() throws {
@@ -54,6 +88,7 @@ final class EventPageTests: XCTestCase {
                                     goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
                                     eventDate: day, startTime: time)
             (item.hostName, item.location, item.category, item.cancelled) = (host, place, kind, off)
+            if place == "Great Hall" { item.spot = .at(CLLocationCoordinate2D(latitude: 45.56, longitude: -94.32)) }
             return item
         }
         let page = card("Cabaret", host: "Chorale", place: "Great Hall", kind: .musicArts)
@@ -70,6 +105,33 @@ final class EventPageTests: XCTestCase {
         let brunch = card("Chorale brunch", day: "2026-12-11", host: "Chorale")
         XCTAssertEqual(EventPage.moreThisWeek(page, cards: cards + [brunch], now: now).map(\.item.title),
                        ["Chorale brunch", "Chorale party", "Hall talk"], "a step's by day: Fri before Sat")
+    }
+
+    /// The same place is the same map spot, not the same words (first-look 13): White Peony's "Online" reveal never
+    /// offers Saint John's "Online" certificate, nor two Events that name only a town; two games in one gym still match.
+    @MainActor
+    func testMoreThisWeekNeverMatchesOnlineAsAPlace() {
+        func card(_ title: String, host: String, place: String, kind: EventCategory? = nil,
+                  spot: EventSpot? = nil) -> FeedCardItem {
+            var item = FeedCardItem(id: title, title: title, dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                    goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
+                                    eventDate: "2026-12-15", startTime: "6:30 PM")
+            (item.hostName, item.location, item.category, item.spot) = (host, place, kind, spot)
+            return item
+        }
+        let now = Town.gregorian.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 14))!
+        let certificate = card("Certificate", host: "Saint John's", place: "Online", kind: .faith, spot: .noPlace)
+        for spot: EventSpot? in [nil, .noPlace] {
+            let reveal = card("Reveal", host: "White Peony", place: "Online", kind: .food, spot: spot)
+            XCTAssertEqual(EventPage.moreThisWeek(reveal, cards: [certificate, reveal], now: now).map(\.item.title), [])
+            XCTAssertEqual(EventPage.moreThisWeek(certificate, cards: [certificate, reveal], now: now).map(\.item.title), [])
+        }
+        let town = [card("Fair", host: "A", place: "St. Cloud"), card("Run", host: "B", place: "St. Cloud")]
+        XCTAssertEqual(EventPage.moreThisWeek(town[0], cards: town, now: now).map(\.item.title), [])
+        let gym = EventSpot.at(CLLocationCoordinate2D(latitude: 45.15255, longitude: -95.00505))
+        let games = [card("Willmar vs Sartell", host: "Sartell High School", place: "WHS West Gym", spot: gym),
+                     card("Willmar vs Fergus", host: "Fergus Falls High School", place: "WHS West Gym", spot: gym)]
+        XCTAssertEqual(EventPage.moreThisWeek(games[0], cards: games, now: now).map(\.item.title), ["Willmar vs Fergus"])
     }
 
     func testUpcomingEventBecomesFeedCardItem() {
@@ -302,8 +364,8 @@ final class EventPageTests: XCTestCase {
                        "nothing loaded, no hero")
     }
 
-    /// The page's hero (420.33 pt on iPhone Air) asks for the same decode as its card
-    /// (420 pt), so the photo is decoded once and cached once.
+    /// A full-width picture (420.33 pt on iPhone Air) asks for the same decode as a 420 pt card, so the photo is
+    /// decoded once and cached once.
     func testThePageHeroSharesItsCardsDecodeWidth() {
         XCTAssertEqual(FeedCardURLPhoto.pixelWidth(points: 420 + 1.0 / 3, scale: 3), 1260)
         XCTAssertEqual(FeedCardURLPhoto.pixelWidth(points: 420, scale: 3), 1260)
@@ -326,6 +388,24 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(FeedCardURLPhoto.decodeSide(image: CGSize(width: 1000, height: 2000),
                                                    box: CGSize(width: 1206, height: 804), fit: true), 804,
                        "a tall flyer shown whole fits the card's height, no bigger")
+    }
+
+    /// An Event page's picture is a card 20 pt in from each side (BP app card-opens-luma 01): a photo keeps its own
+    /// shape between 1.91:1 and 4:5; a flyer never crops, full width up to 4:5 tall, narrower and centred past it.
+    func testThePictureIsACardOfItsOwnShape() {
+        XCTAssertEqual(EventLook.card(aspect: 4.0 / 3, flyer: false, width: 402), CGSize(width: 362, height: 271.5))
+        XCTAssertEqual(EventLook.card(aspect: 3, flyer: false, width: 402).height, 362 / 1.91, accuracy: 0.01,
+                       "a panorama crops to 1.91:1")
+        XCTAssertEqual(EventLook.card(aspect: 0.5, flyer: false, width: 402), CGSize(width: 362, height: 452.5),
+                       "a tall photo crops to 4:5")
+        XCTAssertEqual(EventLook.card(aspect: 0.8, flyer: true, width: 402), CGSize(width: 362, height: 452.5),
+                       "a 4:5 flyer fills the width")
+        XCTAssertEqual(EventLook.card(aspect: 0.5, flyer: true, width: 402), CGSize(width: 226.25, height: 452.5),
+                       "a taller flyer stays whole, narrower")
+        XCTAssertEqual(EventLook.card(aspect: 2, flyer: true, width: 402), CGSize(width: 362, height: 181),
+                       "a wide flyer stays whole too")
+        XCTAssertEqual(EventLook.card(aspect: 0, flyer: false, width: 402), CGSize(width: 362, height: 362),
+                       "no shape yet: square")
     }
 
     /// A photo stretched past 1.10 times to fill the Event page's top shows whole, as a flyer (Jesse, 2026-11-17).

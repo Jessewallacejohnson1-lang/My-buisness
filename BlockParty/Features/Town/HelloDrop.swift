@@ -28,6 +28,10 @@ enum HelloDrop {
         case place(String)
         /// An email to Jesse: your Claim couldn't be confirmed (business-accounts 04).
         case mail(URL)
+        /// Your post, up: its own page (BP app backlog 64).
+        case post(String)
+        /// Your post, not up: New post again, with why (backlog 64).
+        case newPost
     }
 
     /// One Event in a count's list (hello-drop 10): its picture, title, and when · where.
@@ -89,6 +93,9 @@ enum HelloDrop {
         /// With no picture, this letter on the white disc: what you follow added, when Block Party has no picture
         /// of it (added-pill 01). nil: no picture at all.
         var letter: String? = nil
+        /// Your post, up: after `HelloDropView.holdHello` the same pill turns into "Send it to friends?" with Send, which
+        /// opens the post's share sheet (BP app backlog 72).
+        var send: HelloItem.Post.Share? = nil
 
         /// On the white disc while its logo can't be drawn, so it's never empty (added-pill review): `letter`, else the
         /// line's own first, which names whose picture it is ("Johnnies beat Gusties").
@@ -437,6 +444,8 @@ struct HelloDropView: View {
     @State private var run: Task<Void, Never>?
     /// A first or milestone on the pill: it hugs its words and the tick (hello-drop 02).
     @State private var moment: HelloMoment?
+    /// Your post's line has held: the same pill now offers to send it (BP app backlog 72).
+    @State private var offering = false
     @State private var tick = 0
     @State private var confetti = 0
     /// A final's confetti colours (empty: BP's).
@@ -478,6 +487,12 @@ struct HelloDropView: View {
     /// More than any phone's safe area top: hidden, the pill waits this far above it.
     static let offscreen: CGFloat = 100
     static let side: CGFloat = 12
+    /// The offer's Send (BP app backlog 72): Follow's 32 pt list pill, 16 pt each side of its word, 12 pt after the
+    /// words and 12 pt in from the pill's right edge (the tick pill's 12 pt past its ball).
+    static let sendHeight: CGFloat = 32
+    static let sendPad: CGFloat = 16
+    static let sendGap: CGFloat = 12
+    static let sendTarget: CGFloat = 44
     static let holdHello: Duration = .seconds(1.2)
     /// 4 s; 10 s with VoiceOver on, so there's time to reach it and open it. DEBUG
     /// `-hello-drop-hold` keeps it 10 s too, so a recorded tap lands on the message.
@@ -574,6 +589,14 @@ struct HelloDropView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(step == .message && moment == nil ? .isButton : [])
                 .accessibilityValue(rows == nil ? "" : expanded ? "Open" : "Closed")
+                .accessibilityActions {
+                    if offering, let send = said?.send {
+                        Button(NewPostCopy.send) {
+                            ShareCenter.shared.present(send.payload)
+                            dismiss()
+                        }
+                    }
+                }
             if expanded, let rows {
                 list(rows)
                     // A list that fits doesn't scroll, so a swipe up on its rows sends the pill away too.
@@ -625,7 +648,8 @@ struct HelloDropView: View {
                         lineWords(said, photos: 3)
                     }
                 }
-                .padding(.horizontal, Self.lead)
+                .padding(.leading, Self.lead)
+                .padding(.trailing, offering ? Self.sendGap : Self.lead)
                 .frame(maxWidth: expanded ? .infinity : nil)
                 .overlay(alignment: .trailing) {
                     if expanded { chevron("chevron.up").padding(.trailing, Self.chevronInset) }
@@ -636,16 +660,65 @@ struct HelloDropView: View {
         }
     }
 
-    /// A line's picture, words and, for a count, its chevron; `photos` 0 leaves the picture out.
+    /// Words out in 0.12 s, the new ones in over 0.2 s after them: the hello's change, and the offer's (backlog 72).
+    private static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.2).delay(0.12)),
+                                                       removal: .opacity.animation(.easeOut(duration: 0.12)))
+
+    /// A line's picture, words and, for a count, its chevron; `photos` 0 leaves the picture out. Offering, the words
+    /// ask to send your post and Send follows them.
     private func lineWords(_ said: HelloDrop.Message, photos: Int) -> some View {
         HStack(spacing: Self.gap) {
             if !expanded, photos > 0 { picture(said, photos: photos) }
-            Text(said.text)
+            words(offering ? NewPostCopy.ask : said.text)
                 .font(.sansSemibold(15))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .id(offering)
+                .transition(Self.swap)
             if rows != nil, !expanded { chevron("chevron.down") }
+            if offering, let send = said.send {
+                sendButton(send)
+                    .padding(.leading, Self.sendGap - Self.gap)
+                    .transition(Self.swap)
+            }
         }
+    }
+
+    /// A line's words; "BlockParty." ending one is the logo art (taste.md 2026-11-18; BP app backlog 72).
+    @ViewBuilder
+    private func words(_ text: String) -> some View {
+        if text.hasSuffix(Self.appName), text.count > Self.appName.count {
+            HStack(spacing: Self.logoGap) {
+                Text(text.dropLast(Self.appName.count).trimmingCharacters(in: .whitespaces))
+                BlockPartyWordmark(height: Self.logoHeight)
+            }
+        } else {
+            Text(text)
+        }
+    }
+
+    /// The logo in a 15 pt line: cap height to descender, as the words' (picked), a space's width before it.
+    private static let appName = "BlockParty."
+    private static let logoHeight: CGFloat = 14
+    private static let logoGap: CGFloat = 4
+
+    /// Ink, its word white: it opens the post's share sheet, as every share does (taste.md 2026-11-19).
+    private func sendButton(_ send: HelloItem.Post.Share) -> some View {
+        Button {
+            ShareCenter.shared.present(send.payload)
+            dismiss()
+        } label: {
+            Text(NewPostCopy.send)
+                .font(.displaySemi(15))
+                .foregroundStyle(Hue.surface.onLightCanvas)
+                .padding(.horizontal, Self.sendPad)
+                .frame(height: Self.sendHeight)
+                .background(Hue.ink.onLightCanvas, in: Capsule())
+                // 44 pt to the finger, 32 pt to the eye: a tap just off it still sends, not opens the post.
+                .padding(.vertical, (Self.sendTarget - Self.sendHeight) / 2)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
     }
 
     /// The picture at the line's left: a person or a news photo round, a logo on its white disc (with none, the
@@ -885,6 +958,13 @@ extension HelloDropView {
             said = message
             withAnimation(comeIn) { step = .message }
             AccessibilityNotification.Announcement(message.text).post()
+            // Your post's line holds, then the same pill turns into the offer, and stays its 4 s (backlog 72).
+            if message.send != nil {
+                try? await Task.sleep(for: Self.holdHello)
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? Motion.smooth : Motion.bentoExpand) { offering = true }
+                AccessibilityNotification.Announcement(NewPostCopy.ask).post()
+            }
             if let colors = message.confetti {
                 try? await Task.sleep(for: .seconds(0.3))
                 confettiColors = colors
@@ -916,6 +996,7 @@ extension HelloDropView {
             dragY = 0
             expanded = false
             said = nil
+            offering = false
             moment = nil
             tick = 0
             run = nil

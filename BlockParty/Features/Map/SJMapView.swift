@@ -23,6 +23,7 @@
 
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 // `@_spi(Restricted)`: the ONE restricted symbol used is `LogoViewOptions.visibility`,
 // which hides the Mapbox wordmark (Jesse's 2026-08-14 call).
 @_spi(Restricted) import MapboxMaps
@@ -379,20 +380,63 @@ struct SJMapView: View {
         func makeCoordinator() -> Coordinator { Coordinator() }
 
         func makeUIView(context: Context) -> UIView {
-            let view = UIView()
+            let view = Strip()
+            view.fingers = context.coordinator.fingers
             view.addGestureRecognizer(UIPanGestureRecognizer(target: context.coordinator,
                                                              action: #selector(Coordinator.pan(_:))))
             return view
+        }
+
+        /// The strip, which puts the finger count on its window: the pan sees only the strip's own touches.
+        final class Strip: UIView {
+            var fingers: Fingers?
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                guard let fingers else { return }
+                fingers.view?.removeGestureRecognizer(fingers)
+                window?.addGestureRecognizer(fingers)
+            }
+        }
+
+        /// Counts the fingers on the whole window and takes none of them: it never recognizes, never delays or
+        /// cancels a touch, and lets every other gesture run beside it.
+        final class Fingers: UIGestureRecognizer, UIGestureRecognizerDelegate {
+            private(set) var down = 0
+            override init(target: Any?, action: Selector?) {
+                super.init(target: target, action: action)
+                cancelsTouchesInView = false
+                delaysTouchesBegan = false
+                delaysTouchesEnded = false
+                delegate = self
+            }
+            override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { down += touches.count }
+            override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
+            override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
+            private func lift(_ touches: Set<UITouch>) {
+                down = max(0, down - touches.count)
+                if down == 0 { state = .failed }
+            }
+            override func reset() { down = 0 }
+            func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
         }
 
         func updateUIView(_ view: UIView, context: Context) { context.coordinator.strip = self }
 
         final class Coordinator: NSObject {
             var strip: TouchStop?
+            let fingers = Fingers(target: nil, action: nil)
 
             /// Measured in the window, as the strip moves down with the finger.
             @objc func pan(_ pan: UIPanGestureRecognizer) {
                 let down = max(0, pan.translation(in: pan.view?.window).y)
+                // A second finger anywhere makes it a pinch, never a pull: a pinch in whose top finger started here
+                // moved that finger down and closed the map (happening-now 11). Off and on cancels the pull, which
+                // springs back.
+                if fingers.down > 1, pan.state == .began || pan.state == .changed {
+                    pan.isEnabled = false
+                    pan.isEnabled = true
+                    return
+                }
                 switch pan.state {
                 case .began, .changed: strip?.onPull(down)
                 case .ended: strip?.onLetGo(down, pan.velocity(in: pan.view?.window).y)

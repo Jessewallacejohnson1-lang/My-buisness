@@ -492,6 +492,9 @@ class Unsent:
     def storage_put(self, path, data, content_type='image/webp'):
         self.calls.append(('PUT', path, data))
 
+    def storage_overwrite(self, path, data, content_type):
+        self.calls.append(('OVERWRITE', path, data))
+
 
 KINDS = ('photo', 'logo', 'scene', 'event', 'flyer', 'news', 'action')  # action: a team's game photo, entry 'team-<id>' (game-card 41)
 EVENT_KINDS = ('event', 'flyer')  # an Event's own picture: it names its Event and takes no slot of its place

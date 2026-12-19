@@ -46,8 +46,17 @@ final class ChatBook {
         if !live { chats = [] }
         #if DEBUG
         if !live, LaunchFlags.has(.chatSamples) { chats = Chat.samples(now: Date()) }
+        // `-group-admin chat|chat-empty`: the sample Group's chat, and nothing read over it.
+        if let sample = Chat.sampleGroup(LaunchFlags.value(.groupAdmin)) {
+            chats = [sample]
+            samplesOnly = true
+        }
         #endif
     }
+
+    #if DEBUG
+    @ObservationIgnored private var samplesOnly = false
+    #endif
 
     /// The chats themselves, less your Requests.
     var messages: [Chat] { (chats ?? []).filter { !$0.request && ($0.kind != .going || $0.card != nil) } }
@@ -82,6 +91,9 @@ final class ChatBook {
 
     func refresh() async {
         guard live, db.auth.userId != nil else { return }
+        #if DEBUG
+        if samplesOnly { return }
+        #endif
         latestRead &+= 1
         let thisRead = latestRead
         do {
@@ -135,6 +147,20 @@ final class ChatBook {
         chats = live ? nil : []
         failed = false
         mayGroupChat = false
+    }
+
+    /// A chat comes on screen (its page, or a Group page's Group chat tab): its banners stop, its typing dots start, and
+    /// the read marks it read, which takes its dot.
+    func show(_ thread: ChatThread) async {
+        open = thread
+        thread.startTyping()
+        await thread.read()
+    }
+
+    /// It leaves the screen, its page still up behind another or a Group page on Details: banners come again.
+    func hide(_ thread: ChatThread) {
+        thread.stopTyping()
+        if open === thread { open = nil }
     }
 
     /// Read on screen, so its dot goes at once.
@@ -207,6 +233,10 @@ final class ChatThread {
     /// You're the host: whatever you write is an update.
     let isHost: Bool
     @ObservationIgnored private var joined = false
+    #if DEBUG
+    /// The sample Group's (`ChatThread.sample`): nothing is read or sent.
+    @ObservationIgnored private var sample = false
+    #endif
     @ObservationIgnored private var channel: RealtimeClient?
     @ObservationIgnored private var lastTyping = Date.distantPast
     @ObservationIgnored private var typingEnds: [String: Task<Void, Never>] = [:]
@@ -244,6 +274,9 @@ final class ChatThread {
     var isRoom: Bool { goingEvent != nil || club != nil }
 
     func read() async {
+        #if DEBUG
+        if sample { if let chatID { book?.markedRead(chatID) }; return }
+        #endif
         if isRoom, !joined {
             do {
                 let id = try await join()
@@ -381,6 +414,9 @@ final class ChatThread {
             withAnimation(ChatMotion.rise) { messages.append(message) }
             Haptics.light()
         }
+        #if DEBUG
+        if sample, let i = messages.firstIndex(where: { $0.id == message.id }) { messages[i].state = .sent; return }
+        #endif
         do {
             let draft = try await draft(for: message)
             let sent = try await api.send(chat: chatID, to: chatID == nil ? person : nil, client: message.id,
@@ -606,7 +642,50 @@ enum ChatWords {
 }
 
 #if DEBUG
+extension ChatThread {
+    /// INVENTED, for `-group-admin chat|chat-empty` (BP app start-a-group 14): the sample Group's chat, read and sent
+    /// on this phone only. Six messages among the sample neighbours, two of them yours and one an Event; none for
+    /// `empty`.
+    static func sample(api: ChatAPI, book: ChatBook, club: String, empty: Bool, now: Date = .now) -> ChatThread {
+        let thread = ChatThread(api: api, me: "sample:me", chat: Chat.sampleGroupID, book: book, club: club)
+        thread.sample = true
+        thread.joined = true
+        thread.loaded = true
+        guard !empty else { return thread }
+        let marlene = Neighbor.samples.first { $0.displayName == "Marlene Ostendorf" }
+        let dale = Neighbor.samples.first { $0.displayName == "Dale Brunner" }
+        let card = DailyEvent.suggestionSamples(on: now).first?.item
+        func said(_ id: String, _ who: Neighbor?, _ content: ChatMessage.Content, minutes: Double) -> ChatMessage {
+            ChatMessage(id: "sample-\(id)", serverID: "sample-\(id)", senderID: who?.id.lowercased() ?? "sample:me",
+                        content: content, at: now.addingTimeInterval(-minutes * 60), sender: who)
+        }
+        thread.messages = [
+            said("1", dale, .text("Quilt squares are all cut. Forty of them!"), minutes: 95),
+            said("2", dale, .text("Bringing them Tuesday"), minutes: 94),
+            said("3", nil, .text("Amazing. I'll bring the iron"), minutes: 60),
+            said("4", nil, .event(card), minutes: 59),
+            said("5", marlene, .text("Count me in for that"), minutes: 3),
+            said("6", marlene, .text("Who's bringing the good scissors Tuesday?"), minutes: 2),
+        ]
+        return thread
+    }
+}
+
 extension Chat {
+    static let sampleGroupID = "sample-chat"
+
+    /// The sample Group's chat on your list, for `-group-admin chat` (unread, so the tab's dot shows on Details) and
+    /// `chat-empty` (nothing said yet); nil for anything else.
+    static func sampleGroup(_ state: String?) -> Chat? {
+        guard state == "chat" || state == "chat-empty" else { return nil }
+        let said = state == "chat"
+        return Chat(chatId: sampleGroupID, kind: .club, name: nil, others: [], lastKind: "text",
+                    lastBody: said ? "Who's bringing the good scissors Tuesday?" : nil, lastMine: false,
+                    lastSender: said ? "Marlene Ostendorf" : nil,
+                    lastAt: ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(said ? -120 : 0)), unread: said,
+                    request: false, waiting: false, event: nil, lastHost: nil, isHost: nil, lights: nil, clubId: "sample-group")
+    }
+
     /// INVENTED, for `-chat-samples`: six chats with the sample neighbours and the Daily samples' Events, newest first,
     /// three unread, as the Friends tab's Chats and Going chats show them (BP app friends 11).
     static func samples(now: Date) -> [Chat] {

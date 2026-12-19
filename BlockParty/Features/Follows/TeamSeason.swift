@@ -206,6 +206,11 @@ nonisolated enum TeamSeasonWords {
     /// A meet sport (its results are Meets): "Next meet", "No results yet" in place of a game's words.
     static func isMeetSport(_ season: TeamSeason) -> Bool { season.scoring != nil }
 
+    /// The page's title: "Saint John's Football"; a starred program's tab and card say it the same (friends 18).
+    static func title(short: String, activity: String) -> String {
+        "\(short) \(sportName(activity))".trimmingCharacters(in: .whitespaces)
+    }
+
     /// The league's "Swim & Dive - Girls" as a person says it: "Girls Swim & Dive".
     static func sportName(_ name: String) -> String {
         guard let r = name.range(of: #"\s+-\s+(Girls|Boys)$"#, options: .regularExpression) else { return name }
@@ -333,9 +338,7 @@ struct TeamSeasonPage: View {
     /// The Town's colleges, whose teams keep Follow; a high school's or younger team gets a star (BP app team-pages 07,
     /// Jesse 2026-12-09). A new town adds its own, as the Town feed's `own_teams`.
     static let colleges: Set<String> = ["saint-johns", "saint-benedict"]
-    private var title: String {
-        "\(short) \(TeamSeasonWords.sportName(route.activity.name))".trimmingCharacters(in: .whitespaces)
-    }
+    private var title: String { TeamSeasonWords.title(short: short, activity: route.activity.name) }
     /// The school's short name and logo: the page it came from, else `team_season`'s (a page opened
     /// from a link carries neither).
     private var short: String { route.team.short.isEmpty ? (model.season?.team.short ?? "") : route.team.short }

@@ -34,7 +34,7 @@ final class BusinessClaimTests: XCTestCase {
         await flow.search()
         XCTAssertEqual(flow.matches?.map(\.entryId), ["bad-habit-brewing"])
         flow.pick(flow.matches![0])
-        XCTAssertEqual(flow.step, .match, "Is this your business? first, with its picture and name")
+        XCTAssertEqual(flow.step, .match, "Is this yours? first, with its picture and name")
         flow.confirm()
         XCTAssertEqual(flow.step, .confirm)
         flow.local = " Owner@badhabitbeer.com"
@@ -108,10 +108,26 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertNil(owner.mark, "waiting: never posts as it")
         XCTAssertEqual(owner.mine?.face, logo, "but You shows it while Jesse checks")
 
+        // codebase-health-4 01: a page you run reads its mark by the one rule too (`page_mark`), a logo or a photo.
         server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
-        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival","picture":"https://x/fest.jpg"}]"#)
+        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival"}]"#)
+        server.answers["rpc/page_mark"] = .init(body: #"{"url":"https://x/fest-logo.png","kind":"logo","hue":30}"#)
         await owner.refresh()
-        XCTAssertEqual(owner.mark, PlacePicture(url: URL(string: "https://x/fest.jpg")!, kind: .photo))
+        XCTAssertEqual(owner.mark?.url, URL(string: "https://x/fest-logo.png"))
+        XCTAssertEqual(owner.mark?.kind, .logo)
+        XCTAssertEqual((server.lastBody as? [String: String])?["p_page"], "9f0c")
+        XCTAssertEqual(owner.linked?.name, "Millstream Arts Festival")
+        server.answers["rpc/page_mark"] = .init(body: #"{"url":null,"kind":null}"#)
+        await owner.refresh()
+        XCTAssertNil(owner.mark, "no picture: its letter")
+    }
+
+    /// codebase-health-4 01: the setup's Find draws a match's picture by its kind, so a logo only in a Place's photos is
+    /// a logo, not a photo cut to a circle; no picture, its letter.
+    func testAMatchsPictureKeepsItsKind() throws {
+        let rows = try Supabase.decode(Data(#"[{"entry_id":"a","name":"A","logo_url":"https://x/a.png","picture_kind":"logo"},{"entry_id":"b","name":"B","logo_url":"https://x/b.jpg","picture_kind":"photo"},{"entry_id":"c","name":"C","logo_url":null,"picture_kind":null}]"#.utf8), as: [PlaceMatch].self)
+        XCTAssertEqual(rows.map { $0.picture?.kind }, [.logo, .photo, nil])
+        XCTAssertEqual(rows[0].picture?.url, URL(string: "https://x/a.png"))
     }
 
     /// business-accounts 14: switched to your Place, You is its page; switched back or waiting, your Profile; a Place
@@ -299,7 +315,7 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertTrue(store.tooYoung)
     }
 
-    // MARK: - Not here? Add your business (business-accounts 05)
+    // MARK: - Not here? Add it (business-accounts 05)
 
     func testNotHereAddsWithFindsWordsAndWaits() async {
         let server = FakeServer()
@@ -373,7 +389,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.addName = "Bad Habit Brewing Company"
         flow.addStreet = "25 College Ave N"
         await flow.propose()
-        XCTAssertEqual(flow.step, .match, "Is this your business?")
+        XCTAssertEqual(flow.step, .match, "Is this yours?")
         XCTAssertEqual(flow.picked?.entryId, "bad-habit-brewing")
     }
 
@@ -498,6 +514,24 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(flow.step, .add(.intro))
         flow.addBack()
         XCTAssertEqual(flow.step, .find)
+    }
+
+    /// "I didn't get the code" waits a minute after each code (BP app onboarding-fixes 07): ten taps send one.
+    func testTenTapsOfIDidntGetTheCodeInAMinuteSendOne() async {
+        let server = FakeServer()
+        server.answers["rpc/claim_place"] = .init(body: #""waiting""#)
+        server.answers["rpc/send_claim_code"] = .init(body: #""owner@badhabitbeer.com""#)
+        let flow = flow(server, start: .place(badHabit))
+        flow.local = "owner"
+        await flow.send()
+        XCTAssertEqual(flow.step, .code)
+        XCTAssertTrue(flow.resendWait.waiting, "greyed out for the first code's minute")
+        for _ in 0..<10 { await flow.resend() }
+        XCTAssertEqual(called(server).filter { $0 == "send_claim_code" }.count, 1, "Send's code only")
+        flow.resendWait.start(from: Date().addingTimeInterval(-ResendWait.wait))
+        for _ in 0..<10 { await flow.resend() }
+        XCTAssertEqual(called(server).filter { $0 == "send_claim_code" }.count, 2, "one more once the minute is up")
+        XCTAssertEqual(flow.line, "Sent again.")
     }
 
     func testCategoriesAreEachKindOnceByItsWords() {

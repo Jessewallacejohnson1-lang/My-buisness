@@ -162,12 +162,12 @@ struct SwitchName: View {
 private struct PlacePageSkeleton: View {
     var body: some View {
         GeometryReader { geo in
-            let cover = geo.size.width / BusinessPage.heroAspect
+            let cover = BusinessPage.edge(width: geo.size.width, top: 0, cover: true)
             VStack(alignment: .leading, spacing: 0) {
                 SkeletonBlock(cornerRadius: 0).frame(height: cover)
-                SkeletonCircle(diameter: ProfileMetric.picture)
+                SkeletonCircle(diameter: BusinessPage.logoDisc)
                     .overlay(Circle().stroke(Hue.paper, lineWidth: 4))
-                    .padding(.top, -ProfileMetric.picture / 2)
+                    .padding(.top, -BusinessPage.logoDisc / 2)
                     .padding(.leading, ProfileMetric.pictureSide)
                 VStack(alignment: .leading, spacing: 12) {
                     SkeletonLine(widthFraction: 0.6, height: 26)

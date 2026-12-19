@@ -16,7 +16,7 @@ nonisolated enum LaunchFlags {
         case appearanceDemo = "-appearance-demo"
         /// `-business-setup` (with `-town-samples`) opens the business setup at Find your business once the app is up,
         /// as a business sign-up does; `-business-setup <entry>` opens it at Confirm it's yours for that Place, as its
-        /// page's "Is this your business?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
+        /// page's "Is this yours?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
         /// Habit Brewing with an email at badhabitbeer.com, a salon has none; the code 123456 links, any other is wrong.
         case businessSetup = "-business-setup"
         /// `-claim waiting|linked|turned_down` (with `-town-samples`): this account's Claim on Bad Habit Brewing waits
@@ -101,8 +101,8 @@ nonisolated enum LaunchFlags {
         case feedScrolled = "-feed-scrolled"
         /// `-feed-scrolled-y <pt>` picks where the feed's jump lands (and jumps on its own, without `-feed-scrolled`),
         /// so a state inside the 44 pt fade band can be held still. It jumps again once the live list is in, so
-        /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it
-        /// (town-feed 23).
+        /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it,
+        /// the mix (town-feed 92).
         case feedScrolledY = "-feed-scrolled-y"
         /// `-forget-photos` empties the kept photos and logos (the feed's photo cache and the logo cache) at launch, so
         /// a `-read-ahead-log` count of `READY` and `BLANK` lines starts cold on a phone that can't be wiped (tab-lag
@@ -133,25 +133,31 @@ nonisolated enum LaunchFlags {
         /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every
         /// search fails under `-town-offline`.
         case friendsWords = "-friends-words"
-        /// `-start-group <name>` opens the Friends tab's New group sheet with that name typed and a bundled photo
-        /// picked, since nothing types on the simulator (BP app start-a-group 02); add `-open-friends` to start on that
-        /// tab. Add `-group-invite` to land past Create on Invite friends, or `-group-admin` to open the sample Group's
-        /// page inside the sheet.
+        /// `-start-group <name>` opens the Friends tab's Start a group sheet with that name typed and a bundled photo
+        /// picked, since nothing types on the simulator (BP app start-a-group 02, 12); add `-open-friends` to start on
+        /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
+        /// Group's page inside it.
         case startGroup = "-start-group"
-        /// `-group-admin admin|member|private|waiting|edit|hand|close|event|meets` opens a sample Group's page (Joetown
-        /// Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that sheet once New group is up):
-        /// `admin` yours to run (the ••• beside Share); `member` a member's (none); `private` a private Group's;
-        /// `waiting` one still on its checks, which ask before you leave; `edit` Edit group open over it; `hand` Edit
+        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets|chat|chat-empty|teen` opens a
+        /// sample Group's page (Joetown Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that
+        /// sheet once New group is up): `admin` yours to run, its two Invited faces shown (start-a-group 13); `member` a
+        /// member's, its Admin the first sample neighbour; `private` a member's private Group; `waiting` one still on its
+        /// checks, which ask before you leave; `requests` yours, private, with 2 Join requests; `empty` yours with nothing
+        /// planned (Coming up's week); `outsider` a public one you're not in (Join group); `asker` a private one you're
+        /// not in (Ask to join); `edit` Edit group open over it; `hand` Edit
         /// group on the Admin row's hand-over question; `close` on Close group's question. The sample neighbours are
         /// its members, two of them (Junie and Dale) picked under Members I pick. Its Calendar (start-a-group 05) has
         /// invented Tuesday get-togethers at 6:30 PM for four months and two Events (Holiday quilt swap and Mending
         /// clinic); `event` opens its + (New event with the Group as host) and `meets` opens Edit when you meet, on its
         /// Tuesdays at 6:30 PM. As `admin`, a long press on an Event in the picked day's list offers Remove event,
-        /// which takes it off the page only.
+        /// which takes it off the page only. A member's Group chat tab (start-a-group 14), reading and sending nothing: `chat`
+        /// opens on it with six invented messages (its dot on Details, unread till the tab opens), `chat-empty` with none
+        /// (the Group started today 9:40 AM), `teen` has no tab (the chat hidden), and `waiting`'s tab says it opens once
+        /// the Group is checked.
         case groupAdmin = "-group-admin"
-        /// `-group-invite list|code` (with `-start-group`) lands past Create on Invite friends (Share link, Copy link,
-        /// Code) for an invented Group with the `-start-group` name, nothing written; `code` opens its Code sheet too
-        /// (start-a-group 07).
+        /// `-group-invite list|code` (with `-start-group`) pushes Invite friends inside the Start a group sheet, nothing
+        /// sent (start-a-group 12). `code` also opens Code at once wherever the Group page's invite ways show
+        /// (`GroupInviteWays`, start-a-group 07).
         case groupInvite = "-group-invite"
         /// `-header-collapsed` pins the Town bar to its scrolled-away state: the wordmark, the map disc and the bell
         /// gone, the band left to the feed and its soft edge gradient, and the tab bar resting small as on a scroll
@@ -257,6 +263,10 @@ nonisolated enum LaunchFlags {
         /// puts the cursor at their end, so words ending in `@b` show the `@` row (town-feed 60; your friends are the
         /// sample ones under `-town-samples`). Opening a post to edit, it replaces that post's words too.
         case newPostWords = "-new-post-words"
+        /// `-post-answer yes|no` makes New post's Post save nothing and the check answer as told without being asked, so
+        /// the Post button's check and "You posted" (yes; its tap finds no post and opens Town), or its shake and "Your
+        /// post didn't go up" (no, "Keep it kind."), are recorded with no live data (BP app backlog 64).
+        case postAnswer = "-post-answer"
         /// `-notice-samples` fills the bell's screen and the hello pill's memory with the sample changes (a moved
         /// Kennedy volleyball game, Apollo's Fall Concert and more) and Marlene's sample post naming you 5 minutes ago,
         /// which opens on its own page (town-feed 60), kept apart from the phone's real ones. Pair it with
@@ -282,6 +292,14 @@ nonisolated enum LaunchFlags {
         /// that no a second after the tap, with its shake and line, no sheet and nothing sent (onboardings 25, 39):
         /// `offline` gives the offline line, any other word the taken line.
         case signInRefused = "-sign-in-refused"
+        /// `-log-in-no-account` (with `-onboarding -onboarding-account logIn`): Continue with Apple or Google answers as
+        /// a way with no finished account, so "No account found" opens over Log in (BP app onboarding 68); no sheet,
+        /// nothing signed in or sent, and Log in another way only closes it.
+        case logInNoAccount = "-log-in-no-account"
+        /// `-sign-up-taken` (with `-onboarding -onboarding-account create`): Create account's password is filled and its
+        /// Next answers as an email that already has an account, so "You already have an account" opens (BP app
+        /// onboarding 69); nothing is sent.
+        case signUpTaken = "-sign-up-taken"
         /// `-open-business <place id>` (with `-open-tab search`) pushes that Place's page once Search has read its places,
         /// so a place-photos check needs no scrolling; the id is its
         /// `places.id` or its Google `place_id`, with or without `p:`, and a place with no page of its own opens nothing. Its logo, read from the
@@ -296,8 +314,10 @@ nonisolated enum LaunchFlags {
         /// `FrameGapLog: open cycle found no Town cards` if none come. Its opens write nothing: no Event open counted,
         /// no chat opened, the bell's dot and the hello pill left as they were.
         case openCycle = "-open-cycle"
-        /// `-open-event <id>` pushes that Event's page once the Town feed has it (`e1` to `e7` under `-town-samples`,
-        /// or a live Event's id), so a photo check needn't scroll for it; it looks for about 30 s, then gives up. Under
+        /// `-open-event <id>` pushes that Event's page as its link does, once the Splash screen is over (`e1` to `e7`
+        /// under `-town-samples`, or a live Event's id), so a photo check needn't scroll for it: the Town feed is read
+        /// once more when it lacks it, and an Event still missing opens Town, letting go of any page opened before it
+        /// (codebase-health-4 07). Under
         /// `-town-samples` the samples are `e1` the park concert, `e2` the Farmers Market, `e3` the trail cleanup, `e4`
         /// the organ recital, `e5` the council meeting, `e6` the choral concert, `e7` the pancake breakfast
         /// (`-town-spots` adds their days and places).
@@ -306,7 +326,8 @@ nonisolated enum LaunchFlags {
         /// its first, as a neighbour's Event at several places shows them, without reading them from the server
         /// (town-feed 54).
         case eventMorePlaces = "-event-more-places"
-        /// `-event-weather` gives the Location of any Event page that would show weather a sample hour (snow, 22°) and a
+        /// `-event-weather` gives the Location of any Event page that would show weather, and Search's map card
+        /// (happening-now 12), a sample hour (snow, 22°) and a
         /// drawn Apple Weather mark without asking WeatherKit, which a simulator build without the app's signature can't
         /// reach (BP app inside-cards 38): for frames of the look only, never for the number.
         case eventWeather = "-event-weather"
@@ -317,7 +338,7 @@ nonisolated enum LaunchFlags {
         /// Add friend, Cancel, Confirm and Delete fail and `-friends-limit` makes Add friend hit the daily limit.
         case openFriends = "-open-friends"
         /// `-open-map` raises the map on launch, a full-screen cover with its own close X (BP app
-        /// references/map-reset); its real ways in are taps (the Town bar's map button, the round map on a Profile), so
+        /// references/map-reset); its real ways in are taps (Search's small map, an Event page's map), so
         /// this is the only headless way into it. The `-map-*` flags set its camera, clock and open card.
         case openMap = "-open-map"
         /// `-open-notifications` raises the screen behind the bell, whose only real way in is a tap; `-notice-samples`
@@ -328,7 +349,7 @@ nonisolated enum LaunchFlags {
         /// Town's, City Council Meeting on the City's, also the City Council board's meeting) carries a hearted card
         /// with 12 hearts, so its Event page shows the heart red from the row's card alone (inside-cards 27).
         case openPage = "-open-page"
-        /// `-open-profile` opens the You tab, your Profile (BP app five-tabs 03), as `-open-tab you` does. Add
+        /// `-open-profile` pushes your Profile over Town (BP app five-tabs 03, you-tab 17), as `-open-tab you` does. Add
         /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
         /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
         /// sample plans, your counts show 24 friends and 9 following, the share circle, Edit profile and the round map
@@ -338,7 +359,7 @@ nonisolated enum LaunchFlags {
         /// Going; under `-town-offline` the plans without the counts. A Profile has no cover.
         case openProfile = "-open-profile"
         /// `-open-tab town|insights|friends|search|you` opens the app on that tab (`insights` only on an Owner's bar;
-        /// any other value, or no flag, opens Town; `-open-profile` wins and opens You). `town` is the Town feed
+        /// any other value, or no flag, opens Town). `town` is the Town feed
         /// inside `TownView`'s scroll under `TownBar`: it reads `get_town_feed` (the Town's approved Events, found ones
         /// included, in the database's order) in DEBUG as in release, so with none to show it shows the empty state.
         /// `friends` opens the Friends tab, its week on top (five-tabs 17). `search` opens Search, whose places load
@@ -349,8 +370,8 @@ nonisolated enum LaunchFlags {
         /// whose Join group follows the samples and offline flags (under `-town-samples` it writes nowhere); typed
         /// words find real neighbours, or the sample ones under `-town-samples`, and the schools and their activities,
         /// an activity with its star (under `-town-samples` a star follows nowhere); recents start from the mockup's
-        /// five until something is searched. `you` is your Profile (five-tabs 03). `-open-tab map` is dead: the map is
-        /// no longer a tab.
+        /// five until something is searched. `you` opens Town with your Profile pushed over it, as `-open-profile` does
+        /// (you-tab 17: You left the bar for the round button). `-open-tab map` is dead: the map is no longer a tab.
         case openTab = "-open-tab"
         /// `-open-team <uuid>` pushes the page of the local school with that id (school-activities 02).
         case openTeam = "-open-team"
@@ -389,9 +410,9 @@ nonisolated enum LaunchFlags {
         /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
         /// chrome outside onboarding can be screenshotted.
         case profileEditInterests = "-profile-edit-interests"
-        /// `-linkedin-ask` opens Connect LinkedIn once the tabs are up, as for someone who picked Business & networking
-        /// before it asked (BP app friends 10).
-        case linkedinAsk = "-linkedin-ask"
+        /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
+        /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
+        case linkedinRow = "-linkedin-row"
         /// `-linkedin-paste <text>` pastes those words 2 s after any Connect LinkedIn card opens, as its Paste would:
         /// Apple's Paste button takes no simulated tap (friends 10).
         case linkedinPaste = "-linkedin-paste"
@@ -399,8 +420,8 @@ nonisolated enum LaunchFlags {
         /// Profile at launch. It reads the live queue, so it shows entries only for an admin's account;
         /// `-review-queue-preview` shows the queue with no account.
         case profileModeration = "-profile-moderation"
-        /// `-profile-settings` (with `-open-tab you` or `-open-profile`) opens You's Settings, on the stack from the
-        /// first frame as a page put back is. `-profile-bottom` also scrolls it to Log out.
+        /// `-profile-settings` opens your Profile and its Settings over it, on the stack from the first frame as a page
+        /// put back is. `-profile-bottom` also scrolls it to Log out.
         case profileSettings = "-profile-settings"
         /// `-read-ahead-log` prints one line each time a photo or logo comes on screen, with its address: `ReadAhead:
         /// READY <kind> <url>` when it is drawn in its first frame, `ReadAhead: BLANK <kind> <url>` when it still has
@@ -432,6 +453,9 @@ nonisolated enum LaunchFlags {
         /// discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live public Events from
         /// `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
         case searchChip = "-search-chip"
+        /// `-search-no-friends-going` (with `-open-tab search` and `-town-samples`) gives All's friends row no friend
+        /// Going, so it shows Suggested for you, the sample neighbours' cards (BP app backlog 75).
+        case searchNoFriendsGoing = "-search-no-friends-going"
         /// `-search-focus` (with `-open-tab search`) opens Search on the recents, as after a tap on the field
         /// (`-search-words` opens that way too).
         case searchFocus = "-search-focus"
@@ -445,7 +469,7 @@ nonisolated enum LaunchFlags {
         /// `-share-demo [<words>]` opens the share sheet (BP app share-sheet 01) on the Town feed's first Event with a
         /// photo, once the feed is in (it waits about 10 s at most), else on a plain Farmers Market. With words after
         /// it, it takes the first Event with a photo whose title holds them, for each picture shape (BP app framed-card
-        /// 05).
+        /// 05), or first a News whose headline holds them, photo or not (framed-card 07).
         case shareDemo = "-share-demo"
         /// `-show-skeletons` shows the loading skeletons full-screen, past the sign-in gate: Comments, the Review queue
         /// and Edit profile, the ones a screen shows while it reads. Loading is a skeleton, never a spinner, and this
@@ -567,6 +591,10 @@ nonisolated enum LaunchFlags {
         /// midnight the earlier ones that began the day before. Use it with `-town-samples` to open a sample Event
         /// page.
         case townPartDay = "-town-part-day"
+        /// `-late-rows <seconds>` (with `-town-part`, `-town-part-day` or `-going-chat`) holds the Schedule's sample parts
+        /// and the Going chat's open read that many seconds after the Event page opens (or you Attend), as a slow
+        /// network brings them, so a recording can scroll About up first and see whether it holds still (card-opens-luma 02).
+        case lateRows = "-late-rows"
         /// `-town-photo <url>` (with `-town-samples` or `-daily-samples`) dresses the first sample card (`e1`) and the
         /// Event of the day samples, the poster's too, in that photo as the Event's own (not shown
         /// whole), for a pale or busy photo no sample has, such as checking the time under the title on a pale gallery
@@ -603,7 +631,8 @@ nonisolated enum LaunchFlags {
         /// `-town-samples` makes every screen show its samples: nothing leaves the phone, every write is answered on
         /// the phone (codebase-health-3 07) and every read in the server's own shape (`SampleAnswers`, 24), the reads open
         /// to everyone as the live server answered on the day they were saved, so Search's places and the Town's Groups
-        /// stay real; `-town-offline` beats it when both are passed.
+        /// stay real (five Groups carry sample members and faces, friends 17); `-town-offline` beats it when both are
+        /// passed.
         /// The Town feed reads `TownFixtures.feedRows`: the sample Events `e1` to `e7` (for `-open-event`), no
         /// postings, views and opens going nowhere; the Farmers Market sample (`e2`) carries a photo saved of its
         /// place, so the credit chip and Report photo show on fixed data. Join and the heart succeed and write nowhere,
@@ -665,6 +694,9 @@ nonisolated enum LaunchFlags {
         /// book club) two days on, so today is empty and the You tab's Agenda shows the next plan under its line, "In 2
         /// days" (you-tab 11).
         case youFreeToday = "-you-free-today"
+        /// `-you-empty` (with `-town-samples`) answers You's Going and Liked reads with nothing, so each tab shows its
+        /// empty line and its Find button (BP app you-tab 16).
+        case youEmpty = "-you-empty"
         /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
         /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without
         /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos
@@ -686,6 +718,9 @@ nonisolated enum LaunchFlags {
     static func values(_ flag: Flag, in arguments: [String]) -> [String] {
         zip(arguments, arguments.dropFirst()).filter { $0.0 == flag.rawValue }.map(\.1)
     }
+
+    /// Every argument the launch passed, for a table tested on its own list as `mode(for:)` is (`Opener.launchOpens`).
+    static var passed: [String] { arguments }
 
     /// Whether the launch passed any flag at all (a screenshot or a UI test run).
     static var any: Bool { arguments.dropFirst().contains { $0.hasPrefix("-") } }

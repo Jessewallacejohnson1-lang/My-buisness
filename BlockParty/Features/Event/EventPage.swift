@@ -7,8 +7,9 @@
 //  at the foot, under a big centred title and the facts in a light tint of that colour; two big round-ended
 //  buttons (Map and the page it was found on), the host's row with Follow, and About in Apple's font. A
 //  flyer stays whole, and with no photo the page is Apple Music's concert page (inside-cards 39): the host's
-//  picture in a big circle with a glossy date tile, the title, Website and the Going chat, the date card, then
-//  Luma's Location with our map, the host, Schedule and About, on the host's colour at Apple Music's darkness.
+//  picture in a big circle with a glossy date tile, the title, Website and the Going chat, About, the date card,
+//  then Luma's Location with our map, the host, Schedule and who's going, on the host's colour at Apple Music's
+//  darkness.
 //  The sizes are `EventLook`'s, off Apple's and Luma's screens. The Attend bar is Meetup's floating
 //  capsule (rsvp-and-groups 02) holding friends' faces, the send and a white "Attend?" (`EventBar`, ticket 18).
 //
@@ -65,24 +66,30 @@ struct EventPage: View {
     /// Each later picture's colour, when the page swipes from the Event's own photo through an exhibit's other pieces
     /// (event-photos 25) to its flyer (town-feed 59), as each lands.
     @State private var pageColors: [URL: UInt32] = [:]
-    /// Those pictures that are pale: their melt ends sooner, as a pale picture's does.
-    @State private var pagePales: [URL: Bool] = [:]
     /// How far the hero is swiped: 0 on its own photo, 1 on the next picture, and so on.
     @State private var heroSwipe: CGFloat = 0
     /// Which picture the hero rests on.
     @State private var heroPage: Int? = 0
     /// Two fingers have lifted the picture (`pinchToZoom`): the buttons over it step aside till it lands.
     @State private var heroLifted = false
+    /// A tap on the picture opens it whole on black (`CoverPhotoViewer`, BP app card-opens-luma 04), as Luma's; on the
+    /// picture the hero rests on, and the hero stays where it was on close, as a business page's.
+    @State private var showingPhotos = false
+    @State private var viewerPage: Int? = 0
+    @Namespace private var photoZoom
     /// The page's width, for the picture's sizes, which scale with it. Width, never height: nothing the
     /// scroll reads back may set its own content size (swift-traps).
     @State private var width: CGFloat = EventLook.mockWidth
+    /// The page's safe area at the top, where the photo card counts its top from (`lookHero`).
+    @State private var safeTop: CGFloat = 62
     /// Apple's add-to-Calendar sheet, from a game's day row, with the entry as it was at the tap: one
     /// called off or ending while the sheet is up keeps its sheet, and Cancel.
     @State private var calendarShown = false
     @State private var adding: CalendarEntry?
     /// A game's page scrolled off its top: its score slides under the clock and the round buttons, so a
-    /// fade of its dark comes in behind them (game-card 08).
-    @State private var scrolled = false
+    /// fade of its dark comes in behind them (game-card 08). A box only the fades read, so leaving the top doesn't
+    /// run the whole page's body again (card-opens-luma 02).
+    @State private var scrolled = Scrolled()
     /// How far down the page is, for coming back to it after a restart (`LeftOff`): its link row
     /// sits low, and that's the tap that leaves the app.
     @State private var position = ScrollPosition()
@@ -110,6 +117,13 @@ struct EventPage: View {
     /// own coordinates: whether opening it scrolls it clear of the bar.
     @State private var smallMapTop: CGFloat = 0
     @State private var visibleBottom: CGFloat = 0
+    /// A finger or a fling is moving the page: the Schedule waits (`waitingParts`) and `holdStill` lets the page be, as
+    /// moving it then makes it jump (card-opens-luma 02). Read only in closures.
+    @State private var moving = false
+    /// The Schedule's parts, read while the page moved: they land once it rests, with what's read held still.
+    @State private var waitingParts: [EventPart]?
+    /// The Schedule's read has just landed, so its next change in height is held still (a picked day's isn't).
+    @State private var partsLanding = false
     /// A game's scoring plays' top in the page's own coordinates, where "Show less" lands the page (game-card 34).
     @State private var playsTop: CGFloat = 0
     /// How far the page can scroll now, as its scroll offset counts it: "Show less" lands no lower than the shorter
@@ -247,7 +261,7 @@ struct EventPage: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > Metric.scrolledAfter } action: { _, now in
-            scrolled = now
+            scrolled.on = now
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             LeftOff.pageY[item.id] = y
@@ -266,7 +280,14 @@ struct EventPage: View {
             if room >= y { landAt = nil }
         }
         // A finger on the page ends the landing, and so does a second: "Read more" mustn't jump it later.
-        .onScrollPhaseChange { _, phase in if phase == .tracking { landAt = nil } }
+        .onScrollPhaseChange { _, phase in
+            if phase == .tracking { landAt = nil }
+            moving = phase != .idle
+            if !moving, let waiting = waitingParts {
+                waitingParts = nil
+                land(waiting)
+            }
+        }
         .task {
             guard landAt != nil else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -283,17 +304,18 @@ struct EventPage: View {
             guard game == nil, !item.found else { return }
             morePlaces = await CommunityAPI(.app).morePlaces(event: item.id)
         }
-        // Location's weather, on the no-photo page with a spot (inside-cards 38); again when its hour turns.
-        .task(id: sun ? weatherHour : nil) {
+        // The weather: Location's on the no-photo page (inside-cards 38), the row under the date and place on the
+        // photo page (inside-cards 42); again when its hour turns.
+        .task(id: weatherAsk) {
             // Its hour gone (over while open): no weather, so no mark either.
             weather = nil
             weatherFailed = false
-            guard sun, let hour = weatherHour, Self.placeText(item) != nil,
-                  case .ourMap(let at)? = EventMapRoute.route(item) else { return }
+            guard let ask = weatherAsk else { return }
             #if DEBUG
-            if LaunchFlags.has(.eventWeather) { weather = .sample; return }
+            if LaunchFlags.has(.eventWeather) { weather = .sample(dark: ask.photo); return }
             #endif
-            let read = await EventWeather.load(at: at, hour: hour)
+            let read = await EventWeather.load(at: CLLocationCoordinate2D(latitude: ask.latitude, longitude: ask.longitude),
+                                               hour: ask.hour, day: ask.day, dark: ask.photo)
             withAnimation(reduceMotion ? nil : Motion.smooth) {
                 weather = read
                 weatherFailed = read == nil
@@ -301,12 +323,13 @@ struct EventPage: View {
         }
         .task(id: item.id) {
             #if DEBUG
-            if LaunchFlags.has(.townPartDay) { parts = EventSchedule.oneDaySamples(.now); return }
-            if LaunchFlags.has(.townPart) { parts = EventSchedule.samples(.now); return }
+            if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
+            if LaunchFlags.has(.townPartDay) { land(EventSchedule.oneDaySamples(.now)); return }
+            if LaunchFlags.has(.townPart) { land(EventSchedule.samples(.now)); return }
             #endif
             // A game never has parts.
             guard game == nil else { return }
-            parts = await CommunityAPI(.app).parts(event: item.id)
+            land(await CommunityAPI(.app).parts(event: item.id))
         }
         .task(id: item.id) {
             // Only a college basketball game's file has player lines, and its plays come first: a high school game has
@@ -326,6 +349,9 @@ struct EventPage: View {
         // The picture runs up under the status bar, and the white page lays out from the screen's top too; a
         // game's page starts below it.
         .ignoresSafeArea(edges: game == nil || gamePhoto != nil ? .top : [])
+        // The page's own safe area at the top, which the back button keeps to: the clock's band on a pushed page, about
+        // nothing in a sheet (Start a group's). Never the scroll's offset or content size (swift-traps).
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         // A game's page is its teams' colors from edge to edge, fixed while the page scrolls over them
         // (game-card 08); an Event's is its picture's colour, near-black at the foot, fixed the same way. With no
         // photo, Apple Music's ground in the host's colour, the same down the page from 600 pt.
@@ -363,16 +389,16 @@ struct EventPage: View {
             if game == nil || gamePhoto != nil {
                 // Near-black until the picture's colour is here, never a grey band (review).
                 let top = sun ? Color(hex: musicGround.top) : wash.map { Color(hex: $0.top) } ?? Hue.gameNight
-                Color.clear
-                    .overlay(alignment: .top) {
-                        LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: EventLook.topFadeSolid),
-                                               .init(color: top.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: EventLook.topFade)
-                    }
-                    .ignoresSafeArea(edges: .top)
-                    .opacity(scrolled ? 1 : 0)
-                    .animation(reduceMotion ? nil : Motion.smooth, value: scrolled)
-                    .allowsHitTesting(false)
+                ScrolledFade(scrolled: scrolled) {
+                    Color.clear
+                        .overlay(alignment: .top) {
+                            LinearGradient(stops: [.init(color: top, location: 0), .init(color: top, location: EventLook.topFadeSolid),
+                                                   .init(color: top.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: EventLook.topFade)
+                        }
+                        .ignoresSafeArea(edges: .top)
+                }
+                .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
@@ -391,12 +417,12 @@ struct EventPage: View {
             // bottom bar's fade turned over.
             .background(alignment: .top) {
                 if game != nil {
-                    LinearGradient(colors: [Hue.gameNight, Hue.gameNight.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .padding(.bottom, -Metric.fadeBelowButtons)
-                        .ignoresSafeArea(edges: .top)
-                        .opacity(scrolled ? 1 : 0)
-                        .animation(reduceMotion ? nil : Motion.smooth, value: scrolled)
-                        .allowsHitTesting(false)
+                    ScrolledFade(scrolled: scrolled) {
+                        LinearGradient(colors: [Hue.gameNight, Hue.gameNight.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .padding(.bottom, -Metric.fadeBelowButtons)
+                            .ignoresSafeArea(edges: .top)
+                    }
+                    .allowsHitTesting(false)
                 }
             }
         }
@@ -423,6 +449,11 @@ struct EventPage: View {
         // A goal's scorer under the score and its play in the list move the rest of the page down together
         // (game-card 09), rather than the page jumping.
         .animation(reduceMotion ? nil : Motion.smooth, value: game?.plays.count)
+        .fullScreenCover(isPresented: $showingPhotos) {
+            CoverPhotoViewer(photos: viewerPhotos, page: $viewerPage,
+                             fallbackAspect: width / photoHeight)
+                .navigationTransition(.zoom(sourceID: "hero", in: photoZoom))
+        }
         .sheet(isPresented: $calendarShown) {
             // Apple's sheet in the phone's own appearance, not the page's dark.
             if let adding { AddToCalendar(entry: adding).environment(\.colorScheme, colorScheme) }
@@ -582,7 +613,7 @@ struct EventPage: View {
         guard let first = photos.first, let url = first.url else { return nil }
         if item.whole, item.image.url == url { return url }
         guard item.flyer == nil, item.pieces.isEmpty, case .placePhoto(_, _, let aspect?, let height?) = first,
-              Self.tooSmall(aspect: aspect, height: height, frame: CGSize(width: width, height: photoHeight),
+              Self.tooSmall(aspect: aspect, height: height, frame: EventLook.card(aspect: aspect, flyer: false, width: width),
                             scale: displayScale) else { return nil }
         return url
     }
@@ -598,72 +629,83 @@ struct EventPage: View {
         return max(frame.width * scale / pixels.width, frame.height * scale / pixels.height) > mostStretch
     }
 
-    /// A flyer's shape, width over height: as it decoded, so it never crops; before that as the database sent
+    /// A picture's shape, width over height: as it decoded, so a flyer never crops; before that as the database sent
     /// it, else square.
-    private var flyerAspect: CGFloat {
-        if let url = flyer, let image = FeedCardImageLoader.shared.largest(for: url), image.height > 0 {
+    private func aspect(of url: URL, _ picture: FeedCardImageSource) -> CGFloat {
+        if let image = FeedCardImageLoader.shared.largest(for: url), image.height > 0 {
             return CGFloat(image.width) / CGFloat(image.height)
         }
-        if case .placePhoto(_, _, let aspect?, _) = photos.first ?? .fallback { return aspect }
+        if case .placePhoto(_, _, let aspect?, _) = picture { return aspect }
         return 1
     }
 
     /// A photo's height at this width: edge to edge, 410 pt on the mock's phone.
     private var photoHeight: CGFloat { EventLook.photoHeight * width / EventLook.mockWidth }
 
-    /// The picture at the top: a photo melting into the page, a flyer whole over its melt, or a logo on its
-    /// disc. Town's heart sits on it, and a photo's credit beside the heart; a flyer's credit goes under it,
-    /// so it never covers the flyer's words. Pulling the page down past its top stretches it from its
-    /// bottom edge, as before (guessed, until Apple Invites' own motion is recorded). An Event with its own
-    /// photo swipes through an exhibit's other pieces and its flyer (`heroPager`, event-photos 25, town-feed 59).
+    /// The picture at the top, a rounded card under the back button, as Luma's (BP app card-opens-luma 01): a photo in its
+    /// own shape or a flyer whole. Town's heart sits on it, and a photo's credit beside the heart; a flyer's credit goes
+    /// under it, so it never covers the flyer's words. An Event with its own photo swipes through an exhibit's other
+    /// pieces and its flyer (`heroPager`, event-photos 25, town-feed 59).
     @ViewBuilder private var lookHero: some View {
         let pages = heroPages
-        if !pages.isEmpty {
-            heroPager(pages)
-        } else if let picture = photos.first, let url = picture.url {
-            heroPicture(url: url, picture: picture, isFlyer: flyer == url, aspect: flyerAspect)
+        Group {
+            if !pages.isEmpty {
+                heroPager(pages)
+            } else if let picture = photos.first, let url = picture.url {
+                heroPicture(url: url, picture: picture, isFlyer: flyer == url, aspect: aspect(of: url, picture))
+            }
+        }
+        // Under the back button, which keeps to the page's safe area while the page runs under the clock (`safeTop`).
+        .padding(.top, safeTop + EventLook.cardTop)
+        // A photo with no stored shape takes its own as it decodes: the words under it hold still (card-opens-luma 02). Not
+        // the pager, whose height follows a sideways swipe.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+            if heroPages.isEmpty { holdStill(old: old, new: new) }
         }
     }
 
-    /// One picture as the hero shows it, a photo melting into the page or a flyer whole, with its heart and credit.
-    /// In the pager (`chrome` false) the heart and credit sit over the set instead, still as the finger drags.
+    /// The card's size for a picture in the hero.
+    private func card(_ isFlyer: Bool, aspect: CGFloat) -> CGSize {
+        EventLook.card(aspect: aspect, flyer: isFlyer, width: width)
+    }
+
+    /// One picture as the hero shows it, the rounded card centred with its gap to the title under it, its heart and credit
+    /// on it. In the pager (`chrome` false) the heart and credit sit over the set instead, still as the finger drags.
     private func heroPicture(url: URL, picture: FeedCardImageSource, isFlyer: Bool, aspect: CGFloat,
-                             pale: Bool? = nil, chrome: Bool = true) -> some View {
-        let pale = pale ?? self.pale
-        let height = isFlyer ? EventFlyerHero.height(aspect: aspect, width: width) : photoHeight
-        let flyerSize = EventFlyerHero.size(aspect: aspect, width: width)
-        return Group {
-            if isFlyer {
-                EventFlyerHero(url: url, aspect: aspect, width: width, pale: pale, cancelled: item.cancelled,
-                               ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
-            } else {
-                EventMeltHero(url: url, width: width, height: height, pale: pale, cancelled: item.cancelled,
-                              ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
-            }
+                             chrome: Bool = true, source: Bool = true) -> some View {
+        let size = card(isFlyer, aspect: aspect)
+        let shape = RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous)
+        // A button, so a finger down gives the Picture press (taste.md 2026-12-02); under the heart and credit, which keep
+        // their own taps, and beside the pinch, the pager's swipe and the page's scroll (swift-traps: press by ButtonStyle).
+        return Button(action: openPhotos) {
+            EventCardPhoto(url: url, size: size, cancelled: item.cancelled, onReady: { shown(url) }, onFailure: { drop(url) })
+                // A shimmer until the bitmap lands, as the carousel had.
+                .overlay {
+                    if !PhotoPager.isShown(url, in: shownPhotos) {
+                        SkeletonBlock(cornerRadius: EventLook.cardCorner).shimmering().transition(.opacity)
+                    }
+                }
+                .animation(Motion.smooth, value: shownPhotos)
+                .contentShape(shape)
         }
+        .buttonStyle(HeroPress(lifted: heroLifted))
+        // A card still loading can't open yet, so it doesn't press either.
+        .disabled(!PhotoPager.isShown(url, in: shownPhotos))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(picture.attribution.map { "Photo, by \($0)" } ?? "Photo")
         .accessibilityIdentifier(isFlyer && swipeFlyer == url ? "event-page-flyer" : "event-page-picture")
-        // A shimmer until the bitmap lands, as the carousel had.
-        .overlay(alignment: .top) {
-            if !PhotoPager.isShown(url, in: shownPhotos) {
-                SkeletonBlock(cornerRadius: 0).frame(height: height).shimmering().transition(.opacity)
-            }
-        }
-        .animation(Motion.smooth, value: shownPhotos)
-        .pullStretch()
-        // Two fingers lift the picture alone where it sits (BP app photo-zoom): its heart and credit step aside
-        // till it lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The melt's ground is clear,
-        // so the whole picture takes the fingers.
-        .contentShape(Rectangle())
-        .pinchToZoom(slot: wash.map { Color(hex: $0.top) } ?? Hue.gameNight, lifted: $heroLifted)
-        // After the stretch, so they stay put, unscaled.
+        .accessibilityAction(named: "Open photo") { openPhotos() }
+        // Two fingers lift the card alone where it sits (BP app photo-zoom): its heart and credit step aside till it
+        // lands (Jesse, 2026-11-20: "i only want photo to be zoomed on"). The slot is clear: the page's colour is
+        // under it.
+        .pinchToZoom(corner: EventLook.cardCorner, slot: .clear, lifted: $heroLifted)
+        // The viewer zooms from the card on show alone: a pager keeps its neighbours alive, so they take their own ids.
+        .matchedTransitionSource(id: source ? "hero" : url.absoluteString, in: photoZoom) { $0.clipShape(shape) }
         .overlay(alignment: .bottomTrailing) {
             if chrome, !reviewing, !heroLifted {
                 TownCardHeart(item: item)
-                    .padding(.trailing, isFlyer ? (width - flyerSize.width) / 2 + EventLook.heartFlyerInset : EventLook.heartInset)
-                    .padding(.bottom, isFlyer ? EventLook.flyerBottom + EventLook.heartFlyerInset
-                                              : EventLook.heartAboveFoot - TownCardHeart.side)
+                    .padding(.trailing, isFlyer ? EventLook.heartFlyerInset : EventLook.heartInset)
+                    .padding(.bottom, isFlyer ? EventLook.heartFlyerInset : EventLook.heartAboveFoot - TownCardHeart.side)
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -673,6 +715,8 @@ struct EventPage: View {
                     .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
             }
         }
+        .frame(width: width)
+        .padding(.bottom, EventLook.cardBottom)
         .transition(.opacity)
     }
 
@@ -714,11 +758,13 @@ struct EventPage: View {
     /// height to the flyer's as the finger drags, so the flyer stays its full size, and the page's colour goes from one
     /// picture's to the next with it; both turn back if the finger does. Dots level with the heart say which is on show.
     private func heroPager(_ pages: [HeroPage]) -> some View {
-        let tall = EventFlyerHero.height(aspect: swipeAspect, width: width)
-        let heights = pages.map { $0.flyer ? tall : photoHeight }
+        let cards = pages.map { card($0.flyer, aspect: $0.flyer ? swipeAspect : aspect(of: $0.url, $0.picture)) }
+        let heights = cards.map { $0.height + EventLook.cardBottom }
         // Each heart's middle, down from the frame's top.
-        let dots = pages.map { $0.flyer ? tall - EventLook.flyerBottom - EventLook.heartFlyerInset - TownCardHeart.side / 2
-                                        : photoHeight - EventLook.heartAboveFoot + TownCardHeart.side / 2 }
+        let dots = zip(pages, cards).map { page, card in
+            page.flyer ? card.height - EventLook.heartFlyerInset - TownCardHeart.side / 2
+                       : card.height - EventLook.heartAboveFoot + TownCardHeart.side / 2
+        }
         let at = Self.between(heroSwipe, count: pages.count)
         let height = heights[at.page] + (heights[at.page + 1] - heights[at.page]) * at.toward
         let dot = dots[at.page] + (dots[at.page + 1] - dots[at.page]) * at.toward
@@ -726,9 +772,11 @@ struct EventPage: View {
         let shown = Int(swipe.rounded())
         // One heart and one credit over the set, as Instagram's post keeps its buttons still (the approved mock): the
         // heart moves only toward a flyer's corner, and the credit fades to the name of the picture nearest the finger.
-        let flyerWidth = EventFlyerHero.size(aspect: swipeAspect, width: width).width
-        let hearts = pages.map { $0.flyer ? ((width - flyerWidth) / 2 + EventLook.heartFlyerInset, EventLook.flyerBottom + EventLook.heartFlyerInset)
-                                          : (EventLook.heartInset, EventLook.heartAboveFoot - TownCardHeart.side) }
+        let hearts = zip(pages, cards).map { page, card in
+            page.flyer ? ((width - card.width) / 2 + EventLook.heartFlyerInset, EventLook.cardBottom + EventLook.heartFlyerInset)
+                       : ((width - card.width) / 2 + EventLook.heartInset,
+                          EventLook.cardBottom + EventLook.heartAboveFoot - TownCardHeart.side)
+        }
         let heart = (hearts[at.page].0 + (hearts[at.page + 1].0 - hearts[at.page].0) * at.toward,
                      hearts[at.page].1 + (hearts[at.page + 1].1 - hearts[at.page].1) * at.toward)
         let near = pages[shown]
@@ -736,8 +784,9 @@ struct EventPage: View {
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element.url) { index, page in
-                    heroPicture(url: page.url, picture: page.picture, isFlyer: page.flyer, aspect: page.flyer ? swipeAspect : 1,
-                                pale: index == 0 ? nil : pagePales[page.url] ?? false, chrome: false)
+                    heroPicture(url: page.url, picture: page.picture, isFlyer: page.flyer,
+                                aspect: page.flyer ? swipeAspect : aspect(of: page.url, page.picture), chrome: false,
+                                source: index == (heroPage ?? 0))
                         .frame(width: width, height: height, alignment: .top)
                         .accessibilityHidden(index != shown)
                         .id(index)
@@ -746,7 +795,7 @@ struct EventPage: View {
             .scrollTargetLayout()
         }
         .scrollIndicators(.hidden)
-        // The photo's melt runs on below its frame into the page, as it does alone; only its sides meet the screen's.
+        // The card's shadow runs past the frame's top; only the cards' sides meet the screen's.
         .scrollClipDisabled()
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $heroPage)
@@ -772,8 +821,8 @@ struct EventPage: View {
         .overlay(alignment: .bottomLeading) {
             if !heroLifted, let credit {
                 PhotoCredit(names: [credit], report: near.picture.report(place: item.whereLine), spoken: false)
-                    .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
-                    .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
+                    .padding(.leading, EventLook.cardSide + EventLook.heartInset - PhotoCredit.edgeInset)
+                    .padding(.bottom, EventLook.cardBottom + EventLook.creditAboveFoot - PhotoCredit.edgeInset)
                     .opacity(Double(max(0, 1 - abs(swipe - CGFloat(shown)) * 2)))
                     .id(near.url)
             }
@@ -786,17 +835,46 @@ struct EventPage: View {
         }
     }
 
+    /// What the viewer swipes through: the hero's set, else its one picture, each in the shape the card shows it, so a
+    /// flyer not yet decoded still opens in its own shape. A logo never reaches the hero (`sun`).
+    private var viewerPhotos: [PlacePicture] {
+        let pages = heroPages
+        let shown: [(URL, CGFloat)] = pages.isEmpty
+            ? photos.first.flatMap { picture in picture.url.map { [($0, aspect(of: $0, picture))] } } ?? []
+            : pages.map { ($0.url, $0.flyer ? swipeAspect : aspect(of: $0.url, $0.picture)) }
+        return shown.map { url, aspect in
+            PlacePicture(url: url, kind: .photo, width: 1000, height: max(1, Int((1000 / max(aspect, 0.01)).rounded())))
+        }
+    }
+
+    /// The picture opens whole once it has landed (before, the viewer would open on black): never at the end of a pinch,
+    /// whose fingers can lift as a tap.
+    private func openPhotos() {
+        let page = heroPages.isEmpty ? 0 : (heroPage ?? 0)
+        let photos = viewerPhotos
+        guard !heroLifted, photos.indices.contains(page), PhotoPager.isShown(photos[page].url, in: shownPhotos) else { return }
+        Haptics.light()
+        viewerPage = page
+        showingPhotos = true
+    }
+
     /// The picture's bitmap is on screen: its credit can show, and the page takes its colour.
     private func shown(_ url: URL) {
-        shownPhotos.insert(url)
+        // On a spring, so a card that takes its own shape as it lands moves the words under it smoothly; at once on a page
+        // read further down, which `holdStill` keeps where it is (an Event's own photo has no stored shape, card-opens-luma 02).
+        if !moving, (LeftOff.pageY[item.id] ?? 0) > Metric.scrolledAfter {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { _ = shownPhotos.insert(url) }
+        } else {
+            withAnimation(reduceMotion ? nil : Motion.smooth) { _ = shownPhotos.insert(url) }
+        }
         guard let image = FeedCardImageLoader.shared.largest(for: url) else { return }
         // Each picture to swipe to keeps its own colour, which the page goes to as it comes in (town-feed 59).
         if heroPages.dropFirst().contains(where: { $0.url == url }) {
             let pixels = EventLook.pixels(of: image)
-            let pale = EventLook.brightness(pixels: pixels) > EventLook.pale
             let color = item.cancelled ? EventLook.grey : EventLook.dominant(pixels: pixels)
             withAnimation(reduceMotion ? nil : Motion.smooth) {
-                pagePales[url] = pale
                 pageColors[url] = color
             }
         } else {
@@ -840,21 +918,33 @@ struct EventPage: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).minY } action: { smallMapTop = $0 }
             }
 
-            // A long Event's parts (happening-now 06): none, no section.
+            // A long Event's parts (happening-now 06): none, no section. Held still as the read lands (`land`), never as a
+            // day is picked: that row is under the finger.
             EventScheduleSection(parts: parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
                 .animation(reduceMotion ? nil : Motion.smooth, value: parts)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+                    guard partsLanding else { return }
+                    partsLanding = false
+                    holdStill(old: old, new: new)
+                }
 
-            // Who hosts it, with Instagram's Follow, in a plain row (follows 02; inside-cards 09).
-            EventHostRow(item: item, top: EventLook.hostTop, plain: true)
+            // The rows a network read brings, held together so the page can keep what's read still as they land.
+            VStack(spacing: 0) {
+                // Who hosts it, with Instagram's Follow, in a plain row (follows 02; inside-cards 09).
+                EventHostRow(item: item, top: EventLook.hostTop, plain: true)
 
-            // Who's going, where Luma's is (inside-cards 36).
-            if !reviewing { EventGoingSection(item: current) }
+                // Who's going, where Luma's is (inside-cards 36).
+                if !reviewing { EventGoingSection(item: current) }
 
-            if goingChat {
-                ChatRoomRow(title: "Going chat", isIn: actions.going(current).isGoing,
-                            listed: { [id = current.id] in $0.chat(forEvent: id) },
-                            access: { [id = current.id] in try await $0.goingAccess(id) },
-                            route: { [current] in .going(current, isHost: $0) })
+                if goingChat {
+                    ChatRoomRow(title: "Going chat", isIn: actions.going(current).isGoing,
+                                listed: { [id = current.id] in $0.chat(forEvent: id) },
+                                access: { [id = current.id] in try await $0.goingAccess(id) },
+                                route: { [current] in .going(current, isHost: $0) })
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+                holdStill(old: old, new: new)
             }
 
             if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
@@ -875,6 +965,24 @@ struct EventPage: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// The Schedule's parts are here: now, or once the page rests (`waitingParts`).
+    private func land(_ read: [EventPart]) {
+        if moving { waitingParts = read } else if read != parts { partsLanding = true; parts = read }
+    }
+
+    /// The late rows (or the photo card, taking its shape) changed height on a page scrolled down far enough that what's
+    /// under them shows: the page moves by the same amount at once, so About and what's under it don't jump
+    /// (card-opens-luma 02). At the page's top, or with them still below the screen, they land as before. Not while the page
+    /// moves: a recording showed the page jump, then slide back over 1.5 s (the Schedule waits for rest instead, `land`).
+    private func holdStill(old: CGRect, new: CGRect) {
+        let grew = new.height - old.height
+        guard abs(grew) > 0.5, abs(new.minY - old.minY) < 0.5, !moving, landAt == nil,
+              let y = LeftOff.pageY[item.id], y > Metric.scrolledAfter, old.maxY < visibleBottom else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { position.scrollTo(y: max(0, y + grew)) }
+    }
+
     /// A picture's words (inside-cards 17): a flyer's credit, the big centred title, the date and place in the tint, and
     /// the two big buttons.
     @ViewBuilder private func pictureTop(map: EventMapRoute?, link: BusinessPage.LinkRow?, place: String?, ink: Color) -> some View {
@@ -884,7 +992,8 @@ struct EventPage: View {
                 Spacer(minLength: 0)
                 PhotoCredit(names: [credit], report: FeedCardImageSource.placePhoto(second, credit: credit)
                                 .report(place: item.whereLine))
-                    .padding(.trailing, -PhotoCredit.edgeInset)
+                    // Its right edge on the card's, 20 pt in where the words are 16.
+                    .padding(.trailing, EventLook.cardSide - EventLook.side - PhotoCredit.edgeInset)
             }
             .frame(height: EventLook.creditLine * flyerIn)
             .opacity(Double(flyerIn))
@@ -895,7 +1004,8 @@ struct EventPage: View {
                 Spacer(minLength: 0)
                 // The picture's label already says it ("Photo, by givemn").
                 PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
-                    .padding(.trailing, -PhotoCredit.edgeInset)
+                    // Its right edge on the card's, 20 pt in where the words are 16.
+                    .padding(.trailing, EventLook.cardSide - EventLook.side - PhotoCredit.edgeInset)
             }
             .frame(height: EventLook.creditLine)
         }
@@ -944,6 +1054,29 @@ struct EventPage: View {
             .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
             .frame(maxWidth: .infinity)
             .padding(.top, EventLook.linesTop)
+            // More places come with a read: on a page read further down, what's under them holds still (card-opens-luma 02).
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
+                holdStill(old: old, new: new)
+            }
+        }
+
+        // The weather on its own row (inside-cards 42): Search's map card pill and Apple's mark in the credit's chip.
+        // Its height is kept from the first frame while a read may come; a failed read closes it.
+        if weatherAsk != nil && !weatherFailed {
+            HStack(spacing: EventLook.weatherRowGap) {
+                if let weather {
+                    Button {} label: { WeatherPillWords(weather: weather) }
+                        .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
+                        .allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityRemoveTraits(.isButton)
+                        .accessibilityLabel(weather.spoken)
+                    WeatherChip(weather: weather)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: NowMapFrame.pill)
+            .padding(.top, EventLook.weatherRowTop)
         }
 
         if map != nil || link != nil {
@@ -967,14 +1100,20 @@ struct EventPage: View {
     // MARK: No photo: Apple Music's top, Luma's sections (inside-cards 39)
 
     /// The no-photo page (Jesse, 2026-12-10 and 11, four rounds of the mock, BP app `references/event-page-apple-music`):
-    /// Apple Music's concert page at the top, then Luma's Location with our map always open (no Map button), the host
-    /// right under it, Schedule, who's going, About and More this week, each under Luma's head.
+    /// Apple Music's concert page at the top, About right under its buttons and over the date card (Jesse, 2026-12-14:
+    /// "move the about right below instagram and above the date", BP app inside-cards 43), then Luma's Location with our
+    /// map always open (no Map button), the host right under it, Schedule, who's going and More this week, each under
+    /// Luma's head.
     private var musicWords: some View {
         let place = Self.placeText(item)
         let map = EventMapRoute.route(item)
         let hosts = EventHostRow.carried(item)
         return VStack(alignment: .leading, spacing: 0) {
             musicTop
+            if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
+                EventAbout(text: about, sun: true)
+            }
+            musicCard
             if place != nil || map != nil {
                 EventSectionHead(word: "Location")
                 location(place: place, map: map)
@@ -989,9 +1128,6 @@ struct EventPage: View {
                 .animation(reduceMotion ? nil : Motion.smooth, value: parts)
             // Who's going, as Luma's (inside-cards 36).
             if !reviewing { EventGoingSection(item: current, sun: true) }
-            if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
-                EventAbout(text: about, sun: true)
-            }
             // Somewhere to go next, never a dead end (first-look 08). None: no section.
             let more = reviewing ? [] : Self.moreThisWeek(item, cards: townFeed?.cards ?? [], now: .now)
             if !more.isEmpty { EventMoreThisWeek(events: more, sun: true) }
@@ -1004,7 +1140,7 @@ struct EventPage: View {
     /// Apple Music's top (Jesse, 2026-12-10: "the Bruno Mars in the circle, that could be any logo, that could be any
     /// person", "I love the shadows around that, and then I love the calendar right next on the bottom right of it"):
     /// the host's picture in the big circle with the date tile on its corner, else the tile alone; the title in Apple's
-    /// font (round 3); Website and the Going chat; the date card.
+    /// font (round 3); Website and the Going chat. The date card follows About in `musicWords`.
     private var musicTop: some View {
         let tile = Self.dateTile(current).map { EventDateTile(month: $0.month, day: $0.day) }
         return VStack(spacing: 0) {
@@ -1040,7 +1176,6 @@ struct EventPage: View {
                 .accessibilityValue(item.cancelled ? "Canceled" : "")
                 .padding(.top, EventLook.musicTitleTop)
             musicButtons
-            musicCard
         }
     }
 
@@ -1178,7 +1313,7 @@ struct EventPage: View {
             let shape = RoundedRectangle(cornerRadius: EventLook.musicCardCorner, style: .continuous)
             VStack(spacing: 0) {
                 if let place {
-                    placeRows(place, weather: weatherHour != nil && !weatherFailed)
+                    placeRows(place, weather: weatherAsk != nil && !weatherFailed)
                         .padding(.horizontal, EventLook.musicRowInset)
                         .padding(.top, EventLook.lumaCardTop)
                         .padding(.bottom, EventLook.lumaCardMap)
@@ -1188,7 +1323,7 @@ struct EventPage: View {
                     openFullMap(at)
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if let weather { weatherCredit(weather) }
+                    if let weather { WeatherCredit(weather: weather) }
                 }
             }
             .background(.black.opacity(EventLook.musicCardFill), in: shape)
@@ -1270,38 +1405,30 @@ struct EventPage: View {
             .accessibilityHidden(weather == nil)
     }
 
-    /// Apple's Weather mark and "Legal" on the map's bottom left, where Luma's map has Apple's "Maps Legal": Apple asks
-    /// every app that shows its weather to show both. One 44 pt tall button to Apple's legal page.
-    private func weatherCredit(_ weather: EventWeather) -> some View {
-        Button {
-            InAppBrowser.open(weather.legal)
-        } label: {
-            HStack(alignment: .bottom, spacing: EventLook.weatherLegalGap) {
-                Image(uiImage: weather.mark)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: EventLook.weatherMark)
-                Text("Legal")
-                    .appleFont(EventLook.weatherLegal, weight: .medium)
-                    .underline()
-                    .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
-            }
-            .padding(.leading, EventLook.weatherMarkInset)
-            .padding(.trailing, EventLook.weatherMarkInset)
-            .padding(.bottom, EventLook.weatherMarkFoot)
-            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Apple Weather, Legal")
-        .transition(.opacity)
+
+    private var weatherAsk: WeatherAsk? { Self.weatherAsk(current, game: game != nil, photo: !sun) }
+
+    /// What the page's weather reads (inside-cards 38 and 42), photo page or not: `EventWhen.weatherHour` at the
+    /// Event's spot on our map, with a place line; never a game or an Event called off. An all-day Event on the photo
+    /// page reads its day's high.
+    struct WeatherAsk: Equatable {
+        /// The hour, or the day's start when `day`: an all-day Event on now asks once for its day, not each hour.
+        let hour: Date
+        let day: Bool
+        /// The photo page: Apple's mark for a dark ground.
+        let photo: Bool
+        let latitude: Double
+        let longitude: Double
     }
 
-    /// The hour Location's weather is for (inside-cards 38): none for a game or an Event called off.
-    private var weatherHour: Date? {
-        guard !current.cancelled, game == nil else { return nil }
-        return current.when?.weatherHour(.now, allDay: current.allDay)
+    static func weatherAsk(_ item: FeedCardItem, game: Bool, photo: Bool, now: Date = .now) -> WeatherAsk? {
+        guard !game, !item.cancelled, let hour = item.when?.weatherHour(now, allDay: item.allDay),
+              placeText(item) != nil, case .ourMap(let at)? = EventMapRoute.route(item) else { return nil }
+        let day = photo && item.allDay
+        return WeatherAsk(hour: day ? Town.gregorian.startOfDay(for: hour) : hour, day: day, photo: photo,
+                          latitude: at.latitude, longitude: at.longitude)
     }
+
 
     // MARK: The map (inside-cards 19)
 
@@ -1701,7 +1828,8 @@ struct EventPage: View {
             .filter { !$0.isOver(now) && $0.starts < end }
         let steps: [(FeedCardItem) -> Bool] = [
             { !item.hostName.isEmpty && $0.hostName == item.hostName },
-            { item.location != nil && $0.location == item.location },
+            // The same map spot, not the same words: "Online" or a bare town is no place (first-look 13).
+            { item.spot?.coordinate != nil && $0.spot == item.spot },
             { item.category != nil && $0.category == item.category }]
         var more: [DailyEvent] = []
         for step in steps {
@@ -1934,6 +2062,16 @@ struct FactRow: View {
     }
 }
 
+/// The hero's Picture press: the card keeps its size, its picture grows and the rest of the screen dims; never while two
+/// fingers lift it, as a pinch moves the photo alone.
+private struct HeroPress: ButtonStyle {
+    let lifted: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.press(.picture(corner: EventLook.cardCorner), down: configuration.isPressed && !lifted)
+    }
+}
+
 /// Apple's own add-to-Calendar sheet, filled in (event-page-formats 05). From iOS 17 it runs outside
 /// the app with the calendars' own access, so it asks no permission (Apple, "Accessing the event
 /// store"); Add or Cancel comes back to the page.
@@ -1965,5 +2103,23 @@ private struct AddToCalendar: UIViewControllerRepresentable {
                                      didCompleteWith action: EKEventEditViewAction) {
             dismiss()
         }
+    }
+}
+
+extension EventPage {
+    /// Whether the page has left its top (`Metric.scrolledAfter`).
+    @Observable final class Scrolled { var on = false }
+}
+
+/// A top fade that comes in once the page leaves its top. Its own view, so only it runs again at the switch.
+private struct ScrolledFade<Content: View>: View {
+    let scrolled: EventPage.Scrolled
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content
+            .opacity(scrolled.on ? 1 : 0)
+            .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.on)
     }
 }

@@ -236,8 +236,39 @@ final class OpenerTests: XCTestCase {
         let (opener, _, _, _, box) = await made(tab: .town)
         opener.open(.tab(.town))
         XCTAssertEqual(box.selected, [])
-        opener.open(.tab(.you))
-        XCTAssertEqual(box.selected, [.you])
+        opener.open(.tab(.search))
+        XCTAssertEqual(box.selected, [.search])
+    }
+
+    /// Your Profile is a page on the shell's stack, over whatever tab is up (you-tab 17): no tab changes.
+    func testYourProfilePushesOverTheTab() async {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        opener.open(.profile)
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
+        XCTAssertEqual(opener.path.count, 1)
+        XCTAssertEqual(box.selected, [])
+    }
+
+    /// A second tap while it slides in, or a claim's alert while it is open, never stacks a second Profile; once
+    /// you're back off it, it opens again.
+    func testYourProfileNeverStacks() async {
+        let (opener, _, _, _, _) = await made(tab: .town)
+        opener.open(.profile)
+        opener.open(.profile)
+        XCTAssertEqual(opener.path.count, 1)
+        opener.path.removeLast()
+        opener.open(.profile)
+        XCTAssertEqual(opener.path.count, 1)
+    }
+
+    /// You's Find Groups: the Friends tab, asked to turn to its Groups tab (you-tab 16).
+    func testFindGroupsOpensTheFriendsGroupsTab() async {
+        let (opener, _, _, _, box) = await made(tab: .town)
+        opener.open(.profile)
+        opener.open(.groupsTab)
+        XCTAssertEqual(box.selected, [.friends])
+        XCTAssertTrue(opener.askGroups)
+        XCTAssertEqual(opener.path.count, 0, "off your Profile, so the Friends tab shows (you-tab 17)")
     }
 
     /// View on Map: our map on the Event's spot; with no spot known, Apple Maps at its place; the tap is counted.
@@ -376,25 +407,30 @@ final class OpenerTests: XCTestCase {
     }
 
     /// The bell's "ROCORI added 2 events." opens ROCORI's page; with no page known, its newest Event while the Town
-    /// feed has it, else nothing. "added an event: …" opens its Event, though ROCORI's page is known.
+    /// feed has it; one left on the feed opens it (added-pill 07). "added an event: …" opens its Event, though ROCORI's
+    /// page is known.
     func testTheBellsAddedRowOpensWhatItNames() async throws {
         let (opener, _, _, _, _) = await made()
         let away = hosted("away", host: "Albany High School", game: awayGame)
         let concert = hosted("concert", host: "Paramount Center")
-        let feed = [concert, away]
+        let feed = [concert, away].compactMap(YouCalendar.event(from:))
         func added(_ name: String, _ ids: [String]) -> HelloItem.Added {
             HelloItem.Added(name: name, day: "2026-12-01", eventId: ids[0], title: "", eventDate: nil, startTime: nil,
                             count: ids.count, picture: nil, pictureIsPhoto: false, photo: nil, eventIds: ids)
         }
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), feed: feed, follows: [rocori]))()
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), town: feed, follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
         let unknown = [row(.place, "place-unknown", "Paramount Center")]
-        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), feed: feed,
+        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), town: feed,
                                               follows: unknown))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)), "no page known: the newest Event")
-        XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), feed: feed, follows: unknown),
-                     "the newest has left the Town feed: nothing")
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), feed: feed, follows: [rocori]))()
+        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), town: feed,
+                                              follows: unknown))()
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)),
+                       "the newest has left the Town feed: the one left, as the row's \"added an event\" says")
+        XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone"]), town: feed, follows: unknown),
+                     "none left and no page known: nothing")
+        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), town: feed, follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: away)), "one Event: that Event")
     }
 
@@ -408,17 +444,17 @@ final class OpenerTests: XCTestCase {
         concert.followed = "ROCORI"
         let rocoriItem = try XCTUnwrap(HelloItem.Added.found([away, concert], now: now).first)
         XCTAssertEqual(rocoriItem.count, 2)
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: nil))()
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, town: [], follows: nil))()
         let side = try XCTUnwrap(awayGame.teams.last)
         XCTAssertEqual(opener.last, .push(side), "gone from the feed: ROCORI's page, kept")
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, feed: [], follows: [rocori]))()
+        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, town: [], follows: [rocori]))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)), "your own follow first")
 
         var knit = hosted("knit", host: sewing.name)
         knit.followed = sewing.name
         knit.groupID = sewing.id
         let sewingItem = try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)
-        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, feed: [], follows: []))()
+        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, town: [], follows: []))()
         XCTAssertEqual(opener.last, .push(sewing), "one Event gone from the feed: its Group's page")
     }
 
@@ -526,7 +562,8 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.last, .tab(.town))
         waiting.tapped(.you)
         opener.openWaiting(&waiting, ready: true)
-        XCTAssertEqual(box.selected, [.town, .you])
+        XCTAssertEqual(box.selected, [.town], "a claim's alert opens your Profile, not a tab")
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
     }
 
     /// An alert's link opens as the same link from anywhere: its Event's page.
@@ -573,16 +610,17 @@ final class OpenerTests: XCTestCase {
         XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "once")
     }
 
-    /// Your own code opens your Profile, the You tab, over anything pushed; with no signal nothing opens.
+    /// Your own code opens your Profile alone on the stack, over anything pushed; with no signal nothing opens.
     func testYourOwnCodeOpensYouAndAnUnreadOneNothing() async {
         let (opener, _, _, _, box) = await made()
         opener.open(.event(card("e1")))
         opener.open(.code("me-1", addFriend: false))
-        XCTAssertEqual(opener.path.count, 0)
-        XCTAssertEqual(box.selected, [.you])
+        XCTAssertEqual(opener.path.count, 1)
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
+        XCTAssertEqual(box.selected, [])
         await opener.open(.code("nobody", addFriend: false))?.value
         XCTAssertEqual(opener.last, .nothing)
-        XCTAssertEqual(opener.path.count, 0)
+        XCTAssertEqual(opener.path.count, 1)
     }
 
     /// A Group's link opens the Group's page from a fresh read; one you can't see yet says so; no signal, nothing.
@@ -627,6 +665,75 @@ final class OpenerTests: XCTestCase {
         XCTAssertFalse(box.selected.contains(.town), "its page, not Town")
     }
 
+    // MARK: A screenshot run's launch opens (codebase-health-4 07)
+
+    /// Each launch open waits for the launch to be over, as a link does, then opens its page once.
+    func testEachLaunchOpenWaitsThenOpensOnce() async throws {
+        let team = try JSONDecoder().decode(Game.Team.self, from: Data(#"{"name":"","id":"u-x","local":true}"#.utf8))
+        let page = "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+        let cases: [([String], Opener.Move)] = [
+            (["-open-notifications"], .push(NotificationsRoute())),
+            (["-open-team", "u-x"], .push(team)),
+            (["-open-page", "town"], .push(TownPageKind.town)),
+            (["-open-page", "city"], .push(TownPageKind.city)),
+            (["-open-page", page], .push(TownPageKind.page(id: page, name: ""))),
+            (["-group-admin", "admin"], .push(TownGroup.sample(admin: "admin"))),
+            (["-open-event", "E2"], .push(card("e2"))),
+            (["-open-map"], .townMap),
+            (["-open-profile"], .push(ProfileRoute())),
+            (["-open-tab", "you"], .push(ProfileRoute())),
+        ]
+        for (flags, move) in cases {
+            let (opener, _, _, _, _) = await made()
+            opener.launch(flags)
+            var waiting = Opener.Waiting()
+            XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
+            XCTAssertEqual(opener.last, .nothing, "\(flags): not while the launch plays")
+            for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+            XCTAssertEqual(opener.last, move, "\(flags)")
+            let pages = opener.path.count
+            XCTAssertTrue(opener.openWaiting(&waiting, ready: true).isEmpty, "\(flags): once")
+            XCTAssertEqual(opener.path.count, pages)
+        }
+    }
+
+    /// An Event the Town feed lacks is read for once more, then opens Town, as its link does: no polling.
+    func testALaunchEventTheFeedLacksOpensTown() async {
+        let (opener, _, _, _, box) = await made(tab: .search)
+        opener.launch(["-open-event", "e9"])
+        var waiting = Opener.Waiting()
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+        XCTAssertEqual(box.selected, [.town])
+        XCTAssertEqual(opener.path.count, 0)
+    }
+
+    /// Several flags open in turn, the map last so an Event's link leaves it up; a Group the Start a group sheet opens
+    /// isn't opened again; no flag opens nothing.
+    func testLaunchOpensTogether() async {
+        let (opener, _, _, actions, _) = await made()
+        opener.launch(["-open-map", "-open-event", "e2", "-open-notifications", "-group-admin", "member"])
+        var waiting = Opener.Waiting()
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+        XCTAssertEqual(opener.path.count, 3, "the bell, the Group, the Event")
+        XCTAssertTrue(opener.showMap)
+        XCTAssertTrue(actions.member(groupID: "sample-group", inGroup: false).isMember, "read as get_groups has it")
+        XCTAssertTrue(Opener.launchOpens(["-group-admin", "admin", "-start-group", "Sewing"]).isEmpty)
+        XCTAssertTrue(Opener.launchOpens([]).isEmpty)
+    }
+
+    /// The tab a run starts on: Friends, then `-open-tab`'s; any other, Town. Your Profile is a page over it
+    /// (you-tab 17), and `-profile-settings` has put it on the stack already.
+    func testTheLaunchTab() {
+        XCTAssertNil(Opener.launchTab([]))
+        XCTAssertEqual(Opener.launchTab(["-open-tab", "search"]), .search)
+        XCTAssertEqual(Opener.launchTab(["-open-tab", "insights"]), .insights)
+        XCTAssertEqual(Opener.launchTab(["-open-profile", "-open-tab", "search"]), .search)
+        XCTAssertNil(Opener.launchTab(["-open-tab", "you"]))
+        XCTAssertEqual(Opener.launchTab(["-open-friends", "-open-profile"]), .friends)
+        XCTAssertNil(Opener.launchTab(["-open-tab", "map"]))
+        XCTAssertTrue(Opener.launchOpens(["-open-tab", "you", "-profile-settings"]).isEmpty)
+    }
+
     // MARK: Back where you left off, and the Event page's open count
 
     /// The Event page put back after a restart is on the stack and isn't counted again; the next open from Town is,
@@ -651,5 +758,22 @@ final class OpenerTests: XCTestCase {
         opener.reopen("gone")
         XCTAssertEqual(opener.path.count, 0)
         XCTAssertNil(opener.reopened)
+    }
+
+    // MARK: The zoom out of a Town card (card-opens-luma 03)
+
+    /// The tapped card's key reaches its own Event's page only, only while fresh, and reading it leaves it there
+    /// (a page built twice zooms twice); a newer tap takes over.
+    func testATappedCardsZoomReachesOnlyItsOwnPageWhileFresh() async {
+        let (opener, _, _, _, _) = await made()
+        XCTAssertNil(opener.zoom(for: "e1"))
+        let first = UUID(), second = UUID()
+        opener.markZoom(first, for: "e1", at: now)
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(0.3)), first)
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(0.3)), first)
+        XCTAssertNil(opener.zoom(for: "e2", at: now.addingTimeInterval(0.3)))
+        XCTAssertNil(opener.zoom(for: "e1", at: now.addingTimeInterval(Opener.zoomFresh)))
+        opener.markZoom(second, for: "e1", at: now.addingTimeInterval(2))
+        XCTAssertEqual(opener.zoom(for: "e1", at: now.addingTimeInterval(2.1)), second)
     }
 }

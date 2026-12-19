@@ -41,8 +41,12 @@ allowlist of the palettes named below). A call split across lines is still caugh
     outer style silently loses.
   - **`heartBurst`** #FE002E and **`heartBurstPink`** #F62482 — the long and short lines a heart
     sends out as it is liked (`HeartPumpGlyph`, BP app references/heart-pump), and nothing else.
+  - **`initialsTop`** #B1C3DF to **`initialsBottom`** #7D87BA, with white **`initialsInk`** — your initials in
+    your Profile's round button when you have no photo, the App Store's (`YouButton`, BP app you-tab 17), and
+    nothing else.
   - **`brandYellowHex`** #FCE804 — the app's accent, taken from the logo's yellow field.
-    **`brandDisc`** is that yellow at full strength, solid, for **the Town bar's map disc**
+    **`brandDisc`** is that yellow at full strength, solid, for the Post button and the launch (the Town bar's
+    map disc wore it until 2026-12-17, BP app you-tab 17)
     (renamed from `createDisc` on 2026-09-24 when the tab bar's Create disc was removed; the
     selected tab icon, yellow from 2026-09-25, went back to ink on 2026-09-27 with the
     Instagram bar, Jesse). It filled every saved bookmark from 2026-09-26 until the heart

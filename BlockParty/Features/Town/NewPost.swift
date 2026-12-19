@@ -58,6 +58,12 @@ nonisolated struct NewEventDraft: Equatable {
         return seven > now ? seven : Town.gregorian.date(byAdding: .day, value: 1, to: seven) ?? seven
     }
 
+    /// A day picked on a Group page's week (start-a-group 13): 7 that evening, or the time above once that's past.
+    static func defaultWhen(on day: Date, now: Date) -> Date {
+        let seven = Town.gregorian.date(bySettingHour: 19, minute: 0, second: 0, of: day) ?? day
+        return seven > now ? seven : defaultWhen(now: now)
+    }
+
     /// "19:00", the Town's clock. The feed reads 24-hour time; Apple's "7:00 PM" carries a narrow
     /// no-break space its reader doesn't take (`start_minutes`, migration 20261026182034).
     static func clock(_ date: Date) -> String {
@@ -545,6 +551,10 @@ final class NewPostModel {
     /// Saves the post: the photo up, the row in, pending. nil while it couldn't (the words stay).
     func save(api: CommunityAPI) async -> NewPostInput? {
         guard ready, !saving else { return nil }
+        #if DEBUG
+        // `-post-answer yes|no`: nothing goes up; the check answers as told (`PostOutbox.check`).
+        if LaunchFlags.has(.postAnswer) { return draft.input(id: id, photos: [], aspect: nil) }
+        #endif
         saving = true
         problem = nil
         defer { saving = false }
@@ -604,7 +614,14 @@ final class NewPostModel {
 /// pops up (taste.md: updates never pop up).
 @MainActor @Observable
 final class PostOutbox {
-    static let shared = PostOutbox()
+    static let shared: PostOutbox = {
+        let outbox = PostOutbox()
+        #if DEBUG
+        // `-new-post-state <state>`: the faded card on Town.
+        if let state = LaunchFlags.value(.newPostState) { outbox.sample(state) }
+        #endif
+        return outbox
+    }()
 
     enum State: Equatable { case posting, notPosted(String), waiting }
 
@@ -619,7 +636,13 @@ final class PostOutbox {
         /// Posted as your Place: its card's mark (`PostingAs.mark`), else its initial, not a person.
         var asPlace = false
         var mark: PlacePicture? = nil
+        /// That Place's or page's id: its own firsts and milestones (backlog 72).
+        var placeID: String? = nil
         var state = State.posting
+        /// Its first photo as it went up: the pill's picture (backlog 64).
+        var photoURL: URL? = nil
+        /// How New post drew it as Post was tapped: what falls into the Post button (backlog 64).
+        var fall: PostFall? = nil
     }
 
     /// What a tapped "This post didn't go up" hands back to New post.
@@ -637,36 +660,66 @@ final class PostOutbox {
     /// Picked up by New post as it opens.
     var back: Back?
 
-    /// The check on a saved post. `live`: the Town reads again, and the faded card goes once it has.
-    func check(_ sent: Sent, api: CommunityAPI, live: @escaping () async -> Void) {
+    /// The check on a saved post (`ask`), and its answer on the Post button and the pill (backlog 64): a yes turns the +
+    /// into its check, then the pill says the post's own line and offers to send it (backlog 72); a no shakes the +,
+    /// and the pill says it didn't go up. `live`: the Town reads again, and the faded card goes once it has. `lines`
+    /// start reading with the check, so the line never holds it up. The task is a test's to wait on.
+    @discardableResult
+    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads? = nil,
+               ask: @escaping () async -> NewEventCheck, live: @escaping () async -> Void) -> Task<Void, Never> {
         self.sent = sent
-        Task {
-            let answer = await api.checkNewEvent(sent.id)
+        let inbox = inbox ?? .shared
+        // Made here, not as the default: its main-actor closures in a default argument are a warning, and GitHub's
+        // build fails on one (docs/rules/swift-traps.md).
+        let lines = lines ?? PostLines.Reads()
+        let found = PostLines.Found(lines, post: sent.id)
+        #if DEBUG
+        // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
+        let told = LaunchFlags.value(.postAnswer)
+        let asked: () async -> NewEventCheck = told == nil ? ask : { told == "no" ? .declined("Keep it kind.") : .live }
+        #else
+        let asked = ask
+        #endif
+        return Task {
+            let answer = await asked()
             guard self.sent?.id == sent.id else { return }
             switch answer {
             case .live:
-                Haptics.success()
-                await live()
-                if self.sent?.id == sent.id {
-                    self.justPosted = sent.id
-                    self.sent = nil
+                Task {
+                    await live()
+                    if self.sent?.id == sent.id {
+                        self.justPosted = sent.id
+                        self.sent = nil
+                    }
+                    // Up and read back from the feed: its picked photos' tmp files are done with (backlog 20).
+                    for photo in sent.photos { photo.removeFiles() }
                 }
-                // Up and read back from the feed: its picked photos' tmp files are done with (backlog 20).
-                for photo in sent.photos { photo.removeFiles() }
+                await button.answer(true) {
+                    let context = PostLines.Context(now: lines.now(), photos: sent.photos.count,
+                                                    place: sent.placeID.map { ($0, sent.name) }, name: lines.name(),
+                                                    own: found.own, weather: found.weather, town: lines.town())
+                    inbox.add(.post(HelloItem.Post(sent, up: true, line: PostLines.pick(context, phone: lines.phone))))
+                }
             case .declined(let reason):
-                self.sent?.state = .notPosted(reason)
-                AccessibilityNotification.Announcement("This post didn't go up").post()
+                // The card, the shake and the pill say it at once, never while the post still falls; VoiceOver hears
+                // the pill's own words as it drops.
+                await button.answer(false) {
+                    if self.sent?.id == sent.id { self.sent?.state = .notPosted(reason) }
+                    inbox.add(.post(HelloItem.Post(sent, up: false)))
+                }
             case .waiting:
                 self.sent?.state = .waiting
             }
         }
     }
 
-    /// "This post didn't go up" tapped: back into New post.
-    func reopen() {
-        guard let sent, case .notPosted(let reason) = sent.state else { return }
+    /// "This post didn't go up" tapped, on its card or the pill: back into New post. False once it isn't waiting.
+    @discardableResult
+    func reopen() -> Bool {
+        guard let sent, case .notPosted(let reason) = sent.state else { return false }
         back = Back(draft: sent.draft, photos: sent.photos, picks: sent.picks, reason: reason)
         self.sent = nil
+        return true
     }
 
     #if DEBUG
@@ -769,6 +822,8 @@ struct NewPostSheet: View {
     var onEdited: (PostEditInput) -> Void = { _ in }
     /// New event from a Group page's Calendar (start-a-group 05): the Group is its host, and Event stays on.
     var group: TownGroup? = nil
+    /// New event on this day, from a Group page's week or Plan an Event (start-a-group 13); nil keeps the usual time.
+    var day: Date? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
     /// (BP app backlog 45). Else it closes as a sheet does.
     var close: (() -> Void)? = nil
@@ -778,6 +833,9 @@ struct NewPostSheet: View {
     @State private var photoPage: Int?
     /// Adjust is up (backlog 32), on these photos as picked.
     @State private var adjusting: [(id: String, image: UIImage)] = []
+    /// Where the words and the photos sit on the screen: the post falls from there (backlog 64).
+    @State private var wordsFrame: CGRect?
+    @State private var photoFrame: CGRect?
 
     /// Who it goes up as: your Place while switched to it (business-accounts 09), an edited Place's post's own, else you.
     private var name: String { asPlace?.name ?? model.editing.flatMap { $0.host == nil ? nil : $0.poster.name } ?? me.displayName }
@@ -924,6 +982,7 @@ struct NewPostSheet: View {
             } else if let group {
                 model.setEvent(true)
                 model.eventModel.clubId = group.id
+                if let day { model.eventModel.draft.when = NewEventDraft.defaultWhen(on: day, now: .now) }
             } else if let back = PostOutbox.shared.back {
                 model.restore(back)
                 PostOutbox.shared.back = nil
@@ -1146,11 +1205,17 @@ struct NewPostSheet: View {
 
     // MARK: Words
 
+    /// Big while short (`NewPostDraft.big`).
+    private var wordsSize: CGFloat {
+        !model.event && model.draft.big(photo: model.hasPhoto) ? NewPostMetric.bigWords : NewPostMetric.words
+    }
+
     private var words: some View {
-        let big = !model.event && model.draft.big(photo: model.hasPhoto)
-        return TextField(model.event ? NewPostCopy.about : NewPostCopy.placeholder, text: $model.draft.words,
-                         selection: $selection, axis: .vertical)
-            .font(.sans(big ? NewPostMetric.bigWords : NewPostMetric.words))
+        TextField(model.event ? NewPostCopy.about : NewPostCopy.placeholder, text: $model.draft.words,
+                  selection: $selection, axis: .vertical)
+            .font(.sans(wordsSize))
+            // Where the post's fall starts (backlog 64).
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { wordsFrame = $0 }
             .foregroundStyle(Hue.ink)
             .focused($focus, equals: .words)
             .accessibilityIdentifier("new-post-words")
@@ -1371,6 +1436,7 @@ struct NewPostSheet: View {
                 .disabled(model.loading > 0)
                 .padding(NewPostMetric.onPhotoInset - (NewPostMetric.tap - NewPostMetric.onPhoto) / 2)
             }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { photoFrame = $0 }
     }
 
     /// Adjust over New post (backlog 32) on the photos as picked, starting on the one on show.
@@ -1444,6 +1510,14 @@ struct NewPostSheet: View {
         .overlay(alignment: .top) { Rectangle().fill(Hue.hairline).frame(height: 0.5) }
     }
 
+    /// The post as drawn now, for its fall into the Post button (backlog 64): the words, and the photo on show.
+    private var fall: PostFall {
+        let words = model.draft.words
+        let shown = model.photos.isEmpty ? nil : model.photos[min(photoPage ?? 0, model.photos.count - 1)]
+        return PostFall(words: words, wordsSize: wordsSize, wordsFrame: words.isEmpty ? nil : wordsFrame,
+                        photo: shown.flatMap { UIImage(contentsOfFile: $0.file.path) }, photoFrame: shown == nil ? nil : photoFrame)
+    }
+
     private func post() {
         let api = CommunityAPI(.app)
         Task {
@@ -1462,7 +1536,9 @@ struct NewPostSheet: View {
                 }
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
-                                         name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark))
+                                         name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark,
+                                         placeID: asPlace?.id,
+                                         photoURL: input.imageURL.flatMap(URL.init(string:)), fall: fall))
                 leave()
             }
         }
@@ -1489,6 +1565,13 @@ enum NewPostCopy {
     static let newsShows = "News shows for 7 days."
     static let change = "Change photo"
     static let post = "Post"
+    /// The pill after Post (backlog 64; Jesse: "top pill falls and says you posted"), and after a no.
+    static let posted = "You posted"
+    static let notPosted = "Your post didn't go up"
+    /// The same pill after your post's line (backlog 72): Instagram's "Done posting. Want to send it directly to friends?"
+    /// and Meta AI's "Send it to friends across apps", shortened, since the pill already said it's up.
+    static let ask = "Send it to friends?"
+    static let send = "Send"
     /// On the photos once there are several: the picker reopens to add, drop or reorder (town-feed 46).
     static let editPhotos = "Edit"
     /// A tap on the photo: move and zoom it (backlog 32).

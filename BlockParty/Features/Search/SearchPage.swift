@@ -156,6 +156,22 @@ nonisolated enum SearchMetric {
     static let bizGlyphBox: CGFloat = 16
     /// From an Event page's About to its first link row (picked).
     static let bizLinksTop: CGFloat = 24
+    /// What it is in Nextdoor's outlined chip (BP app backlog 67, measured on its 393 pt page): 30 pt tall, 12 pt in, a
+    /// 1 pt line; its word at least 4 pt from its top and foot, so it grows with large text (picked); the follower
+    /// count 10 pt after it.
+    static let bizChip: CGFloat = 30
+    static let bizChipSide: CGFloat = 12
+    static let bizChipTextPad: CGFloat = 4
+    static let bizChipLine: CGFloat = 1
+    static let bizChipGap: CGFloat = 10
+    /// The About pill (backlog 67): 16 pt under the link icons, 16 pt in at the sides and 13 at top and foot, three
+    /// lines of Apple 17 on 22 pt lines (SF's own line at 17 is about 20.3), Events' hairline 20 pt under it.
+    static let bizPillTop: CGFloat = 16
+    static let bizPillSide: CGFloat = 16
+    static let bizPillPad: CGFloat = 13
+    static let bizPillLines = 3
+    static let bizPillLineGap: CGFloat = 1.7
+    static let bizPillBottom: CGFloat = 20
 }
 
 /// A row's whole list, pushed from its title.
@@ -167,13 +183,14 @@ struct SearchShelf: Hashable {
 
 struct SearchPage: View {
     @Bindable var model: SearchModel
-    /// The Town feed's cards once it has read them, nil before: Search's Events (five-tabs 04).
-    let cards: [FeedCardItem]?
+    /// The session's Town feed (codebase-health-4 04), for Search's Events and News, its map's bubbles and the full
+    /// map it opens (happening-now 09).
+    @Environment(TownFeed.self) private var townFeed
+    /// The Town feed's cards once it has read them, nil before: Search's Events (five-tabs 04). A failed read with
+    /// nothing kept is no Events, not a shimmer for good.
+    private var cards: [FeedCardItem]? { townFeed.entries == nil ? (townFeed.failed ? [] : nil) : townFeed.cards }
     /// The Town feed's News, which typing finds (search-helpful 07).
-    var news: [TownNews] = []
-    /// Around town's shuffle: a new one each visit, since the shell builds the tab again on every
-    /// switch, and the same one back from an Event page, so the grid never moves under the thumb.
-    @State private var seed = UInt64.random(in: 0 ... .max)
+    private var news: [TownNews] { townFeed.news }
     @Environment(Opener.self) private var opener
     /// Each page follows the tilt on its own: a pushed row's page has its own.
     @State private var tilt = PhoneTilt()
@@ -232,6 +249,8 @@ struct SearchPage: View {
             GamesTodayPage().environment(model)
         }
         .visitTask { await model.load() }
+        // The Town tab reads the feed; a launch straight onto Search reads it here.
+        .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
         #if DEBUG
         // As soon as the places are in: `load()` returns only once every read is, and one that keeps failing held
         // the page back for minutes (BP app backlog 20).
@@ -273,6 +292,13 @@ struct SearchPage: View {
         GlassEffectContainer(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 SportsTitle(word: head.word)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Your Profile's round button, centred on the wordmark's line (you-tab 17).
+                    .overlay(alignment: .bottomTrailing) {
+                        YouButton()
+                            .padding(.trailing, YouButtonMetric.side)
+                            .padding(.bottom, SearchMetric.sportsTitleLift + (SearchMetric.sportsWordmark - YouButtonMetric.ring) / 2)
+                    }
                 fieldRow
                     .padding(.top, SearchMetric.sportsFieldTop)
                 chips
@@ -452,7 +478,7 @@ struct SearchPage: View {
     @ViewBuilder private var modeBody: some View {
         switch mode {
         case .rest:
-            SearchAtRest(seed: seed)
+            SearchAtRest()
         case .wall:
             LogoWall(items: model.row(.business))
         case .sports:
@@ -654,8 +680,6 @@ struct ShelfTitle: View {
 struct Shelf: View {
     let kind: SearchItem.Kind
     let items: [SearchItem]
-    /// New in St. Joseph's cards wear the New tag.
-    var new = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -667,7 +691,7 @@ struct Shelf: View {
                     case .school:
                         RowCrest(item: item).modifier(MiddlePop(off: items.count < SearchMetric.popFewest))
                     default:
-                        PhotoCard(item: item, new: new)
+                        PhotoCard(item: item)
                     }
                 }
             }
@@ -801,7 +825,8 @@ struct LetterDisc: View {
     }
 }
 
-/// Every business logo, cut out and bare on the page; a place with no logo yet, its letter disc.
+/// Every business logo, cut out and bare on the page. A letter disc only for an item with no logo;
+/// `SearchModel.row(.business)` keeps those off the wall (Jesse, 2026-12-16).
 private struct LogoWall: View {
     let items: [SearchItem]
 
@@ -849,8 +874,6 @@ struct PhotoCard: View {
     let item: SearchItem
     /// nil fills a grid column.
     var width: CGFloat? = SearchMetric.cardWidth
-    /// New in St. Joseph's cards wear the mock's yellow New tag (five-tabs 04).
-    var new = false
     @Environment(SearchModel.self) private var model
     @Environment(Opener.self) private var opener
 
@@ -861,7 +884,6 @@ struct PhotoCard: View {
                 SearchPhoto(item: item)
                     .frame(maxWidth: .infinity)
                     .frame(height: SearchMetric.cardPhoto)
-                    .overlay(alignment: .topLeading) { if new { NewTag() } }
                     .clipShape(RoundedRectangle(cornerRadius: Radius.photoCard, style: .continuous))
                 Text(item.name)
                     .font(.sansSemibold(15))
@@ -881,8 +903,7 @@ struct PhotoCard: View {
             .frame(width: width)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         }
-        // New in St. Joseph's say so first; the tag itself is hidden from VoiceOver.
-        .accessibilityLabel([new ? "New" : nil, item.name, item.line(.now)].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([item.name, item.line(.now)].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func tap() {

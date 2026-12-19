@@ -1,6 +1,6 @@
 //
 //  InterestCircles.swift
-//  Block Party — "What do you love doing?" as 12 photo circles on the Dusk backdrop (BP app onboarding 48, friends 10,
+//  Block Party — "What do you love doing?" as 12 photo circles on the blue day sky (BP app onboarding 48, 67, friends 10,
 //  mock v5; Reference: Jesse's "Intrests ref" clip, BP app references/onboarding-interests/circles/). One tap
 //  picks a circle's whole group: a white ring and a green check. On Next the words fade, the circles gather at
 //  the middle and burst out, picked ones larger, in under a second; a tap skips it, Reduce Motion has none.
@@ -91,6 +91,7 @@ struct InterestCircles: View {
         .appleFont(18, weight: .medium)
         .lineSpacing(Self.lineLead)
         .foregroundStyle(Color.white)
+        .daySkyShadow()
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: headingHeight)
@@ -136,6 +137,7 @@ struct InterestCircles: View {
                 Text(circle.label)
                     .font(.apple(13, weight: .medium))
                     .foregroundStyle(Color.white)
+                    .daySkyShadow()
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(height: Metric.label)
@@ -181,6 +183,12 @@ struct InterestCircles: View {
     }
 }
 
+extension View {
+    /// White words on Interests' day sky: a soft blue shadow, 1 pt down, 3 pt blur (onboarding 67), so a cloud behind
+    /// them can't swallow them.
+    func daySkyShadow() -> some View { shadow(color: Hue.daySkyShadow, radius: 1.5, x: 0, y: 1) }
+}
+
 /// The press squashes the circle alone, as the Reference's does, never its label. Follow 3's circles take it too.
 struct CirclePress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -202,7 +210,7 @@ private struct InterestPhotoCircle: View {
 
     var body: some View {
         ZStack {
-            Hue.deepTop
+            Hue.daySkyTop
             if let image = UIImage(named: photo) {
                 Image(uiImage: image).resizable().scaledToFill()
             }

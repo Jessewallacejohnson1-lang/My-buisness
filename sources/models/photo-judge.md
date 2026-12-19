@@ -17,6 +17,8 @@ Your batch file has one photo per line: its `photo` key (`p3`), its `image` (a f
 the Event or News it runs on: `title`, `dates`, `place` and `about` (a News's summary). `found_on` is the page the
 picker found the photo on: most often the Event's own post or page, or its host's. `"news": true` marks a News,
 `"flyer": true` a flyer or graphic shown whole, and `"exhibit": true` an art show, gallery exhibit or museum show.
+`frames` (not on a flyer, which shows whole) is a second file to open: the same photo as the Event page's top and
+the Daily (4:5) show it, side by side.
 
 A looks file has a `glance` for most of the photos on Events, by the same keys: what someone who saw the photo alone
 for one second, knowing nothing of the Event, took it for.
@@ -50,8 +52,14 @@ for one second, knowing nothing of the Event, took it for.
    directly about just like how protrait of person works"). A photo beside the story shows something near it
    instead: the shop for its sale, the building for its class, an empty room, people too small or turned away to
    make out, a scene out of season (December to February is winter, Christmas from November 1 to January 6).
-6. **Verdict.**
-   - `run`: it shows the story itself, clear enough to make out at card size. A flyer or title card made for this
+6. **Frame.** Open `frames`. The app fills each frame, cutting a tall photo's top and bottom or a wide one's sides,
+   and the story should still read in both: not the speaker's head cut off, not the people cut out leaving a wall. A
+   photo too small to fill the Event page's top shows there whole over a blur of itself, as a flyer does. A wide one
+   still spans the page and is fine. A tall one sits as a narrow column with blur down both sides: a photograph sitting
+   like that is at best `weak` (Jesse, 2026-12-14, of a tall pizza close-up shown so: "bad crop on
+   Event page"; the bakery's own schedule poster read better).
+7. **Verdict.**
+   - `run`: it shows the story itself, clear enough to make out at card size and in both frames. A flyer or title card made for this
      Event runs too.
    - `weak`: it stays, and a better one is worth finding: it relates, but shows something beside the story.
    - `down`: a neighbour would call it wrong, for one of these: its glance clashes, or it shows a different kind of

@@ -148,6 +148,20 @@ enum InsightsWords {
         return Int((Double(now - before) / Double(before) * 100).rounded())
     }
 
+    /// Followers' change on Audience, as Instagram counts it (business-accounts 26): the total now against the total
+    /// when the period began (now less the period's net followers), in percent; nil ("—") when it began at none.
+    static func followerChange(_ followers: Int, net: Int) -> Double? {
+        let start = followers - net
+        guard start > 0 else { return nil }
+        return Double(net) / Double(start) * 100
+    }
+
+    /// A percent without its sign: "9.2%" under 10, "25%" from 10 up (Jesse, 2026-12-14, business-accounts 26).
+    static func percent(_ p: Double) -> String {
+        let tenth = (abs(p) * 10).rounded() / 10
+        return tenth < 10 ? "\(tenth.formatted(.number.precision(.fractionLength(1))))%" : "\(Int(abs(p).rounded()))%"
+    }
+
     /// "+1", "0", "-2": a follower count that moved.
     static func signed(_ n: Int) -> String { n > 0 ? "+\(n)" : "\(n)" }
 

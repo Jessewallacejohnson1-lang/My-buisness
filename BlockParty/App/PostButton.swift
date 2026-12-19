@@ -43,6 +43,30 @@ nonisolated enum PostButtonMetric {
     /// The shrink's 150 ms and the ~80 ms it starts late after New post goes (MEASURED, eyes pass).
     static let landed: Duration = .milliseconds(230)
 
+    // After Post (BP app backlog 64; Jesse's yes 2026-12-17; every value references/say-it-posted/SPEC.md):
+    /// The check the + turns into: the pill tick's 4.5 pt (Jesse: "checkmark it thicker").
+    static let checkLine: CGFloat = 4.5
+    /// The + into the check and back: the pill tick's check stroke (`HelloTick.checkTime`, 0.24 s).
+    static let check = Animation.timingCurve(0.3, 0, 0.2, 1, duration: 0.24)
+    /// Once in, the check holds, then turns back into the + as the pill drops (guessed, Jesse's yes).
+    static let checkHold: Duration = .milliseconds(240 + 750)
+    /// A no's shake (`turnBackShake`, taste buttons-and-pills 2026-09-27): the pill drops as it ends.
+    static let shake: Duration = .milliseconds(300)
+    /// The + takes the post's knock over 0.42 s on CSS's ease-out, from the frame the post meets it (guessed, Jesse's yes).
+    static let knockTime: TimeInterval = 0.42
+    static let knockCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0, y: 0), endControlPoint: UnitPoint(x: 0.58, y: 1))
+
+    /// The knock at `p`, 0 to 1 of its eased time: 5 pt down and flat (1.08 x 0.86) at 0.2, back past rest
+    /// (-2 pt, 0.97 x 1.04) at 0.55, at rest at 0 and 1; straight lines between, as the mock's keyframes.
+    static func knock(at p: Double) -> (dy: CGFloat, x: CGFloat, y: CGFloat) {
+        let keys: [(at: Double, dy: CGFloat, x: CGFloat, y: CGFloat)] = [(0, 0, 1, 1), (0.2, 5, 1.08, 0.86),
+                                                                          (0.55, -2, 0.97, 1.04), (1, 0, 1, 1)]
+        guard let next = keys.firstIndex(where: { $0.at > p }), next > 0 else { return (0, 1, 1) }
+        let a = keys[next - 1], b = keys[next]
+        let f = CGFloat((p - a.at) / (b.at - a.at))
+        return (a.dy + (b.dy - a.dy) * f, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
+    }
+
     /// The button's centre on a screen this size: on the tab bar's bottom line, `TabBarMetric.margin` in from the
     /// right and up from the physical bottom edge.
     static func centre(in screen: CGSize) -> CGPoint {
@@ -69,8 +93,50 @@ nonisolated enum PostButtonMetric {
     var shown = false
     /// The + is off the button while its circle is away.
     var blank = false
+    /// After Post (backlog 64): the post falling into the button, until it has gone in and the knock settled.
+    private(set) var fall: PostFall?
+    /// The + is the check: from the check's yes until the pill drops.
+    private(set) var checked = false
+    /// Each post landing knocks the button, each yes plays the check's haptic, each no shakes it.
+    private(set) var knocks = 0
+    private(set) var checks = 0
+    private(set) var shakes = 0
+    /// The waits between the answer's steps; a test makes them nothing.
+    @ObservationIgnored var pause: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     /// Each open and close counts, so a late step of one that was overtaken does nothing.
     private var turn = 0
+
+    /// The post just sent falls into the button as New post closes (backlog 64): it meets the button's top at
+    /// `PostFall.hit`, which knocks it. `PostFallLayer` draws it off this clock.
+    func drop(_ fall: PostFall) {
+        var fall = fall
+        fall.start = Date()
+        self.fall = fall
+        let start = fall.start
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(PostFall.hit))
+            guard self.fall?.start == start else { return }
+            knocks += 1
+            try? await Task.sleep(for: .seconds(PostButtonMetric.knockTime))
+            if self.fall?.start == start { self.fall = nil }
+        }
+    }
+
+    /// The check's answer on the button (backlog 64), no sooner than `PostFall.answer` after a fall began: a yes turns
+    /// the + into the check, holds it, and turns it back as `say` drops the pill; a no shakes it, then says it.
+    func answer(_ yes: Bool, say: @MainActor () -> Void) async {
+        if let fall { await pause(.seconds(max(0, fall.start.addingTimeInterval(PostFall.answer).timeIntervalSinceNow))) }
+        if yes {
+            checked = true
+            checks += 1
+            await pause(PostButtonMetric.checkHold)
+            checked = false
+        } else {
+            shakes += 1
+            await pause(PostButtonMetric.shake)
+        }
+        say()
+    }
 
     func open(reduceMotion: Bool) {
         turn += 1
@@ -138,7 +204,7 @@ nonisolated enum PostButtonMetric {
 
 /// The yellow button itself, at the tab bar's bottom right.
 struct PostButton: View {
-    /// On Town and your Profile (`shows`); elsewhere it shrinks away and the tab bar takes its room.
+    /// On Town (`shows`); elsewhere it shrinks away and the tab bar takes its room.
     let shown: Bool
     /// The feed reads down: it rests small with the tab bar.
     let compact: Bool
@@ -147,9 +213,9 @@ struct PostButton: View {
     @State private var taps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Beside the bar on Town and on your Profile (you-tab 15); not over a Place you run, which has its own Post.
-    static func shows(on tab: Tab, asPlace: Bool) -> Bool {
-        tab == .town || (tab == .you && !asPlace)
+    /// Beside the bar on Town only: your Profile, where it also sat (you-tab 15), is a page over the bar since you-tab 17.
+    static func shows(on tab: Tab) -> Bool {
+        tab == .town
     }
 
     var body: some View {
@@ -157,12 +223,28 @@ struct PostButton: View {
             taps += 1
             action()
         } label: {
-            PlusGlyph(size: PostButtonMetric.glyph, line: PostButtonMetric.line)
+            // The + turns into a thick check on a post's yes, and back (backlog 64); Reduce Motion swaps them.
+            PlusCheck(check: reveal.checked ? 1 : 0)
                 .foregroundStyle(Hue.onBrandDisc)
+                .animation(reduceMotion ? nil : PostButtonMetric.check, value: reveal.checked)
                 .opacity(reveal.blank ? 0 : 1)
                 .frame(width: PostButtonMetric.size, height: PostButtonMetric.size)
         }
         .buttonStyle(PostButtonStyle())
+        // The post lands (backlog 64): the button is knocked down and flat and springs back, with a firm tap.
+        .keyframeAnimator(initialValue: 0.0, trigger: reveal.knocks) { content, p in
+            let knock = PostButtonMetric.knock(at: p)
+            content.scaleEffect(x: knock.x, y: knock.y).offset(y: knock.dy)
+        } keyframes: { _ in
+            MoveKeyframe(0.0)
+            LinearKeyframe(1.0, duration: PostButtonMetric.knockTime, timingCurve: PostButtonMetric.knockCurve)
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: reveal.knocks)
+        // The check comes in with one smooth swell, no click (Jesse: "a smooth heptic feel when check mark comes in").
+        .onChange(of: reveal.checks) { TickHaptics.swell() }
+        // A no: the commit's shake and its error buzz (taste buttons-and-pills 2026-09-27).
+        .turnBackShake(failures: reveal.shakes, shakes: !reduceMotion)
+        .sensoryFeedback(.error, trigger: reveal.shakes)
         // The launch's yellow circle lands here and becomes it (BP app five-tabs 17).
         .launchLanding(shows: shown)
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
@@ -174,6 +256,36 @@ struct PostButton: View {
         .animation(reduceMotion ? nil : (shown ? TabBarMetric.compaction : PostButtonMetric.leave), value: shown)
         .allowsHitTesting(shown && !reveal.drawn)
         .accessibilityHidden(!shown)
+    }
+}
+
+/// The Post button's + (two 20 pt arms, 2.8 pt, `PlusGlyph`'s) turning into the pill tick's check, 22 x 16 pt and
+/// 4.5 pt, at `check` 1: each arm runs to one of its strokes, round-ended, as the approved mock draws it (backlog 64).
+nonisolated struct PlusCheck: Shape {
+    var check: CGFloat
+
+    var animatableData: CGFloat {
+        get { check }
+        set { check = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let arm = PostButtonMetric.glyph / 2 - PostButtonMetric.line / 2
+        // From the + (across, then down) to the check (its short stroke, then its long one), about the centre.
+        let strokes: [(from: (CGPoint, CGPoint), to: (CGPoint, CGPoint))] = [
+            ((CGPoint(x: -arm, y: 0), CGPoint(x: arm, y: 0)), (CGPoint(x: -11, y: 1.3), CGPoint(x: -3.1, y: 8.5))),
+            ((CGPoint(x: 0, y: -arm), CGPoint(x: 0, y: arm)), (CGPoint(x: -3.1, y: 8.5), CGPoint(x: 11, y: -7.5))),
+        ]
+        let at = { (a: CGPoint, b: CGPoint) in
+            CGPoint(x: rect.midX + a.x + (b.x - a.x) * check, y: rect.midY + a.y + (b.y - a.y) * check)
+        }
+        var path = Path()
+        for stroke in strokes {
+            path.move(to: at(stroke.from.0, stroke.to.0))
+            path.addLine(to: at(stroke.from.1, stroke.to.1))
+        }
+        let line = PostButtonMetric.line + (PostButtonMetric.checkLine - PostButtonMetric.line) * check
+        return path.strokedPath(StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
     }
 }
 

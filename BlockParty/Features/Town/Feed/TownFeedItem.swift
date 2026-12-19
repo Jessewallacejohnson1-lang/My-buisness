@@ -34,10 +34,9 @@ enum TownFeedItem: Identifiable {
     case going([FeedCardItem])
     /// Where the ranked Town feed ends (town-feed 23).
     case caughtUp
-    /// A place to try past the later Events, in the round that brought it (town-feed 23).
-    case place(SearchItem, round: Int)
-    /// An Event or News item from the ranked list above, again in a later round (town-feed 23).
-    case again(TownFeedEntry.Item, round: Int)
+    /// An Event past the line, in the mix's round that brought it (town-feed 92): from the list above or one not yet in
+    /// it, the card the feed already holds.
+    case again(FeedCardItem, round: Int)
 
     var id: String {
         switch self {
@@ -48,25 +47,24 @@ enum TownFeedItem: Identifiable {
         case .post(let post):           return "post:" + post.id
         case .going:                    return "going"
         case .caughtUp:                 return "caught-up"
-        case .place(let place, let round): return "place:\(round):" + place.id
-        case .again(let item, let round):  return "again:\(round):" + TownFeedEntry(item: item, leavesAt: .distantFuture).id
+        case .again(let card, let round): return "again:\(round):" + card.id
         }
     }
 
     /// The Event's id, for the views the Town feed counts (ticket 20); nil for a posting or news.
-    /// A repeat is counted where it first showed, so its two rows never cross each other's timing.
+    /// Nothing past the line counts a view (town-feed 92): one new to you would come into the list already sunk as seen.
     var eventID: String? {
         switch self {
-        case .posting, .news, .post, .going, .caughtUp, .place, .again: return nil
+        case .posting, .news, .post, .going, .caughtUp, .again: return nil
         case .event(let item): return item.id
         case .eventOfTheDay(let event): return event.id
         }
     }
 
-    /// An Event's card, a repeat's included: what the big-or-small rule reads (town-feed 87).
+    /// An Event's card, the mix's included: what the big-or-small rule reads (town-feed 87).
     var eventCard: FeedCardItem? {
         switch self {
-        case .event(let item), .again(.event(let item), _): return item
+        case .event(let item), .again(let item, _): return item
         default: return nil
         }
     }
@@ -83,9 +81,7 @@ enum TownFeedItem: Identifiable {
         switch self {
         case .news(let news): return news.id
         case .post(let post): return post.id
-        case .again(.news(let news), _): return news.id
-        case .again(.post(let post), _): return post.id
-        case .again(.event(let card), _): return card.id
+        case .again(let card, _): return card.id
         default: return eventID
         }
     }

@@ -457,13 +457,16 @@ struct InsightsRow: View {
 
 /// The change on the period before: "—" until there is one, then Apple's green ↗ or a grey ↘; "vs" its dates.
 struct InsightsChange: View {
-    let change: Int?
+    /// In percent; nil shows "—".
+    let change: Double?
     let read: Insights
+    /// Followers' "9.2%" (business-accounts 26); the cards keep the whole percent.
+    var tenths = false
 
     var body: some View {
         HStack(spacing: 5) {
             if let change {
-                Text("\(change >= 0 ? "↗" : "↘") \(abs(change))%")
+                Text("\(change >= 0 ? "↗" : "↘") \(tenths ? InsightsWords.percent(change) : "\(Int(abs(change).rounded()))%")")
                     .foregroundStyle(change >= 0 ? Hue.now : Hue.inkSecondary)
             } else {
                 Text("—").font(.sansSemibold(16)).foregroundStyle(Hue.ink)
@@ -508,21 +511,25 @@ struct InsightsBar: View {
     }
 }
 
-/// An Event's or News story's picture, else the Place's logo on white.
+/// An Event's or News story's picture, else the mark of the Place or page you run (`OwnerModel.mark`, the one rule;
+/// codebase-health-4 01): its logo on white, its photo, else its letter.
 struct InsightsThumb: View {
     let image: String?
-    /// The Place's Search item, for its logo; nil for an Organizer's page.
+    /// The Place's Search item, for its letter; nil for an Organizer's page.
     let place: SearchItem?
     var size = M.thumb
     var corner = M.thumbCorner
+    @Environment(OwnerModel.self) private var owner
 
     var body: some View {
+        let side = min(size.width, size.height) * 0.8
         Group {
             if let url = image.flatMap(URL.init(string:)) {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
                     .pictureGrows()
-            } else if let place {
-                PlaceMark(item: place, side: min(size.width, size.height) * 0.8)
+            } else if owner.mark != nil || !name.isEmpty {
+                // The Town card's mark drawing (`FollowRow.face`'s): its logo, else its photo, else its letter.
+                HostMarkDisc(picture: owner.mark, name: name, size: side, ringColor: .clear)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Hue.paper)
             } else {
@@ -534,6 +541,8 @@ struct InsightsThumb: View {
         .overlay { if image == nil { RoundedRectangle(cornerRadius: corner).strokeBorder(Hue.hairline, lineWidth: 1) } }
         .accessibilityHidden(true)
     }
+
+    private var name: String { place?.name ?? owner.linked?.name ?? "" }
 }
 
 /// The line by day in ink, with the period before dotted grey under it, or flat when there is none.

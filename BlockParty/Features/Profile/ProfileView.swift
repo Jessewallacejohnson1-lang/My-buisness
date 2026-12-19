@@ -1,10 +1,11 @@
 //
 //  ProfileView.swift
-//  Block Party — the You tab: your Profile (five-tabs 03), the profile page (`ProfilePage`, BP app
+//  Block Party — your Profile (five-tabs 03), pushed on the shell's stack from the round button at the top right of
+//  Town and Search (you-tab 17; it was the You tab until then), the profile page (`ProfilePage`, BP app
 //  references/profile-simple, you-tab 15): Instagram's head, then three tabs, Going (your full Calendar
-//  and Agenda, `YouPage`), Groups and Liked (`LikedList`); only you see them. At the top right ☰ in a
-//  flat white circle (and an Owner's paper plane): your settings push from it on the shell's stack, over
-//  the tab bar, as an Event page does. Under your bio, Edit profile and Share profile.
+//  and Agenda, `YouPage`), Groups and Liked (`LikedList`); only you see them. Back at the top left; at the top right
+//  ☰ in a flat white circle (and an Owner's paper plane): your settings push from it, as an Event page does. Under
+//  your bio, Edit profile and Share profile.
 //
 //  Motion: the house SpringReveal cascade on Settings; press-scale on every control.
 //
@@ -12,8 +13,11 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Settings, the You tab's own page on the shell's stack.
+/// Settings, your Profile's own page on the shell's stack.
 struct SettingsRoute: Hashable {}
+
+/// Your Profile on the shell's stack (you-tab 17): `Opener.Target.profile`.
+struct ProfileRoute: Hashable {}
 
 struct ProfileView: View {
     /// Your name, photo and switches, kept in the shell (`AppSession`) so coming back to You
@@ -37,6 +41,7 @@ struct ProfileView: View {
     @Environment(OwnerModel.self) private var owner
     @Environment(SearchModel.self) private var search
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
 
     @State private var revealed = false
     @State private var editing = ProfileView.debugEdit()
@@ -53,6 +58,10 @@ struct ProfileView: View {
     @State private var holding: Set<String> = []
     /// Switch, from a tap on your name (business-accounts 09).
     @State private var switching = false
+    /// Connect LinkedIn, from Add your LinkedIn's Add (onboarding-fixes 08).
+    @State private var addingLinkedIn = false
+    /// Add your LinkedIn's ✕ was tapped for this account: the row never comes back.
+    @State private var linkedInHidden = LinkedIn.hidden(AuthStore.shared.userId)
 
     /// DEBUG-only: force the edit sheet open on launch so it can be screenshotted
     /// headlessly. No effect in release.
@@ -69,9 +78,16 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) }),
-                    liked: LikedList(model: likes), business: business, canSwitch: owner.linked != nil) {
+        ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) },
+                                                       findEvents: { opener.open(.calendar(opener.firstEventDay(from: $0))) }),
+                    liked: LikedList(model: likes), business: business, linkedIn: linkedInRow,
+                    canSwitch: owner.linked != nil,
+                    // An Owner's tab bar has no Friends tab: the list of every Group in its place. Not before the
+                    // Groups are read, so a member is never told "No Groups yet".
+                    findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .groupsTab) }) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
+                // Back, as a neighbour's Profile has it (you-tab 17).
+                ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
                 Spacer(minLength: 0)
                 // A business account's tab bar has no Friends tab: Messages comes here until Switch
                 // (Jesse, 2026-12-06, business-accounts 03 and 09).
@@ -103,11 +119,7 @@ struct ProfileView: View {
         startGroup: { startingGroup = true }
         joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
-        // Room for the tab bar under the open tab, as every tab leaves.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: DailyMetric.tabBarClearance - EventPage.Metric.contentBottom)
-        }
-        // On every visit, and for another account while You is open (`AppSession` has cleared the last one's).
+        // On every visit, and for another account while it is open (`AppSession` has cleared the last one's).
         .visitTask(id: auth.accountKey) { await model.load() }
         // A value on the shell's stack, as every page is, so Following's page pushes over it (codebase-health-3
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
@@ -123,6 +135,33 @@ struct ProfileView: View {
         }
         // As the Friends tab's Your code opens it (`FriendsWaysCard`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
+        .sheet(isPresented: $addingLinkedIn) {
+            LinkedInCard { model.linkedin = $0.absoluteString }
+        }
+        // The row fades in when your Going offers it, and out on ✕ or a saved link, the tabs gliding with it.
+        .animation(Motion.smooth, value: showsLinkedInRow)
+        .onChange(of: auth.accountKey) { linkedInHidden = LinkedIn.hidden(auth.userId) }
+    }
+
+    /// Once your row is read, so a link you saved never flashes the row while it loads.
+    private var showsLinkedInRow: Bool {
+        let samples = LaunchFlags.has(.linkedinRow)
+        return (model.rowRead || samples)
+            && LinkedIn.showsRow(offered: model.linkedInOffered, link: model.linkedin,
+                                 realAccount: model.canDescribe || samples, hidden: linkedInHidden)
+    }
+
+    /// Add your LinkedIn under your buttons: offered by your pick or your Going, with no link yet (onboarding-fixes 08).
+    private var linkedInRow: AddLinkedInRow? {
+        guard showsLinkedInRow else { return nil }
+        return AddLinkedInRow {
+            Haptics.selection()
+            addingLinkedIn = true
+        } hide: {
+            Haptics.selection()
+            LinkedIn.hide(auth.userId)
+            linkedInHidden = true
+        }
     }
 
     /// Your Place under your buttons: your Claim, else your open Add your business request (business-accounts 19).
@@ -147,8 +186,8 @@ struct ProfileView: View {
             groups: mine,
             toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
             addsBio: bio.isEmpty && model.canDescribe,
-            // Only while you picked Business & networking: no one else sees it otherwise, nor can you change it.
-            linkedin: model.interestIds.contains(LinkedIn.interest) ? model.linkedin.flatMap(URL.init(string:)) : nil)
+            // Only while it's offered to you (your pick, or two Business & networking Events): Edit profile changes it.
+            linkedin: model.linkedInOffered ? model.linkedin.flatMap(URL.init(string:)) : nil)
     }
 
     /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest

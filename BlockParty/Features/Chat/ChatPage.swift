@@ -40,6 +40,9 @@ struct ChatPage: View {
     var eventHost = false
     /// A Group chat's Group, from its page, before the chat reaches the list.
     var club: TownGroup? = nil
+    /// On a Group page, its Group chat tab (BP app start-a-group 14): no bar, and whatever would close a chat's page
+    /// goes back to Details. nil for a chat's own page.
+    var tab: ChatTab? = nil
 
     @Environment(GroupsModel.self) private var townGroups
     @Environment(ChatBook.self) private var chats
@@ -103,7 +106,8 @@ struct ChatPage: View {
 
     var body: some View {
         ZStack {
-            Hue.surface.ignoresSafeArea()
+            // The tab's page draws its own ground, with its wash.
+            if tab == nil { Hue.surface.ignoresSafeArea() }
             if let thread { content(thread) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { screen = $0 }
@@ -127,23 +131,37 @@ struct ChatPage: View {
                 thread = ChatThread(api: chats.api, me: me, chat: known?.id ?? groupID, to: person?.id, book: chats,
                                     actions: actions, going: goingCard?.id, club: clubID,
                                     isHost: event == nil ? chat?.isHost == true : eventHost)
+                #if DEBUG
+                if let clubID, clubID == "sample-group", let state = LaunchFlags.value(.groupAdmin) {
+                    thread = ChatThread.sample(api: chats.api, book: chats, club: clubID, empty: state == "chat-empty")
+                }
+                #endif
             }
-            guard let thread else { return }
+            // A Group page on Details, back from a page over it: the thread waits for its tab.
+            guard let thread, tab?.shown != false else { return }
             // The first read of the Groups failed: the bar's Group, its count and leaving it need them.
             if clubID != nil, townGroups.all == nil { await townGroups.read() }
-            chats.open = thread
             // Back from the Profile of someone you've just blocked: their words go, the newest too.
             for person in thread.messages.compactMap(\.sender) where book.relation(person) == .blocked {
                 thread.dropMessages(from: person.id)
             }
-            thread.startTyping()
-            await thread.read()
+            await chats.show(thread)
             if thread.gone { problem = ChatWords.refused(SupabaseError(message: "chat_not_going", status: nil)) }
         }
         .onDisappear {
-            thread?.stopTyping()
-            if chats.open === thread { chats.open = nil }
+            if let thread { chats.hide(thread) }
             Task { await chats.refresh() }
+        }
+        // The Group page's tabs: on Details the thread is off screen, its words and anything unsent kept for coming
+        // back (start-a-group 14).
+        .onChange(of: tab?.shown) { _, shown in
+            guard let thread else { return }
+            if shown == true {
+                Task { await chats.show(thread) }
+            } else {
+                typing = false
+                chats.hide(thread)
+            }
         }
         .onChange(of: pick) { _, item in
             guard let item else { return }
@@ -175,7 +193,7 @@ struct ChatPage: View {
         } message: { _ in
             Text("You won't see each other's messages or profiles. They won't be told.")
         }
-        .alert("Leave this chat?", isPresented: $askingLeave) {
+        .alert("Leave this chat?", isPresented: tab?.askingLeave ?? $askingLeave) {
             Button("Leave", role: .destructive) { leave() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -186,20 +204,25 @@ struct ChatPage: View {
             }
         }
         .alert(problem ?? "", isPresented: problemShown) {
-            Button("OK", role: .cancel) { if thread?.gone == true { dismiss() } }
+            Button("OK", role: .cancel) { if thread?.gone == true { close() } }
         }
         // No longer Going, on the Event page behind a chat bar: leaving Going leaves the chat at once.
         .onChange(of: goingCard.map { actions.going($0).isGoing }) { _, going in
-            if going == false, thread?.isHost != true { dismiss() }
+            if going == false, thread?.isHost != true { close() }
         }
         // Left the Group from its page behind a chat bar: leaving the Group leaves the chat at once.
         .onChange(of: townGroup.map { actions.member($0).isMember }) { _, member in
-            if member == false { dismiss() }
+            if member == false { close() }
         }
         // Blocked, by you or from the friend sheet: this chat is gone.
         .onChange(of: !isGroup && others.first.map { book.relation($0) } == .blocked) { _, gone in
-            if gone { dismiss() }
+            if gone { close() }
         }
+    }
+
+    /// Off the chat's page, or, in a Group page's tab, back to Details.
+    private func close() {
+        if let tab { tab.close() } else { dismiss() }
     }
 
     private var reportAsked: Binding<Bool> {
@@ -216,7 +239,7 @@ struct ChatPage: View {
 
     private func content(_ thread: ChatThread) -> some View {
         VStack(spacing: 0) {
-            bar(thread)
+            if tab == nil { bar(thread) }
             ChatMessages(thread: thread, isGroup: isGroup, others: others, reduceMotion: reduceMotion, screen: screen,
                          composerWords: composerWords, rising: rising,
                          // A friend's chat opens on them, once there is nothing older to read.
@@ -225,7 +248,7 @@ struct ChatPage: View {
                          react: { message, emoji in Task { await thread.react(message, emoji) } },
                          canReact: current?.request != true,
                          reply: canReply(thread) ? { reply(to: $0) } : nil,
-                         hold: { hold($0) })
+                         hold: { hold($0) }, hello: tab?.hello)
                 .scrollDismissesKeyboard(.interactively)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { foot(thread) }
@@ -301,7 +324,7 @@ struct ChatPage: View {
                     NavigationLink(value: card) { who(opens: true) }
                         .buttonStyle(.press(.dim))
                 } else if let townGroup {
-                    NavigationLink(value: townGroup) { who(opens: true) }
+                    NavigationLink(value: ChatRoute.groupPage(townGroup)) { who(opens: true) }
                         .buttonStyle(.press(.dim))
                         .accessibilityHint("Opens the group")
                 } else if !isGroup, let other = others.first {
@@ -396,7 +419,7 @@ struct ChatPage: View {
     @ViewBuilder private func foot(_ thread: ChatThread) -> some View {
         if current?.request == true, let current {
             ChatRequestBar(chat: current, name: others.first?.firstName ?? "") { done in
-                if done { dismiss() }
+                if done { close() }
             } block: { blocking = others.first }
         } else if current?.waiting == true {
             Text("Sent as a request. You can write more once \(others.first?.firstName ?? "they") accepts.")
@@ -593,11 +616,11 @@ struct ChatPage: View {
     }
 
     private func leave() {
-        guard let id = thread?.chatID ?? current?.id else { dismiss(); return }
+        guard let id = thread?.chatID ?? current?.id else { close(); return }
         Task {
             do {
                 try await chats.leave(id)
-                dismiss()
+                close()
             } catch {
                 problem = FeedStateCopy.retryMessage
             }
@@ -644,6 +667,8 @@ private struct ChatMessages: View {
     let canReact: Bool
     let reply: ((ChatMessage) -> Void)?
     let hold: (ChatHeld) -> Void
+    /// A Group page's tab: its own hello in place of "Say hi to the group."
+    var hello: ChatHello? = nil
     /// How far a finger has dragged the chat left, for its times.
     @State private var pull: CGFloat = 0
     /// How tall the scroll is on the screen, between the bar and the composer.
@@ -679,10 +704,13 @@ private struct ChatMessages: View {
                     }
                     let messages = thread.messages
                     if thread.isRoom, thread.loaded, messages.isEmpty {
-                        Text(thread.club == nil ? "Say hi to everyone going." : "Say hi to the group.")
-                            .appleFont(14)
-                            .foregroundStyle(Hue.chatGrey)
-                            .padding(.vertical, ChatMetric.sectionTop)
+                        // A Group page's tab says hello over the thread instead (below).
+                        if hello == nil {
+                            Text(thread.club == nil ? "Say hi to everyone going." : "Say hi to the group.")
+                                .appleFont(14)
+                                .foregroundStyle(Hue.chatGrey)
+                                .padding(.vertical, ChatMetric.sectionTop)
+                        }
                     }
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         let last = index > 0 ? messages[index - 1] : nil
@@ -739,6 +767,14 @@ private struct ChatMessages: View {
             }
             .defaultScrollAnchor(.bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+            // A Group page tab's empty chat: its hello fills what shows between the head and the composer.
+            .overlay {
+                if let hello, thread.isRoom, thread.loaded, thread.messages.isEmpty {
+                    ChatHelloView(hello: hello)
+                        .padding(.vertical, ChatMetric.threadY)
+                        .transition(.opacity)
+                }
+            }
             // A drag left brings the times in at the right; letting go sends the chat back.
             .gesture(ChatTimesPan { pull = $0 } ended: {
                 withAnimation(reduceMotion ? nil : ChatMotion.timesBack) { pull = 0 }
@@ -751,6 +787,81 @@ private struct ChatMessages: View {
                 if !none { withAnimation(reduceMotion ? nil : ChatMotion.rise) { proxy.scrollTo("end", anchor: .bottom) } }
             }
         }
+    }
+}
+
+/// A Group page's Group chat tab (BP app start-a-group 14), as the page hands it to the chat.
+struct ChatTab {
+    /// The tab is up: only then is the thread on screen, read, marked read and its banners held back.
+    let shown: Bool
+    /// Back to Details: the chat is left, or gone.
+    let close: () -> Void
+    /// The page's ••• asks "Leave this chat?".
+    let askingLeave: Binding<Bool>
+    let hello: ChatHello
+}
+
+/// An empty Group chat's hello in its tab (mock 6): the members' faces and a line in the middle, and when the Group
+/// started at the foot.
+struct ChatHello {
+    let faces: [GroupFace]
+    let name: String
+    /// nil: no start line.
+    let created: Date?
+}
+
+/// Mock 6's hello: up to four faces, 44 pt, 12 pt over each other in a 2.5 pt white ring, "This is where your group
+/// talks" 12 pt under them; at the foot the stamp, then "<Group> was started" 4 pt under it.
+private struct ChatHelloView: View {
+    let hello: ChatHello
+
+    static let face: CGFloat = 44
+    static let overlap: CGFloat = 12
+    static let ring: CGFloat = 2.5
+    static let lineTop: CGFloat = 12
+    static let startedTop: CGFloat = 4
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(spacing: Self.lineTop) {
+                let faces = hello.faces.prefix(4)
+                if !faces.isEmpty {
+                    HStack(spacing: -Self.overlap) {
+                        ForEach(faces) { face in
+                            Avatar(avatarUrl: face.avatarUrl, size: Self.face)
+                                .padding(Self.ring)
+                                .background(Hue.paper, in: Circle())
+                                .padding(-Self.ring)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                Text("This is where your group talks")
+                    .appleFont(15)
+                    .foregroundStyle(Hue.inkSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, ChatMetric.side)
+            Spacer(minLength: 0)
+            if let created = hello.created {
+                VStack(spacing: Self.startedTop) {
+                    TimelineView(.everyMinute) { context in
+                        Text(ChatWords.stamp(created, now: context.date))
+                            .appleFont(12)
+                            .foregroundStyle(Hue.chatStamp)
+                    }
+                    Text("\(hello.name) was started")
+                        .appleFont(13)
+                        .foregroundStyle(Hue.inkSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, ChatMetric.side)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
     }
 }
 

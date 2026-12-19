@@ -39,6 +39,11 @@ enum AgendaMetric {
     static let tagTop: CGFloat = 2
     static let lineAboveNext: CGFloat = 6
     static let lineBelowNext: CGFloat = 3
+    /// Find Events under an empty list's line: Instagram's empty posts tab (BP app
+    /// `references/you-empty-tabs/instagram-empty-posts-tab.jpg`, 1179 px = 393 pt), MEASURED: its button 42 pt
+    /// tall, 16 pt under the grey line.
+    static let findHeight: CGFloat = 42
+    static let findAbove: CGFloat = 16
     /// Room the pager keeps above and below the cards so it doesn't cut off their shadow
     /// (`CardShadow`: a 10pt blur, 4pt down).
     static let shadowAbove: CGFloat = 6
@@ -176,18 +181,21 @@ struct AgendaList: View {
     let open: (FeedCardItem) -> Void
     /// A Group get-together's card opens its Group page (rsvp-and-groups 09).
     var openGroup: (TownGroup) -> Void = { _ in }
+    /// An empty list's way out (you-tab 16): Find Events under the line, and under the day's card when one shows.
+    var find: (() -> Void)? = nil
 
     var body: some View {
         if let events {
             if events.isEmpty {
                 let offer = next == nil ? suggestion : nil
+                let alone = next == nil && offer == nil
                 VStack(spacing: AgendaMetric.rowGap) {
                     Text(empty)
                         .font(.sans(15))
                         .foregroundStyle(Hue.inkSecondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, next == nil && offer == nil ? YouMetric.emptyLine : AgendaMetric.lineAboveNext)
-                        .padding(.bottom, next == nil && offer == nil ? YouMetric.emptyLine : AgendaMetric.lineBelowNext)
+                        .padding(.top, alone ? YouMetric.emptyLine : AgendaMetric.lineAboveNext)
+                        .padding(.bottom, alone ? (find == nil ? YouMetric.emptyLine : 0) : AgendaMetric.lineBelowNext)
                     if let offer {
                         AgendaSuggestion(event: offer.event, tomorrow: offer.tomorrow, now: now, open: open)
                     }
@@ -199,6 +207,12 @@ struct AgendaList: View {
                         .buttonStyle(.press(.squish))
                         // Every other card opens its Event; this one turns the Calendar. A working word.
                         .accessibilityHint("Shows that day")
+                    }
+                    if let find {
+                        FindButton(title: "Find Events", action: find)
+                            .padding(.horizontal, YouMetric.findSide - YouMetric.side)
+                            .padding(.top, AgendaMetric.findAbove - AgendaMetric.rowGap)
+                            .padding(.bottom, YouMetric.emptyLine)
                     }
                 }
             } else {
@@ -543,5 +557,29 @@ private struct GroupCardMenu: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// An empty tab's one button on You (you-tab 16): the app's ink pill across the width, Instagram's "Create" under its
+/// empty posts tab, 36 pt from the screen's sides (`YouMetric.findSide`).
+struct FindButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            Text(title)
+                .font(.displaySemi(15))
+                .foregroundStyle(Hue.surface)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: AgendaMetric.findHeight)
+                .background(Hue.ink, in: Capsule())
+                // 42 pt drawn, 44 pt to the finger.
+                .contentShape(Rectangle().inset(by: (AgendaMetric.findHeight - PageMetric.tapMin) / 2))
+        }
+        .buttonStyle(.press(.squish))
     }
 }

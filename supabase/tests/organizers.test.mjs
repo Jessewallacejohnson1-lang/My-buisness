@@ -164,8 +164,8 @@ test('its page sends what the app draws: About, links, its logo, and whether it 
   assert.equal(p.email_domain, 'millstreamartsfestival.org');
   assert.equal((await townPage(null, RUNS)).email_domain, null, 'a Facebook page is no own website');
   const city = await townPage(null, CITY);
-  assert.deepEqual([city.organizer, city.about, city.links, city.logo, city.claimable, city.email_domain],
-                   [false, null, [], null, false, null]);
+  assert.deepEqual([city.organizer, city.about, city.links, city.claimable, city.email_domain],
+                   [false, null, [], false, null]);
 });
 
 test("a website both a Place and an Organizer list proves neither", async () => {
@@ -231,7 +231,7 @@ test("the setup's Find lists an Organizer's page by name, with its kind and own 
   arts.logo_url = null;
   assert.deepEqual({ ...arts, entry_id: arts.entry_id === ARTS },
                    { entry_id: true, name: FESTIVAL, address: 'Arts festival', logo_url: null,
-                     email_domain: 'millstreamartsfestival.org', phone_match: false, page: true });
+                     email_domain: 'millstreamartsfestival.org', phone_match: false, page: true, picture_kind: 'photo' });
   assert.equal((await find(OWNER, 'run beer repeat'))[0].email_domain, null, 'a Facebook page is no own email');
   assert.ok((await find(OWNER, 'millstream park')).every((r) => r.page && r.name !== 'Millstream Park'),
             "a Place is match_places' to find, not this");

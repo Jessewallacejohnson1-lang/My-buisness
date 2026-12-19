@@ -220,14 +220,14 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(card.title, "Porch concert")
         XCTAssertEqual(card.eventDate, "2026-11-30")
         XCTAssertEqual(live.message(town: [])?.logo, photo)
-        XCTAssertEqual(live.row().words, "shared Porch concert.")
+        XCTAssertEqual(live.row(town: []).words, "shared Porch concert.")
 
         let waiting = HelloItem(what: .posted(.init(eventId: "e2", title: "Porch concert", photo: nil, live: false,
                                                     eventDate: "2026-11-30", startTime: "19:00", location: "Bad Habit Brewing")), at: Date())
         XCTAssertEqual(waiting.message(town: [])?.text, "Shared. It goes up once it's checked.")
         XCTAssertEqual(waiting.message(town: [])?.target, .town)
-        XCTAssertEqual(waiting.row().words, "shared Porch concert. It goes up once it's checked.")
-        XCTAssertEqual(waiting.row().picture, .tick)
+        XCTAssertEqual(waiting.row(town: []).words, "shared Porch concert. It goes up once it's checked.")
+        XCTAssertEqual(waiting.row(town: []).picture, .tick)
     }
 
     func testARetryCountsWhatAlreadyLandedAsSent() {

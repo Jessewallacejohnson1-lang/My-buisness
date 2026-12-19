@@ -28,6 +28,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case added(Added)
         /// Your own Event, shared from New event (BP app town-plus): live, or waiting for its check.
         case posted(Posted)
+        /// Your own post, once its check answered (BP app backlog 64): up, or not.
+        case post(Post)
         /// Your Claim, decided by Jesse or turned down by a rival's link (BP app business-accounts 04).
         case claim(Claim)
     }
@@ -43,6 +45,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
         let linked: Bool
         /// When it was decided.
         let at: Date
+        /// `logo` is a photo, drawn round and filled; nil (saved before it) or false: a logo on white.
+        var photo: Bool? = nil
 
         /// A turn-down's tap: an email to Jesse, naming the Place.
         var mail: URL {
@@ -68,6 +72,30 @@ struct HelloItem: Codable, Hashable, Identifiable {
         var card: FeedCardItem {
             FeedCardItem(UpcomingEvent(id: eventId, title: title, eventDate: eventDate, startTime: startTime,
                                        location: location, goingCount: 0, createdAt: "", imageUrl: photo?.absoluteString))
+        }
+    }
+
+    /// "You posted", or "Your post didn't go up": a neighbour's post after its check (backlog 64).
+    struct Post: Codable, Hashable {
+        let id: String
+        /// At the pill's left: as your Place its mark, else the post's first photo, else your picture.
+        let picture: URL?
+        /// `picture` is a photo, drawn round and filled; else a logo on white.
+        let photo: Bool
+        let up: Bool
+        /// Up, the post's own line in place of "You posted" (backlog 72); nil in one saved before.
+        var line: String? = nil
+        /// Up, what the pill's Send hands the share sheet (backlog 72).
+        var share: Share? = nil
+
+        /// The post as its card's share sends it (`SharePayload.post`).
+        struct Share: Codable, Hashable {
+            let words: String
+            let name: String
+            let photo: URL?
+            let face: URL?
+
+            var payload: SharePayload { .post(words: words, name: name, photo: photo, face: face) }
         }
     }
 
@@ -173,6 +201,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .moment(let moment): "moment:\(moment.rawValue)"
         case .added(let added): "added:\(added.name):\(added.day)"
         case .posted(let posted): "posted:\(posted.eventId)"
+        case .post(let post): "post:\(post.id)"
         case .claim(let claim): "claim:\(claim.id):\(claim.linked ? "linked" : "turned_down")"
         }
     }
@@ -181,7 +210,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// who joined, then what you follow added.
     var rank: Int {
         switch what {
-        case .moment, .posted, .claim: 0
+        case .moment, .posted, .post, .claim: 0
         case .final: 1
         case .accepted: 2
         case .joined: 3
@@ -194,7 +223,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var waitsForYourDay: Bool {
         switch what {
         case .joined, .added: true
-        case .moment, .final, .accepted, .posted, .claim: false
+        case .moment, .final, .accepted, .posted, .post, .claim: false
         }
     }
 
@@ -203,7 +232,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var yours: Bool {
         switch what {
         case .moment(let moment): moment.yours
-        case .posted: true
+        case .posted, .post: true
         case .joined, .accepted, .final, .added, .claim: false
         }
     }
@@ -212,7 +241,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
-        case .final, .moment, .added, .posted, .claim: nil
+        case .final, .moment, .added, .posted, .post, .claim: nil
         }
     }
 
@@ -232,7 +261,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             // Its Events still on the Town feed: the words count them and a tap opens them, more than one down on the
             // pill (added-pill 02); none left says nothing. One saved with no picture said photo by its old default:
             // the letter's white disc all the same.
-            HelloDrop.opens(town.filter { added.ids.contains($0.item.id) }, now: now).map { count, target in
+            HelloDrop.opens(added.shown(in: town), now: now).map { count, target in
                 HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
                                   target: target, logo: added.picture,
                                   photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
@@ -240,12 +269,17 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : NewEventCopy.waiting,
                               target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
+        // Up, a tap opens it; not, New post again with why (backlog 64).
+        case .post(let post):
+            HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
+                              target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo,
+                              send: post.up ? post.share : nil)
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
-                                    logo: claim.logo)
+                                    logo: claim.logo, photo: claim.photo == true)
                 : HelloDrop.Message(text: "We couldn't confirm you run \(claim.place)", target: .mail(claim.mail),
-                                    logo: claim.logo)
+                                    logo: claim.logo, photo: claim.photo == true)
         }
     }
 
@@ -254,8 +288,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         if case .claim(let claim) = what, !claim.linked { "We couldn't confirm you run" } else { nil }
     }
 
-    /// The bell's row: who in bold, what happened, and the picture beside them.
-    func row(now: Date = Date()) -> (name: String, words: String, picture: Picture) {
+    /// The bell's row: who in bold, what happened, and the picture beside them. An "added" row counts what the pill
+    /// counts, its Events in `town` (added-pill 07); `town` has no default, as `message(town:)`'s.
+    func row(now: Date = Date(), town: [DailyEvent]) -> (name: String, words: String, picture: Picture) {
         switch what {
         case .joined(let person):
             (person.displayName, "joined BlockParty.", .photo(person.avatarUrl))
@@ -267,16 +302,17 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .moment(let moment):
             ("You", moment.text.prefix(1).lowercased() + moment.text.dropFirst(), .tick)
         case .added(let added):
-            (added.name, added.count == 1
-                ? "added an event: \(added.title)" + (added.when(now: now).map { ", \($0)" } ?? "") + "."
-                : "added \(added.count) events.",
+            (added.name, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
         case .posted(let posted):
             ("You", "shared \(posted.title)." + (posted.live ? "" : " It goes up once it's checked."),
              posted.photo.map { Picture.place($0) } ?? Picture.tick)
+        case .post(let post):
+            (post.up ? "You" : "Your post", post.up ? "posted." : "didn't go up.",
+             post.picture.map { post.photo ? Picture.place($0) : Picture.logo($0) } ?? Picture.tick)
         case .claim(let claim):
             (claim.place, claim.linked ? "is yours. You can post as it now." : ". Write to \(PhotoReport.address)",
-             .logo(claim.logo))
+             claim.photo == true ? .place(claim.logo) : .logo(claim.logo))
         }
     }
 }
@@ -292,6 +328,27 @@ extension HelloItem.Added {
 
     /// Its Events' ids: every one found that day, else the one an item saved before kept.
     var ids: [String] { eventIds ?? [eventId] }
+
+    /// Its Events on the Town feed now (`town`, as the screen shows it), each once: the one count the pill's line, the
+    /// bell's row and the row's tap all go by (added-pill 07). The ids it keeps can be more: ones that left the feed,
+    /// were hidden, or merged in after the pill read the feed.
+    func shown(in town: [DailyEvent]) -> [DailyEvent] {
+        let ids = Set(self.ids)
+        var seen = Set<String>()
+        return town.filter { ids.contains($0.item.id) && seen.insert($0.item.id).inserted }
+    }
+
+    /// The bell row's words: "added 6 events." for those still on the feed; one, as that Event; none left, no number,
+    /// though a one-Event item still names its Event.
+    func words(town: [DailyEvent], now: Date) -> String {
+        let left = shown(in: town)
+        if left.count > 1 { return "added \(left.count) events." }
+        if let one = left.first?.item {
+            return "added an event: \(one.title)"
+                + (EventWhen.short(date: one.eventDate, time: one.startTime, now: now).map { ", \($0)" } ?? "") + "."
+        }
+        return ids.count == 1 ? "added an event: \(title)" + (when(now: now).map { ", \($0)" } ?? "") + "." : "added events."
+    }
 
     /// New cards on the Town feed: each of something you follow, grouped by what it's of, the
     /// newest found first within. `follows`: what you follow, as the Following list read it; nil before a read.
@@ -521,7 +578,7 @@ final class HelloInbox {
     func forgetAccount() {
         items.removeAll {
             switch $0.what {
-            case .accepted, .added, .posted, .claim: true
+            case .accepted, .added, .posted, .post, .claim: true
             case .joined, .final, .moment: false
             }
         }
@@ -624,4 +681,24 @@ final class HelloInbox {
         return items
     }
     #endif
+}
+
+extension HelloItem.Post {
+    /// What the pill shows of a post the check answered.
+    init(_ sent: PostOutbox.Sent, up: Bool, line: String? = nil) {
+        id = sent.id
+        self.up = up
+        self.line = line
+        if up {
+            share = Share(words: sent.draft.words, name: sent.name, photo: sent.photoURL,
+                          face: sent.asPlace ? sent.mark?.url : sent.picture)
+        }
+        if sent.asPlace {
+            picture = sent.mark?.url
+            photo = sent.mark?.kind == .photo
+        } else {
+            picture = sent.photoURL ?? sent.picture
+            photo = true
+        }
+    }
 }

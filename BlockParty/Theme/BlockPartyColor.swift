@@ -112,6 +112,9 @@ nonisolated enum Hue {
     static let inkSecondary  = Color(light: 0x6E6E6E, dark: 0x9C9A93)
     // borders, dividers
     static let hairline      = Color(light: 0xE7E7E4, dark: 0x33332E)
+    // a business page's kind chip and About pill: Nextdoor's outline, a touch warmer than its #D0D5DD; hairline is
+    // too faint on white (BP app backlog 67)
+    static let chipEdge      = Color(light: 0xD9D9DE, dark: 0x33332E)
     // inert fills, placeholders, skeletons
     static let fill          = Color(light: 0xF1F1EF, dark: 0x23231F)
     // a post's heart, comment and share pills: Nextdoor's cool grey (BP app like-comment-share)
@@ -230,10 +233,10 @@ nonisolated enum Hue {
 
     // MARK: Onboarding in the Big art look (BP app onboarding 43, mock v2 `--canvas`, `ART`)
 
-    /// The near-white a Big art step's colour fades into. In the dark it and the steps' colours are
-    /// `onboardingCanvas`'s dark, so the ink on them reads; they get colours of their own at dark
-    /// mode's pass (iOS MEMORY.md, 2026-09-24).
-    static let bigArtCanvas   = Color(light: 0xFBFAFD, dark: 0x141412)
+    /// The white a Big art step's colour fades into: the app's own (BP app backlog 46; #FBFAFD before). In the
+    /// dark it and the steps' colours are `onboardingCanvas`'s dark, so the ink on them reads; they get colours of
+    /// their own at dark mode's pass (iOS MEMORY.md, 2026-09-24).
+    static let bigArtCanvas   = paper
     /// A step's soft colour at the top: Birthday's lilac (Jesse's yes, 2026-11-19).
     static let bigArtBirthday = Color(light: 0xE6D8FA, dark: 0x141412)
     /// White: Find your friends' (Jesse's market drawing is on white paper, onboarding 51), the Name and
@@ -249,9 +252,6 @@ nonisolated enum Hue {
     /// The grey words on a Big art step: its line under the question, the labels over its boxes (mock v2
     /// `--ink2`). A step darker than `inkSecondary`, which fell to 4.4:1 on Birthday's lilac.
     static let bigArtWords    = Color(light: 0x63636A, dark: 0x9C9A93)
-    /// The hint inside an empty box on a Big art step (mock v2 `.field .ph`): lighter than its label, so
-    /// it reads as a hint and not as an answer.
-    static let bigArtHint     = Color(light: 0xA9A9B0, dark: 0x6E6E6E)
 
     // MARK: Onboarding's Phone and Code steps, copies of Hinge's (BP app onboarding 44 and 45)
 
@@ -282,10 +282,14 @@ nonisolated enum Hue {
 
     // MARK: Onboarding's deep step (BP app onboarding 48, mock v5)
 
-    /// Interests' Dusk backdrop (Jesse's pick, 2026-11-19): the top colour held for the top third, then down to the
-    /// bottom one. White words and chrome on it; in the dark it stays, as it is already dark.
-    static let deepTop    = Color(hex: 0x3D4877)
-    static let deepBottom = Color(hex: 0xA0707F)
+    /// Interests' blue day sky (Jesse's pick A, 2026-12-14, BP app onboarding 67; a third darker on his pick B,
+    /// 2026-12-17, onboarding 70, so the circles stand out): top, middle and bottom of a full-screen gradient, real
+    /// clouds banked low over it. White words and chrome on it; in the dark it stays.
+    static let daySkyTop    = Color(hex: 0x1B4A86)
+    static let daySkyMiddle = Color(hex: 0x2B62A6)
+    static let daySkyBottom = Color(hex: 0x5B93C9)
+    /// The soft blue shadow under the white words on the sky, so a cloud behind them can't swallow them.
+    static let daySkyShadow = Color(hex: 0x143C6E, alpha: 0.45)
     /// The chrome on it: faint white words (white at 78%), and the dashes' track.
     static let deepOffWords = Color(hex: 0xFFFFFF, alpha: 0.78)
     static let deepTrack    = Color(hex: 0xFFFFFF, alpha: 0.28)
@@ -294,7 +298,7 @@ nonisolated enum Hue {
     /// A picked circle's check (mock v5 `.bd`): Google's green, not Apple's `now`.
     static let pickCheck    = Color(hex: 0x34A853)
     /// Follow 3's night, later the same evening (Jesse's pick, 2026-11-23, BP app onboarding 50): held and faded as
-    /// Dusk is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
+    /// the day sky is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
@@ -317,8 +321,9 @@ nonisolated enum Hue {
 
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
-    /// The pale grey behind every question step, so white cards stand off it.
-    static let onboardingCanvas = Color(light: 0xF5F5F7, dark: 0x141412)
+    /// Behind every question step: the app's white, so Block Party never opens grey and then turns white (BP app
+    /// backlog 46; Luma's #F5F5F7 before). A white card on it needs no edge (BP app taste.md, 2026-12-10).
+    static let onboardingCanvas = paper
     /// A field box, and the circle behind each question's icon.
     static let onboardingField  = Color(light: 0xEAEAED, dark: 0x23231F)
     /// A white box's thin edge on the white account, Name and Photo screens, so it shows while not typed in
@@ -355,10 +360,15 @@ nonisolated enum Hue {
     /// Onboarding's Profile draws the circle alone, flat (onboarding 35).
     static let blankAvatar   = Color(hex: 0xCBD2DA)
     static let blankAvatarFigure = Color(hex: 0xF4F5F9)
-    /// Onboarding's "Add a profile pic" (onboarding 57): the empty face's light blue and its lighter figure, Jesse's
-    /// pick A (BP app launch-ready 26, references/photo-step-fixes/mock.html). For that step only.
-    static let profilePicBlue   = Color(hex: 0xA9CBFF)
-    static let profilePicFigure = Color(hex: 0xDBE8FF)
+    /// Your initials in your Profile's round button, when you have no photo: the App Store's Apps screen's lavender-blue,
+    /// top to bottom, white letters (BP app you-tab 17, references/profile-top-right). For that button only.
+    static let initialsTop    = Color(hex: 0xB1C3DF)
+    static let initialsBottom = Color(hex: 0x7D87BA)
+    static let initialsInk    = Color(hex: 0xFFFFFF)
+    /// Onboarding's Name lines (BP app onboarding 66, `references/name-photo-today/index.html`): the line under an
+    /// empty name and the grey word in it. For those steps only.
+    static let nameLine     = Color(hex: 0xC9C9CC)
+    static let nameLineHint = Color(hex: 0xA3A3A8)
     /// The circle behind Jesse's birthday cake on "When's your birthday?" (Jesse, 2026-11-08, BP app
     /// references/birthday-icon): a pale lilac, the frame he drew around it. For that cake only.
     static let birthdayDisc  = Color(hex: 0xF1EAFC)
@@ -471,25 +481,16 @@ nonisolated enum Hue {
     static let chatHoldShadow = Color.black.opacity(0.14)
     static let chatHoldEdge   = Color.black.opacity(0.06)
 
-    // MARK: A Group page's cards (BP app start-a-group 10, Figma frames 4 and 5: Clubhouse's cards)
-    // The mock is the light look only; each dark partner is the app's dark grey tinted toward its colour, guessed.
-
-    /// The Admin's six card colours, the mock's swatches in order.
-    static let groupCream    = Color(light: 0xF6F5EE, dark: 0x23231F)
-    static let groupGreen    = Color(light: 0xE4EFDF, dark: 0x222B22)
-    static let groupBlue     = Color(light: 0xE3ECF6, dark: 0x1F2630)
-    static let groupPink     = Color(light: 0xF4E4E1, dark: 0x2E2224)
-    static let groupLilac    = Color(light: 0xECE5F4, dark: 0x28232F)
-    static let groupSand     = Color(light: 0xF6EDD5, dark: 0x2D2A1E)
-    /// A card's label ("Next", "Members") and the members' +36.
-    static let groupLabel    = Color(light: 0x55544F, dark: 0x9C9A93)
-    /// A card's small line under its title ("Millstream Park", "2m").
+    /// A Group's small grey line (Invite friends' kind and count).
     static let groupQuiet    = Color(light: 0x8A8984, dark: 0x9C9A93)
-    /// The +9 at the end of a heap of faces, and its words.
-    static let groupMore     = Color(light: 0xEDEBE3, dark: 0x33332E)
-    static let groupMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
-    /// A swatch's edge in Edit group, and the picked one's ring.
-    static let groupSwatchEdge = Color(light: 0xDAD9D3, dark: 0x45443D)
+
+    /// Start a group's grey cards (About, Kind, Private, the friends): Apple's tertiary fill, measured #EEF0EF on
+    /// white in Messages' group details (BP app start-a-group 12).
+    static let groupedFill   = Color(uiColor: .tertiarySystemFill)
+    /// The hairline under Start a group's name: Apple's opaque separator, #C6C6C8 on white (Music's New Playlist).
+    static let fieldRule     = Color(uiColor: .opaqueSeparator)
+    /// Start a group's empty photo circle: Music's empty artwork, measured #F5F5F5 (BP app start-a-group 12).
+    static let photoWell     = Color(light: 0xF5F5F5, dark: 0x23231F)
 
     /// Your bubble's colour at a height on Instagram's 852 pt screen: violet at the top to blue at the bottom.
     /// Measured at 338, 586, 714 and 790; the two ends are guessed.

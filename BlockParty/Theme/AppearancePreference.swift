@@ -123,6 +123,12 @@ final class AppearanceStore: ObservableObject {
         if hold { clockHolders.insert(holder) } else { clockHolders.remove(holder) }
     }
 
+    /// Onboarding's Interests holds the clock white over its blue day sky (BP app onboarding 67): with no request
+    /// iOS 26 inked it black over the sky. Under System it asks for dark; Light and Dark keep their own.
+    @Published private(set) var whiteClock = false
+
+    func holdWhiteClock(_ hold: Bool) { if whiteClock != hold { whiteClock = hold } }
+
     /// A school's page lets every hold go (its clock goes white over the school's colour);
     /// the pages take it back when they show again.
     func releaseClock() { clockHolders.removeAll() }
@@ -132,7 +138,7 @@ final class AppearanceStore: ObservableObject {
     /// holds the clock, when it asks for the phone's own scheme: the same look,
     /// but a request, and a request is what pins the clock's ink.
     var requestedScheme: ColorScheme? {
-        choice.colorScheme ?? (holdsClock ? phoneScheme : nil)
+        choice.colorScheme ?? (whiteClock ? .dark : holdsClock ? phoneScheme : nil)
     }
 
     /// Follows the phone's appearance: read now, and again every time the app

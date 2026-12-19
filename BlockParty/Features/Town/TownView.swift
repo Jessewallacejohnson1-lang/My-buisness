@@ -6,28 +6,22 @@
 import SwiftUI
 
 struct TownView: View {
-    /// The top bar's controls. The shell owns every presentation; the feed
-    /// only forwards the taps.
-    var onOpenMap: () -> Void = {}
-    var onOpenNotifications: () -> Void = {}
-    /// New post again, from your post on its way (`PostingPostCard`).
+    /// New post again, from your post on its way (`PostingPostCard`): the shell's sheet.
     var onCreate: () -> Void = {}
-    /// The wordmark's menu: the Town's own page or its City's (follows 04).
-    var onOpenPage: (TownPageKind) -> Void = { _ in }
-    /// The Town feed's events, held by the shell so a tab switch doesn't read them again.
+    /// The Town feed's events, held by the session so a tab switch doesn't read them again. Handed in, not read from
+    /// the environment: `init` reads where the feed was left.
     var townFeed: TownFeed
-    /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
-    var eventOfTheDay: EventOfTheDay
-
-    /// A place as Search holds it, by `places.id`: the feed's places to try (town-feed 23).
-    var places: (String) -> SearchItem?
-    /// Your Going, soonest first and not over at the given time: the feed shows the next few under the poster
-    /// (town-feed 87).
-    var going: (Date) -> [DailyEvent]
     /// Goes up by one each time the Town tab is tapped while on Town: scrolled down, the feed
     /// goes to its top; at the top, it reads again as a pull does (BP app town-feed 61).
     var tappedAgain = 0
 
+    /// The top bar's map, bell and the wordmark's pages (codebase-health-4 04: read here, not handed in).
+    @Environment(Opener.self) private var opener
+    /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
+    @Environment(EventOfTheDay.self) private var eventOfTheDay
+    /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
+    @Environment(YouModel.self) private var you
+    @Environment(RealLifeActions.self) private var actions
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Drives the DEBUG `-feed-scrolled` jump. There is no scroll automation in this
@@ -44,7 +38,7 @@ struct TownView: View {
 
     /// Your post the check just let up, on top for the session (`PostOutbox.justPosted`), while the feed has it.
     private var justPosted: TownPost? {
-        PostOutbox.shared.justPosted.flatMap { id in townFeed.shown.lazy.compactMap(\.post).first { $0.id == id } }
+        PostOutbox.shared.justPosted.flatMap { townFeed.post($0) }
     }
 
     /// Skeleton, retry or cards: what the Town feed's cross-fade keys on.
@@ -52,26 +46,10 @@ struct TownView: View {
         townFeed.entries != nil ? 2 : townFeed.failed ? 1 : 0
     }
 
-    init(
-        onOpenMap: @escaping () -> Void = {},
-        onOpenNotifications: @escaping () -> Void = {},
-        onCreate: @escaping () -> Void = {},
-        onOpenPage: @escaping (TownPageKind) -> Void = { _ in },
-        townFeed: TownFeed,
-        eventOfTheDay: EventOfTheDay,
-        places: @escaping (String) -> SearchItem? = { _ in nil },
-        going: @escaping (Date) -> [DailyEvent] = { _ in [] },
-        tappedAgain: Int = 0
-    ) {
-        self.going = going
+    init(onCreate: @escaping () -> Void = {}, townFeed: TownFeed, tappedAgain: Int = 0) {
         self.tappedAgain = tappedAgain
-        self.onOpenMap = onOpenMap
-        self.onOpenNotifications = onOpenNotifications
         self.onCreate = onCreate
-        self.onOpenPage = onOpenPage
         self.townFeed = townFeed
-        self.eventOfTheDay = eventOfTheDay
-        self.places = places
         let resumed = townFeed.takeResumed()
         _resumed = State(initialValue: resumed)
         _entrance = State(initialValue: townFeed.returnY == 0 && !resumed)
@@ -173,7 +151,8 @@ struct TownView: View {
                         // Scrolled down it holds as the list under it does, and moves on at the top.
                         TimelineView(.everyMinute) { context in
                             let items = townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: context.date,
-                                                        places: places, going: going(context.date))
+                                                        going: GoingSection.events(model: you, actions: actions,
+                                                                                   now: context.date) ?? [])
                                 .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
                             let top = items.first.flatMap { item -> String? in
                                 if case .eventOfTheDay(let event) = item { return event.id }
@@ -185,8 +164,7 @@ struct TownView: View {
                                             now: townFeed.posterClock(at: context.date),
                                             onNearEnd: { Task { await townFeed.loadMore() } },
                                             loadingMore: townFeed.loadingMore,
-                                            bigFrom: TownFeedItem.town(townFeed.entries ?? [], eventOfTheDay: nil)
-                                                + items.drop { $0.id != TownFeedItem.caughtUp.id })
+                                            bigFrom: townFeed.bigFrom)
                                 // The poster comes, changes and goes, and the cards make room,
                                 // rather than popping.
                                 .animation(Motion.smooth, value: top)
@@ -276,9 +254,8 @@ struct TownView: View {
         // the bar brings its own soft edge instead (`StatusEdge`, `BarEdge`), which
         // also covers the status band when the bar is away. Height stays the constant 58pt.
         .safeAreaInset(edge: .top, spacing: 0) {
-            TownBar(onOpenMap: onOpenMap,
-                        onOpenNotifications: onOpenNotifications,
-                        onOpenPage: onOpenPage,
+            TownBar(onOpenNotifications: { opener.open(.notifications) },
+                        onOpenPage: { opener.open(.townPage($0)) },
                         chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
                         chromeFloating: chromeFloating,
                         travel: barTravel,
@@ -361,6 +338,8 @@ struct TownView: View {
         .task { await townFeed.refresh() }
         // The Event of the day beside it, which reads again only when its picks may have moved.
         .task { await eventOfTheDay.refresh() }
+        // The Going section's list is the You tab's: read it here when nothing has yet (town-feed 87).
+        .visitTask { if you.going == nil { await you.refresh() } }
         // When a card's time is up it goes, and the feed reads again behind it.
         .task(id: townFeed.nextLeave) {
             guard let next = townFeed.nextLeave else { return }

@@ -74,6 +74,10 @@ is named or placed:
 - **Another place line for it.** A Facebook event often gives only a street address, or the campus,
   where the other names the hall: "Spring Sing: Concert Choir" at the chapel and the campus
   calendar's "Concert Choir" in the recital hall at the same 3 PM are one concert.
+- **A partner's listing of it.** When the new Event's title names the other host, it is that host's
+  own event that day, even placed at the partner: a bar's "Mill Street Bakery Taco Night" is Mill
+  Street Bakery's own "Taco night" that day, where the bar pours for it; one starts at 5 PM and the
+  other gives no time. One host's night, two cards.
 
 Answer null when they are two things, even at one place and hour:
 
@@ -82,7 +86,8 @@ Answer null when they are two things, even at one place and hour:
 - **Two levels or teams.** JV and varsity, boys and girls, first grade and third grade.
 - **Two sessions of a series**, or one stop on a crawl and the crawl itself: a museum's own tour
   during the downtown shopping crawl is its own Event.
-- **Two places' own events of one kind**: two bars' trivia nights, two schools' concerts.
+- **Two places' own events of one kind**: two bars' trivia nights, two schools' concerts, neither
+  title naming the other.
 
 When unsure, answer null: a copy left up is taken out by hand, but a real event joined to another
 never reaches a neighbour.

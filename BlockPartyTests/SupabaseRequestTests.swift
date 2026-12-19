@@ -153,6 +153,16 @@ final class SupabaseRequestTests: XCTestCase {
         _ = try await community.getMyLikes(from: "2026-11-01")
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_my_likes")
         XCTAssertEqual(lastBody, ["p_from": "2026-11-01"])
+        // The mix (town-feed 92): the round, the Events the phone holds and the last ones shown; live, the database's
+        // ids alone.
+        let id = UUID().uuidString
+        _ = try await community.getTownMore(round: 2, shown: [id, "e1"], last: ["e1", id])
+        XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_town_more")
+        let body = try XCTUnwrap(server.lastBody as? [String: Any])
+        XCTAssertEqual(body.count, 3, "no p_opened: the mix has no Places")
+        XCTAssertEqual(body["p_round"] as? Int, 2)
+        XCTAssertEqual(body["p_shown"] as? [String], [id])
+        XCTAssertEqual(body["p_last"] as? [String], [id])
     }
 
     // MARK: - Writes
@@ -370,7 +380,12 @@ final class SupabaseRequestTests: XCTestCase {
         let liked = try await CommunityAPI(db).getMyLikes(from: "2026-01-01")
         XCTAssertEqual(liked.events.count + liked.news.count, YouCalendar.likedRows(now: Date()).count)
         let later = try await CommunityAPI(db).getTownFeedLater()
-        XCTAssertTrue(later.isEmpty, "no later samples")
+        XCTAssertEqual(later.count, TownFixtures.laterRows(now: Date()).count, "the later samples, every row")
+        let listed = TownFixtures.townEntries().filter { $0.leavesAt > Date() }.compactMap(\.card)
+        XCTAssertGreaterThanOrEqual(listed.count + later.count, 12, "the sample mix goes round after round, as a town of 12 does")
+        let round = try await CommunityAPI(db).getTownMore(round: 1, shown: ["e1", "e2", "e3", "e4"], last: ["e4"])
+        XCTAssertEqual(round.map(\.id), ["e1", "e2", "e4", "e3"],
+                       "the samples' own ids turned on by three, with e4, shown last, kept out of the round's first half")
         await XCTAssertThrowsStatus(404, message: "no sample answer") {
             _ = try await db.rest("no_such_read", anon: true)
         }
@@ -474,15 +489,15 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertEqual(meetings.map(\.title), ["City Council Meeting"])
 
         // Nothing found for a sample: an Event's parts, places and player lines, its place's name, a post's comments,
-        // a Group's Calendar and Events, a school activity's Events.
+        // a Group's Calendar and Events, a school's Events.
         let parts = await api.parts(event: "e1")
         XCTAssertTrue(parts.isEmpty)
         let places = await api.morePlaces(event: "e1")
         XCTAssertTrue(places.isEmpty)
         let lines = await api.playerStats(event: "e1")
         XCTAssertNil(lines)
-        let activity = try await api.activityEvents(UUID().uuidString)
-        XCTAssertTrue(activity.isEmpty)
+        let school = try await api.schoolFeed(UUID().uuidString)
+        XCTAssertEqual(school.map { $0.coming.count + $0.past.count }, 0)
         let name = try await api.eventPlaceName("e1")
         XCTAssertNil(name)
         let comments = try await api.postComments("p1")

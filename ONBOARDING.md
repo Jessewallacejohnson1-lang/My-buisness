@@ -17,17 +17,17 @@ no SDK. An Apple or Google email that already has an account signs into it (BP a
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
 a new account's First name and Last name boxes are filled with Google's name. Nine
-question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name side
-by side, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
-name), then "Add a profile pic" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
+question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name on two
+stacked lines, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
+name), then "Add a profile picture" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
 left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
 and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at` with the
 birthday and interests before the Town feed's first read, and a stamp already on the server
 skips the flow on a reinstall.
 
-`OnboardingChrome.swift` draws Luma's look (BP app onboarding 34, 2026-11-09): the pale grey
-canvas, a grey icon circle over each question and the flat Next pill. It also draws the Big art
+`OnboardingChrome.swift` draws Luma's look (BP app onboarding 34, 2026-11-09): the canvas (the app's
+white since BP app backlog 46, 2026-12-17; Luma's pale grey before), a grey icon circle over each question and the flat Next pill. It also draws the Big art
 look's shared pieces (BP app onboarding 43, 2026-11-19; see *Direction*): the dashes on every step from
 Birthday on (the Name steps and Photo copy Clubhouse's, which has none, onboarding 55),
 and the step colour, large drawing, centred question and white boxes Profile and Birthday wear.
@@ -40,18 +40,18 @@ nothing uses them now.
 2026-10-24), with its build tickets in `docs/plans/onboarding/issues/`. **The look is becoming Big art** (Jesse, 2026-11-19, BP app onboarding 42): the Reference is mock v2,
 https://claude.ai/artifact/GdEqK43ciT5nCgyqxTUaGC, source `docs/plans/onboarding/assets/42-big-art/mock/`
 (its sizes, colours and timings are in its CSS and script). Each step has a soft colour of its own, solid
-for the top 150 pt and fading to #FBFAFD by 440 pt, which glides to the next step's; one drawing 124 pt
+for the top 150 pt and fading to white by 440 pt (#FBFAFD until BP app backlog 46), which glides to the next step's; one drawing 124 pt
 tall heads the step and pops in; the question is centred, 26 pt bold on a 31 pt line; boxes are white
 with a soft edge; the tracker is one 4 pt dash for each step, this step's filling as it arrives. Built so
 far (onboarding 43): the dashes on every step, and the whole look on Profile (sand, its photo as the art)
-and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle (a circle since 2026-12-09, BP app circle-faces) with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. Each other step keeps Luma's look below until its own ticket (48 to
+and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle (a circle since 2026-12-09, BP app circle-faces) with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. All three then took October's look with today's parts (onboarding 66, 2026-12-14; BP app `references/name-photo-today/`): the BlockParty. name top left, a 30 pt bold question, the names typed on underlined lines, "Add a profile picture" over October's 170 pt grey face, no badge; the white screen, back chevron, glass Next and Skip kept. Each other step keeps Luma's look below until its own ticket (48 to
 52), as do Log in and Create account. Where mock v2 and Luma's mock differ on a step that wears Big art,
 mock v2 wins. **Until then the look is Luma's** (Jesse,
 2026-11-08; approved 2026-11-09): the Reference for every screen is mock v8,
 https://claude.ai/artifact/MP8F7en27xmiB9Nz3d2k6J, source `docs/plans/onboarding/assets/33-new-look/mock/`
 (its sizes are in its CSS; the Luma screens it copies are in `mock/refs/`). Where it and an older
 mock or the spec's look differ, mock v8 wins. In short: Apple's font for every word, Done included,
-but the Welcome's headline is Font Dubai (Inter Tight Bold from 2026-11-18 to 2026-12-01, onboarding 38); Luma's pale grey canvas; a 52 pt grey icon circle above each question; the question
+but the Welcome's headline is Font Dubai (Inter Tight Bold from 2026-11-18 to 2026-12-01, onboarding 38); the app's white canvas (Luma's pale grey until BP app backlog 46); a 52 pt grey icon circle above each question; the question
 at 24 pt semibold on a 30 pt line; Luma's
 flat 48 pt black pill 20 pt from each side, which sinks to 97% and dims when pressed, greys while not
 allowed and shakes; soft grey field boxes with a small label above. The Welcome keeps Nextdoor's

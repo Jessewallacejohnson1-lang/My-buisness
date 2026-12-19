@@ -12,11 +12,14 @@ struct ShellPages: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Out of the Town card tapped, its picture growing into the page (card-opens-luma 03).
             .navigationDestination(for: FeedCardItem.self) { item in
-                EventPage(item: item)
-                    .timesOpen("event")
-                    .onAppear { session.opener.eventPageAppeared(item.id) }
-                    .modifier(ShellPage(session: session))
+                ZoomedEventPage(id: item.id, opener: session.opener) {
+                    EventPage(item: item)
+                        .timesOpen("event")
+                        .onAppear { session.opener.eventPageAppeared(item.id) }
+                        .modifier(ShellPage(session: session))
+                }
             }
             // Messages and a chat (five-tabs 05).
             .navigationDestination(for: ChatRoute.self) { route in
@@ -32,6 +35,8 @@ struct ShellPages: ViewModifier {
                         ChatPage(chat: nil, event: card, eventHost: isHost)
                     case .groupChat(let group):
                         ChatPage(chat: nil, club: group)
+                    case .groupPage(let group):
+                        GroupPage(group: group, fromChat: true).timesOpen("group")
                     }
                 }
                 .modifier(ShellPage(session: session))
@@ -64,6 +69,10 @@ struct ShellPages: ViewModifier {
                 TeamPage(team: session.searchModel.asSearchHasIt(team))
                     .timesOpen("team").modifier(ShellPage(session: session))
             }
+            // A team's own page, from a starred program's card on the Friends tab (friends 18).
+            .navigationDestination(for: TeamSeasonRoute.self) {
+                TeamSeasonPage(route: $0).modifier(ShellPage(session: session))
+            }
             // A Place's page, from Search, a host row, a mark on a card or your own business row (place-page-open 01).
             .navigationDestination(for: PlaceRoute.self) { BusinessPage(item: $0.item).modifier(ShellPage(session: session)) }
             // A group's page (rsvp-and-groups 05).
@@ -75,6 +84,13 @@ struct ShellPages: ViewModifier {
                 TownPageView(shown: $0).timesOpen("town-page").modifier(ShellPage(session: session))
             }
             .navigationDestination(for: TownBoardRoute.self) { TownBoardPage(route: $0).modifier(ShellPage(session: session)) }
+            // Your Profile, from the round button at the top right of Town and Search (you-tab 17); switched to your
+            // Place, its page (business-accounts 14).
+            .navigationDestination(for: ProfileRoute.self) { _ in
+                OwnerYou(me: session.profile) { ProfileView(model: session.profile, likes: session.likes) }
+                    .timesOpen("you")
+                    .modifier(ShellPage(session: session))
+            }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // Settings' Following list (follows 02).
@@ -104,7 +120,7 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news, comments: $0.comments).timesOpen("news").modifier(ShellPage(session: session)) }
             #if DEBUG
             // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
-            .navigationDestination(for: MainTabsView.BlankRoute.self) { _ in
+            .navigationDestination(for: FrameGapRuns.BlankRoute.self) { _ in
                 Color.red.ignoresSafeArea().toolbar(.hidden, for: .navigationBar).timesOpen("blank")
             }
             #endif

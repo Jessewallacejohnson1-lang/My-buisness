@@ -30,17 +30,30 @@ struct PhotoPager: View {
     var flyer: URL? = nil
     /// What a tall flyer on that page starts under.
     var flyerTop: CGFloat = 0
+    /// Not nil, each photo starts this far down its frame with the same photo blurred above it (a business page's
+    /// cover, BP app backlog 67).
+    var topBlur: CGFloat? = nil
     /// What shows while a photo loads, under the shimmer or, with none, alone: a post's paper grey (town-feed 46).
     var loadingFill: Color = Hue.ink
+    /// A tap on a photo opens it (a business page's cover): each photo is a button with the Picture press, its picture
+    /// growing in its frame (taste.md 2026-12-02). A button beside the swipe, never a gesture against it (swift-traps).
+    var open: (() -> Void)? = nil
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             // Lazy: a post's 10 photos load as they come near, not all as its card shows (town-feed 46).
             LazyHStack(spacing: 0) {
                 ForEach(Array(urls.enumerated()), id: \.offset) { index, url in
-                    photo(url)
-                        .containerRelativeFrame(.horizontal)
-                        .id(index)
+                    Group {
+                        if let open {
+                            Button(action: open) { photo(url) }
+                                .buttonStyle(.press(.picture(corner: 0)))
+                        } else {
+                            photo(url)
+                        }
+                    }
+                    .containerRelativeFrame(.horizontal)
+                    .id(index)
                 }
             }
             .scrollTargetLayout()
@@ -65,8 +78,10 @@ struct PhotoPager: View {
         let isShown = Self.isShown(url, in: shown)
         return FeedCardURLPhoto(url: url, onReady: { shown.insert(url) }, onFailure: { onFailure(url) },
                                 loadingFill: loadingFill,
-                                whole: url == flyer ? EventPage.Metric.heroUnderlap : nil, wholeTop: flyerTop)
+                                whole: url == flyer ? EventPage.Metric.heroUnderlap : nil, wholeTop: flyerTop,
+                                topBlur: topBlur)
             .frame(maxHeight: .infinity)
+            .modifier(GrowsWhenOpens(on: open != nil))
             .clipped()
             .overlay {
                 if skeleton && !isShown {
@@ -82,6 +97,15 @@ struct PhotoPager: View {
     /// Drawn already (by its card, at another size) counts as shown: no skeleton.
     static func isShown(_ url: URL, in shown: Set<URL>) -> Bool {
         shown.contains(url) || FeedCardImageLoader.shared.largest(for: url) != nil
+    }
+}
+
+/// Only a pager whose photos open grows them: a Town card's holds still under a finger.
+private struct GrowsWhenOpens: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.pictureGrows() } else { content }
     }
 }
 

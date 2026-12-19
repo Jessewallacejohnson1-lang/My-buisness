@@ -20,6 +20,24 @@ nonisolated enum FriendsCardMetric {
     static let pillsLead: CGFloat = 14
     static let pillsTrail: CGFloat = 12
     static let pillsBottom: CGFloat = 12
+    // The picture tabs (friends 16), off Meetup's at 1179 px = 393 pt: 13 pt words, a 2 pt line, a 1 pt rule.
+    static let tabGap: CGFloat = 19
+    /// The row shares the width among at most this many tabs; more scroll sideways (the mock's 402 / 5, friends 18).
+    static let tabsShared = 5
+    /// A starred program's school logo in its tab (the mock's 29 pt, round 5).
+    static let tabLogo: CGFloat = 29
+    /// Find Groups! under the tabs (the mock's `.find`: 10 pt over and under, 16 pt in).
+    static let findSide: CGFloat = 16
+    static let findY: CGFloat = 10
+    static let tabsTop: CGFloat = 12
+    /// Starred's star; the other tabs' pictures are mock E's 26 x 22 pt (friends 20).
+    static let tabPicture: CGFloat = 20
+    static let tabPictureSize = CGSize(width: 26, height: 22)
+    static let tabPictureBox: CGFloat = 24
+    static let tabPictureGap: CGFloat = 9
+    static let tabBottom: CGFloat = 12
+    static let tabLine: CGFloat = 2
+    static let tabRule: CGFloat = 1
     // The cards (`.list`, `.card`, `.lab`, `.t`, `.s`).
     static let listSide: CGFloat = 10
     static let corner: CGFloat = 28
@@ -63,6 +81,13 @@ nonisolated enum FriendsCardMetric {
     static let fabGap: CGFloat = 10
     static let fabBottom: CGFloat = 100
     static let fabPlus: CGFloat = 26
+    // Create group (friends 16), off Fable's Create club at 1179 px = 393 pt: 40 pt tall, 24 pt in from the right,
+    // its foot 18 pt over the tab bar's top: 99 pt over the screen's bottom, the tab bar's top 81 pt on iOS 27 (friends 19).
+    static let createPill: CGFloat = 40
+    static let createSide: CGFloat = 24
+    static let createBottom: CGFloat = 99
+    static let createGap: CGFloat = 7
+    static let createInner: CGFloat = 16
     // A friend's row (`.fr-row`, `.mbtn`) and the friend requests row (`.req`).
     static let friendFace: CGFloat = 52
     static let friendGap: CGFloat = 12
@@ -90,55 +115,164 @@ nonisolated enum FriendsCardMetric {
     static let emptyButtonSide: CGFloat = 22
 }
 
-/// The tab's three pills, in the GLOSSARY's words.
-enum FriendsPill: String, CaseIterable, Identifiable {
-    case chats = "Chats", friends = "Friends", going = "Going chats"
+/// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the four, then the programs you starred (friends
+/// 18): one tab each up to three, else one Starred.
+enum FriendsPill: Hashable, Identifiable {
+    case chats, friends, groups, going
+    /// A starred program's own tab, by its activity id.
+    case program(String)
+    case starred
     var id: Self { self }
+
+    /// Up to this many starred programs get a tab each; more share one Starred tab (Jesse, 2026-12-15).
+    static let ownTabs = 3
+
+    /// The row: Chats, Friends, Groups, Going chats, then the starred programs, in the order starred.
+    static func tabs(starred: [String]) -> [FriendsPill] {
+        [.chats, .friends, .groups, .going] + (starred.count > ownTabs ? [.starred] : starred.map(FriendsPill.program))
+    }
+
+    /// The word under the picture; a program's is its name, which the row is given.
+    var word: String {
+        switch self {
+        case .chats: "Chats"
+        case .friends: "Friends"
+        case .groups: "Groups"
+        case .going: "Going chats"
+        case .starred: "Starred"
+        case .program: ""
+        }
+    }
+
+    /// Mock E's coloured picture over the word, the same on every tab (Jesse picked A, friends 20). In dark mode only
+    /// Friends' outlined person, drawn on the page, goes light; lines inside a colour stay ink. Starred keeps Apple's
+    /// star, mock E drew none; a program tab shows its school's logo.
+    var picture: ImageResource? {
+        switch self {
+        case .chats: .tabChats
+        case .friends: .tabFriends
+        case .groups: .tabGroups
+        case .going: .tabGoing
+        case .starred, .program: nil
+        }
+    }
 }
 
-/// Clubhouse's pills under the Friends top: the one shown cream with an ink ring and bold words.
+/// Meetup's picture tabs under the Friends top (`references/friends-tab-redesign/refs/jesse-meetup-groups.png`,
+/// measured at 1179 px = 393 pt): a picture over each word, the one you're on bold with a 2 pt ink line under it that
+/// slides to the next, a hairline across the screen under them all. The tabs share the screen's width evenly; when
+/// they don't fit the row scrolls sideways, each at least a fifth of it, and the one you tap scrolls into view (friends
+/// 18, `references/groups-tab-search/mock.html`).
 struct FriendsPills: View {
     @Binding var shown: FriendsPill
-    /// A chat waits unread: Chats' pill carries the blue dot while another pill is shown (Jesse, friends 11 Check-in 2).
+    /// A chat waits unread: Chats carries the blue dot while another tab is shown (Jesse, friends 11 Check-in 2).
     var chatsUnread = false
+    var tabs: [FriendsPill] = FriendsPill.tabs(starred: [])
+    /// A starred program's tab: its name and its school's logo, bare.
+    var program: (String) -> StarredProgram? = { _ in nil }
+    @State private var width: CGFloat = 0
+    @Namespace private var line
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A program's tab shows once its name is read.
+    private var shownTabs: [FriendsPill] {
+        tabs.filter { if case .program(let id) = $0 { program(id) != nil } else { true } }
+    }
 
     var body: some View {
-        let m = FriendsCardMetric.self
-        HStack(spacing: m.pillGap) {
-            ForEach(FriendsPill.allCases) { pill in
-                let on = pill == shown
-                let dot = pill == .chats && chatsUnread && !on
-                Button {
-                    guard !on else { return }
-                    Haptics.selection()
-                    shown = pill
-                } label: {
-                    HStack(spacing: m.pillDotGap) {
-                        Text(pill.rawValue)
-                            .appleFont(16, weight: on ? .bold : .medium)
-                            .foregroundStyle(Hue.ink)
-                            .lineLimit(1)
-                        if dot {
-                            Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
-                        }
-                    }
-                        .padding(.horizontal, m.pillSide)
-                        .frame(height: m.pill)
-                        .background(on ? Hue.onboardingCream : Hue.paper, in: Capsule())
-                        .overlay(Capsule().strokeBorder(on ? Hue.ink : Hue.onboardingCreamRing, lineWidth: m.pillRing))
-                        // 38 pt as drawn, touched to 44.
-                        .contentShape(Capsule().inset(by: -(PageMetric.tapMin - m.pill) / 2))
+        let tabs = shownTabs
+        // The mock's share: the width over the tabs, a fifth at least, so a sixth tab sends the row sideways.
+        // Whole points down, so four equal shares never add up past the width and tip the row into scrolling.
+        let share = (width / CGFloat(min(max(tabs.count, 1), FriendsCardMetric.tabsShared))).rounded(.down)
+        ViewThatFits(in: .horizontal) {
+            row(tabs, share: share)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    row(tabs, share: share)
                 }
-                .buttonStyle(.press(.squish))
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityValue(dot ? Text("Unread") : Text(""))
+                .onChange(of: shown, initial: true) { _, tab in
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { reader.scrollTo(tab) }
+                }
             }
         }
-        .padding(.leading, m.pillsLead)
-        .padding(.trailing, m.pillsTrail)
-        .padding(.top, m.pillsTop)
-        .padding(.bottom, m.pillsBottom)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .padding(.top, FriendsCardMetric.tabsTop)
+        .overlay(alignment: .bottom) { Hue.hairline.frame(height: FriendsCardMetric.tabRule) }
+        .animation(reduceMotion ? nil : Motion.smooth, value: tabs)
+    }
+
+    private func row(_ tabs: [FriendsPill], share: CGFloat) -> some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(tabs) { tab in
+                button(tab)
+                    .frame(minWidth: share, maxWidth: .infinity)
+                    .id(tab)
+            }
+        }
+    }
+
+    private func button(_ pill: FriendsPill) -> some View {
+        let m = FriendsCardMetric.self
+        let on = pill == shown
+        let dot = pill == .chats && chatsUnread && !on
+        let starred: StarredProgram? = if case .program(let id) = pill { program(id) } else { nil }
+        return Button {
+            guard !on else { return }
+            Haptics.selection()
+            withAnimation(reduceMotion ? nil : Motion.snappy) { shown = pill }
+        } label: {
+            VStack(spacing: m.tabPictureGap) {
+                if let starred {
+                    // Its school's logo bare, a little bigger than the pictures (Jesse: "Make the logos like 20% larger").
+                    LogoDisc(logo: starred.logo, initial: starred.initial, logoSide: m.tabLogo, letter: .sansBold(15),
+                             disc: false)
+                        .frame(width: m.tabLogo, height: m.tabLogo)
+                } else {
+                    picture(pill, on: on)
+                        .frame(height: m.tabPictureBox)
+                        .overlay(alignment: .topTrailing) {
+                            if dot {
+                                Circle().fill(Hue.chatDot).frame(width: m.pillDot, height: m.pillDot)
+                                    .offset(x: m.pillDot / 2)
+                            }
+                        }
+                }
+                Text(starred?.name ?? pill.word)
+                    .appleFont(13, weight: on ? .bold : .medium)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .foregroundStyle(on ? Hue.ink : Hue.inkSecondary)
+            .padding(.bottom, m.tabBottom)
+            .overlay(alignment: .bottom) {
+                if on {
+                    Capsule().fill(Hue.ink).frame(height: m.tabLine)
+                        .matchedGeometryEffect(id: "line", in: line)
+                }
+            }
+            .padding(.horizontal, m.tabGap / 2)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.dim))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(dot ? Text("Unread") : Text(""))
+    }
+
+    /// Mock E's coloured picture in its own colours, whichever tab you're on; Starred's star fills on its tab.
+    @ViewBuilder private func picture(_ pill: FriendsPill, on: Bool) -> some View {
+        let m = FriendsCardMetric.self
+        if let picture = pill.picture {
+            Image(picture)
+                .renderingMode(.original)
+                .resizable()
+                .frame(width: m.tabPictureSize.width, height: m.tabPictureSize.height)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.glyph(m.tabPicture))
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -430,18 +564,22 @@ struct ChatsList: View {
 
 /// + New chat, Clubhouse's floating pill in Meetup's charcoal: today's New message sheet, retitled (mock frame 6).
 struct FriendsNewChatPill: View {
+    /// Groups' Create group takes the same pill at Fable's size (friends 16).
+    var words = "New chat"
+    var height = FriendsCardMetric.fab
     let action: () -> Void
 
     var body: some View {
         let m = FriendsCardMetric.self
+        let small = height < m.fab
         Button(action: action) {
-            HStack(spacing: m.fabGap) {
-                Image(systemName: "plus").font(.glyph(20, weight: .semibold))
-                Text("New chat").font(.displaySemi(18))
+            HStack(spacing: small ? m.createGap : m.fabGap) {
+                Image(systemName: "plus").font(.glyph(small ? 17 : 20, weight: .semibold))
+                Text(words).font(.displaySemi(small ? 16 : 18))
             }
         }
-        .buttonStyle(MeetupPillStyle(height: m.fab, minWidth: 0, sidePadding: m.fabSide))
-        .accessibilityLabel("New chat")
+        .buttonStyle(MeetupPillStyle(height: height, minWidth: 0, sidePadding: small ? m.createInner : m.fabSide))
+        .accessibilityLabel(words)
     }
 }
 

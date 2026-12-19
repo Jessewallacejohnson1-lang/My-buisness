@@ -34,8 +34,6 @@ nonisolated enum TabBarMetric {
     /// (66px @3x, MEASURED on Mobbin's Instagram tab bar, 2026-09-29).
     static let searchGlyphSize: CGFloat = 22
     static let iconCentreY: CGFloat = height / 2
-    /// The You tab's photo: a 25pt circle (MEASURED on Instagram's profile tab).
-    static let avatarSize: CGFloat = 25
     /// How far the Friends icon's frame runs past its ink on the right and top, so its dot
     /// sits on the ink's corner: the Town bar's measure for the same symbol at 19pt (2026-10-13).
     /// MEASURED at 19.5 on BP Build (2026-11-01): the dot's centre lands at 220.5, 853.8 against
@@ -127,7 +125,7 @@ nonisolated enum TabBarMetric {
     /// end centres.
     static func lensCentreX(fingerX: CGFloat, capsuleWidth: CGFloat, tabs: [Tab]) -> CGFloat {
         let first = centreX(of: tabs.first ?? .town, capsuleWidth: capsuleWidth, tabs: tabs) - lensOvershoot
-        let last = centreX(of: tabs.last ?? .you, capsuleWidth: capsuleWidth, tabs: tabs) + lensOvershoot
+        let last = centreX(of: tabs.last ?? .search, capsuleWidth: capsuleWidth, tabs: tabs) + lensOvershoot
         return min(max(fingerX, first), last)
     }
 }
@@ -147,10 +145,6 @@ struct BlockPartyTabBar: View {
     /// Tap handler — the parent owns the page slide and the haptic, and ignores a
     /// release on the tab that is already selected.
     var onSelect: (Tab) -> Void
-    /// The signed-in neighbour's photo for the You tab; nil draws the person icon.
-    var avatarURL: String? = nil
-    /// Switched to your Place: its logo (or letter) on the You tab in place of your photo (business-accounts 14).
-    var place: PostingAs? = nil
     /// The feed is reading down (its top bar is away): the bar rests small. A touch
     /// brings it back to full size while the finger is down.
     var compact = false
@@ -159,7 +153,7 @@ struct BlockPartyTabBar: View {
     var friendsDot = false
     /// What VoiceOver reads for Friends when the dot says something.
     var friendsLabel: String? = nil
-    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town and You;
+    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town;
     /// 0 elsewhere, where the bar stretches back into it (BP app backlog 45).
     var room: CGFloat = 0
 
@@ -214,7 +208,7 @@ struct BlockPartyTabBar: View {
                     .position(x: bubbleX, y: TabBarMetric.height / 2)
                     .transaction { $0.animation = nil }
                 Items(tabs: tabs, selection: selection, capsuleWidth: width, onSelect: onSelect,
-                      avatarURL: avatarURL, place: place, lensX: lens == nil ? nil : bubbleX,
+                      lensX: lens == nil ? nil : bubbleX,
                       searchSwoops: searchSwoops, friendsDot: friendsDot, friendsLabel: friendsLabel,
                       dark: colorScheme == .dark)
             }
@@ -356,10 +350,6 @@ struct BlockPartyTabBar: View {
         let selection: Tab
         let capsuleWidth: CGFloat
         var onSelect: (Tab) -> Void
-        /// The signed-in neighbour's photo, drawn on the You tab in place of its icon.
-        var avatarURL: String? = nil
-        /// Your Place, switched to it: drawn there before your photo.
-        var place: PostingAs? = nil
         /// The Lens centre while held; icons near it magnify.
         var lensX: CGFloat? = nil
         /// Taps on Search so far; each one swoops the magnifier's shine.
@@ -414,24 +404,16 @@ struct BlockPartyTabBar: View {
             .accessibilityAddTraits(.isTabBar)
         }
 
-        @ViewBuilder
         private func icon(_ tab: Tab) -> some View {
-            let selected = selection == tab
-            if tab == .you, let place {
-                TabPlace(place: place, selected: selected, ink: ink)
-            } else if tab == .you, let avatarURL {
-                TabAvatar(url: avatarURL, selected: selected, ink: ink)
-            } else {
-                symbol(tab, selected: selected)
-                    // Outside the symbol's no-animation transaction, so the dot grows in.
-                    .overlay(alignment: .topTrailing) {
-                        if tab == .friends, friendsDot {
-                            UnreadDot(ring: Hue.surface.onLightCanvas,
-                                      inkRight: TabBarMetric.friendsInkRight, inkTop: TabBarMetric.friendsInkTop)
-                        }
+            symbol(tab, selected: selection == tab)
+                // Outside the symbol's no-animation transaction, so the dot grows in.
+                .overlay(alignment: .topTrailing) {
+                    if tab == .friends, friendsDot {
+                        UnreadDot(ring: Hue.surface.onLightCanvas,
+                                  inkRight: TabBarMetric.friendsInkRight, inkTop: TabBarMetric.friendsInkTop)
                     }
-                    .animation(reduceMotion ? nil : Motion.smooth, value: friendsDot)
-            }
+                }
+                .animation(reduceMotion ? nil : Motion.smooth, value: friendsDot)
         }
 
         private func symbol(_ tab: Tab, selected: Bool) -> some View {
@@ -473,43 +455,6 @@ struct BlockPartyTabBar: View {
             guard let lensX else { return 1 }
             return TabBarMetric.magnification(itemX: centreX(tab), lensX: lensX, capsuleWidth: capsuleWidth, tabs: tabs)
         }
-    }
-}
-
-/// The You tab's photo, as Instagram's profile tab draws it, with an ink ring when
-/// selected (GUESSED ring: the recording never selects that tab). Without a photo the tab keeps the
-/// person icon, ink like every icon (taste.md 2026-09-27).
-private struct TabAvatar: View {
-    let url: String
-    let selected: Bool
-    let ink: Color
-
-    var body: some View {
-        Avatar(avatarUrl: url, size: TabBarMetric.avatarSize)
-            .padding(3)
-            .overlay {
-                if selected {
-                    FaceShape().strokeBorder(ink, lineWidth: 1.5)
-                }
-            }
-    }
-}
-
-/// Your Place on the You tab: its Town card's mark on white (`HostMarkDisc`), else its letter, at your photo's size and
-/// with its ring when picked, as 07's screen 6 draws it.
-private struct TabPlace: View {
-    let place: PostingAs
-    let selected: Bool
-    let ink: Color
-
-    var body: some View {
-        HostMarkDisc(picture: place.mark, name: place.name, size: TabBarMetric.avatarSize, ringColor: .clear)
-            .padding(3)
-            .overlay {
-                if selected {
-                    FaceShape().strokeBorder(ink, lineWidth: 1.5)
-                }
-            }
     }
 }
 
