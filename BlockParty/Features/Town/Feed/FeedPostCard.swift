@@ -144,7 +144,7 @@ struct FeedPostCard: View {
         VStack(alignment: .leading, spacing: 0) {
             // A tap opens the photos once the double tap's window has closed; a double tap hearts it instead.
             Button(action: openPhotos) {
-                PostPhotos(urls: post.photos, aspect: post.photoAspect, page: $photoPage, counter: false, zooms: true,
+                PostPhotos(urls: post.photos, aspect: post.photoAspect, page: $photoPage, counterAt: .bottomTrailing, zooms: true,
                            label: post.words.isEmpty ? "Photos from \(post.poster.name)" : "Photos")
                     .contentShape(Rectangle())
                     .gesture(PhotoDoubleTap { heartFromPhoto(at: $0) })
@@ -166,9 +166,9 @@ struct FeedPostCard: View {
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
         }
         .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
-        // A hold opens the ••• menu's own items in Apple's menu, the card lifting into its share card as a Town card's does
-        // (`TownCardHold`; taste/town.md 2026-12-08).
-        .contextMenu { holdItems } preview: { HoldShareCard(story: sharePayload.story, cancelled: false) }
+        // A hold opens the same menu as the ••• (the ticket): your own post's Apple menu, Edit and Delete, the card lifting
+        // as itself; someone else's sheet, Report in it.
+        .modifier(PostHold(mine: mine, own: { ownItems }, open: { menuPresented = true }))
         .padding(.horizontal, TownFeedMetric.cardInset)
         .fullScreenCover(isPresented: $photosOpen) {
             CoverPhotoViewer(photos: post.photos.map { PlacePicture(url: $0, kind: .photo) }, page: $photoPage,
@@ -288,15 +288,6 @@ struct FeedPostCard: View {
         Button(PostEditCopy.delete, systemImage: "trash", role: .destructive) { deleting = true }
     }
 
-    /// Held: your own post's Edit and Delete; someone else's Share, then the ••• sheet (Not interested, Report).
-    @ViewBuilder private var holdItems: some View {
-        if mine {
-            ownItems
-        } else {
-            Button("Share", systemImage: "square.and.arrow.up", action: share)
-            Button("More options", systemImage: "ellipsis") { menuPresented = true }
-        }
-    }
 
     private func openPhotos() {
         taps?.tapped(post.id, .photo)
@@ -486,12 +477,9 @@ struct FeedPostCard: View {
     }
 
     private func share() {
-        ShareCenter.shared.present(sharePayload)
-    }
-
-    private var sharePayload: SharePayload {
-        .post(words: post.words, name: post.poster.name, photo: post.photo, face: post.posterPhoto,
-              sends: .init(id: post.id, friendsOnly: post.friendsOnly, mine: mine))
+        ShareCenter.shared.present(.post(words: post.words, name: post.poster.name, photo: post.photo,
+                                         face: post.posterPhoto,
+                                         sends: .init(id: post.id, friendsOnly: post.friendsOnly, mine: mine)))
     }
 }
 
@@ -569,6 +557,35 @@ struct PostPhotos: View {
         let lifted: Binding<Bool>
         func body(content: Content) -> some View {
             if on { content.pinchToZoom(slot: Hue.paper, lifted: lifted) } else { content }
+        }
+    }
+}
+
+/// A held neighbour's post card (post-card 04) opens what its ••• opens: your own post's Apple menu, someone else's sheet.
+/// The sheet's hold is a UIKit long press, which fails as soon as the finger moves, so it never holds up the feed's scroll
+/// (`FeedMotion`), and once it fires it cancels the photo's tap under it.
+private struct PostHold<Own: View>: ViewModifier {
+    let mine: Bool
+    @ViewBuilder let own: () -> Own
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        if mine {
+            content.contextMenu { own() }
+        } else {
+            content.gesture(LongPress { Haptics.light(); open() })
+        }
+    }
+
+    private struct LongPress: UIGestureRecognizerRepresentable {
+        let onPress: () -> Void
+
+        func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+            UILongPressGestureRecognizer()
+        }
+
+        func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+            if recognizer.state == .began { onPress() }
         }
     }
 }
