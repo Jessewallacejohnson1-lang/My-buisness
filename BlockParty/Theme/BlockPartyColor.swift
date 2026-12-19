@@ -395,6 +395,11 @@ nonisolated enum Hue {
     static let messengerBlue = Color(hex: 0x0099FF)
     static let messengerPurple = Color(hex: 0xA033FF)
     static let messengerPink = Color(hex: 0xFF5280)
+    /// The Friends card's Snapchat and Instagram buttons (BP app friends 21): each app's own colours, for its own mark.
+    static let snapchat      = Color(hex: 0xFFFC00)
+    static let instagram     = RadialGradient(colors: [Color(hex: 0xFDF497), Color(hex: 0xFD5949), Color(hex: 0xD6249F),
+                                                       Color(hex: 0x285AEB)],
+                                              center: UnitPoint(x: 0.3, y: 1.07), startRadius: 0, endRadius: 64)
     /// The dot under today in an Event's day row (BP app event-schedule 02, mock B): Apple's own red, as Apple's
     /// Calendar marks today.
     static let today         = Color(uiColor: .systemRed)

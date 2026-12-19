@@ -128,6 +128,9 @@ nonisolated enum LaunchFlags {
         /// `-friends-limit` (with `-town-samples`) makes Add friend hit the daily limit, so Apple's alert shows
         /// (friends 03).
         case friendsLimit = "-friends-limit"
+        /// `-friends-none` (with `-town-samples -open-tab friends`) gives the sample page no friends, no requests and no
+        /// friends going, keeping the sample suggestions: the Friends page a new neighbour sees (friends 21).
+        case friendsNone = "-friends-none"
         /// `-friends-words <text>` opens the Friends tab's search with those words typed, as Search's `-search-words`
         /// does; it does not switch tabs, so add `-open-friends` (or `-open-tab friends`) to land there. It finds
         /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every

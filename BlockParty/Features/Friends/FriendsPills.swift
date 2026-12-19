@@ -916,17 +916,3 @@ extension FriendsEmptyLine where Action == EmptyView {
         self.init(words: words, art: art) { EmptyView() }
     }
 }
-
-/// The Friends page with no friends, no requests and nobody going: Invite friends, Apple's share sheet.
-struct FriendsEmptyInviteLine: View {
-    var body: some View {
-        let m = FriendsCardMetric.self
-        FriendsEmptyLine(words: "Add friends to see where they're going.") { GhostFaces() } button: {
-            ShareLink(item: FriendsInvite.link, message: Text(FriendsInvite.words)) {
-                Text("Invite friends").font(.displaySemi(16))
-            }
-            .buttonStyle(MeetupPillStyle(height: m.emptyButton, minWidth: 0, sidePadding: m.emptyButtonSide))
-        }
-        .padding(.horizontal, m.listSide)
-    }
-}
