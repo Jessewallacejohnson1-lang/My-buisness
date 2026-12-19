@@ -845,10 +845,11 @@ struct TownCardHeart: View {
 /// ellipsis at 20 pt, whose dots span 15 pt (Instagram's 14.7), in the send's 28 pt width, reaching
 /// Apple's 44 pt.
 struct FeedCardMenuButton: View {
+    var color: Color = Hue.ink
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { FeedCardMenuGlyph() }
+        Button(action: action) { FeedCardMenuGlyph(color: color) }
             .buttonStyle(MenuPressStyle())
             .accessibilityLabel("More options")
     }
@@ -856,6 +857,8 @@ struct FeedCardMenuButton: View {
 
 /// The ••• itself, 20 pt in a 28 pt column with a 44 pt target: the button's, and your own post's menu's (town-feed 44).
 struct FeedCardMenuGlyph: View {
+    /// Ink, else white over a photo (a neighbour's post card, BP app post-card 04).
+    var color: Color = Hue.ink
     private static let glyph: CGFloat = 20
     private static let width: CGFloat = 28
 
@@ -863,7 +866,7 @@ struct FeedCardMenuGlyph: View {
         Image("Lucide/ellipsis")
             .resizable()
             .frame(width: Self.glyph, height: Self.glyph)
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(color)
             .frame(width: Self.width, height: MeetupPillStyle.minTarget)
             .contentShape(Rectangle().inset(by: (Self.width - MeetupPillStyle.minTarget) / 2))
     }

@@ -160,8 +160,8 @@ final class ContactsMatch {
         }.sorted { joined($0) > joined($1) }
     }
 
-    /// Every contact with a name, and its codes; `photos` false skips the thumbnails.
-    nonisolated private static func read(_ store: CNContactStore, photos: Bool = true) -> [PhoneContact] {
+    /// Every contact with a name, and its codes; `photos` false skips the thumbnails. The Friends faces row reads it too.
+    nonisolated static func read(_ store: CNContactStore, photos: Bool = true) -> [PhoneContact] {
         var keys: [CNKeyDescriptor] = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
                                        CNContactPhoneNumbersKey as CNKeyDescriptor,
                                        CNContactEmailAddressesKey as CNKeyDescriptor]

@@ -333,7 +333,6 @@ final class FriendsBook {
             do {
                 let answer = try await write(action, person.id)
                 writing.remove(person.id)
-                if answer == .friends { HelloMoments.shared.reach(.firstFriend) }
                 // The first Add friend that sends a request: the ask before Apple's (notifications 03).
                 if ask, answer == .sent { PushAsk.shared.reached(.friend(name: person.displayName)) }
                 // Blocked: off the hello pill and the bell at once, as off every list (hello-drop 06).

@@ -73,41 +73,11 @@ final class HelloDropTests: XCTestCase {
                                        lastSeen: town("2026-10-20 20:00"), yesterday: nil).text, "Morning")
     }
 
-    // MARK: Firsts and milestones (hello-drop 02)
-
-    func testEachMomentSaysOneShortLine() {
-        XCTAssertEqual(HelloMoment.firstEvent.text, "Attended your first event!")
-        XCTAssertEqual(HelloMoment.tenthEvent.text, "Attended your 10th event!")
-        XCTAssertEqual(HelloMoment.firstFriend.text, "Added your first friend!")
-        for moment in HelloMoment.allCases {
-            XCTAssertTrue(moment.text.hasSuffix("!"), moment.text)
-        }
-    }
-
-    /// Confetti only on the 10th and 100th; firsts get the tick alone.
-    func testOnlyTheTenthAndHundredthGetConfetti() {
-        XCTAssertEqual(HelloMoment.allCases.filter(\.confetti), [.tenthEvent, .hundredthEvent])
-    }
-
-    /// Attended: Going, not called off, and over.
-    func testAttendedCountsOnlyEventsThatAreOver() {
-        let now = town("2026-10-21 20:00")
-        let over = event("Over", "2026-10-21", "4 PM")
-        let later = event("Later", "2026-10-22", "4 PM")
-        let off = event("Off", "2026-10-20", "4 PM", cancelled: true)
-        XCTAssertEqual(HelloMoment.attendedCount([over, later, off], now: now), 1)
-    }
-
     /// A fresh memory, its own store each test.
     private func inbox(_ name: String = #function) -> (HelloInbox, UserDefaults) {
         let keep = UserDefaults(suiteName: "HelloInboxTests.\(name)")!
         keep.removePersistentDomain(forName: "HelloInboxTests.\(name)")
         return (HelloInbox(keep: keep), keep)
-    }
-
-    private func moments(_ name: String = #function) -> (HelloMoments, HelloInbox) {
-        let (inbox, keep) = inbox(name)
-        return (HelloMoments(said: keep, inbox: inbox), inbox)
     }
 
     /// The pill says the next one, then it's told.
@@ -117,39 +87,16 @@ final class HelloDropTests: XCTestCase {
         return next.what
     }
 
-    func testEachMomentIsSaidOnceEver() {
-        let (moments, inbox) = moments()
-        moments.reach(.firstFriend)
-        XCTAssertEqual(take(inbox), .moment(.firstFriend))
-        moments.reach(.firstFriend)
-        XCTAssertNil(take(inbox))
-    }
-
-    /// Two reached together both show, in order.
-    func testTwoMomentsAtOnceBothShow() {
-        let (moments, inbox) = moments()
-        moments.attended(1)
-        moments.reach(.firstPlace)
-        XCTAssertEqual(take(inbox), .moment(.firstEvent))
-        XCTAssertEqual(take(inbox), .moment(.firstPlace))
-        XCTAssertNil(take(inbox))
-    }
-
-    /// A neighbour already past 10 hears "10th", never "first", and never both.
-    func testOnlyTheHighestAttendedMilestoneShows() {
-        let (moments, inbox) = moments()
-        moments.attended(12)
-        XCTAssertEqual(take(inbox), .moment(.tenthEvent))
-        moments.attended(13)
-        XCTAssertNil(take(inbox))
-        XCTAssertTrue(moments.hasSaid(.firstEvent))
-        moments.attended(100)
-        XCTAssertEqual(take(inbox), .moment(.hundredthEvent))
-    }
-
-    /// Only the firsts you make with a tap skip the wait; attended milestones are news.
-    func testOnlyYourOwnFirstsSkipTheWait() {
-        XCTAssertEqual(HelloMoment.allCases.filter { !$0.yours }, [.firstEvent, .tenthEvent, .hundredthEvent])
+    /// No firsts or milestones (BP app backlog 82): one saved before the update drops alone, the rest still load.
+    func testAFirstSavedBeforeTheUpdateDropsAlone() throws {
+        let (inbox, keep) = inbox()
+        inbox.add(.joined(sam), at: town("2026-10-21 07:00"))
+        let data = try XCTUnwrap(keep.data(forKey: HelloInbox.itemsKey))
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        saved.insert(["what": ["moment": ["_0": "firstEvent"]], "at": saved[0]["at"] as Any, "told": false], at: 0)
+        keep.set(try JSONSerialization.data(withJSONObject: saved), forKey: HelloInbox.itemsKey)
+        let kept = HelloInbox(keep: keep, now: town("2026-10-21 09:00"))
+        XCTAssertEqual(kept.items.map(\.id), ["joined:sam"])
     }
 
     // MARK: The pill's memory (hello-drop 05)
@@ -211,18 +158,14 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(hello.finalsSince(now: town("2026-10-21 15:00")), town("2026-10-21 07:00"))
     }
 
-    /// Firsts, then finals, then who joined; oldest first within each; one found twice is one.
+    /// Finals, then who joined; oldest first within each; one found twice is one.
     func testTheHigherOneFirstAndEachOnce() {
         let (inbox, _) = inbox()
         let johnnies = HelloItem.Final(final([33, 23], mine: 0))!
         inbox.add(.joined(sam), at: town("2026-10-21 07:00"))
         inbox.add(.final(johnnies), at: town("2026-10-21 08:00"))
-        inbox.add(.moment(.firstEvent), at: town("2026-10-21 09:00"))
-        inbox.add(.moment(.firstPlace), at: town("2026-10-21 09:30"))
         inbox.add(.joined(sam), at: town("2026-10-21 10:00"))
-        XCTAssertEqual(inbox.items.count, 4)
-        XCTAssertEqual(take(inbox), .moment(.firstEvent))
-        XCTAssertEqual(take(inbox), .moment(.firstPlace))
+        XCTAssertEqual(inbox.items.count, 2)
         XCTAssertEqual(take(inbox), .final(johnnies))
         XCTAssertEqual(take(inbox), .joined(sam))
         XCTAssertNil(inbox.next, "nothing new: no dot")
@@ -234,7 +177,7 @@ final class HelloDropTests: XCTestCase {
     /// Kept on the phone 7 days, newest first; the bell's page tells them all.
     func testTheBellKeepsAWeek() {
         let (inbox, keep) = inbox()
-        inbox.add(.moment(.firstEvent), at: town("2026-10-14 09:00"))
+        inbox.add(.accepted(sam), at: town("2026-10-14 09:00"))
         inbox.add(.joined(sam), at: town("2026-10-20 09:00"))
         let kept = HelloInbox(keep: keep, now: town("2026-10-21 09:00"))
         XCTAssertEqual(kept.recent(now: town("2026-10-21 09:00")).map(\.id), ["joined:sam"], "a week old has gone")
@@ -823,11 +766,6 @@ final class HelloDropTests: XCTestCase {
                        "a town team's page opens with no activities skeleton, Search read or not (school-search 13)")
         let kept = try? JSONDecoder().decode(HelloItem.Final.Page.self, from: Data(#"{"id": "u1", "name": "Joes"}"#.utf8))
         XCTAssertEqual(kept?.oneSport, nil, "an item kept before reads as before")
-        let first = HelloItem(what: .moment(.firstEvent), at: Date())
-        XCTAssertNil(first.message(town: []), "drawn with its tick")
-        XCTAssertEqual(first.row(town: []).name, "You")
-        XCTAssertEqual(first.row(town: []).words, "attended your first event!")
-        XCTAssertEqual(first.row(town: []).picture, .tick)
         XCTAssertNil(HelloItem.Final(final([1, 0], mine: 5)), "a final with no side of yours isn't kept")
     }
 
@@ -1183,7 +1121,6 @@ final class HelloDropTests: XCTestCase {
         var now: Date
         var pauses = 0
         var day = HelloPill.Day()
-        var attended: Int? = nil
         var finals: [TeamFinal]? = []
         var joined: [Neighbor]? = []
         var accepted: [Neighbor]? = []
@@ -1192,14 +1129,12 @@ final class HelloDropTests: XCTestCase {
         var followsReads = 0
         /// How many times the pill built the day (`Reads.day`).
         var dayReads = 0
-        var attendedReads = 0
         var acceptedReads = 0
         var finalsSince: [Date] = []
         var joinedSince: [Date] = []
         var prepares = 0
         var ready = true
         /// While true, that read doesn't answer.
-        var attendedHangs = false
         var finalsHang = false
         var followsHang = false
         /// The pictures the pill asked the loaders for (added-pill 05), and those never in memory.
@@ -1234,11 +1169,6 @@ final class HelloDropTests: XCTestCase {
             },
             feedIn: { !fakes.day.town.isEmpty },
             name: { "Jesse" },
-            attended: {
-                fakes.attendedReads += 1
-                while fakes.attendedHangs { await Task.yield() }
-                return fakes.attended
-            },
             finals: {
                 fakes.finalsSince.append($0)
                 while fakes.finalsHang { await Task.yield() }
@@ -1618,14 +1548,14 @@ final class HelloDropTests: XCTestCase {
     func testAReadThatNeverAnswersStillLetsTheLineCome() async {
         let rig = pillRig()
         rig.fakes.day = bingoTonight
-        rig.fakes.attendedHangs = true
+        rig.fakes.finalsHang = true
         let morning = rig.pill.morning()
         let started = rig.fakes.now
         let said = await rig.pill.afterHello()
         XCTAssertEqual(words(said), "1 thing happening today")
         XCTAssertEqual(rig.fakes.pauses, 10)
         XCTAssertEqual(rig.fakes.now.timeIntervalSince(started), 1, accuracy: 0.001)
-        rig.fakes.attendedHangs = false
+        rig.fakes.finalsHang = false
         await morning?.reads.value
     }
 
@@ -1673,20 +1603,6 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(words(said), "1 thing happening today")
         XCTAssertEqual(fakes.pauses, 3)
         XCTAssertEqual(fakes.prepares, 1)
-    }
-
-    /// Launch brings both the first task and an active phase: attended reads once in 30 s.
-    func testTheAttendedReadWaits30Seconds() async {
-        let rig = pillRig()
-        rig.fakes.attended = 1
-        await rig.pill.readLater()
-        await rig.pill.readLater()
-        XCTAssertEqual(rig.fakes.attendedReads, 1)
-        if case .moment(.firstEvent)? = rig.inbox.next?.what {} else { XCTFail("the first event found") }
-
-        rig.fakes.now.addTimeInterval(31)
-        await rig.pill.readLater()
-        XCTAssertEqual(rig.fakes.attendedReads, 2)
     }
 
     /// A failed accepted read (before the saved login is in) tries again at once; one that came
@@ -1784,8 +1700,9 @@ final class HelloDropTests: XCTestCase {
         XCTAssertNil(dropShown(rig), "ten minutes on")
         XCTAssertEqual(rig.pill.waiting?.id, "joined:sam", "kept for later")
 
-        rig.inbox.add(.moment(.firstFriend), at: rig.fakes.now)
-        XCTAssertEqual(dropShown(rig), .moment(.firstFriend), "yours, at once")
+        rig.inbox.add(.posted(.init(eventId: "e1", title: "Porch concert", photo: nil, live: false,
+                                    eventDate: "2026-11-30", startTime: "19:00", location: "")), at: rig.fakes.now)
+        XCTAssertEqual(words(dropShown(rig)), NewEventCopy.waiting, "yours, at once")
         rig.pill.gone()
 
         rig.fakes.now.addTimeInterval(3000)

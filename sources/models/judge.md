@@ -72,7 +72,10 @@ Read these first:
      title and time gets one short line or none. News gets one line (Jesse, 2026-10-23). A News blurb
      says only what its title doesn't, in at most 75 characters. With nothing to add, leave the blurb out
      (Jesse, 2026-11-06, BP app inside-cards 12). When one post carries several offers, write one News
-     whose blurb names them all: one post is one News.
+     whose blurb names them all: one post is one News. A deal or sale's blurb gives each item with its
+     price as the post gives it ("$1.29 muffins, $1.79 corn dogs, $6.99 pizza, 10 car washes for $85"),
+     never the items alone, in at most 160 characters, the best deals first when not all fit; the card
+     folds it at two lines with "… more" (Jesse, 2026-12-19, BP app references/news-card-deals).
 
 ## Event size
 

@@ -128,6 +128,9 @@ nonisolated enum LaunchFlags {
         /// `-friends-limit` (with `-town-samples`) makes Add friend hit the daily limit, so Apple's alert shows
         /// (friends 03).
         case friendsLimit = "-friends-limit"
+        /// `-friends-none` (with `-town-samples -open-tab friends`) gives the sample page no friends, no requests and no
+        /// friends going, keeping the sample suggestions: the Friends page a new neighbour sees (friends 21).
+        case friendsNone = "-friends-none"
         /// `-friends-words <text>` opens the Friends tab's search with those words typed, as Search's `-search-words`
         /// does; it does not switch tabs, so add `-open-friends` (or `-open-tab friends`) to land there. It finds
         /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every
@@ -188,10 +191,6 @@ nonisolated enum LaunchFlags {
         /// for the hour between pills (hello-drop 05). The pill's memory starts empty on each such launch, so only the
         /// run's own pills count against the 3 a day.
         case helloLater = "-hello-later"
-        /// `-hello-moment <name>` drops that moment's hello pill 8 s after launch, said before or not, and the day's
-        /// hello stays away. Names: `firstEvent`, `tenthEvent`, `hundredthEvent`, `firstFriend`, `firstShare`,
-        /// `firstPlace`, `firstPerson`, `firstGroup`, `firstTeam`.
-        case helloMoment = "-hello-moment"
         /// `-hello-seen-days <n>` acts as if the last open was that many days ago, so the hello pill's greeting reads
         /// that gap (3 or more days says "Welcome back") and the Town cards added in the last n days count as not yet
         /// seen, so recent news and finals show. It does not make the pill drop by itself: pair it with `-hello-drop`

@@ -152,11 +152,11 @@ struct FriendsHomePage: View {
                         case .going:
                             TimelineView(.everyMinute) { context in
                                 GoingChatsList(going: GoingSection.events(model: you, actions: actions, now: context.date)) {
-                                    week.open(DailyWeek.days(from: DailyClock.now(Date()))[0].start)
+                                    shell.open(.calendar(DailyWeek.days(from: DailyClock.now(Date()))[0].start))
                                 }
                             }
                         case .friends:
-                            FriendsWeek(top: week)
+                            FriendsFacesRow(friends: book.friends, loaded: book.loaded)
                             home(groups: groups, going: going)
                         case .groups:
                             GroupCardsList(groups: groups.mine + groups.open, programs: starred.shown, words: groupWords)
@@ -380,6 +380,7 @@ struct FriendsHomePage: View {
             }
         case .groups: groupsBlock(groups)
         case .suggested: PeopleYouMayKnowSection(people: book.suggested, title: nil, side: FriendsMetric.side)
+        case .suggestion(let person): SuggestionRow(person: person)
         case .goingCard(let event):
             // Each minute, so "In 20 min" counts down and turns Now.
             TimelineView(.everyMinute) { context in FriendsGoingCard(event: event, now: context.date) }
@@ -391,9 +392,19 @@ struct FriendsHomePage: View {
                          route: FriendsRoute.requests)
                 .padding(.horizontal, FriendsCardMetric.listSide)
         case .friend(let person): FriendMessageRow(person: person, line: goingLine(person, going: going))
-        case .invite: FriendsEmptyInviteLine()
-        case .ways: FriendsWaysCard().padding(.top, FriendsMetric.sectionTop)
+        case .ways:
+            // Right under the faces row with nobody yet (the mock's 6 pt); at the page's foot, a section's gap.
+            FriendsWaysCard().padding(.top, nobody(going: going) ? FriendsMetric.waysUnderFaces : FriendsMetric.sectionTop)
         }
+    }
+
+    /// No friends, no requests and nobody going: the page `pageRows` leads with the ways-in card.
+    private func nobody(going: [DailyEvent]) -> Bool {
+        Self.nobody(friends: book.friends, requests: book.requests, going: going)
+    }
+
+    private static func nobody(friends: [Neighbor], requests: [Neighbor], going: [DailyEvent]) -> Bool {
+        friends.isEmpty && requests.isEmpty && going.isEmpty
     }
 
     /// "Going to Trivia Night": the first Event on the page a friend is going to.
@@ -429,6 +440,8 @@ struct FriendsHomePage: View {
                                 height: CGFloat(shown.count + 1) * FriendsMetric.row)
         case .suggested:
             return faces(Array(book.suggested.prefix(3)), side: DailyPeopleMetric.face, height: DailyPeopleMetric.card.height)
+        case .suggestion(let person):
+            return faces([person], side: FriendsMetric.suggestionFace, height: FriendsMetric.row)
         case .goingCard(let event):
             var pictures = FeedPictures(faces: event.item.friendsGoing.compactMap(\.photo),
                                         height: FriendsCardMetric.cardMin + FriendsCardMetric.cardGap)
@@ -438,7 +451,7 @@ struct FriendsHomePage: View {
             return faces(Array(book.requests.prefix(2)), side: FriendsCardMetric.requestFace, height: FriendsMetric.row)
         case .friend(let person):
             return faces([person], side: FriendsCardMetric.friendFace, height: FriendsMetric.row)
-        case .invite, .ways: return FeedPictures(height: FriendsMetric.row)
+        case .ways: return FeedPictures(height: FriendsMetric.row)
         }
     }
 
@@ -450,8 +463,8 @@ struct FriendsHomePage: View {
         /// The sideways rows and the Groups block, one row each.
         case going, groups, suggested
         /// The tab's Friends page (friends 11): a Friends are going card, the friend requests line, a friend with
-        /// Message, the page with nobody yet, the ways-in card at the foot.
-        case goingCard(DailyEvent), requests, friend(Neighbor), invite, ways
+        /// Message, one Suggested for you row (friends 21), the ways-in card.
+        case goingCard(DailyEvent), requests, friend(Neighbor), suggestion(Neighbor), ways
 
         var id: String {
             switch self {
@@ -464,7 +477,7 @@ struct FriendsHomePage: View {
             case .goingCard(let event): "going:" + event.id
             case .requests: "requests"
             case .friend(let person): "friend:" + person.id
-            case .invite: "invite"
+            case .suggestion(let person): "suggestion:" + person.id
             case .ways: "ways"
             }
         }
@@ -489,22 +502,39 @@ struct FriendsHomePage: View {
         tab ? pageRows(groups: groups, going: going) : pushedRows(groups: groups, going: going)
     }
 
-    /// The tab's Friends page, in the mock's order (friends 11, frame 2): who's going where, the friend requests line,
-    /// nobody yet, your friends, then what was there before, Groups and Suggested for you, and the ways-in card.
+    /// The tab's Friends page, under the faces row (friends 21): who's going where, the friend requests line, your
+    /// friends, Suggested for you as Instagram's list, and the ways-in card at the foot. With nobody yet, the ways-in
+    /// card comes first, under the faces, and Suggested for you under it (Jesse picked A).
     private func pageRows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {
-        var rows = book.accepted.map(Row.accepted)
-        let requests = book.requests, friends = book.friends
-        rows += going.prefix(FriendsCardMetric.goingShown).map(Row.goingCard)
+        Self.pageRows(accepted: book.accepted, going: going.prefix(FriendsCardMetric.goingShown).map(\.self),
+                      requests: book.requests, friends: Self.shown(book.friends, first: book.justConfirmed,
+                                                                   limit: FriendsMetric.friendsShown),
+                      allFriends: book.friends.count, suggested: book.suggested)
+    }
+
+    private static func pageRows(accepted: [Neighbor], going: [DailyEvent], requests: [Neighbor], friends: [Neighbor],
+                                 allFriends: Int, suggested: [Neighbor]) -> [Row] {
+        var rows = accepted.map(Row.accepted)
+        rows += going.map(Row.goingCard)
         if !requests.isEmpty { rows.append(.requests) }
-        if friends.isEmpty, requests.isEmpty, going.isEmpty { rows.append(.invite) }
+        let empty = nobody(friends: friends, requests: requests, going: going)
+        if empty { rows.append(.ways) }
         if !friends.isEmpty {
-            let shown = Self.shown(friends, first: book.justConfirmed, limit: FriendsMetric.friendsShown)
-            rows += [.title("Your friends", more: shown.count < friends.count ? .allFriends : nil)] + shown.map(Row.friend)
+            rows += [.title("Your friends", more: friends.count < allFriends ? .allFriends : nil)] + friends.map(Row.friend)
         }
         // Groups have their own tab now (friends 16).
-        if !book.suggested.isEmpty { rows += [.title("Suggested for you", more: nil), .suggested] }
-        rows.append(.ways)
+        if !suggested.isEmpty {
+            rows += [.title("Suggested for you", more: nil)] + suggested.prefix(FriendsMetric.suggestionsShown).map(Row.suggestion)
+        }
+        if !empty { rows.append(.ways) }
         return rows
+    }
+
+    /// The row ids `pageRows` gives, for tests.
+    static func pageRowIDs(going: [DailyEvent] = [], requests: [Neighbor] = [], friends: [Neighbor] = [],
+                           suggested: [Neighbor] = []) -> [String] {
+        pageRows(accepted: [], going: going, requests: requests, friends: friends, allFriends: friends.count,
+                 suggested: suggested).map(\.id)
     }
 
     private func pushedRows(groups: (mine: [TownGroup], open: [TownGroup]), going: [DailyEvent]) -> [Row] {
@@ -534,7 +564,12 @@ struct FriendsHomePage: View {
     /// Events in the next three weeks your friends are going to, soonest first (Daily's own
     /// filter: a friend's "Show my plans to friends" off already keeps them off a card). Under
     /// DEBUG `-daily-samples`, Daily's sample ones.
-    private var going: [DailyEvent] { DailyEvent.sampleFriendsGoing(now: Date()) ?? Self.going(cards, now: Date()) }
+    private var going: [DailyEvent] {
+        #if DEBUG
+        if LaunchFlags.has(.friendsNone) { return [] }
+        #endif
+        return DailyEvent.sampleFriendsGoing(now: Date()) ?? Self.going(cards, now: Date())
+    }
 
     /// What friends are going to: the Town feed's cards, then the Event calendar's games a friend is Going to that the
     /// feed leaves out (BP app game-card 42).
@@ -542,16 +577,6 @@ struct FriendsHomePage: View {
 
     static func cards(feed: [FeedCardItem], hides: FeedHides, calendar: EventCalendarModel, now: Date) -> [FeedCardItem] {
         feed + calendar.friendGames(without: feed, hides: hides, now: now)
-    }
-
-    /// The Week at the tab's top (five-tabs 17): each day's Events from the Event calendar's read, the friends going,
-    /// and a day's tap opening the Event calendar on it. Under DEBUG `-daily-samples`, the sample faces.
-    private var week: FriendsWeekTop {
-        var friends = DailyWeek.friendsGoing(in: cards)
-        #if DEBUG
-        if DailySamples.on { friends = DailyWeek.sampleFriends(from: DailyClock.now(Date())) }
-        #endif
-        return FriendsWeekTop(friends: friends, calendar: calendar.days, open: { [shell] in shell.open(.calendar($0)) })
     }
 
     static func going(_ cards: [FeedCardItem], now: Date) -> [DailyEvent] {
@@ -729,6 +754,29 @@ struct PersonRow: View {
         .frame(minHeight: waiting ? nil : FriendsMetric.row)
         // An Unfriend that turns back shakes the row it came back to.
         .turnBackShake(failures: waiting ? 0 : book.failures[person.id] ?? 0, shakes: !reduceMotion)
+    }
+}
+
+/// One Suggested for you row on the tab (friends 21), Instagram's list as the mock drew it: the face, the name over
+/// why, Add friend, and the X that hides them for good.
+struct SuggestionRow: View {
+    let person: Neighbor
+
+    var body: some View {
+        HStack(spacing: FriendsMetric.avatarGap) {
+            NavigationLink(value: person) {
+                Avatar(avatarUrl: person.avatarUrl, size: FriendsMetric.suggestionFace, outlined: true)
+            }
+            .buttonStyle(.press(.dim))
+            .accessibilityHidden(true)
+            NavigationLink(value: person) { NameAndMutual(person: person, nameFont: .sansSemibold(16), suggested: true, grows: true) }
+                .buttonStyle(.press(.dim))
+            RelationButtons(person: person).fixedSize()
+            RemoveSuggestionButton(person: person)
+        }
+        .padding(.leading, FriendsMetric.side)
+        .padding(.trailing, FriendsMetric.moreTrail)
+        .frame(minHeight: FriendsMetric.row)
     }
 }
 

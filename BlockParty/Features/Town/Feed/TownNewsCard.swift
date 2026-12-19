@@ -57,10 +57,6 @@ struct TownNewsCard: View {
     /// The post card's photos, full screen (post-card 02), and the one on show.
     @State private var photosOpen = false
     @State private var photoPage: Int?
-    /// The post card's words: "… more" opened, and their folded and whole heights, which say whether any are hidden.
-    @State private var wordsOpen = false
-    @State private var foldedHeight: CGFloat = 0
-    @State private var wholeHeight: CGFloat = 0
     @State private var likeBurst = FeedLikeBurst()
     @Namespace private var zoom
 
@@ -130,10 +126,8 @@ struct TownNewsCard: View {
                         .padding(.horizontal, -NewsCardMetric.side)
                         .padding(.top, NewsCardMetric.photoTop)
                 } else if let facts = news.facts {
-                    Text(facts)
-                        .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .lineLimit(2)
+                    // A long line (a deal's every price) folds at two lines with "… more"; a tap opens and closes it.
+                    StripWords(text: Text(facts), size: 15, color: Hue.inkSecondary, lineFactor: nil)
                         .padding(.top, NewsCardMetric.lineTop)
                 }
             }
@@ -145,6 +139,12 @@ struct TownNewsCard: View {
             .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open() }
+            // The header's place button sits inside the words VoiceOver reads as one: its place, as an action.
+            .accessibilityActions {
+                if let row = news.placeRow, opener?.opens(row) == true {
+                    Button("Open \(news.place)") { opener?.open(row) }
+                }
+            }
             bandRow
                 .padding(.top, NewsCardMetric.rowTop)
         }
@@ -219,57 +219,13 @@ struct TownNewsCard: View {
     /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
     /// which opens the rest in place.
     private func postWords(named: Bool = true) -> some View {
-        let folded = !wordsOpen
-        return wordsText(named: named)
-            .lineLimit(folded ? PostCardMetric.lines : nil)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
-            // The whole of it, measured unseen, says whether the fold hides any.
-            .background(alignment: .top) {
-                wordsText(named: named).hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if folded && wholeHeight > foldedHeight + 1 {
-                    Button {
-                        withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
-                    } label: {
-                        HStack(spacing: 0) {
-                            // The words under it fade out over 26 pt, then white under "… more" itself.
-                            LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
-                                           endPoint: .trailing)
-                                .frame(width: PostCardMetric.moreFade)
-                            Text("… more")
-                                .appleFont(14)
-                                .foregroundStyle(Hue.inkSecondary)
-                                .padding(.leading, PostCardMetric.moreGap)
-                                .background(Hue.surface)
-                        }
-                        .fixedSize()
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press(.dim))
-                    .accessibilityLabel("More")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // As on Instagram, a tap anywhere on the folded words opens them: "… more" alone is under 44 pt.
-            .contentShape(Rectangle())
-            .onTapGesture {
-                guard folded && wholeHeight > foldedHeight + 1 else { return }
-                withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
-            }
+        StripWords(text: wordsText(named: named))
     }
 
-    private func wordsText(named: Bool) -> some View {
+    private func wordsText(named: Bool) -> Text {
         let said = words.words[news.id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let rest = said.isEmpty ? (news.facts ?? news.words) : said
-        let line = named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
-        return line
-            .appleFont(14)
-            .lineHeight(.multiple(factor: PostCardMetric.wordsLine))
-            .foregroundStyle(Hue.ink)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+        return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
     }
 
     // MARK: - With no photo (post-card 03)
@@ -345,8 +301,27 @@ struct TownNewsCard: View {
         likeBurst.fire(at: point)
     }
 
-    /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d".
+    /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d". A tap on them
+    /// opens the place's page, as on the no-photo post (Jesse, 2026-12-19, `references/news-card-deals/`).
     private var bandHeader: some View {
+        let row = news.placeRow.flatMap { opener?.opens($0) == true ? $0 : nil }
+        return HStack(spacing: 0) {
+            Button {
+                guard let row else { return }
+                taps?.tapped(news.id, .place, news: true)
+                opener?.open(row)
+            } label: {
+                bandHeaderFace.contentShape(Rectangle())
+            }
+            .buttonStyle(.press(.squish))
+            .allowsHitTesting(row != nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityRemoveTraits(row == nil ? .isButton : [])
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var bandHeaderFace: some View {
         HStack(spacing: NewsCardMetric.markGap) {
             HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
                          name: news.place.isEmpty ? "News" : news.place, size: NewsCardMetric.mark)
@@ -457,6 +432,88 @@ struct TownNewsCard: View {
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo,
                    mark: .of(news.picture?.kind == .logo ? news.picture : nil, name: news.place))
+    }
+}
+
+/// A post's words in its Strip (BP app post-card 02 and 04): cut at two lines, "… more" in grey at the second line's end
+/// opening the rest in place, and a tap on them folds them again; as on Instagram, a tap anywhere on the folded words opens them too ("… more" alone is under
+/// 44 pt). Links in the words (a neighbour's `@` names and `#` tags) take Instagram's blue.
+struct StripWords: View {
+    let text: Text
+    /// False just after a link in the words took the tap, so the tap under it doesn't also open them.
+    var opens: () -> Bool = { true }
+    /// The News card's short line: SF 15 in grey on its own line height.
+    var size: CGFloat = 14
+    var color: Color = Hue.ink
+    var lineFactor: CGFloat? = PostCardMetric.wordsLine
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open = false
+    /// The folded and whole heights, which say whether the fold hides any.
+    @State private var foldedHeight: CGFloat = 0
+    @State private var wholeHeight: CGFloat = 0
+
+    private var hides: Bool { !open && wholeHeight > foldedHeight + 1 }
+
+    var body: some View {
+        styled
+            .lineLimit(open ? nil : PostCardMetric.lines)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
+            .background(alignment: .top) {
+                styled.hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if hides {
+                    Button(action: unfold) {
+                        HStack(spacing: 0) {
+                            // The words under it fade out over 26 pt, then white under "… more" itself.
+                            LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
+                                           endPoint: .trailing)
+                                .frame(width: PostCardMetric.moreFade)
+                            Text("… more")
+                                .appleFont(size)
+                                .foregroundStyle(Hue.inkSecondary)
+                                .padding(.leading, PostCardMetric.moreGap)
+                                .background(Hue.surface)
+                        }
+                        .fixedSize()
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.dim))
+                    .accessibilityLabel("More")
+                }
+            }
+            .accessibilityAction(named: "Less") {
+                if open { withAnimation(reduceMotion ? nil : Motion.snappy) { open = false } }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            // Only while there is something to open or fold: else the tap goes on to the card around it (the News page).
+            .gesture(TapGesture().onEnded {
+                guard opens() else { return }
+                // A tap on the opened words folds them again (Jesse, 2026-12-19: "opens and closes",
+                // `references/news-card-deals/`).
+                if open {
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { open = false }
+                } else if hides {
+                    unfold()
+                }
+            }, isEnabled: hides || open)
+    }
+
+    private var styled: some View {
+        text
+            .appleFont(size)
+            .lineHeight(lineFactor.map { .multiple(factor: $0) })
+            .foregroundStyle(color)
+            .tint(Hue.link)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func unfold() {
+        withAnimation(reduceMotion ? nil : Motion.snappy) { open = true }
     }
 }
 

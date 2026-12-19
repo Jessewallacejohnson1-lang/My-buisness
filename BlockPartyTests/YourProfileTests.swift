@@ -333,6 +333,63 @@ final class YourProfileTests: XCTestCase {
         XCTAssertFalse(onboarding.answersPending)
     }
 
+    /// The one save Edit profile sends, as the server got it.
+    private var savedRow: [String: Any]? {
+        server.requests.last { $0.httpMethod == "POST" && $0.url!.path.hasSuffix("town_profiles") }
+            .flatMap { $0.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
+    }
+
+    /// Break-it 02: Save tapped before your row was read (offline, a slow signal), with only the name
+    /// changed, sends the name alone: the photo, bio and Interests it never read stay on the account.
+    func testASaveBeforeTheReadSendsOnlyWhatChanged() async {
+        let profile = model()
+
+        let problem = await profile.save(name: "Avery", image: nil, interests: profile.interestIds, bio: profile.bio)
+
+        XCTAssertNil(problem)
+        let row = savedRow
+        XCTAssertEqual(row?["display_name"] as? String, "Avery")
+        XCTAssertNil(row?["avatar_url"], "the photo never read stays")
+        XCTAssertNil(row?["bio"], "the bio never read stays")
+        XCTAssertNil(row?["interests"], "the Interests never read stay")
+    }
+
+    /// A bio cleared on purpose, once read, is still cleared; the photo stays.
+    func testABioClearedAfterTheReadIsCleared() async {
+        server.answers["town_profiles"] = FakeServer.Answer(body: """
+            [{"user_id":"a","display_name":"Avery Lund","avatar_url":"photo-a","interests":["coffee"],
+              "bio":"Coffee and lakes.","onboarded_at":"2026-10-01T12:00:00Z","created_at":"2026-09-01T12:00:00Z"}]
+            """)
+        let profile = model()
+        await profile.read()
+        XCTAssertEqual(profile.bio, "Coffee and lakes.")
+
+        _ = await profile.save(name: "Avery Lund", image: nil, interests: ["coffee"], bio: "")
+
+        XCTAssertTrue(savedRow?["bio"] is NSNull, "\(savedRow ?? [:])")
+        XCTAssertNil(savedRow?["avatar_url"])
+        XCTAssertEqual(profile.bio, "")
+        XCTAssertEqual(profile.avatarUrl, "photo-a")
+    }
+
+    /// The bio is kept on the phone as the name and photo are, so You shows it offline; another
+    /// account or a sign-out never gets it.
+    func testThePhoneKeepsTheBio() async {
+        server.answers["town_profiles"] = FakeServer.Answer(body: """
+            [{"user_id":"a","display_name":"Avery Lund","avatar_url":"photo-a","interests":["coffee"],
+              "bio":"Coffee and lakes.","onboarded_at":"2026-10-01T12:00:00Z","created_at":"2026-09-01T12:00:00Z"}]
+            """)
+        await model().read()
+
+        let next = model()
+        XCTAssertEqual(next.bio, "Coffee and lakes.", "offline, before any read")
+        auth.userId = "b"
+        next.accountChanged()
+        XCTAssertEqual(next.bio, "")
+        ProfileModel.forget(phone)
+        XCTAssertNil(phone.string(forKey: Interests.bioKey))
+    }
+
     /// Edit profile has no cover (BP app profile-left 01): a save uploads only the photo and its upsert
     /// carries no cover, so the one a neighbour picked before stays stored, untouched.
     func testASaveSendsNoCover() async {
