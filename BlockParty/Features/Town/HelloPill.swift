@@ -24,8 +24,6 @@ final class HelloPill {
         var feedIn: @MainActor () -> Bool
         /// Your first name; nil before you've given one.
         var name: @MainActor () -> String?
-        /// Events attended (hello-drop 02), read on each open; nil when the read failed.
-        var attended: @MainActor () async -> Int?
         /// Your followed teams' finals read since a time (hello-drop 03), newest first.
         /// nil when the read failed.
         var finals: @MainActor (_ since: Date) async -> [TeamFinal]?
@@ -69,8 +67,6 @@ final class HelloPill {
 
     /// What goes on the pill.
     enum Say: Equatable {
-        /// A first or a milestone, with its tick.
-        case moment(HelloMoment)
         case line(HelloDrop.Message)
     }
 
@@ -84,14 +80,12 @@ final class HelloPill {
     private let phone: UserDefaults
     private let clock: @MainActor () -> Date
     private let pause: @MainActor (Duration) async -> Void
-    private let moments: HelloMoments
     private let schedule: HelloSchedule
 
     /// The last open, as this morning's line reads it.
     private var seen: Date?
-    /// The day's first open's reads are back: attended, finals, acceptances and contacts.
+    /// The day's first open's reads are back: finals, acceptances and contacts.
     private var readsIn = false
-    private var attendedAt = Date.distantPast
     private var acceptedAt = Date.distantPast
     /// The follows read is out: launch's first task and its active phase ask at once.
     private var askingFollows = false
@@ -108,7 +102,6 @@ final class HelloPill {
         self.phone = phone
         clock = now
         self.pause = pause
-        moments = HelloMoments(said: phone, inbox: inbox)
         schedule = HelloSchedule(store: phone, inbox: inbox)
     }
 
@@ -148,20 +141,19 @@ final class HelloPill {
         readsIn = false
         Task { await reads.prepare() }
         let reading = Task {
-            async let attended: Void = readAttended()
             async let finals: Void = readFinals()
             async let accepted: Void = readAccepted()
             async let joined: Void = readJoined()
             async let follows: Void = readFollows()
             async let claims: Void = readClaims()
-            _ = await (attended, finals, accepted, joined, follows, claims)
+            _ = await (finals, accepted, joined, follows, claims)
             readsIn = true
         }
         return Morning(hello: greeting.text, first: seen == nil, reads: reading)
     }
 
     /// What goes on after the hello. It waits up to 1 s more for its reads, then says what it can:
-    /// a first, a milestone, a final or an acceptance waiting takes the day's line (hello-drop 02,
+    /// a final or an acceptance waiting takes the day's line (hello-drop
     /// 03, 06); a contact who joined or what you follow added comes after your own day. nil when
     /// there's nothing to say, or when cancelled (a swipe during the hello), which writes nothing.
     func afterHello() async -> Say? {
@@ -207,7 +199,6 @@ final class HelloPill {
         spends = false
         // Your own Event: its card is read while the pill is up, so a tap opens it whole (inside-cards 29).
         if case .posted = item.what { Task { await inbox.freshen() } }
-        if case .moment(let moment) = item.what { return .moment(moment) }
         return item.message(town: reads.day().town, now: clock()).map { Say.line(asked($0)) }
     }
 
@@ -253,7 +244,6 @@ final class HelloPill {
     /// A later open's reads, one after the other; what they find drops when it may.
     func readLater() async {
         await readFollows()
-        await readAttended()
         await readFinals()
         await readAccepted()
         await readClaims()
@@ -285,14 +275,6 @@ final class HelloPill {
     }
 
     // MARK: The reads
-
-    /// Launch brings both the first task and an active phase: one read is enough.
-    private func readAttended() async {
-        guard clock().timeIntervalSince(attendedAt) > 30 else { return }
-        attendedAt = clock()
-        guard let count = await reads.attended() else { return }
-        moments.attended(count)
-    }
 
     /// What you follow, through the session's one client and account (`Reads.follows`): once a session for the pill
     /// (a new account reads again), and on every visit to the bell's page (`again`). An "added" item kept, or found
@@ -347,8 +329,8 @@ final class HelloPill {
         // Each check spends one of the Contacts page's 5 a day; a forced pill checks only when asked.
         if HelloDrop.forced, !LaunchFlags.has(.helloJoined) { return }
         #endif
-        // ponytail: the cut-off and the memory are the phone's, not the account's, as the
-        // moments are; key them by account if two people share a phone.
+        // ponytail: the cut-off and the memory are the phone's, not the account's; key them by account if two
+        // people share a phone.
         let started = clock()
         let joinedSince = phone.double(forKey: Self.joinedSinceKey)
         // A week back at most, as long as the memory keeps one, so nobody it let go is new again.
@@ -385,12 +367,6 @@ extension HelloPill.Reads {
             },
             feedIn: { townFeed.entries?.contains { $0.card != nil } == true },
             name: { YouPage.firstName(Interests.displayName()) },
-            // Every Going this account has had, counted once over (hello-drop 02).
-            attended: {
-                guard let rows = try? await CommunityAPI(supabase)
-                    .getMyGoing(from: "2000-01-01", to: Town.day(Date())) else { return nil }
-                return HelloMoment.attendedCount(rows.compactMap(YouCalendar.event(from:)), now: Date())
-            },
             finals: { try? await CommunityAPI(supabase).myTeamFinals(since: $0) },
             joined: { await ContactsMatch.joined(since: $0) },
             // The Friends page's own read, so someone you blocked is never said (hello-drop 06).

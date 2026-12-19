@@ -46,7 +46,7 @@ nonisolated enum PostButtonMetric {
     // After Post (BP app backlog 64; Jesse's yes 2026-12-17; every value references/say-it-posted/SPEC.md):
     /// The check the + turns into: the pill tick's 4.5 pt (Jesse: "checkmark it thicker").
     static let checkLine: CGFloat = 4.5
-    /// The + into the check and back: the pill tick's check stroke (`HelloTick.checkTime`, 0.24 s).
+    /// The + into the check and back: the pill tick's check stroke (0.24 s).
     static let check = Animation.timingCurve(0.3, 0, 0.2, 1, duration: 0.24)
     /// Once in, the check holds, then turns back into the + as the pill drops (guessed, Jesse's yes).
     static let checkHold: Duration = .milliseconds(240 + 750)

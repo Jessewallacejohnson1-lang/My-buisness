@@ -2,7 +2,7 @@
 //  HelloInbox.swift
 //  Block Party — the hello pill's memory (BP app docs/plans/hello-drop, ticket 05): each new
 //  thing it has to say (a contact who joined, a friend request accepted, an Event from something
-//  you follow, a followed team's final, a first or a milestone), kept on the phone so the pill says it once, on an open, at most 3 pills a day and an hour
+//  you follow, a followed team's final), kept on the phone so the pill says it once, on an open, at most 3 pills a day and an hour
 //  apart, and the bell's page lists it for 7 days. The day's lines (your event today, the counts,
 //  town news) are never items: the pill works them out each morning and the bell never shows them.
 //
@@ -22,8 +22,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case accepted(Neighbor)
         /// A followed team's final (hello-drop 03).
         case final(Final)
-        /// A first or a milestone (hello-drop 02).
-        case moment(HelloMoment)
         /// New Events from something you follow, one item a day for each (hello-drop 07).
         case added(Added)
         /// Your own Event, shared from New event (BP app town-plus): live, or waiting for its check.
@@ -200,7 +198,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     }
 
     /// The bell's round picture: their photo, the team's logo on white, a place's photo, or the
-    /// green tick.
+    /// green tick (your own Event or post with no picture).
     enum Picture: Hashable {
         case photo(String?)
         case logo(URL?)
@@ -221,7 +219,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .joined(let person): "joined:\(person.userId)"
         case .accepted(let person): "accepted:\(person.userId)"
         case .final(let final): "final:\(final.eventId)"
-        case .moment(let moment): "moment:\(moment.rawValue)"
         case .added(let added): "added:\(added.name):\(added.day)"
         case .posted(let posted): "posted:\(posted.eventId)"
         case .post(let post): "post:\(post.id)"
@@ -230,11 +227,11 @@ struct HelloItem: Codable, Hashable, Identifiable {
         }
     }
 
-    /// Which the pill says first when two wait: firsts and milestones, finals, a request accepted,
+    /// Which the pill says first when two wait: yours, finals, a request accepted,
     /// who joined, then what you follow added.
     var rank: Int {
         switch what {
-        case .moment, .posted, .post, .claim, .request: 0
+        case .posted, .post, .claim, .request: 0
         case .final: 1
         case .accepted: 2
         case .joined: 3
@@ -247,7 +244,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var waitsForYourDay: Bool {
         switch what {
         case .joined, .added: true
-        case .moment, .final, .accepted, .posted, .post, .claim, .request: false
+        case .final, .accepted, .posted, .post, .claim, .request: false
         }
     }
 
@@ -255,7 +252,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// day (hello-drop 05).
     var yours: Bool {
         switch what {
-        case .moment(let moment): moment.yours
         case .posted, .post: true
         case .joined, .accepted, .final, .added, .claim, .request: false
         }
@@ -265,11 +261,11 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
-        case .final, .moment, .added, .posted, .post, .claim, .request: nil
+        case .final, .added, .posted, .post, .claim, .request: nil
         }
     }
 
-    /// The pill's line; nil for a first or milestone, which the pill draws with its tick, and for an "added" one with
+    /// The pill's line; nil for an "added" one with
     /// none of its Events in `town`, the Town feed's Events as the screen shows them (added-pill 02). `town` has no
     /// default, so no caller drops an "added" line by leaving it out (added-pill review).
     func message(town: [DailyEvent], now: Date = Date()) -> HelloDrop.Message? {
@@ -280,7 +276,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
             // Its game's page while the Town feed has it, else its school's, else Town (hello-drop 10, added-pill 03).
             HelloDrop.Message(text: final.text, target: .eventID(final.eventId, page: final.teamPage), logo: final.logo,
                               tint: final.tint, confetti: final.confetti)
-        case .moment: nil
         case .added(let added):
             // Its Events still on the Town feed: the words count them and a tap opens them, more than one down on the
             // pill (added-pill 02); none left says nothing. One saved with no picture said photo by its old default:
@@ -330,8 +325,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .final(let final):
             (final.team, (final.text.hasPrefix(final.team + " ") ? String(final.text.dropFirst(final.team.count + 1))
                           : final.text) + ".", .logo(final.logo))
-        case .moment(let moment):
-            ("You", moment.text.prefix(1).lowercased() + moment.text.dropFirst(), .tick)
         case .added(let added):
             (added.name, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
@@ -526,7 +519,9 @@ final class HelloInbox {
     // ponytail: pruned at launch and on each find; an app left open a week keeps an old one till then.
     init(keep: UserDefaults = .standard, now: Date = Date()) {
         self.keep = keep
-        items = (keep.data(forKey: Self.itemsKey).flatMap { try? JSONDecoder().decode([HelloItem].self, from: $0) } ?? [])
+        // One by one, so an item of a kind since taken out (a first or milestone, backlog 82) drops alone.
+        items = (keep.data(forKey: Self.itemsKey).flatMap { try? JSONDecoder().decode([Kept].self, from: $0) } ?? [])
+            .compactMap(\.item)
             .filter { Town.days(from: $0.at, to: now) < Self.days }
         pills = (keep.array(forKey: Self.pillsKey) as? [Double] ?? []).map(Date.init(timeIntervalSince1970:))
     }
@@ -608,12 +603,12 @@ final class HelloInbox {
 
     /// Another account: the last one's acceptances and followed Events go, and the feed is looked
     /// at afresh.
-    // ponytail: contacts who joined and finals stay the phone's, as the moments do.
+    // ponytail: contacts who joined and finals stay the phone's.
     func forgetAccount() {
         items.removeAll {
             switch $0.what {
             case .accepted, .added, .posted, .post, .claim, .request: true
-            case .joined, .final, .moment: false
+            case .joined, .final: false
             }
         }
         follows = nil
@@ -685,6 +680,12 @@ final class HelloInbox {
         keep.set(pills.map(\.timeIntervalSince1970), forKey: Self.pillsKey)
     }
 
+    /// One saved item, or nil when it no longer reads.
+    private struct Kept: Decodable {
+        let item: HelloItem?
+        init(from decoder: Decoder) throws { item = try? HelloItem(from: decoder) }
+    }
+
     private func save() {
         keep.set(try? JSONEncoder().encode(items), forKey: Self.itemsKey)
     }
@@ -695,7 +696,7 @@ final class HelloInbox {
     static func samples(now: Date) -> [HelloItem] {
         let sam = Neighbor(userId: "sample-sam", displayName: "Sam Rivera", avatarUrl: nil, since: nil,
                            relation: .stranger, mutualFriends: 0)
-        var items = [HelloItem(what: .moment(.firstEvent), at: now - 26 * 3600, told: true)]
+        var items: [HelloItem] = []
         if let final = HelloItem.Final(TeamFinal.sample(won: true)) {
             items.append(HelloItem(what: .final(final), at: now - 5 * 3600, told: true))
         }

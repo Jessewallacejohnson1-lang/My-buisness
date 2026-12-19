@@ -283,9 +283,8 @@ extension HostOpener {
 }
 
 /// "**Sam Rivera** joined Block Party. 2h" with Add friend beside it, as Instagram's Follow back;
-/// "**Johnnies** beat Gusties 33–23. 5h"; "**You** attended your first event! 1d" by the green
-/// tick (hello-drop 05); "**Kate Moore** accepted your friend request. 3d" (06). A person opens their
-/// page, a final its team's page; a first opens nothing. Pressed, a row darkens as a change's does.
+/// "**Johnnies** beat Gusties 33–23. 5h"; "**Kate Moore** accepted your friend request. 3d"
+/// (hello-drop 06). A person opens their page, a final its team's page. Pressed, a row darkens as a change's does.
 private struct HelloItemRow: View {
     let item: HelloItem
     let now: Date
@@ -345,8 +344,6 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
-        case .moment:
-            padded(words).accessibilityElement(children: .combine)
         // Your own Event, live: its page, wherever it sits on Town.
         case .posted(let posted):
             if posted.live {

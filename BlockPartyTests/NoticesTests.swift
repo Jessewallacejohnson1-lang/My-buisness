@@ -233,9 +233,11 @@ final class NoticesTests: XCTestCase {
 
     /// What the hello pill said sits among the changes, newest first (hello-drop 05).
     func testThePillsItemsShareTheSections() {
-        let joined = HelloItem(what: .moment(.firstEvent), at: now - 3 * 3600)
+        let sam = Neighbor(userId: "sam", displayName: "Sam Rivera", avatarUrl: nil, since: nil, relation: .stranger,
+                           mutualFriends: 0)
+        let joined = HelloItem(what: .joined(sam), at: now - 3 * 3600)
         let rows = BellRow.merged([notice("a", hoursAgo: 1), notice("b", hoursAgo: 20)], [joined])
-        XCTAssertEqual(rows.map(\.id), ["change:a", "moment:firstEvent", "change:b"])
+        XCTAssertEqual(rows.map(\.id), ["change:a", "joined:sam", "change:b"])
         XCTAssertEqual(Notices.sections(rows, now: now).map(\.title), ["Today", "Yesterday"])
     }
 }
