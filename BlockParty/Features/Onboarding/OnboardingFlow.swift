@@ -938,6 +938,8 @@ struct OnboardingFlow: View {
         .onChange(of: store.step) { _, step in
             if step == .follow || step == .schools { readAgain() }
             bursting = false
+            // A fresh start (sign-out, Close) opens Birthday empty again.
+            if step == .welcome { wheelAsked = false }
         }
         // A pick lifts places into the first rows.
         .onChange(of: store.interests) { readAhead() }
