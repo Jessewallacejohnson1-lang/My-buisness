@@ -113,6 +113,8 @@ final class Opener {
     @ObservationIgnored var hasAccount: () -> Bool = { AuthStore.shared.hasAccount }
     /// Your chats, read fresh (the session's `ChatBook`), for an alert's chat.
     @ObservationIgnored var readChats: () async -> [Chat]? = { nil }
+    /// One post by its id (`get_post`), for one past the Town feed's loaded cards (BP app backlog 20).
+    @ObservationIgnored var readPost: (String) async -> TownPost? = { _ in nil }
     /// Whether a Place's page would draw whole in its first frame: its cover photo decoded, its Events read.
     @ObservationIgnored var placeDrawn: (SearchItem) -> Bool = { _ in true }
     /// Reads what `placeDrawn` waits on.
@@ -253,13 +255,7 @@ final class Opener {
         // Your Claim linked: your Place's page.
         case .place(let entry): openPlace(entry: entry)
         case .mail(let url): openOutside(url)
-        // Your post (backlog 64): its own page, from the Town feed's read; not there, Town.
-        case .post(let id):
-            if let post = feed.post(id) {
-                push(PostRoute(post: post))
-            } else {
-                open(.tab(.town))
-            }
+        case .post(let id): openPost(id)
         case .newPost: newPost()
         }
     }
@@ -307,6 +303,19 @@ final class Opener {
     }
 
     /// Onto the shell's stack.
+    /// Your post (backlog 64): its own page, from the Town feed's read, else read by its id once it's past the feed's
+    /// loaded cards (backlog 20); one that can't be read, Town. The answer is the read, for tests.
+    @discardableResult
+    func openPost(_ id: String) -> Task<Void, Never>? {
+        if let post = feed.post(id) {
+            push(PostRoute(post: post))
+            return nil
+        }
+        return Task {
+            if let post = await readPost(id) { push(PostRoute(post: post)) } else { open(.tab(.town)) }
+        }
+    }
+
     func push(_ page: any Hashable) {
         path.append(page)
         last = .push(AnyHashable(page))

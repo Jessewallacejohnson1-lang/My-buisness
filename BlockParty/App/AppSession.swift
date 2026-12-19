@@ -102,6 +102,7 @@ final class AppSession {
         self.phone = phone
         owner = OwnerModel(supabase: supabase)
         opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
+        opener.readPost = { [api = CommunityAPI(supabase)] in await api.post($0) }
         opener.readChats = { [weak chats] in
             await chats?.refresh()
             return chats?.chats

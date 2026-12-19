@@ -115,6 +115,19 @@ final class OpenerTests: XCTestCase {
         }
     }
 
+    /// Backlog 20: your post's pill or bell row opens it past the Town feed's loaded cards, read by its id; one that
+    /// can't be read opens Town.
+    func testYourPostOpensWhenTheFeedHasntLoadedIt() async {
+        let (opener, _, _, _, _) = await made()
+        let old = TownPost(id: "p-old", poster: .init(id: "me-1", name: "Jesse"), words: "Last week", posted: now,
+                           leavesAt: now.addingTimeInterval(86_400))
+        opener.readPost = { $0 == old.id ? old : nil }
+        await opener.openPost("p-old")?.value
+        XCTAssertEqual(opener.last, .push(PostRoute(post: old)))
+        await opener.openPost("gone")?.value
+        XCTAssertEqual(opener.last, .tab(.town), "one that can't be read: Town")
+    }
+
     // MARK: A host or a followed row (follows 08, deep-modules 10)
 
     /// A person, a page and a board open their pages; a board says whether you really follow it, and its City.
