@@ -94,8 +94,14 @@ struct HelloItem: Codable, Hashable, Identifiable {
             let name: String
             let photo: URL?
             let face: URL?
+            /// The post itself, what a face in the people row sends (backlog 73); nil in one saved before.
+            var postID: String? = nil
+            var friendsOnly: Bool? = nil
 
-            var payload: SharePayload { .post(words: words, name: name, photo: photo, face: face) }
+            var payload: SharePayload {
+                .post(words: words, name: name, photo: photo, face: face,
+                      sends: postID.map { .init(id: $0, friendsOnly: friendsOnly ?? false, mine: true) })
+            }
         }
     }
 
@@ -691,7 +697,8 @@ extension HelloItem.Post {
         self.line = line
         if up {
             share = Share(words: sent.draft.words, name: sent.name, photo: sent.photoURL,
-                          face: sent.asPlace ? sent.mark?.url : sent.picture)
+                          face: sent.asPlace ? sent.mark?.url : sent.picture, postID: sent.id,
+                          friendsOnly: sent.draft.friendsOnly)
         }
         if sent.asPlace {
             picture = sent.mark?.url
