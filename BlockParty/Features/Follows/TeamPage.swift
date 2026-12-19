@@ -100,7 +100,10 @@ struct TeamPage: View {
         }
         // A refresh that took a picked activity's last coming Event takes its pick too: no chip is left to clear it.
         .onChange(of: model.feed.map { SchoolEvents.chips($0.coming, now: .now) } ?? []) { _, ids in
-            if let picked, !ids.contains(picked) { self.picked = nil }
+            // More goes too once every activity has something coming.
+            if let picked, picked == SchoolEvents.moreID ? more(now: .now).isEmpty : !ids.contains(picked) {
+                self.picked = nil
+            }
         }
     }
 
@@ -108,10 +111,17 @@ struct TeamPage: View {
         let colors = schoolColors
         return ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
-                if let activity = activity(picked) {
-                    pickedRow(activity, colors)
+                if picked == SchoolEvents.moreID {
+                    // More: each activity with nothing coming, a row that opens its page (school-feed 03).
+                    VStack(spacing: 0) {
+                        ForEach(more(now: now).compactMap(activity), id: \.id) { pickedRow($0, colors) }
+                    }
+                } else {
+                    if let activity = activity(picked) {
+                        pickedRow(activity, colors)
+                    }
+                    feed(now: now)
                 }
-                feed(now: now)
             }
             .animation(Motion.smooth, value: model.feed == nil)
             .animation(Motion.smooth, value: model.failed)
@@ -176,7 +186,13 @@ struct TeamPage: View {
 
     // MARK: - Chips
 
-    /// Follow, then one chip per activity with Events coming, soonest next Event first.
+    /// The activities with nothing coming, More's rows; none until the feed has loaded.
+    private func more(now: Date) -> [String] {
+        guard let feed = model.feed, let profile else { return [] }
+        return SchoolEvents.more(profile.activities.map(\.id), chips: SchoolEvents.chips(feed.coming, now: now))
+    }
+
+    /// Follow, then one chip per activity with Events coming, soonest next Event first, then More.
     @ViewBuilder
     private func chips(_ colors: SchoolColors, now: Date) -> some View {
         let ids = model.feed.map { SchoolEvents.chips($0.coming, now: now) } ?? []
@@ -187,10 +203,16 @@ struct TeamPage: View {
                         SchoolFollowChip(target: FollowTarget(type: .team, id: id), name: title)
                     }
                     ForEach(ids.compactMap(activity), id: \.id) { activity in
-                        chip(activity, colors)
+                        chip(activity.id, SchoolEvents.name(activity.name), colors)
+                    }
+                    if !more(now: now).isEmpty {
+                        chip(SchoolEvents.moreID, "More", colors)
+                            .accessibilityLabel("More activities")
                     }
                 }
                 .padding(.horizontal, SchoolFeedMetric.chipSide)
+                // The row's end, past the side margin: where a picked More scrolls to.
+                .overlay(alignment: .trailing) { Color.clear.frame(width: 1, height: 1).id(SchoolEvents.moreEnd) }
                 // Drawn 34 pt, 44 pt to the finger: the room above and under is the scroll's own.
                 .padding(.vertical, SchoolFeedMetric.chipReach)
             }
@@ -199,20 +221,29 @@ struct TeamPage: View {
             // A picked chip cut at the edge comes whole into view, its x with it.
             .onChange(of: picked) { _, id in
                 guard let id else { return }
-                withAnimation(reduceMotion ? nil : Motion.smooth) { reader.scrollTo(id) }
+                // More is the last chip: to the row's end, its x and side margin in view (a plain scroll left it 7 pt cut).
+                // Once the row has grown by the chip's x (Motion.select's 0.32 s): sooner, More stayed 7 pt cut.
+                Task { @MainActor in
+                    if id == SchoolEvents.moreID { try? await Task.sleep(for: .seconds(0.32)) }
+                    // A chip picked in the meantime keeps its own scroll.
+                    guard picked == id else { return }
+                    withAnimation(reduceMotion ? nil : Motion.smooth) {
+                        reader.scrollTo(id == SchoolEvents.moreID ? SchoolEvents.moreEnd : id)
+                    }
+                }
             }
         }
     }
 
-    private func chip(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
-        let on = picked == activity.id
+    private func chip(_ id: String, _ name: String, _ colors: SchoolColors) -> some View {
+        let on = picked == id
         return Button {
             withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.select) {
-                picked = on ? nil : activity.id
+                picked = on ? nil : id
             }
         } label: {
             HStack(spacing: 6) {
-                Text(SchoolEvents.name(activity.name))
+                Text(name)
                     .font(.sansSemibold(15))
                     .lineLimit(1)
                 if on {
@@ -232,10 +263,9 @@ struct TeamPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// A picked activity's title: a sport's opens its team page; its star follows it.
+    /// A picked activity's title opens its own page, a sport's its team page (school-feed 03); its star follows it.
     private func pickedRow(_ activity: TeamProfile.Activity, _ colors: SchoolColors) -> some View {
-        let sport = activity.kind == "sport"
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             Button {
                 teamPage = TeamSeasonRoute(activity: activity, team: team)
             } label: {
@@ -244,19 +274,16 @@ struct TeamPage: View {
                         .appleFont(18, weight: .semibold)
                         .foregroundStyle(Hue.nameOnDark)
                         .lineLimit(1)
-                    if sport {
-                        Image(systemName: "chevron.right")
-                            .font(.sans(17))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.5))
-                            .accessibilityHidden(true)
-                    }
+                    Image(systemName: "chevron.right")
+                        .font(.sans(17))
+                        .foregroundStyle(Hue.nameOnDark.opacity(0.5))
+                        .accessibilityHidden(true)
                 }
                 .frame(minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press(.dim))
-            .disabled(!sport)
-            .accessibilityHint(sport ? "Opens the team's page" : "")
+            .accessibilityHint("Opens its page")
             Spacer(minLength: 0)
             ActivityStar(target: FollowTarget(type: .activity, id: activity.id), name: activity.name,
                          look: .disc(colors.star), diameter: SchoolFeedMetric.star)

@@ -90,3 +90,28 @@ test('Following and Liked keep newest found first', async () => {
   assert.deepEqual(following, [late, soon], 'Following: found last, first');
   assert.deepEqual(liked, [late, soon], 'Liked: the same');
 });
+
+// A Newsroom's News (BP app post-card 02): the Town feed, Following and Liked send "newsroom": true in its poster, so
+// the app keeps the News card; a business's sends nothing, which the app reads as false.
+test('a Newsroom News carries newsroom: true, a business News carries none', async () => {
+  const shop = await story({ category: 'business', created_at: '2026-11-20T13:00:00Z', published_at: '2026-11-20T13:00:00Z' });
+  const { rows: [{ id: city }] } = await db.query(
+    `insert into public.board_items (title, blurb, category, source_name, source_url, status, place_entry_id,
+                                     created_at, published_at, newsroom)
+     values ('Road closed', 'Minnesota St. is closed Monday.', 'road', 'City of St. Joseph', 'https://www.facebook.com/p/z/',
+             'published', 'white-peony', '2026-11-20T13:00:00Z', '2026-11-20T13:00:00Z', true) returning id`);
+  await db.query('insert into public.news_likes (user_id, item_id) values ($1, $2)', [ME, city]);
+  await db.exec(`set role authenticated; set request.jwt.claim.sub = '${ME}'`);
+  const at = '2026-11-20T14:00:00Z';
+  const marks = async (sql) => Object.fromEntries((await db.query(sql, [at])).rows.map((r) => [r.id, r.newsroom ?? null]));
+  const reads = {
+    feed: await marks(`select id, poster->>'newsroom' as newsroom from public.get_town_feed($1::timestamptz, true) where kind = 'news'`),
+    following: await marks(`select id, poster->>'newsroom' as newsroom from public.get_following_news($1::timestamptz)`),
+    liked: await marks(`select (news->>'id')::uuid as id, news->'poster'->>'newsroom' as newsroom
+                        from public.get_my_likes('2026-11-20', $1::timestamptz) where news is not null`),
+  };
+  await db.exec('reset role; reset request.jwt.claim.sub');
+  for (const [read, got] of Object.entries(reads)) {
+    assert.deepEqual(got, { [shop]: null, [city]: 'true' }, `${read}: the City's is a Newsroom, the shop's isn't`);
+  }
+});

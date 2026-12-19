@@ -145,6 +145,16 @@ test("photos: the team's action photo first, then the school's scenes of the spo
   assert.deepEqual(p.photos.map((x) => x.url), ['https://x/action.webp', 'https://x/qb.webp']);
 });
 
+test("photos: a club's own photo shows on its page only, never a sister club's (school-feed 04)", async () => {
+  const club = async (name) => (await db.query(`insert into public.team_activities (team_id, name, kind, sort)
+    values ('sartell', $1, 'club', 99) on conflict (team_id, name) do update set kind = 'club' returning id`, [name])).rows[0].id;
+  const [robotics, yearbook] = [await club('Robotics'), await club('Yearbook')];
+  await db.query(`insert into public.place_photos (entry_id, kind, url, status, subjects, added_at, source_url, position)
+    values ('sartell-high-school', 'scene', 'https://x/robots.webp', 'live', array['activity-' || $1], now(), 'x', 104)`, [robotics]);
+  assert.deepEqual((await page(robotics)).photos.map((x) => x.url), ['https://x/robots.webp']);
+  assert.deepEqual((await page(yearbook)).photos, []);
+});
+
 test('a team with no season read: no record, its own finals as results', async () => {
   const TECH = await activity('tech', 'Football');
   await game(['tech', 'sartell'], '2026-10-24', [10, 3]);

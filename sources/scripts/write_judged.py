@@ -1050,7 +1050,7 @@ def local(stamp):
     return dt.replace(tzinfo=LOCAL) if dt.utcoffset() in CHICAGO else dt.astimezone(LOCAL)
 
 
-_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = _AKA = None
+_ENTRIES = _NAMES = _PLACES = _PERSON_PAGES = _AKA = _NEWSROOMS = None
 _HOMES = {}
 
 
@@ -1069,6 +1069,15 @@ def person_page(url):
         _PERSON_PAGES = {s["url"]: s["page"] for e in entries() for s in e.get("sources") or []
                          if s.get("page") and s.get("url")}
     return _PERSON_PAGES.get(url.strip(), url.strip())
+
+
+def newsroom(source_name):
+    """Whether a News's poster is a Newsroom (BP app post-card 02): a registry entry marked `newsroom: yes` (a news outlet
+    or a public office) under this name or one of its `aka`. Its News keeps the News card; anyone else's draws as a post."""
+    global _NEWSROOMS
+    if _NEWSROOMS is None:
+        _NEWSROOMS = {n.strip().lower() for e in entries() if e.get("newsroom") is True for n in [e["_name"], *(e.get("aka") or [])]}
+    return (source_name or "").strip().lower() in _NEWSROOMS
 
 
 def aka(entry):
@@ -1311,7 +1320,8 @@ def news_of(it, interests, notes, today, titles=None):
             "ends_on": end and end.isoformat(),
             "shows_from": shows and datetime.combine(shows, time()).replace(tzinfo=LOCAL).isoformat(),
             # Who it matches in the Town feed, and the place whose logo it shows (town-feed 35).
-            "interests": [interest] if interest else None, "place_entry_id": where(None, it["source_name"])}, None
+            "interests": [interest] if interest else None, "place_entry_id": where(None, it["source_name"]),
+            "newsroom": newsroom(it["source_name"])}, None
 
 
 TRACKING = re.compile(r"igsh|img_index|utm_.*|fbclid", re.I)
@@ -3212,6 +3222,14 @@ def t_past_and_invalid_skipped():
     assert news["starts_at"] == "2026-10-15T00:00:00-05:00", news
 
 
+def t_newsroom_marked_from_the_registry():
+    """A Newsroom's News carries newsroom: true onto its row, by its name or an aka; a shop's carries false (post-card 02)."""
+    rows = {n: run([item(kind="news", title="Road work", source_name=n, source_url="https://www.facebook.com/p/1/")])["news"][0]
+            for n in ("City of St. Joseph", "Newsleaders", "Milk & Honey Ciders")}
+    assert {n: r["newsroom"] for n, r in rows.items()} == {"City of St. Joseph": True, "Newsleaders": True,
+                                                            "Milk & Honey Ciders": False}, rows
+
+
 def t_one_news_one_link():
     """One News is one link (smooth-mornings 05): a post's address or a feed item's link is its own, so
     repeat_of takes it again from the same source as a repeat. A home page, or a page the registry
@@ -4460,7 +4478,7 @@ def t_college_page_game():
 TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
-         t_one_news_one_link, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
+         t_one_news_one_link, t_newsroom_marked_from_the_registry, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
          t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,

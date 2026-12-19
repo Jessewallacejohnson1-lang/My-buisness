@@ -90,6 +90,7 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "GroupPage.swift:$gate.asking": .notYetAudited(reason: "The same birthday ask as ChatRoomRow.swift:$gate.asking, from a Group page's Group chat tab (start-a-group 14)."),
         "EventGoing.swift:$open": .notYetAudited(reason: "Who's going (inside-cards 36): a headline, a line and a button at Luma's measured height, then a scrolling list of first names. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "EventPage.swift:$showingPhotos": .notYetAudited(reason: "An Event's photos, whole (`CoverPhotoViewer`, card-opens-luma 04), with only a close button: no text to grow."),
+        "TownNewsCard.swift:$photosOpen": .notYetAudited(reason: "A business News post's photos, whole (`CoverPhotoViewer`, post-card 02), with only a close button: no text to grow."),
         "EventPage.swift:$calendarShown": .notYetAudited(reason: "Apple's own add-to-Calendar sheet (EventKitUI), from the Event page's day row (event-page-formats 06) — system UI, scales on its own."),
     ]
 

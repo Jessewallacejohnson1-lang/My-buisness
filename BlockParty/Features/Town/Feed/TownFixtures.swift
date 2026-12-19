@@ -180,8 +180,9 @@ enum TownFixtures {
     /// The places' saved logos in Storage, read from the network.
     private static let logos = "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/"
 
-    /// JoeTown's new merch with its post's own photo, as the photo step saved it (town-feed 53), first; the rest the
-    /// white card, The Wandering Cow's sharing your interests.
+    /// JoeTown's new merch with its post's own photo, as the photo step saved it (town-feed 53), first, a post card
+    /// (post-card 02); Stearns Electric's, a Newsroom's with its photo, last; the rest the white card, The Wandering Cow's
+    /// sharing your interests.
     static func newsSamples(now: Date) -> [TownFeedEntry] { entries(newsRows(now: now)) }
 
     /// `newsSamples`' rows, as `get_town_feed` sends a story.
@@ -198,8 +199,8 @@ enum TownFixtures {
              "https://www.instagram.com/p/DezQTPEjSr0/", "stjoe-white-peony-boutique/logo-65fd9c1b.webp"),
             ("Neighbors Route 75", "Taco Tuesday", "Taco Tuesday at Neighbors Route 75, with a drink purchase, dine in only.",
              "https://www.facebook.com/NeighborsEateryandSaloon/", "ChIJz-W_cL1ZtFIRnuug5NtJwqA/logo-ffdc8eb9.webp"),
-            ("Stearns County", "Early voting opens", "Early voting locations open Friday, October 16, with extended hours before Election Day.",
-             "https://www.stearnscountymn.gov/", nil),
+            ("Stearns Electric Association", "Stearns Electric 2027 budget", "The co-op's board set its 2027 budget and rates.",
+             "https://www.facebook.com/StearnsElectric/", nil),
         ]
         return samples.enumerated().map { i, s in
             var row: [String: Any] = [
@@ -214,6 +215,11 @@ enum TownFixtures {
             if i == 0 {
                 row["image_url"] = logos + "news/news-866b1517a3.webp"
                 row["poster"] = ["aspect": 720.0 / 960.0, "comments": 3]  // its pill says 3 (BP app news 03)
+            }
+            // A Newsroom's News with its own photo keeps the News card (BP app post-card 02); JoeTown's is a post.
+            if s.0 == "Stearns Electric Association" {
+                row["image_url"] = logos + "news/news-ae45913a2e.webp"
+                row["poster"] = ["aspect": 1568.0 / 1045.0, "newsroom": true]
             }
             return row
         }
