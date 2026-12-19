@@ -7,6 +7,7 @@
 import XCTest
 @testable import BlockParty
 
+@MainActor
 final class SchoolEventsTests: XCTestCase {
     /// Wednesday 2026-11-11, 3 PM in St. Joseph.
     private let now = Town.gregorian.date(from: DateComponents(year: 2026, month: 11, day: 11, hour: 15))!
