@@ -1383,6 +1383,12 @@ def bound_items(text, entry, src, today):
                               followers_only=far or bool(SCHOOL_ONLY.search(title)),
                               same=(start_at, key or name, level, place[:25]), **mark))
         elif key and " vs " in name:
+            # Bound leaves its level field empty at times and says a lower level only in the DESCRIPTION, "Junior
+            # Varsity Basketball, Girls - Albany vs Sartell" (CSB's holiday tournament on Cathedral's calendar, Dec 30;
+            # BP app town data loop, ledger row 305). Varsity stays unsaid there: the league's rule below is for a field.
+            said = re.match(rf"(.+?) {re.escape(get('X-BND-ACTIVITYNAME'))} - ", get("DESCRIPTION")) \
+                if get("X-BND-ACTIVITYNAME") else None
+            level = level or (said[1] if said and said[1] in BOUND_LEVEL_WORDS else "")
             if level == "Varsity" and not far:
                 continue  # the league's
             # Bound names the visitors first ("Brainerd vs St. Cloud Apollo" at Apollo); a title and a game
@@ -2788,6 +2794,24 @@ def t_bound_second_game_same_level_same_day():
         ("17:15", "Basketball vs Willmar · 7th, Game 2", "Girls Basketball · 7th Grade, Game 2")], got
 
 
+def t_bound_level_only_in_description():
+    """CSB's holiday tournament on Cathedral's calendar (Dec 30): Bound left the level field empty and said "Junior
+    Varsity" only in the DESCRIPTION and the title's brackets, which it cuts off at times ("(Junior Vars"). Four JV games
+    read as varsity (BP app town data loop, ledger row 305). Varsity there stays unsaid."""
+    def ev(uid, start, teams, summary_end, level_word):
+        return (f"BEGIN:VEVENT\r\nDESCRIPTION:{level_word} Basketball\\, Girls - {teams}\r\n"
+                f"DTSTART;TZID=America/Chicago:{start}\r\nGEO:45.5617;-94.3194\r\nLOCATION:College of St. Benedict\r\n"
+                f"STATUS:CONFIRMED\r\nSUMMARY:Basketball\\, Girls: {teams}{summary_end}\r\nUID:{uid}\r\n"
+                f"X-BND-ACTIVITYKEY:basketball\r\nX-BND-ACTIVITYLEVEL:\r\nX-BND-ACTIVITYNAME:Basketball\\, Girls\r\nEND:VEVENT\r\n")
+    got = bound_items(ev("c1", "20261230T151500", "Albany vs Sartell", " (Junior Varsity)", "Junior Varsity")
+                      + ev("c2", "20261230T113000", "Benilde-St. Margaret's vs Proctor", " (Junior Vars", "Junior Varsity"),
+                      {"_name": "Cathedral High School"}, {"url": "u"}, date(2026, 12, 19))
+    assert sorted((i["start"][11:16], i["title"].endswith("· JV"), i["game"]["sport"], i["blurb"].split(":")[0])
+                  for i in got if "game" in i) == [
+        ("11:30", True, "Girls Basketball · JV", "JV girls basketball"),
+        ("15:15", True, "Girls Basketball · JV", "JV girls basketball")], got
+
+
 def t_nearby_hosts_are_registry_schools():
     names ={e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
              if s.get("reader") == "mshsl"}
@@ -3438,7 +3462,7 @@ TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ic
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers,
          t_bound_two_varsity_games_one_day,
-         t_league_collegeville_and_rocori_gyms, t_title_keeps_the_host_when_the_co_op_shortens, t_bound_second_game_same_level_same_day,
+         t_league_collegeville_and_rocori_gyms, t_title_keeps_the_host_when_the_co_op_shortens, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 
