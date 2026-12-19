@@ -13,14 +13,19 @@ import SwiftUI
 @MainActor
 @Observable
 final class ClaimFlow {
-    enum Step: Hashable { case find, match, confirm, code, linked, waiting, add(AddStep), checking, asked }
+    enum Step: Hashable { case kind, find, match, confirm, code, linked, waiting, add(AddStep), checking, asked }
     /// Add your business, one question a screen (business-accounts 05 round 6, Airbnb's Create a listing with
     /// Instagram's and Nextdoor's questions). An Organizer skips the category and the street.
     enum AddStep: Hashable { case intro, kind, name, category, place, links }
 
     private(set) var step: Step
-    /// It started at Find, so Confirm's back goes there.
+    /// It started at Find (or the kind before it), so Confirm's back goes there.
     let fromFind: Bool
+    /// From sign-up, "Is it a business or an organization?" came first (business-accounts 27): its answer is Add's,
+    /// and Find's back goes to it.
+    let kindAsked: Bool
+    /// A row on the kind question was tapped: until then its Next stays butter.
+    private(set) var kindPicked = false
     var query = ""
     /// nil until the first answer for what's typed.
     private(set) var matches: [PlaceMatch]?
@@ -60,7 +65,11 @@ final class ClaimFlow {
 
     init(api: ClaimAPI, start: OwnerModel.Setup) {
         self.api = api
+        kindAsked = start == .kind
         switch start {
+        case .kind:
+            step = .kind
+            fromFind = true
         case .find:
             step = .find
             fromFind = true
@@ -69,6 +78,30 @@ final class ClaimFlow {
             picked = place
             fromFind = false
         }
+    }
+
+    /// A row on "Is it a business or an organization?": Add won't ask it again.
+    func pickKind(page: Bool) {
+        addPage = page
+        kindPicked = true
+    }
+
+    /// Next on the kind question: its name.
+    func kindNext() {
+        guard kindPicked else { return }
+        step = .find
+    }
+
+    /// Find's back, when the kind was asked before it.
+    func backToKind() {
+        line = nil
+        step = .kind
+    }
+
+    /// Find's question: by the kind picked, from sign-up (business-accounts 27).
+    var findTitle: String {
+        guard kindAsked else { return "What's the name?" }
+        return addPage ? "What's the organization name?" : "What's the business name?"
     }
 
     /// The match for what's typed now; an empty box clears the list.
@@ -117,8 +150,12 @@ final class ClaimFlow {
         step = .add(.intro)
     }
 
-    /// The questions after the intro, for the progress bar: an Organizer's page has no category or street.
-    var addSteps: [AddStep] { addPage ? [.kind, .name, .links] : [.kind, .name, .category, .place, .links] }
+    /// The questions after the intro, for the progress bar: an Organizer's page has no category or street, and a kind
+    /// asked before Find isn't asked again.
+    var addSteps: [AddStep] {
+        let steps: [AddStep] = addPage ? [.kind, .name, .links] : [.kind, .name, .category, .place, .links]
+        return kindAsked ? steps.filter { $0 != .kind } : steps
+    }
 
     /// Next may go on from this question.
     func addReady(_ question: AddStep) -> Bool {
@@ -337,6 +374,7 @@ struct BusinessSetup: View {
             Hue.surface.ignoresSafeArea()
             Group {
                 switch flow.step {
+                case .kind: kind
                 case .find: find
                 case .match: match
                 case .confirm: confirm
@@ -357,19 +395,67 @@ struct BusinessSetup: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: flow.line)
     }
 
+    // MARK: - Is it a business or an organization? (business-accounts 27, look A: Instagram's "What best describes you?")
+
+    private var kind: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topButton("chevron.left", label: "Close") { done(nil) }
+            title("Is it a business or an organization?", size: 32)
+            VStack(spacing: 0) {
+                kindRow("Business", "A shop, restaurant or service", page: false)
+                kindRow("Organization", "A club, church, team or event", page: true)
+            }
+            .padding(.top, 24)
+            Spacer()
+            pill("Next", allowed: flow.kindPicked) { flow.kindNext() }
+                .padding(.bottom, 8)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    /// One answer: its words, then the tick on the right, a hairline under it (mock look A, 76 pt).
+    private func kindRow(_ words: String, _ sub: String, page: Bool) -> some View {
+        let on = flow.kindPicked && flow.addPage == page
+        return Button { Haptics.selection(); flow.pickKind(page: page) } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(words).font(.sansSemibold(18)).foregroundStyle(Hue.ink)
+                    Text(sub).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                }
+                Spacer(minLength: 0)
+                ZStack {
+                    Circle().strokeBorder(on ? Hue.ink : Hue.ink.opacity(0.3), lineWidth: 2)
+                    if on { Circle().fill(Hue.ink).padding(7) }
+                }
+                .frame(width: 24, height: 24)
+            }
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .overlay(alignment: .bottom) { Hue.hairline.frame(height: 1) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.row))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
     // MARK: - What's the name? (screen 2; business-accounts 13, mock v3: Nextdoor's name step, the Town feed's loop)
 
     private var find: some View {
         VStack(alignment: .leading, spacing: 0) {
-            topButton("chevron.left", label: "Close") { done(nil) }
-            let hello = ClaimFlow.hello(profile.displayName)
+            if flow.kindAsked {
+                topButton("chevron.left", label: "Back") { flow.backToKind() }
+            } else {
+                topButton("chevron.left", label: "Close") { done(nil) }
+            }
+            // From sign-up, the question alone: the kind screen just asked (business-accounts 27).
+            let hello = flow.kindAsked ? nil : ClaimFlow.hello(profile.displayName)
             if let hello {
                 Text(hello)
                     .font(.display(22))
                     .foregroundStyle(Hue.ink)
                     .padding(.top, 8)
             }
-            title("What's the name?")
+            title(flow.findTitle, size: flow.kindAsked ? 32 : 28)
                 .padding(.top, hello == nil ? 0 : 6)
             nameBox.padding(.top, 20)
             problem
@@ -714,9 +800,9 @@ struct BusinessSetup: View {
 
     // MARK: - Parts
 
-    private func title(_ words: String) -> some View {
+    private func title(_ words: String, size: CGFloat = 28) -> some View {
         Text(words)
-            .font(.display(28))
+            .font(.display(size))
             .foregroundStyle(Hue.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 8)

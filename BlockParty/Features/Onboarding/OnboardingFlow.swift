@@ -167,6 +167,9 @@ final class OnboardingStore {
     private(set) var finishedHere = false
     /// The Done island is up: from a finish here until it closes. Never saved.
     var welcoming = false
+    /// A business sign-up's Done waits for its setup to close, so the welcome drops last (BP app business-accounts 27).
+    /// Never saved.
+    private(set) var welcomeOwed = false
     /// Had the app before onboarding was switched on: in without it, so nothing to stamp (24).
     private(set) var arrivedBefore = false
     /// The way the last move went, so the next question slides in from the right side.
@@ -630,6 +633,7 @@ final class OnboardingStore {
         // code: someone there is waiting for an email (the launch with no account resets).
         if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
+        welcomeOwed = false
         finished = false
         finishedHere = false
         arrivedBefore = false
@@ -694,8 +698,17 @@ final class OnboardingStore {
 
     func finish() {
         finishedHere = true
-        welcoming = true
+        // A business's yes: the setup opens first, and its close plays the welcome (`setupClosed`).
+        welcomeOwed = defaults.bool(forKey: Self.setupKey)
+        welcoming = !welcomeOwed
         markFinished()
+    }
+
+    /// The business setup closed, a page found, sent or not: the welcome it held back drops now.
+    func setupClosed() {
+        guard welcomeOwed else { return }
+        welcomeOwed = false
+        welcoming = true
     }
 
     /// The server's `onboarded_at` says this account finished on another install. Taken only
