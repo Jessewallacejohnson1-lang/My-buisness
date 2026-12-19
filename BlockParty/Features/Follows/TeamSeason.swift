@@ -1153,6 +1153,8 @@ private struct PlayersTab: View {
 
     @State private var tab: String = ""
     @State private var sortBy: [String: String] = [:]
+    /// The screen's width, so a narrow table still spreads across it.
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let leaders = TeamSeasonWords.leaders(season)
@@ -1175,7 +1177,12 @@ private struct PlayersTab: View {
                     .pickerStyle(.segmented)
                     .padding(.top, SchoolMetric.gap)
                 }
-                if let current { table(current).padding(.horizontal, -SchoolMetric.side) }
+                if let current {
+                    // A sport with many columns swipes sideways, as theScore's, so a name is never cut short.
+                    ScrollView(.horizontal, showsIndicators: false) { table(current) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                        .padding(.horizontal, -SchoolMetric.side)
+                }
             }
         }
         .onAppear { if tab.isEmpty { tab = season.tabs.first?.name ?? "" } }
@@ -1236,7 +1243,8 @@ private struct PlayersTab: View {
             .font(.sansSemibold(12))
             .foregroundStyle(Hue.nameOnDark.opacity(0.55))
             .frame(minHeight: 32)
-            ForEach(rows) { p in
+            // By place, not by player: two rows for one player (an older read's) would make SwiftUI draw one twice.
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, p in
                 Rectangle().fill(Hue.nameOnDark.opacity(0.07)).frame(height: 1)
                     .gridCellColumns(t.cols.count + 1)
                     .padding(.horizontal, -SchoolMetric.rowPad)
@@ -1245,12 +1253,14 @@ private struct PlayersTab: View {
                         Text(p.uni ?? "")
                             .foregroundStyle(Hue.nameOnDark.opacity(0.55))
                             .frame(width: 26, alignment: .leading)
-                        Text(p.name).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(p.name).lineLimit(1)
                     }
+                    .fixedSize()
                     .gridColumnAlignment(.leading)
                     ForEach(t.cols, id: \.self) { col in
                         Text(TeamSeasonWords.shown(p.stats[t.name]?[col]))
                             .fontWeight(col == by ? .bold : .regular)
+                            .fixedSize()
                     }
                 }
                 .font(.sans(15))
@@ -1264,6 +1274,7 @@ private struct PlayersTab: View {
         }
         .padding(.horizontal, SchoolMetric.rowPad)
         .padding(.top, 10)
+        .frame(minWidth: width, alignment: .leading)
         .animation(.easeInOut(duration: 0.2), value: by)
     }
 }
