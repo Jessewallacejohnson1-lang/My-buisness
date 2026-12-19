@@ -24,6 +24,8 @@ enum Radius {
     /// A business page's kind chip, Nextdoor's 8, and its About pill's 22 (BP app backlog 67).
     static let kindChip: CGFloat = 8
     static let aboutPill: CGFloat = 22
+    /// A business's News as a post, its photo and Strip one card (BP app post-card 02, the approved mock's 22).
+    static let postCard: CGFloat = 22
 
     /// The Town's Event of the day poster: DICE's card corner (the approved Round 3 page, BP app
     /// event-card 03), tighter than a Town card's 20, as a printed poster's is.

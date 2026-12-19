@@ -1,0 +1,63 @@
+//
+//  NewsPostCardTests.swift
+//  BlockPartyTests — which card a News gets (BP app post-card 02): a business's News with its own photo is a post with
+//  its Strip, a Newsroom's keeps the News card, and one with no photo is not this card. The mark comes in the read's
+//  poster; a read without it (an older server) is a business's.
+//
+
+import XCTest
+@testable import BlockParty
+
+final class NewsPostCardTests: XCTestCase {
+
+    private func line(poster: String?, image: String? = "https://x/p.webp") throws -> TownNews {
+        let posterField = poster.map { #","poster":\#($0)"# } ?? ""
+        let imageField = image.map { #","image_url":"\#($0)""# } ?? ""
+        let feed = """
+        [{"id":"n1","title":"Holiday cookies","created_at":"2026-11-11T15:00:00+00:00","leaves_at":"2099-10-14T15:00:00+00:00",
+          "kind":"news","source_url":"https://www.instagram.com/p/abc/","source_name":"Coborn's"\(imageField)\(posterField)}]
+        """
+        guard case .news(let news)? = try CommunityAPI.townFeedLines(from: Data(feed.utf8)).first else {
+            struct NotNews: Error {}
+            throw NotNews()
+        }
+        return news
+    }
+
+    func testABusinessNewsWithAPhotoIsAPost() throws {
+        let news = try line(poster: #"{"aspect":0.8}"#)
+        XCTAssertFalse(news.newsroom)
+        XCTAssertTrue(news.drawsAsPost)
+    }
+
+    func testANewsroomNewsKeepsTheNewsCard() throws {
+        let news = try line(poster: #"{"aspect":1.5,"newsroom":true}"#)
+        XCTAssertTrue(news.newsroom)
+        XCTAssertFalse(news.drawsAsPost)
+    }
+
+    func testANewsWithNoPhotoIsNotThisCard() throws {
+        XCTAssertFalse(try line(poster: nil, image: nil).drawsAsPost, "a business's with no photo: post-card 03")
+        XCTAssertFalse(try line(poster: #"{"newsroom":true}"#, image: nil).drawsAsPost)
+    }
+
+    func testAReadWithoutTheMarkIsABusinesss() throws {
+        XCTAssertTrue(try line(poster: nil).drawsAsPost)
+    }
+
+    /// "November 11 · Instagram": the day it was posted and where; a site's name without its ending.
+    func testTheStripSaysWhenAndWhere() throws {
+        XCTAssertEqual(TownNews.postedOn(URL(string: "https://www.instagram.com/p/abc/")!), "Instagram")
+        XCTAssertEqual(TownNews.postedOn(URL(string: "https://m.facebook.com/story.php?id=1")!), "Facebook")
+        XCTAssertEqual(TownNews.postedOn(URL(string: "https://www.csbsju.edu/news/x")!), "csbsju")
+        XCTAssertTrue(try line(poster: nil).postedLine().hasSuffix(" · Instagram"))
+        XCTAssertTrue(try line(poster: nil).postedLine().hasPrefix("November 1"), "the post's day, in the phone's zone")
+    }
+
+    /// The viewer swipes every photo of the post, else its one.
+    func testTheViewerHasThePostsPhotos() throws {
+        XCTAssertEqual(try line(poster: nil).viewerPhotos.map(\.url.absoluteString), ["https://x/p.webp"])
+        let several = try line(poster: #"{"photos":["https://x/1.webp","https://x/2.webp"]}"#)
+        XCTAssertEqual(several.viewerPhotos.map(\.url.absoluteString), ["https://x/1.webp", "https://x/2.webp"])
+    }
+}

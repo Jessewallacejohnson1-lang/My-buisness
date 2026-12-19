@@ -427,6 +427,12 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var small = false
     /// Its shown comments, as the read sent them (BP app news 03); its card's pill counts its thread once read.
     var comments = 0
+    /// From a Newsroom, a news outlet or a public office (BP app post-card 02): it keeps the News card. Missing is false.
+    var newsroom = false
+
+    /// A business's, a school's or a team's News with its own photo draws as a post, its Strip under the photo; a
+    /// Newsroom's keeps the News card (BP app post-card 02). With no photo: post-card 03.
+    var drawsAsPost: Bool { !newsroom && photo != nil }
 
     /// The Town feed's large News card, with its photo; else the small one (BP app news 02, Nextdoor's local news).
     var large: Bool { photo != nil && !small }

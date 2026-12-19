@@ -580,7 +580,9 @@ struct CommunityAPI {
             let comments: Int
             /// A Big News at your third look: draw it small (BP app news 02).
             let small: Bool
-            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small }
+            /// A News from a Newsroom (BP app post-card 02): it keeps the News card.
+            let newsroom: Bool
+            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom }
             init(from decoder: Decoder) {
                 value = try? Poster(from: decoder)
                 let keys = try? decoder.container(keyedBy: Keys.self)
@@ -593,6 +595,7 @@ struct CommunityAPI {
                     .compactMap(URL.init(string:))
                 comments = keys.flatMap { try? $0.decodeIfPresent(Int.self, forKey: .comments) } ?? 0
                 small = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .small) } ?? false
+                newsroom = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .newsroom) } ?? false
             }
         }
 
@@ -626,7 +629,8 @@ struct CommunityAPI {
                                       hearted: hearted ?? false, heartCount: heartCount ?? 0,
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
                                       photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
-                                      small: poster?.small ?? false, comments: poster?.comments ?? 0))
+                                      small: poster?.small ?? false, comments: poster?.comments ?? 0,
+                                      newsroom: poster?.newsroom ?? false))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,
