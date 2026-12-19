@@ -234,16 +234,19 @@ struct TownNewsCard: View {
                     Button {
                         withAnimation(reduceMotion ? nil : Motion.snappy) { wordsOpen = true }
                     } label: {
-                        Text("… more")
-                            .appleFont(14)
-                            .foregroundStyle(Hue.inkSecondary)
-                            .padding(.leading, PostCardMetric.moreFade)
-                            .background {
-                                LinearGradient(stops: [.init(color: Hue.surface.opacity(0), location: 0),
-                                                       .init(color: Hue.surface, location: PostCardMetric.moreSolid)],
-                                               startPoint: .leading, endPoint: .trailing)
-                            }
-                            .contentShape(Rectangle())
+                        HStack(spacing: 0) {
+                            // The words under it fade out over 26 pt, then white under "… more" itself.
+                            LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
+                                           endPoint: .trailing)
+                                .frame(width: PostCardMetric.moreFade)
+                            Text("… more")
+                                .appleFont(14)
+                                .foregroundStyle(Hue.inkSecondary)
+                                .padding(.leading, PostCardMetric.moreGap)
+                                .background(Hue.surface)
+                        }
+                        .fixedSize()
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.press(.dim))
                     .accessibilityLabel("More")
@@ -404,9 +407,9 @@ enum PostCardMetric {
     static let side: CGFloat = 12
     static let lines = 2
     static let wordsLine: CGFloat = 18.0 / 14.0
-    /// "… more" fades the words under it in over 28 pt, white from 26 on.
-    static let moreFade: CGFloat = 28
-    static let moreSolid: CGFloat = 26.0 / 28.0
+    /// "… more" fades the words under it out over 26 pt, then 2 pt of white before it (the mock's 28 pt run-in).
+    static let moreFade: CGFloat = 26
+    static let moreGap: CGFloat = 2
     /// The card's hairline (0.5 pt at 8% black) and its shadow (0 6 20 at 6%).
     static let hairline: Double = 0.08
     static let shadow: Double = 0.06
