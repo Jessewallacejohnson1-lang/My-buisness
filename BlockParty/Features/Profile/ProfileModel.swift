@@ -102,6 +102,7 @@ final class ProfileModel {
         // From the phone's copy at once, so nothing opens on "Add your name" and fades to it.
         displayName = Interests.displayName(phone) ?? ""
         avatarUrl = phone.string(forKey: Interests.avatarKey)
+        bio = phone.string(forKey: Interests.bioKey) ?? ""
         interestIds = Interests.get(phone)
         #if DEBUG
         // `-town-samples`: the switches show on and their taps write nowhere, as Join's do;
@@ -327,8 +328,9 @@ final class ProfileModel {
 
     // MARK: - The phone's copy
 
-    /// Your name, photo and Interests on the phone, so screens have them at once and offline.
+    /// Your name, photo, bio and Interests on the phone, so screens have them at once and offline.
     private func keep() {
+        phone.set(bio.isEmpty ? nil : bio, forKey: Interests.bioKey)
         phone.set(interestIds, forKey: Interests.interestsKey)
         phone.set(displayName.isEmpty ? nil : displayName, forKey: Interests.nameKey)
         phone.set(avatarUrl, forKey: Interests.avatarKey)
@@ -340,6 +342,7 @@ final class ProfileModel {
         phone.removeObject(forKey: Interests.interestsKey)
         phone.removeObject(forKey: Interests.nameKey)
         phone.removeObject(forKey: Interests.avatarKey)
+        phone.removeObject(forKey: Interests.bioKey)
         phone.removeObject(forKey: Interests.legacyOnboardedKey)
         phone.removeObject(forKey: OnboardingStore.interestsKey)   // picks from a flow this account finished
     }
@@ -374,20 +377,24 @@ final class ProfileModel {
         }
     }
 
-    /// Saves the edit; nil when the server took it, else why it didn't.
+    /// Saves the edit; nil when the server took it, else why it didn't. Only what differs from
+    /// what's shown travels, and a photo only when one was picked: a Save before your row was read
+    /// (offline, a slow signal) never clears the photo, bio, name or Interests it hadn't read yet (break-it 02).
     func save(name: String, image: UIImage?, interests: [String],
               bio: String? = nil) async -> SaveProblem? {
         turn += 1
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let newName = trimmed == displayName ? nil : trimmed
+        let newInterests = interests == interestIds ? nil : interests
         let newBio = bio.map { Self.clampBio($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        var newUrl = avatarUrl
+            .flatMap { canDescribe && $0 != self.bio ? $0 : nil }
+        var newUrl: String?
         do {
             // A newly picked photo must upload successfully; otherwise we'd save a
             // profile that silently dropped the avatar the user chose.
             if let image, let data = Self.avatarJPEG(image) { newUrl = try await profiles.uploadPhoto(data) }
-            try await profiles.upsert(displayName: trimmed.isEmpty ? nil : trimmed,
-                                      avatarUrl: newUrl, interests: interests, onboarded: false,
-                                      bio: canDescribe ? newBio : nil)
+            try await profiles.upsert(displayName: newName, avatarUrl: newUrl, interests: newInterests,
+                                      onboarded: false, bio: newBio)
         } catch {
             Log.network("Profile.save: \(error)")
             return SaveProblem.of(error)
@@ -395,10 +402,10 @@ final class ProfileModel {
 
         // Commit only after the server accepted the write; a read sent while it was out never lands.
         turn += 1
-        displayName = trimmed
-        avatarUrl = newUrl
-        interestIds = interests
-        if canDescribe, let newBio { self.bio = newBio }
+        if let newName { displayName = newName }
+        if let newUrl { avatarUrl = newUrl }
+        if let newInterests { interestIds = newInterests }
+        if let newBio { self.bio = newBio }
         keep()
         return nil
     }
