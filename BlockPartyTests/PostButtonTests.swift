@@ -96,13 +96,13 @@ final class PostButtonTests: XCTestCase {
         XCTAssertEqual(said?.send?.payload.shareText, "Sam: Flowers on my walk today", "Send shares the post")
     }
 
-    /// The kind the check names picks the line's deck (BP app backlog 74): a pet photo hears a pet line.
+    /// The kind the check names picks the line's deck (BP app backlog 74): a lost pet hears its own line.
     func testTheCheckNamesTheKindAndThePillSaysItsLine() async {
         let inbox = inbox(#function)
         await PostOutbox().check(sent("p3"), button: PostReveal(), inbox: inbox, lines: lines(#function),
-                                 ask: { (.live, "pet") }, live: {}).value
+                                 ask: { (.live, "lostPet") }, live: {}).value
         let said = inbox.items.last?.message(town: [])?.text ?? ""
-        XCTAssertTrue(PostLines.lines(.pet).map { PostLines.fill($0, name: "Sam") }.contains(said), "a pet line: \(said)")
+        XCTAssertTrue(PostLines.lines(.lostPet).map { PostLines.fill($0, name: "Sam") }.contains(said), "a lost pet line: \(said)")
     }
 
     /// A no adds neither "You posted" nor the check: the + shakes, and the pill says it didn't go up, its tap
