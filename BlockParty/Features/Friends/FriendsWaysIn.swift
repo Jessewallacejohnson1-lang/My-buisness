@@ -24,7 +24,11 @@ extension FriendsMetric {
     /// Lapse's circle and the width each button takes, measured.
     static let wayCircle: CGFloat = 52
     static let waySlot: CGFloat = 80
+    /// Snapchat's ghost and Instagram's camera in their circles (the mock's 28 pt).
+    static let wayBrandGlyph: CGFloat = 28
     static let wayLabelTop: CGFloat = 8
+    /// "Copied" shows this long (Invite friends' Copy link, start-a-group 07).
+    static let copiedHold: Duration = .seconds(1.5)
     /// The empty page, from the approved draft.
     static let emptyTop: CGFloat = 56
     static let ghost: CGFloat = 64
@@ -35,8 +39,6 @@ extension FriendsMetric {
     static let inviteTop: CGFloat = 24
     static let invite: CGFloat = 50
     static let inviteSide: CGFloat = 32
-    /// "Copied" shows this long under Copy link.
-    static let copiedHold: Duration = .seconds(1.5)
 }
 
 /// What every way in sends.
@@ -48,15 +50,11 @@ enum FriendsInvite {
     static let message = words + " blockpartymn.com"
 }
 
-/// The card of round buttons under the Friends page's search: Messages, Copy link, Contacts
-/// (friends 06), Your code (friends 07, in More's place: taste/people-and-groups.md 2026-10-22).
-/// Messages shows only where the phone can send texts, as the share row's does. Under them, once
-/// Facebook is on, Instagram's Connect to Facebook row (friends 14, `FacebookWayRow`).
+/// The card of round buttons on the Friends page: Messages, Snapchat, Instagram and Facebook, "the apps people use"
+/// (Jesse, friends 21; it took Copy link, Contacts and Your code's places: Contacts is the faces row's, Your code is on
+/// Profile). Messages shows only where the phone can send texts, as the share row's does. Under them, once Facebook is
+/// on, Instagram's Connect to Facebook row (friends 14, `FacebookWayRow`).
 struct FriendsWaysCard: View {
-    @State private var copied = false
-    @State private var showingCode = false
-    @Environment(\.hostOpener) private var opener
-
     var body: some View {
         VStack(spacing: 0) {
             ways
@@ -73,16 +71,6 @@ struct FriendsWaysCard: View {
         }
         .padding(.horizontal, FriendsMetric.side)
         .padding(.top, FriendsMetric.waysTop)
-        .sheet(isPresented: $showingCode) {
-            // A neighbour found by Scan a code opens on the shell's stack, as a host's page does.
-            YourCodeSheet { opener?.push($0) }
-        }
-        .animation(.easeInOut(duration: 0.18), value: copied)
-        .task(id: copied) {
-            guard copied else { return }
-            try? await Task.sleep(for: FriendsMetric.copiedHold)
-            copied = false
-        }
     }
 
     private var ways: some View {
@@ -94,45 +82,53 @@ struct FriendsWaysCard: View {
                     FriendsInvitePresenter.messages()
                 }
             }
-            way(copied ? "Copied" : "Copy link") {
-                Image(systemName: copied ? "checkmark" : "link")
-                    .font(.glyph(21, weight: .semibold))
-                    .foregroundStyle(Hue.ink)
-                    .contentTransition(.symbolEffect(.replace))
-            } action: {
-                UIPasteboard.general.url = FriendsInvite.link
-                Haptics.light()
-                copied = true
-            }
-            .accessibilityLabel("Copy link")
-            .accessibilityValue(copied ? "Copied" : "")
-            // Pushed, and only there does iPhone ask for contacts.
-            NavigationLink(value: FriendsRoute.contacts) {
-                face("Contacts") {
-                    Image(systemName: "person.text.rectangle").font(.glyph(21, weight: .medium)).foregroundStyle(Hue.ink)
-                }
-            }
-            .buttonStyle(.press(.squish))
-            way("Your code") {
-                Image(systemName: "qrcode").font(.glyph(21, weight: .medium)).foregroundStyle(Hue.ink)
-            } action: {
-                showingCode = true
-            }
-            Spacer(minLength: 0)
+            way("Snapchat", fill: Hue.snapchat) {
+                Image("SnapchatGhost").resizable().scaledToFit().frame(width: FriendsMetric.wayBrandGlyph)
+            } action: { FriendsInviteApp.snapchat.send() }
+            way("Instagram", fill: .clear) {
+                Image("InstagramMark").resizable().scaledToFit().frame(width: FriendsMetric.wayBrandGlyph - 2)
+                    .foregroundStyle(.white)
+                    .frame(width: FriendsMetric.wayCircle, height: FriendsMetric.wayCircle)
+                    .background(Circle().fill(Hue.instagram))
+            } action: { FriendsInviteApp.instagram.send() }
+            way("Facebook", fill: Hue.surface) {
+                Image("FacebookLogo").resizable().scaledToFit()
+            } action: { FriendsInviteApp.facebook.send() }
         }
         .padding(.top, FriendsMetric.waysPadTop)
         .padding(.bottom, FriendsMetric.waysPadBottom)
         .padding(.horizontal, FriendsMetric.waysPadSide)
     }
 
+    /// One button, sharing the card's width evenly with the others (the mock's four).
     private func way(_ word: String, fill: Color = Hue.fill, @ViewBuilder glyph: () -> some View,
                      action: @escaping () -> Void) -> some View {
-        Button(action: action) { face(word, fill: fill, glyph: glyph) }
+        Button(action: action) { WayFace(word: word, fill: fill, glyph: glyph).frame(maxWidth: .infinity) }
             .buttonStyle(.press(.squish))
     }
+}
 
-    private func face(_ word: String, fill: Color = Hue.fill, @ViewBuilder glyph: () -> some View) -> some View {
-        WayFace(word: word, fill: fill, glyph: glyph)
+/// Snapchat, Instagram and Facebook: the invite's link copied, then the app opened, for a paste into a chat there. An
+/// app that isn't on the phone gets Apple's share sheet with the same words. Later (Snap Kit, a Meta app ID), Snapchat
+/// and Instagram can open with the invite in place.
+@MainActor
+enum FriendsInviteApp {
+    case snapchat, instagram, facebook
+
+    var scheme: URL {
+        switch self {
+        case .snapchat: URL(string: "snapchat://")!
+        case .instagram: URL(string: "instagram://app")!
+        case .facebook: URL(string: "fb://")!
+        }
+    }
+
+    func send() {
+        UIPasteboard.general.url = FriendsInvite.link
+        Haptics.light()
+        UIApplication.shared.open(scheme) { opened in
+            if !opened { FriendsInvitePresenter.shareSheet() }
+        }
     }
 }
 
@@ -217,10 +213,16 @@ enum FriendsInvitePresenter {
         if MessagesComposer.canSend {
             MessagesComposer.present(from: top, text: FriendsInvite.message, image: nil, recipients: phone.map { [$0] } ?? [])
         } else {
-            let sheet = UIActivityViewController(activityItems: [FriendsInvite.message], applicationActivities: nil)
-            sheet.popoverPresentationController?.sourceView = top.view
-            top.present(sheet, animated: true)
+            shareSheet()
         }
+    }
+
+    /// Apple's share sheet with the invite's words.
+    static func shareSheet() {
+        guard let top = topController() else { return }
+        let sheet = UIActivityViewController(activityItems: [FriendsInvite.message], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = top.view
+        top.present(sheet, animated: true)
     }
 
     private static func topController() -> UIViewController? {

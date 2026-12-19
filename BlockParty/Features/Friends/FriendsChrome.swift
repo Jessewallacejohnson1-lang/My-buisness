@@ -8,6 +8,9 @@ import SwiftUI
 
 /// Sizes in points shared by the Friends pages; each page adds its own in an extension.
 nonisolated enum FriendsMetric {
+    /// A Suggested for you row's face, and how many rows the tab shows (friends 21's mock: 52 pt, five).
+    static let suggestionFace: CGFloat = 52
+    static let suggestionsShown = 5
     static let side: CGFloat = 16
     /// The large title's line: 34pt bold with 24pt caps.
     static let titleLine: CGFloat = 41
