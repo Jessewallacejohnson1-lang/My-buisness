@@ -148,6 +148,8 @@ struct FeedPostCard: View {
                            label: post.words.isEmpty ? "Photos from \(post.poster.name)" : "Photos")
                     .contentShape(Rectangle())
                     .gesture(PhotoDoubleTap { heartFromPhoto(at: $0) })
+                    // Inside the button, so a hold that fires keeps the tap from opening the photos too.
+                    .modifier(HoldOpensMenu(on: !mine) { menuPresented = true })
             }
                 .buttonStyle(FeedCardLinkStyle())
                 // On the photos alone: after the overlays, the ••• and the pill said it too.
@@ -158,6 +160,7 @@ struct FeedPostCard: View {
                 .matchedTransitionSource(id: "photos", in: zoom)
                 .onChange(of: photoPage) { _, page in if (page ?? 0) > 0 { taps?.tapped(post.id, .photo) } }
             strip
+                .modifier(HoldOpensMenu(on: !mine) { menuPresented = true })
         }
         .background(Hue.surface)
         .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
@@ -167,8 +170,8 @@ struct FeedPostCard: View {
         }
         .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
         // A hold opens the same menu as the ••• (the ticket): your own post's Apple menu, Edit and Delete, the card lifting
-        // as itself; someone else's sheet, Report in it.
-        .modifier(PostHold(mine: mine, own: { ownItems }, open: { menuPresented = true }))
+        // as itself; someone else's sheet, Report in it (`HoldOpensMenu` on the photo and the Strip).
+        .modifier(OwnPostHold(mine: mine, own: { ownItems }))
         .padding(.horizontal, TownFeedMetric.cardInset)
         .fullScreenCover(isPresented: $photosOpen) {
             CoverPhotoViewer(photos: post.photos.map { PlacePicture(url: $0, kind: .photo) }, page: $photoPage,
@@ -561,20 +564,24 @@ struct PostPhotos: View {
     }
 }
 
-/// A held neighbour's post card (post-card 04) opens what its ••• opens: your own post's Apple menu, someone else's sheet.
-/// The sheet's hold is a UIKit long press, which fails as soon as the finger moves, so it never holds up the feed's scroll
-/// (`FeedMotion`), and once it fires it cancels the photo's tap under it.
-private struct PostHold<Own: View>: ViewModifier {
+/// Your own held post card (post-card 04): Apple's menu with its •••'s Edit and Delete.
+private struct OwnPostHold<Own: View>: ViewModifier {
     let mine: Bool
     @ViewBuilder let own: () -> Own
+
+    func body(content: Content) -> some View {
+        if mine { content.contextMenu { own() } } else { content }
+    }
+}
+
+/// Someone else's held post card (post-card 04) opens its ••• sheet. A UIKit long press, which fails as soon as the finger
+/// moves, so it never holds up the feed's scroll (`FeedMotion`); inside a button, the button waits for it to fail.
+private struct HoldOpensMenu: ViewModifier {
+    let on: Bool
     let open: () -> Void
 
     func body(content: Content) -> some View {
-        if mine {
-            content.contextMenu { own() }
-        } else {
-            content.gesture(LongPress { Haptics.light(); open() })
-        }
+        if on { content.gesture(LongPress { Haptics.light(); open() }) } else { content }
     }
 
     private struct LongPress: UIGestureRecognizerRepresentable {
