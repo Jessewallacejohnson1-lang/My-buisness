@@ -170,6 +170,7 @@ struct ClaimAPI {
         case text.contains("claim_code_limit"): return "Too many codes. We'll check it instead."
         case text.contains("proposal_exists"): return "It's already in Block Party."
         case text.contains("proposal_limit"): return "Too many tries today. Try again tomorrow."
+        case text.contains("claim_proposal_open"): return "Your request is still waiting."
         case text.contains("proposal_open"): return "You already asked us to add one."
         case text.contains("proposal_claim_waiting"): return "You already have a request waiting."
         case text.contains("proposal_needs_address"): return "Add its street address."

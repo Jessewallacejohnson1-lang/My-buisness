@@ -131,6 +131,47 @@ final class ClaimsReviewTests: XCTestCase {
         XCTAssertFalse(inbox.items.contains { $0.id == linked.id }, "another account never hears it")
     }
 
+    /// business-accounts 21: a turned-down request reaches its owner, with why, and opens Add your business.
+    func testATurnedDownRequestSaysWhyAndOpensAddYourBusiness() async throws {
+        let server = FakeServer()
+        let api = ClaimAPI(db: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let now = DateHelpers.timestamp("2026-12-18T18:00:00Z")!
+        server.answers["place_proposals"] = .init(body: """
+            [{"id":"p1","name":"Joe's Pizza","state":"declined","note":"Not a real place.","decided_at":"2026-12-17T18:00:00+00:00"}]
+            """)
+        let read = try await api.turnedDown(now: now)
+        XCTAssertEqual(read, [HelloItem.Request(id: "p1", name: "Joe's Pizza", why: "Not a real place.",
+                                                at: DateHelpers.timestamp("2026-12-17T18:00:00+00:00")!)])
+        let asked = server.requests.last?.url?.query?.removingPercentEncoding ?? ""
+        XCTAssertTrue(asked.contains("user_id=eq.me") && asked.contains("order=created_at.desc") && asked.contains("limit=1"),
+                      "only your newest: \(asked)")
+
+        // Sent again since, or answered yes: nothing. Over 7 days old: nothing.
+        server.answers["place_proposals"] = .init(body: #"[{"id":"p2","name":"Joe's Pizza","state":"open","note":null,"decided_at":null}]"#)
+        let sentAgain = try await api.turnedDown(now: now)
+        XCTAssertEqual(sentAgain, [])
+        server.answers["place_proposals"] = .init(body: """
+            [{"id":"p1","name":"Joe's Pizza","state":"declined","note":"x","decided_at":"2026-12-10T18:00:00+00:00"}]
+            """)
+        let old = try await api.turnedDown(now: now)
+        XCTAssertEqual(old, [])
+
+        // The server's own notes in the owner's words; an agent's as written.
+        XCTAssertEqual(ClaimAPI.why("someone runs it"), "This business already has an owner.")
+        XCTAssertEqual(ClaimAPI.why("already here"), "It's already in Block Party.")
+        XCTAssertNil(ClaimAPI.why("  "))
+
+        let item = HelloItem(what: .request(read[0]), at: read[0].at)
+        XCTAssertEqual(item.message(town: [])?.text, "Your request to add Joe's Pizza wasn't approved")
+        XCTAssertEqual(item.message(town: [])?.target, .addBusiness)
+        XCTAssertEqual(item.lead, "Your request to add")
+        XCTAssertEqual(item.row(town: []).name, "Joe's Pizza")
+        XCTAssertEqual(item.row(town: []).words, "wasn't approved.\nNot a real place.")
+        XCTAssertEqual(item.row(town: []).picture, .logo(nil), "a new place has no logo: its letter")
+        let bare = HelloItem(what: .request(HelloItem.Request(id: "p3", name: "A", why: nil, at: now)), at: now)
+        XCTAssertEqual(bare.row(town: []).words, "wasn't approved.")
+    }
+
     func testAnApprovedClaimLeavesTheQueue() async {
         let model = ModerationModel(preview: true)
         await model.load(CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "admin"), send: FakeServer().send)))

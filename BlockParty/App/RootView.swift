@@ -414,6 +414,8 @@ struct MainTabsView: View {
             opener.select = { [self] in select($0) }
             // The pill's "Your post didn't go up": New post again with why, while it still waits (backlog 64).
             opener.newPost = { [self] in if PostOutbox.shared.reopen() { create() } }
+            // A turned-down request's "send a new one" (business-accounts 21).
+            opener.addBusiness = { [self] in session.owner.setup = .find }
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {

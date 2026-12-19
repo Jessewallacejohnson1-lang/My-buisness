@@ -242,7 +242,7 @@ final class ClaimFlow {
             if ["claim_email_failed", "claim email:", "claim_shared_domain", "claim_code_limit"].contains(where: text.contains) {
                 step = .waiting
             } else {
-                line = ClaimAPI.words(error)
+                line = await refusal(error)
             }
         }
     }
@@ -256,8 +256,18 @@ final class ClaimFlow {
             try await api.claim(picked, typed: fromFind ? query : nil)
             step = .waiting
         } catch {
-            line = ClaimAPI.words(error)
+            line = await refusal(error)
         }
+    }
+
+    /// A Claim's no in plain words; refused for your open Add your business request, that request by its name
+    /// (business-accounts 21), so You never shows both.
+    private func refusal(_ error: Error) async -> String {
+        if (error as? SupabaseError)?.message.contains("claim_proposal_open") == true,
+           let name = try? await api.asked() {
+            return "Your request to add \(name) is still waiting."
+        }
+        return ClaimAPI.words(error)
     }
 
     func check() async {

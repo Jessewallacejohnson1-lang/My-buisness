@@ -374,6 +374,10 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
+        // Your request turned down (business-accounts 21): Add your business at Find, to send a new one.
+        case .request:
+            Button { shell.open(hello: .addBusiness) } label: { padded(words).contentShape(Rectangle()) }
+                .buttonStyle(.press(.row))
         }
     }
 
