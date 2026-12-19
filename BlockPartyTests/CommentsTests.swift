@@ -202,7 +202,7 @@ final class CommentsTests: XCTestCase {
           "poster":{"id":"sam","name":"Sam Rivera"},"how":"commented","who":null,"others":0,"at":"2026-11-21T15:30:00+00:00"}]
         """
         let rows = try CommunityAPI.commentNoticeRows(from: Data(json.utf8))
-        XCTAssertEqual(rows.map(\.post.id), ["p1", "p2"], "one with no writer is left out")
+        XCTAssertEqual(rows.map(\.post?.id), ["p1", "p2"], "one with no writer is left out")
         XCTAssertEqual(rows.map(\.name), ["Dale Brunner", "Ana Nguyen"])
         XCTAssertEqual(rows.map(\.othersLabel), ["2 others", nil])
         XCTAssertEqual(rows.map(\.words), ["commented on your post.", "replied to you."])
@@ -213,5 +213,60 @@ final class CommentsTests: XCTestCase {
         newer.at = rows[0].when.addingTimeInterval(60)
         XCTAssertNotEqual(newer.id, rows[0].id, "a new comment lights the dot again")
         XCTAssertEqual(BellRow.merged([], [], named: rows).first?.id, rows[0].id, "newest first, by the comment's time")
+    }
+
+    // MARK: Comments on News (BP app news 03)
+
+    private func news(comments: Int = 0) -> TownNews {
+        TownNews(id: "n1", place: "Minnesota Street Market", words: "Donate at the register.",
+                 post: URL(string: "https://www.facebook.com/msm/posts/1")!, leavesAt: Date().addingTimeInterval(86_400),
+                 title: "Annual Food Drive", comments: comments)
+    }
+
+    /// A News's comment goes up by its news_id, its pill starts at the feed's count, and a reply offers its writers
+    /// alone: a News has nobody who posted it, so the box says "Add a comment…".
+    func testANewsCommentGoesUpByItsNewsID() async throws {
+        let server = FakeServer()
+        server.answers["rpc/get_post_comments"] = .init(body: """
+        [{"id":"c1","body":"Dropping off cans","created_at":"\(posted)","author":{"id":"ana","name":"Ana Nguyen"}}]
+        """)
+        server.answers["moderate-post"] = .init(body: #"{"ok":true,"reason":""}"#)
+        let thread = CommentThread(news: news(comments: 5), api: api(server))
+        XCTAssertNil(thread.poster)
+        XCTAssertEqual(thread.count, 5, "the feed's count until the sheet reads")
+        await thread.load()
+        XCTAssertEqual(thread.people(me: "me").map(\.name.name), ["Ana Nguyen"], "its writers, no poster")
+        let refused = await thread.send("Thanks!", names: [], me: .init(id: "me", name: "Jesse"), photo: nil)
+        XCTAssertNil(refused)
+        XCTAssertEqual(thread.count, 2)
+        let insert = try XCTUnwrap(server.requests.first { $0.url!.path.hasSuffix("event_comments") && $0.httpMethod == "POST" })
+        let row = try XCTUnwrap(insert.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        XCTAssertEqual(row["news_id"] as? String, "n1")
+        XCTAssertNil(row["event_id"], "a comment is on a post or a News, never both")
+        XCTAssertTrue(CommentThread.of(news(), api: api(server)) === CommentThread.of(news(comments: 9), api: api(server)))
+    }
+
+    /// The feed's News row carries its count; an @ of you on a News is a bell row that opens that News.
+    func testANewsReplyOnTheBellOpensTheNews() throws {
+        let feed = """
+        [{"id":"n1","title":"Annual Food Drive","created_at":"\(posted)","leaves_at":"2099-10-14T15:00:00+00:00","kind":"news",
+          "source_url":"https://www.facebook.com/msm/posts/1","source_name":"Minnesota Street Market","poster":{"comments":4}}]
+        """
+        guard case .news(let item)? = try CommunityAPI.townFeedLines(from: Data(feed.utf8)).first else { return XCTFail() }
+        XCTAssertEqual(item.comments, 4)
+        let bell = """
+        [{"id":"n1","title":"Annual Food Drive","image_url":"https://x/food.webp","created_at":"\(posted)",
+          "leaves_at":"2099-10-14T15:00:00+00:00","kind":"news","poster":{"comments":2},"how":"replied",
+          "who":{"id":"ana","name":"Ana Nguyen"},"others":0,"at":"2026-11-21T16:00:00+00:00",
+          "source_name":"Minnesota Street Market","source_url":"https://www.facebook.com/msm/posts/1","description":"Donate."}]
+        """
+        let rows = try CommunityAPI.commentNoticeRows(from: Data(bell.utf8))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertNil(rows[0].post)
+        XCTAssertEqual(rows[0].news?.id, "n1")
+        XCTAssertEqual(rows[0].words, "replied to you.")
+        XCTAssertEqual(rows[0].name, "Ana Nguyen")
+        XCTAssertEqual(rows[0].thumbnail?.absoluteString, "https://x/food.webp")
+        XCTAssertTrue(rows[0].opensComments)
     }
 }

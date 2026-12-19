@@ -74,6 +74,8 @@ final class NewsPostWords {
 /// A News pushed onto the shell's stack.
 struct NewsRoute: Hashable {
     let news: TownNews
+    /// Its comments open over it as it lands: an @ of you in one, from the bell (BP app news 03).
+    var comments = false
 }
 
 extension TownNews {
@@ -88,6 +90,8 @@ extension TownNews {
 
 struct NewsPage: View {
     let news: TownNews
+    /// Its comments open over it as it lands (a comment row on the bell, BP app news 03).
+    var comments = false
 
     /// Our post page's measurements (`FeedPostCard`, card A): 16 pt sides, a 40 pt mark 10 pt from the name, words
     /// 16 on 22 with 10 above and 12 below, the row 14 pt in.
@@ -109,6 +113,8 @@ struct NewsPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The picture on show, when its post has several.
     @State private var photoPage: Int?
+    @State private var commentsOpen = false
+    @State private var openedComments = false
     private var store: NewsPostWords { .shared }
 
     var body: some View {
@@ -161,6 +167,19 @@ struct NewsPage: View {
             tapped(.open)
         }
         .onDisappear { actions.cardClosed(news.id) }
+        .sheet(isPresented: $commentsOpen) {
+            if let thread = CommentThread.existing(news.id) { FeedCommentSheet(thread: thread) }
+        }
+        .task {
+            guard comments, !openedComments else { return }
+            openedComments = true
+            openComments()
+        }
+    }
+
+    private func openComments() {
+        _ = CommentThread.of(news, api: CommunityAPI(.app))
+        commentsOpen = true
     }
 
     /// An open or a tap here, for the Feed to learn from (feed-learns 02).
@@ -218,9 +237,11 @@ struct NewsPage: View {
         }
     }
 
+    /// A post's row: the heart, the comment pill (BP app news 03) and the bare share.
     private func actionRow(_ actions: RealLifeActions) -> some View {
         FeedEventCardActionRow(
-            kind: .event,
+            kind: .posting,
+            commentCount: CommentThread.existing(news.id)?.count ?? news.comments,
             showsHeart: actions.canAct,
             heartFailures: actions.newsHeartFailureCount(news.id),
             state: Binding {
@@ -232,7 +253,7 @@ struct NewsPage: View {
             reduceMotion: reduceMotion,
             autoplayStep: 0,
             onLike: nil,
-            onComment: {},
+            onComment: openComments,
             onShare: { TownNewsCard.share(news) }
         )
     }

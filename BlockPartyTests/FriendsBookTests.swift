@@ -568,6 +568,26 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertNil(try decoder.decode([Neighbor].self, from: Data(old.utf8)).first?.newNeighbor)
     }
 
+    /// An adult who keeps Going to the same kind of Event says "Similar interests" (BP app town-feed 91); a shared
+    /// friend or Group still comes first, and an older row without the column decodes to nil.
+    func testASharedHabitSaysSimilarInterests() throws {
+        var similar = Self.person("A")
+        similar.similarEvents = true
+        XCTAssertEqual(similar.suggestLine, "Similar interests")
+        similar.newNeighbor = true
+        XCTAssertEqual(similar.suggestLine, "Similar interests")
+        similar.sharedGroup = "Lions Club"
+        XCTAssertEqual(similar.suggestLine, "Both in Lions Club")
+        similar.mutualFriends = 1
+        XCTAssertEqual(similar.suggestLine, "1 mutual friend")
+        let row = #"[{"user_id":"u1","display_name":"Ana","avatar_url":null,"since":null,"relation":"none","mutual_friends":0,"friends_since":null,"shared_group":null,"new_neighbor":null,"similar_events":true}]"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        XCTAssertEqual(try decoder.decode([Neighbor].self, from: Data(row.utf8)).first?.suggestLine, "Similar interests")
+        let old = row.replacingOccurrences(of: #","similar_events":true"#, with: "")
+        XCTAssertNil(try decoder.decode([Neighbor].self, from: Data(old.utf8)).first?.similarEvents)
+    }
+
     func testTheReadFillsTheRowInTheServersOrder() async {
         let b = book([Self.person("Kim", mutual: 4), Self.person("Hal", mutual: 2)])
         XCTAssertEqual(b.suggested, [])

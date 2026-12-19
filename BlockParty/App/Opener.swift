@@ -99,6 +99,8 @@ final class Opener {
     @ObservationIgnored var select: (Tab) -> Void = { _ in }
     /// New post again with why, from the pill's "Your post didn't go up" (backlog 64): the shell's.
     @ObservationIgnored var newPost: () -> Void = {}
+    /// Add your business at Find, from a turned-down request's pill or bell row (business-accounts 21): the shell's.
+    @ObservationIgnored var addBusiness: () -> Void = {}
     /// A website: its own app when it's on the phone, else the in-app browser (Jesse, 2026-11-06, backlog 21).
     @ObservationIgnored var openLink: (URL) -> Void = { url in
         Task {
@@ -257,6 +259,7 @@ final class Opener {
         case .mail(let url): openOutside(url)
         case .post(let id): openPost(id)
         case .newPost: newPost()
+        case .addBusiness: addBusiness()
         }
     }
 

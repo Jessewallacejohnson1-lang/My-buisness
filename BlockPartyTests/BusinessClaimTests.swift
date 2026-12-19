@@ -214,6 +214,21 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(flow.line, "This business already has an owner.")
     }
 
+    /// business-accounts 21: a Claim waits while your request is open, naming it, so You never shows both.
+    func testAClaimWaitsWhileYourRequestIsOpen() async {
+        let server = FakeServer()
+        server.answers["rpc/claim_place"] = .init(status: 400, body: #"{"message":"claim_proposal_open"}"#)
+        server.answers["place_proposals"] = .init(body: #"[{"name":"Joe's Pizza"}]"#)
+        let flow = flow(server, start: .place(badHabit))
+        await flow.request()
+        XCTAssertEqual(flow.step, .confirm)
+        XCTAssertEqual(flow.line, "Your request to add Joe's Pizza is still waiting.")
+        flow.local = "owner"
+        server.answers["place_proposals"] = .init(status: 500, body: #"{"message":"boom"}"#)
+        await flow.send()
+        XCTAssertEqual(flow.line, "Your request is still waiting.", "its name unread: the words alone")
+    }
+
     func testTheEmailBoxTakesThePartBeforeTheAt() {
         XCTAssertEqual(ClaimAPI.local(" jo hn@x.com"), "john")
         XCTAssertEqual(ClaimAPI.local("owner"), "owner")
