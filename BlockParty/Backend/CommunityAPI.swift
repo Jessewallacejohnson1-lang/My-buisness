@@ -892,11 +892,14 @@ struct CommunityAPI {
     /// The instant check on your own pending Event (`moderate-post` `submit`, BP app town-plus): live,
     /// or no with the reason. Anything else, the day's 10 used or no answer, leaves it waiting
     /// for Review.
-    func checkNewEvent(_ id: String) async -> NewEventCheck {
-        struct Answer: Decodable { let ok: Bool; let reason: String? }
+    func checkNewEvent(_ id: String) async -> NewEventCheck { await checkNewPost(id).check }
+
+    /// The same check on your everyday post, with the post's kind when it named one (BP app backlog 74): the pill's line.
+    func checkNewPost(_ id: String) async -> (check: NewEventCheck, kind: String?) {
+        struct Answer: Decodable { let ok: Bool; let reason: String?; let kind: String? }
         guard let data = try? await db.invoke("moderate-post", ["submit": id]),
-              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return .waiting }
-        return Self.check(ok: answer.ok, reason: answer.reason)
+              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.waiting, nil) }
+        return (Self.check(ok: answer.ok, reason: answer.reason), answer.kind)
     }
 
     /// An edit of your own live post (`moderate-post` `edit`, BP app town-feed 44): its words, Place and `@` names, put up

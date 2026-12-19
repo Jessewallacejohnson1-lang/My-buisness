@@ -3048,6 +3048,30 @@ test('a game reaches the Town feed only for its teams\' followers unless it is B
   assert.deepEqual(await picks(`${day(1)} 12:00`), ['Cathedral Volleyball vs Sartell']);
 });
 
+// A meet is for every school of ours in it (BP app town-feed 95; Jesse, 2026-12-18): the league lists Apollo at Sartell's
+// CLC Dance Team, so a follower of Apollo, or of Apollo's dance team, sees it; one of a school not in it, of another
+// Apollo team or of nothing doesn't.
+test('a meet reaches the followers of every school in it, and nobody else (town-feed 95)', async () => {
+  await reset();
+  await schools();
+  const meet = await add('CLC Dance Team', day(1), { start_time: '7 PM', source_name: 'Sartell High School' });
+  await db.query(`update public.club_events set followers_only = true, activity_team = 'sartell', activity_name = 'Dance',
+                  meet_teams = '{apollo,sartell}' where id = $1`, [meet]);
+  const seen = async (type, team, activity) => {
+    await db.exec('reset role; delete from public.town_follows');
+    if (type) await follow(ME, type, team, activity);
+    await signIn(ME);
+    return why(nowTown());
+  };
+  assert.deepEqual(await seen(), {}, 'following nothing');
+  assert.deepEqual(await seen('team', 'cathedral'), {}, 'following a school not in it');
+  assert.deepEqual(await seen('team', 'apollo'), { 'CLC Dance Team': ['follow', 'Apollo'] }, 'a school in it, not its host');
+  assert.deepEqual(await seen('activity', 'apollo', 'Dance'), { 'CLC Dance Team': ['follow', 'Apollo Dance'] },
+                   "that school's team in it");
+  assert.deepEqual(await seen('activity', 'apollo', 'Wrestling'), {}, 'another of its teams');
+  assert.deepEqual(await seen('team', 'sartell'), { 'CLC Dance Team': ['follow', 'Sartell'] }, 'its host, as before');
+});
+
 // Report (ticket 22). The app calls report_event; the queue calls list_reports and resolve_reports.
 const reportAs = async (who, event, reason) => {
   await signIn(who);
