@@ -100,7 +100,10 @@ struct TeamPage: View {
         }
         // A refresh that took a picked activity's last coming Event takes its pick too: no chip is left to clear it.
         .onChange(of: model.feed.map { SchoolEvents.chips($0.coming, now: .now) } ?? []) { _, ids in
-            if let picked, picked != SchoolEvents.moreID, !ids.contains(picked) { self.picked = nil }
+            // More goes too once every activity has something coming.
+            if let picked, picked == SchoolEvents.moreID ? more(now: .now).isEmpty : !ids.contains(picked) {
+                self.picked = nil
+            }
         }
     }
 
@@ -204,7 +207,7 @@ struct TeamPage: View {
                     }
                     if !more(now: now).isEmpty {
                         chip(SchoolEvents.moreID, "More", colors)
-                            .id(SchoolEvents.moreID)
+                            .accessibilityLabel("More activities")
                     }
                 }
                 .padding(.horizontal, SchoolFeedMetric.chipSide)
@@ -222,6 +225,8 @@ struct TeamPage: View {
                 // Once the row has grown by the chip's x (Motion.select's 0.32 s): sooner, More stayed 7 pt cut.
                 Task { @MainActor in
                     if id == SchoolEvents.moreID { try? await Task.sleep(for: .seconds(0.32)) }
+                    // A chip picked in the meantime keeps its own scroll.
+                    guard picked == id else { return }
                     withAnimation(reduceMotion ? nil : Motion.smooth) {
                         reader.scrollTo(id == SchoolEvents.moreID ? SchoolEvents.moreEnd : id)
                     }
