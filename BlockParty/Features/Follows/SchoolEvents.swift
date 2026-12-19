@@ -43,6 +43,8 @@ nonisolated enum SchoolEvents {
 
     /// The More chip's key: picked, it lists the activities with nothing coming (school-feed 03).
     static let moreID = "more"
+    /// The chip row's end, which a picked More scrolls into view.
+    static let moreEnd = "more-end"
 
     /// The activities with no chip (nothing coming), in the school's order: what More lists.
     static func more(_ all: [String], chips: [String]) -> [String] {

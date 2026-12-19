@@ -208,6 +208,8 @@ struct TeamPage: View {
                     }
                 }
                 .padding(.horizontal, SchoolFeedMetric.chipSide)
+                // The row's end, past the side margin: where a picked More scrolls to.
+                .overlay(alignment: .trailing) { Color.clear.frame(width: 1, height: 1).id(SchoolEvents.moreEnd) }
                 // Drawn 34 pt, 44 pt to the finger: the room above and under is the scroll's own.
                 .padding(.vertical, SchoolFeedMetric.chipReach)
             }
@@ -216,7 +218,14 @@ struct TeamPage: View {
             // A picked chip cut at the edge comes whole into view, its x with it.
             .onChange(of: picked) { _, id in
                 guard let id else { return }
-                withAnimation(reduceMotion ? nil : Motion.smooth) { reader.scrollTo(id) }
+                // More is the last chip: to the row's end, its x and side margin in view (a plain scroll left it 7 pt cut).
+                // Once the row has grown by the chip's x (Motion.select's 0.32 s): sooner, More stayed 7 pt cut.
+                Task { @MainActor in
+                    if id == SchoolEvents.moreID { try? await Task.sleep(for: .seconds(0.32)) }
+                    withAnimation(reduceMotion ? nil : Motion.smooth) {
+                        reader.scrollTo(id == SchoolEvents.moreID ? SchoolEvents.moreEnd : id)
+                    }
+                }
             }
         }
     }
