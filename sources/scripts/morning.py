@@ -97,6 +97,7 @@ import spots
 import find_spots
 import apple_maps
 import place_logos
+import share_cards
 import team_logos
 import game_photos
 import team_seasons
@@ -1509,6 +1510,7 @@ def finish(run, dry_run):
                        ("team seasons", lambda: team_seasons.keep(run, dry_run)),
                        ("place logos", lambda: place_logos.keep(run, dry_run)),
                        ("venue spots", lambda: venue_spots.keep(run, dry_run)),
+                       ("share cards", lambda: share_cards.keep(run, dry_run)),
                        ("who it's for", lambda: audience.keep(run, dry_run)),
                        ("importance", lambda: importance.keep(run, dry_run)),
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
@@ -3626,6 +3628,8 @@ def whole_morning():
     # The spots step reads the real registry; spots.py's own self-test covers it.
     real_fill, spots.fill = spots.fill, lambda db, today, write, maps: ["- Map spots: set 4, 0 with no spot"]
     real_read, find_spots.read = find_spots.read, lambda folder, minutes: None
+    # share_cards.py's own self-test covers the cards: here they'd draw a picture for every Event.
+    real_cards, share_cards.keep = share_cards.keep, lambda run, dry_run: []
     real_check, apple_maps.check = apple_maps.check, lambda db, write, today: ["- Apple Maps: 60 places checked, 0 closed for good, 24 with no Apple Maps place"]
     clock = type("Clock", (), {"t": 1000.0, "monotonic": lambda self: self.t, "time": lambda self: self.t})()
     sites = ["p0", "p1", "p2", "p3", "dsl"]
@@ -3799,7 +3803,7 @@ def whole_morning():
             evening_laid = (out / "tag").exists() or (out / "describe").exists()
     finally:
         spots.fill, find_spots.read = real_fill, real_read
-        apple_maps.check = real_check
+        apple_maps.check, share_cards.keep = real_check, real_cards
         (runner.read_page, runner.validate, runner.find_root, runner.time, runner.NOW, social.limits, social.missed_checks,
          Supabase, load, start_reader, fetch_watched, find_root, own_page, write_judged.interest_ids, firecrawl_credits,
          social.blocked) = saved

@@ -346,7 +346,8 @@ as $$
   -- ago), and only what can pass `real_events`' game and Varsity rules: a game the caller follows must name one of
   -- `my_teams`. The same Events come out as before, worked out for half as many (launch-ready 35: the 100-person test).
   -- Later Events (p_later, the mix: town-feed 92) reach `laterDays` ahead, so a school follower's far-off games are
-  -- never read.
+  -- never read. A meet's teams are every school of ours in it too (`meet_teams`, town-feed 95): a follower of any
+  -- of them sees it.
   window_ids as materialized (
     select array(select e.id from public.club_events e, town
                  where e.status = 'approved' and e.kind = 'event' and e.cancelled_at is null
@@ -357,7 +358,7 @@ as $$
                                             or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                               then coalesce(e.importance, 0) >= 4
                               else not e.followers_only end)
-                        or array_append(coalesce(e.team_ids, '{}'), e.activity_team) && (select mt.ids from my_teams mt))
+                        or (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) && (select mt.ids from my_teams mt))
                    and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                                     and coalesce(e.importance, 0) < 4
                                     and ('middle_school' = any(e.interests)
@@ -392,7 +393,7 @@ as $$
     from public.club_events e
     -- The teams the Event names and its sport or activity name, through sport_base once (`offset 0` as below)
     -- and only for a caller who follows something of the schools: most don't, and no name is read for them.
-    cross join lateral (select x.n, array_append(coalesce(e.team_ids, '{}'), e.activity_team) as teams,
+    cross join lateral (select x.n, (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) as teams,
                                case when f.follows then private.sport_base(x.n) end as base,
                                case when f.follows then private.sport_gender(x.n) end as gender
                         from (select coalesce(e.sport, e.activity_name) as n) x,
@@ -406,7 +407,7 @@ as $$
     -- With it, the side of the game it plays as (daily-tab 27): the co-op's when the co-op plays, else its own; the
     -- first pick that is a side, as a school can be named only as the Event's `activity_team` (ROCORI's calendar lists
     -- the River Lakes co-op's games).
-    cross join lateral (select case when e.team_ids is not null or e.activity_team is not null then
+    cross join lateral (select case when e.team_ids is not null or e.activity_team is not null or e.meet_teams is not null then
       (select array[(array_agg(x.label order by x.ord, x.label))[1],
                     (array_agg(x.team order by x.ord, x.label) filter (where x.team = any(e.team_ids)))[1]]
        from (select m.label, m.ord,
