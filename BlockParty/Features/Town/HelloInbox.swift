@@ -87,6 +87,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         var line: String? = nil
         /// Up, what the pill's Send hands the share sheet (backlog 72).
         var share: Share? = nil
+        /// With no picture, this letter on the white disc, as other pills (backlog 20): the poster's name's first. nil in
+        /// one saved before.
+        var letter: String? = nil
 
         /// The post as its card's share sends it (`SharePayload.post`).
         struct Share: Codable, Hashable {
@@ -279,7 +282,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .post(let post):
             HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
                               target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo,
-                              send: post.up ? post.share : nil)
+                              letter: post.picture == nil ? post.letter : nil, send: post.up ? post.share : nil)
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
@@ -707,5 +710,6 @@ extension HelloItem.Post {
             picture = sent.photoURL ?? sent.picture
             photo = true
         }
+        letter = sent.name.first.map(String.init)
     }
 }

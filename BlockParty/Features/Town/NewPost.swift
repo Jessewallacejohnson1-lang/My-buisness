@@ -685,7 +685,8 @@ final class PostOutbox {
         #endif
         return Task {
             let (answer, kind) = await asked()
-            guard self.sent?.id == sent.id else { return }
+            // A second post sent before this one's answer took the faded card, but this one still gets its check and
+            // its pill (BP app backlog 20); only the card's own state waits for its own post.
             switch answer {
             case .live:
                 Task {
@@ -712,9 +713,19 @@ final class PostOutbox {
                     inbox.add(.post(HelloItem.Post(sent, up: false)))
                 }
             case .waiting:
-                self.sent?.state = .waiting
+                if self.sent?.id == sent.id { self.sent?.state = .waiting }
             }
         }
+    }
+
+    /// The post's first photo, decoded as its card draws it (edge to edge) before the faded card gives way to the card
+    /// read back: else that card showed grey while its photo loaded (BP app backlog 20).
+    static func photoReady(_ sent: Sent) async {
+        guard let url = sent.photoURL, let first = sent.photos.first,
+              let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.screen
+        else { return }
+        let width = screen.bounds.width
+        await FeedCardImageLoader.shared.ready(url, box: CGSize(width: width, height: width / first.aspect), scale: screen.scale)
     }
 
     /// "This post didn't go up" tapped, on its card or the pill: back into New post. False once it isn't waiting.
