@@ -60,6 +60,8 @@ final class Opener {
         case groupLink(String)
         /// An Event's link (share-sheet 03): its page while the Town feed has it, else Town.
         case eventLink(String)
+        /// A post's link (backlog 80): its page for whoever may see it, else Town.
+        case postLink(String)
     }
 
     /// What the last open did to the shell, for the tests: a page pushed, the map raised, a link handed out, a
@@ -229,6 +231,9 @@ final class Opener {
                 path = NavigationPath()
                 open(.tab(.town))
             }
+        case .postLink(let id):
+            showMap = false
+            return openPost(id)
         }
         return nil
     }
@@ -335,6 +340,7 @@ final class Opener {
             case .code(let id, let addFriend): return open(.code(id, addFriend: addFriend))
             case .groupLink(let id): return open(.groupLink(id))
             case .eventLink(let id): return open(.eventLink(id))
+            case .postLink(let id): return open(.postLink(id))
             // A tap's link waits as that link (`Waiting.tapped`).
             case .tap(.link): break
             case .tap(.bell): open(.notifications)
@@ -484,6 +490,8 @@ extension Opener {
             case groupLink(String)
             /// An Event's link (share-sheet 03).
             case eventLink(String)
+            /// A post's link (backlog 80).
+            case postLink(String)
             /// An alert's tap that isn't a link (notifications 02, 03): a chat, the bell, Town or You.
             case tap(Push.Tap)
 
@@ -494,8 +502,9 @@ extension Opener {
                 case .code: 0
                 case .groupLink: 1
                 case .eventLink: 2
-                case .tap(.chat): 4
-                case .tap: 3
+                case .postLink: 3
+                case .tap(.chat): 5
+                case .tap: 4
                 }
             }
         }
@@ -517,6 +526,8 @@ extension Opener {
                 wait(.groupLink(id))
             } else if let id = EventLink.eventID(from: url) {
                 wait(.eventLink(id))
+            } else if let id = PostLink.postID(from: url) {
+                wait(.postLink(id))
             } else if let id = YourCode.userID(from: url) {
                 // Nothing shows that it was caught, so they may scan again once they have an account.
                 wait(.code(id, addFriend: addsFriend || signedOut))

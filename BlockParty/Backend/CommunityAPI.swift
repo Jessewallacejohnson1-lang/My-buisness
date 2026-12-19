@@ -714,6 +714,10 @@ struct CommunityAPI {
             guard UUID(uuidString: id) != nil else { return nil }
             try await db.rpc("set_not_interested", ["p_item": id, "p_on": choice == .notInterested(id)])
             return nil
+        case .interested(let id):
+            guard UUID(uuidString: id) != nil else { return nil }
+            try await db.rpc("set_interested", ["p_item": id])
+            return nil
         case .mute(let id):
             guard UUID(uuidString: id) != nil else { return nil }
             let data = try await db.rpc("mute_host", ["p_item": id])

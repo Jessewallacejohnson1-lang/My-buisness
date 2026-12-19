@@ -78,6 +78,12 @@ final class FeedHides {
         reportedIDs.insert(id)
     }
 
+    /// A post's Interested (backlog 80): to the server, hiding nothing. One that doesn't go is only logged, as the feed
+    /// looks the same either way.
+    func interested(id: String) async {
+        do { _ = try await choose(.interested(id)) } catch { Log.network("TownFeed: Interested not sent: \(error)") }
+    }
+
     /// A reported card, once its sheet has closed: out, with the same Undo line as Not interested.
     /// The report already went; Undo lifts only the hide.
     func hideReported(id: String, host: String) {
@@ -236,7 +242,7 @@ final class SampleMutes {
             return name
         case .unmute(let host):
             list.removeAll { $0.host == host }
-        case .notInterested, .undoNotInterested, .report:
+        case .notInterested, .undoNotInterested, .report, .interested:
             break
         }
         return nil
