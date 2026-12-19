@@ -377,6 +377,25 @@ test('an Organizer\'s page needs no street and no pin', async () => {
   assert.deepEqual([(await claimOf(OWNER)).kind, (await claimOf(OWNER)).state], ['page', 'linked']);
 });
 
+// break-it 01: a host whose Events we already find is proved, never typed: its page would host every one of its cards.
+test('an Organizer ask under a host\'s name makes no page: it waits for an agent and Jesse, and the Town must be real', async () => {
+  await reset();
+  await db.exec(`delete from public.club_events;
+    insert into public.club_events (title, status, source_name, event_date, start_time)
+    values ('Pancake Breakfast', 'approved', 'St. Joseph Lions Club', current_date + 3, '08:00')`);
+  const id = await propose(OWNER, 'St Joseph Lions Club', null, 'page');
+  assert.equal(await publish(id, null, null), null, 'no page');
+  assert.deepEqual([(await proposalOf(id)).state, (await claimOf(OWNER))], ['open', undefined], 'left open, nothing linked');
+  assert.equal((await db.query(`select count(*)::int as n from public.town_pages where name ilike '%lions%'`)).rows[0].n, 0);
+  const page = (await db.query(`insert into public.town_pages (town, slug, name, kind, source_name, organizer)
+    values ($1, 'lions', 'St. Joseph Lions Club', 'Organizer', 'St. Joseph Lions Club', true) returning id::text`,
+    [TOWN])).rows[0].id;
+  assert.equal(await decide(id, 'linked', 'page', page), 'linked');
+  assert.equal((await claimOf(OWNER)).state, 'waiting', 'a Claim Jesse approves');
+  await assert.rejects(as(RIVAL, 'select public.propose_place($1, $2, $3) as id', ['st-joseph', 'page', 'SJU Athletics']),
+                       /proposal_bad_town/, 'another Town word skipped the name check');
+});
+
 test('an ask the check left open: an agent links it to a live page as a waiting Claim, or declines it', async () => {
   await reset();
   const id = await propose(OWNER, 'Owns Coffee House');   // an agent finds it is Own Cafe
