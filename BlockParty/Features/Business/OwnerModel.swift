@@ -48,13 +48,25 @@ struct PlaceMatch: Decodable, Hashable, Identifiable {
 struct ClaimAPI {
     let db: Supabase
 
-    /// Up to five open, unclaimed Places for the name typed, best first, then up to five Organizer pages.
+    /// Up to five open, unclaimed Places for the name typed, best first, then up to five Organizer pages; both read at
+    /// once, and a name that starts with what was typed before one that only holds it (`ranked`).
     func match(_ name: String) async throws -> [PlaceMatch] {
         let args: [String: Any] = ["p_town": Town.slug, "p_name": name]
-        let places: [PlaceMatch] = try Supabase.decode(await db.rpc("match_places", args))
         // Organizer pages are the extra: a failed read of them keeps the Places.
-        let pages = try? Supabase.decode(await db.rpc("match_pages", args), as: [PlaceMatch].self)
-        return places + (pages ?? [])
+        async let pages = try? Supabase.decode(await db.rpc("match_pages", args), as: [PlaceMatch].self)
+        let places: [PlaceMatch] = try Supabase.decode(await db.rpc("match_places", args))
+        return Self.ranked(places + (await pages ?? []), typed: name)
+    }
+
+    /// Names that start with what was typed first, each group in the order it came: "sal" puts Sal's Bar & Grill over
+    /// Heartland Door Sales (BP app backlog 20). Case and accents aside.
+    static func ranked(_ matches: [PlaceMatch], typed: String) -> [PlaceMatch] {
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        guard !typed.isEmpty else { return matches }
+        let starts = { (match: PlaceMatch) in
+            match.name.range(of: typed, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        return matches.filter(starts) + matches.filter { !starts($0) }
     }
 
     /// A waiting Claim on the Place or Organizer page (one per account: a new pick replaces the last).
