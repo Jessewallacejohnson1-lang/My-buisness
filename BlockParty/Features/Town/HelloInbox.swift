@@ -346,7 +346,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
              claim.photo == true ? .place(claim.logo) : .logo(claim.logo))
         // Why, under it; a new place has no logo yet: its letter.
         case .request(let request):
-            (request.name, "wasn't approved." + (request.why.map { "\n\($0)" } ?? ""), .logo(nil))
+            (request.name, " wasn't approved." + (request.why.map { "\n\($0)" } ?? ""), .logo(nil))
         }
     }
 }

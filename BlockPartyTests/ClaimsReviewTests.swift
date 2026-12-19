@@ -166,10 +166,10 @@ final class ClaimsReviewTests: XCTestCase {
         XCTAssertEqual(item.message(town: [])?.target, .addBusiness)
         XCTAssertEqual(item.lead, "Your request to add")
         XCTAssertEqual(item.row(town: []).name, "Joe's Pizza")
-        XCTAssertEqual(item.row(town: []).words, "wasn't approved.\nNot a real place.")
+        XCTAssertEqual(item.row(town: []).words, " wasn't approved.\nNot a real place.", "a space after the bold name: a lead row puts none")
         XCTAssertEqual(item.row(town: []).picture, .logo(nil), "a new place has no logo: its letter")
         let bare = HelloItem(what: .request(HelloItem.Request(id: "p3", name: "A", why: nil, at: now)), at: now)
-        XCTAssertEqual(bare.row(town: []).words, "wasn't approved.")
+        XCTAssertEqual(bare.row(town: []).words, " wasn't approved.")
     }
 
     func testAnApprovedClaimLeavesTheQueue() async {
