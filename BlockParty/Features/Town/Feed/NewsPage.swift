@@ -79,6 +79,15 @@ struct NewsRoute: Hashable {
 }
 
 extension TownNews {
+    /// Its place's page, once its words are read with the place's id; the News page's header and a no-photo post's
+    /// (post-card 03) open it.
+    @MainActor var placeRow: FollowRow? {
+        NewsPostWords.shared.words[id]?.placeID.map {
+            FollowRow(targetType: .place, targetId: $0, name: place, kind: nil, picture: picture?.url.absoluteString,
+                      pictureKind: picture?.kind == .logo ? "logo" : nil)
+        }
+    }
+
     /// Where its post was made, for the page's line and its last row; nil for a website story.
     var via: String? {
         let host = post.host()?.lowercased() ?? ""
@@ -230,12 +239,7 @@ struct NewsPage: View {
         [news.published.map { DateHelpers.ago($0) }, news.via].compactMap { $0 }.joined(separator: " · ")
     }
 
-    private var placeRow: FollowRow? {
-        store.words[news.id]?.placeID.map {
-            FollowRow(targetType: .place, targetId: $0, name: news.place, kind: nil, picture: news.picture?.url.absoluteString,
-                      pictureKind: news.picture?.kind == .logo ? "logo" : nil)
-        }
-    }
+    private var placeRow: FollowRow? { news.placeRow }
 
     /// A post's row: the heart, the comment pill (BP app news 03) and the bare share.
     private func actionRow(_ actions: RealLifeActions) -> some View {

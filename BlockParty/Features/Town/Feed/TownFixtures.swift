@@ -217,6 +217,8 @@ enum TownFixtures {
                 row["poster"] = ["aspect": 720.0 / 960.0, "comments": 3]  // its pill says 3 (BP app news 03)
             }
             // A Newsroom's News with its own photo keeps the News card (BP app post-card 02); JoeTown's is a post.
+            // The City's has no photo: a Newsroom's keeps the small card; the rest with none are posts (post-card 03).
+            if s.0 == "City of St. Joseph" { row["poster"] = ["newsroom": true] }
             if s.0 == "Stearns Electric Association" {
                 row["image_url"] = logos + "news/news-ae45913a2e.webp"
                 row["poster"] = ["aspect": 1568.0 / 1045.0, "newsroom": true]

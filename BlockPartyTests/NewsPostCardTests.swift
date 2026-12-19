@@ -1,7 +1,8 @@
 //
 //  NewsPostCardTests.swift
 //  BlockPartyTests — which card a News gets (BP app post-card 02): a business's News with its own photo is a post with
-//  its Strip, a Newsroom's keeps the News card, and one with no photo is not this card. The mark comes in the read's
+//  its Strip, a Newsroom's keeps the News card, and one with no photo is a
+//  neighbour's no-photo post (post-card 03). The mark comes in the read's
 //  poster; a read without it (an older server) is a business's.
 //
 
@@ -39,6 +40,16 @@ final class NewsPostCardTests: XCTestCase {
     func testANewsWithNoPhotoIsNotThisCard() throws {
         XCTAssertFalse(try line(poster: nil, image: nil).drawsAsPost, "a business's with no photo: post-card 03")
         XCTAssertFalse(try line(poster: #"{"newsroom":true}"#, image: nil).drawsAsPost)
+    }
+
+    /// With no photo (post-card 03): a business's is a neighbour's no-photo post, a Newsroom's keeps its small card,
+    /// and one with its photo is the photo post, never both.
+    func testANewsWithNoPhotoIsATextPostUnlessANewsroomsOne() throws {
+        XCTAssertTrue(try line(poster: nil, image: nil).drawsAsTextPost)
+        XCTAssertTrue(try line(poster: #"{"newsroom":false}"#, image: nil).drawsAsTextPost)
+        XCTAssertFalse(try line(poster: #"{"newsroom":true}"#, image: nil).drawsAsTextPost)
+        XCTAssertFalse(try line(poster: nil).drawsAsTextPost)
+        XCTAssertFalse(try line(poster: #"{"newsroom":true}"#).drawsAsTextPost)
     }
 
     func testAReadWithoutTheMarkIsABusinesss() throws {

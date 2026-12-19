@@ -50,8 +50,9 @@ struct FeedPostCard: View {
     @State private var openedComments = false
 
     /// Card A's measurements (checkin1.py `.fb`): 16 pt sides, a 40 pt picture 10 pt from the name, words
-    /// 16 on 22 with 10 above and 12 below, the row 14 pt in, an 8 pt band.
-    private enum Metric {
+    /// 16 on 22 with 10 above and 12 below, the row 14 pt in, an 8 pt band. A business's News with no photo takes them
+    /// too (`TownNewsCard`, post-card 03).
+    enum Metric {
         static let side: CGFloat = 16
         static let picture: CGFloat = 40
         static let pictureGap: CGFloat = 10

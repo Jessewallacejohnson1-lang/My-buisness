@@ -25,6 +25,10 @@
 //  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; nothing opens a page.
 //  A Newsroom's News keeps the cards above.
 //
+//  With no photo of its own, a business's News in the Town feed is a neighbour's no-photo post (`FeedPostCard`'s
+//  measures; BP app post-card 03): the place's logo and name, "News · 2h", its words cut at two lines with "… more",
+//  then the row. The logo and name open the place's page; nothing else opens a page.
+//
 
 import SwiftUI
 
@@ -62,7 +66,8 @@ struct TownNewsCard: View {
 
     var body: some View {
         Group {
-            if news.drawsAsPost { postCard } else if nextdoor { bandCard } else { classic }
+            if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
+            else if nextdoor { bandCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Only while it's on screen does a heart the server turns back shake here.
@@ -198,7 +203,7 @@ struct TownNewsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             bandRow
                 .padding(.top, PostCardMetric.rowTop)
-            postWords
+            postWords()
                 .padding(.top, PostCardMetric.wordsTop)
             Text(news.postedLine())
                 .appleFont(12)
@@ -211,16 +216,16 @@ struct TownNewsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The place's name in semibold, then its post's own words (else its short line), two lines and "… more", which
-    /// opens the rest in place.
-    private var postWords: some View {
+    /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
+    /// which opens the rest in place.
+    private func postWords(named: Bool = true) -> some View {
         let folded = !wordsOpen
-        return wordsText
+        return wordsText(named: named)
             .lineLimit(folded ? PostCardMetric.lines : nil)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
             // The whole of it, measured unseen, says whether the fold hides any.
             .background(alignment: .top) {
-                wordsText.hidden()
+                wordsText(named: named).hidden()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -255,15 +260,73 @@ struct TownNewsCard: View {
             }
     }
 
-    private var wordsText: some View {
+    private func wordsText(named: Bool) -> some View {
         let said = words.words[news.id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let rest = said.isEmpty ? (news.facts ?? news.words) : said
-        return Text("\(Text(news.place).fontWeight(.semibold)) \(rest)")
+        let line = named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
+        return line
             .appleFont(14)
             .lineHeight(.multiple(factor: PostCardMetric.wordsLine))
             .foregroundStyle(Hue.ink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - With no photo (post-card 03)
+
+    /// A neighbour's no-photo post (`FeedPostCard`): edge to edge, the header, the words, the row, the grey band.
+    private var textPost: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            textPostHeader
+                .padding(.horizontal, FeedPostCard.Metric.side)
+            postWords(named: false)
+                .padding(.horizontal, FeedPostCard.Metric.side)
+                .padding(.top, FeedPostCard.Metric.wordsTop)
+            bandRow
+                .padding(.horizontal, FeedPostCard.Metric.rowSide)
+            Rectangle()
+                .fill(Hue.fill)
+                .frame(height: FeedPostCard.Metric.band)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .accessibilityIdentifier("news-text-post")
+    }
+
+    /// The place's logo (else its first letter) and name, "News · 2h" under it; a tap opens the place's page once its
+    /// words have brought the place's id, as the News page's header does.
+    private var textPostHeader: some View {
+        let row = news.placeRow.flatMap { opener?.opens($0) == true ? $0 : nil }
+        return Button {
+            guard let row else { return }
+            taps?.tapped(news.id, .place, news: true)
+            opener?.open(row)
+        } label: {
+            HStack(spacing: FeedPostCard.Metric.pictureGap) {
+                HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
+                             name: news.place.isEmpty ? "News" : news.place, size: FeedPostCard.Metric.picture)
+                VStack(alignment: .leading, spacing: 0) {
+                    if !news.place.isEmpty {
+                        Text(news.place)
+                            .font(.sansSemibold(15))
+                            .foregroundStyle(Hue.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(news.when())
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        .allowsHitTesting(row != nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityRemoveTraits(row == nil ? .isButton : [])
     }
 
     private func openPhotos() {
