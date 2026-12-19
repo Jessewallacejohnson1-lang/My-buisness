@@ -1,59 +1,30 @@
 //
 //  SchoolEvents.swift
-//  Block Party — a school's events on its page (BP app school-search 05): Apple Sports' Yesterday,
-//  Today and Upcoming card, opening on Upcoming when today has none (Jesse, 2026-11-11), and the page's
-//  top folding into its bar as it scrolls. Mock (version 2): https://claude.ai/artifact/LeS4sSai7DLT7qTqGgTYx5.
+//  Block Party — a school's page as a feed of its Events (BP app school-feed 02; Jesse, 2026-12-16: "a page for
+//  schools that is like a Town feed", 2026-12-17: "dont do big crads for games unless there special games or there
+//  happening today"): what `school_feed` sends, the chips it gives and the words each card says. Mock 4:
+//  `references/school-feed/mock-4.png`, https://claude.ai/artifact/AYSGZKg29cpPrMc6krACCE.
 //
 
 import SwiftUI
 
-/// One of the school's events: an activity's, with that activity's symbol.
-nonisolated struct SchoolEvent: Hashable, Identifiable, Sendable {
-    let id: String
-    let title: String
-    /// Its Town day, at the Town's midnight.
-    let day: Date
-    let time: String?
-    let location: String?
-    let symbol: String
-}
-
-/// The card's three segments.
-nonisolated enum SchoolDay: CaseIterable, Hashable, Sendable {
-    case yesterday, today, upcoming
-
-    var word: String {
-        switch self {
-        case .yesterday: "Yesterday"
-        case .today: "Today"
-        case .upcoming: "Upcoming"
-        }
+/// A school's Events as Town cards (`school_feed`): coming soonest first, yesterday's finals on top, then the 30 days
+/// before today newest first, each with the activity it is for. The server's order; the app never re-sorts it.
+nonisolated struct SchoolFeed {
+    struct Card: Identifiable {
+        let event: UpcomingEvent
+        /// Its activity's id (`team_activities.id`), the chips' key.
+        let activity: String?
+        var id: String { event.id }
     }
 
-    /// Apple Sports' words for a segment with nothing in it.
-    var empty: String {
-        switch self {
-        case .yesterday: "No Events Yesterday"
-        case .today: "No Events Today"
-        case .upcoming: "No Upcoming Events"
-        }
-    }
+    let coming: [Card]
+    let past: [Card]
 }
 
 nonisolated enum SchoolEvents {
     /// What the page says when its read failed (offline), and what to do about it.
     static let tryAgain = "Couldn't load right now. Pull down to try again."
-
-    /// The school's events soonest first, one with no time it can read last on its day, two at one time in the
-    /// order given (the server's: the activities' order).
-    static func sorted(_ events: [SchoolEvent]) -> [SchoolEvent] {
-        // Swift's sort promises no order for ties.
-        events.enumerated().sorted { a, b in
-            let at = { (e: SchoolEvent) in (e.day, EventWhen.minutes(e.time) ?? .max) }
-            return at(a.element) != at(b.element) ? at(a.element) < at(b.element) : a.offset < b.offset
-        }
-        .map(\.element)
-    }
 
     /// A title as the card says it: the middle-school tag dropped, as the mock does, since a school's own page
     /// says its level. Every other level's tag stays.
@@ -61,42 +32,69 @@ nonisolated enum SchoolEvents {
         title.hasSuffix(" · MS") ? String(title.dropLast(5)) : title
     }
 
-    /// The segment an event is in, by Town days from `now`; nil for one before yesterday.
-    static func segment(_ event: SchoolEvent, now: Date) -> SchoolDay? {
-        switch Town.days(from: now, to: event.day) {
-        case -1: .yesterday
-        case 0: .today
-        case 1...: .upcoming
-        default: nil
+    /// One chip per activity with an Event from today on, soonest next Event first (the feed's order).
+    static func chips(_ coming: [SchoolFeed.Card], now: Date) -> [String] {
+        var seen = Set<String>()
+        return coming.compactMap { card in
+            guard let activity = card.activity, !before(card, now: now), seen.insert(activity).inserted else { return nil }
+            return activity
         }
     }
 
-    /// The segment the card opens on: Today, or Upcoming when today has none.
-    static func opening(_ events: [SchoolEvent], now: Date) -> SchoolDay {
-        events.contains { segment($0, now: now) == .today } ? .today : .upcoming
+    /// Before today: yesterday's final, which `school_feed` puts on top.
+    static func before(_ card: SchoolFeed.Card, now: Date) -> Bool {
+        Town.midnight(card.event.eventDate).map { Town.days(from: now, to: $0) < 0 } ?? false
     }
 
-    /// What a segment shows, a heading's day with its events, in the order given.
-    static func days(_ events: [SchoolEvent], on segment: SchoolDay, now: Date) -> [(day: Date, events: [SchoolEvent])] {
-        var days: [(day: Date, events: [SchoolEvent])] = []
-        for event in events where self.segment(event, now: now) == segment {
-            if days.last?.day == event.day { days[days.count - 1].events.append(event) } else { days.append((event.day, [event])) }
+    /// A game gets the big photo card today, and yesterday's final on top in its Final state; every other card is
+    /// small (Jesse, 2026-12-17). A Big game joins them once the app knows which games are Big.
+    static func big(_ card: SchoolFeed.Card, now: Date) -> Bool {
+        guard let game = card.event.game, let day = Town.midnight(card.event.eventDate) else { return false }
+        switch Town.days(from: now, to: day) {
+        case 0: return true
+        case -1: return game.final != nil
+        default: return false
         }
-        return days
     }
 
-    /// The events before "See all" (Jesse, 2026-11-12), so search and the activities stay near the top.
-    static let shown = 5
+    /// An activity as its chip and title row say it: "Boys Basketball 6-8" is "Boys Basketball", "PTO (Kennedy
+    /// Community School Parent Teacher Organization)" is "PTO", "Boys/Girls Nordic Skiing" is "Nordic Skiing".
+    static func name(_ activity: String) -> String {
+        let name = activity
+            .replacingOccurrences(of: #"\s*\(.*\)"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+(Grade\s+)?\d+(-\d+)?$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^Boys/Girls\s+"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        // The league's "Hockey - Girls" as a person says it: "Girls Hockey".
+        return name.isEmpty ? activity : TeamSeasonWords.sportName(name)
+    }
 
-    /// The first `count` events of `days`, each with its day's heading; a day cut short keeps the ones that fit.
-    static func first(_ count: Int, of days: [(day: Date, events: [SchoolEvent])]) -> [(day: Date, events: [SchoolEvent])] {
-        var left = count
-        var kept: [(day: Date, events: [SchoolEvent])] = []
-        for day in days where left > 0 {
-            kept.append((day.day, Array(day.events.prefix(left))))
-            left -= min(left, day.events.count)
+    /// The card's grey top line: its activity, only when the title doesn't already name it ("Robotics" over
+    /// "Rum River Middle School Rumble"; nothing over "Knowledge Bowl" or "Boys Basketball vs North").
+    static func label(title: String, activity: String?) -> String? {
+        guard let activity else { return nil }
+        let shown = name(activity)
+        let said = title.lowercased()
+        let words = shown.lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count > 2 && !plain.contains($0) }
+        // By its first four letters: "Swim" names "Boys Swimming".
+        return words.contains { said.contains($0.prefix(4)) } ? nil : shown
+    }
+
+    /// Words that name no activity on their own.
+    private static let plain: Set<String> = ["boys", "girls", "team", "club", "and", "the", "competitive", "middle", "school"]
+
+    /// The card's place line on its school's page: a place at the school itself is its room ("Kennedy Community
+    /// School Kennedy Gym" is "Kennedy Gym") or nothing; anywhere else, as the Town card says it, then without its last
+    /// "School" ("Buffalo Lake-Hector-Stewart High"): the line is never cut, and one too long left a pin alone.
+    static func place(_ tries: [String], school: String) -> [String] {
+        guard let first = tries.first, first.localizedCaseInsensitiveContains(school) else {
+            let short = tries.last?.replacingOccurrences(of: #"\s+School$"#, with: "", options: .regularExpression)
+            return tries + [short].compactMap { $0 }.filter { !tries.contains($0) }
         }
-        return kept
+        let rest = first.replacingOccurrences(of: school, with: "", options: .caseInsensitive)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ",").union(.whitespaces))
+        // What follows the school's name after a comma is its town or street, not a room.
+        return rest.isEmpty || first.range(of: school + ",", options: .caseInsensitive) != nil ? [] : [rest]
     }
 }
 
@@ -119,135 +117,6 @@ nonisolated enum SchoolFold {
 @Observable
 final class SchoolFoldBox {
     var progress: CGFloat = 0
-}
-
-/// The school's events: Yesterday, Today and Upcoming over the day's events, in Apple Sports' card.
-struct SchoolEventsCard: View {
-    /// nil while they load.
-    let events: [SchoolEvent]?
-
-    /// The segment picked; nil until a tap, while the card opens where `SchoolEvents.opening` says.
-    @State private var picked: SchoolDay?
-    /// Every event of the segment, after "See all"; its first `SchoolEvents.shown` before.
-    @State private var all = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // Each minute, so a card left open past midnight moves its days along.
-        TimelineView(.everyMinute) { context in
-            let now = context.date
-            let segment = picked ?? SchoolEvents.opening(events ?? [], now: now)
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    ForEach(SchoolDay.allCases, id: \.self) { day in
-                        Button { picked = day; all = false } label: {
-                            Text(day.word)
-                                .font(.displaySemi(17))
-                                .foregroundStyle(Hue.nameOnDark.opacity(day == segment ? 1 : 0.5))
-                                .frame(maxWidth: .infinity, minHeight: SchoolMetric.rowHeight)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.press(.squish))
-                        .accessibilityAddTraits(day == segment ? .isSelected : [])
-                    }
-                }
-                .overlay(alignment: .bottom) { SchoolRule() }
-                .padding(.horizontal, SchoolMetric.segmentInset)
-                content(segment, now: now)
-            }
-        }
-        .padding(.vertical, SchoolMetric.cardPad)
-        .schoolCard()
-        // The skeleton cross-fades into what was read (design.md, Loading).
-        .animation(Motion.smooth, value: events == nil)
-    }
-
-    @ViewBuilder
-    private func content(_ segment: SchoolDay, now: Date) -> some View {
-        if let events {
-            let days = SchoolEvents.days(events, on: segment, now: now)
-            VStack(spacing: 0) {
-                if days.isEmpty {
-                    Text(segment.empty)
-                        .font(.displaySemi(20))
-                        .foregroundStyle(Hue.nameOnDark)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 34)
-                }
-                ForEach(all ? days : SchoolEvents.first(SchoolEvents.shown, of: days), id: \.day) { day in
-                    Text(TeamPage.day(day.day))
-                        .font(.sansSemibold(13))
-                        .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, SchoolMetric.rowPad)
-                        .padding(.top, 12)
-                        .padding(.bottom, 2)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(day.events) { row($0) }
-                }
-                if days.flatMap(\.events).count > SchoolEvents.shown {
-                    Button(all ? "Show less" : "See all") {
-                        withAnimation(reduceMotion ? nil : Motion.smooth) { all.toggle() }
-                    }
-                    .font(.sansSemibold(15))
-                    .foregroundStyle(Hue.nameOnDark)
-                    .frame(maxWidth: .infinity, minHeight: MeetupPillStyle.minTarget, alignment: .leading)
-                    .padding(.horizontal, SchoolMetric.rowPad)
-                    .buttonStyle(.press(.squish))
-                }
-            }
-            .transition(.opacity)
-        } else {
-            // Rows in the card's own shape while they load.
-            VStack(alignment: .leading, spacing: 16) {
-                SkeletonLine(widthFraction: 0.3, height: 12)
-                ForEach(0..<3, id: \.self) { _ in
-                    HStack(spacing: 12) {
-                        SkeletonCircle(diameter: SchoolMetric.icon)
-                        SkeletonLine(widthFraction: 0.65, height: 16)
-                    }
-                }
-            }
-            .padding(.horizontal, SchoolMetric.rowPad)
-            .padding(.vertical, 16)
-            .opacity(0.25)
-            .shimmering()
-            .accessibilityHidden(true)
-            .transition(.opacity)
-        }
-    }
-
-    private func row(_ event: SchoolEvent) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: event.symbol)
-                .font(.glyph(17, weight: .regular))
-                .foregroundStyle(Hue.nameOnDark)
-                .frame(width: SchoolMetric.icon)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(event.title)
-                    .font(.sansSemibold(16))
-                    .foregroundStyle(Hue.nameOnDark)
-                    .lineLimit(1)
-                if let location = event.location {
-                    Text(location)
-                        .font(.sans(13))
-                        .foregroundStyle(Hue.nameOnDark.opacity(0.5))
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let time = event.time {
-                Text(time)
-                    .font(.sansSemibold(15))
-                    .foregroundStyle(Hue.nameOnDark)
-                    .fixedSize()
-            }
-        }
-        .padding(.horizontal, SchoolMetric.rowPad)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// The school page's one hairline: between the segments and the days, and between an activity's rows (the mock's

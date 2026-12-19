@@ -102,3 +102,25 @@ test('the Town feed\'s rules: never a hidden, held, refused, muted or blocked po
   await db.exec('delete from private.blocks');
   assert.deepEqual(await ids('Hill', YOU), [shown, hidden]);
 });
+
+// One post by its id (`get_post`, BP app backlog 20): the bell's "You posted." row opens it past the feed's loaded
+// cards, by the same rules.
+test('one post by its id, as the Town feed sends it and by its rules', async () => {
+  await db.exec('reset role; delete from public.club_events');
+  const mine = await posted(ME, 'Flowers on my walk', 24 * 3);
+  const friends = await posted(ME, 'Just friends', 2, { friends_only: true });
+  const held = await posted(ME, 'Waiting for the check', 1, { status: 'pending' });
+  const one = async (id, who, role = 'authenticated') => {
+    await as(role, who);
+    const rows = (await db.query(`select id, kind, poster->>'name' as name from public.get_post($1)`, [id])).rows;
+    await db.exec('reset role');
+    return rows;
+  };
+  assert.deepEqual(await one(mine, ME), [{ id: mine, kind: 'post', name: 'Marlene Ostendorf' }]);
+  assert.equal((await one(friends, PAL)).length, 1, 'a friend sees the Friends-only post');
+  assert.equal((await one(friends, YOU)).length, 0, 'a stranger doesn\'t');
+  assert.equal((await one(held, ME)).length, 0, 'never one still waiting');
+  await db.exec(`insert into private.blocks (blocker_id, blocked_id) values ('${ME}', '${YOU}')`);
+  assert.equal((await one(mine, YOU)).length, 0, 'blocked by the poster');
+  await db.exec('delete from private.blocks');
+});

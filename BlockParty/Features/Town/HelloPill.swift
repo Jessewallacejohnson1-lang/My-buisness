@@ -45,6 +45,8 @@ final class HelloPill {
         /// Your Claims Jesse decided in the last 7 days (business-accounts 04); nil when the read failed or you have
         /// no account.
         var claims: @MainActor () async -> [HelloItem.Claim]? = { nil }
+        /// Your Add your business request turned down in the last 7 days (business-accounts 21); nil as `claims`.
+        var requests: @MainActor () async -> [HelloItem.Request]? = { nil }
     }
 
     /// What the day's line is worked out from: your Going, your groups, and the Town feed's cards
@@ -311,6 +313,7 @@ final class HelloPill {
         guard let read = await reads.claims() else { return }
         let now = clock()
         for claim in read { inbox.add(.claim(claim), at: claim.at, now: now) }
+        for request in await reads.requests() ?? [] { inbox.add(.request(request), at: request.at, now: now) }
         askPictures()
     }
 
@@ -408,6 +411,7 @@ extension HelloPill.Reads {
                         FeedCardImageLoader.shared.largest(for: $0) != nil
                     }
             },
-            claims: { try? await ClaimAPI(db: supabase).decided() })
+            claims: { try? await ClaimAPI(db: supabase).decided() },
+            requests: { try? await ClaimAPI(db: supabase).turnedDown() })
     }
 }

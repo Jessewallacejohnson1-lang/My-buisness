@@ -11,6 +11,7 @@ import SwiftUI
 /// more of it", which is as true of an event as of a neighbour's photo (Jesse,
 /// 2026-09-19). What still separates them is the reply — a posting is somebody
 /// talking, so it takes comments; an event is a fact about the town, so it does not.
+/// News takes them as a posting does (Jesse, 2026-12-14, BP app news 03).
 enum FeedActionKind {
     case posting
     case event

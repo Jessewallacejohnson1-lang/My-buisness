@@ -43,6 +43,8 @@ enum Radius {
     /// `references/share-sheet/SPEC.md`).
     static let shareCard: CGFloat = 18
     static let shareFace: CGFloat = 14
+    /// A Town feed News card, Nextdoor's local news card's corners (BP app news 02, `references/news-small-big/`).
+    static let newsCard: CGFloat = 12
     /// A small card's host face, Luma's rounded square (BP app town-feed 87, measured off `references/small-cards/luma-upcoming.jpg`).
     static let hostSquare: CGFloat = 3.5
     /// The Phone and Code steps' boxes, measured off Hinge's (BP app onboarding 44 and 45,

@@ -665,21 +665,28 @@ final class PostOutbox {
     /// and the pill says it didn't go up. `live`: the Town reads again, and the faded card goes once it has. `lines`
     /// start reading with the check, so the line never holds it up. The task is a test's to wait on.
     @discardableResult
-    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads = PostLines.Reads(),
-               ask: @escaping () async -> NewEventCheck, live: @escaping () async -> Void) -> Task<Void, Never> {
+    func check(_ sent: Sent, button: PostReveal, inbox: HelloInbox? = nil, lines: PostLines.Reads? = nil,
+               ask: @escaping () async -> (check: NewEventCheck, kind: String?),
+               live: @escaping () async -> Void) -> Task<Void, Never> {
         self.sent = sent
         let inbox = inbox ?? .shared
+        // Made here, not as the default: its main-actor closures in a default argument are a warning, and GitHub's
+        // build fails on one (docs/rules/swift-traps.md).
+        let lines = lines ?? PostLines.Reads()
         let found = PostLines.Found(lines, post: sent.id)
         #if DEBUG
-        // `-post-answer yes|no`: the answer without asking, for a proof with no live data.
+        // `-post-answer yes|no|yes:<kind>`: the answer without asking, for a proof with no live data.
         let told = LaunchFlags.value(.postAnswer)
-        let asked: () async -> NewEventCheck = told == nil ? ask : { told == "no" ? .declined("Keep it kind.") : .live }
+        let asked: () async -> (check: NewEventCheck, kind: String?) = told == nil ? ask : {
+            told == "no" ? (.declined("Keep it kind."), nil) : (.live, told?.split(separator: ":").dropFirst().first.map(String.init))
+        }
         #else
         let asked = ask
         #endif
         return Task {
-            let answer = await asked()
-            guard self.sent?.id == sent.id else { return }
+            let (answer, kind) = await asked()
+            // A second post sent before this one's answer took the faded card, but this one still gets its check and
+            // its pill (BP app backlog 20); only the card's own state waits for its own post.
             switch answer {
             case .live:
                 Task {
@@ -694,7 +701,8 @@ final class PostOutbox {
                 await button.answer(true) {
                     let context = PostLines.Context(now: lines.now(), photos: sent.photos.count,
                                                     place: sent.placeID.map { ($0, sent.name) }, name: lines.name(),
-                                                    own: found.own, weather: found.weather, town: lines.town())
+                                                    own: found.own, weather: found.weather, town: lines.town(),
+                                                    read: PostLines.Kind(read: kind))
                     inbox.add(.post(HelloItem.Post(sent, up: true, line: PostLines.pick(context, phone: lines.phone))))
                 }
             case .declined(let reason):
@@ -705,9 +713,29 @@ final class PostOutbox {
                     inbox.add(.post(HelloItem.Post(sent, up: false)))
                 }
             case .waiting:
-                self.sent?.state = .waiting
+                if self.sent?.id == sent.id { self.sent?.state = .waiting }
             }
         }
+    }
+
+    /// The post's first photo, decoded as its card draws it (edge to edge) before the faded card gives way to the card
+    /// read back: else that card showed grey while its photo loaded (BP app backlog 20).
+    private static func decodePhoto(_ sent: Sent) async {
+        guard let url = sent.photoURL, let first = sent.photos.first,
+              let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.screen
+        else { return }
+        // The card's shape: the post's own inside 4:5 to 1.91:1, as `TownPost.photoAspect` keeps it.
+        let width = screen.bounds.width, aspect = min(max(first.aspect, 4.0 / 5.0), 1.91)
+        await FeedCardImageLoader.shared.ready(url, box: CGSize(width: width, height: width / aspect), scale: screen.scale)
+    }
+
+    /// `decodePhoto`, for 2 s at most: a stalled download never holds the faded card.
+    static func photoReady(_ sent: Sent, within limit: Duration = .seconds(2)) async {
+        // Whichever ends first finishes the stream (a second finish does nothing); not a task group, which waits for both.
+        let (ended, end) = AsyncStream<Void>.makeStream()
+        Task { await decodePhoto(sent); end.finish() }
+        Task { try? await Task.sleep(for: limit); end.finish() }
+        for await _ in ended {}
     }
 
     /// "This post didn't go up" tapped, on its card or the pill: back into New post. False once it isn't waiting.

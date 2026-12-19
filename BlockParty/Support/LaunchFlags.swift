@@ -265,7 +265,8 @@ nonisolated enum LaunchFlags {
         case newPostWords = "-new-post-words"
         /// `-post-answer yes|no` makes New post's Post save nothing and the check answer as told without being asked, so
         /// the Post button's check and "You posted" (yes; its tap finds no post and opens Town), or its shake and "Your
-        /// post didn't go up" (no, "Keep it kind."), are recorded with no live data (BP app backlog 64).
+        /// post didn't go up" (no, "Keep it kind."), are recorded with no live data (BP app backlog 64). `yes:<kind>`
+        /// answers yes with the post check's kind (`pet`, `sadNews`...), so its line is recorded (backlog 74).
         case postAnswer = "-post-answer"
         /// `-notice-samples` fills the bell's screen and the hello pill's memory with the sample changes (a moved
         /// Kennedy volleyball game, Apollo's Fall Concert and more) and Marlene's sample post naming you 5 minutes ago,
@@ -296,6 +297,10 @@ nonisolated enum LaunchFlags {
         /// a way with no finished account, so "No account found" opens over Log in (BP app onboarding 68); no sheet,
         /// nothing signed in or sent, and Log in another way only closes it.
         case logInNoAccount = "-log-in-no-account"
+        /// `-sign-up-taken` (with `-onboarding -onboarding-account create`): Create account's password is filled and its
+        /// Next answers as an email that already has an account, so "You already have an account" opens (BP app
+        /// onboarding 69); nothing is sent.
+        case signUpTaken = "-sign-up-taken"
         /// `-open-business <place id>` (with `-open-tab search`) pushes that Place's page once Search has read its places,
         /// so a place-photos check needs no scrolling; the id is its
         /// `places.id` or its Google `place_id`, with or without `p:`, and a place with no page of its own opens nothing. Its logo, read from the

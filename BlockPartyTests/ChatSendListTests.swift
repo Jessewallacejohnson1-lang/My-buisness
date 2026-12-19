@@ -2,6 +2,7 @@
 //  ChatSendListTests.swift
 //  BlockPartyTests — Send to (BP app backlog 48): a tap picks a face and a second unpicks it, one Send sends the
 //  Event's card to each pick once in its own chat, a typed message follows the card, and a failed send keeps the picks.
+//  A post goes the same way, by its id (backlog 73).
 //
 
 import XCTest
@@ -16,13 +17,11 @@ final class ChatSendListTests: XCTestCase {
         Neighbor(userId: name, displayName: name, avatarUrl: nil, since: nil, relation: .friends, mutualFriends: 0)
     }
 
-    private func list(_ names: String...) async -> ChatSendList {
+    private func list(_ names: String..., sends: ChatDraft = .event("e1")) async -> ChatSendList {
         let rows = names.map { (kind: "friend", neighbor: Self.friend($0)) }
         let book = FriendsBook(read: { rows }, readDot: { false }, markSeen: {}, write: { _, _ in .friends },
                                hasAccount: { true })
-        let card = FeedCardItem(id: "e1", title: "Fish Fry", dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
-                                goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
-        let list = ChatSendList(card: card, chats: chats, book: book)
+        let list = ChatSendList(sends: sends, chats: chats, book: book)
         await list.load(groups: nil, actions: nil)
         return list
     }
@@ -77,6 +76,18 @@ final class ChatSendListTests: XCTestCase {
         XCTAssertEqual(sent[0]["p_event"] as? String, "e1", "the card first")
         XCTAssertEqual(sent[1]["p_body"] as? String, "See you there!", "then the words, as their own message")
         XCTAssertEqual(sent[1]["p_chat"] as? String, "c-maya", "into the chat the card went to")
+    }
+
+    func testSendingAPostMakesAMessageHoldingThePostsID() async throws {
+        answerSent()
+        let list = await list("Maya", sends: .post("p7"))
+        list.toggle(try target(list, "Maya"))
+        let went = await list.sendPicked(words: "")
+        XCTAssertTrue(went)
+        let sent = try sends()
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(sent[0]["p_event"] as? String, "p7", "the post's id, which the server tells from an Event's")
+        XCTAssertEqual(sent[0]["p_to"] as? String, "Maya")
     }
 
     func testAFailedSendKeepsThePicksAndARetrySendsEachOnce() async throws {

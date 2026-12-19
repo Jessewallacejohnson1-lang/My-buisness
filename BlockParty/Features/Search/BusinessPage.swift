@@ -327,7 +327,10 @@ private struct BusinessPageContent: View {
             }
     }
 
+    /// Once the photo on screen has landed (VoiceOver's Open photos too): before, the viewer opened on black.
     private func openPhotos() {
+        let page = cover.page ?? 0
+        guard photos.indices.contains(page), PhotoPager.isShown(photos[page].url, in: cover.shown) else { return }
         Haptics.light()
         viewerPage = cover.page
         showingPhotos = true

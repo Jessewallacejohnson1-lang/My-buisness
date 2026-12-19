@@ -15,6 +15,34 @@ Reject only with a clear, kind, specific reason the poster can act on, in one sh
 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
+// An everyday post's kind, asked in the same reading as its yes or no (BP app backlog 74): the app's line after a post
+// (references/post-lines/SPEC.md) comes from it. Put after SYSTEM, so the rule still opens with SYSTEM's words.
+const KIND_RULE = `
+
+Also name what kind of everyday post it is, in the same JSON object as "kind", using exactly one of these names, or "none" when no name clearly fits or you are unsure:
+- sadNews: a death, a funeral, an illness, a loss, any sad or hard news
+- lostPet: a pet that is lost or missing
+- found: something or someone's pet that was found and is looking for its owner
+- givingAway: something free to a good home
+- selling: something for sale
+- question: asking neighbors a question or for a recommendation
+- offeringHelp: offering to help neighbors (a ride, shoveling, a hand)
+- thanks: thanking someone
+- birthday: a birthday
+- newBaby: a new baby
+- graduation: a graduation
+- movedHere: the poster just moved to town
+- newHome: the poster has a new home
+- newBusiness: a new business opening
+- sky: a photo whose subject is a sunset, sunrise or the sky
+- nature: a photo whose subject is nature (trees, a lake, a trail, wildlife)
+- pet: a photo whose subject is a pet
+- food: a photo whose subject is food or drink
+- aroundTown: a photo whose subject is a place around town (a street, a building, a park)
+The words decide first: a lost dog with its photo is lostPet, not pet. The last five need a photo, and never apply when people are the photo's subject: then "none".
+
+Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>", "kind": "<one name or none>"}`
+
 // A neighbour's note on a "Wrong info" report (BP app backlog 26): only Block Party's admin reads it, to fix the Event.
 const NOTE_RULE = `You read short notes neighbors add when they report that an Event on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, has wrong information: its time, day, place, or that it was called off. Only Block Party's admin reads these notes.
 
@@ -23,7 +51,7 @@ Reject a note that is abusive, hateful, harassing, threatening, sexual, spam or 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
 // A comment on a neighbour's post (BP app backlog 38): read before anyone else sees it.
-const COMMENT_RULE = `You read comments neighbors leave on each other's posts on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You get the post's words for context, then the comment.
+const COMMENT_RULE = `You read comments neighbors leave on each other's posts on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You get the post's words, or a town News story's headline, for context, then the comment.
 
 Approve a comment that is a plausible reply between neighbors, even when it is short, blunt, joking, only emoji, misspelled or off topic. Reject a comment that is abusive, hateful, harassing, bullying, threatening, sexual, spam, advertising or a scam, or that gives a person's private details (a phone number, a home address, an email).
 
@@ -150,7 +178,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
 
   // The model's yes or no under one rule, on the facts and photo links it is shown, read here and never taken from
   // the caller; null when it gave no answer.
-  const verdict = async (system: string, facts: string, links: unknown[] = []): Promise<{ ok: boolean, reason: string } | null> => {
+  const verdict = async (system: string, facts: string, links: unknown[] = []): Promise<{ ok: boolean, reason: string, kind?: string } | null> => {
     const content: any[] = [{ type: 'text', text: facts }]
     // Every photo, in the poster's order (BP app town-feed 46): one alone as before, several each after its number.
     const photos = links.filter((u) => typeof u === 'string')
@@ -179,7 +207,9 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       const match = text.match(/\{[\s\S]*\}/)
       if (!match) { console.error('moderate-post: no JSON in', text.slice(0, 200)); return null }
       const parsed = JSON.parse(match[0])
-      return { ok: !!parsed.ok, reason: String(parsed.reason ?? '') }
+      // The post's kind (backlog 74) as the model named it: the app keeps the names it knows.
+      return { ok: !!parsed.ok, reason: String(parsed.reason ?? ''),
+        ...(typeof parsed.kind === 'string' && parsed.kind !== 'none' ? { kind: parsed.kind } : {}) }
     } catch (err) {
       console.error('moderate-post: model call failed', String(err).slice(0, 200))
       return null
@@ -232,11 +262,13 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     const { data: e } = await admin.from('club_events')
       .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos, as_place, as_page').eq('id', id).single()
     if (!e) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
-    const said = await verdict(SYSTEM, postFacts(e, await postedBy(admin, e)), photosOf(e))
+    // An everyday post is also asked its kind (backlog 74); an Event is not.
+    const said = await verdict(e.kind === 'post' ? SYSTEM + KIND_RULE : SYSTEM, postFacts(e, await postedBy(admin, e)), photosOf(e))
     if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (said.ok) {
       const { error: up } = await admin.from('club_events').update({ status: 'approved' }).eq('id', id).eq('status', 'pending')
-      return up ? reply({ ok: false, reason: 'Could not auto-check.' }, 502) : reply({ ok: true, reason: '' })
+      return up ? reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+        : reply({ ok: true, reason: '', ...(e.kind === 'post' && said.kind ? { kind: said.kind } : {}) })
     }
     await admin.from('club_events').update({ status: 'rejected', review_reason: 'declined' }).eq('id', id)
     // Every photo's file goes with it, the later ones too (town-feed 46).
@@ -365,9 +397,12 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (claimed === 'limit') return reply({ ok: false, reason: 'Not checked.' }, 429)
     if (claimed !== 'claimed') return reply({ ok: false, reason: 'Not checked.' }, 409)
-    const { data: c } = await admin.from('event_comments').select('body, event_id').eq('id', id).single()
-    const { data: e } = c ? await admin.from('club_events').select('title').eq('id', c.event_id).single() : { data: null }
-    const said = c ? await verdict(COMMENT_RULE, `Post: ${e?.title || '(just a photo)'}\nComment: ${c.body}`) : null
+    const { data: c } = await admin.from('event_comments').select('body, event_id, news_id').eq('id', id).single()
+    // A comment on a News (BP app news 03) reads with the News's headline.
+    const { data: e } = !c ? { data: null }
+      : c.news_id ? await admin.from('board_items').select('title').eq('id', c.news_id).single()
+      : await admin.from('club_events').select('title').eq('id', c.event_id).single()
+    const said = c ? await verdict(COMMENT_RULE, `${c.news_id ? 'News' : 'Post'}: ${e?.title || '(just a photo)'}\nComment: ${c.body}`) : null
     if (!said) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     const { error: up } = await admin.from('event_comments').update({ status: said.ok ? 'shown' : 'declined' })
       .eq('id', id).eq('status', 'pending')

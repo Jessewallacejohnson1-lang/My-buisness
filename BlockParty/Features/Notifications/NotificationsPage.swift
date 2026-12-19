@@ -206,26 +206,34 @@ private struct NamedRow: View {
     let now: Date
 
     var body: some View {
-        NavigationLink(value: PostRoute(post: named.post, comments: named.opensComments)) {
-            HStack(spacing: NoticeMetric.gap) {
-                Avatar(named.photo, size: NoticeMetric.face, outlined: true)
-                Text("\(who) \(named.words) \(Text(DateHelpers.ago(named.when, now: now)).foregroundStyle(Hue.inkSecondary))")
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.ink)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let photo = named.post.photo {
-                    FeedCardURLPhoto(url: photo, loadingFill: Hue.fill)
-                        .frame(width: NoticeMetric.face, height: NoticeMetric.face)
-                        .clipShape(RoundedRectangle(cornerRadius: NoticeMetric.thumbRadius, style: .continuous))
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, FriendsMetric.side)
-            .padding(.vertical, NoticeMetric.rowPad)
-            .contentShape(Rectangle())
+        if let post = named.post {
+            NavigationLink(value: PostRoute(post: post, comments: named.opensComments)) { row }
+                .buttonStyle(.press(.row))
+        } else if let news = named.news {
+            // A comment on a News (BP app news 03): its page, comments up.
+            NavigationLink(value: NewsRoute(news: news, comments: named.opensComments)) { row }
+                .buttonStyle(.press(.row))
         }
-        .buttonStyle(.press(.row))
+    }
+
+    private var row: some View {
+        HStack(spacing: NoticeMetric.gap) {
+            Avatar(named.photo, size: NoticeMetric.face, outlined: true)
+            Text("\(who) \(named.words) \(Text(DateHelpers.ago(named.when, now: now)).foregroundStyle(Hue.inkSecondary))")
+                .font(.sans(15))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let photo = named.thumbnail {
+                FeedCardURLPhoto(url: photo, loadingFill: Hue.fill)
+                    .frame(width: NoticeMetric.face, height: NoticeMetric.face)
+                    .clipShape(RoundedRectangle(cornerRadius: NoticeMetric.thumbRadius, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, FriendsMetric.side)
+        .padding(.vertical, NoticeMetric.rowPad)
+        .contentShape(Rectangle())
     }
 
     /// "**Ana**", or "**Ana** and **2 others**".
@@ -347,10 +355,10 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
-        // Your post, up (backlog 64): its own page while the Town feed has it.
+        // Your post, up (backlog 64): its own page, from the Town feed or read by its id (backlog 20).
         case .post(let post):
-            if post.up, let found = townFeed.post(post.id) {
-                NavigationLink(value: PostRoute(post: found)) { padded(words).contentShape(Rectangle()) }
+            if post.up {
+                Button { shell.openPost(post.id) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)
@@ -374,6 +382,10 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
+        // Your request turned down (business-accounts 21): Add your business at Find, to send a new one.
+        case .request:
+            Button { shell.open(hello: .addBusiness) } label: { padded(words).contentShape(Rectangle()) }
+                .buttonStyle(.press(.row))
         }
     }
 

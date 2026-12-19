@@ -88,4 +88,16 @@ final class EventCalendarModelTests: XCTestCase {
         XCTAssertEqual(model.friendGames(without: feed, hides: hides, now: Town.midnight("2027-01-11")!).map(\.id), [],
                        "never one that's over")
     }
+
+    /// Backlog 20: Not interested takes its Event off every screen the calendar feeds at once, Mute all its host's; the
+    /// days follow.
+    func testAHideLeavesTheCalendarAtOnce() {
+        let model = EventCalendarModel(supabase: Supabase(auth: FakeTokenProvider(), send: FakeServer().send))
+        model.show([game("kept"), game("hidden"), game("muted-1", host: "Sartell"), game("muted-2", host: "Sartell")],
+                   now: Date())
+        model.drop(FeedHide(id: "hidden", hostName: "Apollo", mute: false))
+        model.drop(FeedHide(id: "muted-1", hostName: "Sartell", mute: true))
+        XCTAssertEqual(model.events?.map(\.id), ["kept"])
+        XCTAssertEqual(model.days?.values.flatMap { $0 }.map(\.id), ["kept"], "the Week's days too")
+    }
 }

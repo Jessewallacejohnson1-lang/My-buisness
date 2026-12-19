@@ -423,6 +423,13 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var photoIsFlyer = false
     /// Every picture of its post in order, its photo first, when it has several (town-feed 77): its page swipes them.
     var photos: [URL] = []
+    /// The Town feed says draw it small though it has its photo: a Big News at your third look (BP app news 02).
+    var small = false
+    /// Its shown comments, as the read sent them (BP app news 03); its card's pill counts its thread once read.
+    var comments = 0
+
+    /// The Town feed's large News card, with its photo; else the small one (BP app news 02, Nextdoor's local news).
+    var large: Bool { photo != nil && !small }
 
     /// What the Town card sets as its title: the headline, else the facts stand in for it.
     var headline: String {
@@ -666,11 +673,8 @@ struct TeamProfile: Decodable, Hashable {
     let games: [Game]
     /// Every activity the school lists, in its order (school-activities 02); empty from an older read.
     var activities: [Activity] = []
-    /// The school's events from yesterday on, each once, on the first of its activities (school-search 06); empty
-    /// from an older read.
-    var events: [ActivityEvent] = []
 
-    private enum CodingKeys: String, CodingKey { case id, name, short, logo, colors, games, activities, events }
+    private enum CodingKeys: String, CodingKey { case id, name, short, logo, colors, games, activities }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -681,7 +685,6 @@ struct TeamProfile: Decodable, Hashable {
         colors = try c.decodeIfPresent([String].self, forKey: .colors)
         games = try c.decode([Game].self, forKey: .games)
         activities = (try? c.decodeIfPresent([Activity].self, forKey: .activities)) ?? []
-        events = (try? c.decodeIfPresent([ActivityEvent].self, forKey: .events)) ?? []
     }
 
     /// One of the school's activities: "Girls Soccer", its note ("St. Cloud Crush co-op"), whether
@@ -701,17 +704,6 @@ struct TeamProfile: Decodable, Hashable {
             let date: String
             let time: String?
         }
-    }
-
-    /// One of an activity's coming events (`activity_events`), or one of the school's (`events`), which names its
-    /// activity.
-    struct ActivityEvent: Decodable, Hashable, Identifiable {
-        let id: String
-        let title: String
-        let date: String
-        let time: String?
-        let location: String?
-        var activity: String? = nil
     }
 
     struct Game: Decodable, Hashable, Identifiable {

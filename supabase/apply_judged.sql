@@ -33,7 +33,7 @@ begin
     cross join lateral jsonb_to_record(a.item) as x(status text, title text, event_date date,
       start_time text, end_at timestamptz, all_day boolean, location text, description text,
       source_name text, source_url text, source_uid text, category text, shows_from date,
-      place_entry_id text, sport text, team_ids text[], occasion text,
+      place_entry_id text, sport text, team_ids text[], meet_teams text[], occasion text,
       followers_only boolean, activity_team text, activity_name text, price text, ages text, signup_by date, gender text, for_gender text,
       collab_entry_ids text[], source_words text, about_written_at timestamptz, photo_checked_at timestamptz)
   ), listed as (
@@ -69,6 +69,7 @@ begin
       shows_from = case when l.item ? 'shows_from' then l.shows_from else e.shows_from end,
       sport = case when l.item ? 'sport' then l.sport else e.sport end,
       team_ids = case when l.item ? 'team_ids' then l.team_ids else e.team_ids end,
+      meet_teams = case when l.item ? 'meet_teams' then l.meet_teams else e.meet_teams end,
       occasion = case when l.item ? 'occasion' then l.occasion else e.occasion end,
       followers_only = case when l.item ? 'followers_only' then l.followers_only else e.followers_only end,
       activity_team = case when l.item ? 'activity_team' then l.activity_team else e.activity_team end,
@@ -79,11 +80,11 @@ begin
   ), added as (
     insert into public.club_events (status, kind, title, event_date, start_time, end_at, all_day,
       location, description, source_name, source_url, source_uid, category, shows_from, place_entry_id,
-      sport, team_ids, occasion, followers_only, activity_team, activity_name, price, ages, for_gender, collab_entry_ids,
+      sport, team_ids, meet_teams, occasion, followers_only, activity_team, activity_name, price, ages, for_gender, collab_entry_ids,
       source_words, signup_by)
     select x.status, 'event', x.title, x.event_date, x.start_time, x.end_at, x.all_day, x.location,
       x.description, x.source_name, x.source_url, x.source_uid, x.category, x.shows_from, x.place_entry_id,
-      x.sport, x.team_ids, x.occasion, coalesce(x.followers_only, false), x.activity_team, x.activity_name,
+      x.sport, x.team_ids, x.meet_teams, x.occasion, coalesce(x.followers_only, false), x.activity_team, x.activity_name,
       nullif(x.price, ''), nullif(x.ages, ''), nullif(x.gender, ''), coalesce(x.collab_entry_ids, '{}'),
       nullif(x.source_words, ''), x.signup_by
     from given as x

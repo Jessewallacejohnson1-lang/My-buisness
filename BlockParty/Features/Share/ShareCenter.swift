@@ -94,6 +94,23 @@ struct SharePayload: Identifiable {
     var eventID: String?
     /// The Event itself: what a face in the people row sends (BP app five-tabs 05).
     var card: FeedCardItem?
+    /// A neighbour's post: what a face in the people row sends (BP app backlog 73).
+    var post: SentPost?
+
+    struct SentPost {
+        let id: String
+        /// Only its poster's friends can open it: it goes one to one, to them alone, and only from its poster
+        /// (Jesse at backlog 73's Check-in 1).
+        let friendsOnly: Bool
+        let mine: Bool
+    }
+
+    /// What the people row sends, if anything: an Event, or a post anyone it reaches can open.
+    var sends: ChatDraft? {
+        if let card { return .event(card.id) }
+        guard let post, !post.friendsOnly || post.mine else { return nil }
+        return .post(post.id)
+    }
 
     init(story: ShareStory, shareText: String) {
         self.story = story
@@ -331,10 +348,12 @@ final class ShareCenter: ObservableObject {
 extension SharePayload {
     /// A neighbour's post: its words over its photo, the poster's name and picture; from its card's share and from the
     /// pill's Send after Post (BP app backlog 72).
-    static func post(words: String, name: String, photo: URL?, face: URL?) -> SharePayload {
-        SharePayload(story: ShareStory(title: words.isEmpty ? name : words, line: name, photo: photo,
-                                       mark: .of(face: face, name: name)),
-                     shareText: words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(words)")
+    static func post(words: String, name: String, photo: URL?, face: URL?, sends: SentPost? = nil) -> SharePayload {
+        var payload = SharePayload(story: ShareStory(title: words.isEmpty ? name : words, line: name, photo: photo,
+                                                     mark: .of(face: face, name: name)),
+                                   shareText: words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(words)")
+        payload.post = sends
+        return payload
     }
 
     static func event(title: String, dateLabel: String, time: String?, location: String?) -> SharePayload {
