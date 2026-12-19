@@ -69,6 +69,8 @@ extension FeedCardItem {
 
 /// The row's shape, its picture and words given.
 struct SmallCardLayout<Picture: View, Words: View>: View {
+    /// The divider: the hairline on paper, a school page's light line on its colour.
+    var divider = Hue.hairline
     @ViewBuilder let picture: Picture
     @ViewBuilder let words: Words
 
@@ -81,7 +83,7 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
                 .padding(.trailing, SmallCardMetric.side)
                 .padding(.bottom, SmallCardMetric.bottom)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
+                    Rectangle().fill(divider).frame(height: SmallCardMetric.divider)
                 }
         }
         .padding(.top, SmallCardMetric.top - TownFeedMetric.cardGap)
@@ -149,6 +151,8 @@ struct SmallEventCard: View {
     /// The clock its when line goes by: the column's, which ticks each minute.
     var now = Date()
     var onShare: (() -> Void)? = nil
+    /// On a school's page (BP app school-feed 02): its look there; nil is the Town feed's.
+    var school: SmallCardSchool? = nil
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -160,7 +164,7 @@ struct SmallEventCard: View {
 
     var body: some View {
         Group {
-            SmallCardLayout {
+            SmallCardLayout(divider: school == nil ? Hue.hairline : SmallCardSchool.divider) {
                 picture
                     .overlay(alignment: .bottom) {
                         if actions.going(item).isGoing {
@@ -195,8 +199,18 @@ struct SmallEventCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
     }
 
-    /// Its own picture, else its Place's, else the host's logo, else its first letter.
+    /// Its own picture, else its Place's, else the host's logo, else its first letter; a game on a school's page, its
+    /// two teams.
+    @ViewBuilder
     private var picture: some View {
+        if school != nil, let game = item.game, game.teams.count == 2 {
+            SchoolGamePicture(game: game)
+        } else {
+            ownPicture
+        }
+    }
+
+    private var ownPicture: some View {
         let host = item.hostMark
         let face = host.picture
         let logo: URL? = {
@@ -213,7 +227,14 @@ struct SmallEventCard: View {
     private func words(now: Date) -> some View {
         let host = item.hostMark
         let price = PlaceEvents.priceTag(item.price)
-        if !host.name.isEmpty || price != nil {
+        if let school {
+            if let label = school.label {
+                Text(label)
+                    .font(.sans(13))
+                    .foregroundStyle(secondary)
+                    .lineLimit(1)
+            }
+        } else if !host.name.isEmpty || price != nil {
             HStack(spacing: SmallCardMetric.faceGap) {
                 if !host.name.isEmpty {
                     HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear,
@@ -227,9 +248,9 @@ struct SmallEventCard: View {
                 if let price { SmallCardTag(text: price) }
             }
         }
-        Text(item.title)
+        Text(school?.title ?? item.title)
             .font(.sansMedium(17))
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(school == nil ? Hue.ink : SmallCardSchool.title)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
             .padding(.top, SmallCardMetric.titleTop)
@@ -237,14 +258,14 @@ struct SmallEventCard: View {
         if let when = item.cardWhen(at: now) {
             line("clock", when.text, now: item.isNow(at: now))
         }
-        let place = Self.place(item)
+        let place = school?.place ?? Self.place(item)
         if !place.isEmpty {
             HStack(spacing: SmallCardMetric.glyphGap) {
                 PinGlyph()
-                    .stroke(Hue.rowGlyph, lineWidth: 1.3)
+                    .stroke(glyphInk, lineWidth: 1.3)
                     .frame(width: 11, height: 13.5)
                     .frame(width: SmallCardMetric.face)
-                SmallLine(tries: place).font(.sans(15)).foregroundStyle(Hue.inkSecondary)
+                SmallLine(tries: place).font(.sans(15)).foregroundStyle(secondary)
             }
             .padding(.top, SmallCardMetric.lineGap)
         }
@@ -269,7 +290,7 @@ struct SmallEventCard: View {
                 glyph(glyphName)
                 Text(text)
                     .font(.sans(15))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(secondary)
                     .lineLimit(1)
             }
         }
@@ -278,14 +299,74 @@ struct SmallEventCard: View {
     private func glyph(_ name: String) -> some View {
         Image(systemName: name)
             .font(.sans(14))
-            .foregroundStyle(Hue.rowGlyph)
+            .foregroundStyle(glyphInk)
             .frame(width: SmallCardMetric.face)
     }
 
+    /// The when and place words, and their glyphs: the Town feed's greys, a school page's light on its colour.
+    private var secondary: Color { school == nil ? Hue.inkSecondary : SmallCardSchool.secondary }
+    private var glyphInk: Color { school == nil ? Hue.rowGlyph : SmallCardSchool.glyph }
+
     private func spoken(now: Date) -> String {
-        [item.title, item.cardWhen(at: now)?.spoken, Self.place(item).first, item.hostName.isEmpty ? nil : item.hostName,
+        [school?.label, school?.title ?? item.title, item.cardWhen(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
          PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
             .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// A small card on a school's page (BP app school-feed 02, Mock 4): the Town feed's colours made light on the school's
+/// dark colour, its activity in place of the host when the title doesn't name it, and its place as the page says it.
+struct SmallCardSchool {
+    /// "Robotics", over a title that doesn't say it; nil says nothing.
+    let label: String?
+    let title: String
+    /// Where, as `SmallEventCard.place` tries it; empty says nothing.
+    let place: [String]
+
+    static let title = Hue.nameOnDark
+    static let secondary = Hue.nameOnDark.opacity(0.6)
+    static let glyph = Hue.nameOnDark.opacity(0.4)
+    static let divider = Hue.nameOnDark.opacity(0.12)
+}
+
+/// A game's square on a school's page (Mock 4): the two teams' colours split on the diagonal, the host's top left,
+/// each team's logo 38 pt in its corner.
+struct SchoolGamePicture: View {
+    let game: Game
+
+    static let logo: CGFloat = 38
+
+    var body: some View {
+        let colors = GameMatchup.splitColors(game.teams).map { $0.map { Color(hex: $0) } ?? Hue.poster }
+        ZStack {
+            colors[1]
+            colors[0].clipShape(HostHalf())
+            LogoDisc(logo: game.teams[0].logo, initial: game.teams[0].initial, logoSide: Self.logo,
+                     letter: .display(20), fits: true, disc: false, lift: .page)
+                .frame(width: Self.logo, height: Self.logo)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(4)
+            LogoDisc(logo: game.teams[1].logo, initial: game.teams[1].initial, logoSide: Self.logo,
+                     letter: .display(20), fits: true, disc: false, lift: .page)
+                .frame(width: Self.logo, height: Self.logo)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .padding(4)
+        }
+        .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+        .clipShape(RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous))
+        .environment(\.colorScheme, .light)
+    }
+
+    /// The top-left half, cut corner to corner.
+    private struct HostHalf: Shape {
+        func path(in r: CGRect) -> Path {
+            Path { p in
+                p.move(to: CGPoint(x: r.minX, y: r.minY))
+                p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+                p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+                p.closeSubpath()
+            }
+        }
     }
 }
 

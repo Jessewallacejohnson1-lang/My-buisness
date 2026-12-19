@@ -78,9 +78,10 @@ enum SampleAnswers {
         if let built { return try? JSONSerialization.data(withJSONObject: built, options: .fragmentsAllowed) }
         if let answer = saved.answers[key(request)] { return moved(answer, days: Town.days(from: saved.day, to: now)) }
         // Reads open to everyone that find nothing for a sample: its Event's parts, places and player lines, its
-        // place's name, a post's comments, a Group's Calendar, a school activity's Events.
+        // place's name, a post's comments, a Group's Calendar, a school's Events.
         return switch path {
-        case "rpc/get_event_parts", "rpc/get_post_comments", "rpc/get_group_events", "rpc/activity_events": Data("[]".utf8)
+        case "rpc/get_event_parts", "rpc/get_post_comments", "rpc/get_group_events": Data("[]".utf8)
+        case "rpc/school_feed": Data(#"{"coming": [], "past": []}"#.utf8)
         case "club_events" where query.contains("more_places") || query.contains("player_stats"): Data("[]".utf8)
         case "rpc/event_place_name", "rpc/get_group_calendar": Data("null".utf8)
         default: nil

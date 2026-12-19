@@ -96,6 +96,9 @@ final class AccountForm {
     private var passwordSaved = false
     /// The line under the boxes: why the server said no.
     private(set) var message: String?
+    /// Create account's email already has a finished account: "You already have an account" is up, in place of a
+    /// line and a shake (BP app onboarding 69).
+    var taken = false
     /// Bumped on each no, for the Next bar's shake.
     private(set) var refusals = 0
     /// Continue with Apple or Google (onboardings 25, 39), on the Welcome and Log in: whose sheet is up, or whose
@@ -174,8 +177,12 @@ final class AccountForm {
             refused = await logIn(auth: auth)
         case .create where !auth.hasAccount:
             codeFor = nil
+            #if DEBUG
+            if LaunchFlags.has(.signUpTaken) { message = nil; taken = true; return }
+            #endif
             let made = await auth.signUp(email: mail, password: password)
             if made.needsCode { askForCode(after: .create) }
+            if made.error == AuthStore.Words.taken { message = nil; taken = true; return }
             refused = made.error
         case .logIn, .create:
             refused = nil

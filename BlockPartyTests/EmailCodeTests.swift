@@ -77,12 +77,31 @@ final class EmailCodeTests: XCTestCase {
         XCTAssertEqual(paths(server), ["POST signup", "POST verify", "PUT user", "PUT user"], "the code isn't sent twice")
     }
 
-    func testAnEmailThatAlreadyHasAnAccountSaysLogInInstead() async {
-        let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
-        server.answers["signup"] = .init(body: #"{"id":"made-up","email":"avery@example.com","identities":[]}"#)
-        await form.submit(.create, auth: auth) { XCTFail("went on"); return nil }
-        XCTAssertEqual(form.message, AuthStore.Words.taken)
-        XCTAssertNil(form.codeFor)
+    /// GoTrue's stand-in user and its email_exists no both open "You already have an account" (onboarding 69), with no
+    /// line under the boxes and no shake.
+    func testAnEmailThatAlreadyHasAnAccountAsksForTheSheet() async {
+        for answer in [FakeServer.Answer(body: #"{"id":"made-up","email":"avery@example.com","identities":[]}"#),
+                       FakeServer.Answer(status: 422, body: #"{"code":422,"error_code":"email_exists"}"#)] {
+            let server = FakeServer(), auth = AuthStore(send: server.send), form = form()
+            server.answers["signup"] = .init(status: 503)
+            await form.submit(.create, auth: auth) { XCTFail("went on"); return nil }
+            XCTAssertEqual(form.message, AuthStore.Words.offline)
+            server.answers["signup"] = answer
+            await form.submit(.create, auth: auth) { XCTFail("went on"); return nil }
+            XCTAssertTrue(form.taken)
+            XCTAssertNil(form.message, "an earlier line doesn't stay behind the sheet")
+            XCTAssertEqual(form.refusals, 1, "no shake for taken")
+            XCTAssertNil(form.codeFor)
+        }
+    }
+
+    /// The sheet never tells a stranger which way this account was made.
+    func testTheTakenSheetNamesNoWay() {
+        for words in [TakenEmailSheet.title, TakenEmailSheet.words] {
+            for way in ["Apple", "Google", "Facebook", "password", "email"] {
+                XCTAssertFalse(words.localizedCaseInsensitiveContains(way), "\(words) names \(way)")
+            }
+        }
     }
 
     func testLogInWithACodeNeverTypedSendsOneAndAsksForIt() async {

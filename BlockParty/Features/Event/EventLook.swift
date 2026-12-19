@@ -89,6 +89,10 @@ enum EventLook {
     /// The two big buttons: 73 pt with full round ends, 14 apart, 20 under the lines, a 22 pt glyph over the word.
     static let button: CGFloat = 73
     static let buttonGap: CGFloat = 14
+    /// The photo page's weather row (inside-cards 42, the mock's A): 6 under the date and place, the pill 8 from
+    /// Apple's chip.
+    static let weatherRowTop: CGFloat = 6
+    static let weatherRowGap: CGFloat = 8
     static let buttonsTop: CGFloat = 20
     static let buttonGlyph: CGFloat = 22
     static let buttonWord: CGFloat = 16

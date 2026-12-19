@@ -1152,7 +1152,11 @@ def games(listings, today):
             title, uid = name, f"mshsl:meet:{first['family'].lower()}:{first['day']}:{first['venue'].lower()}"
             game = about = None
             if host in school_team and not PLAYOFF.search(title):
-                mark = {"followers_only": True, "activity_team": school_team[host]}
+                # Its sport too, as a school's own calendar names it ("Boys Hockey"), so a follower of that one team of
+                # the school sees it, and the school's own copy of the meet is known as the same one (town-feed 95).
+                sports = {l["sport"] for l in ls}
+                mark = {"followers_only": True, "activity_team": school_team[host],
+                        "activity_name": sports.pop() if len(sports) == 1 else first["family"]}
             when = min(ls, key=lambda l: league_start(l["day"], l["time"])[::-1])  # timed first, earliest
         else:
             pair, act = (first["team"], first["opponent"]), first["activity"]
@@ -2691,6 +2695,7 @@ def t_league_meet_is_its_hosts_followers():
     mark = lambda i: (i.get("followers_only"), i.get("activity_team"))
     rows = {i["title"]: i for i in games(league_sample(), LEAGUE_DAY)[0]}
     assert mark(rows["Central Lakes Conference Swim Meet"]) == (True, "sartell"), rows["Central Lakes Conference Swim Meet"]
+    assert rows["Central Lakes Conference Swim Meet"]["activity_name"] == "Girls Swim", "its sport, for a team's followers"
     assert mark(rows["Section 6A Girls Swim Meet"]) == (None, None), "a playoff meet is everyone's"
     assert mark(rows["Sartell Girls Soccer vs St. Cloud"]) == (None, None), "a game goes by its two teams"
     sports = {154: ("Wrestling", "Wrestling", "2026-11-16", "2027-03-07")}
@@ -2699,7 +2704,8 @@ def t_league_meet_is_its_hosts_followers():
     read = lambda src: games(league_listings(tri, sports, {"_name": "Kimball Area High School"},
                                              {"url": f"{LEAGUE}/group/284/full-schedule", **src}, date(2026, 11, 29)),
                              date(2026, 11, 29))[0]
-    assert [(i["title"], *mark(i)) for i in read({"team": "Kimball Area"})] == [("Triangular: Wrestling", True, "kimball")]
+    assert [(i["title"], *mark(i), i["activity_name"]) for i in read({"team": "Kimball Area"})] == [
+        ("Triangular: Wrestling", True, "kimball", "Wrestling")]
     assert [mark(i) for i in read({})] == [(None, None)], "no league team name: nobody could follow it"
     prep = [dict(tri[0], school_name="St. John's Prep", location="Guild Hall")]
     got = games(league_listings(prep, sports, {"_name": "St. John's Prep"}, {"url": "u", "team": "St. John's Prep"},

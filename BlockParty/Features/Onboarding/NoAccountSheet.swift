@@ -13,8 +13,6 @@ struct NoAccountSheet: View {
     let create: () -> Void
     let another: () -> Void
 
-    @State private var height: CGFloat = 360
-
     /// "This Apple ID has no BlockParty account. Made yours with email or Google? Log in that way."
     static func words(for way: SignInWay) -> String {
         let (this, others) = switch way {
@@ -26,31 +24,10 @@ struct NoAccountSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // The words say the name; VoiceOver starts on the title.
-            BlockPartyMark(side: 64)
-                .accessibilityHidden(true)
-                .padding(.bottom, 16)
-            Text("No account found")
-                .font(.apple(28, weight: .heavy))
-                .foregroundStyle(Hue.ink)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, 10)
-            Text(Self.words(for: way))
-                .font(.apple(17))
-                .foregroundStyle(Hue.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let line {
-                Text(line)
-                    .font(.apple(15))
-                    .foregroundStyle(Hue.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 10)
-            }
+        AccountSheet(title: "No account found", words: Self.words(for: way), line: line) {
             // Allowed all along: a not-allowed bar tells VoiceOver "answer the question first". Mid-delete a tap does nothing.
             OnboardingNextBar(title: "Create account", glass: true) { if !deleting { create() } }
                 .accessibilityIdentifier("no-account-create")
-                .padding(.top, 26)
             Button(action: another) {
                 ZStack {
                     if deleting { ProgressView().tint(Hue.ink) } else { Text("Log in another way") }
@@ -64,7 +41,105 @@ struct NoAccountSheet: View {
             .disabled(deleting)
             .accessibilityLabel("Log in another way")
             .accessibilityIdentifier("no-account-another")
-            .padding(.top, 10)
+        }
+        .interactiveDismissDisabled()
+    }
+}
+
+/// Create account's email already has a finished account (BP app onboarding 69, mock A in `references/taken-email/`):
+/// "No account found" turned around. It offers every way in and never says which one this account uses, so a stranger
+/// who types the email learns only what the server already says. A swipe down closes it, to fix a mistyped email.
+struct TakenEmailSheet: View {
+    static let title = "You already have an account"
+    static let words = "Log in the way you made it."
+
+    /// Logs in with the email and password just typed.
+    let password: () -> Void
+    let apple: () -> Void
+    let google: () -> Void
+    let facebook: () -> Void
+    let forgot: () -> Void
+
+    var body: some View {
+        AccountSheet(title: Self.title, words: Self.words) {
+            OnboardingNextBar(title: "Log in with password", glass: true, action: password)
+                .accessibilityIdentifier("taken-password")
+            WayPill(title: "Continue with Apple", symbol: "apple.logo", action: apple)
+                .accessibilityIdentifier("taken-apple")
+            WayPill(title: "Continue with Google", logo: .googleG, action: google)
+                .accessibilityIdentifier("taken-google")
+            if FacebookSignIn.isOn {
+                WayPill(title: "Continue with Facebook", logo: .facebookF, action: facebook)
+            }
+            OnboardingLink(title: "Forgot password?", action: forgot)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("taken-forgot")
+        }
+    }
+}
+
+/// A way in on an account sheet: clear glass, as "Log in another way", with the way's logo.
+private struct WayPill: View {
+    let title: String
+    var symbol: String? = nil
+    var logo: ImageResource? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let symbol {
+                    Image(systemName: symbol).font(.glyph(19, weight: .medium)).frame(width: 19, height: 19)
+                } else if let logo {
+                    Image(logo).resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true)
+                }
+                Text(title)
+            }
+            .font(.apple(17, weight: .semibold))
+            .foregroundStyle(Hue.ink)
+            .frame(maxWidth: .infinity, minHeight: OnboardingNextBar.height - 14)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .accessibilityLabel(title)
+    }
+}
+
+/// Both account sheets' look (onboarding 68): the app icon over the title and the words, then the buttons 10 pt apart;
+/// Apple's sheet, which iOS 26 draws in glass, as tall as what it holds.
+private struct AccountSheet<Buttons: View>: View {
+    let title: String
+    let words: String
+    var line: String? = nil
+    @ViewBuilder let buttons: Buttons
+
+    @State private var height: CGFloat = 360
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The words say the name; VoiceOver starts on the title.
+            BlockPartyMark(side: 64)
+                .accessibilityHidden(true)
+                .padding(.bottom, 16)
+            Text(title)
+                .font(.apple(28, weight: .heavy))
+                .foregroundStyle(Hue.ink)
+                .accessibilityAddTraits(.isHeader)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 10)
+            Text(words)
+                .font(.apple(17))
+                .foregroundStyle(Hue.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let line {
+                Text(line)
+                    .font(.apple(15))
+                    .foregroundStyle(Hue.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+            }
+            VStack(spacing: 10) { buttons }
+                .padding(.top, 26)
         }
         .padding(.horizontal, 24)
         .padding(.top, 28)
@@ -72,7 +147,6 @@ struct NoAccountSheet: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.hidden)
-        .interactiveDismissDisabled()
         .environment(\.colorScheme, .light)
     }
 }

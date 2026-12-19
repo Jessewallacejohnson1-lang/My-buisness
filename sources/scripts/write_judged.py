@@ -356,6 +356,27 @@ def one_meet(a, b):
         and (same_place(a["place"], b["place"]) or bool(a["entry"]) and a["entry"] == b["entry"])
 
 
+GENDERS = {"boys", "girls", "men", "women", "mens", "womens"}
+LOWER_LEVEL = TEAM - GENDERS - {"varsity"}  # JV, C-squad, 9th grade, middle school: never the league's varsity meet
+
+
+def one_school_meet(a, b):
+    """One school's meet from the league and from the school's own calendar under two names (BP app town-feed 95):
+    Cathedral's Bound calendar listed "Granite City Hockey Showcase" at 10 AM and the league "Granite City Showcase: Boys
+    Hockey" at 9 AM, Dec 30 and 31 at the Municipal Athletic Complex, and a Cathedral follower got both. The same school,
+    day and place, starts within an hour; one copy the league's meet, the other the school's own followers-only listing
+    at no lower level ("· JV" stays its own), of the same sport and not the other's boys or girls."""
+    if a.get("league_meet") == b.get("league_meet") or a["poster"] != b["poster"] or a["day"] != b["day"] \
+            or not within_hour(a, b):
+        return False
+    meet, own = (a, b) if a.get("league_meet") else (b, a)
+    sport = lambda f: words(f["activity"]) - TEAM  # "Hockey, Boys" and "Boys Hockey" are both hockey
+    sex = lambda f: (words(f["activity"]) | f["title"]) & GENDERS
+    return own["followers"] and not own["game"] and not own["title"] & LOWER_LEVEL and bool(sport(meet) & sport(own)) \
+        and not (sex(meet) and sex(own) and sex(meet) != sex(own)) \
+        and (same_place(a["place"], b["place"]) or bool(a["entry"]) and a["entry"] == b["entry"])
+
+
 def same_show(a, b):
     """One show open for days, whoever lists it and whatever day it is read (BP app loopholes 21): two runs over days
     that overlap, at one place (a registry place both name, or the place line), one name inside the other, neither a
@@ -439,7 +460,7 @@ def joins(g, f):
     """A copy joins a group by same_event with its first copy, or by two_hosts with every copy in it: a
     shared address is all its shops, so JoeTown's "Holiday Open House" at 25 First Ave NW must not make
     White Peony's and W|R Home's, each at its own shop, one. Or it is a copy already in it posted twice (own_ids_differ)."""
-    return same_event(g["facts"], f) or one_meet(g["facts"], f) or all(same_event(x, f) or two_hosts(x, f) == "one" or renamed(x, f)
+    return same_event(g["facts"], f) or one_meet(g["facts"], f) or one_school_meet(g["facts"], f) or all(same_event(x, f) or two_hosts(x, f) == "one" or renamed(x, f)
                                             for x in [g["facts"], *(ev["facts"] for _, ev in g["items"])]) \
         or any(posted_twice(ev["facts"], f) for _, ev in g["items"])
 
@@ -548,7 +569,7 @@ def own_ids_differ(g, source, uid, facts):
     return real_uid(uid) and any(m["source_name"] == source and real_uid(m.get("source_uid"))
                                  and m["source_uid"] != uid for m in seen) \
         and not posted_twice(g["facts"], facts) and not listed_twice(g["facts"], facts) and not one_meet(g["facts"], facts) \
-        and not any(posted_twice(ev["facts"], facts) for _, ev in g["items"])
+        and not one_school_meet(g["facts"], facts) and not any(posted_twice(ev["facts"], facts) for _, ev in g["items"])
 
 
 # Title and place wording (.claude/skills/title-and-place). Every posting passes through here,
@@ -944,7 +965,8 @@ def listed_facts(row, home=HOME):
     return {"day": day, "last": event_days(row)[1], "at": t and datetime.combine(day, t), "place": words(place, PLACE_STOP),
             "entry": where(place, poster, home=home), "title": words(tidy_title(row["title"], poster)), **place_facts(place, poster),
             "own_id": real_uid(row.get("source_uid")), "game": is_game(row), "poster": poster.strip(),
-            "followers": row.get("followers_only") is True, "activity": (row.get("activity_name") or "").strip()}
+            "followers": row.get("followers_only") is True, "activity": (row.get("activity_name") or "").strip(),
+            "league_meet": str(row.get("source_uid") or "").startswith("mshsl:meet:")}
 
 
 def show_from(day, size, signup_by):
@@ -1163,7 +1185,8 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     facts = {"day": day, "last": end.date() if end else day, "at": at, "place": words(place, PLACE_STOP), "entry": where(place, it["source_name"], it.get("town"), home),
              "title": words(title), **place_facts(place, it["source_name"]), "own_id": real_uid(uid),
              "game": bool(game) or is_game(row), "poster": it["source_name"].strip(),
-             "followers": it.get("followers_only") is True, "activity": (it.get("activity_name") or "").strip()}
+             "followers": it.get("followers_only") is True, "activity": (it.get("activity_name") or "").strip(),
+             "league_meet": uid.startswith("mshsl:meet:")}
     return {"row": row, "facts": facts, "closed": closed}, None
 
 
@@ -1931,8 +1954,12 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             row = dict(primary[1]["row"], status="approved")
             # Everyone's when any mention this morning is (a school's own page and Bound's followers-only copy).
             row["followers_only"] = all(ev["row"]["followers_only"] for _, ev in g["items"])
-            # Its activity from whichever mention names one (Bound's), so a public page's row still lands on it.
-            named = next((ev["row"] for _, ev in g["items"] if ev["row"]["activity_team"]), row)
+            # Its activity from whichever mention names one (Bound's), so a public page's row still lands on it; the school's
+            # own name for it before the league's ("Competitive Dance", not "Dance Team": town-feed 95).
+            named = next((ev["row"] for _, ev in sorted(g["items"], key=lambda x: x[1]["facts"].get("league_meet", False))
+                          if ev["row"]["activity_team"]), row)
+            if old and old.get("activity_name") and str(named.get("source_uid") or "").startswith("mshsl:meet:"):
+                named = old  # a morning that read only the league's copy keeps the listed name too
             row["activity_team"], row["activity_name"] = named["activity_team"], named["activity_name"]
             if old:
                 # The listed row, by its own key: another school's copy under the same Bound id once made a second row.
@@ -3915,6 +3942,38 @@ def t_one_meet_under_three_bound_ids():
         assert len(run([kb, other])["events"]) == 2, other
 
 
+def t_one_school_meet_from_league_and_own_calendar():
+    """Cathedral's Bound calendar listed "Granite City Hockey Showcase" at 10 AM and the league "Granite City Showcase:
+    Boys Hockey" at 9 AM on Dec 30, both for Cathedral's followers, and a Cathedral follower got two cards (BP app
+    town-feed 95). One Event, new or already listed. The school's JV copy, the girls', another school's, another day,
+    two hours apart, or the school's copy for everyone stays apart."""
+    at = dict(place="Municipal Athletic Complex", town="St. Cloud", source_name="Cathedral High School", end=None,
+              interest="watch_sports", size="everyday", area="game", blurb=None, followers_only=True, activity_team="cathedral")
+    own = item(title="Granite City Hockey Showcase", start="2026-11-12T10:00:00-06:00", activity_name="Hockey, Boys",
+               source_uid="bound:h0", source_url="https://gobound.com/direct/comps/h0/show", **at)
+    meet = item(title="Granite City Showcase: Boys Hockey", start="2026-11-12T09:00:00-06:00", activity_name="Boys Hockey",
+                source_uid="mshsl:meet:hockey:2026-11-12:municipal athletic complex",
+                source_url="https://www.mshsl.org/group/535/full-schedule", **at)
+    r = run([own, meet])
+    assert len(r["events"]) == 1 and len(r["events"][0]["mentions"]) == 2, r["outcomes"]
+    assert r["events"][0]["row"]["followers_only"] is True, "still the school's followers'"
+    for both in ([own, meet], [meet, own]):
+        assert run(both)["events"][0]["row"]["activity_name"] == "Hockey, Boys", "the school's own name for its team"
+    kept = listed(title=own["title"], source_uid="bound:h0", location="Municipal Athletic Complex, St. Cloud",
+                  source_name=at["source_name"], event_date="2026-11-12", start_time="10 AM", followers_only=True,
+                  activity_team="cathedral", activity_name="Hockey, Boys",
+                  mentions=[{"source_name": at["source_name"], "source_url": own["source_url"], "source_uid": "bound:h0",
+                             "trust": "official", "sure": True}])
+    g = run([meet], [kept])["events"]
+    assert len(g) == 1 and g[0]["id"] == kept["id"], g
+    assert "activity_name" not in payloads({"events": g, "news": []})["p_events"][0], "the league's name for it changes nothing"
+    for other in (dict(own, title="Granite City Hockey Showcase · JV"), dict(own, activity_name="Hockey, Girls"),
+                  dict(own, title="Granite City Girls Hockey Showcase", activity_name="Hockey"),
+                  dict(own, source_name="Sauk Rapids-Rice High School"), dict(own, start="2026-11-13T10:00:00-06:00"),
+                  dict(own, start="2026-11-12T11:30:00-06:00"), dict(own, followers_only=False)):
+        assert len(run([other, meet])["events"]) == 2, other
+
+
 def t_moved_meet_from_another_school():
     """Apollo's JV swim meet with Willmar, listed in October at Apollo's pool at 6 PM, moved to Tech's pool, and Bound
     lists it under one id on every school in it. read_events.one_each keeps the venue school's copy, Tech's: the row
@@ -4376,7 +4435,7 @@ TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
-         t_one_meet_under_three_bound_ids, t_moved_meet_from_another_school, t_a_move_needs_its_own_words, t_one_bound_game_one_event, t_college_page_game]
+         t_one_meet_under_three_bound_ids, t_one_school_meet_from_league_and_own_calendar, t_moved_meet_from_another_school, t_a_move_needs_its_own_words, t_one_bound_game_one_event, t_college_page_game]
 
 
 def selftest():

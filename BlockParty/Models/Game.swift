@@ -42,6 +42,14 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
     /// you follow (BP app daily-tab 27); nil from any other read.
     var mine: String? = nil
 
+    /// This game over a photo: its own action photo, else `photo` (a school page's game today, on its sport's photo,
+    /// BP app school-feed 02).
+    func onPhoto(_ photo: PlacePicture?) -> Game {
+        var game = self
+        game.photo = self.photo ?? photo
+        return game
+    }
+
     /// How penalty kicks settled a tie, as `live_score.shootout` keeps it (`private.sidearm_shootout`).
     nonisolated struct Shootout: Decodable, Hashable, Sendable {
         /// Kicks made, in `teams` order; never level.
