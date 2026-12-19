@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-     The launch's still (Jesse, 2026-12-01; BP app references/robinhood-opening): plain BP yellow, no
-     glass and no shade (Jesse, 2026-12-08: "remove any glass or shadow from opening splash screen"),
-     and the BlockParty. wordmark, 275 pt wide, in its ink (`LaunchWord`, a 305 x 90 pt picture drawn by
-     references/robinhood-opening/make_still.py; a new name, so a phone that updates doesn't keep the
-     old still's picture). Its middle sits where Robinhood's feather's does: 29.75% down the screen,
+     The launch's still (Jesse, 2026-12-01 and 2026-12-19; BP app references/robinhood-opening and
+     references/splash-house): plain black #000, no glass and no shade (Jesse, 2026-12-08: "remove any glass
+     or shadow from opening splash screen"), and the business card's house, 90 pt wide, in BP yellow
+     (`LaunchHouse`, a 100 x 100 pt picture drawn by references/splash-house/make_house.py; a new name, so a
+     phone that updates doesn't keep the old still's picture). Its middle sits where Robinhood's feather's does: 29.75% down the screen,
      260 pt on an iPhone 16 Pro, the 0.595 multiplier on the screen's middle (`LaunchMotion.nameDown`:
      change one, change both). It is every launch's only picture (`LaunchHost` draws the same one
-     until the yellow fades), so the hand-off can't be seen. At the bottom, Jesse's signature, "Made
-     by Jesse" (`LaunchFooter`, 64 pt above the screen's bottom, Bending Spoons' sizes; drawn by
-     references/splash-wordmark/make_still.py).
+     until the black fades), so the hand-off can't be seen. At the bottom, Jesse's signature, "Made
+     by Jesse" in white at 70% (`LaunchSignature`, 64 pt above the screen's bottom, Bending Spoons' sizes).
      iPhone caches this screen: reinstall to see a change.
      (2026-09-18 to 2026-11-01 it was bare paper, Jesse's no-splash call, now reversed.)
 -->
@@ -29,23 +28,23 @@
                         <rect key="frame" x="0.0" y="0.0" width="402" height="874"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchFooter" translatesAutoresizingMaskIntoConstraints="NO" id="launch-footer">
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchSignature" translatesAutoresizingMaskIntoConstraints="NO" id="launch-footer">
                                 <rect key="frame" x="81" y="750" width="240" height="60"/>
                                 <constraints>
                                     <constraint firstAttribute="width" constant="240" id="launch-footer-w"/>
                                     <constraint firstAttribute="height" constant="60" id="launch-footer-h"/>
                                 </constraints>
                             </imageView>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchWord" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
-                                <rect key="frame" x="48.5" y="215" width="305" height="90"/>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchHouse" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
+                                <rect key="frame" x="151" y="210" width="100" height="100"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="305" id="launch-still-w"/>
-                                    <constraint firstAttribute="height" constant="90" id="launch-still-h"/>
+                                    <constraint firstAttribute="width" constant="100" id="launch-still-w"/>
+                                    <constraint firstAttribute="height" constant="100" id="launch-still-h"/>
                                 </constraints>
                             </imageView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="launch-safe-area"/>
-                        <color key="backgroundColor" red="0.9882352941176471" green="0.90980392156862744" blue="0.015686274509803921" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="launch-footer" firstAttribute="centerX" secondItem="launch-root-view" secondAttribute="centerX" id="launch-footer-x"/>
                             <constraint firstItem="launch-root-view" firstAttribute="bottom" secondItem="launch-footer" secondAttribute="bottom" constant="64" id="launch-footer-b"/>
@@ -60,7 +59,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchWord" width="305" height="90"/>
-        <image name="LaunchFooter" width="240" height="60"/>
+        <image name="LaunchHouse" width="100" height="100"/>
+        <image name="LaunchSignature" width="240" height="60"/>
     </resources>
 </document>

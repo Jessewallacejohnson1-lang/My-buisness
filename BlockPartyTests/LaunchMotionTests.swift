@@ -1,12 +1,12 @@
 //
 //  LaunchMotionTests.swift
-//  Block Party — the launch is Robinhood's opening, as on the mock Jesse approved (BP app
-//  references/robinhood-opening, 2026-12-01: "try 275", "yes today and keep made by jesse"):
-//  BlockParty. standing still where Robinhood's feather stands, held; then (2026-12-02: "copy the
-//  cashapp opening ref pretty closly", BP app references/robinhood-opening/cashapp) the yellow
-//  draws in to a circle that carries it, clicked into a +, down into the Post button, where the
-//  circle becomes the button (five-tabs 17: "the splash screen yellow goes into and creates the plus
-//  sign on the bottom right"); or, with nowhere to go, the word shoots out at you or the yellow fades.
+//  Block Party — the launch is Robinhood's opening, as on the mocks Jesse approved (BP app
+//  references/robinhood-opening and references/splash-house, 2026-12-19: "black with the recommend yellow
+//  90 size", "yes perfect"): the yellow house on black standing still where Robinhood's feather stands,
+//  held; then (2026-12-02: "copy the cashapp opening ref pretty closly", BP app
+//  references/robinhood-opening/cashapp) the black draws in to a circle that carries the house down into
+//  the Post button, where in three beats the house swells into the yellow button, a dot pops in its
+//  middle and stretches into the +; or, with nowhere to go, the house shoots out at you or the black fades.
 //
 
 import XCTest
@@ -44,25 +44,29 @@ final class LaunchMotionTests: XCTestCase {
     }
 
     /// The iPhone's launch picture and the app's first frame are one still: the launch screen draws
-    /// `LaunchWord` at the same share of the way down, at the picture's own size (the 275 pt word,
-    /// drawn by BP app references/robinhood-opening/make_still.py), and the first frame draws the
-    /// whole word there, on the whole yellow.
+    /// `LaunchHouse` on black at the same share of the way down, at the picture's own size (the 90 pt house,
+    /// drawn by BP app references/splash-house/make_house.py), and the first frame draws the
+    /// whole house there, 90 x 88, on the whole black.
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
-        XCTAssertTrue(board.contains(#"image="LaunchWord""#))
+        XCTAssertTrue(board.contains(#"image="LaunchHouse""#))
+        XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1""#), "black, as the app's ground")
         let centre = try XCTUnwrap(board.components(separatedBy: "\n").first { $0.contains(#"id="launch-still-y""#) })
         let digits = try XCTUnwrap(centre.range(of: #"(?<=multiplier=")[0-9.]+"#, options: .regularExpression))
         let multiplier = try XCTUnwrap(Double(centre[digits]))
         XCTAssertEqual(multiplier / 2, Double(LaunchMotion.nameDown), accuracy: 0.0001)
-        let picture = try XCTUnwrap(UIImage(named: "LaunchWord"))
-        XCTAssertEqual(picture.size, CGSize(width: 305, height: 90))
+        let picture = try XCTUnwrap(UIImage(named: "LaunchHouse"))
+        XCTAssertEqual(picture.size, CGSize(width: 100, height: 100))
+        XCTAssertEqual(LaunchMotion.nameInk.width, 90)
+        XCTAssertEqual(LaunchMotion.nameInk.height, 88.09, accuracy: 0.01, "the house's own 564:552")
         for motion in [close, fade] {
             let still = motion.frame(at: 0)
             XCTAssertEqual(still.centre.x, 201, accuracy: 0.01)
             XCTAssertEqual(still.centre.y, 260, accuracy: 0.1)
             XCTAssertEqual(still.width, LaunchMotion.nameInk.width, accuracy: 0.01)
             XCTAssertNil(still.disc)
-            XCTAssertFalse(still.plus)
+            XCTAssertTrue(still.house)
+            XCTAssertNil(still.yellowButton)
             XCTAssertEqual(motion.frame(at: LaunchMotion.hold), still, "it holds")
         }
     }
@@ -143,31 +147,64 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(mid.centre, try XCTUnwrap(mid.disc).centre, "the word rides in the circle's middle")
     }
 
-    /// On the way the word clicks together into a +, faster and faster, the word's width becoming the +'s, where the +
-    /// takes over; and the circle arrives as the Post button, its + the button's own, as the rest of the yellow goes.
-    func testTheWordClicksIntoThePlusAndTheCircleBecomesThePostButton() throws {
-        let clickAt = LaunchMotion.hold + LaunchMotion.clickAt
-        XCTAssertEqual(close.frame(at: clickAt).squeeze, 0, accuracy: 0.001)
-        XCTAssertLessThan(close.frame(at: clickAt + LaunchMotion.click / 2).squeeze, 0.25, "slow, then snapping shut")
-        let clicked = close.frame(at: clickAt + LaunchMotion.click + 0.0001)
-        XCTAssertTrue(clicked.plus)
-        XCTAssertEqual(clicked.width, clicked.height, accuracy: 0.01, "the + is as wide as it is tall")
-        XCTAssertEqual(close.frame(at: clickAt + LaunchMotion.click - 0.0001).width, clicked.width, accuracy: 1.5,
-                       "the word is the +'s width when the + takes over")
-
+    /// The house rides the black circle down as a house, 88 to 30 pt tall, and lands as the circle reaches the button.
+    func testTheHouseRidesTheCircleDownAsAHouse() throws {
+        for ms in stride(from: 351, through: Int(LaunchMotion.landsAt * 1000), by: 5) {
+            let now = close.frame(at: Double(ms) / 1000)
+            XCTAssertTrue(now.house, "at \(ms) ms")
+            XCTAssertNil(now.yellowButton, "no yellow on the way, at \(ms) ms")
+            XCTAssertEqual(now.dot, 0)
+            XCTAssertEqual(now.width / now.height, 564.0 / 552, accuracy: 0.001, "a house all the way, at \(ms) ms")
+        }
         let button = Self.button
         XCTAssertFalse(close.frame(at: LaunchMotion.landsAt - 0.001).landed)
         let landed = close.frame(at: LaunchMotion.landsAt + 0.0001)
         XCTAssertTrue(landed.landed)
-        XCTAssertTrue(landed.done)
+        XCTAssertFalse(landed.done, "the beats are still to come")
         XCTAssertEqual(landed.centre.x, button.midX, accuracy: 0.01)
         XCTAssertEqual(landed.centre.y, button.midY, accuracy: 0.01)
-        XCTAssertEqual(landed.height, PostButtonMetric.glyph, accuracy: 0.01, "the button's own +")
-        XCTAssertEqual(landed.width, PostButtonMetric.glyph, accuracy: 0.05)
+        XCTAssertEqual(landed.height, 30, accuracy: 0.05, "half the button")
         XCTAssertEqual(try XCTUnwrap(landed.disc).radius, PostButtonMetric.size / 2, accuracy: 0.01,
                        "the circle stops at the button, as Cash App's at its $")
-        XCTAssertLessThan(landed.yellow, 0.01, "only the button's yellow is left")
-        XCTAssertLessThan(LaunchMotion.landsAt, 0.75, "it plays in under 0.75 s")
+        XCTAssertLessThan(landed.yellow, 0.01, "only the button's circle of black is left")
+        XCTAssertLessThan(LaunchMotion.landsAt, 0.75, "it lands in under 0.75 s")
+    }
+
+    /// The colour turn, in three beats 0.18 s apart, each popping a little past its end (Jesse, 2026-12-19: "create a
+    /// rythm feel and that that + comes from a . in the middle"): the house swells 1.5x as the yellow swells out from
+    /// 12.6 pt over the button; a 4.2 pt dot pops in; the dot stretches into the button's own +. Then the launch ends.
+    func testThreeBeatsTurnTheHouseIntoTheYellowPostButton() throws {
+        let land = LaunchMotion.landsAt, mid = CGPoint(x: Self.button.midX, y: Self.button.midY)
+        // Beat 1.
+        let swelling = close.frame(at: land + 0.001)
+        XCTAssertEqual(try XCTUnwrap(swelling.yellowButton).radius, 12.6, accuracy: 0.3)
+        XCTAssertEqual(try XCTUnwrap(swelling.yellowButton).centre, mid)
+        XCTAssertTrue(swelling.house, "the house shows over the yellow as it starts")
+        let overshoot = (0..<160).map { try! XCTUnwrap(close.frame(at: land + Double($0) / 1000).yellowButton).radius }.max()!
+        XCTAssertGreaterThan(overshoot, 30.3, "a small pop past the button")
+        XCTAssertLessThan(overshoot, 33, "small")
+        let swelled = close.frame(at: land + LaunchMotion.swell + 0.0001)
+        XCTAssertEqual(try XCTUnwrap(swelled.yellowButton).radius, 30, accuracy: 0.01, "the yellow Post button")
+        XCTAssertFalse(swelled.house, "covered, gone")
+        XCTAssertEqual(swelled.height, 45, accuracy: 0.05, "1.5x")
+        XCTAssertEqual(swelled.dot, 0)
+        // Beat 2.
+        XCTAssertEqual(close.frame(at: land + LaunchMotion.beat - 0.001).dot, 0)
+        XCTAssertEqual(close.frame(at: land + LaunchMotion.beat + LaunchMotion.dot + 0.0001).dot, 4.2, accuracy: 0.01)
+        XCTAssertEqual(close.frame(at: land + 2 * LaunchMotion.beat - 0.001).plus, 0)
+        // Beat 3.
+        let stretching = close.frame(at: land + 2 * LaunchMotion.beat + LaunchMotion.arms / 2)
+        XCTAssertEqual(stretching.dot, PostButtonMetric.line, "the +'s line")
+        XCTAssertGreaterThan(stretching.plus, 10)
+        let end = close.frame(at: LaunchMotion.endsAt - 0.0001)
+        XCTAssertEqual(end.plus, PostButtonMetric.glyph, accuracy: 0.1, "the button's own +")
+        XCTAssertFalse(end.done)
+        XCTAssertTrue(close.frame(at: LaunchMotion.endsAt + 0.0001).done)
+        XCTAssertEqual(LaunchMotion.endsAt, 1.206, accuracy: 0.001, "1.2 s from opening")
+        // A smaller button (the bar shrunk) gets the same beats at its size.
+        let small = LaunchMotion(screen: Self.phone, ending: .button(CGRect(x: 330, y: 800, width: 48, height: 48)))
+        XCTAssertEqual(try XCTUnwrap(small.frame(at: land + LaunchMotion.swell + 0.0001).yellowButton).radius, 24, accuracy: 0.01)
+        XCTAssertEqual(small.frame(at: LaunchMotion.endsAt - 0.0001).plus, PostButtonMetric.glyph * 0.8, accuracy: 0.1)
     }
 
     /// No jumps, no bounce: from the still to the button the circle only shrinks and the word only

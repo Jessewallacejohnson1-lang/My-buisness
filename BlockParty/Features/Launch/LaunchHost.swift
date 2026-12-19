@@ -1,11 +1,12 @@
 //
 //  LaunchHost.swift
-//  Block Party — the launch (Jesse, 2026-12-01 and 12-02; BP app references/robinhood-opening,
-//  taste's launch lines). Every fresh start shows the BlockParty. still on the yellow and holds
-//  it; then, as Cash App's opening does, the yellow draws in to a circle that carries the word,
-//  clicking together into a +, down into the Post button as the app shows around it (BP app
-//  five-tabs 17); with no button to go to, it shoots out at you, or with Reduce Motion fades. The app loads underneath from the first frame and never waits
-//  on it. A tap does nothing until the yellow is mostly gone.
+//  Block Party — the launch (Jesse, 2026-12-01, 12-02 and 12-19; BP app references/robinhood-opening and
+//  references/splash-house, taste's launch lines). Every fresh start shows the yellow house on black and
+//  holds it; then, as Cash App's opening does, the black draws in to a circle that carries the house down
+//  into the Post button as the app shows around it, where in three beats the house swells into the yellow
+//  button, a dot pops in its middle and stretches into the + (robinhood-opening 02); with no button to go
+//  to, it shoots out at you, or with Reduce Motion fades. The app loads underneath from the first frame and
+//  never waits on it. A tap does nothing until the black is mostly gone.
 //
 //  `LaunchMotion` holds the numbers; this file draws them, one frame at a time, from a
 //  `TimelineView`. No `phaseAnimator`: the splash deleted on 2026-09-18 used one and left the app
@@ -201,8 +202,8 @@ struct LaunchStill: View {
     }
 }
 
-/// One frame of the launch: the plain yellow, no glass and no shade (Jesse, 2026-12-08), and
-/// Jesse's signature, drawing in to a circle or fading; over it the wordmark, then the +.
+/// One frame of the launch: the plain black, no glass and no shade (Jesse, 2026-12-08), and
+/// Jesse's signature, drawing in to a circle or fading; over it the house, then the yellow button and its +.
 private struct LaunchDrawing: View {
     let frame: LaunchMotion.Frame
 
@@ -221,10 +222,10 @@ private struct LaunchDrawing: View {
         ZStack(alignment: .topLeading) {
             ZStack {
                 Rectangle()   // a shape, not `Color`: a Color here reached 120 pt above the screen (measured, 2026-11-08)
-                    .fill(Hue.brandDisc)
+                    .fill(Hue.launchGround)
                 Group {
-                    // "Made by Jesse" alone since 2026-11-14 (Jesse: "keep made by jesse", 2026-12-01).
-                    Image("LaunchFooter")
+                    // "Made by Jesse" alone since 2026-11-14 (Jesse: "keep made by jesse", 2026-12-01), white since 2026-12-19.
+                    Image("LaunchSignature")
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, Self.footerLift)
                 }
@@ -244,20 +245,33 @@ private struct LaunchDrawing: View {
             .shadow(color: .black.opacity(0.17 * landing), radius: 8, x: 0, y: 5)
             .shadow(color: .black.opacity(0.10 * landing), radius: 1.5, x: 0, y: 1)
             .opacity(frame.yellowOpacity)
-            // The wordmark, as one picture, its ink in its middle: the launch
-            // screen's own, in its place until it moves, shrinking and clicking together.
-            Image("LaunchWord")
-                .scaleEffect(x: frame.width / LaunchMotion.nameInk.width, y: frame.height / LaunchMotion.nameInk.height)
+            // The house, drawn as a shape at its size on screen, never a picture drawn large and shrunk: Bp!
+            // shrunk that way went jagged (recorded 2026-11-07, BP app references/launch-glitch). The launch
+            // screen's `LaunchHouse` is this shape at 90 pt.
+            HouseMark()
+                .fill(Hue.brandDisc)
+                .frame(width: frame.width, height: frame.height)
                 .scaleEffect(frame.zoom)
                 .position(frame.centre)
-                .opacity(frame.plus ? 0 : frame.markOpacity)
-            // The +, the Post button's own glyph drawn at its size on screen, never drawn large and shrunk: Bp!
-            // shrunk that way went jagged (recorded 2026-11-07, BP app references/launch-glitch).
-            PlusGlyph(size: frame.height, line: PostButtonMetric.line * frame.height / PostButtonMetric.glyph)
-                .foregroundStyle(Hue.onBrandDisc)
-                .frame(width: frame.height, height: frame.height)
-                .position(frame.centre)
-                .opacity(frame.plus ? frame.markOpacity : 0)
+                .opacity(frame.house ? frame.markOpacity : 0)
+            // Beat 1: the yellow swells out over the landed circle and is the Post button.
+            if let button = frame.yellowButton {
+                Circle()
+                    .fill(Hue.brandDisc)
+                    .frame(width: 2 * button.radius, height: 2 * button.radius)
+                    .position(button.centre)
+                // Beat 2, the dot; beat 3, the button's own + stretching out of it, at its size on screen.
+                if frame.plus > 0 {
+                    PlusGlyph(size: max(frame.dot, frame.plus), line: frame.dot)
+                        .foregroundStyle(Hue.onBrandDisc)
+                        .position(button.centre)
+                } else if frame.dot > 0 {
+                    Circle()
+                        .fill(Hue.onBrandDisc)
+                        .frame(width: frame.dot, height: frame.dot)
+                        .position(button.centre)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(true)
@@ -289,5 +303,47 @@ private struct LaunchLanding: ViewModifier {
 
     private func gone() {
         if stage.closing { stage.finish() } else { stage.button = nil }
+    }
+}
+
+/// The house: the business card's curvy house (BP app references/splash-house/house.svg, its viewBox cropped
+/// to the ink, 564 x 552), scaled to the rect. `LaunchHouse`, the launch screen's picture, is drawn from the same file.
+nonisolated struct HouseMark: Shape {
+    static let aspect: CGFloat = 552.0 / 564.0
+
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width / 564, rect.height / 552)
+        let origin = CGPoint(x: rect.midX - 282 * k, y: rect.midY - 276 * k)
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: origin.x + x * k, y: origin.y + y * k) }
+        var path = Path()
+        path.move(to: p(312.7, 13.9))
+        path.addQuadCurve(to: p(372.1, 60.2), control: p(345.2, 33.5))
+        path.addCurve(to: p(388.3, 52.3), control1: p(380.9, 68.8), control2: p(390.6, 64.3))
+        path.addQuadCurve(to: p(388.3, 32.6), control: p(386.3, 42.4))
+        path.addCurve(to: p(406.3, 14.6), control1: p(390.4, 22.0), control2: p(395.6, 16.0))
+        path.addQuadCurve(to: p(442.3, 14.6), control: p(424.3, 12.2))
+        path.addCurve(to: p(460.3, 32.6), control1: p(453.0, 16.0), control2: p(459.4, 21.8))
+        path.addQuadCurve(to: p(460.3, 123.8), control: p(464.1, 78.2))
+        path.addCurve(to: p(464.1, 131.7), control1: p(460.0, 126.8), control2: p(461.7, 130.1))
+        path.addQuadCurve(to: p(555.6, 202.9), control: p(512.5, 163.9))
+        path.addCurve(to: p(562.0, 216.0), control1: p(559.2, 206.1), control2: p(560.8, 211.2))
+        path.addQuadCurve(to: p(562.0, 225.3), control: p(563.1, 220.6))
+        path.addCurve(to: p(545.4, 241.9), control1: p(559.6, 234.9), control2: p(555.2, 240.0))
+        path.addQuadCurve(to: p(526.0, 241.9), control: p(535.7, 243.7))
+        path.addCurve(to: p(508.0, 259.9), control1: p(515.4, 239.9), control2: p(507.1, 249.1))
+        path.addQuadCurve(to: p(508.0, 495.9), control: p(518.0, 377.9))
+        path.addCurve(to: p(458.0, 545.9), control1: p(505.5, 525.8), control2: p(488.0, 544.2))
+        path.addQuadCurve(to: p(106.0, 545.9), control: p(282.0, 555.9))
+        path.addCurve(to: p(56.0, 495.9), control1: p(76.0, 544.2), control2: p(58.5, 525.8))
+        path.addQuadCurve(to: p(56.0, 259.9), control: p(46.0, 377.9))
+        path.addCurve(to: p(38.0, 241.9), control1: p(56.9, 249.1), control2: p(48.6, 239.9))
+        path.addQuadCurve(to: p(18.6, 241.9), control: p(28.3, 243.7))
+        path.addCurve(to: p(2.0, 225.3), control1: p(8.8, 240.0), control2: p(4.4, 234.9))
+        path.addQuadCurve(to: p(2.0, 216.0), control: p(0.9, 220.6))
+        path.addCurve(to: p(8.4, 202.9), control1: p(3.2, 211.2), control2: p(4.8, 206.1))
+        path.addQuadCurve(to: p(251.3, 13.9), control: p(123.7, 100.5))
+        path.addCurve(to: p(312.7, 13.9), control1: p(270.6, 0.8), control2: p(292.7, 1.9))
+        path.closeSubpath()
+        return path
     }
 }
