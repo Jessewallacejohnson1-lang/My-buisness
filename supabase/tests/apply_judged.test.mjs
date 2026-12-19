@@ -204,6 +204,10 @@ test('the save writes a listed Event as given, and refuses a malformed one', asy
   assert.equal((await db.query(`select signup_by::text as d from public.club_events where source_uid = 'later'`)).rows[0].d,
     '2026-12-02', 'a new Event is added with it');
   await db.exec(`delete from public.club_events where source_uid = 'later'`);
+  // A meet's schools (town-feed 95): written as sent, kept when a change leaves them out.
+  await apply([{ ...key, meet_teams: ['apollo', 'tech'] }]);
+  await apply([{ ...key, title: 'Bingo Again' }]);
+  assert.deepEqual((await db.query(`select meet_teams from public.club_events`)).rows[0].meet_teams, ['apollo', 'tech']);
   await assert.rejects(apply([{ ...key, ages: 'all ages' }, { ...bingo, source_uid: 'other', title: 'Other' }]),
     /club_events_ages_shape/, 'a malformed row is refused');
   assert.equal((await db.query('select count(*)::int as n from public.club_events')).rows[0].n, 1, 'and nothing of it is written');
@@ -217,7 +221,8 @@ test('the save writes a listed Event as given, and refuses a malformed one', asy
   const [listed] = (await db.query('select public.listed_for_writer() as l')).rows[0].l;
   assert.deepEqual(listed.judge_was, { location: 'The La', title: 'Bingo' });
   for (const k of ['description', 'about_written_at', 'source_words', 'photo_checked_at', 'ages', 'signup_by', 'for_gender',
-    'collab_entry_ids', 'followers_only', 'activity_team', 'activity_name', 'sport', 'team_ids', 'occasion', 'place_entry_id']) {
+    'collab_entry_ids', 'followers_only', 'activity_team', 'activity_name', 'sport', 'team_ids', 'meet_teams', 'occasion',
+    'place_entry_id']) {
     assert.ok(k in listed, `the plan decides from ${k}`);
   }
 });

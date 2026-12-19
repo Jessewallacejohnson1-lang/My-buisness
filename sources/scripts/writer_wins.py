@@ -180,6 +180,8 @@ def by_source(row, f):
     out["followers_only"] = f.get("followers_only") is True and row.get("followers_only") is not False
     out["activity_team"] = f.get("activity_team") or row.get("activity_team")
     out["activity_name"] = f.get("activity_name") or row.get("activity_name")
+    # A meet's schools (town-feed 95): a read adds, and a morning the league read in part drops none.
+    out["meet_teams"] = sorted(set(f.get("meet_teams") or []) | set(row.get("meet_teams") or [])) or None
     out["category"] = row.get("category") or f.get("category")
     # Moved: the day it is written for, which a judge's kept date fix decides, not the day the source says.
     moved = not run and str(row["event_date"])[:10] != str(out["event_date"])[:10]
