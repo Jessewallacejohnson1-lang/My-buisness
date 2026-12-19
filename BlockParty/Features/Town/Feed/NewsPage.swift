@@ -64,7 +64,7 @@ final class NewsPostWords {
             try? await Task.sleep(for: gather)
             let ids = waiting
             if let got = try? await load(ids.sorted()) {
-                let said = got.filter { !$0.value.text.isEmpty }
+                let said = got.filter { !$0.value.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                 words.merge(said) { $1 }
                 places.merge(got.compactMapValues(\.placeID)) { $1 }
                 none.formUnion(ids.subtracting(said.keys))

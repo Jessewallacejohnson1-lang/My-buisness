@@ -139,6 +139,12 @@ struct TownNewsCard: View {
             .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open() }
+            // The header's place button sits inside the words VoiceOver reads as one: its place, as an action.
+            .accessibilityActions {
+                if let row = news.placeRow, opener?.opens(row) == true {
+                    Button("Open \(news.place)") { opener?.open(row) }
+                }
+            }
             bandRow
                 .padding(.top, NewsCardMetric.rowTop)
         }
@@ -477,6 +483,9 @@ struct StripWords: View {
                     .buttonStyle(.press(.dim))
                     .accessibilityLabel("More")
                 }
+            }
+            .accessibilityAction(named: "Less") {
+                if open { withAnimation(reduceMotion ? nil : Motion.snappy) { open = false } }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
