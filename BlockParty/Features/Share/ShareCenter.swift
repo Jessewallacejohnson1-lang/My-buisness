@@ -463,6 +463,28 @@ nonisolated enum EventLink {
     }
 }
 
+/// A neighbour's post's link (BP app backlog 80, Jesse 2026-12-18): the website's `/p/<id>`, which goes to its front page
+/// without the app and opens the post in it. The post opens only for whoever may already see it (`get_post`).
+nonisolated enum PostLink {
+    static let host = "post"
+    static let webPath = "p"
+
+    /// nil for an id that isn't a real post's (a sample's).
+    static func link(for postID: String) -> URL? {
+        guard let id = UUID(uuidString: postID)?.uuidString.lowercased() else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = YourCode.webHost
+        parts.path = "/\(webPath)/\(id)"
+        return parts.url
+    }
+
+    /// The post a link names, as a lowercase id. Anything else is nil.
+    static func postID(from url: URL) -> String? {
+        YourCode.id(in: url, appHost: host, webPath: webPath)
+    }
+}
+
 /// The card for Apple's share sheet: the picture alone, with its title and picture on the sheet's header, so you see
 /// what goes.
 private final class ShareCardItem: NSObject, UIActivityItemSource {

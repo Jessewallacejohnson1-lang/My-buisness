@@ -76,6 +76,8 @@ struct FeedAction: Equatable {
 /// undoNotInterested, which lifts the hide and keeps the report.
 enum FeedChoice: Equatable {
     case notInterested(String), undoNotInterested(String), mute(String), unmute(String)
+    /// A post's Interested (BP app backlog 80): kept on the server beside Not interested, hiding nothing.
+    case interested(String)
     case report(String, ReportReason, note: String? = nil)
 }
 
