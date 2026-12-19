@@ -417,7 +417,7 @@ struct MainTabsView: View {
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {
-            HelloDropView(pill: session.helloPill, open: { opener.open(hello: $0) })
+            HelloDropView(pill: session.helloPill, open: { opener.open(hello: $0) }, held: welcoming)
         }
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.
