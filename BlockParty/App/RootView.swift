@@ -419,7 +419,7 @@ struct MainTabsView: View {
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {
-            HelloDropView(pill: session.helloPill, open: { opener.open(hello: $0) })
+            HelloDropView(pill: session.helloPill, open: { opener.open(hello: $0) }, held: welcoming)
         }
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.
@@ -512,8 +512,10 @@ struct MainTabsView: View {
         let lines = PostLines.Reads(own: { await api.myPosts(leaving: $0) },
                                     weather: { await EventWeather.days(at: NowMapFrame.center) },
                                     town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
-        PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewEvent(sent.id) }) {
+        PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
+            async let photo: Void = PostOutbox.photoReady(sent)
             await townFeed.reload()
+            await photo
         }
     }
 

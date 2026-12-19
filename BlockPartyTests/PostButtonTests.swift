@@ -80,7 +80,7 @@ final class PostButtonTests: XCTestCase {
         let button = PostReveal()
         var held: (checked: Bool, said: Bool)?
         button.pause = { _ in held = (button.checked, !inbox.items.isEmpty) }
-        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, lines: lines(#function), ask: { .live },
+        await PostOutbox().check(sent("p1"), button: button, inbox: inbox, lines: lines(#function), ask: { (.live, nil) },
                                  live: {}).value
         XCTAssertEqual(held?.checked, true, "the check holds")
         XCTAssertEqual(held?.said, false, "the pill waits for the check")
@@ -96,6 +96,46 @@ final class PostButtonTests: XCTestCase {
         XCTAssertEqual(said?.send?.payload.shareText, "Sam: Flowers on my walk today", "Send shares the post")
     }
 
+    /// The kind the check names picks the line's deck (BP app backlog 74): a lost pet hears its own line.
+    func testTheCheckNamesTheKindAndThePillSaysItsLine() async {
+        let inbox = inbox(#function)
+        await PostOutbox().check(sent("p3"), button: PostReveal(), inbox: inbox, lines: lines(#function),
+                                 ask: { (.live, "lostPet") }, live: {}).value
+        let said = inbox.items.last?.message(town: [])?.text ?? ""
+        XCTAssertTrue(PostLines.lines(.lostPet).map { PostLines.fill($0, name: "Sam") }.contains(said), "a lost pet line: \(said)")
+    }
+
+    /// Backlog 20: a second post sent before the first one's answer takes the faded card, but the first still gets its
+    /// check and its pill; the card stays the second's.
+    func testTwoPostsCloseTogetherEachGetTheirCheckAndPill() async {
+        let inbox = inbox(#function)
+        let button = PostReveal()
+        button.pause = { _ in }
+        let outbox = PostOutbox()
+        var answerFirst: CheckedContinuation<Void, Never>?
+        let first = outbox.check(sent("p1"), button: button, inbox: inbox, lines: lines(#function),
+                                 ask: { await withCheckedContinuation { answerFirst = $0 }; return (.live, nil) }, live: {})
+        while answerFirst == nil { await Task.yield() }
+        await outbox.check(sent("p2"), button: button, inbox: inbox, lines: lines(#function), ask: { (.waiting, nil) },
+                           live: {}).value
+        answerFirst?.resume()
+        await first.value
+        XCTAssertEqual(button.checks, 1, "the first one's check")
+        XCTAssertEqual(inbox.items.compactMap { if case .post(let post) = $0.what { post.id } else { nil } }, ["p1"])
+        XCTAssertEqual(outbox.sent?.id, "p2")
+        XCTAssertEqual(outbox.sent?.state, .waiting, "the card says the second one's answer")
+    }
+
+    /// Backlog 20: words alone by someone with no photo: the pill shows their name's letter, as other pills do.
+    func testAWordsOnlyPostWithNoPictureShowsTheLetter() {
+        var draft = NewPostDraft()
+        draft.words = "Lost cat on Ash St"
+        let post = HelloItem.Post(PostOutbox.Sent(id: "p3", draft: draft, photos: [], name: "Sam", picture: nil), up: true)
+        let said = HelloItem(what: .post(post), at: Date()).message(town: [])
+        XCTAssertNil(said?.logo)
+        XCTAssertEqual(said?.letter, "S")
+    }
+
     /// A no adds neither "You posted" nor the check: the + shakes, and the pill says it didn't go up, its tap
     /// opening New post again with why.
     func testANoShakesThePlusAndSaysItDidntGoUp() async {
@@ -104,7 +144,7 @@ final class PostButtonTests: XCTestCase {
         let outbox = PostOutbox()
         var during: PostOutbox.State?
         button.pause = { _ in during = outbox.sent?.state }
-        await outbox.check(sent("p2"), button: button, inbox: inbox, ask: { .declined("Keep it kind.") }, live: {}).value
+        await outbox.check(sent("p2"), button: button, inbox: inbox, ask: { (.declined("Keep it kind."), nil) }, live: {}).value
         XCTAssertEqual(during, .posting, "the card says it with the shake and the pill, not while the post falls")
         XCTAssertEqual(button.checks, 0)
         XCTAssertEqual(button.shakes, 1)

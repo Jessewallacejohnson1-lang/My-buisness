@@ -287,6 +287,9 @@ final class ClaimFlow {
         }
     }
 
+    /// Good news on the problem's line, so it wears no "!" (BP app backlog 20).
+    static let sentAgain = "Sent again."
+
     /// "I didn't get the code": another one. A tap inside the minute sends nothing.
     func resend() async {
         guard !busy, !resendWait.waiting else { return }
@@ -295,7 +298,7 @@ final class ClaimFlow {
         do {
             sentTo = try await api.sendCode(ClaimAPI.local(local))
             resendWait.start()
-            line = "Sent again."
+            line = Self.sentAgain
         } catch {
             line = ClaimAPI.words(error)
         }
@@ -730,7 +733,10 @@ struct BusinessSetup: View {
 
     @ViewBuilder private var problem: some View {
         if let line = flow.line {
-            Label { Text(line) } icon: { Image(systemName: "exclamationmark.circle.fill") }
+            Group {
+                if line == ClaimFlow.sentAgain { Text(line) }
+                else { Label { Text(line) } icon: { Image(systemName: "exclamationmark.circle.fill") } }
+            }
                 .font(.apple(15))
                 .foregroundStyle(Hue.ink)
                 .fixedSize(horizontal: false, vertical: true)

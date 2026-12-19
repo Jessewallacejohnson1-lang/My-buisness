@@ -1102,9 +1102,10 @@ def games(listings, today):
     was left out. The same game from both teams (date, sport, venue and the two teams) is one
     Event; a meet, or a day of tournament pool matches (three or more rows for one school), is
     one Event per sport, venue and day. Kept only at a venue within 20 miles (NEARBY).
-    A meet is for its host school's followers, as a game is for its teams' (BP app town-feed 93; Jesse,
-    2026-12-18): it carries the host's team, which a follow matches. A playoff meet (PLAYOFF) stays everyone's,
-    and so does a meet whose host is no school read here, which nobody could follow."""
+    A meet is for its schools' followers, as a game is for its teams' (BP app town-feed 93, 95; Jesse,
+    2026-12-18): it carries the host's team, and every school read here that lists it (`meet_teams`), which a
+    follow matches. A playoff meet (PLAYOFF) stays everyone's, and so does a meet whose host is no school read
+    here, which nobody could follow."""
     left = {"outside": 0, "waiting": 0, "lower": 0, "unplaced": set()}
     kept = []
     for l in listings:
@@ -1156,7 +1157,9 @@ def games(listings, today):
                 # the school sees it, and the school's own copy of the meet is known as the same one (town-feed 95).
                 sports = {l["sport"] for l in ls}
                 mark = {"followers_only": True, "activity_team": school_team[host],
-                        "activity_name": sports.pop() if len(sports) == 1 else first["family"]}
+                        "activity_name": sports.pop() if len(sports) == 1 else first["family"],
+                        "meet_teams": sorted({school_team[host]} | {school_team[l["lister"]] for l in ls
+                                                                    if l["lister"] in school_team})}
             when = min(ls, key=lambda l: league_start(l["day"], l["time"])[::-1])  # timed first, earliest
         else:
             pair, act = (first["team"], first["opponent"]), first["activity"]
@@ -2711,6 +2714,14 @@ def t_league_meet_is_its_hosts_followers():
     got = games(league_listings(prep, sports, {"_name": "St. John's Prep"}, {"url": "u", "team": "St. John's Prep"},
                                 date(2026, 11, 29)), date(2026, 11, 29))[0]
     assert [mark(i) for i in got] == [(True, "st-johns-prep")], got
+    # Royalton lists Kimball's triangular too: it is Royalton's followers' as well (town-feed 95).
+    roy = league_listings([dict(tri[0], school_name="Royalton")], sports, {"_name": "Royalton High School"},
+                          {"url": "u", "team": "Royalton"}, date(2026, 11, 29))
+    kim = league_listings(tri, sports, {"_name": "Kimball Area High School"}, {"url": "u", "team": "Kimball Area"},
+                          date(2026, 11, 29))
+    both = games(kim + roy, date(2026, 11, 29))[0]
+    assert [(i["activity_team"], i["meet_teams"]) for i in both] == [("kimball", ["kimball", "royalton"])], both
+    assert [i["meet_teams"] for i in read({"team": "Kimball Area"})] == [["kimball"]], "its host alone"
 
 
 def t_bound_two_varsity_games_one_day():

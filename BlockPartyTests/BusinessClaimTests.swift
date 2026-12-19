@@ -130,6 +130,17 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(rows[0].picture?.url, URL(string: "https://x/a.png"))
     }
 
+    /// Backlog 20: Find puts a name that starts with what was typed over one that only holds it, else keeps the order.
+    func testFindPutsANameThatStartsWithTheTypedLettersFirst() {
+        let rows = ["Heartland Door Sales", "St. Joseph Off-Sale Liquor", "Sal's Bar & Grill", "Salon Élan"].map {
+            PlaceMatch(entryId: $0, name: $0, address: nil, logoUrl: nil, emailDomain: nil)
+        }
+        XCTAssertEqual(ClaimAPI.ranked(rows, typed: "sal ").map(\.name),
+                       ["Sal's Bar & Grill", "Salon Élan", "Heartland Door Sales", "St. Joseph Off-Sale Liquor"])
+        XCTAssertEqual(ClaimAPI.ranked(rows, typed: "salon elan").map(\.name).first, "Salon Élan", "accents aside")
+        XCTAssertEqual(ClaimAPI.ranked(rows, typed: "").map(\.name), rows.map(\.name))
+    }
+
     /// business-accounts 14: switched to your Place, You is its page; switched back or waiting, your Profile; a Place
     /// Search hasn't read waits while Search reads, then falls back to your Profile; an Organizer's is its page.
     func testSwitchedToYourPlaceYouShowsItsPage() async {
