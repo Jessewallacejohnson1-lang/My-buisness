@@ -197,7 +197,7 @@ enum TownFixtures {
              "https://www.facebook.com/CityofStJosephMN/", "city-of-st-joseph/logo-009e4537f4.webp"),
             ("White Peony Boutique", "Layer Up drop tonight", "White Peony's Layer Up collection of fall jackets and layers goes on sale tonight at 7 PM, in store and online.",
              "https://www.instagram.com/p/DezQTPEjSr0/", "stjoe-white-peony-boutique/logo-65fd9c1b.webp"),
-            ("Neighbors Route 75", "Taco Tuesday", "Taco Tuesday at Neighbors Route 75, with a drink purchase, dine in only.",
+            ("Neighbors Route 75", "Taco Tuesday", "Taco Tuesday at Neighbors Route 75: $2 tacos all night with a drink purchase, dine in only. Ground beef, chicken or pork carnitas, with chips and salsa on the side. Trivia starts at 7.",
              "https://www.facebook.com/NeighborsEateryandSaloon/", "ChIJz-W_cL1ZtFIRnuug5NtJwqA/logo-ffdc8eb9.webp"),
             ("Stearns Electric Association", "Stearns Electric 2027 budget", "The co-op's board set its 2027 budget and rates.",
              "https://www.facebook.com/StearnsElectric/", nil),
