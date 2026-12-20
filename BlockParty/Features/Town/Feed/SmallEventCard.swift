@@ -266,12 +266,11 @@ struct SmallEventCard: View {
                 time
             } else {
                 // The place after the time when both fit on one line, as Luma's (Jesse, 2026-12-20), else under it.
+                // Only its whole words go beside: under the time it keeps its town where that fits (taste/town.md).
                 ViewThatFits(in: .horizontal) {
-                    ForEach(place, id: \.self) { words in
-                        HStack(spacing: SmallCardMetric.besideGap) {
-                            time
-                            placeLine { Text(words).lineLimit(1) }
-                        }
+                    HStack(spacing: SmallCardMetric.besideGap) {
+                        time
+                        placeLine { Text(place[0]).lineLimit(1) }
                     }
                     VStack(alignment: .leading, spacing: SmallCardMetric.lineGap) {
                         time
