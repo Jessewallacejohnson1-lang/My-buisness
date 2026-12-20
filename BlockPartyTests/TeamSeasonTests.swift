@@ -119,7 +119,7 @@ final class TeamSeasonTests: XCTestCase {
     /// A server before team-pages 10 sends no schedule: the results, oldest first, then the next game.
     func testAnOlderServersResultsAndNextGameMakeTheSchedule() throws {
         let games = TeamSeasonWords.games(try season())
-        XCTAssertEqual(games.map(\.other.name), ["St. Scholastica", "DePauw"])
+        XCTAssertEqual(games.map(\.title), ["St. Scholastica", "DePauw"])
         XCTAssertEqual(games.map(\.mark), ["W", "W"])
     }
 
