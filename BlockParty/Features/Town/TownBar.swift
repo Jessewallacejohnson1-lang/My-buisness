@@ -480,8 +480,8 @@ struct TownBar: View {
     ///
     /// The square tile that used to sit here was a workaround: the painted icon had
     /// no alpha, so an unclipped mark drew its own warmer paper as a visible square.
-    /// The Sep 19 logo is flat two-colour art, so `wordmark.py` could resolve the
-    /// yellow field into alpha and the lockup now sits directly on the bar.
+    /// The logo is flat two-colour art, so its yellow field resolves into alpha and
+    /// the lockup sits directly on the bar.
     private var brandMark: some View {
         BlockPartyWordmark(height: TownBarMetric.wordmarkHeight)
             .foregroundStyle(Hue.ink)

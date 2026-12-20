@@ -171,14 +171,13 @@ SF Symbols, small and quiet (`.font(.system(size: 12–13, weight: .medium))`), 
 
 The icon is **the house**, Jesse's Icon Composer file `BlockParty/AppIcon.icon`:
 a black house with a chimney on solid BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in BP app's `references/app-icon/chunky/`), flat, lifted slightly by Apple's edge highlight and a 25% neutral shadow, with dark (yellow on near-black),
-tinted and clear looks. Edit it in Icon Composer. `DailyMark` and the opening animation stay Bp! until their own mock. It replaced "Bp!" (Oct 29, 2026), which replaced the stacked "Block /
+tinted and clear looks. Edit it in Icon Composer. It replaced "Bp!" (Oct 29, 2026), which replaced the stacked "Block /
 Party." of Oct 8, which replaced the one-line "BlockParty." lockup of Sep 19 and the
 Aug 25 wave figure (Jesse, 2026-09-19: "remove that logo with a person, totally
 delete it").
 
-The one-line lockup's master `docs/brand/source-logo-1254.png` still makes the
-header's `Wordmark`: `scripts/brand/wordmark.py` resolves every pixel to an
-ink-coverage value and writes the letterforms-on-alpha from that measurement.
+The header's `Wordmark` is the joined "BlockParty." of 2026-12-19, from its master
+`docs/brand/wordmark-joined.svg` (how to remake it: `docs/brand/README.md`).
 
 The icon is brand **content**, like photography and the basemap — not UI chrome. The
 in-app world stays ink on paper; the icon is the front door.
