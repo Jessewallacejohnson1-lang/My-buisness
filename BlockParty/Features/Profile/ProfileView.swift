@@ -16,6 +16,10 @@ import SwiftUI
 /// Settings, your Profile's own page on the shell's stack.
 struct SettingsRoute: Hashable {}
 
+/// Settings' Privacy page (BP app backlog 92), on the shell's stack by value as Settings is: a value link (Following)
+/// pushed over a view link pops every view link, so Back from Following skipped Privacy.
+struct PrivacyRoute: Hashable {}
+
 /// Your Profile on the shell's stack (you-tab 17): `Opener.Target.profile`.
 struct ProfileRoute: Hashable {}
 
@@ -127,6 +131,7 @@ struct ProfileView: View {
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
         // page is made here.
         .navigationDestination(for: SettingsRoute.self) { _ in settingsPage.timesOpen("settings") }
+        .navigationDestination(for: PrivacyRoute.self) { _ in PrivacyPage(model: model).environment(townFeed) }
         #if DEBUG
         .onChange(of: OpenCycle.shared.settings) { _, on in if on { opener.push(SettingsRoute()) } else { closeSettings() } }
         #endif
@@ -229,7 +234,10 @@ struct ProfileView: View {
                                 .springReveal(0, revealed: revealed)
                         }
                         SettingsMeCard(name: model.displayName.isEmpty ? "Add your name" : model.displayName,
-                                       avatarUrl: model.avatarUrl, open: { closeSettings() }, edit: { editingFromSettings = true })
+                                       avatarUrl: model.avatarUrl,
+                                       // With no name yet, the top row asks for one: it opens Edit profile, not your Profile.
+                                       open: { if model.displayName.isEmpty { editingFromSettings = true } else { closeSettings() } },
+                                       edit: { editingFromSettings = true })
                             .padding(.bottom, SettingsMetric.cardGap)
                             .springReveal(1, revealed: revealed)
                         Group {
@@ -395,9 +403,12 @@ struct ProfileView: View {
                 // account can have friends.
                 if friendsBook.hasAccount() {
                     SettingsDivider()
-                    SettingsLink(icon: SettingsIcon(symbol: "lock.fill", tint: Hue.settingsBlue), title: "Privacy") {
-                        PrivacyPage(model: model).environment(townFeed)
+                    NavigationLink(value: PrivacyRoute()) {
+                        SettingsLabel(icon: SettingsIcon(symbol: "lock.fill", tint: Hue.settingsBlue), title: "Privacy") {
+                            SettingsAccessory.chevron.view
+                        }
                     }
+                    .buttonStyle(.press(.row))
                 }
             }
             if calendarSync.refused {

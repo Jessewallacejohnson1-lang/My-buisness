@@ -94,6 +94,8 @@ struct SettingsLabel<Trailing: View>: View {
     let icon: SettingsIcon
     let title: String
     var subtitle: String? = nil
+    /// Off where the row's control already says the title to VoiceOver (a switch), so it isn't read twice.
+    var speaksTitle = true
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -106,6 +108,7 @@ struct SettingsLabel<Trailing: View>: View {
                     .foregroundStyle(Hue.ink)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(!speaksTitle)
                 if let subtitle {
                     Text(subtitle)
                         .font(.sans(13))
@@ -191,7 +194,7 @@ struct SettingsSwitchRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        SettingsLabel(icon: icon, title: title) {
+        SettingsLabel(icon: icon, title: title, speaksTitle: false) {
             Toggle(title, isOn: Binding(get: { isOn ?? true }, set: set))
                 .labelsHidden()
                 .fixedSize()                    // only the switch's own width, so the title keeps the rest
@@ -251,7 +254,7 @@ struct SettingsMeCard: View {
     }
 }
 
-/// The foot: the logo in grey, the version, then Terms · Privacy · Photo credits, each opening in the in-app browser.
+/// The foot: the logo in grey, the version, then Terms · Privacy Policy · Photo credits (the policy's full name, apart from the Privacy row), each opening in the in-app browser.
 struct SettingsFoot: View {
     var body: some View {
         VStack(spacing: 6) {
@@ -264,7 +267,7 @@ struct SettingsFoot: View {
             HStack(spacing: 6) {
                 link("Terms", Legal.terms)
                 Text("·")
-                link("Privacy", Legal.privacy)
+                link("Privacy Policy", Legal.privacy)
                 Text("·")
                 link("Photo credits", Legal.credits)
             }
