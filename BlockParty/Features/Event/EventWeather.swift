@@ -41,7 +41,7 @@ struct EventWeather {
     }
 
     /// Search's map card (happening-now 12): the weather now at `spot`, or tomorrow's high once the card says
-    /// "Happening tomorrow".
+    /// "Tomorrow".
     static func town(at spot: CLLocationCoordinate2D, tomorrow: Bool) async -> EventWeather? {
         await read(at: spot) { service, place in
             if tomorrow {
