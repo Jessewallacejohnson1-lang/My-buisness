@@ -32,6 +32,8 @@ enum SmallCardMetric {
     static let titleBottom: CGFloat = 9
     static let lineGap: CGFloat = 5.5
     static let glyphGap: CGFloat = 7
+    /// Between the time and the place's pin when they share a line (Luma, measured off Jesse's iPhone, 2026-12-20).
+    static let besideGap: CGFloat = 15
     /// The green Going tag: hanging 10 pt below the picture's foot, in a 2 pt white edge.
     static let tagDrop: CGFloat = 10
     static let tagEdge: CGFloat = 2
@@ -232,7 +234,7 @@ struct SmallEventCard: View {
         if let school {
             if let label = school.label {
                 Text(label)
-                    .font(.sans(13))
+                    .font(.sansSemibold(13))
                     .foregroundStyle(secondary)
                     .lineLimit(1)
             }
@@ -242,7 +244,7 @@ struct SmallEventCard: View {
                     HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear,
                                  corner: Radius.hostSquare)
                     Text(host.name)
-                        .font(.sans(13))
+                        .font(.sansSemibold(13))
                         .foregroundStyle(Hue.inkSecondary)
                         .lineLimit(1)
                 }
@@ -251,25 +253,46 @@ struct SmallEventCard: View {
             }
         }
         Text(school?.title ?? item.title)
-            .font(.sansMedium(17))
+            .font(.sansBold(17))
             .foregroundStyle(school == nil ? Hue.ink : SmallCardSchool.title)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
             .padding(.top, SmallCardMetric.titleTop)
             .padding(.bottom, SmallCardMetric.titleBottom)
-        if let when = when(at: now) {
-            line("clock", when.text, now: item.isNow(at: now))
-        }
         let place = school?.place ?? Self.place(item)
-        if !place.isEmpty {
-            HStack(spacing: SmallCardMetric.glyphGap) {
-                PinGlyph()
-                    .stroke(glyphInk, lineWidth: 1.3)
-                    .frame(width: 11, height: 13.5)
-                    .frame(width: SmallCardMetric.face)
-                SmallLine(tries: place).font(.sans(15)).foregroundStyle(secondary)
+        if let when = when(at: now) {
+            let time = line("clock", when.text, now: item.isNow(at: now))
+            if place.isEmpty {
+                time
+            } else {
+                // The place after the time when both fit on one line, as Luma's (Jesse, 2026-12-20), else under it.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(place, id: \.self) { words in
+                        HStack(spacing: SmallCardMetric.besideGap) {
+                            time
+                            placeLine { Text(words).lineLimit(1) }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: SmallCardMetric.lineGap) {
+                        time
+                        placeLine { SmallLine(tries: place) }
+                    }
+                }
             }
-            .padding(.top, SmallCardMetric.lineGap)
+        } else if !place.isEmpty {
+            placeLine { SmallLine(tries: place) }
+                .padding(.top, SmallCardMetric.lineGap)
+        }
+    }
+
+    /// The pin and the place's words.
+    private func placeLine<Words: View>(@ViewBuilder _ words: () -> Words) -> some View {
+        HStack(spacing: SmallCardMetric.glyphGap) {
+            PinGlyph()
+                .stroke(glyphInk, lineWidth: 1.3)
+                .frame(width: 11, height: 13.5)
+                .frame(width: SmallCardMetric.face)
+            words().font(.sansSemibold(15)).foregroundStyle(secondary)
         }
     }
 
@@ -291,7 +314,7 @@ struct SmallEventCard: View {
             HStack(spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)
                 Text(text)
-                    .font(.sans(15))
+                    .font(.sansSemibold(15))
                     .foregroundStyle(secondary)
                     .lineLimit(1)
             }
