@@ -32,6 +32,8 @@ enum TownFeedItem: Identifiable {
     case post(TownPost)
     /// Your next Events you're Going to, under the poster (town-feed 87).
     case going([FeedCardItem])
+    /// Up to 5 of today's Events that bring you something, under Going (town-feed 96).
+    case today([FeedCardItem])
     /// Where the ranked Town feed ends (town-feed 23).
     case caughtUp
     /// An Event past the line, in the mix's round that brought it (town-feed 92): from the list above or one not yet in
@@ -46,6 +48,7 @@ enum TownFeedItem: Identifiable {
         case .news(let news):           return "news:" + news.id
         case .post(let post):           return "post:" + post.id
         case .going:                    return "going"
+        case .today:                    return "today"
         case .caughtUp:                 return "caught-up"
         case .again(let card, let round): return "again:\(round):" + card.id
         }
@@ -55,7 +58,7 @@ enum TownFeedItem: Identifiable {
     /// Nothing past the line counts a view (town-feed 92): one new to you would come into the list already sunk as seen.
     var eventID: String? {
         switch self {
-        case .posting, .news, .post, .going, .caughtUp, .again: return nil
+        case .posting, .news, .post, .going, .today, .caughtUp, .again: return nil
         case .event(let item): return item.id
         case .eventOfTheDay(let event): return event.id
         }
@@ -86,12 +89,15 @@ enum TownFeedItem: Identifiable {
         }
     }
 
-    /// The Town feed's column: your Event of the day on top, then your next Events Going (town-feed 87), then the
-    /// events and news in the feed's order, leaving out the events above, so none shows twice (Jesse, 2026-10-21).
-    static func town(_ entries: [TownFeedEntry], eventOfTheDay: DailyEvent?, going: [FeedCardItem] = []) -> [TownFeedItem] {
-        let above = Set([eventOfTheDay?.id].compactMap { $0 } + going.map(\.id))
+    /// The Town feed's column: your Event of the day on top, then your next Events Going (town-feed 87), then Today
+    /// (town-feed 96), then the events and news in the feed's order, leaving out the events above, so none shows twice
+    /// (Jesse, 2026-10-21).
+    static func town(_ entries: [TownFeedEntry], eventOfTheDay: DailyEvent?, going: [FeedCardItem] = [],
+                     today: [FeedCardItem] = []) -> [TownFeedItem] {
+        let above = Set([eventOfTheDay?.id].compactMap { $0 } + going.map(\.id) + today.map(\.id))
         let below = entries.filter { entry in entry.card.map { !above.contains($0.id) } ?? true }
-        return (eventOfTheDay.map { [.eventOfTheDay($0)] } ?? []) + (going.isEmpty ? [] : [.going(going)]) + below.map { entry in
+        return (eventOfTheDay.map { [.eventOfTheDay($0)] } ?? []) + (going.isEmpty ? [] : [.going(going)])
+            + (today.isEmpty ? [] : [.today(today)]) + below.map { entry in
             switch entry.item {
             case .event(let card):
                 return .event(card)

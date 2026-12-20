@@ -581,6 +581,10 @@ nonisolated enum LaunchFlags {
         /// calendar and Search count down (happening-now 07). When both are passed, `-town-now` wins on the two cards;
         /// the coffee still counts down.
         case townSoon = "-town-soon"
+        /// `-town-today` (with `-town-samples`) starts five more samples later today, half an hour apart from the next
+        /// half hour, each for a reason about you (an Interest, a friend, a follow, what you open): with the park concert
+        /// six, so the Town feed's "Today / Sunday ›" shows its five and the Today page lists all six (BP app town-feed 96).
+        case townToday = "-town-today"
         /// `-town-part` (with `-town-samples`) gives the first sample card (`e1`) and the photo-less City Council card
         /// (`e5`) an artist talk that began 10 minutes before launch, so both read "Now · Artist talk" behind the green
         /// dot (happening-now 04). Any Event page opened under it, sample or live, lists five sample parts in its

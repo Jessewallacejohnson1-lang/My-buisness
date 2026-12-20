@@ -144,6 +144,8 @@ struct TownFeedColumn: View {
             }
         case .going(let events):
             GoingSection(events: events, now: now)
+        case .today(let events):
+            TodaySection(events: events, now: now)
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
                 .padding(.horizontal, TownFeedMetric.cardInset)

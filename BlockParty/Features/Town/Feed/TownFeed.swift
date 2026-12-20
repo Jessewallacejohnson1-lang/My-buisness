@@ -242,14 +242,17 @@ final class TownFeed {
     /// The Town feed's column at `now`: your Event of the day on top, the first of `picks` still
     /// on or to come that hasn't had its one showing, unless you're Going (town-feed 41), never one you
     /// hid or whose host you muted (ticket 21); then the list, then past its line the mix (town-feed 92).
-    /// Under the poster, the next `GoingSection.shown` of `going` (yours, soonest first) not over and not the poster's.
+    /// Under the poster, the next `GoingSection.shown` of `going` (yours, soonest first) not over and not the poster's;
+    /// under them, today's that bring you something (`TodaySection.events`, town-feed 96).
     func column(eventOfTheDay picks: [DailyEvent], now: Date, going: [DailyEvent] = []) -> [TownFeedItem] {
         let top = DailyEvent.showing(picks.filter { !hides.isHidden($0.item) && (!postersGone.contains($0.id) || $0.item.isJoined) },
                                      now: posterClock(at: now), limit: 1).first
         posterOnTop = top?.id
         let ranked = shown
         let next = going.filter { $0.id != top?.id && !$0.isOver(posterClock(at: now)) }.prefix(GoingSection.shown)
-        return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item)) + past(ranked)
+        let above = Set([top?.id].compactMap { $0 } + next.map(\.id))
+        let today = TodaySection.events(ranked.compactMap(\.card), leaving: above, now: posterClock(at: now))
+        return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item), today: today) + past(ranked)
     }
 
     // MARK: The mix (town-feed 92)
@@ -666,6 +669,7 @@ final class TownFeed {
         var card = FeedCardItem(row.event)
         card.why = row.reason.flatMap { FeedCardMenu.line(reason: $0, name: row.reasonName) }
         card.followed = row.reason == "follow" ? row.reasonName : nil
+        card.fitsYou = row.reason.map(TodaySection.reasons.contains) ?? false
         card.likeCount = row.heartCount
         card.isLiked = row.hearted
         card.groupID = row.groupID

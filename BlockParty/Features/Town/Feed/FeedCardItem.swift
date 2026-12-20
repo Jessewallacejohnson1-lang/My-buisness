@@ -67,6 +67,9 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Town feed's follow reason (BP app school-activities 03, town-feed 37): what Daily's Following
     /// reads. nil otherwise.
     var followed: String? = nil
+    /// The Town feed gave it to you for a reason about you (`TodaySection.reasons`): your Interests, a friend Going,
+    /// something you follow, or like what you open. What the Town feed's Today section takes (BP app town-feed 96).
+    var fitsYou = false
     /// Called off (`UpcomingEvent.cancelled`): the card and its page show a red Canceled pill
     /// and a black-and-white photo (Jesse, 2026-10-17), and the You tab leaves it out.
     var cancelled = false

@@ -153,6 +153,8 @@ struct SmallEventCard: View {
     var onShare: (() -> Void)? = nil
     /// On a school's page (BP app school-feed 02): its look there; nil is the Town feed's.
     var school: SmallCardSchool? = nil
+    /// Under "Today / Sunday ›" and on the Today page (BP app town-feed 96): the when line without its day, as Luma's.
+    var timeOnly = false
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -255,7 +257,7 @@ struct SmallEventCard: View {
             .multilineTextAlignment(.leading)
             .padding(.top, SmallCardMetric.titleTop)
             .padding(.bottom, SmallCardMetric.titleBottom)
-        if let when = item.cardWhen(at: now) {
+        if let when = when(at: now) {
             line("clock", when.text, now: item.isNow(at: now))
         }
         let place = school?.place ?? Self.place(item)
@@ -303,12 +305,17 @@ struct SmallEventCard: View {
             .frame(width: SmallCardMetric.face)
     }
 
+    /// Its when line at `now`; under Today, without its day (`timeOnly`).
+    private func when(at now: Date) -> FeedWhenLine? {
+        item.cardWhen(at: now).map { timeOnly ? TodaySection.timeAlone($0) : $0 }
+    }
+
     /// The when and place words, and their glyphs: the Town feed's greys, a school page's light on its colour.
     private var secondary: Color { school == nil ? Hue.inkSecondary : SmallCardSchool.secondary }
     private var glyphInk: Color { school == nil ? Hue.rowGlyph : SmallCardSchool.glyph }
 
     private func spoken(now: Date) -> String {
-        [school?.label, school?.title ?? item.title, item.cardWhen(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
+        [school?.label, school?.title ?? item.title, when(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
          PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }
