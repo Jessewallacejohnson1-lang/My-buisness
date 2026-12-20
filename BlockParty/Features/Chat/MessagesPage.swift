@@ -148,6 +148,8 @@ nonisolated enum ChatMetric {
     /// The held bubble stays below this and above the composer's band, moving only when it must.
     static let holdTopMost: CGFloat = 120
     static let holdBottomMost: CGFloat = 60
+    /// A message cut to fit its hold fades out over its last 44 pt (break-it 04, guessed; Jesse's yes to the mock).
+    static let holdFade: CGFloat = 44
     static let holdBlur: CGFloat = 14
     /// A swipe right to reply: the arrow sits this far left of the row, shows by 44, and the reply takes at 52.
     static let replyArrow: CGFloat = 20

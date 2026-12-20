@@ -1417,8 +1417,11 @@ private struct ChatHeldView: View {
             let page = proxy.frame(in: .global)
             let r = held.frame.offsetBy(dx: -page.minX, dy: -page.minY)
             let menu = CGFloat(items.count) * ChatMetric.holdMenuRow
+            // A message too tall for the room under the emoji row is cut to fit, so its menu stays on the screen (break-it 04).
+            let room = page.height - ChatMetric.holdBottomMost - ChatMetric.holdMenuBelow - menu - ChatMetric.holdTopMost
+            let tall = max(1, min(r.height, room))
             let top = max(ChatMetric.holdTopMost,
-                          min(r.minY, page.height - ChatMetric.holdBottomMost - r.height - ChatMetric.holdMenuBelow - menu))
+                          min(r.minY, page.height - ChatMetric.holdBottomMost - tall - ChatMetric.holdMenuBelow - menu))
             let anchor: UnitPoint = held.mine ? .trailing : .leading
             ZStack(alignment: .topLeading) {
                 Hue.chatHoldWash
@@ -1428,6 +1431,9 @@ private struct ChatHeldView: View {
                     .accessibilityAddTraits(.isButton)
                 copy
                     .frame(width: r.width, height: r.height)
+                    .frame(height: tall, alignment: .top)
+                    .clipped()
+                    .mask { fade(cut: tall < r.height, tall: tall) }
                     .offset(x: r.minX, y: shown ? top : r.minY)
                     .animation(reduceMotion ? nil : ChatMotion.holdMove, value: shown)
                 if held.reacts {
@@ -1443,7 +1449,7 @@ private struct ChatHeldView: View {
                         .scaleEffect(shown ? 1 : 0.5, anchor: UnitPoint(x: anchor.x, y: 0))
                         .opacity(shown ? 1 : 0)
                         .animation(reduceMotion ? nil : ChatMotion.holdMenu, value: shown)
-                        .offset(x: side(ChatMetric.holdMenuWidth, r, page.width), y: top + r.height + ChatMetric.holdMenuBelow)
+                        .offset(x: side(ChatMetric.holdMenuWidth, r, page.width), y: top + tall + ChatMetric.holdMenuBelow)
                 }
             }
         }
@@ -1451,6 +1457,13 @@ private struct ChatHeldView: View {
         .onAppear { shown = true }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
+    }
+
+    /// A cut message's foot fades out over `holdFade`; a whole one shows as it is.
+    private func fade(cut: Bool, tall: CGFloat) -> some View {
+        let solid = cut ? max(0, 1 - ChatMetric.holdFade / tall) : 1
+        return LinearGradient(stops: [.init(color: .black, location: solid), .init(color: cut ? .clear : .black, location: 1)],
+                              startPoint: .top, endPoint: .bottom)
     }
 
     /// Where something as wide as `width` starts: at the bubble's right edge for yours, just left of its left edge for
