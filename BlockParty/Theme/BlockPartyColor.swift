@@ -390,6 +390,23 @@ nonisolated enum Hue {
     /// The dot before "Now" on a Town card whose event is on (Jesse, 2026-10-20: "use the word
     /// now with green dot"): Apple's own green. A game's "Live" keeps Apple's red.
     static let now           = Color(uiColor: .systemGreen)
+    /// Settings laid out as Luma's (BP app backlog 92, `references/settings-luma/SPEC.md`), for Settings and its Privacy
+    /// page only: Luma's light grey page under white cards, its grey group titles and chevrons, and each row's icon
+    /// square in Apple's own colours with a white symbol (Jesse, 2026-12-20: "yes to all three picks").
+    static let settingsGround  = Color(light: 0xF6F7F7, dark: 0x141412)
+    static let settingsTitle   = Color(light: 0x9C9C9D, dark: 0x9C9A93)
+    static let settingsChevron = Color(light: 0xC4C4C4, dark: 0x5A5953)
+    static let settingsRed     = Color(uiColor: .systemRed)
+    static let settingsOrange  = Color(uiColor: .systemOrange)
+    static let settingsGreen   = Color(uiColor: .systemGreen)
+    static let settingsBlue    = Color(uiColor: .systemBlue)
+    static let settingsGrey    = Color(uiColor: .systemGray)
+    static let settingsPurple  = Color(uiColor: .systemPurple)
+    static let settingsIndigo  = Color(uiColor: .systemIndigo)
+    static let settingsTeal    = Color(uiColor: .systemTeal)
+    /// About BlockParty.'s square: the logo's black in both appearances, so its white symbol always shows.
+    static let settingsInk     = Color(hex: 0x111111)
+    static let settingsGlyph   = Color(hex: 0xFFFFFF)
     /// A meet's 1st, 2nd or 3rd place in a team page's Schedule (BP app team-pages 11, the mock's gold,
     /// `references/sports-page/meets/`), on the team's dark colours and nothing else.
     static let podium        = Color(hex: 0xFFD34D)
