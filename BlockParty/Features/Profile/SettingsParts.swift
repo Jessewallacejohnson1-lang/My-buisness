@@ -14,6 +14,8 @@ enum SettingsMetric {
     /// A row, and the profile row at the top.
     static let row: CGFloat = 48
     static let meRow: CGFloat = 72
+    /// Above and below a title that takes two lines, so it never touches the dividers.
+    static let wrapPad: CGFloat = 8
     /// Inside a card: the icon's, the picture's and Edit profile's lead, and the chevron's trail.
     static let lead: CGFloat = 16
     static let trail: CGFloat = 20
@@ -98,10 +100,12 @@ struct SettingsLabel<Trailing: View>: View {
         HStack(spacing: SettingsMetric.iconGap) {
             icon
             VStack(alignment: .leading, spacing: 1) {
+                // A long title beside a switch ("Suggest me to people I may know") takes a second line, never "…".
                 Text(title)
                     .font(.sansBold(17))
                     .foregroundStyle(Hue.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(subtitle)
                         .font(.sans(13))
@@ -114,6 +118,7 @@ struct SettingsLabel<Trailing: View>: View {
         }
         .padding(.leading, SettingsMetric.lead)
         .padding(.trailing, SettingsMetric.trail)
+        .padding(.vertical, SettingsMetric.wrapPad)
         .frame(minHeight: SettingsMetric.row)
         .contentShape(Rectangle())
     }

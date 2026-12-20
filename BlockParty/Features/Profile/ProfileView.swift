@@ -427,7 +427,7 @@ struct ProfileView: View {
                                 action: { Haptics.selection(); showModeration = true })
                     SettingsDivider()
                 }
-                SettingsRow(icon: SettingsIcon(symbol: "person.badge.plus", tint: Hue.brandDisc, ink: Hue.onBrandDisc),
+                SettingsRow(icon: SettingsIcon(symbol: "person.fill.badge.plus", tint: Hue.brandDisc, ink: Hue.onBrandDisc),
                             title: "Invite a neighbor", accessory: .out,
                             action: { ShareCenter.shared.present(.appInvite()) })
                 SettingsDivider()
