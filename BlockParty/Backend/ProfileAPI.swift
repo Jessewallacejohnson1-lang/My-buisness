@@ -42,23 +42,20 @@ struct ProfileAPI {
 
     /// Upsert the caller's profile. `onboarded` stamps `onboarded_at` so a
     /// reinstall/new device can skip onboarding. Idempotent (PK = user_id).
-    /// `bio` travels only when given: an anonymous account may not set one, so its Edit profile
-    /// leaves it out (an empty bio goes as nil, "" clears it). A cover never travels (profile-left
-    /// 01): the one stored stays as it is.
+    /// Each field travels only when given, so one never read is never cleared (break-it 02); ""
+    /// clears a name or a bio. An anonymous account may not set a bio, so its Edit profile leaves
+    /// it out. A cover never travels (profile-left 01): the one stored stays as it is.
     func upsert(displayName: String?, avatarUrl: String?,
-                interests: [String], onboarded: Bool,
+                interests: [String]?, onboarded: Bool,
                 bio: String? = nil) async throws {
         let uid = try db.userID
 
         let now = DateHelpers.timestampString(Date())
 
-        var b: [String: Any] = [
-            "user_id": uid,
-            "interests": interests,
-            "updated_at": now,
-        ]
-        b["display_name"] = displayName ?? NSNull()
-        b["avatar_url"]   = avatarUrl ?? NSNull()
+        var b: [String: Any] = ["user_id": uid, "updated_at": now]
+        if let interests { b["interests"] = interests }
+        if let displayName { b["display_name"] = displayName.isEmpty ? NSNull() : displayName }
+        if let avatarUrl { b["avatar_url"] = avatarUrl }
         if onboarded { b["onboarded_at"] = now }
         if let bio { b["bio"] = bio.isEmpty ? NSNull() : bio }
 

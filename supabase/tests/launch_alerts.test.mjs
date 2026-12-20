@@ -202,6 +202,20 @@ test('a post decided in Review tells its poster; the instant check and the poste
     { user_ids: [ANA], kind: 'post_review', body: 'Your post wasn\'t approved.', post: id(907) }]);
 });
 
+test('an Event decided in Review tells its poster, live with its link (BP app break-it 03)', async () => {
+  await reset();
+  const event = (n) => db.query(`insert into public.club_events (id, title, status, kind, event_date, start_time, location,
+    submitted_by) values ($1, 'Pint Night', 'pending', 'event', '2037-12-11', '6 PM', 'Bad Habit Brewing', $2)`, [n, ANA]);
+  await event(id(908)); await event(id(909)); await event(id(910));
+  await as('service', `update public.club_events set status = 'approved' where id = $1`, [id(910)]);
+  assert.deepEqual(await sent(), [], 'the instant check tells nobody');
+  await asAdmin(`update public.club_events set status = 'approved' where id = $1`, [id(908)]);
+  await asAdmin(`update public.club_events set status = 'rejected' where id = $1`, [id(909)]);
+  assert.deepEqual(await sent(), [
+    { user_ids: [ANA], kind: 'post_review', body: 'Your event is live.', link: `https://blockpartymn.com/e/${id(908)}` },
+    { user_ids: [ANA], kind: 'post_review', body: 'Your event wasn\'t approved.' }]);
+});
+
 test('a comment, once shown, tells the poster and whoever it names, with the bell\'s mutes, hides and blocks', async () => {
   await reset();
   await db.query(`insert into public.club_events (id, title, status, kind, category, submitted_by)

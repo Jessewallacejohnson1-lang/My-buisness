@@ -1,7 +1,8 @@
 //
 //  FriendsTabTests.swift
 //  BlockPartyTests — what the Friends tab works out for itself from the session's models (BP app codebase-health-4
-//  04): Friends are going, the Town feed's cards then the calendar's friend games, and the Week's faces from both.
+//  04): Friends are going, the Town feed's cards then the calendar's friend games; the page's rows and the faces row's
+//  contacts (friends 21).
 //
 
 import XCTest
@@ -43,7 +44,37 @@ final class FriendsTabTests: XCTestCase {
         let cards = FriendsHomePage.cards(feed: feed, hides: hides, calendar: calendar, now: Date())
 
         XCTAssertEqual(cards.map(\.id), ["concert", "in-feed", "game"])
-        XCTAssertEqual(DailyWeek.friendsGoing(in: cards)[day], [sam, ana],
-                       "the Week's faces: the feed's friend, then the one only a game brings, each once")
+    }
+
+    private func person(_ name: String, _ relation: Neighbor.Relation = .friends) -> Neighbor {
+        Neighbor(userId: name, displayName: name, avatarUrl: nil, since: nil, relation: relation, mutualFriends: 0)
+    }
+
+    /// Friends 21 (Jesse picked A): with nobody yet, no Invite friends line; the ways-in card comes first and Suggested
+    /// for you under it, five at most. With friends, the card goes back to the foot.
+    func testNobodyYetPutsTheWaysCardOverSuggestions() {
+        let suggested = (1...7).map { person("s\($0)", .stranger) }
+        XCTAssertEqual(FriendsHomePage.pageRowIDs(suggested: suggested),
+                       ["ways", "title:Suggested for you"] + (1...5).map { "suggestion:s\($0)" })
+        XCTAssertEqual(FriendsHomePage.pageRowIDs(), ["ways"], "nobody and no suggestions: the card alone")
+        XCTAssertEqual(FriendsHomePage.pageRowIDs(friends: [person("ana")], suggested: [person("s1", .stranger)]),
+                       ["title:Your friends", "friend:ana", "title:Suggested for you", "suggestion:s1", "ways"])
+    }
+
+    /// The faces row's contacts: only those with a phone number, a photo first then A to Z, a number saved twice once,
+    /// twenty at most.
+    func testFacesRowShowsPhotoContactsFirst() {
+        func contact(_ name: String, phone: String?, photo: Bool, code: String? = nil) -> PhoneContact {
+            PhoneContact(id: name, name: name, phone: phone, thumbnail: photo ? Data([1]) : nil,
+                         phoneCodes: [code ?? name])
+        }
+        let picked = FriendsFacesPick.contacts([
+            contact("Zoe", phone: "1", photo: true), contact("Amy", phone: "2", photo: false),
+            contact("Ben", phone: nil, photo: true), contact("Cal", phone: "3", photo: true),
+            contact("Cal again", phone: "3", photo: true, code: "Cal"),
+        ])
+        XCTAssertEqual(picked.map(\.name), ["Cal", "Zoe", "Amy"])
+        let many = (0..<30).map { contact(String(format: "P%02d", $0), phone: "\($0)", photo: false) }
+        XCTAssertEqual(FriendsFacesPick.contacts(many).count, 20)
     }
 }

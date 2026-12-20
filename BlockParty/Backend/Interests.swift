@@ -217,6 +217,8 @@ enum Interests {
     static let nameKey      = "bp.displayName"
     /// So the round button at the top right shows your photo from the first frame, not your initials first (you-tab 17).
     static let avatarKey    = "bp.avatarUrl"
+    /// So You and Edit profile show your bio offline, not "+ Add bio" (break-it 02).
+    static let bioKey       = "bp.bio"
 
     /// Your Interests from the phone's copy; old saved picks come back in today's ids.
     static func get(_ phone: UserDefaults = .standard) -> [String] {

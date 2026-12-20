@@ -133,7 +133,7 @@ struct ProfileView: View {
         .sheet(isPresented: $startingGroup) {
             StartGroupSheet(groups: groups.all ?? []) { opener.open(.group($0)) }
         }
-        // As the Friends tab's Your code opens it (`FriendsWaysCard`).
+        // Your code, Apple's sheet (`YourCodeSheet`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
         .sheet(isPresented: $addingLinkedIn) {
             LinkedInCard { model.linkedin = $0.absoluteString }

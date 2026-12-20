@@ -495,16 +495,16 @@ struct CommunityAPI {
         guard !ids.isEmpty else { return [:] }
         let rows: [Row] = try Supabase.decode(await db.rest("board_items", [
             ("select", "id,post_words,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
-            ("post_words", "not.is.null"),
         ], anon: true))
         let entries = Set(rows.compactMap(\.placeEntryId)).sorted()
         let places: [Place] = entries.isEmpty ? [] : try Supabase.decode(await db.rest("places", [
             ("select", "id,entry_id"), ("entry_id", "in.(\(entries.map { "\"\($0)\"" }.joined(separator: ",")))"),
         ], anon: true))
+        // A News with no words of its own comes with "" and its place's id, so its card's logo still opens the place.
         return Dictionary(rows.compactMap { row in
-            row.postWords.map { words in
-                (row.id, NewsCaption(text: words, placeID: places.first { $0.entryId == row.placeEntryId }?.id))
-            }
+            let place = places.first { $0.entryId == row.placeEntryId }?.id
+            guard row.postWords != nil || place != nil else { return nil }
+            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place))
         }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -1227,6 +1227,18 @@ struct CommunityAPI {
     func eventCard(id: String) async -> FeedCardItem? {
         guard let data = try? await db.rpc("get_event_card", ["p_event": id]) else { return nil }
         return (try? Self.myGoingRows(from: data))?.first.map { FeedCardItem($0) }
+    }
+
+    /// Review's answer for your own Events, by id (BP app break-it 03): "pending", "approved" or "rejected"; one you
+    /// deleted is missing. nil for any failure, or with no one signed in on the live project, so nothing is taken
+    /// for deleted that the read just couldn't see.
+    func eventStatuses(_ ids: [String]) async -> [String: String]? {
+        struct Row: Decodable { let id: String; let status: String }
+        guard db.mode == .live, (try? db.userID) != nil,
+              let data = try? await db.rest("club_events", [("select", "id,status"),
+                                                            ("id", "in.(\(ids.joined(separator: ",")))")]),
+              let rows = try? Supabase.decode(data, as: [Row].self) else { return nil }
+        return Dictionary(rows.map { ($0.id.lowercased(), $0.status) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// The Events the neighbour hearted from `from` on, a Town day as "yyyy-MM-dd", and any

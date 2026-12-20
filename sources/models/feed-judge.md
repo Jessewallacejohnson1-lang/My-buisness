@@ -52,7 +52,7 @@ as the app should show it:
 
 - an Event's: `title` (40 characters at most), `day` ("2026-12-08"), `start` ("6 PM"), `end` ("7:30 PM", or "none" when it shows
   one the post never gave), `place`, `about` (1,000 characters at most), `price` (100 characters at most), `ages`, `moved` ("no");
-- a News's: `title` (30 characters at most), `about` (its one line, 75 characters at most), `shows_until` ("2026-11-29").
+- a News's: `title` (30 characters at most), `about` (its one line, 75 characters at most; a deal or sale's, each item with its price, 160 characters at most), `shows_until` ("2026-11-29").
 
 ```
 {"item": "i001", "verdict": "fine"}

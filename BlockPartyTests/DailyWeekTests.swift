@@ -40,9 +40,9 @@ final class DailyWeekTests: XCTestCase {
         XCTAssertEqual(days[3].start.timeIntervalSince(days[2].start), 25 * 3600, "Nov 1 is 25 hours long")
     }
 
-    /// The week's photo circles (five-tabs 13): each day's first Event with a photo no day before it shows comes first,
-    /// so a photo repeats only on a day with no other, one photo in two folders counting once; every Event stays, for
-    /// the count; a day with none is empty; and before the calendar's read there is nothing.
+    /// The Event calendar's photo circles (five-tabs 13): each day's first Event with a photo no day before it shows comes
+    /// first, so a photo repeats only on a day with no other, one photo in two folders counting once; every Event
+    /// stays, for the count; a day with none is empty.
     @MainActor
     func testEachDayShowsAPhotoTheWeekHasNotShownYet() throws {
         let days = Array(DailyWeek.days(from: wednesday).prefix(4))
@@ -62,38 +62,14 @@ final class DailyWeekTests: XCTestCase {
                             try event("d2", days[3], photo: nil)],
         ]
         XCTAssertNotNil(calendar[days[0].start]?.first?.photo, "a row's photo reaches the circle")
-        let week = try XCTUnwrap(DailyWeek.photoFirst(days, in: calendar))
-        XCTAssertEqual(week[days[0].id]?.map(\.id), ["a1", "a2"], "nothing shown yet: the day's first photo")
-        XCTAssertEqual(week[days[1].id]?.map(\.id), ["b3", "b1", "b2"], "the church is shown already, from another folder: bingo comes first")
-        XCTAssertEqual(week[days[2].id]?.map(\.id), [], "a day with nothing on")
-        XCTAssertEqual(week[days[3].id]?.map(\.id), ["d1", "d2"], "the church is its only photo: it repeats")
-        XCTAssertNil(DailyWeek.photoFirst(days, in: nil), "nothing before the calendar's read")
+        let week = DailyWeek.photoFirst(days.map(\.start), in: calendar)
+        XCTAssertEqual(week[days[0].start]?.map(\.id), ["a1", "a2"], "nothing shown yet: the day's first photo")
+        XCTAssertEqual(week[days[1].start]?.map(\.id), ["b3", "b1", "b2"], "the church is shown already, from another folder: bingo comes first")
+        XCTAssertEqual(week[days[2].start]?.map(\.id), [], "a day with nothing on")
+        XCTAssertEqual(week[days[3].start]?.map(\.id), ["d1", "d2"], "the church is its only photo: it repeats")
     }
 
     #if DEBUG
-    /// Each friend shows once a day, in the Town feed's order; a card with no day adds nobody.
-    @MainActor
-    func testFriendsGoingIsEachFaceOnceADayInFeedOrder() {
-        let sam = FeedFriend(name: "Sam", photo: nil)
-        let ana = FeedFriend(name: "Ana", photo: nil)
-        let kim = FeedFriend(name: "Kim", photo: nil)
-        func card(_ id: String, day: String?, _ friends: [FeedFriend]) -> FeedCardItem {
-            var item = event(id).item
-            item.eventDate = day
-            item.friendsGoing = friends
-            return item
-        }
-        let friends = DailyWeek.friendsGoing(in: [
-            card("a", day: "2026-10-24", [sam, ana]),
-            card("b", day: "2026-10-24", [ana, kim]),
-            card("c", day: "2026-10-25", []),
-            card("d", day: nil, [kim]),
-        ])
-        XCTAssertEqual(friends["2026-10-24"], [sam, ana, kim])
-        XCTAssertNil(friends["2026-10-25"])
-        XCTAssertEqual(friends.count, 1)
-    }
-
     /// Another day's pick is read once, again only after 10 minutes, and again at once for a new
     /// account; a failed read keeps what the day had, and a day never read shows nothing.
     @MainActor
