@@ -1369,6 +1369,11 @@ struct OnboardingFlow: View {
     /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
     private func keepPendingCode(_ way: OnboardingAccount?) {
         guard let way, way.takesCode else { return PendingCode.clear() }
+        #if DEBUG
+        // A code screen opened by `-onboarding-account` had no code sent: kept, it would open the next launch (a later
+        // UI test's) on Enter the code (onboarding-fixes 13, main red 2026-12-19). One an older build kept goes too.
+        if LaunchFlags.has(.onboardingAccount) { return PendingCode.clear() }
+        #endif
         PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail,
                     sentAt: form.resendWait.sentAt ?? .now)
             .save(password: way == .confirm ? form.password : nil)
