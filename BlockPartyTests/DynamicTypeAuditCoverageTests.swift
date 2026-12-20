@@ -71,6 +71,7 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "TownNewsCard.swift:$commentsOpen": .notYetAudited(reason: "A News's comments (BP app news 03): the same sheet as FeedPostCard.swift:$commentsOpen. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "NewsPage.swift:$commentsOpen": .notYetAudited(reason: "A News's comments from its page or the bell (BP app news 03): the same sheet as FeedPostCard.swift:$commentsOpen. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfileView.swift:$editing": .notYetAudited(reason: "Edit profile. A form at AX5 is exactly where truncation hurts — high priority."),
+        "ProfileView.swift:$editingFromSettings": .notYetAudited(reason: "Edit profile from Settings' top card (BP app backlog 92): the same screen as ProfileView.swift:$editing, not yet audited either."),
         "ProfileView.swift:$showAbout": .notYetAudited(reason: "About. Long copy."),
         "OnboardingSchools.swift:$opened": .notYetAudited(reason: "A school's pop-up on onboarding's Schools step (onboarding 61): the school page's crest, name, search and one-line activity rows, which truncate at the largest sizes. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfilePage.swift:$showingPhoto": .notYetAudited(reason: "A profile's photo, whole, with only a close button: no text to grow."),

@@ -75,7 +75,7 @@ struct NotificationSettingsPage: View {
                 .turnBackShake(failures: switches.failures[kind] ?? 0, shakes: !reduceMotion)
         }
         .padding(.leading, 2)
-        .frame(minHeight: 52)                   // the rows' height (`ProfileRow`)
+        .frame(minHeight: 52)                   // the rows' height, Settings' before backlog 92
     }
 }
 

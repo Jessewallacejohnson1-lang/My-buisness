@@ -16,6 +16,10 @@ import SwiftUI
 /// Settings, your Profile's own page on the shell's stack.
 struct SettingsRoute: Hashable {}
 
+/// Settings' Privacy page (BP app backlog 92), on the shell's stack by value as Settings is: a value link (Following)
+/// pushed over a view link pops every view link, so Back from Following skipped Privacy.
+struct PrivacyRoute: Hashable {}
+
 /// Your Profile on the shell's stack (you-tab 17): `Opener.Target.profile`.
 struct ProfileRoute: Hashable {}
 
@@ -45,6 +49,8 @@ struct ProfileView: View {
 
     @State private var revealed = false
     @State private var editing = ProfileView.debugEdit()
+    /// Edit profile opened from Settings' top card (BP app backlog 92).
+    @State private var editingFromSettings = false
     @State private var showAbout = false
     @State private var showModeration = ProfileView.debugModeration()
     @State private var confirmSignOut = false
@@ -125,6 +131,7 @@ struct ProfileView: View {
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
         // page is made here.
         .navigationDestination(for: SettingsRoute.self) { _ in settingsPage.timesOpen("settings") }
+        .navigationDestination(for: PrivacyRoute.self) { _ in PrivacyPage(model: model).environment(townFeed) }
         #if DEBUG
         .onChange(of: OpenCycle.shared.settings) { _, on in if on { opener.push(SettingsRoute()) } else { closeSettings() } }
         #endif
@@ -219,15 +226,36 @@ struct ProfileView: View {
             // The rows a moment after the push starts: making them first held the tap 87 ms (tab-lag 02).
             MadeAfterOpen {
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 22) {
-                        if model.isAdmin { organizerBadge.springReveal(0, revealed: revealed) }
-                        rows.springReveal(1, revealed: revealed)
+                    // Luma's Settings (BP app backlog 92): your card, titled groups, Log out alone, then the foot.
+                    VStack(spacing: 0) {
+                        if model.isAdmin {
+                            organizerBadge
+                                .padding(.bottom, 12)
+                                .springReveal(0, revealed: revealed)
+                        }
+                        SettingsMeCard(name: model.displayName.isEmpty ? "Add your name" : model.displayName,
+                                       avatarUrl: model.avatarUrl,
+                                       // With no name yet, the top row asks for one: it opens Edit profile, not your Profile.
+                                       open: { if model.displayName.isEmpty { editingFromSettings = true } else { closeSettings() } },
+                                       edit: { editingFromSettings = true })
+                            .padding(.bottom, SettingsMetric.cardGap)
+                            .springReveal(1, revealed: revealed)
+                        Group {
+                            accountCard
+                            preferences
+                            resources
+                        }
+                        .springReveal(2, revealed: revealed)
                         // Hidden when there is no session to end. The quiet anonymous account every
                         // install gets counts as not signed in: signing out would only throw away
                         // its Going.
                         if AuthStore.shared.hasAccount {
                             VStack(spacing: 2) {
-                                signOutButton
+                                SettingsCard {
+                                    SettingsRow(icon: SettingsIcon(symbol: "rectangle.portrait.and.arrow.right", tint: Hue.settingsRed),
+                                                title: "Log out", accessory: .none) { confirmSignOut = true }
+                                }
+                                .opacity(model.deletingAccount ? 0.45 : 1)
                                 deleteAccountButton
                                 if model.deleteFailed {
                                     Text(ProfileModel.deleteFailedLine)
@@ -237,13 +265,15 @@ struct ProfileView: View {
                                         .padding(.horizontal, 6)
                                 }
                             }
-                            .springReveal(2, revealed: revealed)
-                            .id("bottom")
+                            .springReveal(3, revealed: revealed)
                         }
+                        SettingsFoot()
+                            .springReveal(3, revealed: revealed)
+                            .id("bottom")
                         // Pushed over the tab bar, so it only needs breathing room.
                         Color.clear.frame(height: 40)
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, SettingsMetric.side)
                     .padding(.top, 12)
                 }
                 .onAppear {
@@ -251,12 +281,16 @@ struct ProfileView: View {
                     debugScrollBottom(proxy)
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Settings") { closeSettings() } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PageBar(title: "Settings", ground: Hue.settingsGround) { closeSettings() }
+            }
         }
         // While a delete runs nothing here takes a tap, so its answer can't go unseen.
         .disabled(model.deletingAccount)
         .onDisappear { model.deleteFailed = false }
-        .background(Hue.paper.ignoresSafeArea())
+        .background(Hue.settingsGround.ignoresSafeArea())
+        // Edit profile, from Settings' top card: its own sheet, as the Profile's sits under this page.
+        .sheet(isPresented: $editingFromSettings) { EditProfileView(model: model) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showAbout) {
             AboutBlockPartySheet()
@@ -323,88 +357,59 @@ struct ProfileView: View {
 
     // MARK: - Rows
 
-    /// One group of rows, as in the mock (ticket 04); Liked left for its tab on your page (you-tab 15).
-    private var rows: some View {
+    /// Your number and email, Luma's Account card; only a real account has either (onboarding 17).
+    @ViewBuilder private var accountCard: some View {
+        let phone = PhoneSignIn.isOn && friendsBook.hasAccount()
+        let email = model.email.flatMap { $0.isEmpty ? nil : $0 }
+        if phone || email != nil {
+            SettingsCard {
+                if phone {
+                    SettingsRow(icon: SettingsIcon(symbol: "phone.fill", tint: Hue.settingsGreen), title: "Phone number",
+                                subtitle: auth.phone.map { PhoneNumber.spaced(PhoneNumber.digits($0)) },
+                                action: { changing = .change() })
+                }
+                if phone, email != nil { SettingsDivider() }
+                if let email {
+                    SettingsRow(icon: SettingsIcon(symbol: "envelope.fill", tint: Hue.settingsGrey), title: "Account",
+                                subtitle: email, accessory: .none)
+                }
+            }
+            .padding(.bottom, SettingsMetric.cardGap)
+        }
+    }
+
+    /// Notifications, your Calendar's switch and Privacy.
+    private var preferences: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GlassGroup {
-                ProfileRow(icon: "person.badge.plus", title: "Invite a neighbor",
-                           action: { ShareCenter.shared.present(.appInvite()) })
-                ProfileRowDivider()
-                calendarRow
-                ProfileRowDivider()
-                // `plans-to-friends` (town-feed 28), beside the Calendar switch: only a real
-                // account can have friends.
-                if friendsBook.hasAccount() {
-                    plansRow
-                    ProfileRowDivider()
-                    neighborsRow
-                    ProfileRowDivider()
-                    // `suggest-me-switch` (daily-tab 22).
-                    suggestRow
-                    ProfileRowDivider()
-                }
-                if model.isAdmin {
-                    ProfileRow(icon: "checkmark.shield", title: "Review queue",
-                               action: { Haptics.selection(); showModeration = true })
-                    ProfileRowDivider()
-                }
+            SettingsTitle("Preferences")
+            SettingsCard {
                 // A switch for each kind of alert (notifications 03); only an account gets alerts. With none, Apple's
                 // ask the first time, then the iPhone's Settings.
+                let bell = SettingsIcon(symbol: "bell.fill", tint: Hue.settingsRed)
                 if friendsBook.hasAccount() {
-                    NavigationLink { NotificationSettingsPage() } label: {
-                        ProfileRow(icon: "bell", title: "Notifications")
-                    }
-                    .buttonStyle(.press(.squish))
+                    SettingsLink(icon: bell, title: "Notifications") { NotificationSettingsPage() }
                 } else {
-                    ProfileRow(icon: "bell", title: "Notifications",
-                               action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
+                    SettingsRow(icon: bell, title: "Notifications",
+                                action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
                 }
-                ProfileRowDivider()
-                // `blocked-row` (BP app docs/plans/friends, ticket 04): only a real account can
-                // have blocked anyone.
+                SettingsDivider()
+                // Your Going in your iPhone Calendar (ticket 05): Apple's switch, on while iOS is asked; a refusal
+                // flips it back, then shakes it. Todoist's and Grab's words (Mobbin, 2026-10-12).
+                SettingsSwitchRow(icon: SettingsIcon(symbol: "calendar", tint: Hue.settingsOrange), title: "Sync to Calendar",
+                                  isOn: calendarSync.asking ? nil : calendarSync.isOn, failures: calendarSync.refusals) { on in
+                    if on { Task { await calendarSync.turnOn() } } else { calendarSync.turnOff() }
+                }
+                // Who sees your plans and you, and the people you follow, blocked or muted (backlog 92): only a real
+                // account can have friends.
                 if friendsBook.hasAccount() {
-                    // `following-row` (follows 02), beside Blocked.
-                    // On the shell's stack, so a row's page pushes over it (codebase-health-3 06).
-                    NavigationLink(value: FollowingRoute()) {
-                        ProfileRow(icon: "person.2", title: "Following")
+                    SettingsDivider()
+                    NavigationLink(value: PrivacyRoute()) {
+                        SettingsLabel(icon: SettingsIcon(symbol: "lock.fill", tint: Hue.settingsBlue), title: "Privacy") {
+                            SettingsAccessory.chevron.view
+                        }
                     }
-                    .buttonStyle(.press(.squish))
-                    ProfileRowDivider()
-                    NavigationLink { BlockedPage() } label: {
-                        ProfileRow(icon: "hand.raised", title: "Blocked")
-                    }
-                    .buttonStyle(.press(.squish))
-                    ProfileRowDivider()
-                    // `muted-row` (town-feed 21): the hosts you muted from a Town card.
-                    NavigationLink { MutedPage().environment(townFeed) } label: {
-                        ProfileRow(icon: "speaker.slash", title: "Muted")
-                    }
-                    .buttonStyle(.press(.squish))
-                    ProfileRowDivider()
+                    .buttonStyle(.press(.row))
                 }
-                ProfileRow(icon: "info.circle", title: "About BlockParty.",
-                           action: { showAbout = true })
-                // Only a real account has a number to change; only you see it (onboarding 17).
-                if PhoneSignIn.isOn, friendsBook.hasAccount() {
-                    ProfileRowDivider()
-                    ProfileRow(icon: "phone", title: "Phone number",
-                               subtitle: auth.phone.map { PhoneNumber.spaced(PhoneNumber.digits($0)) },
-                               action: { changing = .change() })
-                }
-                if let email = model.email, !email.isEmpty {
-                    ProfileRowDivider()
-                    ProfileRow(icon: "envelope", title: "Account", subtitle: email, accessory: .none)
-                }
-                // launch-ready 02: the website's two pages in the in-app browser, and an email to Jesse, last (the mock).
-                ProfileRowDivider()
-                ProfileRow(icon: "doc.text", title: "Terms", action: { InAppBrowser.open(Legal.terms) })
-                ProfileRowDivider()
-                ProfileRow(icon: "lock", title: "Privacy Policy", action: { InAppBrowser.open(Legal.privacy) })
-                ProfileRowDivider()
-                ProfileRow(icon: "camera", title: "Photo credits", action: { InAppBrowser.open(Legal.credits) })
-                ProfileRowDivider()
-                ProfileRow(icon: "questionmark.circle", title: "Contact us",
-                           action: { UIApplication.shared.open(Legal.contact) })
             }
             if calendarSync.refused {
                 // Words picked from popular apps' calendar sync screens (Jesse, 2026-10-12:
@@ -415,93 +420,37 @@ struct ProfileView: View {
                         .font(.sans(13))
                         .foregroundStyle(Hue.inkSecondary)
                         .frame(minHeight: 44)
-                        .padding(.leading, 6)
+                        .padding(.leading, SettingsMetric.lead)
                 }
                 .buttonStyle(.press(.squish))
             }
         }
+        .padding(.bottom, SettingsMetric.cardGap)
     }
 
-    /// Your Going in your iPhone Calendar (ticket 05): Apple's switch, on while iOS is
-    /// asked; a refusal flips it back, then shakes it.
-    private var calendarRow: some View {
-        HStack(spacing: 13) {
-            Image(systemName: "calendar")
-                .font(.sansSemibold(16))
-                .foregroundStyle(Hue.ink)
-                .frame(width: 26)
-            // Todoist's and Grab's word for it (Mobbin, 2026-10-12).
-            Text("Sync to Calendar")
-                .font(.sansMedium(16))
-                .foregroundStyle(Hue.ink)
-                .accessibilityHidden(true)
-            Spacer(minLength: 8)
-            Toggle("Sync to Calendar", isOn: Binding(
-                get: { calendarSync.isOn || calendarSync.asking },
-                set: { on in
-                    if on { Task { await calendarSync.turnOn() } } else { calendarSync.turnOff() }
-                }))
-                .labelsHidden()
-                .disabled(calendarSync.asking)
-                .turnBackShake(failures: calendarSync.refusals, shakes: !reduceMotion)
-        }
-        .frame(minHeight: 52)                   // the rows' height (`ProfileRow`)
-    }
-
-    /// Whether friends see your Going on the Events themselves (town-feed 28), on by default.
-    private var plansRow: some View {
-        switchRow("Show my plans to friends", icon: "person.2", value: model.plansToFriends,
-                  failures: model.plansFailures) { on in await model.setPlansToFriends(on) }
-    }
-
-    /// Whether neighbours who aren't friends see you among who's going (inside-cards 36), on by default.
-    private var neighborsRow: some View {
-        switchRow("Show me to neighbors going", icon: "person.3", value: model.plansToNeighbors,
-                  failures: model.neighborsFailures) { on in await model.setPlansToNeighbors(on) }
-    }
-
-    /// Whether you show on others' People you may know (daily-tab 22), on by default.
-    private var suggestRow: some View {
-        switchRow("Suggest me to people I may know", icon: "person.line.dotted.person", value: model.suggestMe,
-                  failures: model.suggestFailures) { on in await model.setSuggestMe(on) }
-    }
-
-    /// Apple's switch, laid out as the Calendar row; it waits for the server's answer.
-    private func switchRow(_ title: String, icon: String, value: Bool?, failures: Int,
-                           set: @escaping (Bool) async -> Void) -> some View {
-        HStack(spacing: 13) {
-            Image(systemName: icon)
-                .font(.sansSemibold(16))
-                .foregroundStyle(Hue.ink)
-                .frame(width: 26)
-            Text(title)
-                .font(.sansMedium(16))
-                .foregroundStyle(Hue.ink)
-                .accessibilityHidden(true)
-            Spacer(minLength: 8)
-            Toggle(title, isOn: Binding(
-                get: { value ?? true },
-                set: { on in Task { await set(on) } }))
-                .labelsHidden()
-                .disabled(value == nil)
-                .turnBackShake(failures: failures, shakes: !reduceMotion)
-        }
-        .frame(minHeight: 52)                   // the rows' height (`ProfileRow`)
-    }
-
-    private var signOutButton: some View {
-        Button { Haptics.light(); confirmSignOut = true } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "rectangle.portrait.and.arrow.right").font(.sansSemibold(15))
-                Text("Log out").font(.displaySemi(16))
+    /// Invite, Contact us and About; the review queue first for an admin. Terms, Privacy and Photo credits are the foot's.
+    private var resources: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsTitle("Resources")
+            SettingsCard {
+                if model.isAdmin {
+                    SettingsRow(icon: SettingsIcon(symbol: "checkmark.shield.fill", tint: Hue.settingsIndigo), title: "Review queue",
+                                action: { Haptics.selection(); showModeration = true })
+                    SettingsDivider()
+                }
+                SettingsRow(icon: SettingsIcon(symbol: "person.fill.badge.plus", tint: Hue.brandDisc, ink: Hue.onBrandDisc),
+                            title: "Invite a neighbor", accessory: .out,
+                            action: { ShareCenter.shared.present(.appInvite()) })
+                SettingsDivider()
+                // launch-ready 02: an email to Jesse.
+                SettingsRow(icon: SettingsIcon(symbol: "bubble.left.fill", tint: Hue.settingsPurple), title: "Contact us",
+                            accessory: .out, action: { UIApplication.shared.open(Legal.contact) })
+                SettingsDivider()
+                SettingsRow(icon: SettingsIcon(symbol: "info", tint: Hue.settingsInk), title: "About BlockParty.",
+                            action: { showAbout = true })
             }
-            .foregroundStyle(Hue.ink)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .glassPanel(Radius.card)
         }
-        .buttonStyle(.press(.squish))
-        .opacity(model.deletingAccount ? 0.45 : 1)
+        .padding(.bottom, SettingsMetric.cardGap)
     }
 
     /// Under Log out, as Uxcel Go's (Jesse, 2026-11-06): quiet red words at Log out's height.
@@ -532,7 +481,8 @@ struct ProfileView: View {
 struct AboutBlockPartySheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    private var versionLine: String {
+    /// "Version 1.4 (812)": here and at the foot of Settings (`SettingsFoot`).
+    static var versionLine: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "Version \(v) (\(b))"
@@ -555,7 +505,7 @@ struct AboutBlockPartySheet: View {
             Text("BlockParty puts today's events, the town calendar, and a live map of \(Town.everyday) in one place. Neighbors can share events, groups, and trails.")
                 .font(.sans(16)).foregroundStyle(Hue.inkSecondary).lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(versionLine).font(.monoMedium(13)).monospacedDigit().foregroundStyle(Hue.inkSecondary)
+            Text(Self.versionLine).font(.monoMedium(13)).monospacedDigit().foregroundStyle(Hue.inkSecondary)
             Spacer()
         }
         .padding(24)

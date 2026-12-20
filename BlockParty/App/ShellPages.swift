@@ -93,6 +93,8 @@ struct ShellPages: ViewModifier {
             }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
+            // The Town feed's "Today / Sunday ›" (town-feed 96).
+            .navigationDestination(for: TodayRoute.self) { _ in TodayPage(calendar: session.calendar).modifier(ShellPage(session: session)) }
             // Settings' Following list (follows 02).
             .navigationDestination(for: FollowingRoute.self) { _ in FollowingPage().modifier(ShellPage(session: session)) }
             // The bell's page (school-activities 04), and an Event from it, which isn't counted as a Town feed open.
