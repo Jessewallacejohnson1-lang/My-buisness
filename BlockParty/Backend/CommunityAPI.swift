@@ -1229,6 +1229,18 @@ struct CommunityAPI {
         return (try? Self.myGoingRows(from: data))?.first.map { FeedCardItem($0) }
     }
 
+    /// Review's answer for your own Events, by id (BP app break-it 03): "pending", "approved" or "rejected"; one you
+    /// deleted is missing. nil for any failure, or with no one signed in on the live project, so nothing is taken
+    /// for deleted that the read just couldn't see.
+    func eventStatuses(_ ids: [String]) async -> [String: String]? {
+        struct Row: Decodable { let id: String; let status: String }
+        guard db.mode == .live, (try? db.userID) != nil,
+              let data = try? await db.rest("club_events", [("select", "id,status"),
+                                                            ("id", "in.(\(ids.joined(separator: ",")))")]),
+              let rows = try? Supabase.decode(data, as: [Row].self) else { return nil }
+        return Dictionary(rows.map { ($0.id.lowercased(), $0.status) }, uniquingKeysWith: { a, _ in a })
+    }
+
     /// The Events the neighbour hearted from `from` on, a Town day as "yyyy-MM-dd", and any
     /// from before it still running: `get_my_likes`, You's Liked list (BP app inside-cards 16).
     /// Each card says it's hearted and whether they're Going. Then the stories they hearted that the

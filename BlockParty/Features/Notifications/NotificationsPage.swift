@@ -17,6 +17,8 @@ import UserNotifications
 
 nonisolated enum NoticeMetric {
     static let face: CGFloat = 44
+    /// The clock or x inside a waiting or turned-down Event's disc (BP app break-it 03): the mock's 24 pt sign.
+    static let sign: CGFloat = 20
     /// A team's logo inside its 44 pt white disc, as the mock's 5 pt inset (hello-drop 05).
     static let logo: CGFloat = 34
     /// An added Event's thumbnail corners, as Instagram's post thumbnail (hello-drop 07).
@@ -158,7 +160,11 @@ struct NotificationsPage: View {
             if phase == .active { Task { await readAlerts() } }
         }
         // Your own Events' cards, read again on every visit, so their rows open with today's hearts.
-        .task { await inbox.freshen() }
+        // Review's answer for your waiting Events comes with it (break-it 03): shown here, so the pill doesn't say it.
+        .task {
+            await inbox.freshen()
+            if looking { inbox.toldAll() }
+        }
         // What you follow, read on every visit through the pill's own read (the session's client and account), so an
         // "added" row shows its own follow's picture, as the pill does (added-pill 01). A failed read keeps the
         // pictures the rows have.
@@ -344,10 +350,14 @@ private struct HelloItemRow: View {
             } else {
                 padded(words).accessibilityElement(children: .combine)
             }
-        // Your own Event, live: its page, wherever it sits on Town.
+        // Your own Event, live: its page, wherever it sits on Town. Turned down in Review: New post with Event on, to
+        // share it again (BP app break-it 03).
         case .posted(let posted):
             if posted.live {
                 NavigationLink(value: NoticeEventRoute(item: card ?? posted.card)) { padded(words).contentShape(Rectangle()) }
+                    .buttonStyle(.press(.row))
+            } else if !posted.waiting {
+                Button { shell.newEvent(posted) } label: { padded(words).contentShape(Rectangle()) }
                     .buttonStyle(.press(.row))
             } else {
                 padded(words).accessibilityElement(children: .combine)
@@ -415,6 +425,17 @@ private struct HelloItemFace: View {
             HelloTick()
                 .scaleEffect(NoticeMetric.face / HelloTick.size)
                 .frame(width: NoticeMetric.face, height: NoticeMetric.face)
+        // Your Event waiting for Review, or turned down there (BP app break-it 03): a grey sign on the blank grey disc.
+        case .clock, .turnedDown:
+            Circle()
+                .fill(Hue.fill)
+                .overlay {
+                    Image(systemName: picture == .clock ? "clock" : "xmark")
+                        .font(.glyph(NoticeMetric.sign, weight: .semibold))
+                        .foregroundStyle(Hue.inkSecondary)
+                }
+                .frame(width: NoticeMetric.face, height: NoticeMetric.face)
+                .accessibilityHidden(true)
         }
     }
 }
