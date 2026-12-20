@@ -157,7 +157,13 @@ struct PushAskSheet: View {
         .interactiveDismissDisabled()
         // White, as 01's mock draws it (the system sheet's glass took the page's colour behind it).
         .presentationBackground(Hue.surface)
-        .onAppear { PushAsk.shared.shown(moment) }
+        .onAppear {
+            #if DEBUG
+            // A `-push-ask` still leaves the real ask unspent on that phone.
+            if LaunchFlags.has(.pushAsk) { return }
+            #endif
+            PushAsk.shared.shown(moment)
+        }
     }
 
     /// 01's sheet: the alert 62, the title 22 + 16, its line 2 lines of 15 + 6, Continue 50 + 18 (Not now's 44 + 4

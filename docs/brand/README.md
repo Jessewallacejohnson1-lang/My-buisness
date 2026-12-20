@@ -45,4 +45,4 @@ re-export (`sips -g pixelWidth -g pixelHeight`). History: 4.8657 (Sep 19 lockup)
 - **`BlockPartyMark` means the app icon** (field and all, squircle-clipped);
   **`BlockPartyWordmark` means the logo on our own page** (ink letterforms, no tile).
   Picking the wrong one is how a square of the wrong paper ends up on the page.
-- The waitlist site's icons (`block-party-waitlist/`) are downsamples of the same icon: remake them with it.
+- The waitlist site's icons (`block-party-waitlist/`) are made in that repo; they show the wordmark on yellow.

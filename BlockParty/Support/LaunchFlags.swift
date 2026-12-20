@@ -206,7 +206,7 @@ nonisolated enum LaunchFlags {
         /// `-hello-drop`, so it shows even though other launch flags keep the hello away.
         case helloWelcome = "-hello-welcome"
         /// `-launch-at <ms>` holds the launch (BP app references/robinhood-opening) at that moment, in milliseconds: in
-        /// the hold, in the close into the tab bar's Bp!, or in the fade (`LaunchMotion.frame(at:)`), so a still of any
+        /// the hold, in the fall into the Post button's +, or in the fade (`LaunchMotion.frame(at:)`), so a still of any
         /// frame can be taken. It plays the launch under `-ui-tests` too. Past the launch's end the yellow is gone and
         /// taps reach the app, though a held launch never ends. Like every launch, it does not play when the app
         /// reopens where you left it (`-left-off`).
