@@ -2334,6 +2334,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56131, -94.334
 ## Saint Joseph Police Department
 ```yaml
 id: department-joseph-police-st
+run_by: city-of-st-joseph
 status: active
 tier: listed
 category: amenity=police
@@ -8189,6 +8190,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists
 ## Spectrum Supply Co
 ```yaml
 id: spectrum-supply
+run_by: https://dacotahpaper.com/
 status: active
 tier: watched
 category: "hardware_home_and_garden_store"
@@ -8918,6 +8920,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Wendy Loso
 ```yaml
 id: wendy-loso
+run_by: central-mn-realty
 status: active
 tier: watched
 category: "real_estate_service"
@@ -9292,6 +9295,7 @@ at: [45.54218, -94.305]  # Overture's point; the Census geocoder's is 273 m off 
 phone: "(320) 363-4737"
 aka: ["Kids Stop"]
 inside: kennedy-community-school
+run_by: https://www.bgcmn.org/
 added_by: agent:town-verify
 sources:
   - url: https://www.bgcmn.org/events/
@@ -9396,6 +9400,7 @@ Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submi
 ## St. Joseph Government Center
 ```yaml
 id: st-joseph-government-center
+run_by: city-of-st-joseph
 aka: ["City Hall", "St. Joseph City Hall"]
 address: 75 Callaway St E
 phone: "+13203637201"
@@ -9456,6 +9461,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## US Army Reserve Training
 ```yaml
 id: us-army-reserve-training
+run_by: https://www.army.mil/reserve
 status: proposed
 tier: listed
 category: "military_site"
@@ -9523,6 +9529,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Goo
 ## Kraemer Lake-Wildwood County Park
 ```yaml
 id: kraemer-lake-wildwood-county-park
+run_by: https://www.stearnscountymn.gov/
 status: proposed
 tier: listed
 category: "park"
@@ -9559,6 +9566,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so thi
 ## Art and Heritage Place
 ```yaml
 id: st-benedicts-art-heritage
+run_by: benedict-of-of-order-sisters-st
 aka: ["Art & Heritage Place", "St Benedicts Art & Heritage"]
 status: proposed
 tier: listed
@@ -9637,6 +9645,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists
 ## St. Wendel Tamarack Bog Scientific & Natural Area
 ```yaml
 id: st-wendel-tamarack-bog-scientific-natura
+run_by: https://www.dnr.state.mn.us/
 status: proposed
 tier: listed
 category: "park"

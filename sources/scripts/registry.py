@@ -147,5 +147,9 @@ def validate(entries):
             for key in ("method", "trust", "kind"):
                 if key in s and s[key] not in ENUMS[key]:
                     errs.append(f"{where} source[{i}]: bad {key} {s[key]!r}")
+    for e in entries:  # run_by: the group that runs it, an entry's id or its own site (README)
+        by = e.get("run_by")
+        if by is not None and by not in seen and not str(by).startswith("https://"):
+            errs.append(f"{e['_file']} [{e['_name']}]: run_by {by!r} is no entry's id and no https:// site")
     return errs
 
