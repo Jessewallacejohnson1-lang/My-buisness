@@ -17,7 +17,7 @@ final class TodaySectionTests: XCTestCase {
                                 goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
         card.eventDate = day
         card.startTime = time
-        card.fitsYou = fits
+        card.reasonIsYours = fits
         card.liveKind = live
         return card
     }
@@ -36,6 +36,8 @@ final class TodaySectionTests: XCTestCase {
         XCTAssertEqual(TodaySection.events(cards + [card("d", time: "9:30 AM")], leaving: ["poster"], now: now).count, 5)
         XCTAssertFalse(TodaySection.events(cards + [card("d", time: "9:30 AM")], leaving: ["poster"], now: now)
             .map(\.id).contains("d"))
+        // The calendar's Fits you counts too: a new Event that shares your Interests comes with the reason "new".
+        XCTAssertEqual(TodaySection.events([card("new", fits: false)], leaving: [], fits: ["new"], now: now).map(\.id), ["new"])
         // Nothing that brings you anything: no section.
         XCTAssertEqual(TodaySection.events([card("x", fits: false)], leaving: [], now: now).map(\.id), [])
     }
@@ -48,11 +50,11 @@ final class TodaySectionTests: XCTestCase {
                                              goingCount: 0, createdAt: "2026-12-19T16:00:00+00:00", rsvpd: false),
                         leavesAt: .distantFuture, reason: reason, reasonName: "x")
         }
-        XCTAssertTrue(TownFeed.card(row("interest")).fitsYou)
-        XCTAssertTrue(TownFeed.card(row("friend")).fitsYou)
-        XCTAssertFalse(TownFeed.card(row("today")).fitsYou)
-        XCTAssertFalse(TownFeed.card(row("popular")).fitsYou)
-        XCTAssertFalse(TownFeed.card(row(nil)).fitsYou)
+        XCTAssertTrue(TownFeed.card(row("interest")).reasonIsYours)
+        XCTAssertTrue(TownFeed.card(row("friend")).reasonIsYours)
+        XCTAssertFalse(TownFeed.card(row("today")).reasonIsYours)
+        XCTAssertFalse(TownFeed.card(row("popular")).reasonIsYours)
+        XCTAssertFalse(TownFeed.card(row(nil)).reasonIsYours)
     }
 
     /// A row under the line says the time alone; a countdown or a day alone keeps its words.

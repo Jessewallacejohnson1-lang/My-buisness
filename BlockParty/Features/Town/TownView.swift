@@ -21,6 +21,8 @@ struct TownView: View {
     @Environment(EventOfTheDay.self) private var eventOfTheDay
     /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
     @Environment(YouModel.self) private var you
+    /// The Event calendar's order: which Events Fit you, for the Today section (town-feed 96).
+    @Environment(EventCalendarModel.self) private var calendar
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -152,7 +154,8 @@ struct TownView: View {
                         TimelineView(.everyMinute) { context in
                             let items = townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: context.date,
                                                         going: GoingSection.events(model: you, actions: actions,
-                                                                                   now: context.date) ?? [])
+                                                                                   now: context.date) ?? [],
+                                                        fits: Set((calendar.order?.ranks ?? [:]).filter(\.value.fits).keys))
                                 .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
                             let top = items.first.flatMap { item -> String? in
                                 if case .eventOfTheDay(let event) = item { return event.id }

@@ -21,6 +21,8 @@ struct TodaySection: View {
 
     let events: [FeedCardItem]
     var now = Date()
+    /// Each row on screen or off, as the column's cards say it (`TownFeed.cardOnScreen`): seen as in the list below.
+    var onCardOnScreen: ((String, Bool) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -32,6 +34,7 @@ struct TodaySection: View {
             .accessibilityAddTraits(.isHeader)
             ForEach(events) { item in
                 SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) }, timeOnly: true)
+                    .onScrollVisibilityChange(threshold: 0.5) { onCardOnScreen?(item.id, $0) }
             }
         }
     }
@@ -67,12 +70,13 @@ private struct TodayTitle: View {
 
 extension TodaySection {
     /// The Town list's Events that start today and are not over at `now`: real happenings (never a place being open)
-    /// the feed gave this reader for one of `reasons`, never one shown above (`leaving`). The first `shown` in the list's
-    /// order, the reader's own, then soonest first.
-    static func events(_ cards: [FeedCardItem], leaving: Set<String>, now: Date) -> [FeedCardItem] {
+    /// that bring this reader something, the feed's reason being about them or the Event calendar's order saying it
+    /// Fits them (`fits`, GLOSSARY Fits you: a new Event's reason is "new" even when it shares your Interests), never
+    /// one shown above (`leaving`). The first `shown` in the list's order, the reader's own, then soonest first.
+    static func events(_ cards: [FeedCardItem], leaving: Set<String>, fits: Set<String> = [], now: Date) -> [FeedCardItem] {
         let today = Town.day(now)
         let picked = cards.filter { card in
-            guard card.fitsYou, card.liveKind, !leaving.contains(card.id), let when = card.when else { return false }
+            guard card.reasonIsYours || fits.contains(card.id), card.liveKind, !leaving.contains(card.id), let when = card.when else { return false }
             return Town.day(when.start) == today && !card.isOver(at: now)
         }
         .prefix(shown)

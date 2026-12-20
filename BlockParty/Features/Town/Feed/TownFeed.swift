@@ -244,14 +244,14 @@ final class TownFeed {
     /// hid or whose host you muted (ticket 21); then the list, then past its line the mix (town-feed 92).
     /// Under the poster, the next `GoingSection.shown` of `going` (yours, soonest first) not over and not the poster's;
     /// under them, today's that bring you something (`TodaySection.events`, town-feed 96).
-    func column(eventOfTheDay picks: [DailyEvent], now: Date, going: [DailyEvent] = []) -> [TownFeedItem] {
+    func column(eventOfTheDay picks: [DailyEvent], now: Date, going: [DailyEvent] = [], fits: Set<String> = []) -> [TownFeedItem] {
         let top = DailyEvent.showing(picks.filter { !hides.isHidden($0.item) && (!postersGone.contains($0.id) || $0.item.isJoined) },
                                      now: posterClock(at: now), limit: 1).first
         posterOnTop = top?.id
         let ranked = shown
         let next = going.filter { $0.id != top?.id && !$0.isOver(posterClock(at: now)) }.prefix(GoingSection.shown)
         let above = Set([top?.id].compactMap { $0 } + next.map(\.id))
-        let today = TodaySection.events(ranked.compactMap(\.card), leaving: above, now: posterClock(at: now))
+        let today = TodaySection.events(ranked.compactMap(\.card), leaving: above, fits: fits, now: posterClock(at: now))
         return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item), today: today) + past(ranked)
     }
 
@@ -669,7 +669,7 @@ final class TownFeed {
         var card = FeedCardItem(row.event)
         card.why = row.reason.flatMap { FeedCardMenu.line(reason: $0, name: row.reasonName) }
         card.followed = row.reason == "follow" ? row.reasonName : nil
-        card.fitsYou = row.reason.map(TodaySection.reasons.contains) ?? false
+        card.reasonIsYours = row.reason.map(TodaySection.reasons.contains) ?? false
         card.likeCount = row.heartCount
         card.isLiked = row.hearted
         card.groupID = row.groupID
