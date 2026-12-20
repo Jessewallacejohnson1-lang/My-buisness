@@ -88,10 +88,14 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         var end: String? = nil
 
         var isMeet: Bool { kind == "meet" }
-        /// The other team's name, or the meet's as the mock wrote it ("Central Lakes Conference": its "Meet" goes).
+        /// The other team's name, or the meet's as the mock wrote it: the page already names the school and sport, so
+        /// the league's "MSHSL", "1st Annual", sport, gender and "Meet" go ("MSHSL State Swim & Dive Meet" is "State").
         var title: String {
             guard isMeet, let name else { return other?.name ?? "" }
-            return name.hasSuffix(" Meet") ? String(name.dropLast(5)) : name
+            let short = name
+                .replacing(/^(MSHSL|\d+(st|nd|rd|th) Annual)\s+/.ignoresCase(), with: "")
+                .replacing(/(\s+(Girls|Boys|Swim(ming)?|Div(e|ing)|&|and|Meet))+$/.ignoresCase(), with: "")
+            return short.isEmpty ? name : short
         }
         var mark: String? {
             guard !isMeet, let us, let them else { return nil }
@@ -306,7 +310,7 @@ nonisolated enum TeamSeasonWords {
 
     /// A meet's score under its name: points for a race or a swim meet ("563 pts"), bare for gymnastics and golf.
     static func points(_ meet: TeamSeason.Game, scoring: String?) -> String? {
-        guard let s = meet.score else { return nil }
+        guard let s = meet.score.map(shown) else { return nil }
         return scoring == "points" ? "\(s) pts" : s
     }
 

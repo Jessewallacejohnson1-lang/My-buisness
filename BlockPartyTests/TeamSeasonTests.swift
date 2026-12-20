@@ -179,7 +179,7 @@ final class TeamSeasonTests: XCTestCase {
     func testAnOlderServersMeetsMakeTheSchedule() throws {
         let s = try Supabase.decode(swim, as: TeamSeason.self)
         let games = TeamSeasonWords.games(s)
-        XCTAssertEqual(games.map(\.title), ["Willmar", "Central Lakes Conference", "Section 6A Girls Swim"])
+        XCTAssertEqual(games.map(\.title), ["Willmar", "Central Lakes Conference", "Section 6A"])
         XCTAssertEqual(games.map(\.mark), ["W", nil, nil])
         XCTAssertEqual(games[1].place, 1)
         XCTAssertEqual(TeamSeasonWords.trailing(games[2], now: dec19), "No result")
@@ -220,6 +220,13 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(TeamSeasonWords.trailing(games[3], now: dec19), "9 AM", "under way: its second day is to come")
         XCTAssertEqual(TeamSeasonWords.trailing(games[4], now: dec19), "11 AM")
         XCTAssertEqual(games[1].title, "Section 8", "the league's trailing Meet goes")
+        func title(_ name: String) -> String {
+            TeamSeason.Game(id: nil, date: "2026-11-20", time: nil, home: nil, kind: "meet", name: name).title
+        }
+        XCTAssertEqual(["MSHSL State Swim & Dive Meet", "Section 6A Girls Swim Meet", "1st Annual Carl Shuldes Invitational",
+                        "True Team Sections", "Meet"].map(title),
+                       ["State", "Section 6A", "Carl Shuldes Invitational", "True Team Sections", "Meet"])
+        XCTAssertEqual(TeamSeasonWords.points(games[1].with(score: "1283"), scoring: "points"), "1,283 pts")
         XCTAssertNil(games[1].mark, "a meet has a place, never a W or an L")
     }
 
@@ -314,4 +321,8 @@ final class TeamSeasonTests: XCTestCase {
         """.utf8)
         XCTAssertTrue(TeamSeasonWords.isMeetSport(try Supabase.decode(firstMeet, as: TeamSeason.self)))
     }
+}
+
+private extension TeamSeason.Game {
+    func with(score: String) -> Self { var g = self; g.score = score; return g }
 }
