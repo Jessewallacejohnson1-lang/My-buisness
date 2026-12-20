@@ -227,7 +227,7 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(waiting.message(town: [])?.text, "Shared. It goes up once it's checked.")
         XCTAssertEqual(waiting.message(town: [])?.target, .town)
         XCTAssertEqual(waiting.row(town: []).words, "shared Porch concert. It goes up once it's checked.")
-        XCTAssertEqual(waiting.row(town: []).picture, .tick)
+        XCTAssertEqual(waiting.row(town: []).picture, .clock, "waiting: the clock (BP app break-it 03)")
     }
 
     func testARetryCountsWhatAlreadyLandedAsSent() {
@@ -261,7 +261,7 @@ final class NewEventTests: XCTestCase {
                                 eventDate: "2026-11-30", startTime: "19:00", location: "")))
 
         var asked: [String] = []
-        await inbox.freshen { asked.append($0); return nil }
+        await inbox.freshen(status: { _ in nil }, read: { asked.append($0); return nil })
         XCTAssertEqual(asked, ["e1"], "only a live one is read")
         XCTAssertFalse(inbox.card("e1", feed: [], or: posted.card).isLiked, "a failed read keeps New post's card")
         XCTAssertEqual(inbox.card("e1", feed: [], or: posted.card).title, "Porch concert")
@@ -269,15 +269,77 @@ final class NewEventTests: XCTestCase {
         var read = posted.card
         read.isLiked = true
         read.likeCount = 3
-        await inbox.freshen { _ in read }
+        await inbox.freshen(status: { _ in nil }, read: { _ in read })
         XCTAssertTrue(inbox.card("e1", feed: [], or: posted.card).isLiked)
         XCTAssertEqual(inbox.card("e1", feed: [], or: posted.card).likeCount, 3)
-        await inbox.freshen { _ in nil }
+        await inbox.freshen(status: { _ in nil }, read: { _ in nil })
         XCTAssertEqual(inbox.card("e1", feed: [], or: posted.card).likeCount, 3, "a later failed read keeps the last")
 
         var feed = posted.card
         feed.likeCount = 5
         XCTAssertEqual(inbox.card("e1", feed: [feed], or: posted.card).likeCount, 5, "the Town feed's card first")
+    }
+
+    /// Your Event waiting for Review (BP app break-it 03): its answer is asked once for all, and the row says it. Yes
+    /// makes it live, no turns it down, each said once more on the pill; one deleted goes; a failed read keeps all.
+    func testReviewsAnswerReachesYourEventsRow() async {
+        let keep = UserDefaults(suiteName: "NewEventTests")!
+        keep.removePersistentDomain(forName: "NewEventTests")
+        let inbox = HelloInbox(keep: keep)
+        func waiting(_ id: String) -> HelloItem.What {
+            .posted(.init(eventId: id, title: "Pint Night", photo: nil, live: false, eventDate: "2026-11-30",
+                          startTime: "19:00", location: "Bad Habit Brewing"))
+        }
+        for id in ["yes", "no", "gone", "still"] { inbox.add(waiting(id)) }
+        inbox.add(.posted(.init(eventId: "live", title: "Porch concert", photo: nil, live: true, eventDate: "2026-11-30",
+                                startTime: "19:00", location: "")))
+        for item in inbox.items { inbox.tell(item.id) }
+        let row = inbox.items[0].row(town: [])
+        XCTAssertEqual(row.words, "shared Pint Night. It goes up once it's checked.")
+        XCTAssertEqual(row.picture, .clock, "waiting: the clock, not the tick")
+
+        await inbox.freshen(status: { _ in nil }, read: { _ in nil })
+        XCTAssertEqual(inbox.items.count, 5, "a failed read keeps every row")
+
+        var asked: [[String]] = []
+        await inbox.freshen(status: { asked.append($0); return ["yes": "approved", "no": "rejected", "still": "pending"] },
+                            read: { _ in nil })
+        XCTAssertEqual(asked, [["yes", "no", "gone", "still"]], "one read for all waiting, none for a live one")
+        func posted(_ id: String) -> (HelloItem.Posted, HelloItem)? {
+            for item in inbox.items { if case .posted(let p) = item.what, p.eventId == id { return (p, item) } }
+            return nil
+        }
+        XCTAssertNil(posted("gone"), "deleted while waiting: the row goes")
+        let yes = try! XCTUnwrap(posted("yes"))
+        XCTAssertTrue(yes.0.live)
+        XCTAssertFalse(yes.1.told, "the pill says it once more")
+        XCTAssertEqual(yes.1.row(town: []).words, "shared Pint Night.")
+        XCTAssertEqual(yes.1.row(town: []).picture, .tick)
+        XCTAssertEqual(yes.1.message(town: [])?.text, NewEventCopy.live)
+        let no = try! XCTUnwrap(posted("no"))
+        XCTAssertFalse(no.1.told)
+        XCTAssertEqual(no.1.row(town: []).name, "Your event")
+        XCTAssertEqual(no.1.row(town: []).words, "Pint Night didn't go up.")
+        XCTAssertEqual(no.1.row(town: []).picture, .turnedDown)
+        XCTAssertEqual(no.1.message(town: [])?.text, NewEventCopy.notLive)
+        XCTAssertEqual(no.1.message(town: [])?.target, .newEvent(no.0))
+        XCTAssertEqual(inbox.items.suffix(2).map(\.id), ["posted:yes", "posted:no"], "decided: to the top, stamped now")
+        var draft = NewEventDraft(now: Date(timeIntervalSince1970: 1_900_000_000))
+        draft.again(no.0, now: Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(draft.name, "Pint Night")
+        XCTAssertEqual(draft.place, "Bad Habit Brewing")
+        XCTAssertEqual(Town.day(draft.when), "2026-11-30")
+        XCTAssertEqual(NewEventDraft.clock(draft.when), "19:00")
+        let kept = draft.when
+        draft.again(no.0, now: Date(timeIntervalSince1970: 1_900_000_000))
+        XCTAssertEqual(draft.when, kept, "a day gone by keeps the time New post picked")
+        XCTAssertTrue(try! XCTUnwrap(posted("still")).1.told, "still waiting: untouched")
+
+        asked = []
+        await inbox.freshen(status: { asked.append($0); return [:] }, read: { _ in nil })
+        XCTAssertEqual(asked, [["still"]], "a decided one isn't asked again")
+        let reread = HelloInbox(keep: keep)
+        XCTAssertEqual(reread.items.count, 3, "kept on the phone")
     }
 
     // MARK: New post (town-feed 29)
