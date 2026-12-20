@@ -178,6 +178,9 @@ struct ChatPage: View {
                 Button(reason.label) { report(reason) }
             }
             Button("Cancel", role: .cancel) { reporting = nil; reportingPerson = nil }
+        } message: {
+            // A person's report takes their name, photo and bio, not what they wrote here.
+            if reportingPerson != nil { Text("To report one message, hold it.") }
         }
         .alert("Thanks for telling us", isPresented: $reported) {
             if !isGroup, let other = others.first {
@@ -353,7 +356,7 @@ struct ChatPage: View {
                 // A person, by name (break-it 05): a friend's chat reports them, a group asks who. A message is
                 // reported by holding it. Not in a room, full of strangers: there only a hold reports.
                 if !thread.isRoom {
-                    if isGroup {
+                    if isGroup, !others.isEmpty {
                         Menu {
                             ForEach(others) { person in
                                 Button(person.displayName) { reportingPerson = person }
