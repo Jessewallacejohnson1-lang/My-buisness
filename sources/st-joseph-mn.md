@@ -9303,7 +9303,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Inside `kennedy-community-school` since 2026-11-19: the Boys & Girls Clubs' before- and after-school care held at Kennedy Community School, 1300 Jade Rd (bgcmn.org/kidstop/); two separate checks agreed (BP app place-pages 09).
+Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Inside `kennedy-community-school` since 2026-11-19: the Boys & Girls Clubs' before- and after-school care held at Kennedy Community School, 1300 Jade Rd (bgcmn.org/kidstop/); two separate checks agreed (BP app place-pages 09). Its club's Facebook page (facebook.com/BGCMN, the whole region's) read weekly since 2026-12-20: Jesse's yes.
 
 ## Lillian Leonard Primary
 ```yaml

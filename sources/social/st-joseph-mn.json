@@ -1310,6 +1310,14 @@
   "day": "sun"
  },
  {
+  "entry_id": "kidstop",
+  "name": "Kidstop",
+  "kind": "facebook",
+  "url": "https://www.facebook.com/BGCMN",
+  "busy": false,
+  "day": "wed"
+ },
+ {
   "entry_id": "bank-kensington",
   "name": "Kensington Bank",
   "kind": "facebook",
