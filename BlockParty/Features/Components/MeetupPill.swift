@@ -39,10 +39,14 @@ struct MeetupPillStyle: ButtonStyle {
     /// Town's round X (attend-x): light grey, flat, with an ink glyph. It cross-fades with the
     /// charcoal on its caller's timing too.
     var grey = false
-    /// Attend on a dark ground, the Event of the day poster (attend-yellow): BP yellow lit as the yellow
+    /// Attend in BP yellow (attend-yellow; the poster's until backlog 90): lit as the yellow
     /// share is, with ink words (white on this yellow is 1.26:1). It cross-fades with the X on its caller's
     /// timing.
     var yellow = false
+    /// Attend on the Event of the day poster (BP app backlog 90): the poster's own dark, lit from above, a thin
+    /// light edge all round as the heart's circle beside it has, white words. Flat, not glass. It cross-fades
+    /// with the X on its caller's timing.
+    var dark = false
     /// The yellow pill in another color, lit the same way (a game's Attend in our team's color, game-card 12),
     /// its words ink or white, whichever reads better.
     var tint: UInt32?
@@ -79,11 +83,22 @@ struct MeetupPillStyle: ButtonStyle {
                 Capsule()
                     .fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(charcoal))
                     .animation(press) { $0.meetupPillDepth(pressed: pressed) }
-                    .opacity(light || grey || yellow ? 0 : 1)
+                    .opacity(light || grey || yellow || dark ? 0 : 1)
                 // Always there too, so the pill fades to the X instead of flashing charcoal between them.
                 YellowDiscStyle.lit(Capsule(), tint.map { Color(hex: $0) } ?? Hue.brandDisc)
                     .animation(press) { $0.meetupPillDepth(pressed: pressed, strength: 0.75) }
                     .opacity(yellow ? 1 : 0)
+                // Always there too, for the same fade into the X.
+                Capsule()
+                    .fill(LinearGradient(stops: [.init(color: Hue.posterPillTop, location: 0),
+                                                 .init(color: Hue.posterPillDeep, location: 0.27),
+                                                 .init(color: Hue.posterPillBottom, location: 1)],
+                                         startPoint: .top, endPoint: .bottom)
+                        .shadow(.inner(color: .white.opacity(0.12), radius: 0, x: 0, y: 1)))
+                    .overlay { Capsule().strokeBorder(.white.opacity(0.13), lineWidth: 1) }
+                    // The mock's one tight shadow (CSS 0 1px 2px, black 40%).
+                    .shadow(color: .black.opacity(0.4), radius: 1, x: 0, y: 1)
+                    .opacity(dark ? 1 : 0)
                 if light {
                     Capsule()
                         .fill(Hue.surface)

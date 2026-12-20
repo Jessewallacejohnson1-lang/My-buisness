@@ -239,8 +239,10 @@ struct AttendPill: View {
     /// The poster: the yellow share pops up after the X once you're going (event-card 06). Its tap is
     /// `onInvite`'s.
     var showsShare = false
-    /// On a dark ground (the Event of the day poster), Attend is BP yellow (Jesse, attend-yellow).
+    /// BP yellow, lit (attend-yellow): a game's page, under `tint`.
     var yellow = false
+    /// The Event of the day poster: Attend in the poster's own dark (`MeetupPillStyle.dark`, BP app backlog 90).
+    var dark = false
     /// The yellow in our team's color (`MeetupPillStyle.tint`, game-card 12).
     var tint: UInt32?
     /// An Event page's bar (inside-cards 18): Attend and Invite white, lit as Town's round X is, ink words.
@@ -285,7 +287,8 @@ struct AttendPill: View {
                     // The X is the pill shrunk to a circle its own height, light grey with an ink X
                     // (Jesse at attend-x's Check-in 1, 2026-10-21).
                     .buttonStyle(MeetupPillStyle(height: size.pillHeight, minWidth: x ? size.pillHeight : size.pillMinWidth,
-                                                 grey: x || white, yellow: yellow && !x, tint: tint, sidePadding: x ? 0 : 20))
+                                                 grey: x || white, yellow: yellow && !x, dark: dark && !x, tint: tint,
+                                                 sidePadding: x ? 0 : 20))
                     // The white is the light fill and ink on any page, as the poster's X (`Hue` is adaptive).
                     .environment(\.colorScheme, white ? .light : colorScheme)
                     .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)

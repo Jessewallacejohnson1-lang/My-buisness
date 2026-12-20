@@ -6,7 +6,7 @@
 //  The same pick Daily shows first (`EventOfTheDay`). Unlike a Town card it keeps one fixed
 //  shape, but for a flyer, shown whole and uncovered under the chip with the poster grown to fit
 //  (town-feed 57): the photo square on top fading into the poster's dark, a white "Event of the day"
-//  chip on it, then the title, when in BP yellow, and one small line, what it is and a short place
+//  chip on it, then the title, when in white (backlog 90), and one small line, what it is and a short place
 //  ("Meat raffle · Sal's Bar and Grill"), in a photo card's look (Jesse, 2026-11-07, BP app
 //  inside-cards 26), the going line, and Attend with the heart inside the card,
 //  the heart in Town's glass at the row's right (inside-cards 24); the host is on the Event page
@@ -24,7 +24,7 @@ import SwiftUI
 struct EventOfTheDayPoster: View {
     let event: DailyEvent
     let now: Date
-    /// The chip's word when it isn't "Event of the day": "Tomorrow" says the day, so the yellow line is the time alone
+    /// The chip's word when it isn't "Event of the day": "Tomorrow" says the day, so the time line is the time alone
     /// ("7:30 PM", BP app first-look 01).
     var chip: String? = nil
 
@@ -246,11 +246,11 @@ struct EventOfTheDayPoster: View {
 
             HStack(spacing: Metric.rowGap) {
                 if let words {
-                    // Going, the yellow share pops up right of the X (event-card 06). Attend is yellow on the dark
-                    // (attend-yellow).
+                    // Going, the yellow share pops up right of the X (event-card 06). Attend is the poster's own
+                    // dark (Jesse, 2026-12-20, BP app backlog 90).
                     AttendPill(item: item, words: words,
                                onInvite: { ShareCenter.shared.present(.event(item)) }, showsShare: true,
-                               yellow: true)
+                               dark: true)
                 }
                 Spacer(minLength: 0)
                 // Town's glass heart, level with Attend: its circle's edge on the words' right edge.
@@ -271,7 +271,7 @@ struct EventOfTheDayPoster: View {
     /// The going words' turn: `RealLifeActions.flip`, or 0.15 s with Reduce Motion, as the pill's.
     private var flip: TimeInterval { reduceMotion ? 0.15 : RealLifeActions.flip }
 
-    /// "Today · 2 PM" in every Town card's type, in BP yellow (Jesse, 2026-11-07, BP app inside-cards
+    /// "Today · 2 PM" in every Town card's type, white as the title (Jesse, 2026-12-20, BP app backlog 90; before, BP yellow, inside-cards
     /// 26); while it's on, "Now" behind Apple's green dot, as a Town card says it (Jesse at Check-in 1,
     /// 2026-10-21). Another day's, on Daily, says the day short, "Sat · 4 PM" (`DailyEvent.dayLine`).
     @ViewBuilder
@@ -284,7 +284,7 @@ struct EventOfTheDayPoster: View {
         let text = moment?.text ?? (chip != nil ? event.startTime(now: now) : event.dayLine(now: now)) ?? item.whenLine?.text
         if on || text != nil {
             CardTime(text: text ?? "", spoken: moment?.spoken, now: on, part: item.partOn(at: now)?.title, item: item,
-                     color: Hue.brandDisc)
+                     color: .white)
         }
     }
 

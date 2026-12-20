@@ -220,6 +220,11 @@ nonisolated enum Hue {
     static let pillBottom    = Color(hex: 0x353439)
     /// The 1 pt line of light along the pill's inside top: white at 8%.
     static let pillRim       = Color(hex: 0xFFFFFF, alpha: 0.08)
+    /// Attend on the Event of the day poster, in the poster's own dark (`poster`), lit from above as the
+    /// charcoal is (Jesse, 2026-12-20, BP app backlog 90: "make it match the color of the card").
+    static let posterPillTop    = Color(hex: 0x2A2A2A)
+    static let posterPillDeep   = Color(hex: 0x1F1F1F)
+    static let posterPillBottom = Color(hex: 0x1B1B1B)
 
     // MARK: The no-photo Event page's date tile (BP app inside-cards 39, Apple Music's, made glossy)
 
