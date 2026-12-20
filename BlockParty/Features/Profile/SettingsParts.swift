@@ -193,6 +193,7 @@ struct SettingsSwitchRow: View {
         SettingsLabel(icon: icon, title: title) {
             Toggle(title, isOn: Binding(get: { isOn ?? true }, set: set))
                 .labelsHidden()
+                .fixedSize()                    // only the switch's own width, so the title keeps the rest
                 .disabled(isOn == nil)
                 .turnBackShake(failures: failures, shakes: !reduceMotion)
         }
