@@ -40,7 +40,8 @@ nonisolated enum PushKind: String, CaseIterable, Sendable {
         case .friendAccepted: "Accepted friend requests"
         case .eventChanged: "Canceled or moved"
         case .comment: "Comments"
-        case .postReview: "Post review"
+        // Posts and Events Jesse checked (BP app break-it 03).
+        case .postReview: "Review"
         case .eventToday: "The morning of"
         case .gameFinal: "Final scores"
         case .friendGoing: "Friends going to Events you liked"

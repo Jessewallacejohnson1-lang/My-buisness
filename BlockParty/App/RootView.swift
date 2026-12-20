@@ -304,6 +304,8 @@ struct MainTabsView: View {
     @State private var creating = LaunchFlags.has(.newPost)
     /// New post from the Post button, opened and closed with Cash App's circle (BP app backlog 45).
     @State private var reveal = PostReveal()
+    /// The Post button's New post opens with this Event in it: yours, turned down in Review (BP app break-it 03).
+    @State private var again: HelloItem.Posted?
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
     @State private var tabBarCompact = false
     /// Your profile: New post's name line.
@@ -363,7 +365,7 @@ struct MainTabsView: View {
         // The Post button's New post: presented with no slide of its own over its circle, fading in and out on it.
         .fullScreenCover(isPresented: Bindable(reveal).presented) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
-                         close: { reveal.close(reduceMotion: reduceMotion) })
+                         again: again, close: { reveal.close(reduceMotion: reduceMotion) })
                 // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
                 // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
@@ -429,6 +431,8 @@ struct MainTabsView: View {
             opener.select = { [self] in select($0) }
             // The pill's "Your post didn't go up": New post again with why, while it still waits (backlog 64).
             opener.newPost = { [self] in if PostOutbox.shared.reopen() { create() } }
+            // Your Event turned down in Review: New post with Event on, from the Post button's circle (break-it 03).
+            opener.newEvent = { [self] in openPost(again: $0) }
             // A turned-down request's "send a new one" (business-accounts 21).
             opener.addBusiness = { [self] in session.owner.setup = .find }
         }
@@ -512,7 +516,8 @@ struct MainTabsView: View {
 
     /// The Post button: its circle grows over the screen and New post fades in on it (BP app backlog 45).
     /// No account check: the tabs, and so the button, are only up with one (`RootView.tabsUp`).
-    private func openPost() {
+    private func openPost(again: HelloItem.Posted? = nil) {
+        self.again = again
         reveal.open(reduceMotion: reduceMotion)
     }
 
@@ -589,7 +594,7 @@ struct MainTabsView: View {
                                      friendsLabel: friendsBook.dot ? "Friends, new friend request"
                                          : chats.unread ? "Friends, unread message" : nil,
                                      room: posting ? PostButtonMetric.room : 0)
-                    PostButton(shown: posting, compact: tabBarCompact, reveal: reveal, action: openPost)
+                    PostButton(shown: posting, compact: tabBarCompact, reveal: reveal, action: { openPost() })
                         .padding(.trailing, TabBarMetric.margin)
                 }
             }
