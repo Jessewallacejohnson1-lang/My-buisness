@@ -23,7 +23,8 @@ nonisolated struct TeamSeason: Decodable, Hashable {
     /// How a meet sport is scored, decided once by the morning job's MEETS (codebase-health-4 10): "points" ("563
     /// pts"), "strokes" (golf, bare) or "score" (gymnastics, bare, its best on the record card); nil for a game sport.
     var scoring: String? = nil
-    /// Every game of the season, oldest first (team-pages 10); nil from a server before 10, and for a meet sport.
+    /// Every game and meet of the season, oldest first (team-pages 10; a meet sport's since 11); nil from a server
+    /// before 10.
     var schedule: Games? = nil
     let tabs: [Tab]
     let players: [Player]
@@ -66,18 +67,38 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         struct Other: Decodable, Hashable { let name: String; let logo: String? }
     }
 
-    /// One game of the schedule: an Event's (its id, so its row opens the game page) or one the source read alone.
+    /// One row of the schedule: an Event's (its id, so its row opens its page) or one the source read alone. A game,
+    /// a meet sport's dual ("dual", gymnastics' decimals kept), or a meet of many teams ("meet", team-pages 11): its
+    /// name, its place of how many and its score, a second day as `end`.
     struct Game: Decodable, Hashable {
         let id: String?
         let date: String
         let time: String?
         let home: Bool?
-        let other: Next.Other
-        let us: Int?
-        let them: Int?
+        /// The other team; nil for a meet of many teams.
+        var other: Next.Other? = nil
+        var us: Double? = nil
+        var them: Double? = nil
+        var kind: String? = nil
+        var name: String? = nil
+        var round: String? = nil
+        var place: Int? = nil
+        var of: Int? = nil
+        var score: String? = nil
+        var end: String? = nil
 
+        var isMeet: Bool { kind == "meet" }
+        /// The other team's name, or the meet's as the mock wrote it: the page already names the school and sport, so
+        /// the league's "MSHSL", "1st Annual", sport, gender and "Meet" go ("MSHSL State Swim & Dive Meet" is "State").
+        var title: String {
+            guard isMeet, let name else { return other?.name ?? "" }
+            let short = name
+                .replacing(/^(MSHSL|\d+(st|nd|rd|th) Annual)\s+/.ignoresCase(), with: "")
+                .replacing(/(\s+(Girls|Boys|Swim(ming)?|Div(e|ing)|&|and|Meet))+$/.ignoresCase(), with: "")
+            return short.isEmpty ? name : short
+        }
         var mark: String? {
-            guard let us, let them else { return nil }
+            guard !isMeet, let us, let them else { return nil }
             return us > them ? "W" : us < them ? "L" : "T"
         }
     }
@@ -94,7 +115,8 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         }
         private struct Maybe: Decodable {
             let game: Game?
-            init(from decoder: Decoder) { game = try? Game(from: decoder) }
+            /// A game with no other team is one the app can't read; a meet has none.
+            init(from decoder: Decoder) { game = (try? Game(from: decoder)).flatMap { $0.isMeet || $0.other != nil ? $0 : nil } }
         }
     }
 
@@ -110,9 +132,9 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         var mark: String { us > them ? "W" : us < them ? "L" : "T" }
     }
 
-    /// A meet sport's result (team-pages 04, mock https://claude.ai/artifact/Rxt7Jb2z5smuHq86GCz69V): a dual, both
-    /// scores with gymnastics' decimals, or a meet of many teams, the team's place, of how many and its score. A game
-    /// sport's `Result` reads as a dual, so the Results card has one kind of row.
+    /// A meet sport's result as `meets` sends it (team-pages 04, mock https://claude.ai/artifact/Rxt7Jb2z5smuHq86GCz69V):
+    /// a dual, both scores with gymnastics' decimals, or a meet of many teams, the team's place, of how many and its
+    /// score. The record card reads them, and the Schedule from a server before team-pages 11.
     struct Meet: Decodable, Hashable {
         let kind: String
         let date: String
@@ -126,16 +148,6 @@ nonisolated struct TeamSeason: Decodable, Hashable {
         var place: Int? = nil
         var of: Int? = nil
         var score: String? = nil
-
-        /// "Central Lakes Conference", as the mock wrote it: the league's trailing "Meet" goes, the row is one line.
-        var title: String {
-            guard let name else { return other ?? "" }
-            return name.hasSuffix(" Meet") ? String(name.dropLast(5)) : name
-        }
-        var mark: String? {
-            guard let us, let them else { return nil }
-            return us > them ? "W" : us < them ? "L" : "T"
-        }
     }
 
     /// A stat table's tab as the school's page has it: its columns, the one it sorts by, and the Leaders card's lines.
@@ -181,12 +193,24 @@ nonisolated enum TeamSeasonWords {
 
     // MARK: The schedule (team-pages 10)
 
-    /// The Schedule tab's games, oldest first: `schedule`, else (a server before 10) the results and the next game.
+    /// The Schedule tab's rows, oldest first: `schedule`; else (a server before 10, or before 11 for a meet sport)
+    /// the meets read, or the results and the next game.
     static func games(_ season: TeamSeason) -> [TeamSeason.Game] {
-        if let rows = season.schedule?.rows { return rows }
+        // A meet sport's schedule from before 11 holds no meet row (its rows carry no kind): its meets read instead.
+        if let rows = season.schedule?.rows, !isMeetSport(season) || rows.contains(where: { $0.kind != nil }) {
+            return rows
+        }
+        if let meets = season.meets {
+            return meets.sorted { $0.date < $1.date }.map {
+                TeamSeason.Game(id: nil, date: $0.date, time: nil, home: $0.home,
+                                other: $0.kind == "meet" ? nil : .init(name: $0.other ?? "", logo: $0.logo),
+                                us: $0.us, them: $0.them, kind: $0.kind, name: $0.name, round: $0.round,
+                                place: $0.place, of: $0.of, score: $0.score)
+            }
+        }
         var out = season.results.reversed().map {
             TeamSeason.Game(id: nil, date: $0.date, time: nil, home: $0.home,
-                            other: .init(name: $0.other, logo: $0.logo), us: $0.us, them: $0.them)
+                            other: .init(name: $0.other, logo: $0.logo), us: Double($0.us), them: Double($0.them))
         }
         if let next = season.next {
             out.append(TeamSeason.Game(id: next.id, date: next.date, time: next.time, home: next.home,
@@ -210,10 +234,12 @@ nonisolated enum TeamSeasonWords {
         return out
     }
 
-    /// A game's day disc: "19" over "SAT".
-    static func disc(_ date: String) -> (day: String, weekday: String) {
+    /// A game's day disc: "19" over "SAT"; a meet over two days "9–10" over its first day's.
+    static func disc(_ date: String, end: String? = nil) -> (day: String, weekday: String) {
         guard let day = DateHelpers.townDay(date) else { return ("", "") }
-        return (String(Town.gregorian.component(.day, from: day)), weekdayFormatter.string(from: day).uppercased())
+        let first = String(Town.gregorian.component(.day, from: day))
+        let last = end.flatMap(DateHelpers.townDay).map { String(Town.gregorian.component(.day, from: $0)) }
+        return (last.map { "\(first)–\($0)" } ?? first, weekdayFormatter.string(from: day).uppercased())
     }
 
     /// Days from today on the Town's clock: 0 today, below 0 a day gone; nil for a date the app can't read.
@@ -221,11 +247,22 @@ nonisolated enum TeamSeasonWords {
         DateHelpers.townDay(date).map { Town.days(from: now, to: $0) }
     }
 
-    /// A row's right side: a final's score, "No score" for a day gone with none, else its time.
+    /// A row's right side: a final's score, "No score" ("No result" for a meet) once its last day is gone with
+    /// none, else its time. A meet's place is drawn on its own.
     static func trailing(_ game: TeamSeason.Game, now: Date) -> String {
-        if let us = game.us, let them = game.them { return "\(us)–\(them)" }
-        if let days = days(game.date, now: now), days < 0 { return "No score" }
+        if let us = game.us, let them = game.them { return "\(score(us))–\(score(them))" }
+        if let days = days(game.end ?? game.date, now: now), days < 0 { return game.isMeet ? "No result" : "No score" }
         return game.time ?? ""
+    }
+
+    /// A meet sport's Next meet card: the first row still to come (its last day not gone) with no result yet.
+    static func nextMeet(_ games: [TeamSeason.Game], now: Date) -> TeamSeason.Game? {
+        games.first { ($0.place == nil && $0.us == nil) && (days($0.end ?? $0.date, now: now) ?? -1) >= 0 }
+    }
+
+    /// The small line under a row's name: a meet's score ("420 pts"), "Dual" for a meet sport's dual (the mock).
+    static func small(_ game: TeamSeason.Game, scoring: String?) -> String? {
+        game.isMeet ? points(game, scoring: scoring) : game.kind == "dual" ? "Dual" : nil
     }
 
     /// Display only, on the Town's clock.
@@ -240,19 +277,6 @@ nonisolated enum TeamSeasonWords {
     }
 
     // MARK: Meet sports (team-pages 04)
-
-    /// The Results card's rows, newest first: a game sport's results, or a meet sport's duals and the meets with a
-    /// place (one with none stays off, Jesse's pick 2).
-    static func lines(_ season: TeamSeason) -> [TeamSeason.Meet] {
-        let games = season.results.map {
-            TeamSeason.Meet(kind: "dual", date: $0.date, other: $0.other, logo: $0.logo, home: $0.home,
-                            us: Double($0.us), them: Double($0.them), round: $0.round)
-        }
-        let meets = (season.meets ?? []).filter { $0.kind == "meet" ? $0.place != nil : $0.mark != nil }
-        return (games + meets).enumerated().sorted { a, b in
-            a.element.date != b.element.date ? a.element.date > b.element.date : a.offset < b.offset
-        }.map(\.element)
-    }
 
     /// A meet team's record card: its duals (none at 0–0), its furthest finish (State, then Section, then
     /// Conference) and, for gymnastics, its best score. Empty for a game sport, which keeps Overall.
@@ -287,9 +311,9 @@ nonisolated enum TeamSeasonWords {
         return "\(n)\(end)"
     }
 
-    /// A meet's score under its place: points for a race or a swim meet ("563 pts"), bare for gymnastics and golf.
-    static func points(_ meet: TeamSeason.Meet, scoring: String?) -> String? {
-        guard let s = meet.score else { return nil }
+    /// A meet's score under its name: points for a race or a swim meet ("563 pts"), bare for gymnastics and golf.
+    static func points(_ meet: TeamSeason.Game, scoring: String?) -> String? {
+        guard let s = meet.score.map(shown) else { return nil }
         return scoring == "points" ? "\(s) pts" : s
     }
 
@@ -309,7 +333,7 @@ nonisolated enum TeamSeasonWords {
     }
 
     /// What VoiceOver says for a meet's result: "1st of 11 teams, 563 points".
-    static func result(_ meet: TeamSeason.Meet, scoring: String?) -> String {
+    static func result(_ meet: TeamSeason.Game, scoring: String?) -> String {
         var words = meet.place.map(ordinal) ?? ""
         if let of = meet.of { words += " of \(of) teams" }
         if let s = meet.score { words += scoring == "points" ? ", \(s) points" : ", score \(s)" }
@@ -688,12 +712,10 @@ struct TeamSeasonPage: View {
     @ViewBuilder
     private func content(_ season: TeamSeason) -> some View {
         // A team with nothing read yet (most high schools until their morning read): one plain line, not a blank page.
-        let lines = TeamSeasonWords.lines(season)
         let meetBlocks = TeamSeasonWords.meetBlocks(season)
         let meet = TeamSeasonWords.isMeetSport(season)
-        let games = meet ? [] : TeamSeasonWords.games(season)
-        if season.season == nil, season.next == nil, lines.isEmpty, games.isEmpty, meetBlocks.isEmpty,
-           season.players.isEmpty {
+        let games = TeamSeasonWords.games(season)
+        if season.season == nil, season.next == nil, games.isEmpty, meetBlocks.isEmpty, season.players.isEmpty {
             // Out of its season, when it comes back or starts, in place of "No games yet" (school-feed 03).
             QuietCard(words: TeamSeasonWords.isMeetSport(season) ? "No results yet" : "No games yet",
                       quiet: ActivityQuiet.make(name: route.activity.name, sport: true, row: model.row, now: .now))
@@ -711,14 +733,17 @@ struct TeamSeasonPage: View {
                 .accessibilityHidden(pinned)
         }
         if !hasTabs || tab == .schedule {
-            if let next = season.next { nextGame(next, season) }
             if meet {
-                if !lines.isEmpty { results(lines, scoring: season.scoring) }
-            } else if !games.isEmpty {
-                schedule(games)
+                // The first meet to come (team-pages 11): Attend only when the app has its Event.
+                if let next = TeamSeasonWords.nextMeet(games, now: .now) { nextMeet(next) }
+            } else if let next = season.next {
+                nextGame(next, season)
+            }
+            if !games.isEmpty {
+                schedule(games, scoring: season.scoring)
             } else if hasTabs {
                 // Its players are posted but no game yet: the tab says so rather than stand blank.
-                QuietCard(words: "No games yet",
+                QuietCard(words: meet ? "No results yet" : "No games yet",
                           quiet: ActivityQuiet.make(name: route.activity.name, sport: true, row: model.row, now: .now))
             }
         } else {
@@ -826,6 +851,66 @@ struct TeamSeasonPage: View {
         .padding(.top, SchoolMetric.gap)
     }
 
+    /// A meet sport's Next meet (the mock): the meet's flag, or a dual's other team, its name and time; the whole card
+    /// opens its Event, with Attend under it, when the app has one.
+    private func nextMeet(_ next: TeamSeason.Game) -> some View {
+        VStack(spacing: 0) {
+            if let id = next.id, let card = model.cards[id] {
+                NavigationLink(value: card) { meetLine(next).contentShape(Rectangle()) }
+                    .buttonStyle(.press(.row))
+                    .accessibilityHint("Opens the meet")
+                NextGameButtons(card: card)
+                    .padding(.horizontal, SchoolMetric.rowPad)
+                    .padding(.bottom, 10)
+            } else {
+                meetLine(next)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .schoolCard()
+        .padding(.top, SchoolMetric.gap)
+    }
+
+    private func meetLine(_ next: TeamSeason.Game) -> some View {
+        VStack(spacing: 0) {
+            let today = TeamSeasonWords.days(next.date, now: .now) == 0
+            heading("Next meet · " + (today ? "Today" : TeamPage.day(next.date) ?? next.date))
+            HStack(spacing: 12) {
+                badge(next, side: TeamSeasonMetric.side * 0.9)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text((next.home == false ? "at " : "") + next.title)
+                        .font(.sansBold(18))
+                        .lineLimit(1)
+                    if let time = next.time {
+                        Text(time).font(.sans(15)).foregroundStyle(Hue.nameOnDark.opacity(0.6))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(Hue.nameOnDark)
+            .padding(.horizontal, SchoolMetric.rowPad)
+            .padding(.top, 6)
+            .padding(.bottom, 14)
+        }
+    }
+
+    /// A row's round picture: a meet's flag in a quiet disc (the mock), else the other team's logo.
+    @ViewBuilder
+    private func badge(_ game: TeamSeason.Game, side: CGFloat) -> some View {
+        if game.isMeet {
+            Image(systemName: "flag.fill")
+                .font(.glyph(side * 0.46, weight: .semibold))
+                .foregroundStyle(Hue.nameOnDark.opacity(0.85))
+                .frame(width: side, height: side)
+                .background(Hue.nameOnDark.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+        } else {
+            LogoDisc(logo: game.other?.logo.flatMap(URL.init(string:)), initial: game.title.initial,
+                     logoSide: side, letter: .sansBold(side * 0.46), fits: true, disc: false)
+                .frame(width: side, height: side)
+        }
+    }
+
     private func matchup(_ next: TeamSeason.Next, _ season: TeamSeason) -> some View {
         VStack(spacing: 0) {
             let word = TeamSeasonWords.isMeetSport(season) ? "Next meet" : "Next game"
@@ -856,7 +941,7 @@ struct TeamSeasonPage: View {
 
     /// The season by month, theScore's: a day disc, the other team, a final's score or the time; a game with its
     /// Event opens its page.
-    private func schedule(_ games: [TeamSeason.Game]) -> some View {
+    private func schedule(_ games: [TeamSeason.Game], scoring: String?) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(TeamSeasonWords.months(games).enumerated()), id: \.offset) { _, month in
                 Text(month.month)
@@ -868,7 +953,7 @@ struct TeamSeasonPage: View {
                     .padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(Array(month.games.enumerated()), id: \.offset) { i, game in
-                    gameRow(game)
+                    gameRow(game, scoring: scoring)
                         .overlay(alignment: .top) {
                             if i > 0 {
                                 Rectangle().fill(Hue.nameOnDark.opacity(0.08)).frame(height: 1)
@@ -883,21 +968,22 @@ struct TeamSeasonPage: View {
     }
 
     @ViewBuilder
-    private func gameRow(_ game: TeamSeason.Game) -> some View {
+    private func gameRow(_ game: TeamSeason.Game, scoring: String?) -> some View {
         if let id = game.id, let card = model.cards[id] {
-            NavigationLink(value: card) { gameLine(game, opens: true) }
+            NavigationLink(value: card) { gameLine(game, scoring: scoring, opens: true) }
                 .buttonStyle(.press(.row))
         } else {
-            gameLine(game, opens: false)
+            gameLine(game, scoring: scoring, opens: false)
         }
     }
 
-    private func gameLine(_ game: TeamSeason.Game, opens: Bool) -> some View {
-        let disc = TeamSeasonWords.disc(game.date)
+    private func gameLine(_ game: TeamSeason.Game, scoring: String?, opens: Bool) -> some View {
+        let disc = TeamSeasonWords.disc(game.date, end: game.end)
         let today = TeamSeasonWords.days(game.date, now: .now) == 0
         return HStack(spacing: 12) {
             VStack(spacing: 1) {
-                Text(disc.day).font(.sansBold(16))
+                // A two-day meet's "9–10" takes the mock's smaller size to fit the disc.
+                Text(disc.day).font(.sansBold(disc.day.count > 2 ? 12 : 16))
                 Text(disc.weekday)
                     .appleFont(9, weight: .semibold)
                     .foregroundStyle(today ? schoolColors.top : Hue.nameOnDark.opacity(0.6))
@@ -906,14 +992,36 @@ struct TeamSeasonPage: View {
             .foregroundStyle(today ? Hue.onBrandDisc : Hue.nameOnDark)
             .frame(width: TeamSeasonMetric.dayDisc, height: TeamSeasonMetric.dayDisc)
             .background(Circle().fill(today ? Hue.nameOnDark : Hue.nameOnDark.opacity(0.1)))
-            LogoDisc(logo: game.other.logo.flatMap(URL.init(string:)), initial: game.other.name.initial,
-                     logoSide: TeamSeasonMetric.rowLogo, letter: .sansBold(12), fits: true, disc: false)
-                .frame(width: TeamSeasonMetric.rowLogo, height: TeamSeasonMetric.rowLogo)
-            Text(game.other.name)
-                .font(.sans(17))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let mark = game.mark {
+            badge(game, side: TeamSeasonMetric.rowLogo)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(game.title)
+                    .font(.sans(17))
+                    .lineLimit(1)
+                if let small = TeamSeasonWords.small(game, scoring: scoring) {
+                    Text(small)
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.nameOnDark.opacity(0.55))
+                        .lineLimit(1)
+                        .accessibilityHidden(game.place != nil)  // the place's label says the points
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let place = game.place {
+                // A meet's place, 1st to 3rd in the mock's gold, then "of 11".
+                HStack(spacing: 0) {
+                    Text(TeamSeasonWords.ordinal(place))
+                        .font(.sansBold(17))
+                        .foregroundStyle(place <= 3 ? Hue.podium : Hue.nameOnDark)
+                    if let of = game.of {
+                        Text(" of \(of)")
+                            .font(.sans(15))
+                            .foregroundStyle(Hue.nameOnDark.opacity(0.6))
+                    }
+                }
+                .monospacedDigit()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(TeamSeasonWords.result(game, scoring: scoring))
+            } else if let mark = game.mark {
                 HStack(spacing: 5) {
                     Text(mark).foregroundStyle(mark == "W" ? Hue.now : Hue.nameOnDark.opacity(0.5))
                     Text(TeamSeasonWords.trailing(game, now: .now))
@@ -948,77 +1056,6 @@ struct TeamSeasonPage: View {
                 .minimumScaleFactor(0.8)
         }
         .frame(width: 110)
-    }
-
-    private func results(_ all: [TeamSeason.Meet], scoring: String?) -> some View {
-        VStack(spacing: 0) {
-            heading("Results")
-            ForEach(Array(all.enumerated()), id: \.offset) { i, r in
-                HStack(spacing: 12) {
-                    if r.kind == "meet" {
-                        // A meet of many teams has no one opponent: the sport's symbol in a quiet disc (the mock).
-                        Image(systemName: TeamPage.symbol(route.activity))
-                            .font(.glyph(15, weight: .semibold))
-                            .frame(width: TeamSeasonMetric.opponent, height: TeamSeasonMetric.opponent)
-                            .background(Hue.nameOnDark.opacity(0.16), in: Circle())
-                            .accessibilityHidden(true)
-                    } else {
-                        LogoDisc(logo: r.logo.flatMap(URL.init(string:)), initial: r.title.initial,
-                                 logoSide: TeamSeasonMetric.opponent * 0.8, letter: .sansBold(14), fits: true)
-                            .frame(width: TeamSeasonMetric.opponent, height: TeamSeasonMetric.opponent)
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text((r.home == false ? "at " : "") + r.title)
-                            .font(.sans(17))
-                            .lineLimit(1)
-                        Text([TeamPage.day(r.date), r.kind == "meet" ? nil : r.round].compactMap { $0 }
-                            .joined(separator: " · "))
-                            .font(.sans(13))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if let place = r.place {
-                        VStack(alignment: .trailing, spacing: 0) {
-                            HStack(spacing: 0) {
-                                Text(TeamSeasonWords.ordinal(place))
-                                    .foregroundStyle(place == 1 ? Hue.now : Hue.nameOnDark)
-                                if let of = r.of {
-                                    Text(" of \(of)")
-                                        .font(.sans(17))
-                                        .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                                }
-                            }
-                            .font(.sansSemibold(17))
-                            if let points = TeamSeasonWords.points(r, scoring: scoring) {
-                                Text(points)
-                                    .font(.sans(13))
-                                    .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                            }
-                        }
-                        .monospacedDigit()
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(TeamSeasonWords.result(r, scoring: scoring))
-                    } else if let mark = r.mark, let us = r.us, let them = r.them {
-                        HStack(spacing: 6) {
-                            Text(mark)
-                                .foregroundStyle(mark == "W" ? Hue.now : Hue.nameOnDark.opacity(0.55))
-                            Text("\(TeamSeasonWords.score(us))–\(TeamSeasonWords.score(them))")
-                        }
-                        .font(.sansSemibold(17))
-                        .monospacedDigit()
-                    }
-                }
-                .foregroundStyle(Hue.nameOnDark)
-                .frame(minHeight: SchoolMetric.rowHeight)
-                .padding(.horizontal, SchoolMetric.rowPad)
-                .overlay(alignment: .top) { if i > 0 { SchoolRule() } }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(.vertical, SchoolMetric.cardPad)
-        .schoolCard()
-        .padding(.top, SchoolMetric.gap)
     }
 
     private func heading(_ words: String) -> some View {

@@ -390,6 +390,9 @@ nonisolated enum Hue {
     /// The dot before "Now" on a Town card whose event is on (Jesse, 2026-10-20: "use the word
     /// now with green dot"): Apple's own green. A game's "Live" keeps Apple's red.
     static let now           = Color(uiColor: .systemGreen)
+    /// A meet's 1st, 2nd or 3rd place in a team page's Schedule (BP app team-pages 11, the mock's gold,
+    /// `references/sports-page/meets/`), on the team's dark colours and nothing else.
+    static let podium        = Color(hex: 0xFFD34D)
     /// The share sheet's Messages, WhatsApp and Messenger buttons (BP app share-sheet 01): each app's own colours,
     /// for its own mark and nothing else.
     static let messagesTop   = Color(hex: 0x5CF777)
