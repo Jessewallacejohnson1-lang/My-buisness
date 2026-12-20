@@ -39,3 +39,11 @@ test('the function erroring: the run fails', async () => {
   await story(true, 500, '{"error":"misconfigured"}');
   await assert.rejects(wake(), /live-scores answered 500/);
 });
+
+// App health loop 406 (2026-12-19): the function took just over 3 seconds to answer six times in a day (its slowest
+// logged answer 2.7 s, the wake's limit 3 s), and kept listening each time, yet the run failed. The wake waits 10.
+test('a game on: the wake waits long enough for a slow answer', async () => {
+  await story(true, 202, '{"games":1}');
+  await wake();
+  assert.equal((await db.query("select current_setting('fake.curlopt_timeout') t")).rows[0].t, '10');
+});
