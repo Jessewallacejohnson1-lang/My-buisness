@@ -887,7 +887,10 @@ def meet_time(r):
     """A league row's "3:30 PM" as the app writes a time ("3:30 PM", "7 PM"); its "12:00 AM" is no time yet."""
     from read_events import clock
     t = (r.get("event_time") or "").strip()
-    return None if t in ("", "12:00 AM") else clock(datetime.strptime(t, "%I:%M %p"))
+    try:
+        return None if t in ("", "12:00 AM") else clock(datetime.strptime(t, "%I:%M %p"))
+    except ValueError:  # "TBA", "3:30PM": no time, never a morning stopped
+        return None
 
 
 def hs_meets(rows, today, our_keys):
@@ -909,7 +912,10 @@ def hs_meets(rows, today, our_keys):
                          r"conference|true team|quad|triangular)\b", name, re.I):
             continue  # a dual's row with no score yet ("St. Cloud Tech") is not a meet
         key = re.sub(r"s$", "", name.lower())  # "True Team Section" then "True Team Sections": one meet
-        meets[key] = meet_row(r, day, name, today, meets.get(key))
+        before = meets.get(key)
+        if before and day - date.fromisoformat(before["date"]) > timedelta(2):
+            meets[f"{key} {before['date']}"], before = before, None  # a name used again weeks later is another meet
+        meets[key] = meet_row(r, day, name, today, before)
     return sorted(meets.values(), key=lambda g: g["date"])
 
 
@@ -936,11 +942,16 @@ def tourneys(rows, today, our_keys):
     out = {}
     for r in sorted(rows, key=lambda r: datetime.strptime(r["event_date"], "%m/%d/%Y")):
         name = " ".join((r.get("opponent") or "").split())
-        if not TOURNEY.search(name) or not ours(r, our_keys) or LOWER.search(name):
+        if (not TOURNEY.search(name) or not ours(r, our_keys) or LOWER.search(name)
+                or (name.lower() == "dual" and (m := SCORE.fullmatch(r.get("scores") or ""))
+                    and float(m[1]) + float(m[2]) > 0)):  # a scored "Dual" is a dual whose opponent the league left out
             continue
-        day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
-        out[name.lower()] = meet_row(r, day, name, today, out.get(name.lower()))
-        out[name.lower()].setdefault("check", "none")
+        day, key = datetime.strptime(r["event_date"], "%m/%d/%Y").date(), name.lower()
+        before = out.get(key)
+        if before and day - date.fromisoformat(before["date"]) > timedelta(2):
+            out[f"{key} {before['date']}"], before = before, None  # "Dual" again next week is another meet
+        out[key] = meet_row(r, day, name, today, before)
+        out[key].setdefault("check", "none")
     return sorted(out.values(), key=lambda g: g["date"])
 
 
@@ -1272,7 +1283,8 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             meets = hs_meets(rows, today, keys) if base in MEETS else []
             if base == "wrestling":
                 meets = tourneys(rows, today, keys)
-                games = [g for g in games if not TOURNEY.search(g["listed"])]
+                taken = {(m["date"], m["name"]) for m in meets}
+                games = [g for g in games if (g["date"], g["listed"]) not in taken]
             bound, slug = [], BOUND_MEETS.get((base, gender))
             if slug:
                 try:
@@ -1567,13 +1579,19 @@ def selftest():
     check("a meet to come isn't looked for on WJON", check_meets([got["Holiday Invite"]], {}, "sartell", "girls",
           "swim", None, "2026-08-17")[0][0]["check"], "coming")
     wr = [row("12/3/2026", "Bemidji", "42-30", "W", "ROCORI"), row("1/9/2027", "Kiffmeyer Duels", "", "", "ROCORI"),
+          row("12/4/2026", "Foley Invitational", "120-80", "W", "ROCORI"),
           row("12/5/2026", "Dual", "30-36", "L", "ROCORI"), row("12/5/2026", "Little Falls", "", "", "Little Falls")]
     wk = team_keys(wr, "rocori")
     check("a wrestling tournament is a meet row, past or to come", [(m["date"], m["name"], m["check"])
           for m in tourneys(wr, date(2026, 12, 8), wk)],
-          [("2026-12-05", "Dual", "none"), ("2027-01-09", "Kiffmeyer Duels", "coming")])
-    check("and never a game in the record", [g["opponent"] for g in hs_games(wr, date(2026, 12, 8), wk)
-                                              if not TOURNEY.search(g["listed"])], ["Bemidji"])
+          [("2026-12-04", "Foley Invitational", "none"), ("2027-01-09", "Kiffmeyer Duels", "coming")])
+    check("a scored 'Dual' row stays a game", [g["opponent"] for g in hs_games(wr, date(2026, 12, 8), wk)],
+          ["Bemidji", "Dual"])
+    check("a league time it can't read is none", meet_time({"event_time": "TBA"}), None)
+    twice = [row("9/1/2026", "Quad", ""), row("9/2/2026", "Quad", ""), row("10/6/2026", "Quad", "")]
+    check("a name used again weeks later is two meets", [(m["date"], m.get("start")) for m in
+          hs_meets(twice, date(2026, 12, 8), team_keys(twice, "sartell"))],
+          [("2026-09-02", "2026-09-01"), ("2026-10-06", None)])
     gym = [row("12/4/2026", "Willmar", "131.58-134", "L", "Bemidji"), row("12/4/2026", "St. Cloud/SRR", "", "", "Bemidji"),
            row("12/4/2026", "Willmar", "134.63-134", "W", "St. Cloud/SRR")]
     check("gymnastics keeps its decimals", [(g["us"], g["them"]) for g in hs_games(gym, date(2026, 12, 8),

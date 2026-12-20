@@ -196,7 +196,10 @@ nonisolated enum TeamSeasonWords {
     /// The Schedule tab's rows, oldest first: `schedule`; else (a server before 10, or before 11 for a meet sport)
     /// the meets read, or the results and the next game.
     static func games(_ season: TeamSeason) -> [TeamSeason.Game] {
-        if let rows = season.schedule?.rows, !(rows.isEmpty && isMeetSport(season)) { return rows }
+        // A meet sport's schedule from before 11 holds no meet row (its rows carry no kind): its meets read instead.
+        if let rows = season.schedule?.rows, !isMeetSport(season) || rows.contains(where: { $0.kind != nil }) {
+            return rows
+        }
         if let meets = season.meets {
             return meets.sorted { $0.date < $1.date }.map {
                 TeamSeason.Game(id: nil, date: $0.date, time: nil, home: $0.home,
@@ -999,6 +1002,7 @@ struct TeamSeasonPage: View {
                         .font(.sans(13))
                         .foregroundStyle(Hue.nameOnDark.opacity(0.55))
                         .lineLimit(1)
+                        .accessibilityHidden(game.place != nil)  // the place's label says the points
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

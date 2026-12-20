@@ -186,6 +186,10 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(TeamSeasonWords.small(games[0], scoring: s.scoring), "Dual")
         XCTAssertEqual(TeamSeasonWords.small(games[1], scoring: s.scoring), "563 pts")
         XCTAssertNil(TeamSeasonWords.small(TeamSeasonWords.games(try season())[0], scoring: nil), "a game has no small line")
+        let tenOnly = Data(String(decoding: swim, as: UTF8.self).replacingOccurrences(of: #""scoring": "points","#, with:
+            #""scoring": "points", "schedule": [{"id": "e1", "date": "2026-10-20", "time": "6 PM", "home": false, "other": {"name": "Apollo", "logo": null}, "us": null, "them": null}],"#).utf8)
+        XCTAssertEqual(TeamSeasonWords.games(try Supabase.decode(tenOnly, as: TeamSeason.self)).count, 3,
+                       "ticket 10's schedule for a meet sport (games only) gives way to its meets")
     }
 
     // MARK: Meet sports' Schedule (team-pages 11)
