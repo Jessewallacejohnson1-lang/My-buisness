@@ -301,7 +301,7 @@ struct GroupPage: View {
             case "calendar": showingCalendar = true
             case "invite": inviting = true
             // `chat|chat-empty`: the Group chat tab up at launch (start-a-group 14).
-            case "chat", "chat-empty": tab = .chat; chatKept = true
+            case "chat", "chat-empty", "chat-long": tab = .chat; chatKept = true
             default: break
             }
         }
