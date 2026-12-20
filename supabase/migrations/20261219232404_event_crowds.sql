@@ -6,7 +6,8 @@
 --                      ('town') or the page's own ('place'). The hello pill says each once; the bell keeps it 7 days.
 --
 -- Over: its end_at, else the end of its Town day. A record beats every other Event that was over by the time it was,
--- strictly; a page's first Event with Going is no place record.
+-- strictly; the first Event with Going, in the town or on a page, is no record. An Event on two pages one owner runs
+-- comes once.
 --
 -- ponytail: one town, every shown Event counted; a town column joins the comparison once a second town opens.
 --
@@ -49,7 +50,7 @@ as $$
                         else o.as_page::text = p.target or lower(o.source_name) = lower(p.source) end
   ),
   recent as (
-    select * from own x where x.ended > now() - interval '7 days' and x.n >= 10
+    select distinct on (x.id) * from own x where x.ended > now() - interval '7 days' and x.n >= 10
   )
   select coalesce(jsonb_agg(jsonb_build_object(
            'event_id', x.id,
@@ -63,7 +64,8 @@ as $$
            'image', coalesce(x.image_url, public.event_picture(x.id) ->> 'url'),
            'photo', x.image_url is not null or public.event_picture(x.id) ->> 'kind' = 'photo',
            'record', case
-             when not exists (select 1 from over o where o.id <> x.id and o.ended <= x.ended and o.n >= x.n) then 'town'
+             when exists (select 1 from over o where o.id <> x.id and o.ended <= x.ended)
+              and not exists (select 1 from over o where o.id <> x.id and o.ended <= x.ended and o.n >= x.n) then 'town'
              when exists (select 1 from own o where o.target = x.target and o.id <> x.id and o.ended <= x.ended)
               and not exists (select 1 from own o where o.target = x.target and o.id <> x.id and o.ended <= x.ended
                                                     and o.n >= x.n) then 'place'

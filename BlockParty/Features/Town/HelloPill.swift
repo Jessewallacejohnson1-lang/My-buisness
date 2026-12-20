@@ -296,13 +296,14 @@ final class HelloPill {
     /// Your Claims Jesse decided, into the pill's memory at when he did: each once (business-accounts 04); then your
     /// Events' crowds, at when each was over (business-accounts 28).
     func readClaims() async {
-        guard let read = await reads.claims() else { return }
         let now = clock()
-        for claim in read { inbox.add(.claim(claim), at: claim.at, now: now) }
-        for request in await reads.requests() ?? [] { inbox.add(.request(request), at: request.at, now: now) }
+        // Its own read: a failed Claims read leaves them for the next open.
         for crowd in await reads.crowds(Set(inbox.items.map(\.id))) ?? [] {
             inbox.add(.crowd(crowd), at: crowd.ended, now: now)
         }
+        guard let read = await reads.claims() else { askPictures(); return }
+        for claim in read { inbox.add(.claim(claim), at: claim.at, now: now) }
+        for request in await reads.requests() ?? [] { inbox.add(.request(request), at: request.at, now: now) }
         askPictures()
     }
 
