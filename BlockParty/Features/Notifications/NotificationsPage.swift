@@ -393,6 +393,10 @@ private struct HelloItemRow: View {
         case .request:
             Button { shell.open(hello: .addBusiness) } label: { padded(words).contentShape(Rectangle()) }
                 .buttonStyle(.press(.row))
+        // Your Event's crowd (business-accounts 28): its Insights.
+        case .crowd(let crowd):
+            Button { shell.openInsights(crowd) } label: { padded(words).contentShape(Rectangle()) }
+                .buttonStyle(.press(.row))
         }
     }
 

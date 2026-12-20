@@ -1,23 +1,21 @@
 //
 //  LaunchMotion.swift
 //  Block Party — the launch as numbers at a moment (Jesse, 2026-12-01: "match the robin hood
-//  opening no animation just our BlockParty. Logo across the screen match robin hoods sizing";
-//  BP app references/robinhood-opening). Every open starts as one still: the BlockParty. wordmark
-//  on the plain yellow, 275 pt wide with its middle where Robinhood's feather's is, over Jesse's
-//  signature. The iPhone's launch picture is the same still, so the hand-off can't be seen.
+//  opening"; BP app references/robinhood-opening). Every open starts as one still: the yellow house
+//  on black, 90 pt wide with its middle where Robinhood's feather's is, over Jesse's signature in
+//  white (Jesse, 2026-12-19: "black with the recommend yellow 90 size"; BP app references/splash-house,
+//  robinhood-opening 02). The iPhone's launch picture is the same still, so the hand-off can't be seen.
 //
-//  It holds, then closes as Cash App's opening does (Jesse, 2026-12-02: "make it less bouncy copy
-//  the cashapp opening ref pretty closly change the circle opening to copy it too"; BP app
-//  references/robinhood-opening/cashapp, measured frame by frame): the yellow draws in to a circle
-//  around the word, and the circle carries it down into the Post button, shrinking to the button
-//  there as the app shows around it, as Cash App's stops at its $ (Jesse at five-tabs 17's
-//  Check-in 1: "the splash screen yellow goes into and creates the plus sign on the bottom right";
-//  the Bp! tab it ran into until then is gone). On the way the word clicks together into the
-//  button's + (2026-12-02: "it just clicks together mid-air"). With no Post button to go to
-//  (signed out, on the Welcome; a page covering it) the word shoots out at you as the yellow fades and the app settles
-//  from 105%, the 2026-11-14 launch's exactly (Jesse, 2026-12-02: "the one that shoots at you",
-//  "i only want it for when someones logged out"). With Reduce Motion the yellow only fades and
-//  nothing moves.
+//  It holds, then closes as Cash App's opening does (Jesse, 2026-12-02: "copy the cashapp opening ref
+//  pretty closly"; BP app references/robinhood-opening/cashapp, measured frame by frame): the black
+//  draws in to a circle around the house and carries it, still a house, down into the Post button,
+//  shrinking to the button there as the app shows around it. Then three beats, 0.18 s apart, each with
+//  a small overshoot (Jesse, 2026-12-19: "the house expands turns circle yellow the + comes in", "create
+//  a rythm feel and that that + comes from a . in the middle"; the close mock, "yes perfect"): the house
+//  swells into the yellow button, a dot pops in its middle, and the dot stretches into the +. With no
+//  Post button to go to (signed out, on the Welcome; a page covering it) the house shoots out at you as
+//  the black fades and the app settles from 105%, the 2026-11-14 launch's exactly (Jesse, 2026-12-02:
+//  "the one that shoots at you"). With Reduce Motion the black only fades and nothing moves.
 //
 //  Values marked guessed have no Reference behind them; change one only with Jesse.
 //
@@ -31,9 +29,9 @@ nonisolated struct LaunchMotion {
     /// measured on Jesse's screenshot (260 of 874 pt on an iPhone 16 Pro). The launch screen holds
     /// it as its 0.595 multiplier on the screen's middle: change one, change both.
     static let nameDown: CGFloat = 0.2975
-    /// The word's ink in `LaunchWord`'s 305 x 90 pt picture, in its middle: 275 pt wide (Jesse,
-    /// "try 275") and the wordmark's aspect tall (BP app references/robinhood-opening/make_still.py).
-    static let nameInk = CGSize(width: 275, height: 275 / BlockPartyWordmark.aspect)
+    /// The house's ink in `LaunchHouse`'s 100 x 100 pt picture, in its middle: 90 pt wide (Jesse, 2026-12-19)
+    /// and the house's aspect tall, 88 (BP app references/splash-house/house.svg, 564:552; make_house.py).
+    static let nameInk = CGSize(width: 90, height: 90 * HouseMark.aspect)
     /// The still holds this long once the app draws: The Fork's measured word hold (Jesse,
     /// 2026-12-02: "Yes, I agree").
     static let hold = 0.35
@@ -53,12 +51,33 @@ nonisolated struct LaunchMotion {
     static let shrink = 0.356
     private static let shrinkCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.448, y: 0.168), endControlPoint: UnitPoint(x: 0.588, y: 1))
     private static let reach: CGFloat = 1.03
-    /// Guessed: the word clicks together into the + 0.12 s in, in 0.06 s, faster and faster, about
-    /// where Cash App's icon gives way to its $; it shrinks with the circle all the way.
-    static let clickAt = 0.12
-    static let click = 0.06
-    /// When the circle is the Post button and the rest of the yellow gone.
+    /// The house rides the circle down from 88 pt tall to half the button's height, 30 (the close mock).
+    private static let landedHouse: CGFloat = 0.5
+    /// When the circle is at the Post button and the rest of the black gone.
     static let landsAt = hold + max(travel, shrink)
+
+    // MARK: The three beats at the button (the close mock, Jesse: "yes perfect")
+
+    /// One beat every 0.18 s from the landing, each easing out past its end and back (ease-out-back, 1.7).
+    static let beat = 0.18
+    private static let overshoot = 1.7
+    /// Beat 1: the house grows to 1.5x as the yellow swells out from 12.6 pt to the button's 30, covering it.
+    static let swell = 0.16
+    private static let swellGrow: CGFloat = 0.5
+    private static let swellFrom: CGFloat = 12.6
+    /// Beat 2: a black dot pops in, in the middle, 4.2 pt across.
+    static let dot = 0.07
+    private static let dotSize: CGFloat = 4.2
+    /// Beat 3: the dot stretches out into the button's own +.
+    static let arms = 0.14
+    /// The + is the button's: the launch ends and the button shows.
+    static let endsAt = landsAt + 2 * beat + arms
+
+    /// Ease-out-back: past 1 a little near the end, then settling on it.
+    static func pop(_ x: Double) -> CGFloat {
+        let x = min(1, max(0, x)) - 1, c = overshoot
+        return CGFloat(1 + (c + 1) * x * x * x + c * x * x)
+    }
 
     // MARK: The shoot-out: the 2026-11-14 launch's (iOS main 0463857, `LaunchMotion.worded`)
 
@@ -106,18 +125,22 @@ nonisolated struct LaunchMotion {
 
     /// Everything the screen draws at one moment.
     struct Frame: Equatable {
-        /// How much of the yellow is left, 1 to 0.
+        /// How much of the black ground is left, 1 to 0 (named for the yellow it was till 2026-12-19).
         var yellow = 1.0
         /// The circle the yellow has drawn in to, once it closes; nil while it fills the screen.
         var disc: Disc?
-        /// The middle of the word, then the +.
+        /// The middle of the house.
         var centre = CGPoint.zero
-        /// Its ink's height, from the word's down to the button's +.
+        /// The house's height, 88 in the still, half the button's at the landing, swelling 1.5x on the first beat.
         var height = LaunchMotion.nameInk.height
-        /// How far the word has clicked together, 0 (BlockParty.) to 1 (the +'s width).
-        var squeeze: CGFloat = 0
-        /// The + has taken over from the word.
-        var plus = false
+        /// The house shows; it goes once the yellow has swelled over it.
+        var house = true
+        /// The yellow button swelling out over the landed circle (beat 1).
+        var yellowButton: Disc?
+        /// The dot in the button's middle, across (beat 2); then the +'s line.
+        var dot: CGFloat = 0
+        /// The + stretching out of the dot, its full width (beat 3); 0 before.
+        var plus: CGFloat = 0
         /// Jesse's signature, 1 to 0: it goes as the yellow draws in,
         /// so the circle is plain yellow, as Cash App's is plain green.
         var dressing = 1.0
@@ -125,22 +148,19 @@ nonisolated struct LaunchMotion {
         var zoom: CGFloat = 1
         /// The app behind: 105% under the yellow before a shoot-out, settling to full size.
         var backScale: CGFloat = 1
-        /// The word, then the +: with the yellow as it fades, on its own as it comes forward, and
-        /// whole as it closes, till the launch ends on the button's own.
+        /// The house: with the black as it fades, on its own as it comes forward, and
+        /// whole as it closes.
         var markOpacity = 1.0
-        /// The circle is the Post button (one buzz).
+        /// The circle is at the Post button (one buzz).
         var landed = false
         var done = false
 
         /// A touch belongs to the launch until its yellow is mostly gone, then goes through to the
         /// app (Jesse, 2026-11-02).
         var takesTaps: Bool { yellow > 0.25 }
-        /// The word's width: BlockParty.'s at this height, squeezing to the +'s, as wide as it is tall.
-        var width: CGFloat {
-            let word = height * LaunchMotion.nameInk.width / LaunchMotion.nameInk.height
-            return word + (height - word) * squeeze
-        }
-        /// The yellow fades when it doesn't close; closing, the circle takes it away.
+        /// The house's width at this height.
+        var width: CGFloat { height / HouseMark.aspect }
+        /// The black fades when it doesn't close; closing, the circle takes it away.
         var yellowOpacity: Double { disc == nil ? yellow : 1 }
     }
 
@@ -180,15 +200,27 @@ nonisolated struct LaunchMotion {
         let radius = rest + (full - rest) * (1 - g)
         f.disc = Disc(centre: f.centre, radius: radius)
         f.yellow = Double(radius * radius / (full * full))
-        let plus = target.height * PostButtonMetric.glyph / PostButtonMetric.size
-        f.height = Self.nameInk.height + (plus - Self.nameInk.height) * g
+        f.height = Self.nameInk.height + (target.height * Self.landedHouse - Self.nameInk.height) * g
         // Guessed: gone by 15% of the way, about as the circle first shows at the corners.
         f.dressing = Double(max(0, 1 - g / 0.15))
-        let c = CGFloat(min(1, max(0, (e - Self.clickAt) / Self.click)))
-        f.squeeze = c * c * c
-        f.plus = c >= 1
-        f.landed = e >= max(Self.travel, Self.shrink)
-        f.done = f.landed
+        let land = max(Self.travel, Self.shrink)
+        f.landed = e >= land
+        // The beats, sized to the button on screen (60 pt, or smaller with the bar shrunk).
+        let k = target.width / PostButtonMetric.size
+        let swell = (e - land) / Self.swell
+        if swell > 0 {
+            f.height *= 1 + Self.swellGrow * CGFloat(min(1, swell))
+            f.house = swell < 1
+            f.yellowButton = Disc(centre: end, radius: k * (Self.swellFrom + (rest / k - Self.swellFrom) * Self.pop(swell)))
+        }
+        let dot = (e - land - Self.beat) / Self.dot, arms = (e - land - 2 * Self.beat) / Self.arms
+        if arms > 0 {
+            f.dot = k * PostButtonMetric.line
+            f.plus = k * PostButtonMetric.glyph * Self.pop(arms)
+        } else if dot > 0 {
+            f.dot = k * Self.dotSize * Self.pop(dot)
+        }
+        f.done = e >= Self.endsAt - Self.hold
         return f
     }
 }

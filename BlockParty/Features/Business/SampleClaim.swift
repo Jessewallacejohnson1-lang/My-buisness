@@ -65,7 +65,8 @@ enum SampleClaim {
         case "rpc/place_claim_state": value = [["state": state(entry), "email_domain": null(domains[entry])]]
         // The bell's read of what Jesse decided (`ClaimAPI.decided`), else the account's own Claim (`mine`).
         case "place_claims" where query.contains("turned_down"):
-            value = mine.flatMap { m in
+            // `-hello-crowd`: the crowd is the run's only pill.
+            value = LaunchFlags.value(.helloCrowd) != nil ? [] : mine.flatMap { m in
                 ["linked", "turned_down"].contains(m.state)
                     ? [["id": "sample-claim", "kind": m.kind, "target": m.target, "state": m.state, "decided_at": decidedAt]]
                     : nil
@@ -85,6 +86,7 @@ enum SampleClaim {
             value = ["url": badHabitLogo, "kind": "logo", "hue": NSNull()]
         // Bad Habit Brewing's phone for its Owner's Edit page (business-accounts 17); the save itself is kept on the phone.
         case "rpc/place_phone" where entry == "bad-habit-brewing": value = "(320) 271-3108"
+        case "rpc/my_event_crowds": value = crowds()
         case "rpc/insights_reach": value = (insights(days: 30)?["now"] as? [String: Any])?["people"] ?? NSNull()
         // The bell's decided Claim (`ClaimAPI.decided`): its name here, its picture from `place_mark`.
         case "places" where query.contains("entry_id,name") && query.contains("bad-habit-brewing"):
@@ -92,6 +94,25 @@ enum SampleClaim {
         default: return nil
         }
         return try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
+    }
+
+    /// `-hello-crowd town|place|plain|all`: Bad Habit Brewing's real Events with made-up Going counts, over 2 hours, 3
+    /// days and 5 days ago (business-accounts 28's mock); `all` all three, else that one alone.
+    private static func crowds() -> [[String: Any]] {
+        let pick = LaunchFlags.value(.helloCrowd) ?? ""
+        let items = insights(days: 90)?["items"] as? [[String: Any]] ?? []
+        let now = Date()
+        let rows: [(record: String, id: String, title: String, what: String, going: Int, ago: TimeInterval)] = [
+            ("plain", "7ee19352-bc23-4dfc-a66f-e1519731453b", "Trivia Night", "Trivia night", 64, 5 * 86_400),
+            ("place", "4d78be71-3c4e-4023-b5ce-ec8699b3c8c2", "Shop Small Market", "Market", 148, 3 * 86_400),
+            ("town", "c35cc74e-aeda-4d8b-806b-c441d07957d1", "Jindo Music Bingo Night", "Bingo", 212, 2 * 3600)]
+        return rows.filter { pick == "all" || $0.record == pick }.map { row in
+            ["event_id": row.id, "title": row.title, "what": row.what, "going": row.going,
+             "ended": ISO8601DateFormatter().string(from: now.addingTimeInterval(-row.ago)), "kind": "place",
+             "target": "bad-habit-brewing", "name": "Bad Habit Brewing Company",
+             "image": items.first { $0["id"] as? String == row.id }?["image"] ?? NSNull(), "photo": true,
+             "record": row.record == "plain" ? NSNull() : row.record]
+        }
     }
 
     /// A sample Place by its registry id, as the match finds it (`-business-setup <entry>`); `-business-setup` alone

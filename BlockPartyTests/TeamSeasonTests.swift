@@ -47,12 +47,80 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(s.players[1].stats["Passing"]?["YDS"], "4972")
     }
 
-    func testTheRecordCardSaysOverallTheConferenceAndTheAverageScore() throws {
+    /// Avg. score is gone (team-pages 10, Jesse's pick 2): Last 4 sits beside Overall and the conference.
+    func testTheRecordCardSaysOverallAndTheConference() throws {
         let s = try season()
-        let blocks = TeamSeasonWords.blocks(s.season!, games: 12)
-        XCTAssertEqual(blocks.map(\.0), ["12–0", "9–0", "49–9"])
-        XCTAssertEqual(blocks.map(\.1), ["Overall", "MIAC", "Avg. score"])
+        let blocks = TeamSeasonWords.blocks(s.season!)
+        XCTAssertEqual(blocks.map(\.0), ["12–0", "9–0"])
+        XCTAssertEqual(blocks.map(\.1), ["Overall", "MIAC"])
         XCTAssertEqual(TeamSeasonWords.record(5, 3, 3), "5–3–3")
+    }
+
+    // MARK: The schedule (team-pages 10)
+
+    /// ROCORI Boys Basketball's schedule as `team_season` sends it, cut down: two finals, one past game with no
+    /// score, today's game, two on Dec 30, one in January, a row from the source with no Event, and one bad row.
+    private let rocori = Data("""
+    {"activity": {"id": "622fbb7d", "name": "Basketball - Boys"},
+     "team": {"id": "t", "slug": "rocori", "name": "ROCORI", "short": "ROCORI", "logo": null, "colors": ["#E2462C"]},
+     "photos": [], "season": {"season": "2026-27", "wins": 3, "losses": 1, "ties": 0, "conf": null, "conf_wins": null,
+                             "conf_losses": null, "conf_ties": null, "points_for": 239, "points_against": 240},
+     "next": null, "results": [], "tabs": [], "players": [],
+     "schedule": [
+      {"id": "e1", "date": "2026-12-08", "time": "7:15 PM", "home": false, "other": {"name": "Bemidji", "logo": null}, "us": 68, "them": 57},
+      {"id": "e2", "date": "2026-12-11", "time": "7:15 PM", "home": false, "other": {"name": "Apollo", "logo": null}, "us": 59, "them": 78},
+      {"id": null, "date": "2026-12-12", "time": null, "home": null, "other": {"name": "Orono", "logo": null}, "us": 60, "them": 60},
+      {"id": "e3", "date": "2026-12-15", "time": "7:15 PM", "home": true, "other": {"name": "Cathedral", "logo": null}, "us": null, "them": null},
+      {"id": "e4", "date": "2026-12-19", "time": "2 PM", "home": false, "other": {"name": "St. Francis", "logo": null}, "us": null, "them": null},
+      {"id": "e5", "date": "2026-12-30", "time": "12:45 PM", "home": true, "other": {"name": "Spring Lake Park", "logo": null}, "us": null, "them": null},
+      {"id": "e6", "date": "2026-12-30", "time": "4:45 PM", "home": true, "other": {"name": "North Branch", "logo": null}, "us": null, "them": null},
+      {"id": "e7", "date": "2027-01-05", "time": "7:15 PM", "home": true, "other": {"name": "Hutchinson", "logo": null}, "us": null, "them": null},
+      {"id": "bad", "date": "2027-01-08", "other": null}
+     ]}
+    """.utf8)
+
+    /// Dec 19, 2026, 2 PM on the Town's clock.
+    private let dec19 = DateHelpers.townDay("2026-12-19")!.addingTimeInterval(14 * 3600)
+
+    func testTheScheduleReadsEveryGoodRowAndABadOneNeverBlanksThePage() throws {
+        let s = try Supabase.decode(rocori, as: TeamSeason.self)
+        let games = TeamSeasonWords.games(s)
+        XCTAssertEqual(games.count, 8)
+        XCTAssertEqual(games.map(\.id).first, "e1")
+        XCTAssertNil(games[2].id)
+        XCTAssertEqual(games.map(\.mark), ["W", "L", "T", nil, nil, nil, nil, nil])
+    }
+
+    func testTheScheduleIsCutByMonth() throws {
+        let months = TeamSeasonWords.months(TeamSeasonWords.games(try Supabase.decode(rocori, as: TeamSeason.self)))
+        XCTAssertEqual(months.map(\.month), ["December", "January"])
+        XCTAssertEqual(months.map(\.games.count), [7, 1])
+    }
+
+    func testARowSaysTheScoreNoScoreOrItsTime() throws {
+        let games = TeamSeasonWords.games(try Supabase.decode(rocori, as: TeamSeason.self))
+        XCTAssertEqual(games.map { TeamSeasonWords.trailing($0, now: dec19) },
+                       ["68–57", "59–78", "60–60", "No score", "2 PM", "12:45 PM", "4:45 PM", "7:15 PM"])
+        XCTAssertEqual(TeamSeasonWords.days("2026-12-19", now: dec19), 0)
+        XCTAssertEqual(TeamSeasonWords.disc("2026-12-19").day, "19")
+        XCTAssertEqual(TeamSeasonWords.disc("2026-12-19").weekday, "SAT")
+    }
+
+    /// Last 4 is the newest four finals, oldest at the left; a tie is its own T (Jesse, 2026-12-19).
+    func testLastFourIsTheNewestFourFinalsOldestFirst() {
+        func game(_ us: Int?, _ them: Int?) -> TeamSeason.Game {
+            .init(id: nil, date: "2026-12-01", time: nil, home: nil, other: .init(name: "X", logo: nil), us: us, them: them)
+        }
+        let games = [game(50, 40), game(63, 57), game(49, 48), game(60, 60), game(59, 78), game(nil, nil)]
+        XCTAssertEqual(TeamSeasonWords.lastFour(games), ["W", "W", "T", "L"])
+        XCTAssertEqual(TeamSeasonWords.lastFour([game(1, 2)]), ["L"])
+    }
+
+    /// A server before team-pages 10 sends no schedule: the results, oldest first, then the next game.
+    func testAnOlderServersResultsAndNextGameMakeTheSchedule() throws {
+        let games = TeamSeasonWords.games(try season())
+        XCTAssertEqual(games.map(\.other.name), ["St. Scholastica", "DePauw"])
+        XCTAssertEqual(games.map(\.mark), ["W", "W"])
     }
 
     func testTheLeadersAreEachTabsTopPlayerWithTheirSecondNumber() throws {

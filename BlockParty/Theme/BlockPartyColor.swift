@@ -184,6 +184,9 @@ nonisolated enum Hue {
     /// and its screens sat on a faint wash of it until 2026-11-02. Onboarding had none of it
     /// from 2026-11-08 (BP app onboarding 32) until its Next became yellow glass (Jesse, 2026-12-09, launch-ready 30).
     static let brandDisc     = Color(hex: brandYellowHex)
+    /// The launch's ground: Robinhood's pure black under the yellow house, in both appearances, as the iPhone's
+    /// launch screen draws it (Jesse, 2026-12-19: "black with the recommend yellow"; BP app robinhood-opening 02).
+    static let launchGround  = Color(hex: 0x000000)
 
     /// Ink drawn ON `brandDisc`, pinned to the LIGHT ramp.
     ///
