@@ -213,6 +213,32 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 2, "and once only")
     }
 
+    /// A crowd's pill or row opens its Event's insights once read, else the page's Insights; a read that hangs opens the
+    /// page's Insights after `insightWait`, once (business-accounts 28).
+    func testACrowdOpensItsEventInsightsOrThePagesAfterAWait() async throws {
+        let (opener, _, _, _, _) = await made()
+        let crowd = HelloItem.Crowd(eventId: "e1", title: "Trivia Night", going: 64, record: nil, kind: "place",
+                                    target: "bad-habit-brewing", name: "Bad Habit", picture: nil, photo: false,
+                                    ended: Date(), line: "64 neighbours were Going to Trivia Night", confetti: nil)
+        let item = Insights.Item(id: "e1", kind: "event", title: "Trivia Night", day: "2026-11-25", time: "7:00 PM",
+                                 image: nil, views: 5, viewsAll: 5, peopleAll: 1, hearts: 0, comments: 0, shares: 0,
+                                 going: 64, opens: 1)
+        opener.readInsight = { _ in item }
+        await opener.openInsights(crowd).value
+        XCTAssertEqual(opener.last, .push(AnyHashable(InsightsItemRoute(item: item))))
+
+        opener.readInsight = { _ in try? await Task.sleep(for: .seconds(5)); return item }
+        opener.insightWait = .milliseconds(10)
+        let before = opener.path.count
+        let hung = opener.openInsights(crowd)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(opener.path.count, before + 1, "a read that hangs still opens Insights")
+        XCTAssertEqual(opener.last, .push(AnyHashable(InsightsRoute())))
+        hung.cancel()
+        await hung.value
+        XCTAssertEqual(opener.path.count, before + 1, "and once only")
+    }
+
     /// A card's host mark opens the host its card carries at once (codebase-health-3 10): no await, so no read. One with
     /// no page of its own, or none (a card from before it said included, codebase-health-3 22), opens the Event.
     func testACardOpensTheHostItCarriesWithNoRead() async {

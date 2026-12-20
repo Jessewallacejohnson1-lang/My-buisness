@@ -121,6 +121,11 @@ final class Opener {
     @ObservationIgnored var readChats: () async -> [Chat]? = { nil }
     /// One post by its id (`get_post`), for one past the Town feed's loaded cards (BP app backlog 20).
     @ObservationIgnored var readPost: (String) async -> TownPost? = { _ in nil }
+    /// An Event's insights on the page it's on, for its crowd's pill and row (business-accounts 28); nil when unread.
+    @ObservationIgnored var readInsight: (HelloItem.Crowd) async -> Insights.Item? = { _ in nil }
+    /// How long a crowd's tap waits on that read (picked: Place's own `placeWait` is 0.4 s; this read is the whole page's).
+    @ObservationIgnored var insightWait: Duration = .seconds(1)
+    @ObservationIgnored private var insightOpening: String?
     /// Whether a Place's page would draw whole in its first frame: its cover photo decoded, its Events read.
     @ObservationIgnored var placeDrawn: (SearchItem) -> Bool = { _ in true }
     /// Reads what `placeDrawn` waits on.
@@ -268,7 +273,31 @@ final class Opener {
         case .newPost: newPost()
         case .newEvent(let posted): newEvent(posted)
         case .addBusiness: addBusiness()
+        case .insights(let crowd): openInsights(crowd)
         }
+    }
+
+    /// Your Event's crowd (business-accounts 28): its Event insights once read, else the page's Insights; a read still
+    /// out after `insightWait` opens the page's Insights then, so the tap never looks dead.
+    @discardableResult
+    func openInsights(_ crowd: HelloItem.Crowd) -> Task<Void, Never> {
+        insightOpening = crowd.eventId
+        let late = Task { [weak self, insightWait] in
+            try? await Task.sleep(for: insightWait)
+            if !Task.isCancelled { self?.openedInsight(crowd, InsightsRoute()) }
+        }
+        return Task {
+            let item = await readInsight(crowd)
+            late.cancel()
+            openedInsight(crowd, item.map { InsightsItemRoute(item: $0) } ?? InsightsRoute())
+        }
+    }
+
+    /// The crowd's page, once: by its read or by `insightWait`, whichever comes first.
+    private func openedInsight(_ crowd: HelloItem.Crowd, _ page: any Hashable) {
+        guard insightOpening == crowd.eventId else { return }
+        insightOpening = nil
+        push(page)
     }
 
     /// A Place's page slides in with everything on it at once (Jesse, 2026-12-09): its cover photo and its Events

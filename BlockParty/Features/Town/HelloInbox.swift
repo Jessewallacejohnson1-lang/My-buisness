@@ -32,6 +32,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case claim(Claim)
         /// Your Add your business request, turned down (BP app business-accounts 21).
         case request(Request)
+        /// Your Event's Going count once it's over, a record or a thank-you (BP app business-accounts 28).
+        case crowd(Crowd)
     }
 
     /// "Cedar Street Salon & Spa is yours", or that it couldn't be confirmed: once on the pill, 7 days on the bell.
@@ -233,6 +235,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .post(let post): "post:\(post.id)"
         case .claim(let claim): "claim:\(claim.id):\(claim.linked ? "linked" : "turned_down")"
         case .request(let request): "request:\(request.id)"
+        case .crowd(let crowd): Crowd.id(crowd.eventId)
         }
     }
 
@@ -240,7 +243,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// who joined, then what you follow added.
     var rank: Int {
         switch what {
-        case .posted, .post, .claim, .request: 0
+        case .posted, .post, .claim, .request, .crowd: 0
         case .final: 1
         case .accepted: 2
         case .joined: 3
@@ -253,7 +256,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var waitsForYourDay: Bool {
         switch what {
         case .joined, .added: true
-        case .final, .accepted, .posted, .post, .claim, .request: false
+        case .final, .accepted, .posted, .post, .claim, .request, .crowd: false
         }
     }
 
@@ -262,7 +265,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var yours: Bool {
         switch what {
         case .posted, .post: true
-        case .joined, .accepted, .final, .added, .claim, .request: false
+        case .joined, .accepted, .final, .added, .claim, .request, .crowd: false
         }
     }
 
@@ -270,7 +273,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
-        case .final, .added, .posted, .post, .claim, .request: nil
+        case .final, .added, .posted, .post, .claim, .request, .crowd: nil
         }
     }
 
@@ -312,6 +315,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .request(let request):
             HelloDrop.Message(text: "Your request to add \(request.name) wasn't approved", target: .addBusiness,
                               letter: String(request.name.prefix(1)))
+        // A tap opens the Event's Insights; a record throws its logo's confetti.
+        case .crowd(let crowd):
+            HelloDrop.Message(text: crowd.line, target: .insights(crowd), logo: crowd.picture, photo: crowd.photo,
+                              confetti: crowd.confetti, letter: crowd.picture == nil ? String(crowd.name.prefix(1)) : nil)
         }
     }
 
@@ -320,6 +327,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         switch what {
         case .claim(let claim) where !claim.linked: "We couldn't confirm you run"
         case .request: "Your request to add"
+        case .crowd(let crowd): crowd.row.lead
         default: nil
         }
     }
@@ -354,6 +362,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         // Why, under it; a new place has no logo yet: its letter.
         case .request(let request):
             (request.name, " wasn't approved." + (request.why.map { "\n\($0)" } ?? ""), .logo(nil))
+        // The Event in bold, with its photo (the mock's rows).
+        case .crowd(let crowd):
+            (crowd.title, crowd.row.words, crowd.photo ? .place(crowd.picture) : .logo(crowd.picture))
         }
     }
 }
@@ -495,7 +506,7 @@ final class HelloInbox {
             return inbox
         }
         // `-hello-later`: a clean phone, so the run's own pills are the only ones counted.
-        if HelloDrop.later {
+        if HelloDrop.later || HelloDrop.debugCrowd != nil {
             UserDefaults(suiteName: "HelloLater")?.removePersistentDomain(forName: "HelloLater")
             return HelloInbox(keep: UserDefaults(suiteName: "HelloLater") ?? .standard)
         }
@@ -646,7 +657,7 @@ final class HelloInbox {
     func forgetAccount() {
         items.removeAll {
             switch $0.what {
-            case .accepted, .added, .posted, .post, .claim, .request: true
+            case .accepted, .added, .posted, .post, .claim, .request, .crowd: true
             case .joined, .final: false
             }
         }
