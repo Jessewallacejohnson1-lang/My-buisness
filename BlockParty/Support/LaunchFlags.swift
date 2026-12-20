@@ -141,7 +141,7 @@ nonisolated enum LaunchFlags {
         /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
         /// Group's page inside it.
         case startGroup = "-start-group"
-        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets|chat|chat-empty|teen` opens a
+        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets|chat|chat-empty|chat-long|teen` opens a
         /// sample Group's page (Joetown Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that
         /// sheet once New group is up): `admin` yours to run, its two Invited faces shown (start-a-group 13); `member` a
         /// member's, its Admin the first sample neighbour; `private` a member's private Group; `waiting` one still on its

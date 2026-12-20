@@ -133,7 +133,8 @@ struct ChatPage: View {
                                     isHost: event == nil ? chat?.isHost == true : eventHost)
                 #if DEBUG
                 if let clubID, clubID == "sample-group", let state = LaunchFlags.value(.groupAdmin) {
-                    thread = ChatThread.sample(api: chats.api, book: chats, club: clubID, empty: state == "chat-empty")
+                    thread = ChatThread.sample(api: chats.api, book: chats, club: clubID, empty: state == "chat-empty",
+                                               long: state == "chat-long")
                 }
                 #endif
             }
@@ -250,6 +251,8 @@ struct ChatPage: View {
                          reply: canReply(thread) ? { reply(to: $0) } : nil,
                          hold: { hold($0) }, hello: tab?.hello)
                 .scrollDismissesKeyboard(.interactively)
+                // The held message's own row steps aside while its copy is up, so a cut copy's faded foot shows the wash.
+                .environment(\.chatHeldID, held?.message.id)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { foot(thread) }
         .blur(radius: held == nil || reduceMotion ? 0 : ChatMetric.holdBlur)
@@ -949,6 +952,8 @@ private struct ChatBubble: View {
     /// Where the bubble is on the screen, for the hold's copy of it: kept where a scroll's every frame redraws nothing.
     @State private var frame = FrameBox()
     /// A finger is down on it: it squishes until the hold opens or the finger goes.
+    /// The held message, whose row steps aside while its copy is up.
+    @Environment(\.chatHeldID) private var heldID
     @State private var pressed = false
     /// How far a swipe right has come.
     @State private var pull: CGFloat = 0
@@ -1078,6 +1083,7 @@ private struct ChatBubble: View {
             .animation(pressed ? .easeOut(duration: 0.08) : Motion.snappy, value: pressed)
             // Outside the squish, so the hold's copy has the bubble's own size.
             .trackFrame(frame)
+            .opacity(heldID == message.id ? 0 : 1)
             .gesture(PhotoDoubleTap { _ in heart() })
             .gesture(ChatHold { openHold() } pressed: { pressed = $0 })
             .accessibilityActions {
@@ -1374,6 +1380,11 @@ private struct ChatBigHeart: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The message held now (`ChatHeldView`), if any.
+    @Entry var chatHeldID: String?
+}
+
 /// A held message, as the page draws it over everything.
 struct ChatHeld {
     let message: ChatMessage
@@ -1417,8 +1428,11 @@ private struct ChatHeldView: View {
             let page = proxy.frame(in: .global)
             let r = held.frame.offsetBy(dx: -page.minX, dy: -page.minY)
             let menu = CGFloat(items.count) * ChatMetric.holdMenuRow
+            // A message too tall for the room under the emoji row is cut to fit, so its menu stays on the screen (break-it 04).
+            let room = page.height - ChatMetric.holdBottomMost - ChatMetric.holdMenuBelow - menu - ChatMetric.holdTopMost
+            let tall = max(1, min(r.height, room))
             let top = max(ChatMetric.holdTopMost,
-                          min(r.minY, page.height - ChatMetric.holdBottomMost - r.height - ChatMetric.holdMenuBelow - menu))
+                          min(r.minY, page.height - ChatMetric.holdBottomMost - tall - ChatMetric.holdMenuBelow - menu))
             let anchor: UnitPoint = held.mine ? .trailing : .leading
             ZStack(alignment: .topLeading) {
                 Hue.chatHoldWash
@@ -1426,8 +1440,11 @@ private struct ChatHeldView: View {
                     .onTapGesture(perform: close)
                     .accessibilityLabel("Close")
                     .accessibilityAddTraits(.isButton)
+                // The cut comes with the lift, from the bubble's own height.
                 copy
                     .frame(width: r.width, height: r.height)
+                    .frame(height: shown ? tall : r.height, alignment: .top)
+                    .mask { fade(cut: shown && tall < r.height, tall: shown ? tall : r.height) }
                     .offset(x: r.minX, y: shown ? top : r.minY)
                     .animation(reduceMotion ? nil : ChatMotion.holdMove, value: shown)
                 if held.reacts {
@@ -1443,7 +1460,7 @@ private struct ChatHeldView: View {
                         .scaleEffect(shown ? 1 : 0.5, anchor: UnitPoint(x: anchor.x, y: 0))
                         .opacity(shown ? 1 : 0)
                         .animation(reduceMotion ? nil : ChatMotion.holdMenu, value: shown)
-                        .offset(x: side(ChatMetric.holdMenuWidth, r, page.width), y: top + r.height + ChatMetric.holdMenuBelow)
+                        .offset(x: side(ChatMetric.holdMenuWidth, r, page.width), y: top + tall + ChatMetric.holdMenuBelow)
                 }
             }
         }
@@ -1451,6 +1468,13 @@ private struct ChatHeldView: View {
         .onAppear { shown = true }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
+    }
+
+    /// A cut message's foot fades out over `holdFade`; a whole one shows as it is.
+    private func fade(cut: Bool, tall: CGFloat) -> some View {
+        let solid = cut ? max(0, 1 - ChatMetric.holdFade / tall) : 1
+        return LinearGradient(stops: [.init(color: .black, location: solid), .init(color: cut ? .clear : .black, location: 1)],
+                              startPoint: .top, endPoint: .bottom)
     }
 
     /// Where something as wide as `width` starts: at the bubble's right edge for yours, just left of its left edge for
