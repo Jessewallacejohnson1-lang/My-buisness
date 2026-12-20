@@ -21,7 +21,7 @@ nonisolated enum NowMapFrame {
     static let zoom = 11.2
     static let height: CGFloat = 160
     static let corner: CGFloat = 20
-    /// The pill and the expand button, in from the corners, and their height (the Post button's 38, made smaller).
+    /// The day's chip and the expand button, in from the corners, and their height (the Post button's 38, made smaller).
     static let inset: CGFloat = 12
     static let pill: CGFloat = 30
     static let pillWords: CGFloat = 15
@@ -167,11 +167,14 @@ struct SearchNowMap: View {
                             .transition(.opacity)
                         }
                     }
-                    .font(.sansSemibold(NowMapFrame.chipWords))
-                    .foregroundStyle(Hue.ink)
+                    // Fixed, as map chrome (`.glyph`): the chip's 30 pt holds it at every text size, and a long press
+                    // shows it larger. Ink for a light ground in dark mode too: the map stays light.
+                    .font(.glyph(NowMapFrame.chipWords, weight: .semibold))
+                    .foregroundStyle(Hue.ink.onLightCanvas)
                     .padding(.horizontal, NowMapFrame.chipPad)
                     .frame(height: NowMapFrame.pill)
                     .glassEffect(.regular, in: .rect(cornerRadius: NowMapFrame.chipCorner, style: .continuous))
+                    .accessibilityShowsLargeContentViewer()
                 }
                 .padding(NowMapFrame.inset)
             }
@@ -179,7 +182,7 @@ struct SearchNowMap: View {
                 GlassEffectContainer {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.glyph(NowMapFrame.growGlyph, weight: .semibold))
-                        .foregroundStyle(Hue.ink)
+                        .foregroundStyle(Hue.ink.onLightCanvas)
                         .frame(width: NowMapFrame.pill, height: NowMapFrame.pill)
                         .glassEffect(.regular, in: Circle())
                 }
