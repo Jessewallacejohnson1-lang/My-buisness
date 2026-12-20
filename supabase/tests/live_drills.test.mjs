@@ -200,6 +200,23 @@ test('no score yet: quiet until 30 minutes past the listed start', async () => {
   assert.deepEqual((await pushes()).map((p) => p.message), ['No score since 2:00 PM. No source has read it.']);
 });
 
+test('no stats file and never a score: no push; once it scored, a quiet spell still alerts (Naples, 2026-12-19)', async () => {
+  await story();
+  const away = await add('CSB Basketball vs Wooster', 'Basketball');
+  try {
+    await db.query(`insert into private.live_feeds (event_id, url) values ($1, null)`, [away]);
+    await lastScore(39);
+    await alarm(40);
+    assert.deepEqual(await pushes(), [], 'no file to read, nothing to alert');
+    await db.query(`update public.club_events set live_score = jsonb_build_object('score', '[2,0]'::jsonb, 'at', $2::timestamptz)
+      where id = $1`, [away, at(20)]);
+    await alarm(40);
+    assert.deepEqual((await pushes()).map((p) => p.title), ['Live score dark: CSB Basketball vs Wooster']);
+  } finally {
+    await db.query('delete from public.club_events where id = $1', [away]);
+  }
+});
+
 test("a file still saying not started is read fine, and 30 minutes past the start it's dark (CSB vs Loras, 2026-11-07)", async () => {
   await story();
   // The basketball file at 2:46 PM, read for this game: CSB's, today's, not started.
