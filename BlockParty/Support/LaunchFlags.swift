@@ -428,6 +428,10 @@ nonisolated enum LaunchFlags {
         /// `-profile-settings` opens your Profile and its Settings over it, on the stack from the first frame as a page
         /// put back is. `-profile-bottom` also scrolls it to Log out.
         case profileSettings = "-profile-settings"
+        /// `-push-ask going|message|friend` opens the ask before Apple's notifications question (`PushAskSheet`) for that
+        /// moment 2 s after launch, with a sample Event or neighbour, so it can be shot without an Attend, a message or an
+        /// Add friend; Continue still brings Apple's own ask (BP app wordmark-joins 02).
+        case pushAsk = "-push-ask"
         /// `-read-ahead-log` prints one line each time a photo or logo comes on screen, with its address: `ReadAhead:
         /// READY <kind> <url>` when it is drawn in its first frame, `ReadAhead: BLANK <kind> <url>` when it still has
         /// to load, so a scroll's blanks can be counted (BP app tab-lag 03). `<kind>` is `photo` for every picture the

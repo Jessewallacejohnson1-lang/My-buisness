@@ -350,6 +350,9 @@ struct MainTabsView: View {
         .alert("This group isn't ready yet", isPresented: $open.groupNotReady) {}
         // The ask before Apple's, at the first Attend, message or Add friend (notifications 03).
         .sheet(item: Bindable(PushAsk.shared).showing) { PushAskSheet(moment: $0) }
+        #if DEBUG
+        .task { await PushAsk.shared.debugLaunch() }
+        #endif
         .sheet(isPresented: $creating) {
             NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
