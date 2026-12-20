@@ -113,6 +113,7 @@ struct SettingsLabel<Trailing: View>: View {
                         .lineLimit(1)
                 }
             }
+            .layoutPriority(1)                  // the words take their width before the gap does
             Spacer(minLength: 8)
             trailing()
         }
