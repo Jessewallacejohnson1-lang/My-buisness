@@ -555,9 +555,6 @@ final class ChatThread {
         let person = person.lowercased()
         withAnimation(Motion.smooth) { messages.removeAll { $0.senderID == person } }
     }
-
-    /// Any other person's last message: what a report from the ••• names.
-    var lastFromOthers: ChatMessage? { messages.last { $0.senderID != me && $0.serverID != nil } }
 }
 
 extension ChatMessage {
