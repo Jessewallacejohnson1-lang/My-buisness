@@ -101,6 +101,50 @@ test("a meet sport's duals and meets go out apart as meets, decimals kept; resul
   assert.equal(p.season.wins, 1);
 });
 
+test("a meet sport's Schedule: duals, meets with their place, a two-day meet once, meets to come with their time and Event (team-pages 11)", async () => {
+  const NORDIC = await activity('sartell', 'Nordic Ski Racing - Girls');
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, scoring, live,
+    source_url) values ('sartell', $1, '2026-27', 1, 0, $2, 'points', false, 'x')`, [NORDIC, JSON.stringify([
+    { kind: 'dual', date: '2026-12-10', opponent: 'Tech', team_id: 'tech', home: null, us: 134.63, them: 134 },
+    { kind: 'meet', date: '2026-12-12', start: '2026-12-11', name: 'Section 8 Meet', round: 'Section', place: 2,
+      of: 10, score: '306', check: 'mshsl', time: '10 AM' },
+    { kind: 'meet', date: townDay(5), name: 'Wirth Park Invite', round: null, place: null, of: null, score: null,
+      check: 'coming', time: '9 AM' },
+    { kind: 'meet', date: townDay(5), name: 'Mount Itasca Invite', round: null, place: null, of: null, score: null,
+      check: 'coming', time: '11 AM' }])]);
+  // A meet's Event names one school, as the league's do (activity_team, no pair of teams).
+  const { rows: [ev] } = await db.query(`insert into public.club_events (title, status, activity_team, sport,
+    event_date, start_time) values ('Mount Itasca Invite', 'approved', 'sartell', 'Nordic Ski Racing - Girls', $1,
+    '11 AM') returning id`, [townDay(5)]);
+  const p = await page(NORDIC);
+  assert.deepEqual(p.schedule.map((r) => [r.kind, r.date, r.other?.name ?? r.name]), [
+    ['dual', '2026-12-10', 'Tech'], ['meet', '2026-12-11', 'Section 8 Meet'],
+    ['meet', townDay(5), 'Wirth Park Invite'], ['meet', townDay(5), 'Mount Itasca Invite']]);
+  assert.equal(p.schedule[0].us, 134.63, 'a dual keeps its decimals');
+  assert.deepEqual([p.schedule[1].end, p.schedule[1].place, p.schedule[1].of, p.schedule[1].score], ['2026-12-12', 2, 10, '306']);
+  assert.equal(p.schedule[2].id, null, 'a meet the app has no Event for opens nothing');
+  assert.equal(p.schedule[3].id, ev.id, "the day's Event goes to the meet it names");
+  assert.equal(p.schedule[3].time, '11 AM');
+  assert.equal(p.meets.length, 4, 'an older app still gets its meets');
+});
+
+test("a wrestling tournament the league lists as a team is its meet row, never a game (team-pages 11)", async () => {
+  await db.exec(`insert into public.teams (id, name, short_name, local) values
+    ('kiffmeyer-duels', 'Kiffmeyer Duels', 'Kiffmeyer Duels', false) on conflict (id) do nothing`);
+  const WRESTLING = await activity('sartell', 'Wrestling');
+  await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, live,
+    source_url) values ('sartell', $1, '2026-27', 1, 0, $2, false, 'x')`, [WRESTLING, JSON.stringify([
+    { date: '2026-12-03', opponent: 'Tech', team_id: 'tech', home: true, us: 42, them: 30 },
+    { kind: 'meet', date: townDay(6), name: 'Kiffmeyer Duels', round: null, place: null, of: null, score: null,
+      check: 'coming', time: '9 AM' }])]);
+  const { rows: [{ id }] } = await game(['sartell', 'kiffmeyer-duels'], townDay(6), null, 'Wrestling');
+  const p = await page(WRESTLING);
+  assert.deepEqual(p.schedule.map((r) => [r.kind, r.other?.name ?? r.name, r.id]),
+    [[null, 'Tech', null], ['meet', 'Kiffmeyer Duels', id]]);
+  assert.equal(p.next, null, 'a tournament is no next game');
+  assert.equal(p.meets, null, 'a game sport sends no meets');
+});
+
 test("a meet team with no duals sends no season, so an older app shows no 0-0 (team-pages 04)", async () => {
   const XC = await activity('sartell', 'Cross Country (girls)');
   await db.query(`insert into public.team_seasons (team_id, activity_id, season, wins, losses, games, scoring, live,
