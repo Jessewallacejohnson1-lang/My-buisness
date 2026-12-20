@@ -90,7 +90,8 @@ enum Push {
         case chat(String)
         /// A comment: the bell, where it is on top and opens its post with the comments up (ticket 03).
         case bell
-        /// Your post's review: the Town feed, where a post that went live shows.
+        /// Your post's review: the Town feed, where a post that went live shows. Your Event's, live, opens its link
+        /// (BP app break-it 03).
         case town
         /// A Claim (business-accounts 04): your Profile, where Jesse's Review and an owner's Place are.
         case you
@@ -102,6 +103,8 @@ enum Push {
                 self = .chat(chat.lowercased())
             } else if kind == .comment {
                 self = .bell
+            } else if kind == .postReview, let link = (payload["link"] as? String).flatMap(URL.init(string:)) {
+                self = .link(link)
             } else if kind == .postReview {
                 self = .town
             } else if payload["kind"] as? String == "claim" {

@@ -72,13 +72,18 @@ struct HelloItem: Codable, Hashable, Identifiable {
         let title: String
         /// Its photo, round at the pill's left; nil without one.
         let photo: URL?
-        /// Through the instant check; false while it waits for Review.
-        let live: Bool
+        /// Through the instant check, or Review said yes since (BP app break-it 03); false while it waits.
+        var live: Bool
         /// When and where, as it went out, so its page opens from here: an Event more than two
         /// weeks out isn't on Town yet (shows_from), and the feed can't hand its card over.
         let eventDate: String
         let startTime: String
         let location: String
+        /// Review turned it down (break-it 03); nil in one saved before, or still waiting.
+        var turnedDown: Bool? = nil
+
+        /// Waiting for Review: neither live nor turned down.
+        var waiting: Bool { !live && turnedDown != true }
 
         /// Its Event page's card, made from what was sent.
         var card: FeedCardItem {
@@ -204,6 +209,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case logo(URL?)
         case place(URL?)
         case tick
+        /// Your own Event with no picture, waiting for Review (BP app break-it 03): the tick read as "done".
+        case clock
+        /// Your own Event with no picture, turned down in Review (break-it 03).
+        case turnedDown
     }
 
     let what: What
@@ -286,8 +295,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
                                   photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
             }
         case .posted(let posted):
-            HelloDrop.Message(text: posted.live ? NewEventCopy.live : NewEventCopy.waiting,
-                              target: posted.live ? .event(posted.card) : .town, logo: posted.photo, photo: true)
+            HelloDrop.Message(text: posted.live ? NewEventCopy.live : posted.waiting ? NewEventCopy.waiting : NewEventCopy.notLive,
+                              target: posted.live ? .event(posted.card) : posted.waiting ? .town : .newEvent(posted),
+                              logo: posted.photo, photo: true)
         // Up, a tap opens it; not, New post again with why (backlog 64).
         case .post(let post):
             HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
@@ -328,9 +338,13 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .added(let added):
             (added.name, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
+        // Waiting a clock, turned down an x, live the tick, as the mock (BP app break-it 03).
         case .posted(let posted):
-            ("You", "shared \(posted.title)." + (posted.live ? "" : " It goes up once it's checked."),
-             posted.photo.map { Picture.place($0) } ?? Picture.tick)
+            posted.waiting
+                ? ("You", "shared \(posted.title). It goes up once it's checked.", posted.photo.map { .place($0) } ?? .clock)
+                : posted.live
+                ? ("You", "shared \(posted.title).", posted.photo.map { .place($0) } ?? .tick)
+                : ("Your event", "\(posted.title) didn't go up.", posted.photo.map { .place($0) } ?? .turnedDown)
         case .post(let post):
             (post.up ? "You" : "Your post", post.up ? "posted." : "didn't go up.",
              post.picture.map { post.photo ? Picture.place($0) : Picture.logo($0) } ?? Picture.tick)
@@ -536,9 +550,34 @@ final class HelloInbox {
         save()
     }
 
-    /// Reads each of your live Events' cards again (inside-cards 29), so its door opens with them on the first
-    /// frame: as it's shared, and each time the bell's page opens. A read that fails keeps the last one.
-    func freshen(read: (String) async -> FeedCardItem? = { await CommunityAPI(.app).eventCard(id: $0) }) async {
+    /// Asks Review's answer for each of your Events still waiting (BP app break-it 03), then reads each of your live
+    /// Events' cards again (inside-cards 29), so its door opens with them on the first frame: as it's shared, each
+    /// time the bell's page opens, and on each open and alert (`AppSession.pushArrived`). A decided one is said again
+    /// once, live or turned down; one deleted while it waited goes. A read that fails keeps what was there.
+    func freshen(status: ([String]) async -> [String: String]? = { await CommunityAPI(.app).eventStatuses($0) },
+                 read: (String) async -> FeedCardItem? = { await CommunityAPI(.app).eventCard(id: $0) }) async {
+        let waiting = items.compactMap { item -> String? in
+            guard case .posted(let posted) = item.what, posted.waiting else { return nil }
+            return posted.eventId
+        }
+        // Only rows still waiting change: another freshen meanwhile may have said it already. A decided one moves to
+        // the top, stamped now.
+        if !waiting.isEmpty, let statuses = await status(waiting) {
+            var decided: [HelloItem] = []
+            items = items.compactMap { item in
+                guard case .posted(var posted) = item.what, posted.waiting, waiting.contains(posted.eventId) else { return item }
+                switch statuses[posted.eventId.lowercased()] {
+                case "approved": posted.live = true
+                case "rejected": posted.turnedDown = true
+                case nil: return nil
+                default: return item
+                }
+                decided.append(HelloItem(what: .posted(posted), at: Date()))
+                return nil
+            }
+            items += decided
+            save()
+        }
         for item in items {
             guard case .posted(let posted) = item.what, posted.live, let card = await read(posted.eventId) else { continue }
             cards[posted.eventId] = card
@@ -713,6 +752,15 @@ final class HelloInbox {
                                    title: "Pint Night", eventDate: friday, startTime: "6 PM", count: 1,
                                    picture: photo, pictureIsPhoto: true, photo: flyer ?? photo)
         items.insert(HelloItem(what: .added(pint), at: now - 4 * 86_400, told: true), at: 0)
+        // Your own Events with no picture (BP app break-it 03): one waiting for Review, one it let up, one it turned down.
+        for (id, title, live, down, ago) in [("sample-quiz", "Trivia Night", false, nil, 120.0),
+                                             ("sample-swap", "Seed Swap", true, nil, 3 * 3600.0),
+                                             ("sample-sale", "Yard Sale", false, true, 5 * 3600.0)] {
+            let posted = HelloItem.Posted(eventId: id, title: title, photo: nil, live: live, eventDate: friday,
+                                          startTime: "18:00", location: "Bad Habit Brewing", turnedDown: down)
+            items.append(HelloItem(what: .posted(posted), at: now - ago, told: true))
+        }
+        items.sort { $0.at < $1.at }
         return items
     }
     #endif
