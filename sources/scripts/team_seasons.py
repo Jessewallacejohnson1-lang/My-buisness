@@ -883,16 +883,24 @@ def meet_round(name):
             else "Conference" if re.search(r"\bconference\b|\bclc\b", n) else None)
 
 
+def meet_time(r):
+    """A league row's "3:30 PM" as the app writes a time ("3:30 PM", "7 PM"); its "12:00 AM" is no time yet."""
+    from read_events import clock
+    t = (r.get("event_time") or "").strip()
+    return None if t in ("", "12:00 AM") else clock(datetime.strptime(t, "%I:%M %p"))
+
+
 def hs_meets(rows, today, our_keys):
     """The league's meet rows (a meet's name where the opponent goes, no score) as meets, oldest first: the team's own
-    or the page's blank school, varsity only, a meet over several days once on its last day so far."""
+    or the page's blank school, varsity only, the meets to come too (team-pages 11: the Schedule shows them, "coming"
+    until their day), a meet over several days once, on its last day, its first day as "start"."""
     from read_events import LOWER
     meets = {}
     for r in sorted(rows, key=lambda r: datetime.strptime(r["event_date"], "%m/%d/%Y")):
         day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
         name = " ".join((r.get("opponent") or "").split())
         m = SCORE.fullmatch(r.get("scores") or "")
-        if (day > today or not name or (m and float(m[1]) + float(m[2]) > 0) or not ours(r, our_keys)
+        if (not name or (m and float(m[1]) + float(m[2]) > 0) or not ours(r, our_keys)
                 or LOWER.search(name) or re.search(r"\bscrimmage\b", name, re.I)):
             continue
         if re.search(r"\bdiving\b", name, re.I) and not re.search(r"\bswim", name, re.I):
@@ -900,9 +908,40 @@ def hs_meets(rows, today, our_keys):
         if not re.search(r"\b(meet|invite|invitational|open|relays?|championships?|classic|sections?|state|"
                          r"conference|true team|quad|triangular)\b", name, re.I):
             continue  # a dual's row with no score yet ("St. Cloud Tech") is not a meet
-        meets[name.lower()] = {"kind": "meet", "date": day.isoformat(), "name": name, "round": meet_round(name),
-                               "place": None, "of": None, "score": None}
+        key = re.sub(r"s$", "", name.lower())  # "True Team Section" then "True Team Sections": one meet
+        meets[key] = meet_row(r, day, name, today, meets.get(key))
     return sorted(meets.values(), key=lambda g: g["date"])
+
+
+def meet_row(r, day, name, today, before=None):
+    """One meet as stored: a meet still to come is "coming" (no place to look for yet); a second day keeps the first's
+    day as "start" and its time."""
+    g = {"kind": "meet", "date": day.isoformat(), "name": name, "round": meet_round(name), "place": None, "of": None,
+         "score": None, "time": meet_time(r)}
+    if before and before["date"] != g["date"]:
+        g |= {"start": before.get("start") or before["date"], "time": before.get("time")}
+    if day > today:
+        g["check"] = "coming"
+    return g
+
+
+# A wrestling tournament the league lists as a game against the meet ("Kiffmeyer Duels", "Dual"): a meet row named
+# for it, never a game in the record (team-pages 11).
+TOURNEY = re.compile(r"\b(duels?|dual|invite|invitational|tournament|classic)\b", re.I)
+
+
+def tourneys(rows, today, our_keys):
+    """A wrestling team's tournaments, oldest first, each once: no place is read for them, so a past one is "none"."""
+    from read_events import LOWER
+    out = {}
+    for r in sorted(rows, key=lambda r: datetime.strptime(r["event_date"], "%m/%d/%Y")):
+        name = " ".join((r.get("opponent") or "").split())
+        if not TOURNEY.search(name) or not ours(r, our_keys) or LOWER.search(name):
+            continue
+        day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
+        out[name.lower()] = meet_row(r, day, name, today, out.get(name.lower()))
+        out[name.lower()].setdefault("check", "none")
+    return sorted(out.values(), key=lambda g: g["date"])
 
 
 def gender_says(text):
@@ -1108,7 +1147,10 @@ def check_meets(meets, kept, school, gender, sport, checks, start):
     for g in meets:
         until = min((date.fromisoformat(m["date"]) for m in meets if m["date"] > g["date"]), default=None)
         before = kept.get((g["date"], g["name"]))
-        if before and before.get("check"):
+        if g.get("check") == "coming":
+            out.append(g)  # no post about a meet still to come
+            continue
+        if before and before.get("check") not in (None, "coming"):
             g = g | {k: before.get(k) for k in ("place", "of", "score", "check")}
         else:
             # a post about the meet comes on its day or after: older ones are never read (each read is a page load)
@@ -1213,19 +1255,24 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
             # past seven months for the league's results and the Sunday re-read
             end = min(end, (date.fromisoformat(start) + timedelta(214)).isoformat())
             prior = have.get((a["id"], name))
-            unchecked = any("check" not in g for g in (prior or {}).get("games") or [])
+            # a meet once "coming" is read again on the morning after its day, for its place
+            unchecked = any("check" not in g or g["check"] == "coming" and g["date"] < today.isoformat()
+                            for g in (prior or {}).get("games") or [])
             if (prior and not every and not unchecked and not weekly(base, end, today, a["id"])
                     and not hs_due(db, today, school, act)):
                 continue
             try:
                 rows = json.loads(fetch(f"{LEAGUE}/api/team-data/schedule/{group}/varsity/{act}"
-                                        f"?start_date={start}&end_date={today}")[1])
+                                        f"?start_date={start}&end_date={end}")[1])
             except Exception as e:
                 lines.append(f"- High school season for {what} not read: {' '.join(str(e).split())[:160]}")
                 continue
             keys = team_keys(rows, school)
             games = hs_games(rows, today, keys)
             meets = hs_meets(rows, today, keys) if base in MEETS else []
+            if base == "wrestling":
+                meets = tourneys(rows, today, keys)
+                games = [g for g in games if not TOURNEY.search(g["listed"])]
             bound, slug = [], BOUND_MEETS.get((base, gender))
             if slug:
                 try:
@@ -1494,7 +1541,8 @@ def selftest():
           "Basketball - Girls", "Swim and Dive - Boys", "Gymnastics", "Nordic Ski Racing - Boys")],
           [("swim", "girls"), ("basketball", "girls"), ("swim", "boys"), ("gymnastics", None), ("nordic skiing", "boys")])
     swim = [row("9/3/2026", "Brainerd", "98-88", "W", "Sartell"), row("9/26/2026", "Brainerd Invite", "0-0", "T"),
-            row("10/9/2026", "True Team Section", ""), row("10/20/2026", "St. Cloud Tech", "", "", "Sartell"),
+            row("10/9/2026", "True Team Section", ""), row("10/10/2026", "True Team Sections", ""),
+            row("10/20/2026", "St. Cloud Tech", "", "", "Sartell"),
             row("10/29/2026", "Central Lakes Conference JV Diving Meet", ""),
             row("10/29/2026", "Central Lakes Conference Diving Meet", ""),
             row("10/31/2026", "Central Lakes Conference Meet", ""), row("11/12/2026", "Section 6A Girls Swim Meet", ""),
@@ -1502,11 +1550,30 @@ def selftest():
     sk = team_keys(swim, "sartell")
     check("a meet's 0-0 is no game", [(g["opponent"], g["us"]) for g in hs_games(swim, date(2026, 12, 8), sk)],
           [("Brainerd", 98)])
-    check("meets: no JV, no diving-only meet, a dual with no score left out, a meet over two days once, nothing ahead, its round",
+    check("meets: no JV, no diving-only meet, a dual with no score left out, a meet over two days once, its round",
           [(m["date"], m["name"], m["round"]) for m in hs_meets(swim, date(2026, 12, 8), sk)],
-          [("2026-09-26", "Brainerd Invite", None), ("2026-10-09", "True Team Section", "Section"),
+          [("2026-09-26", "Brainerd Invite", None), ("2026-10-10", "True Team Sections", "Section"),
            ("2026-10-31", "Central Lakes Conference Meet", "Conference"),
-           ("2026-11-13", "Section 6A Girls Swim Meet", "Section")])
+           ("2026-11-13", "Section 6A Girls Swim Meet", "Section"), ("2026-12-20", "Holiday Invite", None)])
+    # Meets to come (team-pages 11): kept, "coming", with the league's time; a two-day meet keeps its first day.
+    ahead = [dict(r, event_time=t) for r, t in zip(swim, ["4:00 PM"] * 8 + ["5:30 PM", "10:00 AM", "12:00 AM"])]
+    got = {m["name"]: m for m in hs_meets(ahead, date(2026, 12, 8), sk)}
+    check("a meet to come is coming, no time when the league has none", (got["Holiday Invite"].get("check"),
+          got["Holiday Invite"]["time"]), ("coming", None))
+    check("a two-day meet: its last day, its first as start, the first day's time",
+          [got["Section 6A Girls Swim Meet"].get(k) for k in ("date", "start", "time", "check")],
+          ["2026-11-13", "2026-11-12", "5:30 PM", None])
+    check("the league's 4:00 PM is the app's 4 PM", got["Central Lakes Conference Meet"]["time"], "4 PM")
+    check("a meet to come isn't looked for on WJON", check_meets([got["Holiday Invite"]], {}, "sartell", "girls",
+          "swim", None, "2026-08-17")[0][0]["check"], "coming")
+    wr = [row("12/3/2026", "Bemidji", "42-30", "W", "ROCORI"), row("1/9/2027", "Kiffmeyer Duels", "", "", "ROCORI"),
+          row("12/5/2026", "Dual", "30-36", "L", "ROCORI"), row("12/5/2026", "Little Falls", "", "", "Little Falls")]
+    wk = team_keys(wr, "rocori")
+    check("a wrestling tournament is a meet row, past or to come", [(m["date"], m["name"], m["check"])
+          for m in tourneys(wr, date(2026, 12, 8), wk)],
+          [("2026-12-05", "Dual", "none"), ("2027-01-09", "Kiffmeyer Duels", "coming")])
+    check("and never a game in the record", [g["opponent"] for g in hs_games(wr, date(2026, 12, 8), wk)
+                                              if not TOURNEY.search(g["listed"])], ["Bemidji"])
     gym = [row("12/4/2026", "Willmar", "131.58-134", "L", "Bemidji"), row("12/4/2026", "St. Cloud/SRR", "", "", "Bemidji"),
            row("12/4/2026", "Willmar", "134.63-134", "W", "St. Cloud/SRR")]
     check("gymnastics keeps its decimals", [(g["us"], g["them"]) for g in hs_games(gym, date(2026, 12, 8),
