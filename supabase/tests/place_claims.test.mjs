@@ -387,10 +387,13 @@ test('an Organizer ask under a host\'s name makes no page: it waits for an agent
   assert.equal(await publish(id, null, null), null, 'no page');
   const place = await propose(RIVAL, 'ST. JOSEPH LIONS CLUB');
   assert.equal(await publish(place), null, 'nor a Place posting under its name');
-  // break-it 50: a shortening of two words or more, in any order, waits too; one word does not.
+  // break-it 50: a shortening or a lengthening, two words or more, in any order, waits too; one word does not.
   const short = await propose(ADMIN, 'Club Lions', null, 'page');
   assert.equal(await publish(short, null, null), null, 'a shortened name waits for proof');
   await decide(short, 'declined', null, null, 'no proof');
+  const longer = await propose(ADMIN, 'Lions Club of St. Joseph MN', null, 'page');
+  assert.equal(await publish(longer, null, null), null, 'the name with words added waits too');
+  await decide(longer, 'declined', null, null, 'no proof');
   assert.notEqual(await publish(await propose(ADMIN, 'Lions', null, 'page'), null, null), null, 'one word is no host');
   assert.deepEqual([(await proposalOf(id)).state, (await claimOf(OWNER))], ['open', undefined], 'left open, nothing linked');
   assert.equal((await db.query(`select count(*)::int as n from public.town_pages where name ilike '%lions club%'`)).rows[0].n, 0);

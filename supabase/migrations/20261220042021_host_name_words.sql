@@ -1,7 +1,8 @@
 -- A shortened host name waits for proof too (BP app docs/plans/break-it, ticket 50; Jesse's yes to the live change,
--- Check-in 1). Break-it 01 held an ask only under a host's exact name, so "Lions Club" or "St Joe Lions" still got a
--- page at once and posted as the St. Joseph Lions Club. Now an ask of two or more words, each in one host's name (in
--- any order), waits for an agent's proof and Jesse's Claim, as the exact name does. A wrong hold only waits a night.
+-- Check-in 1). Break-it 01 held an ask only under a host's exact name, so "Lions Club" or "Lions Club of St Joseph"
+-- still got a page at once and posted as the St. Joseph Lions Club. Now an ask waits for an agent's proof and Jesse's
+-- Claim when every word of it is in one host's name, or every word of that host's name is in it (two words or more,
+-- any order). A wrong hold only waits a night. Not caught: a changed word ("St Joe Lions").
 --
 -- Copied from the live function (20261219200410_organizer_host_proof.sql) with only that test changed. Roll back:
 -- apply that definition again.
@@ -19,9 +20,11 @@ declare
   v_slug text;
   v_target text;
   v_links jsonb;
+  v_key text;
 begin
   select * into r from public.place_proposals where id = p_id and state = 'open' for update;
   if r.id is null then return null; end if;
+  v_key := private.name_key(r.name);
   if private.same_name(r.town, r.name) is not null then
     update public.place_proposals set state = 'declined', note = 'already here', decided_at = now() where id = p_id;
     return null;
@@ -29,18 +32,18 @@ begin
   -- A host Block Party already finds Events by, or a local school: the asker proves it first, for a Place too (its page
   -- posts under that name). Left open for an agent, who makes the page and links it as a waiting Claim for Jesse
   -- (decide_proposal; source-registry, "An owner asked for a page"). The app says it's waiting.
-  -- The name or a shortening of it: "Lions Club" for "St. Joseph Lions Club" (break-it 50). Every word of two or more
-  -- inside one host's name; a single word only when it is the whole name.
-  if exists (
+  -- The name, a shortening of it ("Lions Club"), or it with words added ("Lions Club of St Joseph") (break-it 50): every
+  -- word of one inside the other, two words or more; a single word only when it is the whole name.
+  if v_key <> '' and exists (
        select 1
        from (select private.name_key(e.source_name) from public.club_events e
              union select private.name_key(s.name) from public.sources s
              union select private.name_key(h.name) from public.host_entries h
              union select private.name_key(n) from public.teams t cross join unnest(t.school_name || t.aliases) n
                    where t.local) k (key)
-       cross join (select private.name_key(r.name) as key) a
-       where k.key = a.key
-          or (a.key like '% %' and string_to_array(a.key, ' ') <@ string_to_array(k.key, ' '))) then
+       where k.key = v_key
+          or (v_key like '% %' and string_to_array(v_key, ' ') <@ string_to_array(k.key, ' '))
+          or (k.key like '% %' and string_to_array(k.key, ' ') <@ string_to_array(v_key, ' '))) then
     return null;
   end if;
   if r.kind = 'place' and (p_lat is null or p_lon is null) then raise exception 'ask_needs_pin'; end if;
