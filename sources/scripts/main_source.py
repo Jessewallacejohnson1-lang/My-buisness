@@ -11,6 +11,10 @@ Listings, read for free through the polite fetch (never Firecrawl, never a paid 
 - any other page: the JSON-LD Event on it for the card's day
 A Facebook or Instagram post is never read (Apify is paid), so those questions still go to Jesse.
 
+The one rule for a new day or start, whoever finds it (agent-architecture 20): time_rule decides, write_time writes it
+with the stamp. The parts step, the feed judges and the morning's [check] settle all go through it. The host's newest
+post wins over the listing (Jesse, 2026-12-21), so a listing never puts back what a post's fix replaced.
+
 What a listing answers: the day, the start, the end, and a place for a card that has none. A card's place in other
 words ("Saint Benedict's Monastery" for "104 Chapel Lane") is no answer either way. A start exactly 12 hours off the
 card's is no answer: that is a feed's AM/PM slip, which wrong_times and the readers already keep right.
@@ -23,7 +27,8 @@ place the listing names wins, the new one or the card's; a listing naming neithe
 import json
 import re
 import sys
-from datetime import date, datetime, timedelta, timezone
+import urllib.parse
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -163,6 +168,80 @@ def settle(row, ask=None, read=fetch, feeds=(), moved_to=None):
     return change, got["page"]
 
 
+# Who found a new day or start, the one set of names time_rule and write_time take: the host's newest words naming the
+# Event and its day (event_parts), its host's own listing (settle), the two feed judges (feed_judge).
+BY = BY_POST, BY_LISTING, BY_JUDGES = "post", "listing", "judges"
+READ_AS = {BY_POST: "host post", BY_LISTING: "host listing", BY_JUDGES: "feed judges"}  # the read_as its stamp leaves
+POST = READ_AS[BY_POST]
+
+
+def q(v):
+    return urllib.parse.quote(str(v), safe="")
+
+
+def double_of(db, card, day):
+    """The id of an approved Event from the same host, under the same title, already on `day`, or None: a move there
+    makes a copy (BP app backlog 57, the Adoration; the Guitar Ensemble of 2026-12-08)."""
+    got = db.rest("GET", f"club_events?select=id&status=eq.approved&source_name=eq.{q(card.get('source_name'))}"
+                         f"&title=eq.{q(card['title'])}&event_date=eq.{day}&id=neq.{q(card['id'])}&limit=1") or []
+    return got[0]["id"] if got else None
+
+
+def time_rule(db, card, fix, by, shows=(), made=None):
+    """The one rule for a listed Event's new day or start (BP app agent-architecture 20): (the fix to write, None), or
+    (None, why not). `card`: the club_events row (id, title, source_name, event_date, start_time, all_day). `by`: who
+    found it, one of BY.
+    `shows`: the parts this run writes besides the saved ones, as ISO times. `made`: the day an earlier fix was first made,
+    when it is made again (event_parts' Sunday follow-up): that is no new word of the host's.
+    - A saved show is never dropped: a card at one of its shows (event_parts) moves only to an earlier start, and that
+      is no move (the old show still plays).
+    - The host's post wins (Jesse, 2026-12-21): a day or start a post's fix replaced comes back only by a newer post,
+      never by the listing or the judges, while they still say what it replaced. A fix made again yields to any post
+      its host made since.
+    - No move makes a copy: the host's Event under this title already on the new day.
+    A fix of the end alone passes. The caller writes it with write_time, which leaves the stamp."""
+    if by not in BY:
+        raise ValueError(f"no finder {by!r}: one of main_source.BY")
+    keys = {"event_date", "start_time"} & set(fix)
+    if not keys:
+        return fix, None
+    day, start = str(card["event_date"])[:10], None if card.get("all_day") else parse_clock(card.get("start_time"))
+    new_day = str(fix.get("event_date", day))[:10]
+    new_start = parse_clock(fix["start_time"]) if "start_time" in fix else start
+    after = made and datetime.combine(date.fromisoformat(str(made)[:10]) + timedelta(1), time(0), LOCAL).isoformat()
+    if made and db.rest("GET", f"feed_judgments?select=judged_at&event_id=eq.{q(card['id'])}&outcome=eq.fixed"
+                               f"&read_as=eq.{q(POST)}&judged_at=gte.{q(after)}&limit=1"):
+        return None, f"its host's newer post moved it since {str(made)[:10]}"
+    if by != BY_POST:
+        same = {"event_date": lambda a, b: str(a)[:10] == str(b)[:10], "start_time": lambda a, b: parse_clock(a) == parse_clock(b)}
+        for s in db.rest("GET", f"feed_judgments?select=was&event_id=eq.{q(card['id'])}&outcome=eq.fixed"
+                                f"&read_as=eq.{q(POST)}") or []:
+            was = s.get("was") or {}
+            back = [k for k in sorted(keys) if was.get(k) and same[k](was[k], fix[k])]
+            if back:
+                return None, f"its host's post moved it from {' '.join(str(was[k])[:10] for k in back)}, and the post wins over its {by}"
+    if start:
+        at_ = datetime.combine(date.fromisoformat(day), start, LOCAL)
+        saved = {datetime.fromisoformat(str(p["starts_at"]).replace(" ", "T"))
+                 for p in db.rest("GET", f"event_parts?select=starts_at&event_id=eq.{q(card['id'])}") or []}
+        saved |= {datetime.fromisoformat(s) for s in shows}
+        if at_ in saved:
+            if datetime.combine(date.fromisoformat(new_day), new_start or time(0), LOCAL) > at_:
+                return None, f"{clock(at_)} is one of its saved shows"
+            fix = {**fix, "moved_at": None}  # it still plays then: nothing moved, nobody Going is told
+    if new_day != day and (twin := double_of(db, card, new_day)):
+        return None, f"a move to {new_day} would double {twin}"
+    return fix, None
+
+
+def write_time(db, card, fix, by, why):
+    """Writes a fix the rule let through, by public.feed_judge: its feed_judgments row keeps what the fix replaced (the
+    backlog-55 stamp), so the next re-read keeps the fix while its source still says the old value (writer_wins). Its
+    outcome: "fixed", or "left" for an Event the agents never change (a neighbour's, a Group's, a game)."""
+    return db.rest("POST", "rpc/feed_judge", {"p_row": {"event_id": card["id"], "title": card["title"], "read_as": READ_AS[by],
+                                                       "outcome": "fixed", "why": why[:600], "fix": fix}})
+
+
 def said(change, row):
     """The change in words: "start 7 PM to 7:30 PM; end to 3:15 PM"."""
     name = {"event_date": "day", "start_time": "start", "end_at": "end", "location": "place"}
@@ -237,6 +316,60 @@ def selftest():
           "the listing names neither place, or no place: the question goes on")
     check(settle({**show, "source_url": "https://www.facebook.com/events/1382973853614119/"}, None, read,
                  moved_to="Great Hall, Collegeville") is None, "a Facebook-only Event stays a question for Jesse")
+    # The one rule for a new day or start (agent-architecture 20), on research 15's four cases.
+    from morning_run import FakeDb
+    prep = {"id": "c1", "title": "Upper School Christmas Concert", "source_name": "St. John's Prep",
+            "event_date": "2026-12-07", "start_time": "1:30 PM", "all_day": False}
+    shows = [{"starts_at": "2026-12-07T19:30:00+00:00"}, {"starts_at": "2026-12-08T01:00:00+00:00"}]  # 1:30 and 7 PM
+    db = FakeDb(answers={"event_parts": shows})
+    check(time_rule(db, prep, {"start_time": "7 PM"}, "judges")
+          == (None, "1:30 PM is one of its saved shows"), "Prep: the judges' 7 PM never drops the saved 1:30 PM show")
+    check(time_rule(db, dict(prep, start_time="7 PM"), {"start_time": "1:30 PM"}, "post")
+          == ({"start_time": "1:30 PM", "moved_at": None}, None), "Prep: the post's 1:30 PM show first; 7 PM still plays, no move")
+    check(time_rule(FakeDb(), dict(prep, start_time="7 PM"), {"start_time": "1:30 PM"}, "post")
+          == ({"start_time": "1:30 PM"}, None), "no saved show: a plain fix")
+    check(time_rule(FakeDb(), dict(prep, start_time="7 PM"), {"start_time": "1:30 PM"}, "post",
+                    shows=["2026-12-07T13:30:00-06:00", "2026-12-07T19:00:00-06:00"])
+          == ({"start_time": "1:30 PM", "moved_at": None}, None), "this run's parts count as saved shows")
+    check(time_rule(db, prep, {"end_at": "2026-12-07T15:00:00-06:00"}, "judges")
+          == ({"end_at": "2026-12-07T15:00:00-06:00"}, None), "an end alone moves no show")
+    magic = {"id": "m1", "title": "Magic the Gathering", "source_name": "CSB/SJU", "event_date": "2026-12-11",
+             "start_time": "6:30 PM", "all_day": False}
+    stamped = FakeDb(answers={"feed_judgments": [{"was": {"event_date": "2026-12-11", "start_time": "6 PM"}}]})
+    check(time_rule(stamped, magic, {"start_time": "6 PM"}, "listing")
+          == (None, "its host's post moved it from 6 PM, and the post wins over its listing"),
+          "Magic: the host's post (6:30 PM) wins over the campus listing's 6 PM (Jesse, 2026-12-21)")
+    check(any("read_as=eq.host%20post" in p for _, p, _ in stamped.calls), "only the post's stamps count")
+    check(time_rule(stamped, magic, {"start_time": "6 PM"}, "judges")[0] is None, "the judges don't put it back either")
+    check(time_rule(stamped, magic, {"start_time": "7 PM"}, "listing") == ({"start_time": "7 PM"}, None),
+          "a listing that changed since (a third time) is the host's newest word")
+    check(time_rule(stamped, magic, {"start_time": "6 PM"}, "post") == ({"start_time": "6 PM"}, None),
+          "a newer post may move it back")
+    guitar = {"id": "g1", "title": "Guitar Ensemble & Studio Concert", "source_name": "CSB SJU Music", "event_date": "2026-12-11",
+              "start_time": "7:30 PM", "all_day": False}
+    twin = FakeDb(answers={"club_events": lambda m, p, b: [{"id": "g2"}] if "event_date=eq.2026-12-14" in p else []})
+    check(time_rule(twin, guitar, {"event_date": "2026-12-14"}, "post") == (None, "a move to 2026-12-14 would double g2"),
+          "Guitar Ensemble: a move onto the day that already has it makes no copy")
+    check(time_rule(twin, guitar, {"event_date": "2026-12-15"}, "post") == ({"event_date": "2026-12-15"}, None),
+          "a move onto a free day goes")
+    wrote = FakeDb(answers={"rpc/feed_judge": "fixed"})
+    check(write_time(wrote, magic, {"start_time": "6:30 PM"}, "post", "from https://www.instagram.com/p/m/: " + "x" * 700)
+          == "fixed" and wrote.calls[0][:2] == ("POST", "rpc/feed_judge")
+          and {k: v for k, v in wrote.calls[0][2]["p_row"].items() if k != "why"}
+          == {"event_id": "m1", "title": "Magic the Gathering", "read_as": "host post", "outcome": "fixed",
+              "fix": {"start_time": "6:30 PM"}} and len(wrote.calls[0][2]["p_row"]["why"]) == 600,
+          "the fix goes through public.feed_judge, which leaves the stamp (backlog 55)")
+    for by in BY:
+        try:
+            got = write_time(FakeDb(answers={"rpc/feed_judge": "fixed"}), magic, {"end_at": None}, by, "x")
+        except KeyError as e:
+            got = f"KeyError {e}"
+        check(got == "fixed", f"write_time takes every finder in BY: {by}: {got}")
+    try:
+        time_rule(FakeDb(), magic, {"start_time": "6 PM"}, "posts")
+        check(False, "an unknown finder must be refused")
+    except ValueError:
+        check(True, "an unknown finder is refused, not read as a judge")
     print(f"{len(passed)} passed, {len(failed)} failed")
     return not failed
 
