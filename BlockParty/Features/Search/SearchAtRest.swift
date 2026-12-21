@@ -2,7 +2,7 @@
 //  SearchAtRest.swift
 //  Block Party — Search with nothing typed under All: the map of today's Events (happening-now 09), then under it
 //  the friends Going (or Suggested for you), For you's big cards and Popular this weekend (BP app backlog 75,
-//  `SearchOpening`). Everything comes from real things: the Town feed's Events, the reader's calendar order and the
+//  `SearchOpening`), then Browse by category (backlog 76). Everything comes from real things: the Town feed's Events, the reader's calendar order and the
 //  Friends tab's suggestions. The part of the day's row, Schools, New in St. Joseph and Around town left All on
 //  2026-12-17 (Jesse: "remove everything else that I didn't say"); the pills and the Event calendar still hold them.
 //
@@ -41,6 +41,8 @@ struct SearchAtRest: View {
                     ForYouDeck(events: forYou, loading: loading, now: now)
                     PopularRow(events: loading ? [] : SearchOpening.popular(cards, without: Set(forYou.map(\.id)), now: now),
                                loading: loading, now: now)
+                    // Under Popular, the Luma order (backlog 76): the Event calendar's Interests with something coming up.
+                    BrowseRow(events: model.calendar.events ?? [], now: now)
                 }
             }
         }
