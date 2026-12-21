@@ -932,12 +932,10 @@ struct RelationButtons: View {
                 if chevron { Image(systemName: "chevron.down").font(.glyph(12, weight: .bold)) }
             }
                 .font(.displaySemi(15))
-                .foregroundStyle(ink ? Hue.surface : Hue.ink)
                 .lineLimit(1)
                 .padding(.horizontal, FriendsMetric.buttonPad)
                 .frame(maxWidth: .infinity, minHeight: FriendsMetric.button)
-                .background(ink ? Hue.ink : Hue.fill,
-                            in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                .modifier(RowButtonLook(ink: ink))
                 // 36pt drawn, 44pt to the finger.
                 .contentShape(Rectangle().inset(by: (FriendsMetric.button - PageMetric.tapMin) / 2))
         }
@@ -949,6 +947,36 @@ struct RelationButtons: View {
     private func tap(_ action: FriendsBook.Action) {
         guard book.hasAccount() else { return }
         book.act(action, person)
+    }
+}
+
+/// A row button's words and fill: white words on ink, or ink on the light grey. On a page on glass (BP app backlog 92)
+/// the ink one turns white with black words (Notifications' Add friend) and the light one frosted glass, white at 16%
+/// with a 1 pt white rim at 14% and white words (a neighbour's Friends and Message).
+private struct RowButtonLook: ViewModifier {
+    let ink: Bool
+    @Environment(\.pageGlass) private var glass
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+        if glass != nil {
+            content
+                .foregroundStyle(ink ? Hue.ink : Hue.glassInk)
+                .background {
+                    if ink {
+                        shape.fill(Hue.glassInk)
+                    } else {
+                        shape.fill(Hue.glassInk.opacity(GlassMetric.button))
+                            .overlay { shape.strokeBorder(Hue.glassInk.opacity(GlassMetric.buttonRim), lineWidth: GlassMetric.rim) }
+                    }
+                }
+                // Black words on the white, whatever the phone's mode.
+                .environment(\.colorScheme, .light)
+        } else {
+            content
+                .foregroundStyle(ink ? Hue.surface : Hue.ink)
+                .background(ink ? Hue.ink : Hue.fill, in: shape)
+        }
     }
 }
 
@@ -978,7 +1006,7 @@ struct NeighborPage: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             ProfilePage(face: face(now: context.date)) {
-                // Back and •••, flat white circles (profile-left).
+                // Back and •••, frosted glass circles over their photo (backlog 92).
                 HStack(spacing: ProfileMetric.glassBoxGap) {
                     ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
                     Spacer(minLength: 0)
@@ -1005,6 +1033,8 @@ struct NeighborPage: View {
             // Where you stand fades in and Message makes room for it.
             .animation(Motion.smooth, value: settled)
         }
+        // Their photo, blurred, under the whole page: Luma's glass (BP app backlog 92).
+        .environment(\.pageGlass, .profile)
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in
             if gone { dismiss() }

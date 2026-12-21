@@ -418,6 +418,16 @@ nonisolated enum Hue {
     /// A meet's 1st, 2nd or 3rd place in a team page's Schedule (BP app team-pages 11, the mock's gold,
     /// `references/sports-page/meets/`), on the team's dark colours and nothing else.
     static let podium        = Color(hex: 0xFFD34D)
+    /// A page on glass (BP app backlog 92, Luma's, `references/profile-glass/`): a neighbour's Profile and Notifications.
+    /// Its words are white (`PageGlass` sets how much); with no picture it lies on Block Party's fixed colour, a fall
+    /// from violet to night blue; a date tile's month is a soft coral. The same in both appearances.
+    static let glassInk        = Color(hex: 0xFFFFFF)
+    static let glassGroundTop  = Color(hex: 0x3B2A6E)
+    static let glassGroundMid  = Color(hex: 0x2A2F66)
+    static let glassGroundFoot = Color(hex: 0x1C2447)
+    static let glassMonth      = Color(hex: 0xFFA79C)
+    /// The black over the blurred picture, so white words read on it (the mock's brightness 0.62).
+    static let glassScrim      = Color(hex: 0x000000)
     /// The share sheet's Messages, WhatsApp and Messenger buttons (BP app share-sheet 01): each app's own colours,
     /// for its own mark and nothing else.
     static let messagesTop   = Color(hex: 0x5CF777)

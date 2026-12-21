@@ -57,12 +57,15 @@ struct FriendsTitleBar<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// On a page on glass (Notifications, BP app backlog 92) the bar is the glass itself: no white, white words, and a
+    /// white line once the title goes under it. The page hides what scrolls under it.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         ZStack {
             Text(title)
                 .font(.displaySemi(17))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(glass?.ink ?? Hue.ink)
                 .opacity(titleUnder || alwaysTitle ? 1 : 0)
                 .accessibilityHidden(!alwaysTitle)
                 .accessibilityAddTraits(.isHeader)
@@ -75,9 +78,10 @@ struct FriendsTitleBar<Trailing: View>: View {
         }
         .frame(height: PageMetric.bar)
         .frame(maxWidth: .infinity)
-        .background(Hue.paper.ignoresSafeArea(edges: .top))
+        .background(glass == nil ? Hue.paper.ignoresSafeArea(edges: .top) : nil)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Hue.hairline).frame(height: FriendsMetric.hairline).opacity(titleUnder ? 1 : 0)
+            Rectangle().fill(glass == nil ? Hue.hairline : Hue.glassInk.opacity(GlassMetric.cardRim))
+                .frame(height: FriendsMetric.hairline).opacity(titleUnder ? 1 : 0)
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: titleUnder)
         .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: alwaysTitle)
