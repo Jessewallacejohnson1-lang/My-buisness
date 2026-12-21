@@ -101,6 +101,8 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: NotificationsRoute.self) { _ in
                 NotificationsPage(pill: session.helloPill).timesOpen("bell").modifier(ShellPage(session: session))
             }
+            // A Search tile's page (backlog 89).
+            .navigationDestination(for: SearchChip.self) { SearchTilePage(chip: $0).modifier(ShellPage(session: session)) }
             // The Event calendar from the Friends tab's week (five-tabs 13, 17).
             .navigationDestination(for: CalendarRoute.self) {
                 EventCalendarPage(day: $0.day).timesOpen("calendar").modifier(ShellPage(session: session))

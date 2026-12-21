@@ -3,8 +3,8 @@
 //  Block Party — Search's Sports and Schools chips (BP app school-search 04, 10): "BlockParty. Sports" where Apple
 //  Sports has its logo and "Sports", on the app's dark colours. Sports holds the sports in Apple's discs, three to a
 //  row, this season's first; a sport opens its page of teams (`SportPage`). Schools holds every local school's logo in
-//  the same discs, colleges first, then high schools, then Kennedy; a disc opens the school's page (`TeamPage`). With
-//  nothing typed the field and pills ride the grid's scroll away, as the mock's do.
+//  the same discs, colleges first, then high schools, then Kennedy; a disc opens the school's page (`TeamPage`). Each is
+//  the page its Search tile pushes (BP app backlog 89).
 //  Mocks: `references/school-search/sports-bp-mock-2.html` (version 8), `references/sports-first/mock.html`.
 //
 
@@ -94,17 +94,6 @@ struct SearchHead {
     /// Its pills stay plain; its field is Sports' glass, as every pill's is (`SearchPage.field`).
     private static func light(word: String, prompt: String) -> SearchHead {
         SearchHead(word: word, prompt: prompt, faint: Hue.searchFaint, chipGlass: .identity, chipWordsOn: Hue.surface)
-    }
-}
-
-/// The header carried by the Sports grid's scroll, 1:1 both ways, as the mock's field and pills scroll away with the
-/// discs (the run's review). Its own view reading the box, so only it redraws as the scroll moves (`BarTravel`).
-struct CarriedHeader<Content: View>: View {
-    let travel: BarTravel
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content.offset(y: -travel.points)
     }
 }
 

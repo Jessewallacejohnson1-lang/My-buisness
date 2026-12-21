@@ -393,7 +393,8 @@ nonisolated enum LaunchFlags {
         /// foot, and onboarding skips the Facebook step. For a proof account, which has no Facebook: Disconnect there
         /// answers with an error.
         case facebookLinked = "-facebook-linked"
-        /// `-pill-cycle` (with `-open-tab search`) taps Search's pills in turn every 2.5 s, from the second pill and
+        /// `-pill-cycle` (with `-open-tab search`) puts Search's field in use, so its pills show over the recents (BP app
+        /// backlog 89), and taps them in turn every 2.5 s, from the second pill and
         /// wrapping, so the phone can be measured with no hand on it (BP app tab-lag 02). Each is timed as
         /// `-frame-gap-log` times a finger's tap, with the screen held at 120 Hz: a `FrameGapLog: TAP pill-<pill>
         /// worst=<ms>ms stall=<ms>ms` line (`<pill>` is the pill's name as `-search-chip` takes it), the longest freeze
@@ -457,10 +458,11 @@ nonisolated enum LaunchFlags {
         /// 200; a bar-height and inset feedback loop shows as a reversal on nearly every sample, the feed frozen at 1
         /// pt.
         case scrollLog = "-scroll-log"
-        /// `-search-chip all|calendar|businesses|sports|schools|events` (with `-open-tab search`) opens Search on that
-        /// pill: `businesses` is the logo wall, `sports` the sports' discs on the dark page and `schools` the schools'
-        /// discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live public Events from
-        /// `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
+        /// `-search-chip all|calendar|businesses|sports|schools|events` (with `-open-tab search`) pushes that pill's tile
+        /// page (BP app backlog 89): `businesses` is the logo wall, `sports` the sports' discs on the dark page and
+        /// `schools` the schools' discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live
+        /// public Events from `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
+        /// With `-search-focus` or `-search-words` it picks that pill over the recents or results instead.
         case searchChip = "-search-chip"
         /// `-search-no-friends-going` (with `-open-tab search` and `-town-samples`) gives All's friends row no friend
         /// Going, so it shows Suggested for you, the sample neighbours' cards (BP app backlog 75).

@@ -562,6 +562,16 @@ nonisolated enum Hue {
     /// shade, to the dark ramp's `paper` (Jesse, 2026-11-11: "i prefer the darker fade", "use more of bps taste").
     static let sportsFadeTop = Color(hex: 0x292823)
     static let sportsFadeMid = Color(hex: 0x1A1A17)
+    /// Search's photo tiles (BP app backlog 89): each photo fades from its foot into its own dark, read off the photo
+    /// in the mock Jesse passed, by the photo's file name (`SearchTile`).
+    static let searchTileFoot: [String: Color] = [
+        "calendar-fair": Color(hex: 0x2E2415), "calendar-parade": Color(hex: 0x1F2A1C),
+        "businesses-baskets": Color(hex: 0x1C2224), "businesses-middy": Color(hex: 0x3A0F1C),
+        "businesses-badhabit": Color(hex: 0x33151A),
+        "sports-goalie": Color(hex: 0x1C2440), "sports-dunk": Color(hex: 0x3A1A16), "sports-football": Color(hex: 0x171033),
+        "schools-bus": Color(hex: 0x33280F), "schools-sju": Color(hex: 0x33180F), "schools-sjcs": Color(hex: 0x1C1C3A),
+        "events-rocktoberfest": Color(hex: 0x241A4A), "events-stone": Color(hex: 0x33181C), "events-bingo": Color(hex: 0x2A1C2E),
+    ]
     /// The warm brown of the floor under a logo: the backdrop darkens toward it at the
     /// bottom (5% to 10%), so the logo stands on something.
     static let searchFloor   = Color(hex: 0x46321E)

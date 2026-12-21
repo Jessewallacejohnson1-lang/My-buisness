@@ -39,6 +39,10 @@ enum Face {
 
     /// Font Dubai Black, the app's own (`scripts/font-dubai/`): every title and heading.
     static let title          = "FontDubai-Black"
+
+    /// Rethink Sans SemiBold (OFL, `RethinkSans-OFL.txt`), the free face nearest Nextdoor's: the five words on
+    /// Search's photo tiles and nothing else (Jesse, 2026-12-20, BP app backlog 89).
+    static let tileWord       = "RethinkSans-SemiBold"
 }
 
 /// Register every bundled .ttf so its PostScript name resolves. Idempotent.
@@ -116,6 +120,11 @@ extension Font {
     /// words and the smaller headers.
     static func displaySemi(_ size: CGFloat, relativeTo style: TextStyle? = nil) -> Font {
         .custom(Face.displaySemi, size: size, relativeTo: style ?? nearestTextStyle(to: size))
+    }
+
+    /// Rethink Sans SemiBold at an exact size, scaling against the nearest text style: a Search tile's word.
+    static func tileWord(_ size: CGFloat) -> Font {
+        .custom(Face.tileWord, size: size, relativeTo: nearestTextStyle(to: size))
     }
 
     // MARK: - UI / body — SF Pro
