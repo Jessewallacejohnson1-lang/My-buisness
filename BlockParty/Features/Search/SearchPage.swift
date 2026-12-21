@@ -438,7 +438,8 @@ struct SearchPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// The header's ground: opaque to the header's foot, then the soft edge, shown as far as `scrolled` says.
+    /// The header's ground: opaque to the header's foot, then the soft edge, raised by what `scrolled` has yet to come,
+    /// so at rest it ends at the header's foot and rides down with the page into its place, never a hard line.
     private struct SoftEdgeMask: View {
         let scrolled: BarTravel
 
@@ -447,8 +448,8 @@ struct SearchPage: View {
                 Color.black
                 LinearGradient(colors: [.black.opacity(SearchMetric.softEdgeHaze), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: SearchMetric.softEdge)
-                    .opacity(scrolled.points / SearchMetric.softEdge)
             }
+            .offset(y: scrolled.points - SearchMetric.softEdge)
         }
     }
 
