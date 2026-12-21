@@ -4,11 +4,14 @@
 
   from two_checks import agree
   agree(question, item, checks=2, settle="both", agent=None, record=None)  True, False, a level, or None (waits)
+  record_sql(rows)  the rows `record` got, as one insert into private.two_check_splits for the caller's migration
   python3 sources/scripts/two_checks.py --selftest
 
 Rules: `both` (every check says agree or yes; a reply that is neither word counts as disagree) and `lower` (each answers
 a level, the lowest counts). A check that fails or says nothing is down: no verdict. Another rule goes in RULES here.
 """
+import json
+import re
 import sys
 
 
@@ -61,7 +64,7 @@ def agree(question, item, checks=2, settle="both", agent=None, record=None):
     """The verdict of `checks` blind checks on one item, settled by a rule in RULES; None when a check is down (the item
     waits for the next run). `checks`: a number of fresh `claude -p` checks, or the checks themselves, each a function
     (question, item) -> answer that never sees another's. `record` gets one row per item, the split marked, under
-    `agent`'s name (where the rows are kept is Jesse's call, agent-architecture 10)."""
+    `agent`'s name; record_sql turns them into the insert that keeps them."""
     if settle not in RULES:
         raise ValueError(f"no settle rule {settle!r}: add it to two_checks.RULES")
     read, settled = RULES[settle]
@@ -74,6 +77,25 @@ def agree(question, item, checks=2, settle="both", agent=None, record=None):
         record({"agent": agent, "item": str(item["id"] if isinstance(item, dict) else item), "settle": settle,
                 "answers": answers, "down": down, "verdict": verdict, "split": len(set(answers)) > 1})
     return verdict
+
+
+def lit(v):
+    """A text literal. A -- is split ('a -'||'- b'): Composio's SQL tool reads one inside a value as a comment."""
+    return "'" + re.sub(r"-(?=-)", "-'||'", str(v).replace("'", "''")) + "'"
+
+
+def record_sql(rows):
+    """`record`'s rows as one insert into private.two_check_splits, for a caller's migration; '' when there are none."""
+    if not rows:
+        return ""
+    if not all(r["agent"] for r in rows):
+        raise ValueError("a split row needs its agent: pass agent= to agree")
+    values = ",\n  ".join(
+        f"({lit(r['agent'])}, {lit(r['item'])}, {lit(r['settle'])}, {lit(json.dumps(r['answers']))}::jsonb, "
+        f"{int(r['down'])}, {'null' if r['verdict'] is None else lit(json.dumps(r['verdict']))}, "
+        f"{'true' if r['split'] else 'false'})" for r in rows)
+    return ("insert into private.two_check_splits (agent, item, settle, answers, down, verdict, split) values\n  "
+            + values + ";")
 
 
 def selftest():
@@ -115,6 +137,21 @@ def selftest():
     try:
         agree(level, "9", [said(4), said(4)], settle="mean")
         check(False, "an unknown rule must be refused")
+    except ValueError:
+        check(True, "")
+
+    check(record_sql([]) == "", "no rows, no SQL")
+    sql = record_sql([{"agent": "community-stories", "item": "o'brien--1", "settle": "both", "answers": [True, False],
+                       "down": 0, "verdict": False, "split": True},
+                      {"agent": "news", "item": "9", "settle": "lower", "answers": [4], "down": 1, "verdict": None,
+                       "split": False}])
+    check(sql == "insert into private.two_check_splits (agent, item, settle, answers, down, verdict, split) values\n"
+                 "  ('community-stories', 'o''brien-'||'-1', 'both', '[true, false]'::jsonb, 0, 'false', true),\n"
+                 "  ('news', '9', 'lower', '[4]'::jsonb, 1, null, false);", sql)
+    check(record_sql([{**rows[0], "agent": "news"}]).endswith("'[4, 2]'::jsonb, 0, '2', true);"), "a level verdict as text")
+    try:
+        record_sql([{**rows[0], "agent": None}])
+        check(False, "a row with no agent must be refused")
     except ValueError:
         check(True, "")
 
