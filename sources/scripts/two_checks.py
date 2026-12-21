@@ -7,8 +7,9 @@
   record_sql(rows)  the rows `record` got, as one insert into private.two_check_splits for the caller's migration
   python3 sources/scripts/two_checks.py --selftest
 
-Rules: `both` (every check says agree or yes; a reply that is neither word counts as disagree) and `lower` (each answers
-a level, the lowest counts). A check that fails or says nothing is down: no verdict. Another rule goes in RULES here.
+Rules: `both` (every check says agree or yes; a reply that is neither word counts as disagree), `lower` (each answers
+a level, the lowest counts) and `same` (each gives a value; the value when all give the same one, else False). A check
+that fails or says nothing is down: no verdict. Another rule goes in RULES here.
 """
 import json
 import re
@@ -40,6 +41,8 @@ def as_level(answer):
 RULES = {
     "both": (as_yes, all),   # yes only when every check says yes
     "lower": (as_level, min),  # an ordered answer: the lowest counts, so the top needs every check
+    "same": (lambda a: a.strip() if isinstance(a, str) else a,  # each gives a value (a date, a page): the one they
+             lambda xs: xs[0] if len(set(xs)) == 1 else False),  # all give counts; two values give no value (False)
 }
 
 
@@ -134,6 +137,14 @@ def selftest():
     check(agree(level, "9", [said("5"), said(5)], settle="lower") == 5, "lower: a 5 needs both")
     check(rows[0]["answers"] == [4, 2] and rows[0]["split"], rows)
     check(agree(level, "9", [said(4), said("very")], settle="lower") is None, "lower: a reply with no level waits")
+    same = []
+    url = "What is its sign-up page?"
+    check(agree(url, "a", [said("https://x.org/s"), said("https://x.org/s")], settle="same", record=same.append)
+          == "https://x.org/s", "same: both give one value, the value counts")
+    check(agree(url, "a", [said("fall"), said("spring")], settle="same", record=same.append) is False,
+          "same: two values, no value")
+    check(agree(url, "a", [said("fall"), said("")], settle="same") is None, "same: a check that found nothing waits")
+    check([r["split"] for r in same] == [False, True], same)
     try:
         agree(level, "9", [said(4), said(4)], settle="mean")
         check(False, "an unknown rule must be refused")
