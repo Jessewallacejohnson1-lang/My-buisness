@@ -5089,7 +5089,7 @@ test("made-up accounts' Going moves no card; Jesse's shows on the card but teach
   const [{ id: past }] = (await db.query(`insert into public.club_events (title, event_date, source_name, status, interests,
                                            interests_tagged_at) values ('Yoga in the park', '2026-10-01', 'Studio', 'approved',
                                            '{fitness}', now()) returning id`)).rows;
-  const kinds = { anonymous: `is_anonymous = true`, test: `raw_user_meta_data = '{"test": true}'`,
+  const kinds = { anonymous: `is_anonymous = true`, test: `raw_app_meta_data = '{"test": true}'`,
                   banned: `banned_until = now() + interval '1 year'`, admin: `raw_app_meta_data = '{"admin": true}'` };
   const made = {};
   for (const [k, [kind, set]] of Object.entries(Object.entries(kinds))) {
