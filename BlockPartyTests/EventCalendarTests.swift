@@ -191,19 +191,6 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertEqual(land("2027-03-01", picked: "2027-01-15"), "2027-03-01")
     }
 
-    /// Only the page on screen and the pages one or two swipes away draw in full (a year at once kept the month
-    /// waiting); as the calendar opens, fewer.
-    func testOnlyNearPagesDrawInFull() {
-        let pages = ["2026-11-13", "2026-11-14", "2026-11-19", "2026-12-04"].map(day)
-        XCTAssertTrue(EventCalendar.near(day("2026-11-14"), day("2026-11-13"), in: pages))
-        XCTAssertTrue(EventCalendar.near(day("2026-11-13"), day("2026-11-13"), in: pages))
-        XCTAssertTrue(EventCalendar.near(day("2026-11-19"), day("2026-11-13"), in: pages))
-        XCTAssertFalse(EventCalendar.near(day("2026-12-04"), day("2026-11-13"), in: pages))
-        XCTAssertFalse(EventCalendar.near(day("2026-11-20"), day("2026-11-13"), in: pages))
-        XCTAssertFalse(EventCalendar.near(day("2026-11-19"), day("2026-11-13"), in: pages, reach: 1))
-        XCTAssertFalse(EventCalendar.near(day("2026-11-14"), day("2026-11-13"), in: pages, reach: 0))
-    }
-
     /// The pill opens with this month drawn, then the next two, not the year; a month once shown stays drawn, and so
     /// does every month a slide back to it passes (BP app tab-lag 02).
     func testOnlyMonthsASlideCanReachAreDrawn() {

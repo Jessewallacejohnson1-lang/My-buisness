@@ -171,13 +171,6 @@ enum EventCalendar {
         return days(months).filter { ($0 >= today && has.contains($0)) || $0 == today || $0 == day }
     }
 
-    /// Whether `page` is `current` or within `reach` pages of it in `pages`: the pages a swipe, or two swipes in a
-    /// row, can bring in, the only ones worth drawing in full.
-    static func near(_ page: Date, _ current: Date, in pages: [Date], reach: Int = 2) -> Bool {
-        guard let a = pages.firstIndex(of: page), let b = pages.firstIndex(of: current) else { return page == current }
-        return abs(a - b) <= reach
-    }
-
     /// Whether the month pager draws `page`: the month shown, and with a `reach` every month up to that many past
     /// the furthest one shown (`furthest`, an index into `months`, or `shown` when that is further), so every month
     /// a slide can pass is there (tab-lag 02).
@@ -358,10 +351,11 @@ struct EventCalendarView: View {
                     .frame(height: 1)
                     .padding(.top, CalendarMetric.hairlineTop)
                 dayLine(day, today: today, kind: kind, results: results)
-                if results {
+                if results, events != nil {
                     list(EventCalendar.search(events ?? [], for: words, today: today, now: now), now: now,
                          empty: "No Events match", fold: true)
                 } else {
+                    // Before the read lands, search waits on it with the day's skeleton or retry.
                     dayPager(events, byDay: byDay, months: months, today: today, day: day, now: now, kind: kind,
                              planned: planned)
                 }
@@ -371,6 +365,9 @@ struct EventCalendarView: View {
         .onChange(of: shown) { _, month in
             if let month, let index = EventCalendar.months(now: .now).firstIndex(of: month) { furthest = max(furthest, index) }
             step = 4
+            // A month with none of the pick's Events doesn't offer it: the filter goes back to All Events.
+            if let filter, let month,
+               !EventCalendar.picks(model.events ?? [], in: month).contains(where: { $0.label == filter }) { self.filter = nil }
         }
         .onChange(of: picked) { step = 4 }
         // On a visit and a new account; the list on screen stays meanwhile. A read Search made under a minute ago is the
@@ -408,12 +405,17 @@ struct EventCalendarView: View {
                 .buttonStyle(.press(.dim))
                 .padding(.leading, CalendarMetric.cancelGap - CalendarMetric.toolGap)
             } else {
-                // A tap on the month's name opens a folded month.
-                Button { unfold(true) } label: { monthName(month, thisYear: months[0]) }
-                    .buttonStyle(.press(.dim))
-                    .allowsHitTesting(folded)
-                    .accessibilityHint(folded ? "Shows the whole month" : "")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // A tap on the month's name opens a folded month; open, it is only a name.
+                Group {
+                    if folded {
+                        Button { unfold(true) } label: { monthName(month, thisYear: months[0]) }
+                            .buttonStyle(.press(.dim))
+                            .accessibilityHint("Shows the whole month")
+                    } else {
+                        monthName(month, thisYear: months[0])
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     withAnimation(reduceMotion ? nil : Motion.select) {
                         shown = months[0]
@@ -616,8 +618,10 @@ struct EventCalendarView: View {
             }
             .onAppear { listDay = day }
             .onChange(of: day) { _, day in
-                guard listDay != day else { return }
-                withAnimation(reduceMotion ? nil : Motion.smooth) { listDay = day }
+                guard let from = listDay, from != day else { return }
+                // The next page slides in; a farther one lands at once rather than slide through every day between.
+                let near = abs((pages.firstIndex(of: from) ?? 0) - (pages.firstIndex(of: day) ?? 0)) <= 1
+                withAnimation(reduceMotion || !near ? nil : Motion.smooth) { listDay = day }
             }
         } else if model.failed {
             FeedRetryButton { Task { await model.load() } }
@@ -651,9 +655,14 @@ struct EventCalendarView: View {
             .animation(reduceMotion ? nil : Motion.smooth, value: model.order?.at)
         }
         .scrollDismissesKeyboard(.immediately)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
-            guard fold else { return }
-            if top > CalendarMetric.foldAt, !folded { unfold(false) } else if top <= 0, folded { unfold(true) }
+        .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+            [geometry.contentOffset.y + geometry.contentInsets.top, geometry.contentSize.height - geometry.visibleRect.height]
+        } action: { _, scroll in
+            guard fold, scroll.count == 2 else { return }
+            let top = scroll[0], fits = scroll[1] <= 0
+            // Back at the top it opens; a short day that fits once folded rests at the top by itself, so it opens only
+            // on a pull past it (the run's review: it opened and folded again).
+            if top > CalendarMetric.foldAt, !folded { unfold(false) } else if folded, top < 0 || (top <= 0 && !fits) { unfold(true) }
         }
     }
 
