@@ -50,7 +50,7 @@ enum FriendsInvite {
     /// onboarding's while it's still on the phone. The person who gets the text never sees an age.
     static var accountBirthday: Date?
     static var onboardingBirthday: Date?
-    /// The words alone, in the sender's age group's voice: Apple's share sheet sends them beside the link, so the
+    /// The words alone, in a voice that fits the sender's Age: Apple's share sheet sends them beside the link, so the
     /// link isn't twice.
     static var words: String {
         words(age: (accountBirthday ?? onboardingBirthday).map { OnboardingAge.years(from: $0, to: .now) })
@@ -58,8 +58,8 @@ enum FriendsInvite {
     /// Messages gets one text, the words and the website.
     static var message: String { words + " blockpartymn.com" }
 
-    /// One line per age group (Jesse's yes to the mock, BP app friends 27). No birthday, or under 13, which onboarding
-    /// never lets in: the line everyone had before.
+    /// One line for each span of Age (Jesse's yes to the mock, BP app friends 27). No birthday, or under 13, which
+    /// onboarding never lets in: the line everyone had before.
     nonisolated static func words(age: Int?) -> String {
         switch age ?? 0 {
         case 13...17:

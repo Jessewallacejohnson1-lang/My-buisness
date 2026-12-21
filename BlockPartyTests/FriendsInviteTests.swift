@@ -1,6 +1,6 @@
 //
 //  FriendsInviteTests.swift
-//  Block Party — the invite's words match the sender's age group (BP app friends 27).
+//  Block Party — the invite's words fit the sender's Age (BP app friends 27).
 //
 
 import XCTest
