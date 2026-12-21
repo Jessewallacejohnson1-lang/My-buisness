@@ -37,7 +37,7 @@ import run  # noqa: E402  (the polite fetch)
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 from game_watch import COLLEGE, SIDEARM_LIST  # noqa: E402  (an SJU or CSB source: its opponents are colleges)
-from two_checks import agree, as_yes  # noqa: E402
+from two_checks import agree  # noqa: E402
 
 MAX = 6        # teams looked up a morning: about 5 league reads each, a second apart
 SIDE = 512     # the card draws 64 pt, 192 px on a 3x phone; 512 leaves room (game-card 17's first pass)
@@ -540,11 +540,17 @@ def answers_in(text):
     return out
 
 
+def said_yes(reading):
+    """Only a plain yes, punctuation and case aside: "Yes, but…", "agree" or "true" are no yes for a logo."""
+    return re.sub(r"[^\w\s]", "", str(reading.get("answer") or "")).strip().lower() == "yes"
+
+
 def doubt(said):
     """None when both readings say yes (Two-checks' `both` rule); else the reading that doesn't, a missing one too."""
-    if agree("Is this logo the team's own?", None, [lambda q, i, a=a: a.get("answer") for a in said]) is True:
+    yes = [said_yes(a) for a in said]
+    if agree("Is this logo the team's own?", None, [lambda q, i, y=y: y for y in yes]) is True:
         return None
-    return next(a for a in said if not a.get("answer") or not as_yes(a["answer"]))
+    return said[yes.index(False)]
 
 
 def keep(run_, dry_run=False):
@@ -820,6 +826,9 @@ def selftest():
     yes, unsure = {"answer": "yes"}, {"answer": "unsure", "why": "no name on it"}
     ok(doubt([yes, {"answer": "Yes."}]) is None and doubt([yes, unsure]) is unsure and doubt([{}, yes]) == {},
        "Two-checks' both rule: two yeses (a 'Yes.' too) and no doubt; else the reading that doubts, a missing one too")
+    loose = [{"answer": w} for w in ("Yes, but the colours are off", "agree", "true", "YES!")]
+    ok([doubt([yes, a]) for a in loose] == loose[:3] + [None],
+       "only a plain yes counts, punctuation and case aside: 'Yes, but…', 'agree' and 'true' are no yes (the old rule)")
     ok(names("St. Cloud State University", "St. Cloud State"), "a college's article names it")
     ok(names("University of Wisconsin–Whitewater", "UW-Whitewater") and names("University of Wisconsin–La Crosse", "UW-La Crosse")
        and names("University of Wisconsin–Oshkosh", "UW–Oshkosh"), "UW is the University of Wisconsin (game-card 47)")
