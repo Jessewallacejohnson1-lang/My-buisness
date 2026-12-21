@@ -761,6 +761,8 @@ struct OnboardingFlow: View {
     @State private var suggestions: [FollowSuggestion]?
     /// Next on Interests: its circles burst, then the step moves on (onboarding 48).
     @State private var bursting = false
+    /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
+    @State private var askPhoto = 0
     /// The Birthday field was tapped: the wheel is up though nothing is picked yet (BP app backlog 65).
     @State private var wheelAsked = false
     /// This launch's last Apple sign-in code, so deleting an account it just made takes BlockParty off Apple's list.
@@ -1120,7 +1122,7 @@ struct OnboardingFlow: View {
                 OnboardingCalledStep(store: store, headingFocused: $questionFocused, typing: $naming,
                                      submit: go { [store] in if store.profileDone { store.next() } })
             case .step(.photo):
-                OnboardingPhotoStep(store: store, headingFocused: $questionFocused)
+                OnboardingPhotoStep(store: store, headingFocused: $questionFocused, ask: askPhoto)
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
@@ -1287,6 +1289,12 @@ struct OnboardingFlow: View {
         return VStack(spacing: 6) {
             // The Facebook step's link spins on its pill and shakes it on a no, as the Welcome's pills do.
             let linking = screen == .step(.facebook)
+            // Add photo, 12 pt over Next till a photo is in (onboarding 71, Jesse's pick A); Next holds its spot.
+            if screen == .step(.photo) && store.photo == nil {
+                OnboardingAddPhotoPill { askPhoto += 1 }
+                    .padding(.bottom, 6)
+                    .transition(.opacity)
+            }
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
                               busy: linking && form.asking == .facebook, refused: linking ? form.facebookRefusals : 0,
                               glass: true, action: act(next.action))
