@@ -1111,10 +1111,12 @@ def games(listings, today):
     here, which nobody could follow."""
     left = {"outside": 0, "waiting": 0, "lower": 0, "unplaced": set()}
     kept = []
-    there = Counter((l["lister"], l["day"], l["activity"], l["venue"]) for l in listings)
+    # "Dual" beside the school's own varsity row there that day is that game: Royalton and Kimball, Jan 12 (town-feed 94).
+    spot = lambda l: (l["lister"], l["day"], l["activity"], l["venue"])
+    played = {spot(l) for l in listings if not DUALS.fullmatch(l["opponent"]) and not LOWER.search(l["opponent"])}
     for l in listings:
-        if l["opponent"].lower() == "dual" and there[(l["lister"], l["day"], l["activity"], l["venue"])] > 1:
-            continue  # "Dual" beside the school's own row for it is that game: Royalton and Kimball, Jan 12 (town-feed 94)
+        if DUALS.fullmatch(l["opponent"]) and spot(l) in played:
+            continue
         if LOWER.search(l["opponent"]) and not VARSITY.search(l["opponent"]):
             left["lower"] += 1
         elif l["venue"] not in NEARBY:
@@ -2758,6 +2760,9 @@ def t_league_dual_is_no_team():
         ("Royalton-Upsala Wrestling vs Kimball", True)], "Jan 12: the game alone"
     assert read([(hold, "Holdingford", "Dual", "01/05/2027", roy), (roy, "Royalton", "Dual", "01/05/2027", roy)]) == [
         ("Dual: Wrestling", False)], "Jan 5: one meet, no team called Dual"
+    assert read([(roy, "Royalton", "Dual", "01/05/2027", roy), (roy, "Royalton", "Dual", "01/05/2027", roy),
+                 (roy, "Royalton", "Kimball JV", "01/05/2027", roy)]) == [("Dual: Wrestling", False)], \
+        "a double dual beside a JV row is still the meet"
     assert read([(s, t, "Kiffmeyer Duels", "01/09/2027", "St. Cloud Tech High School") for s, t in (
         ("Apollo High School", "St. Cloud Apollo"), ("Tech High School", "St. Cloud Tech"))]) == [
         ("Kiffmeyer Duels: Wrestling", False)]

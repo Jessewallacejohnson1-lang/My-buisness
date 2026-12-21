@@ -1,7 +1,7 @@
 -- The mix's 12 rule counts the Events that are not games (BP app town-feed 94; Jesse's yes at triage, 2026-12-21): a round
 -- ended the feed when it held fewer than 12 cards after the game cap, and the cap leaves out a different number of games
 -- each draw, so a town with 9 to 11 other Events and some games ended or went on by the draw. get_town_more from
--- 20261218045602_the_mix.sql, its last line changed; its grants stay.
+-- 20261218045602_the_mix.sql, its last line and two comments changed; its grants stay.
 
 create or replace function public.get_town_more(p_round int default 0, p_opened uuid[] default '{}',
                                      p_shown uuid[] default '{}', p_now timestamptz default now(),
