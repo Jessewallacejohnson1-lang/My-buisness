@@ -1148,6 +1148,14 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     place = without_town_start(it.get("place"), it.get("town") or home)
     title, place = own_day(tidy_title(it["title"], it["source_name"]), day), tidy_place(place, home)
     title = (titles or {}).get(title, title)
+    # The judge once read Sunny Mary Meadow's "Market at the Meadow" as its own place (BP app backlog 66). A place line
+    # of the title's words only, naming no Place but the poster's own, is no place: a re-read keeps the stored one, a
+    # new Event is its poster's.
+    named, found = place_of(place, it["source_name"], it.get("town"), home)
+    if words(place, PLACE_STOP) and words(place, PLACE_STOP) == words(title, PLACE_STOP) \
+            and (not found or named == place_of("", it["source_name"], None, home)[0]):
+        notes.append(f"place is the title, dropped: {place!r}")
+        place = ""
     place = meets_at(place, it["source_name"], title, home)
     # A `home_only` place's day at one of the home town's Places: its venue is looked up by name first, then in the
     # judge's town, which can be the poster's own (Hops and History, Nov 19: "Bad Habit Brewing, St. Cloud").
@@ -2952,6 +2960,26 @@ def t_no_place_is_its_posters_own():
     assert run([sisters], [unknown])["events"][0]["id"] is None, "a place not in the registry tells nothing"
 
 
+def t_place_is_not_its_title():
+    """BP app backlog 66: Sunny Mary Meadow's Dec 22 market re-read with its own name as its place. The stored room
+    stays; a new Event is at its poster's; another host's Event named for a Place keeps it. The market is a venue of
+    Sunny Mary Meadow, so a vendor's post at it is there."""
+    market = item(title="Market at the Meadow", place="The Market at the Meadow", start="2026-12-22T15:00:00-06:00",
+                  end=None, source_name="Sunny Mary Meadow", source_url="https://sunnymarymeadow.com/events/")
+    old = listed(title="Market at the Meadow", event_date="2026-12-22", start_time="3 PM", location="The Bloom Room",
+                 source_name="Sunny Mary Meadow", source_url="https://sunnymarymeadow.com/events/",
+                 source_uid="page:2026-12-22T1500:market-meadow")
+    r = run([market], [old])
+    assert r["events"][0]["id"] == old["id"] and "location" not in payloads(r)["p_events"][0], payloads(r)["p_events"]
+    assert any(n.startswith("place is the title") for n in r["notes"]), r["notes"]
+    new = run([market])["events"][0]["row"]
+    assert (new["location"], new["place_entry_id"]) == (None, "mary-meadow-sunny"), new
+    own = run([item(title="Milk & Honey Ciders", place="Milk & Honey Ciders", source_name="City of St. Joseph")])["events"][0]["row"]
+    assert (own["location"], own["place_entry_id"]) == ("Milk & Honey Ciders", "milk-and-honey-ciders"), own
+    vendor = run([dict(market, title="Tuesday Farmers Market", source_name="Lacey Eide")])["events"][0]["row"]
+    assert (vendor["location"], vendor["place_entry_id"]) == ("The Market at the Meadow", "mary-meadow-sunny"), vendor
+
+
 def t_reread_updates():
     old = listed(title="Fare for All", event_date="2026-12-07", start_time="3:30 PM", location="610 County Rd 2",
                  source_name="City of St. Joseph", source_uid="2336", shows_from="2026-11-23")
@@ -4621,7 +4649,7 @@ TESTS = [t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_case
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
-         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
+         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_place_is_not_its_title, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
