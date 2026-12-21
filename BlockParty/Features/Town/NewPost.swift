@@ -31,8 +31,28 @@ nonisolated struct NewEventDraft: Equatable {
     /// Filter (BP app town-feed 52): who it's for, by gender and age. Nothing picked is everyone.
     var gender: EventGender?
     var ages = EventAges()
+    /// New event's chip (BP app backlog 93): Public, or only your Friends.
+    var friendsOnly = false
+    /// End time's switch; on, `end` is two hours after the start until it's changed (PICKED: the mock's 6 to 8 PM).
+    var ends = false { didSet { if ends, !oldValue { end = when.addingTimeInterval(Self.endAfter) } } }
+    /// The end's clock: only its hour and minute count (`endsAt`).
+    var end: Date
+    static let endAfter: TimeInterval = 2 * 60 * 60
 
-    init(now: Date = Date()) { when = Self.defaultWhen(now: now) }
+    init(now: Date = Date()) {
+        when = Self.defaultWhen(now: now)
+        end = when.addingTimeInterval(Self.endAfter)
+    }
+
+    /// When it ends: `end`'s clock on the start's day, or the next day when that isn't after the start (a 10 PM to
+    /// 1 AM party). nil while End time is off.
+    var endsAt: Date? {
+        guard ends else { return nil }
+        let clock = Town.gregorian.dateComponents([.hour, .minute], from: end)
+        guard let same = Town.gregorian.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: 0, of: when)
+        else { return nil }
+        return same > when ? same : Town.gregorian.date(byAdding: .day, value: 1, to: same)
+    }
 
     var title: String { String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.nameLimit)) }
     var location: String { String(place.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.placeLimit)) }
@@ -88,7 +108,8 @@ nonisolated struct NewEventDraft: Equatable {
         let about = about.trimmingCharacters(in: .whitespacesAndNewlines)
         return NewEventInput(id: id, title: title, eventDate: Town.day(when), startTime: Self.clock(when),
                              location: location, description: about.isEmpty ? nil : String(about.prefix(NewPostDraft.wordsLimit)),
-                             imageUrl: imageURL, forGender: gender?.rawValue, ages: ages.words, morePlaces: extraPlaces)
+                             imageUrl: imageURL, forGender: gender?.rawValue, ages: ages.words, morePlaces: extraPlaces,
+                             endAt: endsAt.map { ISO8601DateFormatter().string(from: $0) }, friendsOnly: friendsOnly)
     }
 }
 
@@ -222,6 +243,17 @@ final class NewEventModel {
         photo = image
         if !posted { photoURL = nil }
     }
+
+    /// Add photo's pick (BP app backlog 93), shrunk to what goes up before it's kept. One that won't load changes nothing.
+    func load(_ item: PhotosPickerItem?) async {
+        guard let item, let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+        let k = min(1, Self.upload / max(image.size.width * image.scale, 1))
+        let size = CGSize(width: image.size.width * image.scale * k, height: image.size.height * image.scale * k)
+        pick(await image.byPreparingThumbnail(ofSize: size) ?? image)
+    }
+
+    /// `ProfileModel.coverJPEG`'s width, in pixels.
+    nonisolated static let upload: CGFloat = 1290
 }
 
 
@@ -390,8 +422,6 @@ final class NewPostModel {
     var picks: [PhotosPickerItem] = []
     /// Picks still loading (from iCloud, a few seconds each): their place shows grey meanwhile, and Post waits.
     private(set) var loading = 0
-    /// The Event chip: Post shares an Event exactly as town-plus's Share did.
-    var event = false
     /// Posting as your Place (BP app business-accounts 09): its Event or its News, Public, nobody tagged. nil: as you.
     var asPlace: PostingAs? {
         didSet {
@@ -399,7 +429,7 @@ final class NewPostModel {
             if asPlace != nil { draft.friendsOnly = false; draft.tagged = [] }
         }
     }
-    /// The Event's name, day and time; its Place and photo are New post's own.
+    /// The Event tile's New event (BP app backlog 93): its own photo, name, Place, day and time, About.
     let eventModel = NewEventModel()
     private(set) var saving = false
     /// Why it couldn't send, over Post.
@@ -419,7 +449,7 @@ final class NewPostModel {
     var edited: Bool {
         if let editing { return draft.changed(from: editing) }
         return !photos.isEmpty || !draft.text.isEmpty || !draft.tagged.isEmpty || draft.location != nil
-            || (event && !eventModel.draft.title.isEmpty)
+            || eventModel.edited
     }
 
     /// Post (or Done) lights. Editing: a change, and still words or the post's photo.
@@ -428,8 +458,7 @@ final class NewPostModel {
             return draft.ready(photo: editing.photo != nil) && draft.changed(from: editing) && draft.edit(of: editing) != refused
         }
         guard loading == 0 else { return false }
-        // An Event's Place is New post's own (shareEvent copies it over), so its name and that Place light Post.
-        return event ? !eventModel.draft.title.isEmpty && draft.location != nil : draft.ready(photo: !photos.isEmpty)
+        return draft.ready(photo: !photos.isEmpty)
     }
 
     /// A photo goes with it: one picked, or the post's own when editing.
@@ -488,8 +517,6 @@ final class NewPostModel {
     }
 
     var busy: Bool { saving || eventModel.sharing }
-    var shownProblem: String? { event ? eventModel.problem : problem }
-    var shownFailures: Int { failures + eventModel.failures }
 
     /// The picker's picks as photos, in its order. A photo kept from before isn't loaded again; a new one is shrunk to
     /// what goes up before it's cut, off the main thread, so a 48 MP photo never sits whole in memory. One that won't
@@ -535,23 +562,15 @@ final class NewPostModel {
         photos = next
         // New photos make a new post: a retry can't reuse files a failed save sent under the old id.
         id = UUID().uuidString.lowercased()
-        // An Event keeps one photo, the first.
-        eventModel.pick(next.first.flatMap { UIImage(contentsOfFile: $0.file.path) })
         problem = nil
     }
 
     @concurrent
     private nonisolated static func photo(_ item: PhotosPickerItem, id: String, aspect: Double?) async -> PickedPhoto? {
         guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return nil }
-        let k = min(1, NewPostMetric.upload / max(image.size.width * image.scale, 1))
+        let k = min(1, NewEventModel.upload / max(image.size.width * image.scale, 1))
         let size = CGSize(width: image.size.width * image.scale * k, height: image.size.height * image.scale * k)
         return PickedPhoto.make(await image.byPreparingThumbnail(ofSize: size) ?? image, id: id, aspect: aspect)
-    }
-
-    /// Event on: the Town's, never Friends-only, nobody tagged (Events are the Town's).
-    func setEvent(_ on: Bool) {
-        event = on
-        if on { draft.friendsOnly = false }
     }
 
     /// A post that didn't go up: its words and photo, and why, with a new id (a declined post
@@ -602,14 +621,6 @@ final class NewPostModel {
         failures += 1
         Haptics.error()
         AccessibilityNotification.Announcement(words).post()
-    }
-
-    /// Event on: town-plus's Share, with New post's words as its description.
-    func shareEvent(api: CommunityAPI) async -> NewEventCheck? {
-        eventModel.draft.place = draft.place
-        eventModel.draft.morePlaces = draft.morePlaces
-        eventModel.draft.about = draft.words
-        return await eventModel.share(api: api)
     }
 
     /// Photo `n` up as `<id>-<n>.jpg` (the first `<id>.jpg`). Told it's already there, it was sent: its own address.
@@ -842,11 +853,10 @@ struct PostingPostCard: View {
 
 // MARK: - New post
 
-/// Facebook's New post, draft 1 round 2 (BP app references/post-screen, Figma node 10:2; Jesse 2026-11-01:
-/// "yes to all and start"): your picture and name line, who can see it, the Tag friends / Place / Event
-/// chips, the words big while short, its photos as the post will show them (town-feed 46), and Post over the keyboard, lit once
-/// there's something to post. Post saves it and the sheet closes; the check answers on Town (`PostOutbox`).
-/// Event on makes it a plain Event through town-plus's Share, which waits here for the check.
+/// New post in Nextdoor's shape (BP app backlog 93, references/new-post-format; Jesse 2026-12-20: "keep ours"): the round X
+/// and Post up top, your picture with your name and the Town under it, the words big while short, its photos as the post
+/// will show them (town-feed 46), then the @, photo and place round buttons and the Event tile, which opens New event.
+/// Post saves it and the sheet closes; the check answers on Town (`PostOutbox`). A plain post is always Public.
 struct NewPostSheet: View {
     /// The town's places, from Search's read, for Place.
     let places: [SearchItem]
@@ -860,11 +870,11 @@ struct NewPostSheet: View {
     var editing: TownPost? = nil
     /// An edit the check let up: every list shows it at once.
     var onEdited: (PostEditInput) -> Void = { _ in }
-    /// New event from a Group page's Calendar (start-a-group 05): the Group is its host, and Event stays on.
+    /// New event from a Group page's Calendar (start-a-group 05): the Group is its host, and it opens on New event.
     var group: TownGroup? = nil
     /// New event on this day, from a Group page's week or Plan an Event (start-a-group 13); nil keeps the usual time.
     var day: Date? = nil
-    /// Opens with Event on and this Event's name, day, time and place: yours, turned down in Review, to share it
+    /// Opens on New event with this Event's name, day, time and place: yours, turned down in Review, to share it
     /// again (BP app break-it 03).
     var again: HelloItem.Posted? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
@@ -894,6 +904,8 @@ struct NewPostSheet: View {
     private var asPlace: PostingAs? { model.editing == nil && group == nil ? owner.postingAs(places: places) : nil }
     /// Your name opens Switch once a Place is yours.
     private var canSwitch: Bool { model.editing == nil && group == nil && owner.linked != nil }
+    /// A Group's New event and a turned-down Event shared again open on New event itself.
+    private var eventOnly: Bool { group != nil || again != nil }
     @State private var picking = false
     @State private var path: [Step] = []
     @State private var discarding = false
@@ -909,27 +921,107 @@ struct NewPostSheet: View {
         if let close { close() } else { dismiss() }
     }
 
-    enum Step: Hashable { case tag, place, anotherPlace, filter }
-    private enum Field: Hashable { case words, name }
+    enum Step: Hashable { case place, event, eventPlace }
+    private enum Field: Hashable { case words }
 
     var body: some View {
         NavigationStack(path: $path) {
+            Group {
+                if eventOnly { eventPage } else { postPage }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Step.self) { step in
+                switch step {
+                case .place: NewEventPlace(places: places, place: $model.draft.place)
+                case .event: eventPage.toolbar(.hidden, for: .navigationBar)
+                case .eventPlace: NewEventPlace(places: places, place: Bindable(model.eventModel).draft.place)
+                }
+            }
+            // Apple's own picker numbering each pick in the order tapped, up to 10 (town-feed 46; Jesse at Check-in 1).
+            .photosPicker(isPresented: $picking, selection: $model.picks, maxSelectionCount: NewPostDraft.photoLimit,
+                          selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
+            .fullScreenCover(isPresented: Binding { !adjusting.isEmpty } set: { if !$0 { adjusting = [] } }) { adjust }
+        }
+        .tint(Hue.ink)
+        .onChange(of: model.picks) { Task { await model.load() } }
+        // A swipe down can't throw away what's typed or picked; the X asks first.
+        .interactiveDismissDisabled(model.busy || model.edited)
+        .task { if !me.loaded { await me.read() } }
+        .onChange(of: asPlace, initial: true) { _, now in model.asPlace = now }
+        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me, places: places) }
+        // Your friends for the `@` row.
+        .task { if !book.loaded { await book.refresh() } }
+        .onAppear(perform: start)
+    }
+
+    private func start() {
+        if let editing {
+            model.startEditing(editing)
+            #if DEBUG
+            // `-new-post-words <words>`: typed over the post's words, as AXe can't type on BP Build.
+            if let words = LaunchFlags.value(.newPostWords) { model.draft.words = words }
+            #endif
+            // The cursor at the words' end, once the field holds them and has the focus.
+            focus = .words
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                selection = TextSelection(insertionPoint: model.draft.words.endIndex)
+            }
+            return
+        }
+        if let group {
+            model.eventModel.clubId = group.id
+            if let day { model.eventModel.draft.when = NewEventDraft.defaultWhen(on: day, now: .now) }
+        } else if let back = PostOutbox.shared.back {
+            model.restore(back)
+            PostOutbox.shared.back = nil
+        } else if let again {
+            model.eventModel.draft.again(again)
+        }
+        #if DEBUG
+        // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker. Several,
+        // comma-separated, as if picked in that order (town-feed 46); New event takes the first.
+        if let files = LaunchFlags.value(.newEventPhoto) {
+            let images = files.split(separator: ",").compactMap { UIImage(named: String($0)) }
+            model.use(images)
+            model.eventModel.pick(images.first)
+        }
+        // `-new-post-words <words>`: typed, as AXe can't type on BP Build, the cursor at their end, so words ending "@b"
+        // show the `@` row (the keyboard up only then).
+        if let words = LaunchFlags.value(.newPostWords) {
+            model.draft.words = words
+            if words.contains("@") { focus = .words }
+            // Once the field holds them and has the focus: a cursor set before lands at its start.
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                selection = TextSelection(insertionPoint: model.draft.words.endIndex)
+            }
+        }
+        // `-new-event-places "A|B"`: New event open, named, at the first place.
+        if let first = LaunchFlags.value(.newEventPlaces)?.split(separator: "|").first, !eventOnly {
+            model.eventModel.draft.name = "Holiday Lights Walk"
+            model.eventModel.draft.place = String(first)
+            model.eventModel.draft.about = "Hot cocoa at the shelter. Bring a flashlight!"
+            path = [.event]
+        }
+        #endif
+        // The keyboard waits for a tap on the words, so the round buttons and the tile show (Jesse's mock).
+    }
+
+    // MARK: The post's page
+
+    private var postPage: some View {
+        VStack(spacing: 0) {
+            header
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     who
                         .padding(.horizontal, NewPostMetric.side)
                         .padding(.top, NewPostMetric.whoTop)
-                    chips
-                        .padding(.top, NewPostMetric.chipsTop)
-                    if model.event {
-                        eventFields
-                            .padding(.top, NewPostMetric.wordsTop)
-                            .transition(.opacity)
-                    }
                     words
                         .padding(.horizontal, NewPostMetric.side)
                         .padding(.top, NewPostMetric.wordsTop)
-                    if asPlace != nil && !model.event {
+                    if asPlace != nil {
                         // News's rule (GLOSSARY: News), said once under the words.
                         Text(NewPostCopy.newsShows)
                             .font(.sans(14))
@@ -949,125 +1041,63 @@ struct NewPostSheet: View {
                     }
                 }
                 .padding(.bottom, NewPostMetric.side)
-                .animation(reduceMotion ? nil : Motion.smooth, value: model.event)
                 .animation(reduceMotion ? nil : Motion.smooth, value: model.photos)
                 .animation(reduceMotion ? nil : Motion.smooth, value: model.loading)
-                .animation(reduceMotion ? nil : Motion.smooth, value: model.draft.morePlaces)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    if let typing, case let found = named(typing.query), !found.isEmpty {
-                        AtRow(candidates: found) { pickName($0, replacing: typing.range) }
-                            // Only the row fades: an animation over the whole change moved the cursor back a
-                            // letter while typing (AtNamesUITests, 2026-11-11).
-                            .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.15)))
-                    }
-                    bar
-                }
-            }
-            .background(Hue.paper)
-            .navigationTitle(NewPostCopy.title(editing: model.editing != nil, group: group != nil || (asPlace != nil && model.event)))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { if model.edited { discarding = true } else { leave() } } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("Close")
-                        // Mid-save, closing would leave a post going up the X said was gone.
-                        .disabled(model.busy)
-                        .confirmationDialog(model.editing == nil ? NewPostCopy.discard : PostEditCopy.discard,
-                                            isPresented: $discarding, titleVisibility: .visible) {
-                            Button(NewPostCopy.discardButton, role: .destructive) { leave() }
-                            Button(NewPostCopy.keepEditing, role: .cancel) {}
-                        } message: { Text(model.editing == nil ? NewPostCopy.discardWhy : PostEditCopy.discardWhy) }
-                }
-            }
-            .navigationDestination(for: Step.self) { step in
-                switch step {
-                case .tag: NewPostTag(tagged: $model.draft.tagged)
-                case .place: NewEventPlace(places: places, place: $model.draft.place)
-                // The +: the same list, its pick added after the others rather than replacing the first.
-                case .anotherPlace: NewEventPlace(places: places, place: Binding { "" } set: { model.draft.addPlace($0) })
-                case .filter: NewEventFilter(gender: Bindable(model.eventModel).draft.gender,
-                                             ages: Bindable(model.eventModel).draft.ages)
-                }
-            }
-            // Apple's own picker numbering each pick in the order tapped, up to 10 (town-feed 46; Jesse at Check-in 1).
-            .photosPicker(isPresented: $picking, selection: $model.picks, maxSelectionCount: NewPostDraft.photoLimit,
-                          selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
-            .fullScreenCover(isPresented: Binding { !adjusting.isEmpty } set: { if !$0 { adjusting = [] } }) { adjust }
         }
-        .tint(Hue.ink)
-        .onChange(of: model.picks) { Task { await model.load() } }
-        // A swipe down can't throw away what's typed or picked; the X asks first.
-        .interactiveDismissDisabled(model.busy || model.edited)
-        .task { if !me.loaded { await me.read() } }
-        .onChange(of: asPlace, initial: true) { _, now in
-            model.asPlace = now
-            // Its Event is at the Place (07's screen 7): filled in, and still changeable.
-            if let now, now.kind == .place, model.event, model.draft.location == nil { model.draft.place = now.name }
-        }
-        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me, places: places) }
-        // Your friends for the `@` row.
-        .task { if !book.loaded { await book.refresh() } }
-        .onAppear {
-            if let editing {
-                model.startEditing(editing)
-                #if DEBUG
-                // `-new-post-words <words>`: typed over the post's words, as AXe can't type on BP Build.
-                if let words = LaunchFlags.value(.newPostWords) { model.draft.words = words }
-                #endif
-                // The cursor at the words' end, once the field holds them and has the focus.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    selection = TextSelection(insertionPoint: model.draft.words.endIndex)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if let typing, case let found = named(typing.query), !found.isEmpty {
+                    AtRow(candidates: found) { pickName($0, replacing: typing.range) }
+                        // Only the row fades: an animation over the whole change moved the cursor back a
+                        // letter while typing (AtNamesUITests, 2026-11-11).
+                        .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.15)))
                 }
-            } else if let group {
-                model.setEvent(true)
-                model.eventModel.clubId = group.id
-                if let day { model.eventModel.draft.when = NewEventDraft.defaultWhen(on: day, now: .now) }
-            } else if let back = PostOutbox.shared.back {
-                model.restore(back)
-                PostOutbox.shared.back = nil
-            } else {
-                if let again {
-                    model.setEvent(true)
-                    model.eventModel.draft.again(again)
-                    // New post's own place row: Share hands it to the Event (`shareEvent`).
-                    model.draft.place = again.location
-                }
-                #if DEBUG
-                // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker.
-                // Several, comma-separated, as if picked in that order (town-feed 46).
-                if let files = LaunchFlags.value(.newEventPhoto) {
-                    model.use(files.split(separator: ",").compactMap { UIImage(named: String($0)) })
-                }
-                // `-new-post-words <words>`: typed, as AXe can't type on BP Build, the cursor at their end, so
-                // words ending "@b" show the `@` row.
-                if let words = LaunchFlags.value(.newPostWords) {
-                    model.draft.words = words
-                    // Once the field holds them and has the focus: a cursor set before lands at its start.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        selection = TextSelection(insertionPoint: model.draft.words.endIndex)
-                    }
-                }
-                // `-new-event-places "A|B|C"`: Event on with these places picked, the first as Place.
-                if let names = LaunchFlags.value(.newEventPlaces)?.split(separator: "|").map(String.init), let first = names.first {
-                    model.setEvent(true)
-                    model.eventModel.draft.name = "Stitch and Sip crawl"
-                    model.draft.place = first
-                    names.dropFirst().forEach { model.draft.addPlace($0) }
-                }
-                #endif
+                tools
             }
-            focus = .words
         }
+        .background(Hue.paper)
+    }
+
+    /// The round X, then Post, grey until there's something to post (Done, editing, with "Edit post" between them).
+    private var header: some View {
+        HStack(spacing: 0) {
+            RoundGlyphButton(systemName: "xmark", label: "Close") { if model.edited { discarding = true } else { leave() } }
+                // Mid-save, closing would leave a post going up the X said was gone.
+                .disabled(model.busy)
+                .confirmationDialog(model.editing == nil ? NewPostCopy.discard : PostEditCopy.discard,
+                                    isPresented: $discarding, titleVisibility: .visible) {
+                    Button(NewPostCopy.discardButton, role: .destructive) { leave() }
+                    Button(NewPostCopy.keepEditing, role: .cancel) {}
+                } message: { Text(model.editing == nil ? NewPostCopy.discardWhy : PostEditCopy.discardWhy) }
+            Spacer(minLength: 8)
+            Button(action: post) {
+                ZStack {
+                    Text(model.editing == nil ? NewPostCopy.post : PostEditCopy.done).opacity(model.busy ? 0 : 1)
+                    if model.busy { ProgressView().tint(.white) }
+                }
+                .font(.displaySemi(16))
+            }
+            .buttonStyle(ComposerPillStyle(ready: model.ready, height: NewPostMetric.post, minWidth: NewPostMetric.postWidth))
+            .turnBackShake(failures: model.failures, shakes: !reduceMotion)
+            .disabled(!model.ready || model.busy)
+            .accessibilityLabel(model.busy ? (model.editing == nil ? "Posting" : PostEditCopy.saving)
+                                           : (model.editing == nil ? NewPostCopy.post : PostEditCopy.done))
+        }
+        .overlay {
+            if model.editing != nil {
+                Text(PostEditCopy.title).font(.composer(NewPostMetric.title)).foregroundStyle(Hue.ink)
+            }
+        }
+        .padding(.leading, NewPostMetric.xLeading - (NewPostMetric.tap - NewPostMetric.round) / 2)
+        .padding(.trailing, NewPostMetric.side)
+        .padding(.top, NewPostMetric.headerTop - (NewPostMetric.tap - NewPostMetric.round) / 2)
     }
 
     // MARK: Who
 
-    /// Your picture, the name line, and who can see it.
+    /// Your picture, the name line, and the Town it goes to under it.
     private var who: some View {
         HStack(spacing: NewPostMetric.whoGap) {
             Group {
@@ -1075,7 +1105,7 @@ struct NewPostSheet: View {
                 else { Avatar(picture, size: NewPostMetric.picture, blank: .figure) }
             }
             .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
-            VStack(alignment: .leading, spacing: NewPostMetric.pillTop) {
+            VStack(alignment: .leading, spacing: NewPostMetric.townTop) {
                 if canSwitch {
                     // Facebook's composer: your name, then a tap switches between you and your Place (business-accounts 09).
                     Button { Haptics.selection(); focus = nil; switching = true } label: {
@@ -1094,174 +1124,42 @@ struct NewPostSheet: View {
                     Text(nameLine)
                         .foregroundStyle(Hue.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                        .animation(nil, value: model.draft.tagged)
                 }
-                // A Place's Event is the Town's: no pill, as 07's screen 7.
-                if let group { hostPill(group) } else if asPlace == nil || !model.event { audience }
+                Text(underName)
+                    .font(.composer(NewPostMetric.town, regular: true))
+                    .foregroundStyle(Hue.inkSecondary)
             }
         }
     }
 
-    /// Who it's with: the friends tagged here, or an edited post's own, which can't change.
+    /// Every post is Public, so the Town it goes to (Jesse, 2026-12-20: "beneath that just say like what city you're
+    /// posting to"); an edited Friends post of before still says Friends.
+    private var underName: String { model.editing?.friendsOnly == true ? NewPostCopy.friends : Town.everyday }
+
+    /// Who it's with: an edited post's own, which can't change.
     private var taggedNames: [String] { model.editing?.tagged.map(\.name) ?? model.draft.tagged.map(\.displayName) }
 
+    /// "Jesse Johnson is at Kleinfelter Park.": the names in Figtree SemiBold, the words between them Regular.
     private var nameLine: AttributedString {
         var line = AttributedString(TownPost.line(name: name, with: taggedNames, at: model.draft.location))
-        line.font = .sans(17)
+        line.font = .composer(NewPostMetric.name, regular: true)
         let tagged = taggedNames
         let named = tagged.count > 2 ? [tagged[0], "\(tagged.count - 1) others"] : tagged
         for bold in [name] + named + [model.draft.location ?? ""] where !bold.isEmpty {
-            if let range = line.range(of: bold) { line[range].font = .sansSemibold(17) }
+            if let range = line.range(of: bold) { line[range].font = .composer(NewPostMetric.name) }
         }
         return line
-    }
-
-    /// Facebook's audience pill: Public or Friends, from Apple's menu. Event on locks it to Public.
-    private var audience: some View {
-        Menu {
-            Picker(NewPostCopy.who, selection: $model.draft.friendsOnly) {
-                Label(NewPostCopy.everyone, systemImage: "globe.americas").tag(false)
-                Label(NewPostCopy.friends, systemImage: "person.2").tag(true)
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: model.draft.friendsOnly ? "person.2.fill" : "globe.americas.fill")
-                    .font(.glyph(12, weight: .semibold))
-                Text(model.draft.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
-                    .font(.apple(13, weight: .semibold))
-                Image(systemName: "chevron.down")
-                    .font(.glyph(10, weight: .bold))
-                    .opacity(audienceLocked ? 0 : 1)
-                    .accessibilityHidden(true)
-            }
-            .modifier(PillFace(trailing: 8))
-        }
-        .padding(.vertical, -(NewPostMetric.tap - NewPostMetric.pill) / 2)
-        .disabled(audienceLocked)
-        .accessibilityLabel(NewPostCopy.who)
-        .accessibilityValue(model.draft.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
-    }
-
-    /// An Event is the Town's; an edited post keeps who could see it (town-feed 44).
-    private var audienceLocked: Bool { model.event || model.editing != nil || asPlace != nil }
-
-    /// A Group's Event: its pill names the Group, which hosts it and, when private, is all who see it.
-    private func hostPill(_ group: TownGroup) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: group.isPrivate ? "lock.fill" : "person.3.fill").font(.glyph(12, weight: .semibold))
-            Text(group.name).font(.apple(13, weight: .semibold)).lineLimit(1)
-        }
-        .modifier(PillFace(trailing: 9))
-        .padding(.vertical, -(NewPostMetric.tap - NewPostMetric.pill) / 2)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Host, \(group.name)")
-    }
-
-    /// The pill's face under the words: 26 pt drawn on the fill, 44 pt to touch (the Who can see this pill's, and the
-    /// Group's host pill in its place).
-    private struct PillFace: ViewModifier {
-        let trailing: CGFloat
-
-        func body(content: Content) -> some View {
-            content
-                .foregroundStyle(Hue.ink)
-                .padding(.leading, 9)
-                .padding(.trailing, trailing)
-                .frame(height: NewPostMetric.pill)
-                .background(Hue.fill, in: Capsule())
-                // 26 pt drawn, 44 pt to tap.
-                .padding(.vertical, (NewPostMetric.tap - NewPostMetric.pill) / 2)
-                .contentShape(Rectangle())
-        }
-    }
-
-    // MARK: Chips
-
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: NewPostMetric.chipGap) {
-                // Editing (town-feed 44), Place alone: who it's with and what it is stay.
-                if !model.event && model.editing == nil && asPlace == nil {
-                    let tagged = model.draft.tagged
-                    chip(on: !tagged.isEmpty, label: tagged.isEmpty ? NewPostCopy.tag
-                                                     : tagged.count == 1 ? tagged[0].displayName
-                                                     : "\(tagged[0].firstName) +\(tagged.count - 1)") {
-                        if let first = tagged.first {
-                            Avatar(first.avatarUrl.flatMap(URL.init(string:)), size: NewPostMetric.chipFace)
-                        } else {
-                            Image(systemName: "tag").font(.glyph(15))
-                        }
-                    } action: { focus = nil; path.append(.tag) }
-                    .transition(.opacity)
-                }
-                if asPlace == nil {
-                    chip(on: model.draft.location != nil, label: model.draft.location ?? NewEventCopy.place) {
-                        MapPinGlyph(size: NewPostMetric.chipIcon)
-                    } action: { focus = nil; path.append(.place) }
-                }
-                // A Group's New event is an Event: no chip to turn it off.
-                if model.editing == nil && group == nil {
-                    chip(on: model.event, label: NewPostCopy.event) {
-                        Image(systemName: "calendar").font(.glyph(15))
-                    } action: {
-                        // As your Place, Event is one of two: a second tap keeps it on.
-                        let on = asPlace != nil ? true : !model.event
-                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(on) }
-                        if on, let asPlace, asPlace.kind == .place, model.draft.location == nil { model.draft.place = asPlace.name }
-                        focus = model.event ? .name : .words
-                    }
-                    .accessibilityAddTraits(model.event ? .isSelected : [])
-                }
-                // As your Place (business-accounts 09, 07's screen 7): Event or News, in place of Tag friends and Place
-                // (an Event's Place row sits under its name).
-                if asPlace != nil {
-                    chip(on: !model.event, label: NewPostCopy.news) {
-                        Image(systemName: "newspaper").font(.glyph(15))
-                    } action: {
-                        withAnimation(reduceMotion ? nil : Motion.smooth) { model.setEvent(false) }
-                        focus = .words
-                    }
-                    .accessibilityAddTraits(!model.event ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, NewPostMetric.side)
-        }
-        .scrollClipDisabled()
-    }
-
-    /// 34 pt drawn, 44 pt to tap; picked ones fill grey with the pick inside.
-    private func chip<Icon: View>(on: Bool, label: String, @ViewBuilder icon: () -> Icon,
-                                  action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                icon().frame(width: NewPostMetric.chipFace, height: NewPostMetric.chipFace)
-                Text(label).font(.sansMedium(14)).lineLimit(1)
-            }
-            .foregroundStyle(Hue.ink)
-            .padding(.leading, on ? 6 : 10)
-            .padding(.trailing, 14)
-            .frame(height: NewPostMetric.chip)
-            .background {
-                Capsule().fill(on ? Hue.fill : Hue.surface)
-                    .overlay { Capsule().strokeBorder(Hue.hairline, lineWidth: on ? 0 : 1) }
-            }
-            .padding(.vertical, (NewPostMetric.tap - NewPostMetric.chip) / 2)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.squish))
-        .padding(.vertical, -(NewPostMetric.tap - NewPostMetric.chip) / 2)
     }
 
     // MARK: Words
 
     /// Big while short (`NewPostDraft.big`).
     private var wordsSize: CGFloat {
-        !model.event && model.draft.big(photo: model.hasPhoto) ? NewPostMetric.bigWords : NewPostMetric.words
+        model.draft.big(photo: model.hasPhoto) ? NewPostMetric.bigWords : NewPostMetric.words
     }
 
     private var words: some View {
-        TextField(model.event ? NewPostCopy.about : NewPostCopy.placeholder, text: $model.draft.words,
-                  selection: $selection, axis: .vertical)
+        TextField(NewPostCopy.placeholder, text: $model.draft.words, selection: $selection, axis: .vertical)
             .font(.sans(wordsSize))
             // Where the post's fall starts (backlog 64).
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { wordsFrame = $0 }
@@ -1273,13 +1171,17 @@ struct NewPostSheet: View {
                 // An edit clears why it wasn't posted; the words coming back with it don't.
                 if !was.isEmpty { model.problem = nil }
             }
+            // A tap anywhere under the words raises the keyboard too.
+            .frame(maxWidth: .infinity, minHeight: NewPostMetric.wordsHeight, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture { focus = .words }
     }
 
     // MARK: @ names (town-feed 60)
 
-    /// The `@` typed before the cursor in a post's words; never with Event on (an Event's About takes none).
+    /// The `@` typed before the cursor in the words.
     private var typing: (range: Range<String.Index>, query: String)? {
-        guard !model.event, focus == .words, case .selection(let range)? = selection?.indices, range.isEmpty else { return nil }
+        guard focus == .words, case .selection(let range)? = selection?.indices, range.isEmpty else { return nil }
         return AtTyping.typed(model.draft.words, cursor: range.upperBound, picked: model.draft.atNames)
     }
 
@@ -1294,141 +1196,91 @@ struct NewPostSheet: View {
         selection = TextSelection(insertionPoint: cursor)
     }
 
-    /// Event on: its name, day and time and Place, town-plus's rows.
-    private var eventFields: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            TextField(NewPostCopy.eventName, text: Bindable(model.eventModel).draft.name, axis: .vertical)
-                .font(.display(NewPostMetric.eventName))
-                .foregroundStyle(Hue.ink)
-                .lineLimit(1...3)
-                .focused($focus, equals: .name)
-                .submitLabel(.next)
-                .onChange(of: model.eventModel.draft.name) { _, name in
-                    if name.contains("\n") { model.eventModel.draft.name = name.replacingOccurrences(of: "\n", with: ""); focus = .words }
-                    if name.count > NewEventDraft.nameLimit { model.eventModel.draft.name = String(name.prefix(NewEventDraft.nameLimit)) }
-                    model.eventModel.problem = nil
-                }
-                .padding(.horizontal, NewPostMetric.side)
-                .padding(.bottom, NewPostMetric.nameBottom)
-            row(NewEventCopy.when, icon: { Image(systemName: "calendar").font(.glyph(NewPostMetric.symbol)) }) {
-                DatePicker(NewEventCopy.when, selection: Bindable(model.eventModel).draft.when, in: Date()...,
-                           displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-                    // The town's clock, as Share sends it.
-                    .environment(\.timeZone, Town.timeZone)
-            }
-            let plus = model.draft.canAddPlace
-            Button { focus = nil; path.append(.place) } label: {
-                row(NewEventCopy.place, icon: { MapPinGlyph(size: NewPostMetric.icon) }) {
-                    HStack(spacing: 8) {
-                        Text(model.draft.location ?? NewEventCopy.addPlace)
-                            .font(.sans(16))
-                            .foregroundStyle(model.draft.location == nil ? Hue.inkSecondary : Hue.ink)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.right")
-                            .font(.glyph(15, weight: .semibold))
-                            .foregroundStyle(Hue.control)
-                    }
-                    // Room for the + beside the row, which is its own button (a tap on it never opens Place).
-                    .padding(.trailing, plus ? NewPostMetric.plus + NewPostMetric.plusGap : 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.squish))
-            .overlay(alignment: .trailing) {
-                if plus {
-                    // Uber's round + after the place (BP app references/event-several-places): another place.
-                    Button { focus = nil; path.append(.anotherPlace) } label: {
-                        Image(systemName: "plus")
-                            .font(.glyph(16, weight: .semibold))
-                            .foregroundStyle(Hue.ink)
-                            .frame(width: NewPostMetric.plus, height: NewPostMetric.plus)
-                            .background(Hue.fill, in: Circle())
-                            .frame(width: NewPostMetric.tap, height: NewPostMetric.tap)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel(NewEventCopy.anotherPlace)
-                    .padding(.trailing, NewPostMetric.side - (NewPostMetric.tap - NewPostMetric.plus) / 2)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
-            }
-            ForEach(model.draft.shownMorePlaces, id: \.self) { name in
-                morePlace(name)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            // Filter (BP app town-feed 52): Badoo's Filter, one screen deeper, as Place is.
-            Button { focus = nil; path.append(.filter) } label: {
-                row(NewEventFilterCopy.filter, icon: { Image(systemName: "slider.horizontal.3").font(.glyph(NewPostMetric.symbol)) }) {
-                    let summary = NewEventFilterCopy.summary(gender: model.eventModel.draft.gender, ages: model.eventModel.draft.ages)
-                    HStack(spacing: 8) {
-                        Text(summary ?? NewEventFilterCopy.optional)
-                            .font(.sans(16))
-                            .foregroundStyle(summary == nil ? Hue.inkSecondary : Hue.ink)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.right")
-                            .font(.glyph(15, weight: .semibold))
-                            .foregroundStyle(Hue.control)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.squish))
-        }
+    /// The @ button: an "@" at the cursor (else the words' end), which raises the name row.
+    private func typeAt() {
+        Haptics.light()
+        var cursor = model.draft.words.endIndex
+        if case .selection(let range)? = selection?.indices, focus == .words { cursor = range.upperBound }
+        let (words, after) = AtTyping.insertAt(model.draft.words, cursor: cursor)
+        model.draft.words = words
+        focus = .words
+        selection = TextSelection(insertionPoint: after)
     }
 
-    /// A place after the first: its name under Place's, and a grey x that takes it out.
-    private func morePlace(_ name: String) -> some View {
-        HStack(spacing: 12) {
-            Text(name)
-                .font(.sans(16))
-                .foregroundStyle(Hue.ink)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Button {
-                withAnimation(reduceMotion ? nil : Motion.smooth) { model.draft.morePlaces.removeAll { $0 == name } }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.glyph(10, weight: .heavy))
-                    .foregroundStyle(Hue.paper)
-                    .frame(width: NewPostMetric.remove, height: NewPostMetric.remove)
-                    .background(Hue.control, in: Circle())
-                    .frame(width: NewPostMetric.tap, height: NewPostMetric.tap)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.press(.squish))
-            .accessibilityLabel("Remove \(name)")
-            // Its middle under the +'s.
-            .padding(.trailing, -(NewPostMetric.tap - NewPostMetric.plus) / 2)
-        }
-        .padding(.leading, NewPostMetric.side + NewPostMetric.icon + 12)
-        .padding(.trailing, NewPostMetric.side)
-        .frame(minHeight: NewPostMetric.morePlace)
-        .overlay(alignment: .bottom) { Rectangle().fill(Hue.hairline).frame(height: 0.5) }
-    }
+    // MARK: The round buttons and the tile
 
-    private func row<Icon: View, Trailing: View>(_ label: String, @ViewBuilder icon: () -> Icon,
-                                                 @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: 12) {
-            icon()
-                .frame(width: NewPostMetric.icon, height: NewPostMetric.icon)
-                .accessibilityHidden(true)
-            Text(label).font(.sans(16))
-            Spacer(minLength: 8)
-            trailing()
+    /// @, photo and place, 40 pt and 16 apart, then the Event tile. Editing, the words and the Place alone change.
+    private var tools: some View {
+        VStack(alignment: .leading, spacing: NewPostMetric.toolsGap) {
+            if let problem = model.problem {
+                Text(problem)
+                    .font(.apple(15))
+                    .foregroundStyle(Hue.declined)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
+            HStack(spacing: NewPostMetric.roundGap) {
+                RoundGlyphButton(label: NewPostCopy.at, action: typeAt) {
+                    Image(systemName: "at").font(.glyph(NewPostMetric.glyph, weight: .medium))
+                }
+                if model.editing == nil {
+                    RoundGlyphButton(label: model.photos.isEmpty ? "Add photos" : NewPostCopy.change,
+                                     action: { focus = nil; picking = true }) {
+                        Image(systemName: "photo").font(.glyph(NewPostMetric.glyph, weight: .medium))
+                    }
+                }
+                // As your Place, its Event is at the Place: no place button on its News.
+                if asPlace == nil {
+                    RoundGlyphButton(label: model.draft.location ?? NewEventCopy.place, action: { focus = nil; path.append(.place) }) {
+                        MapPinGlyph(size: NewPostMetric.pin)
+                    }
+                }
+            }
+            .padding(.horizontal, -(NewPostMetric.tap - NewPostMetric.round) / 2)
+            if model.editing == nil {
+                Button(action: openEvent) {
+                    VStack(spacing: NewPostMetric.tileGap) {
+                        Image(systemName: "calendar").font(.glyph(NewPostMetric.tileGlyph, weight: .medium))
+                        Text(NewPostCopy.event).font(.displaySemi(16))
+                    }
+                    .foregroundStyle(Hue.ink)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: NewPostMetric.tile)
+                    .background(Hue.composerBox, in: RoundedRectangle(cornerRadius: NewPostMetric.tileCorner, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: NewPostMetric.tileCorner, style: .continuous))
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel(NewEventCopy.title)
+            }
         }
-        .foregroundStyle(Hue.ink)
         .padding(.horizontal, NewPostMetric.side)
-        .frame(minHeight: NewPostMetric.row)
-        .overlay(alignment: .bottom) { Rectangle().fill(Hue.hairline).frame(height: 0.5) }
+        .padding(.top, NewPostMetric.toolsTop)
+        .animation(.easeOut(duration: 0.18), value: model.problem)
+        .background(Hue.paper)
+    }
+
+    private func openEvent() {
+        focus = nil
+        // A Place's Event is at the Place (07's screen 7): filled in, and still changeable.
+        if let asPlace, asPlace.kind == .place, model.eventModel.draft.location.isEmpty { model.eventModel.draft.place = asPlace.name }
+        path.append(.event)
+    }
+
+    // MARK: New event
+
+    private var eventPage: some View {
+        NewEventPage(model: model.eventModel, root: eventOnly, group: group, asPlace: asPlace,
+                     back: { if eventOnly { leave() } else { path.removeLast() } },
+                     pickPlace: { path.append(.eventPlace) },
+                     shared: { onShared($0); leave() })
     }
 
     // MARK: Photo
 
     /// Edge to edge as the post will show them, the first one's shape for all, with Change photo (Edit, once there are
-    /// several) and the trash on the one on show. An Event keeps the first. Grey while picks load: no spinner on content.
+    /// several) and the trash on the one on show. Grey while picks load: no spinner on content.
     private var photosView: some View {
-        let shown = model.event ? Array(model.photos.prefix(1)) : model.photos
+        let shown = model.photos
         return Group {
             // Grey only while the first picks load: photos already there stay while more come in.
             if shown.isEmpty {
@@ -1438,7 +1290,7 @@ struct NewPostSheet: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Loading your photos")
             } else {
-                // How many you picked, where the trash isn't: the dots can sit under the Post bar (Check-in 2).
+                // How many you picked, where the trash isn't.
                 PostPhotos(urls: shown.map(\.file), aspect: model.aspect, page: $photoPage, counterAt: .bottomTrailing,
                            label: shown.count > 1 ? "Your photos" : "Your photo")
                     // A tap moves and zooms them (backlog 32): Adjust, on the one on show.
@@ -1468,7 +1320,7 @@ struct NewPostSheet: View {
             }
             .overlay(alignment: .topTrailing) {
                 Button {
-                    let on = model.event ? 0 : min(photoPage ?? 0, max(model.photos.count - 1, 0))
+                    let on = min(photoPage ?? 0, max(model.photos.count - 1, 0))
                     // The pager stays where it is: the next photo slides into the one taken out's place.
                     withAnimation(reduceMotion ? nil : Motion.smooth) { model.remove(at: on) }
                 } label: {
@@ -1508,56 +1360,7 @@ struct NewPostSheet: View {
         }
     }
 
-    // MARK: Over the keyboard
-
-    /// The photo button, then Post: the charcoal Attend pill in SF Pro Semibold, grey until there's
-    /// something to post. Why it couldn't go sits over it in red (town-plus's line).
-    private var bar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let problem = model.shownProblem {
-                Text(problem)
-                    .font(.apple(15))
-                    .foregroundStyle(Hue.declined)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, NewPostMetric.side)
-                    .padding(.vertical, 10)
-                    .transition(.opacity)
-            }
-            HStack {
-                if model.editing == nil {
-                    Button { focus = nil; picking = true } label: {
-                        Image(systemName: "photo.on.rectangle")
-                            .font(.glyph(22))
-                            .foregroundStyle(Hue.ink)
-                            .frame(width: NewPostMetric.tap, height: NewPostMetric.tap)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel(model.photos.isEmpty ? "Add photos" : NewPostCopy.change)
-                }
-                Spacer()
-                Button(action: post) {
-                    ZStack {
-                        Text(model.editing == nil ? NewPostCopy.post : PostEditCopy.done).opacity(model.busy ? 0 : 1)
-                        if model.busy { ProgressView().tint(.white) }
-                    }
-                    .font(.displaySemi(16))
-                    .foregroundStyle(model.ready ? .white : Hue.control)
-                }
-                .buttonStyle(MeetupPillStyle(height: NewPostMetric.post, minWidth: NewPostMetric.postWidth, grey: !model.ready))
-                .turnBackShake(failures: model.shownFailures, shakes: !reduceMotion)
-                .disabled(!model.ready || model.busy)
-                .accessibilityLabel(model.busy ? (model.editing == nil ? "Posting" : PostEditCopy.saving)
-                                               : (model.editing == nil ? NewPostCopy.post : PostEditCopy.done))
-            }
-            .padding(.leading, NewPostMetric.side - (NewPostMetric.tap - 26) / 2 + 2)
-            .padding(.trailing, NewPostMetric.side)
-            .frame(height: NewPostMetric.bar)
-        }
-        .animation(.easeOut(duration: 0.18), value: model.shownProblem)
-        .background(Hue.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Hue.hairline).frame(height: 0.5) }
-    }
+    // MARK: Post
 
     /// The post as drawn now, for its fall into the Post button (backlog 64): the words, and the photo on show.
     private var fall: PostFall {
@@ -1575,14 +1378,6 @@ struct NewPostSheet: View {
                     onEdited(edit)
                     leave()
                 }
-            } else if model.event {
-                guard let check = await model.shareEvent(api: api) else { return }
-                switch check {
-                case .declined: return
-                case .live, .waiting:
-                    onShared(model.eventModel.posted(live: check == .live))
-                    leave()
-                }
             } else if let input = await model.save(api: api) {
                 onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
                                          name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark,
@@ -1590,6 +1385,62 @@ struct NewPostSheet: View {
                                          photoURL: input.imageURL.flatMap(URL.init(string:)), fall: fall))
                 leave()
             }
+        }
+    }
+}
+
+/// New post's and New event's 40 pt round buttons in Nextdoor's grey (BP app backlog 93): the X, @, photo, place and
+/// New event's back. 44 pt to the finger.
+struct RoundGlyphButton<Glyph: View>: View {
+    let label: String
+    let action: () -> Void
+    @ViewBuilder let glyph: () -> Glyph
+
+    init(label: String, action: @escaping () -> Void, @ViewBuilder glyph: @escaping () -> Glyph) {
+        self.label = label
+        self.action = action
+        self.glyph = glyph
+    }
+
+    var body: some View {
+        Button(action: action) {
+            glyph()
+                .foregroundStyle(Hue.ink)
+                .frame(width: NewPostMetric.round, height: NewPostMetric.round)
+                .background(Hue.composerBox, in: Circle())
+                .frame(width: NewPostMetric.tap, height: NewPostMetric.tap)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.press(.squish))
+        .accessibilityLabel(label)
+    }
+}
+
+extension RoundGlyphButton where Glyph == AnyView {
+    /// A symbol at the X's size: the X, and New event's back.
+    init(systemName: String, label: String, action: @escaping () -> Void) {
+        self.init(label: label, action: action) {
+            AnyView(Image(systemName: systemName).font(.glyph(NewPostMetric.xGlyph, weight: .semibold)))
+        }
+    }
+}
+
+/// Post and Done: Meetup's charcoal pill once there's something to post, else flat in Nextdoor's grey with grey words.
+struct ComposerPillStyle: ButtonStyle {
+    let ready: Bool
+    var height: CGFloat
+    var minWidth: CGFloat
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if ready {
+            MeetupPillStyle(height: height, minWidth: minWidth).makeBody(configuration: configuration)
+        } else {
+            configuration.label
+                .foregroundStyle(Hue.control)
+                .padding(.horizontal, 20)
+                .frame(minWidth: minWidth)
+                .frame(height: height)
+                .background(Hue.composerBox, in: Capsule())
         }
     }
 }
@@ -1607,7 +1458,8 @@ enum NewPostCopy {
     static let who = "Who can see this"
     static let everyone = "Public"
     static let friends = "Friends"
-    static let tag = "Tag friends"
+    /// The @ button.
+    static let at = "Name a friend or place"
     static let event = "Event"
     /// As your Place (business-accounts 09): its News, which shows 7 days as a post does.
     static let news = "News"
@@ -1634,158 +1486,46 @@ enum NewPostCopy {
     static let noFriends = "Add friends to tag them here."
 }
 
-// MARK: - Tag friends
-
-/// Facebook's Tag people: your Friends, a search, the picked ones' faces on top, Done (round 2, step 5).
-private struct NewPostTag: View {
-    @Binding var tagged: [Neighbor]
-    @State private var words = ""
-    @Environment(FriendsBook.self) private var book
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var friends: [Neighbor] {
-        let typed = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? book.friends : book.friends.filter { $0.displayName.localizedStandardContains(typed) }
-    }
-
-    var body: some View {
-        List {
-            if !tagged.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(tagged) { friend in
-                            Button { toggle(friend) } label: { face(friend) }
-                                .buttonStyle(.press(.squish))
-                                .accessibilityLabel("Untag \(friend.displayName)")
-                                .transition(.scale(scale: 0.6).combined(with: .opacity))
-                        }
-                    }
-                    .padding(.horizontal, NewPostMetric.side)
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                .listRowSeparator(.hidden)
-            }
-            ForEach(friends) { friend in
-                let on = tagged.contains { $0.id == friend.id }
-                Button { toggle(friend) } label: {
-                    HStack(spacing: 12) {
-                        Avatar(friend.avatarUrl.flatMap(URL.init(string:)), size: NewPostMetric.friendFace)
-                        Text(friend.displayName)
-                            .font(.sansMedium(16))
-                            .foregroundStyle(Hue.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                            .font(.glyph(24))
-                            .foregroundStyle(on ? Hue.ink : Hue.edge)
-                            .contentTransition(.symbolEffect(.replace))
-                            .accessibilityHidden(true)
-                    }
-                    .frame(minHeight: NewPostMetric.friendRow)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.row))
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .listRowInsets(NewEventMetric.placeInsets)
-                .listRowSeparator(.hidden)
-            }
-            if book.loaded && book.friends.isEmpty {
-                Text(NewPostCopy.noFriends)
-                    .font(.sans(15))
-                    .foregroundStyle(Hue.inkSecondary)
-                    .listRowSeparator(.hidden)
-            }
-        }
-        .listStyle(.plain)
-        .scrollDismissesKeyboard(.immediately)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            FriendsSearchField(words: $words)
-                .padding(.horizontal, NewPostMetric.side)
-                .padding(.vertical, 8)
-                .background(Hue.surface)
-        }
-        .animation(reduceMotion ? nil : Motion.smooth, value: tagged)
-        .navigationTitle(NewPostCopy.tag)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(NewPostCopy.done) { dismiss() }.fontWeight(.semibold)
-            }
-        }
-        .task { if !book.loaded { await book.refresh() } }
-    }
-
-    private func face(_ friend: Neighbor) -> some View {
-        VStack(spacing: 6) {
-            Avatar(friend.avatarUrl.flatMap(URL.init(string:)), size: NewPostMetric.pickedFace)
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "xmark")
-                        .font(.glyph(9, weight: .heavy))
-                        .foregroundStyle(Hue.paper)
-                        .frame(width: 20, height: 20)
-                        .background(Hue.ink, in: Circle())
-                        .overlay { Circle().strokeBorder(Hue.paper, lineWidth: 2) }
-                        .offset(x: 2)
-                }
-            Text(friend.firstName)
-                .font(.sansMedium(12))
-                .foregroundStyle(Hue.ink)
-                .lineLimit(1)
-        }
-        .frame(width: 64)
-    }
-
-    private func toggle(_ friend: Neighbor) {
-        Haptics.light()
-        if let i = tagged.firstIndex(where: { $0.id == friend.id }) {
-            tagged.remove(at: i)
-        } else if tagged.count < NewPostDraft.tagLimit {
-            tagged.append(friend)
-        }
-    }
-}
-
-/// Round 2's measurements (BP app references/post-screen/round2.py), at 1 CSS px = 1 pt.
-private nonisolated enum NewPostMetric {
-    static let side: CGFloat = 16
-    /// Under the bar to your picture.
-    static let whoTop: CGFloat = 4
-    static let picture: CGFloat = 60
-    static let whoGap: CGFloat = 12
-    static let pillTop: CGFloat = 5
-    static let pill: CGFloat = 26
-    static let chipsTop: CGFloat = 18
-    static let chip: CGFloat = 34
-    static let chipGap: CGFloat = 8
-    static let chipIcon: CGFloat = 17
-    static let chipFace: CGFloat = 22
+/// The mock's measurements (BP app references/new-post-format/01-new-post.html, measured off Nextdoor's composer), at
+/// 1 CSS px = 1 pt, from the top of the safe area.
+nonisolated enum NewPostMetric {
+    static let side: CGFloat = 24
+    /// The X's left edge, and the header's top.
+    static let xLeading: CGFloat = 12
+    static let headerTop: CGFloat = 24
+    /// The round buttons, and their symbols.
+    static let round: CGFloat = 40
+    static let xGlyph: CGFloat = 15
+    static let glyph: CGFloat = 19
+    static let pin: CGFloat = 18
+    static let roundGap: CGFloat = 16
     /// Apple's tap target.
     static let tap: CGFloat = 44
-    static let wordsTop: CGFloat = 16
+    static let post: CGFloat = 38
+    static let postWidth: CGFloat = 74
+    /// Under the header to your picture.
+    static let whoTop: CGFloat = 11
+    static let picture: CGFloat = 40
+    static let whoGap: CGFloat = 12
+    static let name: CGFloat = 17
+    static let town: CGFloat = 15
+    static let townTop: CGFloat = 2
+    /// "Edit post" and "New event".
+    static let title: CGFloat = 18
+    static let wordsTop: CGFloat = 23
+    static let wordsHeight: CGFloat = 120
     static let bigWords: CGFloat = 24
     static let words: CGFloat = 17
     static let photoTop: CGFloat = 14
     static let onPhoto: CGFloat = 32
     static let onPhotoInset: CGFloat = 12
-    static let eventName: CGFloat = 26
-    static let nameBottom: CGFloat = 8
-    static let row: CGFloat = 54
-    /// Uber's round + (Plan your ride, about 30 pt at 1 pt = 1 px), 8 pt after the chevron; its x, 22.
-    static let plus: CGFloat = 30
-    static let plusGap: CGFloat = 8
-    static let remove: CGFloat = 22
-    static let morePlace: CGFloat = 48
-    static let icon: CGFloat = 22
-    static let symbol: CGFloat = 19
-    static let bar: CGFloat = 54
-    static let post: CGFloat = 38
-    static let postWidth: CGFloat = 74
-    static let friendFace: CGFloat = 44
-    /// `ProfileModel.coverJPEG`'s width, in pixels.
-    static let upload: CGFloat = 1290
-    static let friendRow: CGFloat = 60
-    static let pickedFace: CGFloat = 56
+    /// The round buttons over the tile, and the tile.
+    static let toolsTop: CGFloat = 8
+    static let toolsGap: CGFloat = 16
+    static let tile: CGFloat = 82
+    static let tileCorner: CGFloat = 14
+    static let tileGap: CGFloat = 7
+    static let tileGlyph: CGFloat = 22
 }
 
 struct NewEventPlace: View {

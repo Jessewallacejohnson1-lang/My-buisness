@@ -880,6 +880,10 @@ struct NewEventInput {
     var ages: String? = nil
     /// The places after the first (BP app town-feed 54): `club_events.more_places`.
     var morePlaces: [String] = []
+    /// End time's end (BP app backlog 93): `club_events.end_at`, ISO 8601; nil with no end.
+    var endAt: String? = nil
+    /// New event's Friends (backlog 93): `club_events.friends_only`.
+    var friendsOnly = false
 }
 
 /// A friend or a place named with `@` in a post's words (BP app town-feed 60): the name as the words show it, and
