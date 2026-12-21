@@ -452,8 +452,12 @@ private struct PopularCard: View {
             .buttonStyle(.press(.picture(corner: OpeningMetric.popularCorner)))
             .accessibilityLabel([when, item.title, item.whereLine]
                 .compactMap { $0 }.joined(separator: ", "))
-            social
-                .padding(.top, OpeningMetric.socialTop)
+            // Nothing to show (signed out, or no friends, count or Attend): no empty row holding Browse by category
+            // down (backlog 76).
+            if hasSocial {
+                social
+                    .padding(.top, OpeningMetric.socialTop)
+            }
         }
         .frame(width: OpeningMetric.popularWidth)
     }
@@ -475,6 +479,12 @@ private struct PopularCard: View {
 
     /// The friends going (only friends are named or shown, Who's going), the count, and the charcoal Attend that
     /// turns into the grey round X once you're going, as on the Event of the day poster, without its yellow share.
+    /// Whether the line under the card has anything: friends going, a count, or Attend.
+    private var hasSocial: Bool {
+        let words = actions.rsvp(item, town: true)
+        return !item.friendsGoing.isEmpty || words?.pill != nil || words?.top != nil || actions.going(item).count > 0
+    }
+
     private var social: some View {
         let going = actions.going(item)
         let words = actions.rsvp(item, town: true)
