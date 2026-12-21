@@ -1353,7 +1353,8 @@ def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_
             change["place_entry_id"] = write_judged.place_of(change["location"], row.get("source_name"))[0]
         if not dry_run and (got := main_source.write_time(db, card, change, main_source.BY_LISTING,
                                                            f"Settled from its host's own listing ({page}): {said}")) != "fixed":
-            return f"{line} Not settled: its host's own listing says {said}, but the database left it ({got})."
+            return (f"{line} Not settled: its host's own listing says {said}, but the database left it ({got}): a "
+                    f"neighbour's, a Group's or a game's Event.")
         return f"{line} Settled from its host's own listing ({page}): {said}" + (" (dry run: nothing written)." if dry_run else ".")
     except Exception as e:  # a listing that breaks leaves the question for Jesse
         return f"{line} (its host's listing not read: {' '.join(str(e).split())[:80]})"
@@ -2466,6 +2467,13 @@ def selftest():
                    == [("rpc/feed_judge", "host listing", {"end_at": "2026-12-12T15:15:00-06:00"})],
                    f"a [check] the host's listing answers is written stamped, through public.feed_judge, and says so: "
                    f"{line} {CheckDb.patched}"))
+    class GameDb(CheckDb):
+        def rest(self, method, path, body=None, prefer=None):
+            return "left" if path == "rpc/feed_judge" else super().rest(method, path, body, prefer)
+    line = settled_check(GameDb(), "e1", ask, False, settle=end)
+    checks.append((line.endswith("Not settled: its host's own listing says end to 3:15 PM, but the database left it "
+                                 "(left): a neighbour's, a Group's or a game's Event."),
+                   f"a change public.feed_judge leaves is not called settled: {line}"))
     # The Prep (research 15): the card at its saved 7 PM show, the listing's 1:30 PM the other saved show. The rule's
     # fix says nothing moved (moved_at: None), and that is what is written (agent-architecture 20).
     class ShowsDb(CheckDb):
