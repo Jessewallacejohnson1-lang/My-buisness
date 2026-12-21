@@ -135,4 +135,125 @@ final class TeamPageModelTests: XCTestCase {
         XCTAssertFalse(model.failed)
         XCTAssertEqual(server.asked.sorted(), ["school_feed", "school_feed", "team_page", "team_page"], "one of each a load")
     }
+    // MARK: - Pages (school-feed 06)
+
+    /// A school with `count` Events, 2 a day from today, answering `school_feed` as the server does: with `p_cards`,
+    /// every row and the first ones as cards; with `p_ids`, those cards. Keeps each read's arguments.
+    @MainActor
+    private final class Pages {
+        let cards: [[String: Any]]
+        var fails = false
+        /// Cards taken out since the first read: asked for by id, they don't come.
+        var missing: Set<String> = []
+        var reads: [[String: Any]] = []
+
+        init(count: Int) {
+            cards = (0..<count).map { i in
+                ["id": "e\(i)", "title": "Event \(i)", "event_date": "2026-12-\(10 + i / 2)", "start_time": "4 PM",
+                 "going_count": i, "created_at": "2026-11-01T00:00:00Z", "activity": i % 3 == 0 ? "bball" : "kbowl"]
+            }
+        }
+
+        var send: Supabase.Send {
+            Supabase.Send { @MainActor [self] request in
+                let function = request.url!.lastPathComponent
+                let args = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
+                var body: Any = [:]
+                if function == "team_page" {
+                    body = try JSONSerialization.jsonObject(with: Data(TeamPageModelTests.kennedy.utf8))
+                } else if function == "school_feed" {
+                    reads.append(args)
+                    if let ids = args["p_ids"] as? [String] {
+                        body = ["cards": cards.filter { ids.contains($0["id"] as! String) && !missing.contains($0["id"] as! String) }.map { $0.filter { $0.key != "activity" } }]
+                    } else {
+                        let first = args["p_cards"] as? Int ?? .max
+                        body = ["coming": cards.enumerated().map { i, card in
+                            i < first ? card : card.filter { ["id", "activity", "event_date"].contains($0.key) }
+                        }, "past": []]
+                    }
+                }
+                let failed = fails && args["p_ids"] != nil
+                let response = HTTPURLResponse(url: request.url!, statusCode: failed ? 500 : 200, httpVersion: nil,
+                                               headerFields: nil)!
+                return (try JSONSerialization.data(withJSONObject: body), response)
+            }
+        }
+    }
+
+    private func model(_ pages: Pages) -> TeamPageModel {
+        TeamPageModel(team: Game.Team(school: LocalSchool(id: "kennedy", uuid: "u-kennedy", name: "Kennedy",
+                                                         schoolName: "Kennedy Community School", logoUrl: nil)),
+                      supabase: Supabase(auth: FakeTokenProvider(), send: pages.send))
+    }
+
+    /// Scrolls the page to its end as a neighbour does: each row without its card that comes on screen asks.
+    private func scrollToEnd(_ model: TeamPageModel, only activity: String? = nil) async {
+        for _ in 0..<20 {
+            let rows = (model.feed?.coming ?? []).filter { activity == nil || $0.activity == activity }
+            guard let missing = rows.first(where: { $0.event == nil }) else { return }
+            await model.fill(from: missing.id, order: rows.map(\.id))
+        }
+    }
+
+    /// The first read brings 20 cards and every row; scrolled to the end, the page holds the same cards in the same
+    /// order as one read of them all, read 30 at a time.
+    func testScrollingToTheEndShowsTheSameCardsInTheSameOrder() async throws {
+        let pages = Pages(count: 75)
+        let model = model(pages)
+        await model.load(actions)
+        let first = try XCTUnwrap(model.feed)
+        XCTAssertEqual(first.coming.count, 75, "every row at once")
+        XCTAssertEqual(first.events.count, 20)
+        XCTAssertEqual(pages.reads.first?["p_cards"] as? Int, 20)
+
+        await scrollToEnd(model)
+        let feed = try XCTUnwrap(model.feed)
+        XCTAssertEqual(feed.coming.map(\.id), pages.cards.map { $0["id"] as! String })
+        XCTAssertEqual(feed.coming.compactMap(\.event).map(\.title), pages.cards.map { $0["title"] as! String })
+        XCTAssertEqual(feed.coming.map(\.activity), pages.cards.map { $0["activity"] as? String }, "each keeps its activity")
+        XCTAssertEqual(pages.reads.compactMap { ($0["p_ids"] as? [String])?.count }, [30, 25])
+    }
+
+    /// With a chip picked, a row asks for the next rows of its activity, not the ones the page doesn't show.
+    func testAPickedChipReadsItsOwnRows() async throws {
+        let pages = Pages(count: 75)
+        let model = model(pages)
+        await model.load(actions)
+        await scrollToEnd(model, only: "bball")
+        let read = try XCTUnwrap(pages.reads.last?["p_ids"] as? [String])
+        XCTAssertTrue(read.allSatisfy { id in pages.cards.contains { $0["id"] as? String == id && $0["activity"] as? String == "bball" } })
+        XCTAssertTrue(model.feed!.coming.filter { $0.activity == "bball" }.allSatisfy { $0.event != nil })
+        XCTAssertTrue(model.feed!.coming.contains { $0.activity == "kbowl" && $0.event == nil }, "the others wait")
+    }
+
+    /// A failed read leaves its rows waiting, and their next coming on screen reads them; a refresh keeps the cards
+    /// already read.
+    func testAFailedReadTriesAgainAndARefreshKeepsTheCards() async throws {
+        let pages = Pages(count: 50)
+        let model = model(pages)
+        await model.load(actions)
+        pages.fails = true
+        await model.fill(from: "e20", order: model.feed!.coming.map(\.id))
+        XCTAssertEqual(model.feed?.events.count, 20)
+        XCTAssertEqual(model.feed?.coming.count, 50, "no row lost")
+        pages.fails = false
+        await model.fill(from: "e20", order: model.feed!.coming.map(\.id))
+        XCTAssertEqual(model.feed?.events.count, 50)
+
+        await model.load(actions)
+        XCTAssertEqual(model.feed?.events.count, 50, "kept through a refresh")
+    }
+
+    /// A row whose card doesn't come back (taken out since the first read) leaves the page, as a card that doesn't
+    /// read always did.
+    func testARowWhoseCardDidNotComeLeaves() async throws {
+        let pages = Pages(count: 25)
+        let model = model(pages)
+        await model.load(actions)
+        pages.missing = ["e22"]
+        await model.fill(from: "e20", order: model.feed!.coming.map(\.id))
+        XCTAssertEqual(model.feed?.coming.count, 24)
+        XCTAssertFalse(model.feed!.coming.contains { $0.id == "e22" })
+        XCTAssertTrue(model.feed!.coming.allSatisfy { $0.event != nil })
+    }
 }

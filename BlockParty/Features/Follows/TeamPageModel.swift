@@ -17,6 +17,13 @@ final class TeamPageModel {
     private(set) var failed = false
     /// The school's Events, nil while they load.
     private(set) var feed: SchoolFeed?
+    /// The rows the first read sends with their card, and the cards each later read brings (school-feed 06): Sartell's
+    /// 436 cards in one read took 1.7 s at the database and 1 MB.
+    static let firstCards = 20
+    static let moreCards = 30
+    /// The row a card-less row coming on screen last asked from, and the page's order then; one read at a time.
+    private var wanted: (id: String, order: [String])?
+    private var filling = false
 
     init(team: Game.Team, supabase: Supabase? = nil) {
         self.team = team
@@ -30,13 +37,34 @@ final class TeamPageModel {
         // Awaited below: a child task not awaited is cancelled when load returns, and the follow read with it.
         async let follow: Void = actions.refreshFollow(FollowTarget(type: .team, id: id))
         async let page = try? api.teamPage(id)
-        async let events = try? api.schoolFeed(id)
+        async let events = try? api.schoolFeed(id, cards: Self.firstCards)
         if let read = await page {
             profile = read
             actions.read(activities: read.activities)
         }
-        if let read = await events { feed = read }
+        if var read = await events {
+            // A refresh keeps the cards already read further down until they are read again.
+            if let old = feed { read.fill(old.events) }
+            feed = read
+        }
         failed = profile == nil || feed == nil
         await follow
+    }
+
+    /// A row without its card came on screen: reads the cards of the next `moreCards` rows without one, from it on in
+    /// `order` (the ids the page shows, a picked chip's alone). A row asked while a read runs waits for it; a failed
+    /// read leaves the rows as they are for their next coming on screen.
+    func fill(from id: String, order: [String]) async {
+        wanted = (id, order)
+        guard !filling, let team = team.id else { return }
+        filling = true
+        defer { filling = false }
+        while let want = wanted, let feed {
+            wanted = nil
+            let held = Set(feed.events.map(\.id))
+            let ids = Array(want.order.drop { $0 != want.id }.filter { !held.contains($0) }.prefix(Self.moreCards))
+            guard !ids.isEmpty, let cards = try? await api.schoolCards(team, ids: ids) else { return }
+            self.feed?.fill(cards, asked: Set(ids))
+        }
     }
 }
