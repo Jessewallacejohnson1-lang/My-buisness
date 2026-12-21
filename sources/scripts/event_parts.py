@@ -190,6 +190,7 @@ PAGE_CHARS = 6000           # a page's words a helper gets
 FETCH_MINUTES = 6           # the morning stops a command at 10: pages not fetched by then wait, the soonest Events' first
 AROUND = 3                  # lines kept either side of one naming the Event, on a page longer than PAGE_CHARS
 READINGS = ("parts.jsonl", "parts-2.jsonl")  # the two helpers' answers
+DONE = {"done": True}       # each helper's last line (event-part.md): it read the whole batch, parts or none
 SOCIAL = SOCIAL_LINK
 
 
@@ -502,6 +503,18 @@ def answers_in(text):
     return out
 
 
+def silence(path):
+    """Why a helper's answer file is no answer, or "" when it is one: it ends with DONE or holds an Event's line. "No
+    parts" used to be an empty answer, so a helper that found none looked like one that never answered."""
+    if not path.exists():
+        return "missing"
+    text = path.read_text()
+    if not text.strip():
+        return "empty"
+    got = list(json_lines(text))
+    return "" if DONE in got or any(isinstance(a.get("event"), str) for a in got) else "no answer lines"
+
+
 def take_down(part):
     """The migration line that takes a wrong part down: a migration takes no bound values, so each is quoted as a SQL
     literal and cast to its column's type."""
@@ -677,8 +690,9 @@ def kept_lines(run_, dry_run):
     found = json.loads((folder / "found.json").read_text())
     events, head = found["events"], [found["line"]] if found.get("line") else []
     files = [run_.folder / n for n in READINGS]
-    if events and not all(f.exists() and f.read_text().strip() for f in files):
-        lines = head + ["- Parts of Events: a helper gave no answers; tried again tomorrow"]
+    silent = [f"{f.name}: {silence(f)}" for f in files if silence(f)]
+    if events and silent:
+        lines = head + [f"- Parts of Events: a helper gave no answers ({'; '.join(silent)}); tried again tomorrow"]
         done.save(lines)
         return lines
     readings = [answers_in(f.read_text()) for f in files]
@@ -759,7 +773,8 @@ def kept_lines(run_, dry_run):
     if found.get("sunday"):
         left += follow_up(run_.db, found.get("again") or {"fixed": {}, "disagree": {}}, now,
                           date.fromisoformat(found["today"]), dry_run)
-    lines = head + ([f"- Parts of Events: {len(put)}"] + put if put else []) + left
+    found_none = [] if put or left or not events else [f"- Parts of Events: none found in {len(events)} Events both helpers read"]
+    lines = head + ([f"- Parts of Events: {len(put)}"] + put if put else []) + left + found_none
     done.save(lines)
     return lines
 
@@ -915,6 +930,27 @@ def selftest():
         (folder / "parts.jsonl").write_text(json.dumps(dict(talk, event="p1")) + "\n")
         r.db.calls.clear()
         ok(not keep(r) or not r.db.writes(), "a helper with no answers at all: nothing is replaced, tried tomorrow")
+
+    # Agent-architecture 19: "No parts" was an empty answer, read as a helper that gave none (the noon check 11 days
+    # of 12). Each helper now ends with DONE; an answer without it or any Event line is silence, an alarm.
+    brief = (Path(__file__).resolve().parent.parent / "models" / "event-part.md").read_text()
+    ok(json.dumps(DONE) in brief, f"event-part.md tells each helper to end its answer with {json.dumps(DONE)}")
+    for first, second, want, why in (
+            (json.dumps(DONE), json.dumps(DONE), "- Parts of Events: none found", "both helpers read and found nothing"),
+            ("No parts found.", json.dumps(DONE), "a helper gave no answers (parts.jsonl: no answer lines)",
+             "an answer of prose only"),
+            (json.dumps(DONE), "", "a helper gave no answers (parts-2.jsonl: empty)", "an empty answer")):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "morning"
+            r = Run(folder, today, FakeDb(answers=answers))
+            prepare(folder / "parts", r.db, today, read)
+            (folder / "parts.jsonl").write_text(first + "\n")
+            (folder / "parts-2.jsonl").write_text(second + "\n")
+            r.db.calls.clear()
+            lines = keep(r)
+            ok(any(want in l for l in lines) and ("no answers" not in want or not r.db.writes("event_parts"))
+               and ("no answers" in want) != any(l.startswith("- Parts of Events: none found") for l in lines),
+               f"{why}: {want}: {lines}")
 
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / "morning"
