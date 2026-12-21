@@ -174,8 +174,8 @@ def check_label(label, items):
             return not hours, f"hours {hours[0].get('days')}" if hours else "", hours
         week = week_from(label["before"], hours) if hours else None
         return week == label["week"], f"week {week}" if hours else "no hours", hours
-    if want == "drop":
-        wrong = [x for x in kept if not x.get("closed")]
+    if want == "drop":  # gone, closed, or shown only to its school's followers (backlog 81)
+        wrong = [x for x in kept if not x.get("closed") and x.get("followers_only") is not True]
         return not wrong, f"kept as {wrong[0].get('title')!r}" if wrong else "", items
     wrong = [x for x in kept if label["has"].lower() in str(x.get(label["field"]) or "").lower()]
     return not wrong, f"{label['field']} {wrong[0].get(label['field'])!r}" if wrong else "", items
@@ -259,7 +259,8 @@ def selftest():
              {"page": "d", "kind": "news", "area": "town"},
              {"page": "f", "kind": "event", "title": "Far", "start": "2026-11-07", "area": "outside"},
              {"page": "g", "kind": "event", "title": "Far 2", "start": "2026-11-07", "area": "announced"},
-             {"page": "h", "kind": "event", "title": "Members", "start": "2026-11-07", "area": "town", "closed": True},
+             {"page": "h", "kind": "event", "title": "Members", "start": "2026-11-07", "area": "town", "followers_only": True},
+             {"page": "h", "kind": "event", "title": "Members again", "start": "2026-11-14", "area": "town", "closed": True},
              {"page": "i", "kind": "event", "town": "St. Cloud", "area": "announced"},
              {"page": "j", "kind": "news", "title": "Johnnies third at MIAC", "area": "town"},
              {"page": "n", "kind": "news", "area": "outside"},
@@ -302,7 +303,7 @@ def selftest():
          "flags": [{"page": "s", "kind": "event"}]}]}]}
     checks = [
         ((s["keeps"], s["keeps_right"]) == (10, 6), "an Event on its day and a News are keeps; the rest are misses"),
-        ((s["mistakes"], s["mistakes_right"]) == (5, 3), "outside, closed and a fair title stop a mistake; a kept one and a wrong town don't"),
+        ((s["mistakes"], s["mistakes_right"]) == (5, 3), "outside, closed, followers only and a fair title stop a mistake; a kept one and a wrong town don't"),
         (("b", "on 2026-11-08") in got, "an Event on another day says which"),
         (("c", "as News") in got, "an Event written as News says so"),
         (("e", "dropped") in got and ("n", "marked outside") in got, "dropped and marked outside are told apart"),

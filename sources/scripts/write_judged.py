@@ -747,14 +747,15 @@ def team_key(name):
 
 
 def known_teams(db=None):
-    """Every name a team goes by -> its id (public.teams: id, name, short name, aliases). A team's own id and
+    """Every name a team goes by -> its id (public.teams: id, name, short name, aliases, school name). A team's own id and
     name come first: a co-op's short name ("Brainerd") never takes the name of a team that has it."""
-    rows = (db or Supabase()).rest("GET", "teams?select=id,name,short_name,aliases") or []
+    rows = (db or Supabase()).rest("GET", "teams?select=id,name,short_name,aliases,school_name") or []
     known = {team_key(n): r["id"] for r in rows for n in (r["id"], r["name"]) if n}
     for r in rows:
         # A co-op's short name is often its first school's ("Centennial"), which isn't the co-op.
         short = [] if "-" in r["name"] else [r.get("short_name")]
-        for n in (*short, *(r.get("aliases") or [])):
+        # The school's own name ("Sartell High School"), its page's name: a school-only Event's host (backlog 81).
+        for n in (*short, *(r.get("aliases") or []), r.get("school_name")):
             if n:
                 known.setdefault(team_key(n), r["id"])
     return known
@@ -1171,6 +1172,11 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     # by reading a whole page's events as a set when sources like that start moving dates.
     # The id comes from the title as the source wrote it, so rewording never orphans a row.
     entry, found = place_of(place, it["source_name"], it.get("town"), home)
+    # Only a school's own people can go (judge.md `followers_only`): its school's followers see it (BP app backlog 81).
+    school = it.get("activity_team") or \
+        (it.get("followers_only") is True and (teams or {}).get(team_key(it["source_name"]))) or None
+    if it.get("followers_only") is True and not school:
+        notes.append(f"nobody sees {it['title']!r}: only its school's people can go, and {it['source_name']!r} is no school to follow")
     if place and not found and not is_online:
         notes.append(f"place not in the registry: {place!r} ({it['source_name']}'s picture stands in)")
     uid = str(it.get("source_uid") or "").strip() or \
@@ -1186,7 +1192,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
            "source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
            "source_uid": uid, "category": interest, "shows_from": shows.isoformat(),
            "place_entry_id": entry, "sport": None, "team_ids": None, "team_names": None, "team_shorts": None,
-           "occasion": None, "followers_only": it.get("followers_only") is True, "activity_team": it.get("activity_team"),
+           "occasion": None, "followers_only": it.get("followers_only") is True, "activity_team": school,
            "activity_name": it.get("activity_name"),
            "meet_teams": sorted({t for t in it.get("meet_teams") or [] if isinstance(t, str) and t}) or None,
            # The places it was made with (town-feed 58): social.collabs, never the host's own, 2 at most.
@@ -3004,6 +3010,19 @@ def t_reread_updates():
         and not {"title", "start_time", "location", "status"} & set(sent), sent
 
 
+def t_school_only_event_goes_to_its_followers():
+    """An Event only a school's own families can go to is its school's, found by the school's name (BP app backlog 81:
+    Sartell Middle School's Family Trivia & Game Night, from Sartell High School's Instagram)."""
+    teams = known_teams(type("Db", (), {"rest": staticmethod(lambda *_: [
+        {"id": "sartell", "name": "Sartell", "short_name": "Sartell", "aliases": [], "school_name": "Sartell High School"}])}))
+    notes = []
+    row = lambda **kw: event_of(item(start="2027-01-29T18:00:00-06:00", **kw), TODAY, INTERESTS, HOME, notes, teams=teams)[0]["row"]
+    own = row(source_name="Sartell High School", followers_only=True)
+    assert (own["followers_only"], own["activity_team"]) == (True, "sartell") and not notes, (own, notes)
+    assert row(source_name="Sartell High School")["activity_team"] is None, "an open Event names no school"
+    assert row(followers_only=True)["activity_team"] is None and "no school to follow" in notes[0], notes
+
+
 def t_the_clock_is_kept():
     """Chicago's offset from the wrong half of the year changes no clock (BP app watch-every-place 43). The Lions Club's
     page: "6 pm dinner; 6:30 pm meeting", every month."""
@@ -4644,7 +4663,7 @@ def t_college_page_game():
     assert rows["SJU Hockey vs Bethel"]["team_ids"] is None and "bethel" not in teams, "a page's name makes no team"
 
 
-TESTS = [t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
+TESTS = [t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_an_event_that_is_its_hosts_news_is_asked, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
