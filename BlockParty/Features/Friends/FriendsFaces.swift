@@ -121,9 +121,6 @@ struct FriendsFacesRow: View {
         }
         .contentMargins(.horizontal, FriendsMetric.side, for: .scrollContent)
         .visitTask { await read() }
-        .onChange(of: shownRelations) { _, now in
-            if let account { ContactsKept.note(now, account: account) }
-        }
     }
 
     /// A contact's face: on BlockParty, the plus that sends a friend request, then a check (a press on a check, or on
@@ -144,14 +141,19 @@ struct FriendsFacesRow: View {
                 .overlay(FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
                 .overlay(alignment: .bottomTrailing) { badge(relation == .stranger || relation == .received ? "plus" : "checkmark") }
             }
-            if relation == .stranger {
-                Button { book.act(.add, neighbor) } label: { photo }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel("Add \(contact.name) as a friend")
-            } else {
-                NavigationLink(value: neighbor) { photo }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel(relation == .sent ? "\(contact.name), request sent" : contact.name)
+            Group {
+                if relation == .stranger {
+                    Button { book.act(.add, neighbor) } label: { photo }
+                        .accessibilityLabel("Add \(contact.name) as a friend")
+                } else {
+                    NavigationLink(value: neighbor) { photo }
+                        .accessibilityLabel(relation == .sent ? "\(contact.name), request sent" : contact.name)
+                }
+            }
+            .buttonStyle(.press(.squish))
+            // Kept, so tomorrow's first visit doesn't show a request you already sent as a plus.
+            .onChange(of: relation) { _, now in
+                if let account { ContactsKept.note([neighbor.id: now], account: account) }
             }
         } else {
             Button { FriendsInvitePresenter.messages(to: contact.phone) } label: {
@@ -164,11 +166,6 @@ struct FriendsFacesRow: View {
             .buttonStyle(.press(.squish))
             .accessibilityLabel("Invite \(contact.name)")
         }
-    }
-
-    /// Where you stand with each contact on BlockParty now, for the kept match.
-    private var shownRelations: [String: Neighbor.Relation] {
-        Dictionary((contacts ?? []).compactMap(\.neighbor).map { ($0.id, book.relation($0)) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Whose match the row keeps and reads; nil without a session.
