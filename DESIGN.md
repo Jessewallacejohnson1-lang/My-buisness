@@ -170,7 +170,7 @@ SF Symbols, small and quiet (`.font(.system(size: 12–13, weight: .medium))`), 
 ## Logo & app icon
 
 The icon is **the house**, Jesse's Icon Composer file `BlockParty/AppIcon.icon`:
-a black house with a chimney on solid BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in BP app's `references/app-icon/chunky/`), flat, lifted slightly by Apple's edge highlight and a 25% neutral shadow, with dark (yellow on near-black),
+a house in Robinhood black `#1B190C` (Dec 20, 2026; Jesse matched it to the Robinhood icon's feather) with a chimney on solid BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in BP app's `references/app-icon/chunky/`), flat, lifted slightly by Apple's edge highlight and a 25% neutral shadow, with dark (yellow on near-black),
 tinted and clear looks. Edit it in Icon Composer. It replaced "Bp!" (Oct 29, 2026), which replaced the stacked "Block /
 Party." of Oct 8, which replaced the one-line "BlockParty." lockup of Sep 19 and the
 Aug 25 wave figure (Jesse, 2026-09-19: "remove that logo with a person, totally

@@ -10,7 +10,7 @@
 //  cropped off.
 //
 //  The icon (Dec 18, 2026 revision) is Jesse's Icon Composer file, `BlockParty/AppIcon.icon`:
-//  a black house with a chimney on solid BP yellow, curvy edges and round corners (`curvy.svg` in BP app's
+//  a house in Robinhood black (#1B190C, Dec 20) with a chimney on solid BP yellow, curvy edges and round corners (`curvy.svg` in BP app's
 //  `references/app-icon/chunky/`), lifted slightly (edge highlight, soft shadow), with its own dark,
 //  tinted and clear looks. It replaced "Bp!" (Oct 29), which replaced the stacked "Block / Party." of Oct 8, the one-line
 //  wordmark lockup of Sep 19 and the Aug 25 wave figure; those masters are retired.
