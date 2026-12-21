@@ -747,7 +747,7 @@ def team_key(name):
 
 
 def known_teams(db=None):
-    """Every name a team goes by -> its id (public.teams: id, name, short name, aliases). A team's own id and
+    """Every name a team goes by -> its id (public.teams: id, name, short name, aliases, school name). A team's own id and
     name come first: a co-op's short name ("Brainerd") never takes the name of a team that has it."""
     rows = (db or Supabase()).rest("GET", "teams?select=id,name,short_name,aliases,school_name") or []
     known = {team_key(n): r["id"] for r in rows for n in (r["id"], r["name"]) if n}
@@ -1173,8 +1173,8 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     # The id comes from the title as the source wrote it, so rewording never orphans a row.
     entry, found = place_of(place, it["source_name"], it.get("town"), home)
     # Only a school's own people can go (judge.md `followers_only`): its school's followers see it (BP app backlog 81).
-    school = it.get("activity_team") or (teams or {}).get(team_key(it["source_name"])) if it.get("followers_only") is True \
-        else it.get("activity_team")
+    school = it.get("activity_team") or \
+        (it.get("followers_only") is True and (teams or {}).get(team_key(it["source_name"]))) or None
     if it.get("followers_only") is True and not school:
         notes.append(f"nobody sees {it['title']!r}: only its school's people can go, and {it['source_name']!r} is no school to follow")
     if place and not found and not is_online:
