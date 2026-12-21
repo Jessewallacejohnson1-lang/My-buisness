@@ -494,7 +494,15 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 .frame(width: ProfileMetric.linkedinLogo, height: ProfileMetric.linkedinLogo)
                 .padding(.horizontal, ProfileMetric.linkedinPad)
                 .frame(height: ProfileMetric.linkedinPill)
-                .background(Hue.linkedInPill, in: Capsule())
+                .background {
+                    if glass != nil {
+                        // Frosted on glass, as Friends and Message are (BP app backlog 92).
+                        Capsule().fill(Hue.glassInk.opacity(GlassMetric.button))
+                            .overlay { Capsule().strokeBorder(Hue.glassInk.opacity(GlassMetric.buttonRim), lineWidth: GlassMetric.rim) }
+                    } else {
+                        Capsule().fill(Hue.linkedInPill)
+                    }
+                }
                 .frame(minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
         }
