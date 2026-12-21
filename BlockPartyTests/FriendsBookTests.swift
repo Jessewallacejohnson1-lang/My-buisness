@@ -698,6 +698,22 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertFalse(later.suggested.contains { later.isNew($0) }, "another account starts on its own first visit")
     }
 
+    func testASecondReadWhileOneIsOnItsWayKeepsTheDots() async {
+        let keep = phone()
+        var people = [Self.person("Kim")]
+        var reads = 0
+        let b = FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { action, _ in FriendsBook.answer(to: action) },
+                            readSuggestions: { reads += 1; try? await Task.sleep(for: .milliseconds(80)); return people },
+                            hasAccount: { true }, keep: keep, account: { "me" })
+        await b.refreshSuggestions()
+        people = [Self.person("Kim"), Self.person("Ana")]
+        async let first: Void = b.refreshSuggestions()
+        async let second: Void = b.refreshSuggestions()
+        _ = await (first, second)
+        XCTAssertEqual(reads, 2, "the overlapping read is skipped")
+        XCTAssertEqual(b.suggested.filter { b.isNew($0) }.map(\.displayName), ["Ana"])
+    }
+
     func testAFailedReadKeepsTheDotAndAnotherAccountDropsIt() async {
         let keep = phone()
         var people = [Self.person("Kim")]

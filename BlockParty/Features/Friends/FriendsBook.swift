@@ -97,6 +97,8 @@ final class FriendsBook {
     /// Where you stand with each person you tapped, over what reads gave, until a read agrees.
     private var chosen: [String: Neighbor.Relation] = [:]
     @ObservationIgnored private var writing: Set<String> = []
+    /// A People you may know read is on its way.
+    @ObservationIgnored private var suggesting = false
     /// Screens with the button open; a failure only buzzes while one is.
     @ObservationIgnored private var open = 0
 
@@ -209,8 +211,7 @@ final class FriendsBook {
     func isNew(_ person: Neighbor) -> Bool { fresh.contains(person.id) }
 
     /// Where `keep` holds this account's people, read or not.
-    static let shownKey = "bp.suggested.shown"
-    static func shownKey(_ account: String?) -> String { account.map { "\(shownKey).\($0)" } ?? shownKey }
+    static func shownKey(_ account: String?) -> String { ["bp.suggested.shown", account].compactMap(\.self).joined(separator: ".") }
 
     /// Profile's Blocked list: the people you blocked, less any you just unblocked.
     var blocked: [Neighbor] {
@@ -226,14 +227,19 @@ final class FriendsBook {
 
     /// Daily opened (or came back): read People you may know again. A failed read keeps the
     /// last one; an Anonymous account has none.
+    /// One read at a time: a second read landing after the first would find everyone kept and clear the dots.
     func refreshSuggestions() async {
         guard hasAccount() else { suggestionsRead = []; return }
+        guard !suggesting else { return }
+        suggesting = true
+        defer { suggesting = false }
+        // Whose read this is, before the wait: an account switched meanwhile keeps none of it.
+        let key = Self.shownKey(account())
         guard let people = try? await readSuggestions() else { return }
         let read = Set(people.map(\.id))
         settle(read: read)
         if let keep {
             // New: read now and never before on this phone. The first read ever marks nobody.
-            let key = Self.shownKey(account())
             let before = keep.stringArray(forKey: key).map(Set.init)
             fresh = before.map { read.subtracting($0) } ?? []
             keep.set((before ?? []).union(read).sorted(), forKey: key)
