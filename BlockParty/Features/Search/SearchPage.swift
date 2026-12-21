@@ -1,9 +1,9 @@
 //
 //  SearchPage.swift
-//  Block Party — the Search tab: "BlockParty." and the pill's word, a search field and filter pills
-//  over, with nothing typed, the part of the day's row, New in St. Joseph and Around town
-//  (`SearchAtRest`, BP app five-tabs 04). Tapping the field shows the recent searches; typing shows
-//  results, Groups and neighbours too. A row's title ("Restaurants ›") opens the whole list, a logo
+//  Block Party — the Search tab: "BlockParty." and a search field over, with nothing typed, the photo tiles
+//  that push each pill's page and what is around town (`SearchAtRest`, BP app five-tabs 04, backlog 89).
+//  Tapping the field shows the recent searches and the filter pills; typing shows results, Groups and
+//  neighbours too. A row's title ("Restaurants ›") opens the whole list, a logo
 //  opens its business (`BusinessPage`) and an Event its Event page.
 //
 //  Reference: Jesse's Search mockup v7 with all six of its tweaks on, and its Figma
@@ -194,8 +194,8 @@ struct SearchPage: View {
     @Environment(Opener.self) private var opener
     /// Each page follows the tilt on its own: a pushed row's page has its own.
     @State private var tilt = PhoneTilt()
-    /// How far the Sports grid's scroll has carried the header (`CarriedHeader`).
-    @State private var travel = BarTravel()
+    /// How far the page at rest has scrolled under the header, up to the soft edge's height (`SoftEdgeMask`).
+    @State private var scrolled = BarTravel()
     @FocusState private var fieldFocused: Bool
     @Namespace private var chipNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -203,29 +203,22 @@ struct SearchPage: View {
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
 
+    /// With nothing typed and the field put away, Search is at rest: the tiles, no pills. The pills show only while the
+    /// field is in use or has words, where they narrow what is found; each pill's own page is pushed from its tile
+    /// (BP app backlog 89).
     private enum Mode: Hashable {
-        case rest, wall, sports, schools, calendar, groups(SearchItem.Kind), recents, results(SearchChip)
+        case rest, recents, results(SearchChip)
     }
 
     private var mode: Mode {
         if !model.words.trimmingCharacters(in: .whitespaces).isEmpty { return .results(model.chip) }
         if model.searching { return .recents }
-        switch model.chip {
-        case .all: return .rest
-        case .businesses: return .wall
-        case .sports: return .sports
-        case .schools: return .schools
-        case .calendar: return .calendar
-        case .events: return .groups(.event)
-        }
+        return .rest
     }
 
     /// The Sports and Schools chips turn the page to the app's dark colours, searching and typed results included
     /// (school-search 04): the mock Jesse picked.
     private var sports: Bool { model.chip.isDark }
-
-    /// The grids that carry the header away with their scroll, as the mock's field and pills scroll with the discs.
-    private var carries: Bool { mode == .sports || mode == .schools }
 
     private var head: SearchHead { .of(model.chip) }
 
@@ -233,7 +226,7 @@ struct SearchPage: View {
         ZStack(alignment: .top) {
             Group {
                 content
-                CarriedHeader(travel: travel) { header }
+                header
             }
             .environment(\.colorScheme, sports ? .dark : scheme)
         }
@@ -258,9 +251,13 @@ struct SearchPage: View {
         #endif
         .onAppear {
             #if DEBUG
-            if let debug = Self.debugChip { model.chip = debug }
+            if let debug = Self.debugChip, debug != .all, !Self.debugChipOpened {
+                // Words or the field in use show the pills, on this one; else its tile's page, pushed.
+                Self.debugChipOpened = true
+                if Self.debugSearching { model.chip = debug } else { opener.path.append(debug) }
+            }
             if let debug = Self.debugWords { model.words = debug }
-            if Self.debugSearching { model.searching = true }
+            if Self.debugSearching || LaunchFlags.has(.pillCycle) { model.searching = true }
             if LaunchFlags.has(.pillCycle) { cyclePills(1) }
             #endif
         }
@@ -301,30 +298,25 @@ struct SearchPage: View {
                     }
                 fieldRow
                     .padding(.top, SearchMetric.sportsFieldTop)
-                chips
-                    .padding(.top, SearchMetric.sportsChipsTop)
+                if mode != .rest {
+                    chips
+                        .padding(.top, SearchMetric.sportsChipsTop)
+                        .transition(.opacity)
+                }
             }
         }
         .padding(.bottom, SearchMetric.headBottom)
+        // The pill row comes and goes with the content's own spring.
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: mode == .rest)
         // The page's own ground behind it, opaque down to its foot and fading over the rows under it
-        // (Instagram's top edge): drawn from the screen's top, so on Sports it is the same slice of the fade. None
-        // while the Sports grid carries the header: nothing ever passes under it.
+        // (Instagram's top edge): drawn from the screen's top, so on Sports it is the same slice of the fade.
         .background(alignment: .top) {
-            if !carries {
-                ground
-                    .mask {
-                        VStack(spacing: 0) {
-                            Color.black
-                            LinearGradient(colors: [.black.opacity(SearchMetric.softEdgeHaze), .clear],
-                                           startPoint: .top, endPoint: .bottom)
-                                .frame(height: SearchMetric.softEdge)
-                        }
-                    }
-                    .padding(.bottom, -SearchMetric.softEdge)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            ground
+                .mask { SoftEdgeMask(scrolled: scrolled) }
+                .padding(.bottom, -SearchMetric.softEdge)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -446,6 +438,20 @@ struct SearchPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// The header's ground: opaque to the header's foot, then the soft edge, shown as far as `scrolled` says.
+    private struct SoftEdgeMask: View {
+        let scrolled: BarTravel
+
+        var body: some View {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black.opacity(SearchMetric.softEdgeHaze), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: SearchMetric.softEdge)
+                    .opacity(scrolled.points / SearchMetric.softEdge)
+            }
+        }
+    }
+
     // MARK: Content
 
     private var content: some View {
@@ -456,44 +462,28 @@ struct SearchPage: View {
                     modeBody
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, SearchMetric.sportsHeadHeight)
+                .padding(.top, mode == .rest ? SearchMetric.fieldFoot : SearchMetric.sportsHeadHeight)
                 .padding(.bottom, SearchMetric.tabBarClearance)
             }
             .scrollDismissesKeyboard(.immediately)
             .scrollRun()
-            // The Sports grid carries the header with it; every other view keeps it pinned.
+            // At rest the tiles sit 7 pt under the field, inside the soft edge's reach: it comes in as they pass under
+            // it, so it never washes their tops on a still page. Written only while it changes.
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
-                travel.points = carries ? y : 0
+                let shown = mode == .rest ? min(max(y, 0), SearchMetric.softEdge) : SearchMetric.softEdge
+                if scrolled.points != shown { scrolled.points = shown }
             }
             .id(mode)
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: SearchMetric.enterRise)),
                                     removal: .identity))
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: mode)
-        .onChange(of: mode) {
-            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1)) { travel.points = 0 }
-        }
     }
 
     @ViewBuilder private var modeBody: some View {
         switch mode {
         case .rest:
             SearchAtRest()
-        case .wall:
-            LogoWall(items: model.row(.business))
-        case .sports:
-            SportsGrid()
-        case .schools:
-            SchoolsGrid()
-        case .calendar:
-            EventCalendarView()
-        case .groups(let kind):
-            let items = model.row(kind)
-            let title = SearchPage.sectionTitle(kind)
-            let groups = items.reduce(into: [String]()) { if !$0.contains($1.group ?? title) { $0.append($1.group ?? title) } }
-            ForEach(groups, id: \.self) { group in
-                shelf(kind, group, items.filter { ($0.group ?? title) == group })
-            }
         case .recents:
             let recents = model.recents(in: model.chip)
             // A first visit is never a blank page: Nextdoor's Trending chips, under All only (search-helpful 03).
@@ -533,19 +523,6 @@ struct SearchPage: View {
                 ForEach(matches) { ItemRow(item: $0) }
                 PeopleResults(state: people)
             }
-        }
-    }
-
-    /// A row: its title, real while the places load, then its tiles or their stand-ins.
-    @ViewBuilder
-    private func shelf(_ kind: SearchItem.Kind, _ title: String, _ items: [SearchItem]? = nil) -> some View {
-        let items = items ?? model.row(kind)
-        if model.isLoading(kind) {
-            ShelfTitle(title: title, shelf: nil)
-            ShelfSkeleton(kind: kind)
-        } else if !items.isEmpty {
-            ShelfTitle(title: title, shelf: SearchShelf(kind: kind, title: title, items: items))
-            Shelf(kind: kind, items: items)
         }
     }
 
@@ -592,9 +569,11 @@ struct SearchPage: View {
         model.people.search(model.chip == .all ? model.words : "")
     }
 
+    /// Back to rest, its pill back to All, so Search at rest always shows the tiles.
     private func cancel() {
         model.searching = false
         model.words = ""
+        model.chip = .all
         fieldFocused = false
     }
 
@@ -619,7 +598,8 @@ struct SearchPage: View {
     private static var debugSearching: Bool {
         LaunchFlags.has(.searchFocus) || debugWords != nil
     }
-    /// `-pill-cycle`: the pills tapped in turn every 2.5 s, each timed by `-frame-gap-log` (BP app tab-lag 02).
+    /// `-pill-cycle`: the field in use, so the pills show, and the pills tapped in turn every 2.5 s, each timed by
+    /// `-frame-gap-log` (BP app tab-lag 02).
     private func cyclePills(_ index: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             let chips = model.chips
@@ -629,7 +609,10 @@ struct SearchPage: View {
             cyclePills(index + 1)
         }
     }
-    /// `-search-chip <all|calendar|businesses|sports|events>`: opens on that filter.
+    /// Once a launch, so coming back to Search doesn't push the page again.
+    private static var debugChipOpened = false
+    /// `-search-chip <all|calendar|businesses|sports|schools|events>`: pushes that tile's page; with `-search-focus` or
+    /// `-search-words`, picks that pill instead.
     private static var debugChip: SearchChip? {
         LaunchFlags.value(.searchChip).flatMap { name in SearchChip.allCases.first { $0.title.lowercased() == name || "\($0)" == name } }
     }
@@ -827,7 +810,7 @@ struct LetterDisc: View {
 
 /// Every business logo, cut out and bare on the page. A letter disc only for an item with no logo;
 /// `SearchModel.row(.business)` keeps those off the wall (Jesse, 2026-12-16).
-private struct LogoWall: View {
+struct LogoWall: View {
     let items: [SearchItem]
 
     var body: some View {

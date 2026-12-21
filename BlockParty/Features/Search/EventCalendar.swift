@@ -236,7 +236,10 @@ enum EventCalendar {
 /// The Event calendar on its own page from the Friends tab's week (five-tabs 13): over the tab bar as every page
 /// the app opens, its back chevron on the page's white, no search field or pills, open on the week's day.
 struct EventCalendarPage: View {
-    let day: Date
+    /// The day it opens on; nil is today.
+    var day: Date? = nil
+    /// Its title in the bar: Search's tile gives one (BP app backlog 89); the Friends tab's week, none.
+    var title: String? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -245,11 +248,19 @@ struct EventCalendarPage: View {
                 .padding(.bottom, YouMetric.emptyLine)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack {
-                BackButton { dismiss() }
-                Spacer()
+            ZStack {
+                if let title {
+                    Text(title)
+                        .font(.displaySemi(17))
+                        .foregroundStyle(Hue.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                HStack {
+                    BackButton { dismiss() }
+                    Spacer()
+                }
+                .padding(.leading, PageMetric.backLead)
             }
-            .padding(.leading, PageMetric.backLead)
             .frame(height: PageMetric.bar)
             // The bar keeps its own touches: the fade behind it is only a picture now (five-tabs 14), and a tap here
             // fell through to a row scrolled under the bar's grey. Behind the arrow, so VoiceOver's arrow stays its own

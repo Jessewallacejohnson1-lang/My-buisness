@@ -1,0 +1,237 @@
+//
+//  SearchTiles.swift
+//  Block Party — Search's photo tiles (BP app backlog 89): with nothing typed, the pills' five pages as photo tiles
+//  under the field, as Nextdoor's Search has them, the Event calendar standing two rows tall at the left. A tile's
+//  photo fills it and fades from its foot into its own dark, its word at the foot's left; each tile wears one of its
+//  photos a day, all five changing at the town's midnight. A tap pushes that pill's page (`SearchTilePage`), the
+//  app's back-arrow page with no field and no pills.
+//
+//  Reference: Nextdoor's Search (BP app `references/search-tiles/ref-nextdoor.jpg`); the mock Jesse passed,
+//  `references/search-tiles/mock.html#e` (round 8, "yes to all add to build list", 2026-12-20).
+//
+
+import SwiftUI
+
+nonisolated extension SearchMetric {
+    /// The tiles 7 pt under the field, the map 16 under them (the mock's).
+    static let tilesTop: CGFloat = 7
+    static let tilesMapGap: CGFloat = 16
+    /// Two across, 10 pt apart; a short tile 72 pt tall, the Event calendar two rows and the gap (154).
+    static let tileGap: CGFloat = 10
+    static let tile: CGFloat = 72
+    static let tallTile: CGFloat = tile * 2 + tileGap
+    /// The word: 14 pt in, 12 from the right, 10 pt off the foot (12 on the tall tile), 16 pt (18 on the tall tile),
+    /// Nextdoor's size, measured.
+    static let tileWordLead: CGFloat = 14
+    static let tileWordTrail: CGFloat = 12
+    static let tileWordFoot: CGFloat = 10
+    static let tallTileWordFoot: CGFloat = 12
+    static let tileWord: CGFloat = 16
+    static let tallTileWord: CGFloat = 18
+    /// From the header's foot to the content at rest: the field's foot, with no pills under it.
+    static let fieldFoot: CGFloat = sportsTitle + sportsFieldTop + sportsFieldHeight
+}
+
+/// A tile's photos, one a day, and how each sits in its tile.
+nonisolated enum SearchTile {
+    struct Photo: Equatable {
+        /// `search-tile-<name>.jpg` in the app; its foot colour is `Hue.searchTileFoot[name]`.
+        let name: String
+        /// Where the photo is held when its tile cuts it, as CSS's `object-position`: 0 the left or top, 1 the right or foot.
+        let x: CGFloat
+        let y: CGFloat
+    }
+
+    /// Each pill's photos, first to last (the ticket's table). The dusk shot waits for its photographer's yes.
+    static func photos(_ chip: SearchChip) -> [Photo] {
+        switch chip {
+        case .all: []
+        case .calendar: [Photo(name: "calendar-fair", x: 0.5, y: 0.5), Photo(name: "calendar-parade", x: 0.5, y: 0.5)]
+        case .businesses: [Photo(name: "businesses-baskets", x: 0.5, y: 0.15), Photo(name: "businesses-middy", x: 0.4, y: 0.08),
+                           Photo(name: "businesses-badhabit", x: 0.5, y: 0.12)]
+        case .sports: [Photo(name: "sports-goalie", x: 0.5, y: 0.28), Photo(name: "sports-dunk", x: 0.5, y: 0.12),
+                       Photo(name: "sports-football", x: 0.5, y: 0.12)]
+        case .schools: [Photo(name: "schools-bus", x: 0.5, y: 0.18), Photo(name: "schools-sju", x: 0.5, y: 0.15),
+                        Photo(name: "schools-sjcs", x: 0.5, y: 0.45)]
+        case .events: [Photo(name: "events-rocktoberfest", x: 0.5, y: 0.92), Photo(name: "events-stone", x: 0.5, y: 0.38),
+                       Photo(name: "events-bingo", x: 0.5, y: 0.3)]
+        }
+    }
+
+    /// The town's day count: the same all day, one more at each of the town's midnights.
+    static func day(_ now: Date) -> Int {
+        Town.gregorian.ordinality(of: .day, in: .era, for: now) ?? 0
+    }
+
+    /// The photo a tile wears on `now`'s day: the day count round its photos, so every tile changes at midnight, in step.
+    static func photo(_ chip: SearchChip, on now: Date) -> Photo? {
+        let photos = photos(chip)
+        return photos.isEmpty ? nil : photos[day(now) % photos.count]
+    }
+}
+
+/// The tiles: the pills worth showing, All left out. With all five the Event calendar stands tall at the left,
+/// Businesses and Sports at its right, Schools and Events under; with fewer they fill two columns in order.
+struct SearchTiles: View {
+    let now: Date
+    @Environment(SearchModel.self) private var model
+
+    var body: some View {
+        let chips = model.chips.filter { $0 != .all }
+        Group {
+            if chips.first == .calendar, chips.count == 5 {
+                VStack(spacing: SearchMetric.tileGap) {
+                    HStack(alignment: .top, spacing: SearchMetric.tileGap) {
+                        tile(chips[0], tall: true)
+                        VStack(spacing: SearchMetric.tileGap) {
+                            tile(chips[1])
+                            tile(chips[2])
+                        }
+                    }
+                    HStack(spacing: SearchMetric.tileGap) {
+                        tile(chips[3])
+                        tile(chips[4])
+                    }
+                }
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.tileGap), count: 2),
+                          spacing: SearchMetric.tileGap) {
+                    ForEach(chips, id: \.self) { tile($0) }
+                }
+            }
+        }
+        .padding(.horizontal, SearchMetric.side)
+        .padding(.top, SearchMetric.tilesTop)
+        // The map keeps its own 14 pt over it.
+        .padding(.bottom, SearchMetric.tilesMapGap - NowMapFrame.top)
+    }
+
+    private func tile(_ chip: SearchChip, tall: Bool = false) -> some View {
+        PhotoTile(chip: chip, photo: SearchTile.photo(chip, on: now), tall: tall)
+    }
+}
+
+/// One tile: its photo filling it, faded from the foot into the photo's own dark, the pill's word over the foot. It
+/// takes the Picture press and pushes its pill's page.
+private struct PhotoTile: View {
+    let chip: SearchChip
+    let photo: SearchTile.Photo?
+    let tall: Bool
+
+    private var foot: Color { photo.flatMap { Hue.searchTileFoot[$0.name] } ?? Hue.poster }
+
+    var body: some View {
+        NavigationLink(value: chip) {
+            ZStack(alignment: .bottomLeading) {
+                foot
+                if let photo { FocusedPhoto(photo: photo).pictureGrows() }
+                LinearGradient(stops: fade, startPoint: .bottom, endPoint: .top)
+                Text(chip.title)
+                    .font(.tileWord(tall ? SearchMetric.tallTileWord : SearchMetric.tileWord))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .padding(.leading, SearchMetric.tileWordLead)
+                    .padding(.trailing, SearchMetric.tileWordTrail)
+                    .padding(.bottom, tall ? SearchMetric.tallTileWordFoot : SearchMetric.tileWordFoot)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: tall ? SearchMetric.tallTile : SearchMetric.tile)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+        }
+        .buttonStyle(.press(.picture(corner: Radius.tile)))
+        .accessibilityLabel(chip.title)
+    }
+
+    /// The mock's fade: on a short tile the photo's dark at the foot, 66% a third of the way up, gone by 80%; on the
+    /// tall one 70% a fifth of the way up, gone by half.
+    private var fade: [Gradient.Stop] {
+        let (mid, at, gone) = tall ? (0.7, 0.2, 0.52) : (0.66, 0.36, 0.8)
+        return [.init(color: foot, location: 0), .init(color: foot.opacity(mid), location: at),
+                .init(color: foot.opacity(0), location: gone)]
+    }
+}
+
+/// A bundled photo filling its frame, held at its `x`, `y` as CSS's `object-position` holds it.
+private struct FocusedPhoto: View {
+    let photo: SearchTile.Photo
+
+    var body: some View {
+        GeometryReader { box in
+            if let image = UIImage(named: "search-tile-\(photo.name).jpg"), image.size.width > 0, image.size.height > 0 {
+                let scale = max(box.size.width / image.size.width, box.size.height / image.size.height)
+                let shown = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                Image(uiImage: image)
+                    .resizable()
+                    .frame(width: shown.width, height: shown.height)
+                    .offset(x: -(shown.width - box.size.width) * photo.x, y: -(shown.height - box.size.height) * photo.y)
+                    .frame(width: box.size.width, height: box.size.height, alignment: .topLeading)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - The page a tile opens
+
+/// A tile's page, pushed from the right as every page is: the app's top bar with the tile's word and the back arrow, no
+/// field, no pills, and under it what that pill showed in place before the tiles. Sports and Schools stay dark.
+struct SearchTilePage: View {
+    let chip: SearchChip
+    @State private var tilt = PhoneTilt()
+    @Environment(SearchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if chip == .calendar {
+            EventCalendarPage(title: chip.title)
+        } else {
+            ZStack(alignment: .top) {
+                Hue.paper.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, PageMetric.bar)
+                        .padding(.bottom, SearchMetric.tabBarClearance)
+                }
+                PageBar(title: chip.title) { dismiss() }
+            }
+            .environment(\.colorScheme, chip.isDark ? .dark : scheme)
+            .following(tilt)
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch chip {
+        case .businesses: LogoWall(items: model.row(.business))
+        case .sports: SportsGrid()
+        case .schools: SchoolsGrid()
+        case .events: KindShelves(kind: .event)
+        case .all, .calendar: EmptyView()
+        }
+    }
+}
+
+/// A kind's rows, one per group its items name (the Events pill's), each titled, as the pill showed them in place.
+private struct KindShelves: View {
+    let kind: SearchItem.Kind
+    @Environment(SearchModel.self) private var model
+
+    var body: some View {
+        let items = model.row(kind)
+        let title = SearchPage.sectionTitle(kind)
+        let groups = items.reduce(into: [String]()) { if !$0.contains($1.group ?? title) { $0.append($1.group ?? title) } }
+        ForEach(groups, id: \.self) { group in
+            let shelf = items.filter { ($0.group ?? title) == group }
+            if model.isLoading(kind) {
+                ShelfTitle(title: group, shelf: nil)
+                ShelfSkeleton(kind: kind)
+            } else {
+                ShelfTitle(title: group, shelf: SearchShelf(kind: kind, title: group, items: shelf))
+                Shelf(kind: kind, items: shelf)
+            }
+        }
+    }
+}

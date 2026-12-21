@@ -30,7 +30,8 @@ struct SearchAtRest: View {
             let cards = model.events.compactMap(\.card)
             let forYou = loading ? [] : SearchOpening.forYou(cards, order: order, now: now)
             VStack(alignment: .leading, spacing: 0) {
-                // The map first (happening-now 09), on the map's own clock.
+                // The tiles first (backlog 89), then the map (happening-now 09), on the map's own clock.
+                SearchTiles(now: context.date)
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
                 if townFeed.failed && townFeed.entries == nil {
                     // Nothing read and the read failed: the Town feed's words, until the next visit reads again.
