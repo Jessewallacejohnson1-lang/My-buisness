@@ -147,7 +147,8 @@ struct FriendsFacesRow: View {
                         .accessibilityLabel("Add \(contact.name) as a friend")
                 } else {
                     NavigationLink(value: neighbor) { photo }
-                        .accessibilityLabel(relation == .sent ? "\(contact.name), request sent" : contact.name)
+                        .accessibilityLabel(relation == .sent ? "\(contact.name), request sent"
+                                            : relation == .received ? "\(contact.name) asked to be your friend" : contact.name)
                 }
             }
             .buttonStyle(.press(.squish))
@@ -195,8 +196,9 @@ struct FriendsFacesRow: View {
             }
             let send = FriendsFacesPick.send(all)
             let found = await ContactsKept.forRow(account) {
-                send.emails.isEmpty && send.phones.isEmpty ? []
-                    : try await CommunityAPI(.app).matchContacts(emails: send.emails, phones: send.phones)
+                guard !(send.emails.isEmpty && send.phones.isEmpty) else { return [] }
+                // Its own task, so leaving the tab mid-check doesn't drop an answer the server has counted: it's kept.
+                return try await Task { try await CommunityAPI(.app).matchContacts(emails: send.emails, phones: send.phones) }.value
             }
             contacts = FriendsFacesPick.faces(all, found: found)
             reading = false

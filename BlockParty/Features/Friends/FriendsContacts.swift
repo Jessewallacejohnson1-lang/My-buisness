@@ -116,13 +116,9 @@ enum ContactsKept {
         let tried = "contactsRowTried." + account
         guard kept?.day != today, keep.string(forKey: tried) != today else { return kept?.found ?? [] }
         keep.set(today, forKey: tried)
-        do {
-            return try await check().map { Found(code: $0.code, neighbor: $0.neighbor) }
-        } catch {
-            // Left mid-check: the next visit checks again.
-            if Task.isCancelled { keep.removeObject(forKey: tried) }
-            return kept?.found ?? []
-        }
+        // Tried today even when left mid-check: the server counts a check as it starts.
+        guard let fresh = try? await check() else { return kept?.found ?? [] }
+        return fresh.map { Found(code: $0.code, neighbor: $0.neighbor) }
     }
 
     private static func write(_ kept: Kept, _ account: String, _ keep: UserDefaults) {
@@ -174,7 +170,8 @@ final class ContactsMatch {
     /// Asks the server and splits the contacts. Apart from `load` so tests drive it with contacts.
     func show(_ contacts: [PhoneContact]) async {
         let sorted = contacts.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        let send = ContactCodes.payload(sorted)
+        // The faces row's contacts first: the row trusts today's kept match (friends 22).
+        let send = FriendsFacesPick.send(sorted)
         do {
             let found = send.emails.isEmpty && send.phones.isEmpty ? [] : try await match(send.emails, send.phones)
             state = .ready(onApp: found.map(\.neighbor),
@@ -203,7 +200,7 @@ final class ContactsMatch {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         // ponytail: the server sends at most 200 matches, A to Z, from 2000 codes, so in a very
         // big book a newcomer late in the alphabet can be missed. Sort by join date server-side if so.
-        let send = ContactCodes.payload(contacts)
+        let send = FriendsFacesPick.send(contacts)
         guard !(send.emails.isEmpty && send.phones.isEmpty),
               let found = try? await CommunityAPI(.app).matchContacts(emails: send.emails, phones: send.phones)
         else { return nil }
