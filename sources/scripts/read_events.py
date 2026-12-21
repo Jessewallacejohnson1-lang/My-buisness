@@ -1026,6 +1026,9 @@ SPORT_WORDS = {"Cross Country Running": "Cross Country", "Swimming and Diving": 
 NAMED = re.compile(r"\b(meet|tournament|tourney|invite|invitational|championships?|classic|jamboree|scrimmage|"
                    r"relays|section|conference|clc|true team|tri|triangular|quad|quadrangular|individuals|race|festival|"
                    r"showcase|show|competition|state)\b", re.I)
+# A wrestling dual or duals day is a meet here too ("Dual", "Kiffmeyer Duels"; town-feed 94). Not in NAMED: team_seasons
+# keeps a scored "Dual" in a team's record.
+DUALS = re.compile(r"\bdu[ae]ls?\b", re.I)
 PLAYOFF = re.compile(r"\b(section|state|true team|championships?|playoffs?)\b", re.I)
 # The league lists varsity games; a row naming only a lower level, or a practice, is left out.
 LOWER = re.compile(r"\b(jv|junior varsity|c-?squad|b-?squad|9th|freshman|practice|tryouts?)\b", re.I)
@@ -1075,7 +1078,7 @@ def league_listings(rows, sports, entry, src, today):
             continue
         day = datetime.strptime(r["event_date"], "%m/%d/%Y").date()
         mine, other = (r.get("school_name") or "").strip() or team, (r.get("opponent") or "").strip()
-        named = bool(NAMED.search(other))
+        named = bool(NAMED.search(other) or DUALS.search(other))
         n = None
         if not named and not {mine.lower(), other.lower()} & PLACEHOLDERS:
             pair = (a, frozenset((mine.lower(), other.lower())))
@@ -1108,7 +1111,10 @@ def games(listings, today):
     here, which nobody could follow."""
     left = {"outside": 0, "waiting": 0, "lower": 0, "unplaced": set()}
     kept = []
+    there = Counter((l["lister"], l["day"], l["activity"], l["venue"]) for l in listings)
     for l in listings:
+        if l["opponent"].lower() == "dual" and there[(l["lister"], l["day"], l["activity"], l["venue"])] > 1:
+            continue  # "Dual" beside the school's own row for it is that game: Royalton and Kimball, Jan 12 (town-feed 94)
         if LOWER.search(l["opponent"]) and not VARSITY.search(l["opponent"]):
             left["lower"] += 1
         elif l["venue"] not in NEARBY:
@@ -2730,6 +2736,33 @@ def t_league_meet_is_its_hosts_followers():
     assert [i["meet_teams"] for i in read({"team": "Kimball Area"})] == [["kimball"]], "its host alone"
 
 
+def t_league_dual_is_no_team():
+    """The league lists a wrestling dual with "Dual" as the opponent, and a duals day by its name: the reader made
+    "Royalton Wrestling vs Dual" and "Tech Wrestling vs Kiffmeyer Duels" (BP app town-feed 94). A dual beside the
+    school's own row for it (Royalton and Kimball, Jan 12) is that game; alone (Royalton and Holdingford, Jan 5) it is
+    a meet; Kiffmeyer Duels is a meet."""
+    sports = {154: ("Wrestling", "Wrestling", "2026-11-16", "2027-03-07")}
+    day = date(2026, 12, 21)
+
+    def read(rows):
+        out = []
+        for school, team, opponent, date_, venue in rows:
+            out += league_listings([{"mshsl_activity_id": 154, "event_date": date_, "event_time": "6:00 PM",
+                                     "school_name": team, "opponent": opponent, "location": venue}],
+                                   sports, {"_name": school}, {"url": "u", "team": team}, day)
+        return [(i["title"], "game" in i) for i in games(out, day)[0]]
+    roy, kim, hold = "Royalton High School", "Kimball Area High School", "Holdingford High School"
+    assert read([(kim, "Kimball Area", "Dual", "01/12/2027", roy), (roy, "Royalton", "Dual", "01/12/2027", roy),
+                 (kim, "Kimball Area", "Royalton/Upsala", "01/12/2027", roy),
+                 (roy, "Royalton/Upsala", "Kimball Area", "01/12/2027", roy)]) == [
+        ("Royalton-Upsala Wrestling vs Kimball", True)], "Jan 12: the game alone"
+    assert read([(hold, "Holdingford", "Dual", "01/05/2027", roy), (roy, "Royalton", "Dual", "01/05/2027", roy)]) == [
+        ("Dual: Wrestling", False)], "Jan 5: one meet, no team called Dual"
+    assert read([(s, t, "Kiffmeyer Duels", "01/09/2027", "St. Cloud Tech High School") for s, t in (
+        ("Apollo High School", "St. Cloud Apollo"), ("Tech High School", "St. Cloud Tech"))]) == [
+        ("Kiffmeyer Duels: Wrestling", False)]
+
+
 def t_bound_two_varsity_games_one_day():
     """Bound posted St. Cloud's JV hockey at Roseau (Jan 9, 11 AM) as varsity beside the varsity game at 1 PM; the
     league lists one varsity game that day (BP app data-audit 05, GM-05). Two varsity games of one activity between the
@@ -3460,7 +3493,7 @@ def t_town_teams():
 
 TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
-         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers,
+         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
          t_league_collegeville_and_rocori_gyms, t_title_keeps_the_host_when_the_co_op_shortens, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
