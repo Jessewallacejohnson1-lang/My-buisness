@@ -59,15 +59,21 @@ nonisolated enum SearchTile {
         }
     }
 
-    /// The town's day count: the same all day, one more at each of the town's midnights.
+    /// Town midnight on Jan 1, 2026: day 0.
+    private static let firstDay = Town.gregorian.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+
+    /// The town's day count: the same all day, one more at each of the town's midnights. Counted between town midnights,
+    /// as `ordinality(of: .day, in: .era)` stepped at midnight in Greenwich, 6 PM in St. Joseph.
     static func day(_ now: Date) -> Int {
-        Town.gregorian.ordinality(of: .day, in: .era, for: now) ?? 0
+        Town.gregorian.dateComponents([.day], from: firstDay, to: Town.gregorian.startOfDay(for: now)).day ?? 0
     }
 
     /// The photo a tile wears on `now`'s day: the day count round its photos, so every tile changes at midnight, in step.
     static func photo(_ chip: SearchChip, on now: Date) -> Photo? {
         let photos = photos(chip)
-        return photos.isEmpty ? nil : photos[day(now) % photos.count]
+        guard !photos.isEmpty else { return nil }
+        // Never negative, for a clock set before day 0.
+        return photos[(day(now) % photos.count + photos.count) % photos.count]
     }
 }
 
@@ -224,6 +230,11 @@ private struct KindShelves: View {
         let items = model.row(kind)
         let title = SearchPage.sectionTitle(kind)
         let groups = items.reduce(into: [String]()) { if !$0.contains($1.group ?? title) { $0.append($1.group ?? title) } }
+        // Opened before any is read: a row's shapes, never a blank page (design.md, Loading).
+        if groups.isEmpty && model.isLoading(kind) {
+            ShelfSkeleton(kind: kind)
+                .padding(.top, SearchMetric.titleTop)
+        }
         ForEach(groups, id: \.self) { group in
             let shelf = items.filter { ($0.group ?? title) == group }
             if model.isLoading(kind) {

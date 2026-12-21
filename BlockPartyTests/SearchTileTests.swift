@@ -7,6 +7,7 @@
 import XCTest
 @testable import BlockParty
 
+@MainActor
 final class SearchTileTests: XCTestCase {
 
     /// A moment in the town's own time.
@@ -39,6 +40,11 @@ final class SearchTileTests: XCTestCase {
     func testTheDayTheClocksGoBackIsOneDay() {
         XCTAssertEqual(SearchTile.day(town(2026, 11, 1, 0, 30)), SearchTile.day(town(2026, 11, 1, 23, 30)))
         XCTAssertEqual(SearchTile.day(town(2026, 11, 2, 0, 0)), SearchTile.day(town(2026, 11, 1, 0, 30)) + 1)
+    }
+
+    /// A phone whose clock reads a day before the count began still gets a photo.
+    func testADayBeforeTheCountStillHasAPhoto() {
+        XCTAssertNotNil(SearchTile.photo(.events, on: town(2025, 6, 1, 12)))
     }
 
     /// Every photo is in the app, and has its foot colour.

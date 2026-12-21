@@ -479,6 +479,8 @@ struct SearchPage: View {
                                     removal: .identity))
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: mode)
+        // Each view's scroll starts at its top: at rest the soft edge waits up, elsewhere it is in place.
+        .onChange(of: mode, initial: true) { scrolled.points = mode == .rest ? 0 : SearchMetric.softEdge }
     }
 
     @ViewBuilder private var modeBody: some View {

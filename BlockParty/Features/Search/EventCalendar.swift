@@ -248,18 +248,16 @@ struct EventCalendarPage: View {
                 .padding(.bottom, YouMetric.emptyLine)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            ZStack {
+            Group {
                 if let title {
-                    Text(title)
-                        .font(.displaySemi(17))
-                        .foregroundStyle(Hue.ink)
-                        .accessibilityAddTraits(.isHeader)
+                    PageBar(title: title) { dismiss() }
+                } else {
+                    HStack {
+                        BackButton { dismiss() }
+                        Spacer()
+                    }
+                    .padding(.leading, PageMetric.backLead)
                 }
-                HStack {
-                    BackButton { dismiss() }
-                    Spacer()
-                }
-                .padding(.leading, PageMetric.backLead)
             }
             .frame(height: PageMetric.bar)
             // The bar keeps its own touches: the fade behind it is only a picture now (five-tabs 14), and a tap here
