@@ -302,7 +302,7 @@ struct SJMapView: View {
         // The row's height under the safe area, the view behind it grown up to the screen's top: a fixed height that
         // ignores the safe area moves up into it instead.
         Color.clear
-            .frame(height: 8 + 44)
+            .frame(height: MapFit.topBar)
             .frame(maxWidth: .infinity)
             .background { TouchStop(onPull: { pull = $0 }, onLetGo: letGo).ignoresSafeArea(edges: .top) }
             .accessibilityHidden(true)
