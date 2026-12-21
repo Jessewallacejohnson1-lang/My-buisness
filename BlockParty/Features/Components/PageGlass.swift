@@ -67,10 +67,10 @@ extension EnvironmentValues {
 
 /// The ground of a page on glass, to the screen's edges, still while the page scrolls: `picture` blown up, blurred,
 /// stronger in colour and darkened; Block Party's fixed colour until it lands, or with none. A picture that lands
-/// later fades in over the colour.
+/// later fades in over the colour, or over the picture before it, which stays until then.
 struct GlassGround: View {
     let picture: URL?
-    /// The picture that has landed: a new one fades in again.
+    /// The picture that has landed: a new one fades in over it.
     @State private var landed: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -78,14 +78,9 @@ struct GlassGround: View {
         GeometryReader { proxy in
             ZStack {
                 GlassMetric.ground
+                if let landed, landed != picture { photo(landed, in: proxy.size) }
                 if let picture {
-                    FeedCardURLPhoto(url: picture, onReady: { landed = picture }, loadingFill: .clear, centered: true)
-                        .frame(width: proxy.size.width * GlassMetric.pictureScale,
-                               height: proxy.size.height * GlassMetric.pictureScale)
-                        .saturation(GlassMetric.saturation)
-                        .blur(radius: GlassMetric.blur, opaque: true)
-                        .overlay { Hue.glassScrim.opacity(GlassMetric.scrim) }
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    photo(picture, in: proxy.size)
                         .opacity(landed == picture ? 1 : 0)
                         .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: landed)
                 }
@@ -96,6 +91,15 @@ struct GlassGround: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func photo(_ url: URL, in size: CGSize) -> some View {
+        FeedCardURLPhoto(url: url, onReady: { if url == picture { landed = url } }, loadingFill: .clear, centered: true)
+            .frame(width: size.width * GlassMetric.pictureScale, height: size.height * GlassMetric.pictureScale)
+            .saturation(GlassMetric.saturation)
+            .blur(radius: GlassMetric.blur, opaque: true)
+            .overlay { Hue.glassScrim.opacity(GlassMetric.scrim) }
+            .frame(width: size.width, height: size.height)
     }
 }
 

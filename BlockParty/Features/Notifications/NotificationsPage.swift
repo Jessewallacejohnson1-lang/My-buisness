@@ -101,9 +101,10 @@ struct NotificationsPage: View {
     }
 
     var body: some View {
+        let now = Date()
+        let sections = sections(now: now)
+        let ground = BellRow.ground(sections.flatMap(\.rows), now: now, town: townFeed.events)
         ZStack(alignment: .top) {
-            let now = Date()
-            let ground = BellRow.ground(sections(now: now).flatMap(\.rows), now: now, town: townFeed.events)
             GlassGround(picture: ground)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -122,11 +123,10 @@ struct NotificationsPage: View {
                             .padding(.horizontal, FriendsMetric.side)
                             .padding(.top, 6)
                     }
-                    let now = Date()
                     let items = inbox.recent(now: now)
                     // Nothing read yet and nothing kept on the phone: the rows' own shape, shimmering.
                     if notices.list == nil && !notices.failed && items.isEmpty && notices.named.isEmpty { LoadingNotices() }
-                    ForEach(sections(now: now), id: \.title) { section in
+                    ForEach(sections, id: \.title) { section in
                         Text(section.title)
                             .font(.displaySemi(16))
                             .foregroundStyle(look.ink)
@@ -179,7 +179,7 @@ struct NotificationsPage: View {
             FriendsTitleBar(title: "Notifications", titleUnder: titleUnder, alwaysTitle: isEmpty)
                 .accessibilitySortPriority(1)
         }
-        .glassClockBand(BellRow.ground(sections(now: Date()).flatMap(\.rows), now: Date(), town: townFeed.events))
+        .glassClockBand(ground)
         // Nothing yet: the Reference's bell and one line, once the read has answered; never over
         // what the phone kept.
         .overlay {
