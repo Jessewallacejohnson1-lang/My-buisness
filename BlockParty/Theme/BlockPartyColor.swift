@@ -420,7 +420,7 @@ nonisolated enum Hue {
     static let podium        = Color(hex: 0xFFD34D)
     /// A page on glass (BP app backlog 92, Luma's, `references/profile-glass/`): a neighbour's Profile and Notifications.
     /// Its words are white (`PageGlass` sets how much); with no picture it lies on Block Party's fixed colour, a fall
-    /// from violet to night blue; a date tile's month is a soft coral. The same in both appearances.
+    /// from violet to night blue; a date tile's month is a soft red. The same in both appearances.
     static let glassInk        = Color(hex: 0xFFFFFF)
     static let glassGroundTop  = Color(hex: 0x3B2A6E)
     static let glassGroundMid  = Color(hex: 0x2A2F66)
