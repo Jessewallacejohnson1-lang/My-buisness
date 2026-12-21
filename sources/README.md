@@ -324,10 +324,17 @@ rewrite a rule's line when Jesse changes it.
   only (`write_judged.plan`). A listing with its own id still updates when it drops its time.
 - 2026-12-21 — **The host's newest post wins over its own listing** when the post comes from the host and names the
   Event's day (Jesse: "yes", BP app agent-architecture 20; Magic the Gathering's 6:30 PM post over the campus
-  calendar's 6 PM). Every new day or start goes through one rule, `main_source.time_rule`: a saved show is never
-  dropped, no move makes a copy, and only a newer post puts back what a post replaced. The fix leaves the stamp
-  (`main_source.write_time`, backlog 55), so the next re-read keeps it. **Supersedes**, for times only, "go closest to
-  main source" of 2026-12-09: the listing still settles two checks that disagree.
+  calendar's 6 PM). Every new day or start, from the parts step, the feed judges or the morning's `[check]` settle,
+  goes through one rule, `main_source.time_rule`: a saved show is never dropped, no move makes a copy, only a newer
+  post puts back what a post replaced, and a fix Sunday's follow-up makes again yields to a post its host made since.
+  The fix leaves the stamp (`main_source.write_time`, backlog 55), so the next re-read keeps it. A saved part goes only
+  when the page or post it came from, read again by both helpers, no longer gives it; a read that lacks it keeps it.
+  **Supersedes**, for times only, "go closest to main source" of 2026-12-09: the listing still settles two checks
+  that disagree.
+- 2026-12-21 — **Two separate checks agree through one module**, `scripts/two_checks.py` (BP app agent-architecture
+  C), by one of three rules: `both` (each says yes or agree; anything else is no), `lower` (each gives a level, the
+  lowest counts) and `same` (each gives a value; only one they all give counts). A check down means no verdict, the
+  item waits. Splits are kept in `private.two_check_splits`, whose `settle` holds the rule's name.
 
 ---
 

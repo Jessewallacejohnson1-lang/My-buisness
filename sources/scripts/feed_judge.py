@@ -397,10 +397,14 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
             say[k] = (*got, None, None)
             listed.add(k)
     for k, d in say.items():  # a new day or start goes through the one time rule (agent-architecture 20): a saved show is
-        if db and d[0] == "fixed" and d[2] and laid[k].get("row"):  # never dropped, the host's post wins, no copy
+        if d[0] == "fixed" and d[2] and laid[k].get("row"):  # never dropped, the host's post wins, no copy
             it = laid[k]
+            if not db:  # a dry run with no database can't read the saved shows, stamps or copies the rule needs
+                if {"event_date", "start_time"} & set(d[2]):
+                    say[k] = (d[0], f"{d[1]} (the time rule not checked: a dry run reads no database)", *d[2:])
+                continue
             fix, no = main_source.time_rule(db, {**it["row"], "id": it["id"], "source_name": it["host"]}, d[2],
-                                            "listing" if k in listed else "judges")
+                                            main_source.BY_LISTING if k in listed else main_source.BY_JUDGES)
             say[k] = ("differ", f"{no}, left on {it['shown'].get('day')} {it['shown'].get('start') or ''}".rstrip() + f": {d[1]}",
                       None, None, None) if no else (d[0], d[1], fix, *d[3:])
     acts = [k for k, d in say.items() if d[0] in ("fixed", "taken out")]
@@ -435,8 +439,9 @@ def report_lines(db, today):
     """The morning report's: every verdict but the fine ones since the last report, what was done first (morning.py finish)."""
     last = db.rest("GET", f"morning_reports?select=saved_at&day=lt.{today}&order=day.desc&limit=1") or []
     since = last[0]["saved_at"] if last else datetime.combine(today, datetime.min.time(), LOCAL).isoformat()
-    # The time rule's stamps for the parts step (main_source.write_time) are its own report lines, not the judges'.
-    mine = in_list(main_source.READ_AS.values())
+    # The time rule's stamps from the parts step and the [check] settle (main_source.write_time) are their own report
+    # lines, not the judges'.
+    mine = in_list(main_source.READ_AS[b] for b in (main_source.BY_POST, main_source.BY_LISTING))
     rows = db.rest("GET", f"feed_judgments?select=title,outcome,why&judged_at=gt.{quote(since)}&read_as=not.in.{mine}"
                           "&order=judged_at") or []
     if not rows:
@@ -557,6 +562,12 @@ def selftest():
         check(rows[0]["outcome"] == "differ", "two copies named: differ")
         lines, rows = run([copy], [copy], dry=True)
         check(not rows and "dry run" in lines[0], "a dry run writes nothing")
+        for name, rows in (("a", moves("2026-12-09")[0]), ("b", moves("2026-12-09")[1])):
+            (out / "feed-judge" / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+        with contextlib.redirect_stdout(io.StringIO()):
+            lines = keep(out, True, None)
+        check(any("Chapel Anniversary" in x and "the time rule not checked" in x for x in lines),
+              f"a dry run with no database never says a move is fixed that the live run's time rule would refuse: {lines}")
         # A judge gone wrong: five of five changed is held, and read again next time.
         global FEW
         few, FEW = FEW, 1

@@ -168,39 +168,51 @@ def settle(row, ask=None, read=fetch, feeds=(), moved_to=None):
     return change, got["page"]
 
 
-POST = "host post"  # read_as of the stamp a fix from the host's newest words leaves (event_parts: its quote names the
-                    # Event and its day, from the host's own page or post)
-READ_AS = {"post": POST, "listing": "host listing"}
+# Who found a new day or start, the one set of names time_rule and write_time take: the host's newest words naming the
+# Event and its day (event_parts), its host's own listing (settle), the two feed judges (feed_judge).
+BY = BY_POST, BY_LISTING, BY_JUDGES = "post", "listing", "judges"
+READ_AS = {BY_POST: "host post", BY_LISTING: "host listing", BY_JUDGES: "feed judges"}  # the read_as its stamp leaves
+POST = READ_AS[BY_POST]
+
+
+def q(v):
+    return urllib.parse.quote(str(v), safe="")
 
 
 def double_of(db, card, day):
     """The id of an approved Event from the same host, under the same title, already on `day`, or None: a move there
     makes a copy (BP app backlog 57, the Adoration; the Guitar Ensemble of 2026-12-08)."""
-    q = lambda v: urllib.parse.quote(str(v), safe="")
     got = db.rest("GET", f"club_events?select=id&status=eq.approved&source_name=eq.{q(card.get('source_name'))}"
                          f"&title=eq.{q(card['title'])}&event_date=eq.{day}&id=neq.{q(card['id'])}&limit=1") or []
     return got[0]["id"] if got else None
 
 
-def time_rule(db, card, fix, by, shows=()):
+def time_rule(db, card, fix, by, shows=(), made=None):
     """The one rule for a listed Event's new day or start (BP app agent-architecture 20): (the fix to write, None), or
-    (None, why not). `card`: the club_events row (id, title, source_name, event_date, start_time, all_day). `by`: "post"
-    (event_parts: the host's newest words, naming the Event and its day), "listing" (settle) or "judges" (feed_judge).
-    `shows`: the parts this run writes besides the saved ones, as ISO times.
+    (None, why not). `card`: the club_events row (id, title, source_name, event_date, start_time, all_day). `by`: who
+    found it, one of BY.
+    `shows`: the parts this run writes besides the saved ones, as ISO times. `made`: the day an earlier fix was first made,
+    when it is made again (event_parts' Sunday follow-up): that is no new word of the host's.
     - A saved show is never dropped: a card at one of its shows (event_parts) moves only to an earlier start, and that
       is no move (the old show still plays).
     - The host's post wins (Jesse, 2026-12-21): a day or start a post's fix replaced comes back only by a newer post,
-      never by the listing or the judges, while they still say what it replaced.
+      never by the listing or the judges, while they still say what it replaced. A fix made again yields to any post
+      its host made since.
     - No move makes a copy: the host's Event under this title already on the new day.
     A fix of the end alone passes. The caller writes it with write_time, which leaves the stamp."""
+    if by not in BY:
+        raise ValueError(f"no finder {by!r}: one of main_source.BY")
     keys = {"event_date", "start_time"} & set(fix)
     if not keys:
         return fix, None
-    q = lambda v: urllib.parse.quote(str(v), safe="")
     day, start = str(card["event_date"])[:10], None if card.get("all_day") else parse_clock(card.get("start_time"))
     new_day = str(fix.get("event_date", day))[:10]
     new_start = parse_clock(fix["start_time"]) if "start_time" in fix else start
-    if by != "post":
+    after = made and datetime.combine(date.fromisoformat(str(made)[:10]) + timedelta(1), time(0), LOCAL).isoformat()
+    if made and db.rest("GET", f"feed_judgments?select=judged_at&event_id=eq.{q(card['id'])}&outcome=eq.fixed"
+                               f"&read_as=eq.{q(POST)}&judged_at=gte.{q(after)}&limit=1"):
+        return None, f"its host's newer post moved it since {str(made)[:10]}"
+    if by != BY_POST:
         same = {"event_date": lambda a, b: str(a)[:10] == str(b)[:10], "start_time": lambda a, b: parse_clock(a) == parse_clock(b)}
         for s in db.rest("GET", f"feed_judgments?select=was&event_id=eq.{q(card['id'])}&outcome=eq.fixed"
                                 f"&read_as=eq.{q(POST)}") or []:
@@ -347,6 +359,17 @@ def selftest():
           == {"event_id": "m1", "title": "Magic the Gathering", "read_as": "host post", "outcome": "fixed",
               "fix": {"start_time": "6:30 PM"}} and len(wrote.calls[0][2]["p_row"]["why"]) == 600,
           "the fix goes through public.feed_judge, which leaves the stamp (backlog 55)")
+    for by in BY:
+        try:
+            got = write_time(FakeDb(answers={"rpc/feed_judge": "fixed"}), magic, {"end_at": None}, by, "x")
+        except KeyError as e:
+            got = f"KeyError {e}"
+        check(got == "fixed", f"write_time takes every finder in BY: {by}: {got}")
+    try:
+        time_rule(FakeDb(), magic, {"start_time": "6 PM"}, "posts")
+        check(False, "an unknown finder must be refused")
+    except ValueError:
+        check(True, "an unknown finder is refused, not read as a judge")
     print(f"{len(passed)} passed, {len(failed)} failed")
     return not failed
 

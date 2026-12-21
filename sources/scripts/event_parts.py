@@ -18,7 +18,9 @@ each quoting the host's words with that time, inside the Event's days. Never a g
 agent checks agreeing may write live). A part on the day, start and place of an Event already listed points at it
 (`same_as`) rather than making a double (Jesse, 2026-11-05). The part's day must be the host's too: the quote names its
 date, or a weekday the Event's days hold once, or the Event has one day only. Each Event read has its new parts
-written, then its old ones taken away; one only a helper named parts for is left as it was. A part with no end runs 1
+written, then the old ones from the pages and posts both helpers quoted again taken away (the host's newer words no
+longer give them); a part saved from words not read again stays (agent-architecture 20: no check drops a show another
+saved), and one only a helper named parts for is left as it was. A part with no end runs 1
 hour: get_event_parts applies it.
 
 Times (event-schedule 04; Jesse, 2026-12-07: "used in the process of creating events and does weekly checks and follow
@@ -241,7 +243,8 @@ def last_week(db, today):
     for r in db.rest("GET", f"morning_reports?select=day,report&day=gte.{today - timedelta(7)}&day=lt.{today}&order=day") or []:
         for line in (r.get("report") or "").splitlines():
             if m := TIME_FIXED.match(line):
-                fixed[m[2]] = {"title": m[1], "day": m[3], "start": m[4]}
+                fixed[m[2]] = {"title": m[1], "day": m[3], "start": m[4], "on": str(r["day"])[:10],
+                               "by": main_source.BY_LISTING if '"its host\'s own listing"' in line else main_source.BY_POST}
                 disagree.pop(m[2], None)
             elif m := TIMES_DISAGREE.match(line):
                 disagree[m[2]] = m[1]
@@ -652,9 +655,11 @@ def follow_up(db, again, now, today, dry_run, settle=main_source.settle):
             out.append(f"- Follow-up: {title}: last week's time fix came undone, and its host's own listing gives the "
                        f"card's {str(r['event_date'])[:10]} {r['start_time']} ({r['source_url']}); closed")
         else:
-            body, no = main_source.time_rule(db, r, {"event_date": f["day"], "start_time": f["start"]}, "post")
+            # Not a new post: last week's fix, under its own finder, yields to a post its host made since (made=).
+            by = f.get("by", main_source.BY_POST)
+            body, no = main_source.time_rule(db, r, {"event_date": f["day"], "start_time": f["start"]}, by, made=f.get("on"))
             if not no and not dry_run:
-                got = main_source.write_time(db, r, body, "post", f"Time fixed again, last week's: {f['day']} {f['start']}")
+                got = main_source.write_time(db, r, body, by, f"Time fixed again, last week's: {f['day']} {f['start']}")
                 no = None if got == "fixed" else f"the database left it ({got})"
             if no:
                 out.append(f"- Follow-up: {title}: last week's time fix came undone; not made again: {no}")
@@ -729,7 +734,7 @@ def kept_lines(run_, dry_run):
                 disagree = disagree_line(e, "one helper named its shows, the other none")
         # Every new day or start goes through the one time rule (main_source.time_rule, agent-architecture 20): a saved
         # show is never dropped (the 2026-12-07 dry run would have put the Prep back at 7 PM), no move makes a copy.
-        by, body = "post", None
+        by, body = main_source.BY_POST, None
         if fix:
             body, no = main_source.time_rule(run_.db, card_of(e), fix_body(e, fix), by, [p["starts_at"] for p in kept])
             if no:
@@ -738,7 +743,7 @@ def kept_lines(run_, dry_run):
         if disagree and not fix:  # the host's own listing settles it first (watch-every-place 65), through the rule too
             settled = by_listing(run_.db, e)
             if settled and settled[0]:
-                by = "listing"
+                by = main_source.BY_LISTING
                 body, no = main_source.time_rule(run_.db, card_of(e), fix_body(e, settled[0]), by, [p["starts_at"] for p in kept])
                 if no:
                     left.append(f"- Times not settled: {e['title']} (Event {e['id']}): its host's own listing gives "
@@ -761,9 +766,12 @@ def kept_lines(run_, dry_run):
                              [{"event_id": e["id"], "source_name": w["name"], "source_url": u, "trust": "official",
                                "sure": True, "host_words": w["words"]} for u, w in posts.items()],
                              prefer="resolution=merge-duplicates,return=minimal")
-            if parts:
+            # A saved part goes only when the page or post it came from, read again by both helpers, no longer gives it
+            # (the host's newer words): a read that lacks it keeps it (the Prep's 1:30 PM show, agent-architecture 20).
+            for url in dict.fromkeys(p["source_url"] for p in kept):
                 run_.db.rest("DELETE", f"event_parts?event_id=eq.{urllib.parse.quote(e['id'])}"
-                                       f"&found_at=lt.{urllib.parse.quote(stamp)}", prefer="return=minimal")
+                                       f"&found_at=lt.{urllib.parse.quote(stamp)}&source_url=eq.{urllib.parse.quote(url, safe='')}",
+                             prefer="return=minimal")
             if fix:  # stamped (backlog 55): the next re-read keeps it while its source still says the old time
                 done_ = main_source.write_time(run_.db, card_of(e), body, by, f"Time fixed from {fix['page']}: \"{fix['quote']}\"")
                 if done_ != "fixed":
@@ -931,10 +939,10 @@ def selftest():
         r2 = Run(folder, today, FakeDb(answers=answers))
         lines = keep(r2)
         w = r2.db.writes("event_parts")
-        ok([m for m, p, b in w] == ["POST", "DELETE", "DELETE"] and w[0][2][0]["same_as"] == "e9"
-           and "event_id=eq.e1" in w[1][1] and "found_at=lt." in w[1][1] and "event_id=eq.e3" in w[2][1],
-           f"each Event read gets its new parts written, then its old ones taken away (a failed write never empties "
-           f"it), a found one pointing at the listed Event: {w}")
+        ok([m for m, p, b in w] == ["POST", "DELETE"] and w[0][2][0]["same_as"] == "e9"
+           and "event_id=eq.e1" in w[1][1] and "found_at=lt." in w[1][1] and "source_url=eq.https%3A%2F%2Fcsbsju.edu%2Fshow" in w[1][1],
+           f"each Event read gets its new parts written, then the old ones from the page it read again taken away (a "
+           f"failed write never empties it; two helpers finding none take nothing), a found one pointing at the listed Event: {w}")
         ok(lines[0].startswith("- Parts: 3 Events running or within 7 days, 2 with a time") and lines[1] == "- Parts of Events: 1"
            and any("Take it down" in l for l in lines), f"the report: {lines}")
         ok(keep(Run(folder, today, FakeDb(answers=answers))) == lines, "a finish run again neither writes nor reports twice")
@@ -1222,6 +1230,46 @@ def selftest():
                                 "the host's words say 2026-12-07 7 PM") and "1:30 PM is one of its saved shows" in l for l in lines),
            f"older words never take away a saved show: a Times disagree line, the card stays: {lines}")
 
+    # The Prep (research 15; agent-architecture 20: no check drops a show another check saved). The noon check saved the
+    # 1:30 PM and 7 PM shows from the day-of post; the next morning's re-read of the school's page finds only 7 PM. The
+    # 1:30 PM show stays: only the page or post a part came from, read again and no longer giving it, takes it away.
+    def parts_table(saved):
+        rows = [dict(x) for x in saved]
+
+        def answer(method, path, body):
+            if method == "POST":
+                for x in body:
+                    rows[:] = [y for y in rows if (y["starts_at"], y["title"]) != (x["starts_at"], x["title"])] + [dict(x)]
+            elif method == "DELETE":
+                where = [kv.split("=", 1) for kv in path.split("?", 1)[1].split("&")]
+                hit = lambda y: all(urllib.parse.unquote(v)[3:] == str(y.get(k)) if v.startswith("eq.") else
+                                    datetime.fromisoformat(str(y[k])) < datetime.fromisoformat(urllib.parse.unquote(v)[3:])
+                                    for k, v in where)
+                rows[:] = [y for y in rows if not hit(y)]
+            return [] if method != "GET" else rows
+        return rows, answer
+    page = "https://sjprep.net/concert"
+    noon = [{"event_id": "c1", "title": t, "starts_at": at_, "source_url": post["url"], "found_at": "2026-12-07T18:00:00+00:00"}
+            for t, at_ in (("Afternoon show", "2026-12-07T13:30:00-06:00"), ("Evening show", "2026-12-07T19:00:00-06:00"))]
+    seven = {"event": "p1", "title": "Evening show", "day": "2026-12-07", "start": "7 PM", "end": "", "page": page,
+             "quote": "Christmas Concert, December 7 at 7:00pm"}
+    concert = {"id": "c1", "title": prep["title"], "source_name": "St. John's Prep", "starts": "2026-12-07T19:00:00",
+               "ends": "2026-12-07T21:00:00", "location": "Chapel", "place_entry_id": "st-johns-prep", "show": True,
+               "source_url": page, "source_uid": None, "elsewhere": [], "all_day": False, "end_at": None, "posts": {}}
+    for saved, want, why in ((noon, ["1:30 PM", "7 PM"], "a re-read that lacks the noon check's 1:30 PM show keeps it"),
+                             ([dict(x, source_url=page) for x in noon], ["7 PM"],
+                              "the host's own page, read again and no longer giving a part, takes it away")):
+        rows, table = parts_table(saved)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "morning"
+            (folder / "parts").mkdir(parents=True)
+            (folder / "parts" / "found.json").write_text(json.dumps({"today": "2026-12-08", "events": {"p1": concert}}))
+            for n in READINGS:
+                (folder / n).write_text(answer(seven, DONE))
+            keep(Run(folder, date(2026, 12, 8), FakeDb(answers={"event_parts": table, "rpc/feed_judge": "fixed"})))
+        left = sorted(clock(datetime.fromisoformat(x["starts_at"]).astimezone(LOCAL).time()) for x in rows)
+        ok(left == want, f"{why}: {left}")
+
     # Magic the Gathering (2026-12-08, research 15): the host's Instagram post moved it from the campus calendar's 6 PM
     # to 6:30 PM; the next morning's re-read of the calendar put 6 PM back, for the fix left no stamp. Now the fix goes
     # through the time rule (main_source.time_rule) and public.feed_judge, which keeps what it replaced.
@@ -1424,6 +1472,26 @@ def selftest():
     lines = follow_up(undone, again, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
     ok([(m, p, b["p_row"]["fix"]) for m, p, b in undone.writes()] == [("POST", "rpc/feed_judge", {"event_date": "2026-12-22", "start_time": "7 PM"})],
        f"no listing answers: made again, as before: {lines}")
+    # A follow-up is not a new post (agent-architecture 20): last week's fix is made again only while no newer post of
+    # its host has moved the card since. Here a post on Dec 17 moved it to 8 PM; last week's 7 PM (Dec 14) stays undone.
+    stamps = [{"judged_at": "2026-12-14T11:20:00+00:00"}, {"judged_at": "2026-12-17T12:05:00+00:00"}]
+    since = lambda m, p, b: [x for x in stamps if "judged_at=gte." not in p or x["judged_at"] >= urllib.parse.unquote(
+        p.split("judged_at=gte.")[1].split("&")[0])]
+    moved = Fake(answers={"club_events?select=id,status": [{"id": "rg", "status": "approved", "title": "Monthly Meeting",
+                                                             "event_date": "2026-12-22", "start_time": "8 PM", "source_url": club}],
+                          "feed_judgments": since, "rpc/feed_judge": "fixed"})
+    week = {"fixed": {"rg": {"title": "Monthly Meeting", "day": "2026-12-22", "start": "7 PM", "on": "2026-12-14"}}, "disagree": {}}
+    lines = follow_up(moved, week, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
+    ok(not moved.writes() and lines == ["- Follow-up: Monthly Meeting: last week's time fix came undone; not made again: "
+                                        "its host's newer post moved it since 2026-12-14"],
+       f"a newer post of its host's wins over last week's fix made again: {lines} {moved.writes()}")
+    stamps.pop()
+    lines = follow_up(moved, week, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
+    ok([b["p_row"]["fix"] for m, p, b in moved.writes()] == [{"event_date": "2026-12-22", "start_time": "7 PM"}],
+       f"only last week's own stamp: made again: {lines} {moved.writes()}")
+    ok(last_week(Fake(answers={"morning_reports": [{"day": "2026-12-14", "report": f"- Time fixed: Bingo (Event {'0' * 36}): "
+                                                   f"2026-12-15 6 PM to 2026-12-15 7 PM, from https://y: \"q\""}]}),
+                 date(2026, 12, 20))["fixed"]["0" * 36]["on"] == "2026-12-14", "last week's fix keeps the day it was made")
     undone.calls.clear()
     lines = follow_up(undone, again, dict(none, read={"rg"}), date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
     ok(not undone.writes() and "this week's read finds no other time than the card's 2026-12-21 7 PM; closed" in lines[0],

@@ -1331,8 +1331,9 @@ LISTED = "title,event_date,start_time,end_at,location,all_day,source_url,source_
 
 def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_to=None):
     """A helper's [check] line with what the Event's own listing on its host's page says (watch-every-place 65; Jesse,
-    2026-12-09: "go closest to main source"): its day, start, end and a missing place are written from it, live, and
-    the line names the page. The writer's held move (`moved_to`, BP app backlog 52): the place the listing names wins.
+    2026-12-09: "go closest to main source"): its day, start, end and a missing place are written from it through the
+    one time rule (main_source.time_rule, then write_time, which leaves the stamp so a re-read keeps it), and the line
+    names the page. The rule may refuse (the host's post wins over its listing, a saved show stays): then it says why. The writer's held move (`moved_to`, BP app backlog 52): the place the listing names wins.
     No listing we can read: the line as it was, for Jesse."""
     try:
         row = (db.rest("GET", f"club_events?select={LISTED}&id=eq.{quote(event_id)}") or [None])[0]
@@ -1344,13 +1345,15 @@ def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_
         if not change:
             return f"{line} Settled: its host's own listing agrees with the card ({page})."
         said = main_source.said(change, row)
-        _, no = main_source.time_rule(db, {**row, "id": event_id}, change, "listing")  # the one time rule (agent-architecture 20)
+        card = {**row, "id": event_id}
+        change, no = main_source.time_rule(db, card, change, main_source.BY_LISTING)  # agent-architecture 20
         if no:
             return f"{line} Not settled: its host's own listing says {said}, but {no}."
         if "location" in change:
             change["place_entry_id"] = write_judged.place_of(change["location"], row.get("source_name"))[0]
-        if not dry_run:
-            db.rest("PATCH", f"club_events?id=eq.{quote(event_id)}", change, prefer="return=minimal")
+        if not dry_run and (got := main_source.write_time(db, card, change, main_source.BY_LISTING,
+                                                           f"Settled from its host's own listing ({page}): {said}")) != "fixed":
+            return f"{line} Not settled: its host's own listing says {said}, but the database left it ({got})."
         return f"{line} Settled from its host's own listing ({page}): {said}" + (" (dry run: nothing written)." if dry_run else ".")
     except Exception as e:  # a listing that breaks leaves the question for Jesse
         return f"{line} (its host's listing not read: {' '.join(str(e).split())[:80]})"
@@ -2449,9 +2452,9 @@ def selftest():
         patched = []
 
         def rest(self, method, path, body=None, prefer=None):
-            if method == "PATCH":
+            if method in ("PATCH", "POST"):
                 self.patched.append((path, body))
-                return None
+                return "fixed" if path == "rpc/feed_judge" else None
             return [] if path.startswith("sources") else [{"title": "Eastview High School Dance Invitational", "event_date": "2026-12-12", "start_time": "9 AM",
                      "end_at": None, "location": None, "source_name": "Sauk Rapids-Rice High School", "source_uid": "bound:h1"}]
     ask = "Eastview High School Dance Invitational (2026-12-12): no place or end."
@@ -2459,8 +2462,30 @@ def selftest():
     end = lambda row, ask_, feeds: ({"end_at": "2026-12-12T15:15:00-06:00"}, feed)
     line = settled_check(CheckDb(), "e1", ask, False, settle=end)
     checks.append((line == f"{ask} Settled from its host's own listing ({feed}): end to 3:15 PM."
-                   and CheckDb.patched == [("club_events?id=eq.e1", {"end_at": "2026-12-12T15:15:00-06:00"})],
-                   f"a [check] the host's listing answers is written live and says so: {line} {CheckDb.patched}"))
+                   and [(w, b["p_row"]["read_as"], b["p_row"]["fix"]) for w, b in CheckDb.patched]
+                   == [("rpc/feed_judge", "host listing", {"end_at": "2026-12-12T15:15:00-06:00"})],
+                   f"a [check] the host's listing answers is written stamped, through public.feed_judge, and says so: "
+                   f"{line} {CheckDb.patched}"))
+    # The Prep (research 15): the card at its saved 7 PM show, the listing's 1:30 PM the other saved show. The rule's
+    # fix says nothing moved (moved_at: None), and that is what is written (agent-architecture 20).
+    class ShowsDb(CheckDb):
+        patched = []
+
+        def rest(self, method, path, body=None, prefer=None):
+            if path.startswith("event_parts"):
+                return [{"starts_at": "2026-12-07T13:30:00-06:00"}, {"starts_at": "2026-12-07T19:00:00-06:00"}]
+            if path.startswith(("feed_judgments", "club_events?select=id&")):
+                return []
+            if method == "GET" and path.startswith("club_events"):
+                return [{"title": "Upper School Christmas Concert", "event_date": "2026-12-07", "start_time": "7 PM",
+                         "all_day": False, "end_at": None, "location": "Chapel", "source_name": "St. John's Prep",
+                         "source_uid": None}]
+            return super().rest(method, path, body, prefer)
+    half = lambda row, ask_, feeds: ({"start_time": "1:30 PM"}, "https://sjprep.example/concert")
+    line = settled_check(ShowsDb(), "c1", "Christmas Concert (2026-12-07): 1:30 or 7?", False, settle=half)
+    checks.append(([(w, b["p_row"]["fix"]) for w, b in ShowsDb.patched]
+                   == [("rpc/feed_judge", {"start_time": "1:30 PM", "moved_at": None})] and "Settled from" in line,
+                   f"the time rule's fix is the one written, so a saved show's no-move holds: {line} {ShowsDb.patched}"))
     checks.append((settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: ({}, feed)).endswith("agrees with the card "
                    f"({feed}).") and settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: None) == ask,
                    "the listing says the card's: settled; no listing: the line as it was, for Jesse"))
