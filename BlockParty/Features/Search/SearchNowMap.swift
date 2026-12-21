@@ -72,8 +72,6 @@ struct SearchNowMap: View {
     private final class Slot { var frame: CGRect = .zero }
     /// What the map opens on: a tapped bubble's Event, or nothing.
     @State private var door = EventMapOpener(show: { _ in })
-    /// The spots of the bubbles the card showed when tapped: the full map opens far enough out to show them all.
-    @State private var fits: [CLLocationCoordinate2D] = []
     /// The bubbles at the still's zoom: 36 pt.
     @State private var beads: MapZoom = {
         let zoom = MapZoom()
@@ -125,10 +123,7 @@ struct SearchNowMap: View {
 
     private func card(_ bubbles: [(bubble: TodayBubble, point: CGPoint)], title: String) -> some View {
         let shape = RoundedRectangle(cornerRadius: NowMapFrame.corner, style: .continuous)
-        return Button {
-            fits = bubbles.flatMap { $0.bubble.events.compactMap { $0.spot?.coordinate } }
-            show(nil)
-        } label: {
+        return Button { show(nil) } label: {
             // The still and the bubbles over the ground, never sizing it: a still made at a first, too-wide
             // measure once pushed the whole page wider.
             Hue.mapLand
@@ -217,10 +212,7 @@ struct SearchNowMap: View {
                         .fill(.clear)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
-                        .onTapGesture {
-                            fits = []
-                            show(b.bubble)
-                        }
+                        .onTapGesture { show(b.bubble) }
                         .position(b.point)
                         .accessibilityHidden(true)
                 }
@@ -240,12 +232,13 @@ struct SearchNowMap: View {
             POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
+            // `fits`: far enough out to show every bubble the card shows (happening-now 14); a tapped bubble's Event wins.
             SJMapView(onClose: { open = false }, request: door, afterToday: true, landsIn: slot.frame, landsOn: shot, onLanded: {
                 // It has already shrunk into the small map: no zoom on top.
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) { open = false }
-            }, fits: fits)
+            }, fits: bubbles.flatMap { $0.bubble.events.compactMap { $0.spot?.coordinate } })
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
                 // The map's ground (`SJMapView`'s own, which its swipe down moves) as it grows, not a white sheet before
