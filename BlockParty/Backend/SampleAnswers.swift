@@ -35,6 +35,8 @@ enum SampleAnswers {
                      round: args["p_round"] as? Int ?? 0)
         case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
+        // Community stories (friends 23): the sample News, newest first as the Town feed's samples hold them.
+        case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
         case "club_events" where query.contains("no_place"): spotRows(request)
         // Search's Event calendar is the sample plans, none of them yours; a place's page shows its first six.
         case "rpc/get_town_calendar": calendarRows(now: now)
