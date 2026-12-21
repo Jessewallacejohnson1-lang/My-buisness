@@ -1289,8 +1289,9 @@ struct OnboardingFlow: View {
         return VStack(spacing: 6) {
             // The Facebook step's link spins on its pill and shakes it on a no, as the Welcome's pills do.
             let linking = screen == .step(.facebook)
-            // Add photo, 12 pt over Next till a photo is in (onboarding 71, Jesse's pick A); Next holds its spot.
-            if screen == .step(.photo) && store.photo == nil {
+            // Add photo, 12 pt over Next till a photo is in (onboarding 71, Jesse's pick A); Next holds its spot. It
+            // waits for the Name step's keyboard to go, so it never rides down across the circle with Next.
+            if screen == .step(.photo) && store.photo == nil && !keyboardUp {
                 OnboardingAddPhotoPill { askPhoto += 1 }
                     .padding(.bottom, 6)
                     .transition(.opacity)
