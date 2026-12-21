@@ -2486,5 +2486,31 @@
   "busy": false,
   "day": "wed",
   "events": true
+ },
+ {
+  "entry_id": "kraemer-lake-wildwood-county-park",
+  "name": "Kraemer Lake-Wildwood County Park",
+  "kind": "facebook",
+  "url": "https://www.facebook.com/StearnsCountyParks",
+  "busy": false,
+  "day": "fri"
+ },
+ {
+  "entry_id": "st-wendel-tamarack-bog-scientific-natura",
+  "name": "St. Wendel Tamarack Bog Scientific & Natural Area",
+  "kind": "facebook",
+  "url": "https://www.facebook.com/MinnesotaSNAs",
+  "busy": false,
+  "day": "fri",
+  "skip": "Statewide DNR nature-area page: almost never about this bog (Jesse, 2026-12-20)"
+ },
+ {
+  "entry_id": "us-army-reserve-training",
+  "name": "US Army Reserve Training",
+  "kind": "facebook",
+  "url": "https://www.facebook.com/usarmyreserve",
+  "busy": false,
+  "day": "fri",
+  "skip": "National Army Reserve page: nothing about the St. Joseph center (Jesse, 2026-12-20)"
  }
 ]
