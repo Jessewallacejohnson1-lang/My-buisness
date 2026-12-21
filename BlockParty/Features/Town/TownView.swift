@@ -259,6 +259,7 @@ struct TownView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             TownBar(onOpenNotifications: { opener.open(.notifications) },
                         onOpenPage: { opener.open(.townPage($0)) },
+                        onOpenCalendar: { opener.open(.calendar(TownBarRules.calendarDay(now: DailyClock.now(Date())))) },
                         chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
                         chromeFloating: chromeFloating,
                         travel: barTravel,

@@ -135,6 +135,11 @@ nonisolated enum TownBarRules {
         guard offset > 0 else { return false }
         return wasFloating || hidden
     }
+
+    /// The day the calendar button opens the Event calendar on: today, in the Town's own time zone (town-feed 97).
+    static func calendarDay(now: Date) -> Date {
+        Town.gregorian.startOfDay(for: now)
+    }
 }
 
 /// The bar's fixed geometry, in one place. `nonisolated` for the same reason as
@@ -236,6 +241,8 @@ struct TownBar: View {
     var onOpenNotifications: () -> Void = {}
     /// The wordmark's menu → the Town's own page or its City's (follows 04).
     var onOpenPage: (TownPageKind) -> Void = { _ in }
+    /// The calendar button → the Event calendar on today (town-feed 97).
+    var onOpenCalendar: () -> Void = {}
     /// True once a downward scroll has sent the chrome off the top of the screen;
     /// false the moment the feed is scrolled back up. `TownView` owns the state,
     /// `TownBarRules.chromeHidden` owns the rule.
@@ -352,8 +359,8 @@ struct TownBar: View {
     /// while the bar floats (`chromeFloating`), as Instagram's do. Your Profile's
     /// round button (`YouButton`) is always an object, as the App Store's is.
     private var controls: some View {
-        // The leading side is empty since the Post button beside the tab bar took the + (BP app backlog 45).
         HStack(spacing: 0) {
+            calendarButton
             Spacer(minLength: 0)
             bellButton
             Spacer(minLength: 0).frame(width: TownBarMetric.controlGap)
@@ -405,6 +412,23 @@ struct TownBar: View {
         // Frozen chrome owes the reader another way in — the mark never grows with
         // Dynamic Type, so a long press has to enlarge it.
         .accessibilityShowsLargeContentViewer { Text(label) }
+    }
+
+    /// The Event calendar's round button, the Profile button's mirror on the leading side (BP app town-feed 97,
+    /// references/calendar-button): Apple's Liquid Glass circle, always drawn, Apple's calendar mark in ink at the
+    /// bell's size inside it. Opens the Event calendar on today.
+    private var calendarButton: some View {
+        Button(action: onOpenCalendar) {
+            Image(systemName: "calendar")
+                .font(.glyph(TownBarMetric.bellGlyphSize))
+                .foregroundStyle(Hue.ink.onLightCanvas)
+                .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
+                .glassEffect(.regular, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.press(.squish, haptic: true))
+        .accessibilityLabel("Event calendar")
+        .accessibilityShowsLargeContentViewer { Text("Event calendar") }
     }
 
     /// A canceled or moved Event you follow or are Going to puts the quiet dot (`UnreadDot`) on the
