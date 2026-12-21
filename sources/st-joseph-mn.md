@@ -2716,7 +2716,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56811, -94.320
 ## Sunny Mary Meadow
 ```yaml
 id: mary-meadow-sunny
-venues: ["The Bloom Room"]
+venues: ["The Bloom Room", "Market at the Meadow"]
 status: active
 tier: watched
 added_by: agent:discover
@@ -2730,7 +2730,7 @@ at: [45.64415, -94.29044]
 venue_at:
   "sunny mary meadow": [45.64415, -94.29044]
 ```
-Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). The Bloom Room is its event room (its page is sunnymarymeadow.com/bloomroom), so an event there is at Sunny Mary Meadow (smooth-mornings 08).
+Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). The Bloom Room is its event room (its page is sunnymarymeadow.com/bloomroom), so an event there is at Sunny Mary Meadow (smooth-mornings 08). "Market at the Meadow" is its own indoor market, which hosts' posts name as a place: a venue, so their Events are at Sunny Mary Meadow (BP app backlog 66, Jesse 2026-12-21).
 
 ## Taco John's
 ```yaml

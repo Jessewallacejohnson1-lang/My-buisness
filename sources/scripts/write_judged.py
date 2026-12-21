@@ -1146,9 +1146,11 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     title, place = own_day(tidy_title(it["title"], it["source_name"]), day), tidy_place(place, home)
     title = (titles or {}).get(title, title)
     # The judge once read Sunny Mary Meadow's "Market at the Meadow" as its own place (BP app backlog 66). A place line
-    # of the title's words only that names no Place is no place: a re-read keeps the stored one, a new Event is its poster's.
+    # of the title's words only, naming no Place but the poster's own, is no place: a re-read keeps the stored one, a
+    # new Event is its poster's.
+    named, found = place_of(place, it["source_name"], it.get("town"), home)
     if words(place, PLACE_STOP) and words(place, PLACE_STOP) == words(title, PLACE_STOP) \
-            and not place_of(place, it["source_name"], it.get("town"), home)[1]:
+            and (not found or named == place_of("", it["source_name"], None, home)[0]):
         notes.append(f"place is the title, dropped: {place!r}")
         place = ""
     place = meets_at(place, it["source_name"], title, home)
@@ -2892,7 +2894,8 @@ def t_no_place_is_its_posters_own():
 
 def t_place_is_not_its_title():
     """BP app backlog 66: Sunny Mary Meadow's Dec 22 market re-read with its own name as its place. The stored room
-    stays; a new Event is at its poster's; a Place that shares its Event's name keeps it."""
+    stays; a new Event is at its poster's; another host's Event named for a Place keeps it. The market is a venue of
+    Sunny Mary Meadow, so a vendor's post at it is there."""
     market = item(title="Market at the Meadow", place="The Market at the Meadow", start="2026-12-22T15:00:00-06:00",
                   end=None, source_name="Sunny Mary Meadow", source_url="https://sunnymarymeadow.com/events/")
     old = listed(title="Market at the Meadow", event_date="2026-12-22", start_time="3 PM", location="The Bloom Room",
@@ -2903,8 +2906,10 @@ def t_place_is_not_its_title():
     assert any(n.startswith("place is the title") for n in r["notes"]), r["notes"]
     new = run([market])["events"][0]["row"]
     assert (new["location"], new["place_entry_id"]) == (None, "mary-meadow-sunny"), new
-    own = run([item(title="Milk & Honey Ciders", place="Milk & Honey Ciders")])["events"][0]["row"]
-    assert own["location"] == "Milk & Honey Ciders", own
+    own = run([item(title="Milk & Honey Ciders", place="Milk & Honey Ciders", source_name="City of St. Joseph")])["events"][0]["row"]
+    assert (own["location"], own["place_entry_id"]) == ("Milk & Honey Ciders", "milk-and-honey-ciders"), own
+    vendor = run([dict(market, title="Tuesday Farmers Market", source_name="Lacey Eide")])["events"][0]["row"]
+    assert (vendor["location"], vendor["place_entry_id"]) == ("The Market at the Meadow", "mary-meadow-sunny"), vendor
 
 
 def t_reread_updates():
