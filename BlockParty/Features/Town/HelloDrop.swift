@@ -350,7 +350,7 @@ enum HelloDrop {
     static var allowed: Bool {
         #if DEBUG
         // A New event proof (`-new-event-photo`) records the pill its Share drops.
-        forced || later || debugFinal != nil || debugCrowd != nil
+        forced || later || debugFinal != nil || debugCrowd != nil || debugAttended != nil
             || !LaunchFlags.any || LaunchFlags.has(.newEventPhoto)
         #else
         return true
@@ -386,6 +386,11 @@ enum HelloDrop {
     /// DEBUG `-hello-crowd town|place|plain`: your Events' crowds are read 14 s after launch, that one first.
     static var debugCrowd: String? {
         LaunchFlags.value(.helloCrowd)
+    }
+
+    /// DEBUG `-hello-attended <kind>`: the week's first Event you went to drops 8 s after launch (backlog 83).
+    static var debugAttended: String? {
+        LaunchFlags.value(.helloAttended)
     }
 
     /// DEBUG `-hello-final win|loss`: Saint John's final against Gustavus drops 8 s after launch.
@@ -540,6 +545,19 @@ struct HelloDropView: View {
                 UserDefaults.standard.set(Town.day(Date()), forKey: HelloDrop.dayKey)
                 try? await Task.sleep(for: .seconds(14))
                 await pill.readClaims()
+                return
+            }
+            if let kind = HelloDrop.debugAttended {
+                UserDefaults.standard.set(Town.day(Date()), forKey: HelloDrop.dayKey)
+                try? await Task.sleep(for: .seconds(8))
+                // The Town feed's Events, once they're in: 10 s at most.
+                for _ in 0..<20 {
+                    if let item = pill.sampleAttended(kind), let next = pill.say(item) {
+                        run = Task { await show(next, fromHello: false) }
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
                 return
             }
             if let won = HelloDrop.debugFinal {

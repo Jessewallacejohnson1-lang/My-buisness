@@ -10,16 +10,47 @@ import SwiftUI
 
 /// A school's Events as Town cards (`school_feed`): coming soonest first, yesterday's finals on top, then the 30 days
 /// before today newest first, each with the activity it is for. The server's order; the app never re-sorts it.
+/// Every row comes at once, but only the first ones with their card (BP app school-feed 06): the rest are read as
+/// they come on screen (`TeamPageModel.fill`).
 nonisolated struct SchoolFeed {
     struct Card: Identifiable {
-        let event: UpcomingEvent
+        let id: String
         /// Its activity's id (`team_activities.id`), the chips' key.
         let activity: String?
-        var id: String { event.id }
+        /// Its day ("2026-11-12"), known before its card is read.
+        let day: String
+        /// Its Town card; nil until read.
+        var event: UpcomingEvent?
+
+        init(id: String, activity: String?, day: String, event: UpcomingEvent? = nil) {
+            self.id = id
+            self.activity = activity
+            self.day = day
+            self.event = event
+        }
     }
 
-    let coming: [Card]
-    let past: [Card]
+    var coming: [Card]
+    var past: [Card]
+
+    /// The cards it holds.
+    var events: [UpcomingEvent] { (coming + past).compactMap(\.event) }
+
+    /// Puts each card in its row where the row has none yet. A row in `asked` whose card didn't come is left out, as a
+    /// card the app can't read always was.
+    mutating func fill(_ events: [UpcomingEvent], asked: Set<String> = []) {
+        let byID = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func fill(_ rows: [Card]) -> [Card] {
+            rows.compactMap { row in
+                guard row.event == nil else { return row }
+                var row = row
+                row.event = byID[row.id]
+                return row.event == nil && asked.contains(row.id) ? nil : row
+            }
+        }
+        coming = fill(coming)
+        past = fill(past)
+    }
 }
 
 nonisolated enum SchoolEvents {
@@ -53,13 +84,13 @@ nonisolated enum SchoolEvents {
 
     /// Before today: yesterday's final, which `school_feed` puts on top.
     static func before(_ card: SchoolFeed.Card, now: Date) -> Bool {
-        Town.midnight(card.event.eventDate).map { Town.days(from: now, to: $0) < 0 } ?? false
+        Town.midnight(card.day).map { Town.days(from: now, to: $0) < 0 } ?? false
     }
 
     /// A game gets the big photo card today, and yesterday's final on top in its Final state; every other card is
     /// small (Jesse, 2026-12-17). A Big game joins them once the app knows which games are Big.
     static func big(_ card: SchoolFeed.Card, now: Date) -> Bool {
-        guard let game = card.event.game, let day = Town.midnight(card.event.eventDate) else { return false }
+        guard let game = card.event?.game, let day = Town.midnight(card.day) else { return false }
         switch Town.days(from: now, to: day) {
         case 0: return true
         case -1: return game.final != nil

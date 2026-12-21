@@ -418,9 +418,18 @@ final class TeamSeasonModel {
             // A server before team-pages 10 sends no schedule: the next game's row still opens its page.
             if let next = read.season.next, cards[next.id] == nil { cards[next.id] = read.next }
         }
-        if !isSport, let team = route.team.id ?? season?.team.id, let feed = try? await api.schoolFeed(team) {
-            // Yesterday's finals lead `school_feed`'s coming list; they aren't coming up.
-            coming = feed.coming.filter { $0.activity == id && !SchoolEvents.before($0, now: .now) }
+        if !isSport, let team = route.team.id ?? season?.team.id, let feed = try? await api.schoolFeed(team, cards: 0) {
+            // Yesterday's finals lead `school_feed`'s coming list; they aren't coming up. Only this activity's cards are
+            // read (school-feed 06).
+            var mine = SchoolFeed(coming: feed.coming.filter { $0.activity == id && !SchoolEvents.before($0, now: .now) },
+                                  past: [])
+            let ids = mine.coming.map(\.id)
+            if ids.isEmpty {
+                coming = []
+            } else if let cards = try? await api.schoolCards(team, ids: ids) {
+                mine.fill(cards, asked: Set(ids))
+                coming = mine.coming
+            }
         }
         row = await seasonRow
         failed = season == nil
@@ -768,8 +777,8 @@ struct TeamSeasonPage: View {
                     .frame(minHeight: PageMetric.tapMin)
                     .padding(.horizontal, SmallCardMetric.side)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(coming) { card in
-                    let item = FeedCardItem(card.event)
+                ForEach(coming.compactMap(\.event)) { event in
+                    let item = FeedCardItem(event)
                     SmallEventCard(item: item, onShare: { ShareCenter.shared.present(.event(item)) },
                                    school: SmallCardSchool(label: nil, title: SchoolEvents.title(item.title),
                                                            place: SchoolEvents.place(SmallEventCard.place(item),

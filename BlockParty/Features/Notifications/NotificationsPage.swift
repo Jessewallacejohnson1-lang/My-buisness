@@ -449,7 +449,9 @@ private struct HelloItemRow: View {
         // Your Event's crowd (business-accounts 28): its Insights.
         case .crowd(let crowd):
             Button { shell.openInsights(crowd) } label: { padded(words).contentShape(Rectangle()) }
-                .buttonStyle(.press(.row))
+                .buttonStyle(.press(.row))        // The pill's alone: never listed (`HelloInbox.recent`).
+        case .attended:
+            padded(words).accessibilityElement(children: .combine)
         }
     }
 

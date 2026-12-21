@@ -34,6 +34,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case request(Request)
         /// Your Event's Going count once it's over, a record or a thank-you (BP app business-accounts 28).
         case crowd(Crowd)
+        /// The first Event you went to this week, over: a fun line about its kind (BP app backlog 83). The pill only:
+        /// it never lists on the bell (`recent`).
+        case attended(Attended)
     }
 
     /// "Cedar Street Salon & Spa is yours", or that it couldn't be confirmed: once on the pill, 7 days on the bell.
@@ -236,6 +239,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .claim(let claim): "claim:\(claim.id):\(claim.linked ? "linked" : "turned_down")"
         case .request(let request): "request:\(request.id)"
         case .crowd(let crowd): Crowd.id(crowd.eventId)
+        case .attended(let attended): "attended:\(attended.week)"
         }
     }
 
@@ -248,6 +252,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .accepted: 2
         case .joined: 3
         case .added: 4
+        case .attended: 5
         }
     }
 
@@ -255,7 +260,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// going, tomorrow) rather than taking its line (`HelloDrop.message`).
     var waitsForYourDay: Bool {
         switch what {
-        case .joined, .added: true
+        case .joined, .added, .attended: true
         case .final, .accepted, .posted, .post, .claim, .request, .crowd: false
         }
     }
@@ -265,7 +270,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var yours: Bool {
         switch what {
         case .posted, .post: true
-        case .joined, .accepted, .final, .added, .claim, .request, .crowd: false
+        case .joined, .accepted, .final, .added, .claim, .request, .crowd, .attended: false
         }
     }
 
@@ -273,7 +278,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
-        case .final, .added, .posted, .post, .claim, .request, .crowd: nil
+        case .final, .added, .posted, .post, .claim, .request, .crowd, .attended: nil
         }
     }
 
@@ -319,6 +324,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .crowd(let crowd):
             HelloDrop.Message(text: crowd.line, target: .insights(crowd), logo: crowd.picture, photo: crowd.photo,
                               confetti: crowd.confetti, letter: crowd.picture == nil ? String(crowd.name.prefix(1)) : nil)
+        // Its photo at the left; a tap opens the Event's page.
+        case .attended(let attended):
+            HelloDrop.Message(text: attended.line, target: .event(attended.card), logo: attended.picture,
+                              photo: attended.photo, letter: attended.picture == nil ? String(attended.title.prefix(1)) : nil)
         }
     }
 
@@ -365,6 +374,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         // The Event in bold, with its photo (the mock's rows).
         case .crowd(let crowd):
             (crowd.title, crowd.row.words, crowd.photo ? .place(crowd.picture) : .logo(crowd.picture))
+        // Never listed (`recent`): the exhaustive switch asks for a row all the same.
+        case .attended(let attended):
+            (attended.title, attended.line, attended.photo ? .place(attended.picture) : .logo(attended.picture))
         }
     }
 }
@@ -590,8 +602,14 @@ final class HelloInbox {
             save()
         }
         for item in items {
-            guard case .posted(let posted) = item.what, posted.live, let card = await read(posted.eventId) else { continue }
-            cards[posted.eventId] = card
+            // Your live Events, and the week's first Event you went to, so its page opens with its Going (backlog 83).
+            let id: String? = switch item.what {
+            case .posted(let posted) where posted.live: posted.eventId
+            case .attended(let attended) where !item.told: attended.eventId
+            default: nil
+            }
+            guard let id, let card = await read(id) else { continue }
+            cards[id] = card
         }
     }
 
@@ -627,9 +645,12 @@ final class HelloInbox {
         items.filter { !$0.told }.min { $0.rank < $1.rank }
     }
 
-    /// The bell's rows, newest first.
+    /// The bell's rows, newest first. The week's first Event is the pill's alone (Jesse, backlog 83).
     func recent(now: Date) -> [HelloItem] {
-        items.filter { Town.days(from: $0.at, to: now) < Self.days }.reversed()
+        items.filter {
+            if case .attended = $0.what { return false }
+            return Town.days(from: $0.at, to: now) < Self.days
+        }.reversed()
     }
 
     /// Someone blocked: nothing about them stays (FriendsBook: a block leaves every list at once).
@@ -657,7 +678,7 @@ final class HelloInbox {
     func forgetAccount() {
         items.removeAll {
             switch $0.what {
-            case .accepted, .added, .posted, .post, .claim, .request, .crowd: true
+            case .accepted, .added, .posted, .post, .claim, .request, .crowd, .attended: true
             case .joined, .final: false
             }
         }
@@ -714,7 +735,11 @@ final class HelloInbox {
     /// The bell's page showed them all: the pill says none of them now.
     func toldAll() {
         guard next != nil else { return }
-        for index in items.indices { items[index].told = true }
+        // The week's first Event never lists on the bell, so a visit there hasn't shown it (backlog 83 review).
+        for index in items.indices {
+            if case .attended = items[index].what { continue }
+            items[index].told = true
+        }
         save()
     }
 
