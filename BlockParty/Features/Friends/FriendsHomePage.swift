@@ -114,6 +114,8 @@ struct FriendsHomePage: View {
     @State private var holding: Set<String> = []
     /// The programs you starred, their tabs after Going chats (friends 18).
     @State private var starred = StarredPrograms()
+    /// The Town's Community stories, for the Community tab (friends 23).
+    @State private var community = CommunityStories()
     /// What's typed in Find Groups! (friends 18).
     @State private var groupWords = ""
     /// Start a group's sheet (BP app start-a-group 02).
@@ -160,6 +162,7 @@ struct FriendsHomePage: View {
                             home(groups: groups, going: going)
                         case .groups:
                             GroupCardsList(groups: groups.mine + groups.open, programs: starred.shown, words: groupWords)
+                        case .community: CommunityStoriesList(model: community)
                         case .program(let id):
                             if let program = starred.programs[id] { StarredProgramTab(program: program) }
                         case .starred:

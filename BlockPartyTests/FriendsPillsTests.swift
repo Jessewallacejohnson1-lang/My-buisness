@@ -98,11 +98,12 @@ final class FriendsPillsTests: XCTestCase {
             XCTAssertEqual(image.size, CGSize(width: 26, height: 22))
             return UIGraphicsImageRenderer(size: image.size).pngData { _ in image.draw(at: .zero) }
         }
-        for pill in [FriendsPill.chats, .friends, .groups, .going] {
+        for pill in [FriendsPill.chats, .friends, .groups, .community, .going] {
             let picture = try XCTUnwrap(pill.picture, "\(pill) has no picture")
             // Lines inside a colour stay ink in dark mode; only Friends' outlined person sits on the page and goes light.
             let changes = try drawn(picture, .light) != drawn(picture, .dark)
-            XCTAssertEqual(changes, pill == .friends, "\(pill)")
+            // Community's outline and glow marks leave the clay too, so they go light as Friends' does (friends 23).
+            XCTAssertEqual(changes, pill == .friends || pill == .community, "\(pill)")
         }
         XCTAssertNil(FriendsPill.starred.picture)
     }

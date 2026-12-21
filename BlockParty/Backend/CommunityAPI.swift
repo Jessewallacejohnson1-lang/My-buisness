@@ -1251,6 +1251,12 @@ struct CommunityAPI {
         try Self.myLikesRows(from: await db.rpc("get_my_likes", ["p_from": from]))
     }
 
+    /// The Town's Community stories, newest first: `get_community_stories` (BP app friends 23). Each row is the News
+    /// row `get_my_likes` sends for a story, so it reads the same way.
+    func getCommunityStories() async throws -> [TownNews] {
+        try Self.myLikesRows(from: await db.rpc("get_community_stories")).news
+    }
+
     /// `get_my_likes`' rows, read once: an Event's is its card, a story's is the Town feed's News row in `news`
     /// (inside-cards 22), read as the feed reads it. A row that doesn't decode is left out, never the read.
     static func myLikesRows(from data: Data) throws -> (events: [UpcomingEvent], news: [TownNews]) {

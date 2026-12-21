@@ -115,10 +115,11 @@ nonisolated enum FriendsCardMetric {
     static let emptyButtonSide: CGFloat = 22
 }
 
-/// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the four, then the programs you starred (friends
+/// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the five, then the programs you starred (friends
 /// 18): one tab each up to three, else one Starred.
 enum FriendsPill: Hashable, Identifiable {
-    case chats, friends, groups, going
+    /// `community`: the Town's Community stories (friends 23), after Groups (Jesse: "next to groups").
+    case chats, friends, groups, community, going
     /// A starred program's own tab, by its activity id.
     case program(String)
     case starred
@@ -127,9 +128,9 @@ enum FriendsPill: Hashable, Identifiable {
     /// Up to this many starred programs get a tab each; more share one Starred tab (Jesse, 2026-12-15).
     static let ownTabs = 3
 
-    /// The row: Chats, Friends, Groups, Going chats, then the starred programs, in the order starred.
+    /// The row: Chats, Friends, Groups, Community, Going chats, then the starred programs, in the order starred.
     static func tabs(starred: [String]) -> [FriendsPill] {
-        [.chats, .friends, .groups, .going] + (starred.count > ownTabs ? [.starred] : starred.map(FriendsPill.program))
+        [.chats, .friends, .groups, .community, .going] + (starred.count > ownTabs ? [.starred] : starred.map(FriendsPill.program))
     }
 
     /// The word under the picture; a program's is its name, which the row is given.
@@ -138,6 +139,7 @@ enum FriendsPill: Hashable, Identifiable {
         case .chats: "Chats"
         case .friends: "Friends"
         case .groups: "Groups"
+        case .community: "Community"
         case .going: "Going chats"
         case .starred: "Starred"
         case .program: ""
@@ -152,6 +154,8 @@ enum FriendsPill: Hashable, Identifiable {
         case .chats: .tabChats
         case .friends: .tabFriends
         case .groups: .tabGroups
+        // C2, the clay heart with a hand-drawn house (Jesse, 2026-12-20, BP app references/community-tab/heart-home.html).
+        case .community: .tabCommunity
         case .going: .tabGoing
         case .starred, .program: nil
         }
@@ -184,11 +188,13 @@ struct FriendsPills: View {
         // The mock's share: the width over the tabs, a fifth at least, so a sixth tab sends the row sideways.
         // Whole points down, so four equal shares never add up past the width and tip the row into scrolling.
         let share = (width / CGFloat(min(max(tabs.count, 1), FriendsCardMetric.tabsShared))).rounded(.down)
+        // Sharing the width, each word sits in the middle of its share with nothing more around it, as the mock draws
+        // five (friends 23: "Going chats" keeps about 6 pt of its 80); scrolling, Meetup's gap keeps the words apart.
         ViewThatFits(in: .horizontal) {
-            row(tabs, share: share)
+            row(tabs, share: share, gap: 0)
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    row(tabs, share: share)
+                    row(tabs, share: share, gap: FriendsCardMetric.tabGap)
                 }
                 .onChange(of: shown, initial: true) { _, tab in
                     withAnimation(reduceMotion ? nil : Motion.snappy) { reader.scrollTo(tab) }
@@ -201,17 +207,17 @@ struct FriendsPills: View {
         .animation(reduceMotion ? nil : Motion.smooth, value: tabs)
     }
 
-    private func row(_ tabs: [FriendsPill], share: CGFloat) -> some View {
+    private func row(_ tabs: [FriendsPill], share: CGFloat, gap: CGFloat) -> some View {
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(tabs) { tab in
-                button(tab)
+                button(tab, gap: gap)
                     .frame(minWidth: share, maxWidth: .infinity)
                     .id(tab)
             }
         }
     }
 
-    private func button(_ pill: FriendsPill) -> some View {
+    private func button(_ pill: FriendsPill, gap: CGFloat) -> some View {
         let m = FriendsCardMetric.self
         let on = pill == shown
         let dot = pill == .chats && chatsUnread && !on
@@ -250,7 +256,7 @@ struct FriendsPills: View {
                         .matchedGeometryEffect(id: "line", in: line)
                 }
             }
-            .padding(.horizontal, m.tabGap / 2)
+            .padding(.horizontal, gap / 2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
