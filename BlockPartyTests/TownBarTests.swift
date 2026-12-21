@@ -381,6 +381,17 @@ private struct HeaderBitmap {
 
 private enum HeaderBitmapError: Error {
     case contextCreationFailed
+
+    // MARK: - The calendar button (town-feed 97)
+
+    /// The calendar button opens the Event calendar on today in the Town, not the phone's UTC day: 10:30 PM on
+    /// Sunday Dec 20 in St. Joseph is already Monday in UTC.
+    func testTheCalendarButtonOpensOnTodayInTheTown() {
+        let lateSunday = Date(timeIntervalSince1970: 1_797_827_400)   // 2026-12-21 04:30 UTC, Dec 20 10:30 PM CST
+        let sundayMidnight = Date(timeIntervalSince1970: 1_797_746_400) // 2026-12-20 00:00 CST
+        XCTAssertEqual(TownBarRules.calendarDay(now: lateSunday), sundayMidnight)
+        XCTAssertEqual(TownBarRules.calendarDay(now: sundayMidnight), sundayMidnight)
+    }
 }
 
 // MARK: - The appearance switch behind the bar's ⋮ button
@@ -540,16 +551,5 @@ final class AppearancePreferenceTests: XCTestCase {
 
         XCTAssertEqual(AppearanceStore(defaults: defaults).choice, .system)
         XCTAssertEqual(AppearanceChoice.stored(nil), .system)
-    }
-
-    // MARK: - The calendar button (town-feed 97)
-
-    /// The calendar button opens the Event calendar on today in the Town, not the phone's UTC day: 10:30 PM on
-    /// Sunday Dec 20 in St. Joseph is already Monday in UTC.
-    func testTheCalendarButtonOpensOnTodayInTheTown() {
-        let lateSunday = Date(timeIntervalSince1970: 1_797_827_400)   // 2026-12-21 04:30 UTC, Dec 20 10:30 PM CST
-        let sundayMidnight = Date(timeIntervalSince1970: 1_797_746_400) // 2026-12-20 00:00 CST
-        XCTAssertEqual(TownBarRules.calendarDay(now: lateSunday), sundayMidnight)
-        XCTAssertEqual(TownBarRules.calendarDay(now: sundayMidnight), sundayMidnight)
     }
 }

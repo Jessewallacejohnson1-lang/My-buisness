@@ -29,8 +29,11 @@
 //  beside it (BP app you-tab 17, references/profile-top-right). The full map opens from Search's map and an Event
 //  page's.
 //
-//  The marks are BARE INK, not discs. That is what the reference does, and
+//  The bell is BARE INK at home, not a disc. That is what the reference does, and
 //  it is also the only thing the width budget allows — see `controls`.
+//
+//  On 2026-12-20 the empty leading edge took the Event calendar's round glass button, the Profile
+//  button's mirror (BP app town-feed 97, references/calendar-button).
 //
 
 import SwiftUI
@@ -170,6 +173,8 @@ private nonisolated enum TownBarMetric {
     static let discWhite: Double = 0.68
     /// The calendar button's glass tint: the approved mock's 62% white (BP app references/calendar-button).
     static let calendarGlassWhite: CGFloat = 0.62
+    /// Its hairline edge: the mock's 0.5 pt of ink at 10%.
+    static let calendarRimInk: Double = 0.1
     /// The offline pill: 38pt tall, MEASURED from the Particle News Reference
     /// (38.7pt); 8pt under the bar's row and its shadow are PICKED.
     static let offlinePillHeight: CGFloat = 38
@@ -348,7 +353,7 @@ struct TownBar: View {
     ///
     /// It is the real artwork (`BlockPartyWordmark` → the `Wordmark` raster), not the
     /// Jost wordmark it replaced (Jesse, 2026-09-19).
-    /// Two controls now, both trailing, and the centred mark still has to clear them.
+    /// The calendar button leading, the bell and the round button trailing, and the centred mark still has to clear them.
     ///
     /// The lockup with its chevron is 167.8pt wide (`lockupWidth`), so it claims 83.9pt
     /// either side of the midline. The trailing side consumes `rowInset 16 + ring 45 +
@@ -427,6 +432,8 @@ struct TownBar: View {
                 .foregroundStyle(Hue.ink.onLightCanvas)
                 .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
                 .background { GlassDisc() }
+                // The approved mock's hairline edge, so the circle shows on the white page at rest.
+                .overlay { Circle().strokeBorder(Hue.ink.onLightCanvas.opacity(TownBarMetric.calendarRimInk), lineWidth: YouButtonMetric.rim) }
                 .contentShape(Circle())
         }
         .buttonStyle(.press(.squish, haptic: true))
