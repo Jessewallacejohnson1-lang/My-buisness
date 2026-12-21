@@ -100,11 +100,13 @@ private struct BrowseChip: View {
             }
             .padding(.leading, BrowseMetric.symbolLead)
             .padding(.trailing, BrowseMetric.wordTrail)
-            .frame(height: BrowseMetric.chipHeight)
+            .frame(minHeight: BrowseMetric.chipHeight)
             .background(RoundedRectangle(cornerRadius: BrowseMetric.chipCorner, style: .continuous).fill(Hue.surface))
             .overlay(RoundedRectangle(cornerRadius: BrowseMetric.chipCorner, style: .continuous)
                 .strokeBorder(Hue.hairline, lineWidth: BrowseMetric.chipEdge))
-            .contentShape(RoundedRectangle(cornerRadius: BrowseMetric.chipCorner, style: .continuous))
+            // The tap reaches 2 pt past the 40 pt chip to Apple's 44; the rows are 8 pt apart, so no two overlap.
+            .contentShape(RoundedRectangle(cornerRadius: BrowseMetric.chipCorner, style: .continuous)
+                .inset(by: -(PageMetric.tapMin - BrowseMetric.chipHeight) / 2))
         }
         .buttonStyle(.press(.squish))
     }
