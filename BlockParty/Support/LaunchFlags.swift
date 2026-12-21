@@ -63,6 +63,9 @@ nonisolated enum LaunchFlags {
         /// evening can be shot at any time. The Town feed's Event of the day poster runs on it. With `-daily-samples`
         /// the samples follow it: Event of the day 8 to 12, 16 to 17 and 19 to 21, and at 21 or later it is gone.
         case dailyHour = "-daily-hour"
+        /// `-birthday <yyyy-mm-dd>` (with `-town-samples`) answers your own row with that birthday, so Invite friends and
+        /// Messages send the line for that age group (BP app friends 27).
+        case birthday = "-birthday"
         /// `-daily-samples` puts samples in place of the day's live reads, for design work: three sample Events of the
         /// day (each day of the week gets them, for the Town poster and the You Agenda), the Friends tab's Friends are
         /// going (three Events with invented friends) and the friends' faces under its week. Without it only what is

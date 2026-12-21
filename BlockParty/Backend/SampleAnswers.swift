@@ -54,6 +54,9 @@ enum SampleAnswers {
         case "rpc/my_follows": FollowingPage.sampleRows
         case "rpc/follow_card": [followCard(type: args["p_type"] as? String, id: args["p_id"] as? String)]
         case "rpc/get_profile": [profile(user, you: you)]
+        // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27).
+        case "town_profiles" where LaunchFlags.value(.birthday) != nil:
+            [["user_id": you ?? "", "interests": [] as [Any], "birthday": LaunchFlags.value(.birthday) ?? ""]]
         // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
         case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)

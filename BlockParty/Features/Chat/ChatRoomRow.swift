@@ -215,6 +215,7 @@ struct ChatBirthday: View {
         Task {
             do {
                 try await ProfileAPI(chats.api.db).setBirthday(date)
+                FriendsInvite.accountBirthday = date
                 dismiss()
                 done(true)
             } catch {

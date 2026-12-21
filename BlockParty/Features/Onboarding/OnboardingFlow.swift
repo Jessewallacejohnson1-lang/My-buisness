@@ -177,7 +177,10 @@ final class OnboardingStore {
     /// The birthday the wheel is on, nil until it turns (ticket 19). Kept on the device, and saved to
     /// the account with the onboarded stamp, so an under-13 who stops here leaves nothing behind.
     var birthday: Date? {
-        didSet { defaults.set(birthday.map { OnboardingAge.day.format($0) }, forKey: Self.birthdayKey) }
+        didSet {
+            defaults.set(birthday.map { OnboardingAge.day.format($0) }, forKey: Self.birthdayKey)
+            FriendsInvite.onboardingBirthday = birthday
+        }
     }
     /// The Birthday step's gender pick, "female" or "male", nil for none (onboarding 31). Optional,
     /// kept and saved as the birthday is: on the device, then to the account with the onboarded stamp.
@@ -285,7 +288,9 @@ final class OnboardingStore {
         bio = defaults.string(forKey: Self.bioKey) ?? ""
         photo = defaults.data(forKey: Self.photoKey)
         answersPending = defaults.bool(forKey: Self.pendingKey)
-        birthday = defaults.string(forKey: Self.birthdayKey).flatMap { try? OnboardingAge.day.parse($0) }
+        let birthday = defaults.string(forKey: Self.birthdayKey).flatMap { try? OnboardingAge.day.parse($0) }
+        self.birthday = birthday
+        FriendsInvite.onboardingBirthday = birthday
         gender = defaults.string(forKey: Self.genderKey)
         facebookLinked = defaults.bool(forKey: Self.facebookKey)
         // A flow begun before the picks had a key of their own kept them in the phone's copy.

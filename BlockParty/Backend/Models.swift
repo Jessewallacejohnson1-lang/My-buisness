@@ -965,6 +965,8 @@ struct TownProfile: Decodable {
     var createdAt: String? = nil
     /// Your LinkedIn profile link (BP app friends 10): nil when you have none, or the read didn't carry it.
     var linkedinUrl: String? = nil
+    /// Your birthday, private to you ("2001-10-24"): nil for none, or when the read didn't carry it.
+    var birthday: String? = nil
 }
 
 /// A profile's page beyond its name and photo (`get_profile`): the bio, how many
