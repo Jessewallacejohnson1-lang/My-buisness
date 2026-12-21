@@ -865,7 +865,8 @@ def post_pages(kind, rows, by_url):
     with no caption but a picture is a page too, since its words may all be on the picture. A post that is
     the place's own (an Instagram one owned by a watched page, else any) keeps its caption under `words`,
     for its News page (BP app town-feed 65): someone else's post on the page (MIAC's on CSB's) keeps none. A
-    Facebook event keeps its About there too, saved with its Events' mentions for the time-slot step (event-schedule 01)."""
+    Facebook event keeps its When line and About there too, saved with its Events' mentions for the time-slot step
+    (event-schedule 01) and the feed judge (backlog 96)."""
     pages, hidden = [], []
     for r in rows:
         posted = None  # only a post's own time is kept (town-feed 70); a story or an event page has none
@@ -885,8 +886,8 @@ def post_pages(kind, rows, by_url):
             text = r.get("description") or ""
             # Its When and About, read again Saturdays (rereads). The When carries the end its host set, which the feed
             # judge took out as never given while it saw only the About (BP app backlog 96).
-            when = r.get("dateTimeSentence") or r.get("utcStartDate") or r.get("startDate") or ""
-            words = "\n\n".join(w for w in (when and f"When: {when}", text.strip()) if w)[:WORDS_MAX]
+            when = r.get("dateTimeSentence") or ""  # Chicago's words; a raw UTC stamp would read as a wrong start
+            words = ((f"When: {when}\n\n" if when else "") + text.strip()[:WORDS_MAX]).strip()
             loc = r.get("location") if isinstance(r.get("location"), dict) else {}
             where = loc.get("name") if loc else r.get("location")
             # An Event read again (rereads) is its host's listing, as a tab's is; one found by the search is named for
@@ -902,7 +903,7 @@ def post_pages(kind, rows, by_url):
             lead = (f"Found by searching Facebook's events for {TOWNS[TOWN]['display']}. Hosted by {', '.join(hosts)}."
                     if found else f"{who} lists this event on its Facebook page.")
             body = (f"{lead}\n"
-                    f"Event: {r.get('name') or r.get('title') or ''}\nWhen: {when}\n"
+                    f"Event: {r.get('name') or r.get('title') or ''}\nWhen: {when or r.get('utcStartDate') or r.get('startDate') or ''}\n"
                     f"Where: {where or ''}\n\n{text}")
             pid, url, pics = r.get("id") or r.get("eventId") or r.get("url"), r.get("url"), []
             if r.get("isCanceled"):

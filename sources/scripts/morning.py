@@ -956,7 +956,7 @@ def host_words(folder, items):
 
 def save_host_words(run, items, dry_run):
     """Each Event read from a social page keeps the host's own words on its mention (event_mentions.host_words; BP app
-    event-schedule 01): a Facebook event's About or a post's text, the page's `words` in pages.json (social.post_pages),
+    event-schedule 01): a Facebook event's When line and About, or a post's text, the page's `words` in pages.json (social.post_pages),
     found by the Event's link, a Facebook event by its number. Newest words win, so the Monday and Saturday reads again
     bring a schedule the host added later. The time-slot step (event_parts.py) reads them in place of the page it never
     fetches. One line when any were kept, or when the database refused them (the column not live yet): the Events are

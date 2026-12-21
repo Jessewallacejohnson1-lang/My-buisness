@@ -8,7 +8,7 @@ exhibit, gets its pages read each morning; while a part is on, the app shows its
 pages through the registry's polite fetch, each page once and never through Firecrawl (a paid read): its own page, the
 pages that mentioned it, and its host's watched pages. A Facebook or Instagram page is never fetched (Apify is paid): in
 its place come the host's own words the social read saved with its mention (event_mentions.host_words: a Facebook
-event's About, a post's text). A long page keeps only the passages naming the Event. The free check: only an Event
+event's When line and About, a post's text; the When line, its own times, is left out). A long page keeps only the passages naming the Event. The free check: only an Event
 whose passages state a clock time besides its own start and end goes on, at most MAX a morning, the soonest first, to
 one batch for two helpers (sources/models/event-part.md), each on its own. One line says how many were candidates,
 passed, were sent and were left by the cap; keep puts it in the morning report.
@@ -246,6 +246,12 @@ def last_week(db, today):
     return {"fixed": fixed, "disagree": disagree}
 
 
+def own_words(words):
+    """A mention's saved host words without a Facebook event's opening "When:" line (social.post_pages): that line is the
+    Event's own start and end, and against a card with no end it read as a part to look for (BP app backlog 96)."""
+    return re.sub(r"\AWhen: [^\n]*\n*", "", words or "")
+
+
 def more_times(event, pages):
     """The free check, no model and no paid read: whether the Event's passages state a clock time besides its own start
     and end. "4 – 8 PM" alone is the Event itself; "Santa arrives 4:30 PM" is a part to look for. Its own page (or the
@@ -319,7 +325,7 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=()):
                if p.get("entry_id") == e.get("place_entry_id") and p["url"] not in urls]
         for u in dict.fromkeys(u for u in urls if u):
             if SOCIAL.search(u):
-                text = next((m["host_words"] for m in mine if m["source_url"] == u and m.get("host_words")), "")
+                text = own_words(next((m["host_words"] for m in mine if m["source_url"] == u and m.get("host_words")), ""))
             else:
                 if u not in fetched and monotonic() > stop:
                     late.add(u)
@@ -940,6 +946,11 @@ def selftest():
        and not more_times(dict(walk, starts=datetime(2026, 11, 13, 16), ends=datetime(2026, 11, 13, 20)),
                           [{"text": sites["https://church.example/concert"]}]),
        "a 4-hour Event with 'Santa arrives 4:30 PM, tree lighting 7 PM' passes the check; '4 – 8 PM' alone does not")
+    raffle = dict(walk, title="Meat Raffle Wednesday", starts=datetime(2026, 12, 23, 17, 30), ends=datetime(2026, 12, 24))
+    when = "When: Wednesday, December 23, 2026 at 5:30 PM – 8:30 PM CST\n\nMeat raffle, $2 tickets."
+    ok(not more_times(raffle, [{"url": walk["source_url"], "text": own_words(when)}])
+       and own_words("When: Saturday at 10 AM") == "" and own_words(words) == words,
+       "a Facebook event's own When line is not a part, though the card shows no end (backlog 96)")
     late_walk = dict(walk, starts=datetime(2026, 11, 13, 16), ends=datetime(2026, 11, 13, 20))
     shop = "Open 10 AM - 6 PM daily\n\n\n\n\n\nWinterWalk Friday 4 - 8 PM"
     ok(not more_times(late_walk, [{"url": "https://shop.example/", "text": shop}])
