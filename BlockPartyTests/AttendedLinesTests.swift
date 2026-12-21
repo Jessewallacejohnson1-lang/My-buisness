@@ -47,8 +47,19 @@ final class AttendedLinesTests: XCTestCase {
             event("tuesday", "2026-12-22", "18:00"),
             event("later", "2026-12-23", "20:30"),
         ]
-        XCTAssertEqual(AttendedLines.first(going, now: now)?.id, "tuesday")
-        XCTAssertNil(AttendedLines.first([event("later", "2026-12-23", "20:30")], now: now))
+        let week = AttendedLines.monday(of: now)
+        XCTAssertEqual(AttendedLines.first(going, week: week, now: now)?.id, "tuesday")
+        XCTAssertNil(AttendedLines.first([event("later", "2026-12-23", "20:30")], week: week, now: now))
+    }
+
+    /// Sunday's Event, opened on Monday, is still last week's first; one days old is not said.
+    func testLastWeeksFirstOnlyTheDayAfter() {
+        let monday = town("2026-12-28 08:00")
+        let last = town("2026-12-21 00:00")
+        let sunday = [event("Fish Fry", "2026-12-27", "17:00")]
+        XCTAssertEqual(AttendedLines.first(sunday, week: last, now: monday)?.id, "Fish Fry")
+        XCTAssertNil(AttendedLines.first([event("Mass", "2026-12-24", "16:00")], week: last, now: monday))
+        XCTAssertEqual(AttendedLines.open(now: monday, said: ["2026-12-21"]), [town("2026-12-28 00:00")])
     }
 
     func testEveryLineBeforeOneComesBackAndNeverTheSameTwiceInARow() {
@@ -70,6 +81,11 @@ final class AttendedLinesTests: XCTestCase {
         // A record's deck is no kind of Event: plain lines.
         XCTAssertTrue(AttendedLines.lines(.plain).contains(AttendedLines.pick(.town, phone: phone("town"))))
         XCTAssertEqual(AttendedLines.deck(event("Jazz Night", "2026-12-22", "18:00", what: "Concert").item), .music)
+        // A game or a race only from its kind, never its title.
+        XCTAssertEqual(AttendedLines.deck(event("Meet Santa", "2026-12-22", "18:00").item), .plain)
+        XCTAssertEqual(AttendedLines.deck(event("Turkey Trot", "2026-12-22", "08:00", what: "5K run").item), .race)
+        XCTAssertEqual(AttendedLines.deck(event("Bulldogs v Tigers", "2026-12-22", "19:00",
+                                                what: "Basketball game").item), .game)
     }
 
     func testNoLineSaysACountOrAStreak() {
@@ -111,7 +127,8 @@ final class AttendedLinesTests: XCTestCase {
         let (pill, inbox) = pill(fakes, phone: phone())
         fakes.going = [event("Jazz Night", "2026-12-22", "18:00", what: "Concert")]
         await pill.readAttended()
-        XCTAssertEqual(fakes.reads.last?.0, "2026-12-21")
+        // From last week's Monday: its first, if it was over in the last day, is still to say.
+        XCTAssertEqual(fakes.reads.last?.0, "2026-12-14")
         XCTAssertEqual(fakes.reads.last?.1, "2026-12-23")
         XCTAssertEqual(inbox.items.map(\.id), ["attended:2026-12-21"])
         guard case .attended(let found) = inbox.items.first?.what else { return XCTFail("no item") }
@@ -124,13 +141,15 @@ final class AttendedLinesTests: XCTestCase {
         XCTAssertTrue(inbox.recent(now: fakes.now).isEmpty)
         XCTAssertFalse(inbox.items[0].yours)
 
-        // Another Event the same week: no second pill, and no read at all.
+        // A visit to the bell, where it never shows, leaves it to be said.
+        inbox.toldAll()
+        XCTAssertFalse(inbox.items[0].told)
+
+        // Another Event the same week: no second pill.
         fakes.now = town("2026-12-26 22:00")
         fakes.going?.append(event("Fish Fry", "2026-12-26", "17:00"))
-        let readsBefore = fakes.reads.count
         await pill.readAttended()
         XCTAssertEqual(inbox.items.count, 1)
-        XCTAssertEqual(fakes.reads.count, readsBefore)
 
         // Next week's first: its own pill.
         fakes.now = town("2026-12-29 21:00")
@@ -151,5 +170,23 @@ final class AttendedLinesTests: XCTestCase {
         fakes.going = [event("Jazz Night", "2026-12-22", "18:00")]
         await pill.readAttended()
         XCTAssertEqual(inbox.items.count, 1)
+    }
+
+    /// Its page opens with its own card, read as the pill comes down: its Going count and faces.
+    func testItsCardIsReadForItsPage() async {
+        let fakes = Fakes(now: town("2026-12-23 21:00"))
+        let (pill, inbox) = pill(fakes, phone: phone())
+        fakes.going = [event("Jazz Night", "2026-12-22", "18:00")]
+        await pill.readAttended()
+        var asked: [String] = []
+        await inbox.freshen(status: { _ in [:] }, read: { id in
+            asked.append(id)
+            return FeedCardItem(UpcomingEvent(id: id, title: "Jazz Night", eventDate: "2026-12-22", startTime: "18:00",
+                                              location: nil, goingCount: 42, createdAt: "", rsvpd: true))
+        })
+        XCTAssertEqual(asked, ["Jazz Night"])
+        guard case .attended(let found) = inbox.items[0].what else { return XCTFail("no item") }
+        XCTAssertEqual(inbox.card(found.eventId, feed: [], or: found.card).goingCount, 42)
+        XCTAssertTrue(found.card.isJoined)
     }
 }

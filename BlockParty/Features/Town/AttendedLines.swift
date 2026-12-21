@@ -47,18 +47,17 @@ extension HelloItem {
 
         /// Its Event page's card, made from what was kept.
         var card: FeedCardItem {
+            // You were Going; its count and faces come with its own card, read as the pill shows it (`freshen`).
             FeedCardItem(UpcomingEvent(id: eventId, title: title, eventDate: eventDate ?? "", startTime: startTime,
-                                       location: location, goingCount: 0, createdAt: "",
-                                       imageUrl: photo ? picture?.absoluteString : nil))
+                                       location: location, goingCount: 1, createdAt: "",
+                                       imageUrl: photo ? picture?.absoluteString : nil, rsvpd: true))
         }
     }
 }
 
 enum AttendedLines {
-    /// The crowd pill's kinds; a record's deck isn't a kind of Event, so it never comes here.
-    typealias Deck = CrowdLines.Deck
-
-    static func lines(_ deck: Deck) -> [String] {
+    /// Lines by the crowd pill's kinds; a record's deck isn't a kind of Event and takes the plain lines.
+    static func lines(_ deck: CrowdLines.Deck) -> [String] {
         switch deck {
         case .music: ["Hope the band played your song!", "Still humming it?", "Hope a song got stuck in your head!",
                       "Hope the music was good and loud!"]
@@ -80,18 +79,21 @@ enum AttendedLines {
         }
     }
 
-    /// An Event's kind: a game is a game, else its kind and title as the crowd pill reads them, else plain.
-    static func deck(_ item: FeedCardItem) -> Deck {
+    /// An Event's kind: a game is a game, else its kind and title as the crowd pill reads them, else plain. A game or a
+    /// race only from its kind, never from a title: "Meet Santa" is no game, "Fun Run Sign-up" no race (review).
+    static func deck(_ item: FeedCardItem) -> CrowdLines.Deck {
         if item.game != nil { return .game }
-        return CrowdLines.deck(what: item.what, title: item.title) ?? .plain
+        let deck = CrowdLines.deck(what: item.what, title: item.title) ?? .plain
+        guard deck == .game || deck == .race else { return deck }
+        return CrowdLines.deck(what: item.what, title: "") == deck ? deck : .plain
     }
 
     static let lastKey = "attendedLines.last"
-    static func deckKey(_ deck: Deck) -> String { "attendedLines.deck.\(deck.rawValue)" }
+    static func deckKey(_ deck: CrowdLines.Deck) -> String { "attendedLines.deck.\(deck.rawValue)" }
 
     /// The next line of its kind's deck, never the last one said.
-    static func pick(_ deck: Deck, phone: UserDefaults) -> String {
-        let all = lines(deck == .town || deck == .place ? .plain : deck)
+    static func pick(_ deck: CrowdLines.Deck, phone: UserDefaults) -> String {
+        let all = lines(deck)
         let line = PostLines.draw(count: all.count, key: deckKey(deck), phone: phone,
                                   avoid: phone.string(forKey: lastKey), fill: { all[$0] }) ?? all[0]
         phone.set(line, forKey: lastKey)
@@ -105,11 +107,28 @@ enum AttendedLines {
         return calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
     }
 
-    /// The week's first Event you went to: Going, not called off, and over by `now`, the one over first. `going` is
-    /// your Going from this week's Monday on.
-    static func first(_ going: [DailyEvent], now: Date) -> DailyEvent? {
-        let monday = monday(of: now)
-        return going.filter { !$0.item.cancelled && $0.group == nil && $0.starts >= monday && $0.ends <= now }
-            .min { $0.ends < $1.ends }
+    /// The week starting `week` (a Monday)'s first Event you went to: Going, not called off, and over by `now`, the one
+    /// over first.
+    static func first(_ going: [DailyEvent], week: Date, now: Date) -> DailyEvent? {
+        let next = Town.gregorian.date(byAdding: .day, value: 7, to: week) ?? week
+        let first = going.filter { !$0.item.cancelled && $0.group == nil && $0.starts >= week && $0.starts < next
+            && $0.ends <= now }.min { $0.ends < $1.ends }
+        // Last week's only the day after it was over: an Event days old isn't fun news.
+        guard let first, next > now || now.timeIntervalSince(first.ends) < 86_400 else { return nil }
+        return first
+    }
+
+    /// The weeks whose first Event may still be said, oldest first: last week's and this week's, less those said.
+    static func open(now: Date, said: [String]) -> [Date] {
+        let this = monday(of: now)
+        let last = Town.gregorian.date(byAdding: .day, value: -7, to: this) ?? this
+        return [last, this].filter { !said.contains(Town.day($0)) }
+    }
+
+    /// The weeks said on this phone, the last few: an item leaves the pill's memory after 7 days, the week's word
+    /// stays. The phone's, not the account's, as the pill's other memories are.
+    static let saidKey = "attendedLines.said"
+    static func said(_ week: String, phone: UserDefaults) {
+        phone.set(Array(((phone.stringArray(forKey: saidKey) ?? []) + [week]).suffix(4)), forKey: saidKey)
     }
 }

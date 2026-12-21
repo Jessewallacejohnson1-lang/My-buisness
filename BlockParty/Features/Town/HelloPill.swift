@@ -205,7 +205,10 @@ final class HelloPill {
         saying = item.id
         spends = false
         // Your own Event: its card is read while the pill is up, so a tap opens it whole (inside-cards 29).
-        if case .posted = item.what { Task { await inbox.freshen() } }
+        switch item.what {
+        case .posted, .attended: Task { await inbox.freshen() }
+        default: break
+        }
         return item.message(town: reads.day().town, now: clock()).map { Say.line(asked($0)) }
     }
 
@@ -313,17 +316,22 @@ final class HelloPill {
     }
 
     /// The week's first Event you went to, once it's over: one item a week, its line drawn as it's found (backlog 83).
-    /// Launch brings both the first task and an active phase: one read is enough.
+    /// Last week's too when it was over in the last day, so Sunday's isn't lost to Monday's open (review). Each week is
+    /// said once on this phone (`AttendedLines.saidKey`). Launch brings both the first task and an active phase: one
+    /// read is enough.
     func readAttended() async {
         let now = clock()
         guard now.timeIntervalSince(attendedAt) > 30 else { return }
-        let week = Town.day(AttendedLines.monday(of: now))
-        guard !inbox.items.contains(where: { $0.id == "attended:\(week)" }) else { return }
-        guard let going = await reads.going(week, Town.day(now)) else { return }
+        let weeks = AttendedLines.open(now: now, said: phone.stringArray(forKey: AttendedLines.saidKey) ?? [])
+        guard let from = weeks.first, let going = await reads.going(Town.day(from), Town.day(now)) else { return }
         attendedAt = now
-        guard let first = AttendedLines.first(going, now: now) else { return }
-        let line = AttendedLines.pick(AttendedLines.deck(first.item), phone: phone)
-        inbox.add(.attended(HelloItem.Attended(first, week: week, line: line)), at: first.ends, now: now)
+        for monday in weeks {
+            guard let first = AttendedLines.first(going, week: monday, now: now) else { continue }
+            let week = Town.day(monday)
+            let line = AttendedLines.pick(AttendedLines.deck(first.item), phone: phone)
+            inbox.add(.attended(HelloItem.Attended(first, week: week, line: line)), at: first.ends, now: now)
+            AttendedLines.said(week, phone: phone)
+        }
         askPictures()
     }
 

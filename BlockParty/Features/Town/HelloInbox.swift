@@ -602,8 +602,14 @@ final class HelloInbox {
             save()
         }
         for item in items {
-            guard case .posted(let posted) = item.what, posted.live, let card = await read(posted.eventId) else { continue }
-            cards[posted.eventId] = card
+            // Your live Events, and the week's first Event you went to, so its page opens with its Going (backlog 83).
+            let id: String? = switch item.what {
+            case .posted(let posted) where posted.live: posted.eventId
+            case .attended(let attended) where !item.told: attended.eventId
+            default: nil
+            }
+            guard let id, let card = await read(id) else { continue }
+            cards[id] = card
         }
     }
 
@@ -729,7 +735,11 @@ final class HelloInbox {
     /// The bell's page showed them all: the pill says none of them now.
     func toldAll() {
         guard next != nil else { return }
-        for index in items.indices { items[index].told = true }
+        // The week's first Event never lists on the bell, so a visit there hasn't shown it (backlog 83 review).
+        for index in items.indices {
+            if case .attended = items[index].what { continue }
+            items[index].told = true
+        }
         save()
     }
 
