@@ -37,6 +37,8 @@ struct Avatar: View {
 
     /// The URL that failed to load, so a dead link shows the blank instead of the light fill.
     @State private var failed: URL?
+    /// On a page on glass the line is white, 1 pt (BP app backlog 92).
+    @Environment(\.pageGlass) private var glass
 
     init(_ url: URL?, size: CGFloat, blank: Blank = .figure, outlined: Bool = false, picked: UIImage? = nil,
          corner: CGFloat? = nil) {
@@ -68,7 +70,11 @@ struct Avatar: View {
         .frame(width: size, height: size)
         .clipShape(shape)
         .overlay {
-            if outlined { FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
+            if outlined, let glass {
+                FaceShape().strokeBorder(glass.ringColor, lineWidth: GlassMetric.rim)
+            } else if outlined {
+                FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring)
+            }
         }
         .accessibilityHidden(true)
     }

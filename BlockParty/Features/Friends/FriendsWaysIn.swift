@@ -46,10 +46,36 @@ extension FriendsMetric {
 /// What every way in sends.
 enum FriendsInvite {
     static let link = URL(string: "https://blockpartymn.com")!
-    /// The words alone: Apple's share sheet sends them beside the link, so the link isn't twice.
-    static let words = "Join me on BlockParty, \(Town.everyday)'s events, clubs and neighbors in one app."
+    /// The sender's own birthday, private (BP app friends 27): the account's, from its row (`ProfileModel`), else
+    /// onboarding's while it's still on the phone. The person who gets the text never sees an age.
+    static var accountBirthday: Date?
+    static var onboardingBirthday: Date?
+    /// The words alone, in a voice that fits the sender's Age: Apple's share sheet sends them beside the link, so the
+    /// link isn't twice.
+    static var words: String {
+        words(age: (accountBirthday ?? onboardingBirthday).map { OnboardingAge.years(from: $0, to: .now) })
+    }
     /// Messages gets one text, the words and the website.
-    static let message = words + " blockpartymn.com"
+    static var message: String { words + " blockpartymn.com" }
+
+    /// One line for each span of Age (Jesse's yes to the mock, BP app friends 27). No birthday, or under 13, which
+    /// onboarding never lets in: the line everyone had before.
+    nonisolated static func words(age: Int?) -> String {
+        switch age ?? 0 {
+        case 13...17:
+            "ok this app is lowkey actually good 😭 every game and thing going on in "
+                + Town.nickname.lowercased().replacing(".", with: "")
+        case 18...24: "YO check out this app called BlockParty. it has local events! 🎉"
+        case 25...39: "Have you seen BlockParty? Everything going on in \(Town.nickname) in one app. Events, clubs, neighbors 🙌"
+        case 40...59:
+            "Hi! I've been using BlockParty to keep up with \(Town.nickname). Events, clubs and town news all in one "
+                + "place. Thought you'd like it."
+        case 60...:
+            "Hello! I joined BlockParty, a free app for \(Town.everyday). It shows the town's events, clubs and church "
+                + "news. Here is the link to get it:"
+        default: "Join me on BlockParty, \(Town.everyday)'s events, clubs and neighbors in one app."
+        }
+    }
 }
 
 /// The card of round buttons on the Friends page: Messages, Snapchat, Instagram and Facebook, "the apps people use"

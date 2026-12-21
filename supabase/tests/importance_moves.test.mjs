@@ -40,11 +40,11 @@ test('a card\'s signals count each person once, and the admin is not the Town', 
   ], 'a tap older than 60 days, a Not interested and the admin count for nothing');
 });
 
-// feed-learns 12: a screenshot run, a proof account or an account made on a simulator signs up marked `test`.
+// feed-learns 12: a proof account or a simulator sign-up carries the Test mark, in app_metadata since loopholes 24.
 test('a test install is not the Town either', async () => {
   const SIM = '00000000-0000-0000-0000-00000000000e';
   await people(db, SIM);
-  await db.query(`update auth.users set raw_user_meta_data = '{"test": true}' where id = $1`, [SIM]);
+  await db.query(`update auth.users set raw_app_meta_data = '{"test": true}' where id = $1`, [SIM]);
   const { rows: [{ id: ev }] } = await db.query(`insert into public.club_events (title, event_date, source_name, status)
                                                 values ('Tuba night', '2026-12-05', 'Tuba club', 'approved') returning id`);
   await db.query('insert into public.event_rsvps (event_id, user_id) values ($1, $2)', [ev, SIM]);

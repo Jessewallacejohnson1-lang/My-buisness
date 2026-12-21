@@ -78,12 +78,14 @@ struct PageBar: View {
 /// The back chevron: 44pt, fades while pressed.
 struct BackButton: View {
     let action: () -> Void
+    /// White on a page on glass (BP app backlog 92).
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.left")
                 .font(.glyph(20, weight: .semibold))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(glass?.ink ?? Hue.ink)
                 .frame(width: PageMetric.bar, height: PageMetric.bar)
                 .contentShape(Rectangle())
         }

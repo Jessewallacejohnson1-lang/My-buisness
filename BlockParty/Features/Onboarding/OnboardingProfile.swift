@@ -179,6 +179,8 @@ private struct OnboardingNameLine: View {
 struct OnboardingPhotoStep: View {
     @Bindable var store: OnboardingStore
     @AccessibilityFocusState.Binding var headingFocused: Bool
+    /// Bumped by Add photo over Next: the circle's tap (onboarding 71).
+    var ask = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -192,7 +194,7 @@ struct OnboardingPhotoStep: View {
                     .padding(.top, NamePhotoStep.lineTop - NamePhotoStep.questionTop - NamePhotoStep.questionLine)
             }
             .padding(.horizontal, NamePhotoStep.side)
-            OnboardingProfilePhoto(store: store)
+            OnboardingProfilePhoto(store: store, ask: ask)
                 .padding(.top, NamePhotoStep.faceTop - NamePhotoStep.lineTop - NamePhotoStep.lineHeight)
             Spacer(minLength: 0)
         }
@@ -211,6 +213,8 @@ struct OnboardingPhotoStep: View {
 /// library or camera when the phone has one, and the photo goes through Adjust's circle before it lands.
 struct OnboardingProfilePhoto: View {
     @Bindable var store: OnboardingStore
+    /// Bumped from outside (Add photo, onboarding 71): asks as a tap on the circle does.
+    var ask = 0
 
     @State private var asking = false
     @State private var library = false
@@ -230,11 +234,12 @@ struct OnboardingProfilePhoto: View {
     var body: some View {
         Button {
             Haptics.light()
-            if Self.hasCamera { asking = true } else { library = true }
+            open()
         } label: { circle }
         .buttonStyle(.press(.squish))
         // One pick at a time: a second one would race the first.
         .disabled(loading)
+        .onChange(of: ask) { if !loading { open() } }
         .accessibilityLabel(store.photo == nil ? "Add a photo" : "Change photo")
         .confirmationDialog("Add a profile picture", isPresented: $asking, titleVisibility: .hidden) {
             Button("Choose from library") { library = true }
@@ -264,6 +269,11 @@ struct OnboardingProfilePhoto: View {
         }
     }
 
+    /// Library or camera when the phone has one, else straight to the library.
+    private func open() {
+        if Self.hasCamera { asking = true } else { library = true }
+    }
+
     private func use(_ image: UIImage) {
         guard let jpeg = ProfileModel.avatarJPEG(image) else { return }
         Haptics.success()
@@ -289,6 +299,26 @@ struct OnboardingProfilePhoto: View {
         }
         .frame(width: Self.side, height: Self.side)
         .contentShape(Self.shape)
+    }
+}
+
+/// Add photo, right over the Photo step's Next (onboarding 71; Instagram's Add picture over Skip): Next's own glass in
+/// Continue with Facebook's blue, white words, the circle's light haptic (Apple's glass gives none of its own).
+struct OnboardingAddPhotoPill: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button { Haptics.light(); action() } label: {
+            Text("Add photo")
+                .font(.apple(17, weight: .semibold))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: OnboardingNextBar.height - OnboardingNextBar.glassMargins)
+                .foregroundStyle(Hue.welcomeGlassInk)
+        }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.capsule)
+        .tint(Hue.facebookGlass)
+        .accessibilityIdentifier("onboarding-add-photo")
     }
 }
 

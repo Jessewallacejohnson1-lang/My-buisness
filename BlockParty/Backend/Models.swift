@@ -233,6 +233,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// The part of a long Event on now, else its next: an artist talk at 3 PM (the Town feed's `card.part`, BP app
     /// happening-now 04). nil for most Events, and from every read but the Town feed's.
     var part: EventPart? = nil
+    /// Its Interest id as the database writes it (`club_events.category`, one of `Interests.all`): the Event calendar's
+    /// filter (BP app backlog 91). `category` keeps the older ten kinds. nil on a row with no category.
+    var interest: String? = nil
 }
 
 /// A part of a long Event at a time its host wrote (`public.event_parts`, BP app happening-now 03), finished by the
@@ -962,6 +965,8 @@ struct TownProfile: Decodable {
     var createdAt: String? = nil
     /// Your LinkedIn profile link (BP app friends 10): nil when you have none, or the read didn't carry it.
     var linkedinUrl: String? = nil
+    /// Your birthday, private to you ("2001-10-24"): nil for none, or when the read didn't carry it.
+    var birthday: String? = nil
 }
 
 /// A profile's page beyond its name and photo (`get_profile`): the bio, how many

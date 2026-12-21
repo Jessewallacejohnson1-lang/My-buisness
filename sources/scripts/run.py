@@ -503,10 +503,20 @@ def _read_page(url, kind, get, scrape):
     js = len(text) < JS_TEXT or urllib.parse.urlsplit(url).hostname.endswith(JS_HOSTS)
     if js and kind not in FEED_KINDS | SOCIAL_KINDS:
         try:
-            return status, scrape(url), "firecrawl"
+            return status, place_lines(url, scrape(url)), "firecrawl"
         except Exception:
             pass  # keep the little the plain fetch read
     return status, text, "fetch"
+
+
+def place_lines(url, text):
+    """Church Center gives a listing's place as a heading inside the listing, so Firecrawl's markdown puts
+    "## St. John the Baptist Parish Center" under one listing and over the next ones, and the judge moved
+    two Sunday Jan 10 Masses to Collegeville (BP app backlog 84). That heading becomes the listing's own
+    "Location:" line; a day's heading ("## Sunday, Jan 10") stays."""
+    if not urllib.parse.urlsplit(url).hostname.endswith(JS_HOSTS):
+        return text
+    return re.sub(r"\n+## (?!\w+day, \w+ \d+\s*$)(.+?) *$", r"\nLocation: \1", text, flags=re.M)
 
 
 def firecrawl_once():
@@ -622,6 +632,12 @@ def selftest():
         (case("<div id=app></div>")[1] == "Read through Firecrawl", "a JavaScript page is read through Firecrawl"),
         (read_page("https://x.churchcenter.com/calendar", "website", site(page), scrape)[2] == "firecrawl",
          "a Church Center calendar is read through Firecrawl, however long its empty grid"),
+        (place_lines("https://x.churchcenter.com/calendar", "## Sunday, Jan 10\n\n- [**FF SJB**](e/1)\n\n9:20–10:45am CST\n\n\n\n"
+                     "## St. John the Baptist Parish Center\n\n- [**Mass SJ**](e/2)\n\n10–11am CST\n")
+         == "## Sunday, Jan 10\n\n- [**FF SJB**](e/1)\n\n9:20–10:45am CST\nLocation: St. John the Baptist Parish Center\n\n"
+            "- [**Mass SJ**](e/2)\n\n10–11am CST\n"
+         and place_lines("https://x/", "## Menu\n") == "## Menu\n",
+         "a Church Center listing's place stays its own, not a heading over the next Masses (BP app backlog 84)"),
         (str(case(RuntimeError("HTTP Error 404: Not Found"))).startswith("HTTP Error 404") and not calls,
          "a gone page spends no credit"),
         (str(case(RuntimeError("HTTP Error 403: Forbidden"), "facebook")).startswith("HTTP Error 403") and not calls,

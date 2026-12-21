@@ -3754,6 +3754,34 @@ test('the mix: a round of 11 shows once and the feed ends; 12 go round again (to
   await db.exec('reset role');
 });
 
+test('the mix: games never decide whether a round goes again; 10 other Events end the feed on every draw, 12 never do (town-feed 94)', async () => {
+  await reset();
+  await schools();
+  for (let n = 0; n < 10; n += 1) await add(`Night ${n}`, october(9 + n), { start_time: '7 PM', source_name: `Host ${n}` });
+  for (let n = 0; n < 6; n += 1) {
+    await game(`Cathedral Volleyball vs Sartell ${n}`, october(9 + 2 * n), 'Volleyball', ['cathedral', 'sartell'], { importance: 3 });
+  }
+  await follow(ME, 'team', 'cathedral');
+  await signIn(ME);
+  const ten = await holds();
+  assert.equal(ten.length, 16, '10 other Events and 6 games');
+  const sizes = new Set();
+  for (let draw = 0; draw < 30; draw += 1) {
+    sizes.add((await mix(0, ten, [], MIX_AT, draw)).length);
+    assert.deepEqual(await mix(1, ten, [], MIX_AT, draw), [], `draw ${draw}: 10 other Events, whatever the games`);
+  }
+  assert.ok(sizes.size > 1, `the cap leaves out a different number of games by the draw: ${[...sizes]}`);
+  await db.exec('reset role');
+  await add('Night 10', october(20), { start_time: '7 PM', source_name: 'Host 10' });
+  await add('Night 11', october(21), { start_time: '7 PM', source_name: 'Host 11' });
+  await signIn(ME);
+  const twelve = await holds();
+  for (let draw = 0; draw < 30; draw += 1) {
+    assert.ok((await mix(1, twelve, [], MIX_AT, draw)).length >= 12, `draw ${draw}: 12 other Events go round again`);
+  }
+  await db.exec('reset role');
+});
+
 test('the mix answers an app from before it: its old arguments and no p_last get its own list again, and no Places (town-feed 92)', async () => {
   await reset();
   await noPlaces();
@@ -5089,7 +5117,7 @@ test("made-up accounts' Going moves no card; Jesse's shows on the card but teach
   const [{ id: past }] = (await db.query(`insert into public.club_events (title, event_date, source_name, status, interests,
                                            interests_tagged_at) values ('Yoga in the park', '2026-10-01', 'Studio', 'approved',
                                            '{fitness}', now()) returning id`)).rows;
-  const kinds = { anonymous: `is_anonymous = true`, test: `raw_user_meta_data = '{"test": true}'`,
+  const kinds = { anonymous: `is_anonymous = true`, test: `raw_app_meta_data = '{"test": true}'`,
                   banned: `banned_until = now() + interval '1 year'`, admin: `raw_app_meta_data = '{"admin": true}'` };
   const made = {};
   for (const [k, [kind, set]] of Object.entries(Object.entries(kinds))) {

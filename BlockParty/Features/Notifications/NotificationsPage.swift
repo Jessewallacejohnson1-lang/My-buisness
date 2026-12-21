@@ -7,6 +7,9 @@
 //  change opens its Event, a contact who joined their page. Under the Friends page's own large
 //  title and bar.
 //
+//  On glass (BP app backlog 92, Jesse 2026-12-20: "same with when you press notifications"): the newest row's picture,
+//  blurred, under the page, Block Party's fixed colour without one; white words, the bar the glass itself.
+//
 //  Reference: Instagram's Notifications (BP app references/moved-alert/mobbin/ig-4.jpg, 375pt at
 //  1:1): 44pt pictures, 12pt gap, 16pt bold sections. Mock Jesse said yes to on 2026-10-26:
 //  https://claude.ai/artifact/NYCPR86rDx4j7W8828TQMz
@@ -33,6 +36,28 @@ nonisolated enum NoticeMetric {
     static let emptyDrop: CGFloat = 42
 }
 
+/// The page's glass: its words and rings (BP app backlog 92).
+private let look = PageGlass.notifications
+
+extension BellRow {
+    /// The picture under the page on glass (BP app backlog 92, look A): the first row's, newest first, that has one (a
+    /// face, a logo or an Event's photo); nil, Block Party's fixed colour, when none has.
+    @MainActor static func ground(_ rows: [BellRow], now: Date, town: [DailyEvent]) -> URL? {
+        rows.lazy.compactMap { row -> URL? in
+            switch row {
+            case .change(let notice): return notice.picture
+            case .named(let named): return named.photo
+            case .item(let item):
+                switch item.row(now: now, town: town).picture {
+                case .photo(let url): return url.flatMap(URL.init(string:))
+                case .logo(let url), .place(let url): return url
+                case .tick, .clock, .turnedDown: return nil
+                }
+            }
+        }.first
+    }
+}
+
 /// The bell's page, as a route on the shell's stack.
 struct NotificationsRoute: Hashable {}
 
@@ -57,6 +82,8 @@ struct NotificationsPage: View {
     private let inbox = HelloInbox.shared
     /// The large title has gone under the bar: the bar shows the small one.
     @State private var titleUnder = false
+    /// The rows have moved up at all: what passes under the bar is hidden, the bar being see-through glass.
+    @State private var scrolled = false
     /// The iPhone's own answer for BlockParty's alerts: after a Don't Allow, a row on top leads back (notifications 06).
     @State private var alerts: UNAuthorizationStatus?
     @Environment(\.scenePhase) private var scenePhase
@@ -68,16 +95,24 @@ struct NotificationsPage: View {
         notices.list?.isEmpty == true && inbox.recent(now: Date()).isEmpty && notices.named.isEmpty
     }
 
+    /// The page's sections, newest first.
+    private func sections(now: Date) -> [(title: String, rows: [BellRow])] {
+        Notices.sections(BellRow.merged(notices.list ?? [], inbox.recent(now: now), named: notices.named), now: now)
+    }
+
     var body: some View {
+        let now = Date()
+        let sections = sections(now: now)
+        let ground = BellRow.ground(sections.flatMap(\.rows), now: now, town: townFeed.events)
         ZStack(alignment: .top) {
-            Hue.paper.ignoresSafeArea()
+            GlassGround(picture: ground)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     // Empty, the bar's small title says it, as the Reference's does.
                     if !isEmpty {
                         Text("Notifications")
                             .font(.display(34))
-                            .foregroundStyle(Hue.ink)
+                            .foregroundStyle(look.ink)
                             .frame(height: FriendsMetric.titleLine)
                             .padding(.horizontal, FriendsMetric.side)
                             .accessibilityAddTraits(.isHeader)
@@ -88,15 +123,13 @@ struct NotificationsPage: View {
                             .padding(.horizontal, FriendsMetric.side)
                             .padding(.top, 6)
                     }
-                    let now = Date()
                     let items = inbox.recent(now: now)
                     // Nothing read yet and nothing kept on the phone: the rows' own shape, shimmering.
                     if notices.list == nil && !notices.failed && items.isEmpty && notices.named.isEmpty { LoadingNotices() }
-                    ForEach(Notices.sections(BellRow.merged(notices.list ?? [], items, named: notices.named), now: now),
-                            id: \.title) { section in
+                    ForEach(sections, id: \.title) { section in
                         Text(section.title)
                             .font(.displaySemi(16))
-                            .foregroundStyle(Hue.ink)
+                            .foregroundStyle(look.ink)
                             .padding(.horizontal, FriendsMetric.side)
                             .padding(.top, NoticeMetric.sectionTop)
                             .padding(.bottom, NoticeMetric.sectionBottom)
@@ -128,10 +161,25 @@ struct NotificationsPage: View {
             } action: { _, under in
                 titleUnder = under
             }
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top > 0
+            } action: { _, moved in
+                scrolled = moved
+            }
+            // The bar is see-through: once the rows move up, what passes under it (and the clock) is hidden, so the
+            // glass shows there as it does at rest. A pull down keeps the whole page, its spinner included.
+            .mask(alignment: .top) {
+                VStack(spacing: 0) {
+                    Color.black.opacity(scrolled ? 0 : 1).frame(height: PageMetric.bar)
+                    Color.black
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
             // Drawn last so it sits over the rows, read first so Back comes first.
             FriendsTitleBar(title: "Notifications", titleUnder: titleUnder, alwaysTitle: isEmpty)
                 .accessibilitySortPriority(1)
         }
+        .glassClockBand(ground)
         // Nothing yet: the Reference's bell and one line, once the read has answered; never over
         // what the phone kept.
         .overlay {
@@ -144,9 +192,14 @@ struct NotificationsPage: View {
                 ContentUnavailableView("Couldn't load", systemImage: "bell",
                                        description: Text(FeedStateCopy.retryMessage))
                     .allowsHitTesting(false)
+                    // Light words on the glass.
+                    .environment(\.colorScheme, .dark)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .environment(\.pageGlass, look)
+        // A white clock over the glass, as on a neighbour's page (BP app backlog 92): Town's black-clock hold let go.
+        .onAppear { AppearanceStore.shared.releaseClock() }
         // Read on every visit; once drawn, the bell's dot goes. What the phone kept is drawn at
         // once, so the pill never says it after this, even offline.
         .task {
@@ -191,9 +244,9 @@ private struct NoticeRow: View {
         NavigationLink(value: NoticeEventRoute(item: FeedCardItem(notice.event))) {
             HStack(spacing: NoticeMetric.gap) {
                 NoticeFace(url: notice.picture)
-                Text("\(Text(notice.name).font(.sansSemibold(15))) \(notice.words(now: now)) \(Text(DateHelpers.ago(notice.changedAt, now: now)).foregroundStyle(Hue.inkSecondary))")
+                Text("\(Text(notice.name).font(.sansSemibold(15))) \(notice.words(now: now)) \(Text(DateHelpers.ago(notice.changedAt, now: now)).foregroundStyle(look.subInk))")
                     .font(.sans(15))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(look.ink)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -225,9 +278,9 @@ private struct NamedRow: View {
     private var row: some View {
         HStack(spacing: NoticeMetric.gap) {
             Avatar(named.photo, size: NoticeMetric.face, outlined: true)
-            Text("\(who) \(named.words) \(Text(DateHelpers.ago(named.when, now: now)).foregroundStyle(Hue.inkSecondary))")
+            Text("\(who) \(named.words) \(Text(DateHelpers.ago(named.when, now: now)).foregroundStyle(look.subInk))")
                 .font(.sans(15))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(look.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let photo = named.thumbnail {
@@ -308,9 +361,9 @@ private struct HelloItemRow: View {
         let row = item.row(now: now, town: town)
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
-            Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(Hue.inkSecondary))")
+            Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(look.subInk))")
                 .font(.sans(15))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(look.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             // Instagram's post thumbnail at the right: the Event's own picture.
@@ -420,7 +473,7 @@ private struct HelloItemFace: View {
             LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: NoticeMetric.logo,
                      letter: .sansSemibold(17))
                 .frame(width: NoticeMetric.face, height: NoticeMetric.face)
-                .overlay(Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
+                .overlay(Circle().strokeBorder(look.ringColor, lineWidth: GlassMetric.rim))
                 .accessibilityHidden(true)
         case .place(let url):
             NoticeFace(url: url)
@@ -432,11 +485,11 @@ private struct HelloItemFace: View {
         // Your Event waiting for Review, or turned down there (BP app break-it 03): a grey sign on the blank grey disc.
         case .clock, .turnedDown:
             Circle()
-                .fill(Hue.fill)
+                .fill(Hue.glassInk.opacity(GlassMetric.tile))
                 .overlay {
                     Image(systemName: picture == .clock ? "clock" : "xmark")
                         .font(.glyph(NoticeMetric.sign, weight: .semibold))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(look.subInk)
                 }
                 .frame(width: NoticeMetric.face, height: NoticeMetric.face)
                 .accessibilityHidden(true)
@@ -450,19 +503,19 @@ private struct NoticeFace: View {
 
     var body: some View {
         Circle()
-            .fill(Hue.surface)
+            .fill(Hue.glassInk.opacity(GlassMetric.tile))
             .overlay {
                 if let url {
-                    FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
+                    FeedCardURLPhoto(url: url, loadingFill: .clear)
                 } else {
                     Image(systemName: "calendar")
                         .font(.glyph(NoticeMetric.face * 0.42))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(look.subInk)
                 }
             }
             .frame(width: NoticeMetric.face, height: NoticeMetric.face)
             .clipShape(Circle())
-            .overlay(Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
+            .overlay(Circle().strokeBorder(look.ringColor, lineWidth: GlassMetric.rim))
             .accessibilityHidden(true)
     }
 }
@@ -472,9 +525,9 @@ private struct LoadingNotices: View {
     var body: some View {
         ForEach(0..<3, id: \.self) { _ in
             HStack(spacing: NoticeMetric.gap) {
-                SkeletonBlock(cornerRadius: NoticeMetric.face * Radius.faceShare)
+                SkeletonBlock(cornerRadius: NoticeMetric.face * Radius.faceShare, color: Hue.glassInk.opacity(GlassMetric.tile))
                     .frame(width: NoticeMetric.face, height: NoticeMetric.face)
-                SkeletonBlock(cornerRadius: FriendsMetric.loadingLine / 2)
+                SkeletonBlock(cornerRadius: FriendsMetric.loadingLine / 2, color: Hue.glassInk.opacity(GlassMetric.tile))
                     .frame(width: FriendsMetric.loadingName * 1.6, height: FriendsMetric.loadingLine)
                 Spacer(minLength: 0)
             }
@@ -495,7 +548,7 @@ private struct EmptyNotifications: View {
             RingingBell(height: 84)
             Text("No notifications, yet!")
                 .appleFont(14)
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(look.ink)
                 // A pull that starts on the words still refreshes.
                 .allowsHitTesting(false)
         }

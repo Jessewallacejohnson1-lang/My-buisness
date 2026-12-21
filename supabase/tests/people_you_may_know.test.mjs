@@ -319,7 +319,7 @@ test('a Test account reads nobody through a habit', async () => {
   await went(ANA, ['live_music']);
   await went(BEN, ['live_music']);
   assert.deepEqual(await similar(ANA), ['Ben Ortiz: similar']);
-  await db.query(`update auth.users set raw_user_meta_data = '{"test": true}' where id = $1`, [ANA]);
+  await db.query(`update auth.users set raw_app_meta_data = '{"test": true}' where id = $1`, [ANA]);
   assert.deepEqual(await similar(ANA), []);
   assert.deepEqual(await similar(BEN), []);
 });

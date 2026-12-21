@@ -60,6 +60,8 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Where it is (`UpcomingEvent.spot`): what its page's Map and a held card's View on Map do (`EventMapRoute`).
     var spot: EventSpot? = nil
     var category: EventCategory? = nil
+    /// Its Interest id (`UpcomingEvent.interest`): what the Event calendar's filter reads (BP app backlog 91).
+    var interest: String? = nil
     /// Why the Town feed shows this card, in words (`FeedCardMenu.line`). nil leaves the
     /// card without its ••• menu: only the Town feed's own cards have a reason.
     var why: String? = nil

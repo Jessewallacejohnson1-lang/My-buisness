@@ -232,12 +232,13 @@ struct SearchNowMap: View {
             POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
+            // `fits`: far enough out to show every bubble the card shows (happening-now 14); a tapped bubble's Event wins.
             SJMapView(onClose: { open = false }, request: door, afterToday: true, landsIn: slot.frame, landsOn: shot, onLanded: {
                 // It has already shrunk into the small map: no zoom on top.
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) { open = false }
-            })
+            }, fits: bubbles.flatMap { $0.bubble.events.compactMap { $0.spot?.coordinate } })
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
                 // The map's ground (`SJMapView`'s own, which its swipe down moves) as it grows, not a white sheet before

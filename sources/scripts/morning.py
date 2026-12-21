@@ -778,7 +778,7 @@ def stray(it, pages):
 
 def listed_abouts(event_asks, db):
     """{id: About} of the listed Events the questions name: the writer's list carries none. None read, none shown."""
-    ids = sorted({c["id"] for _, cands in event_asks for c in cands if c.get("id")})
+    ids = sorted({c["id"] for _, cands in event_asks for c in cands if c.get("id") and c.get("event_date")})
     if not ids:
         return {}
     try:
@@ -883,7 +883,7 @@ def write(run, dry_run):
     write_judged.report(items, result)
     try:
         written = None if dry_run else write_judged.apply(result, db)
-        marks = write_judged.mark_signups(result, db, dry_run)
+        marks = write_judged.mark_signups(result, db, dry_run) + write_judged.hide_news(result, db, dry_run)
         # Saved before the summary, so a slip in printing it never re-reads these pages tomorrow; not when a sign-ups mark
         # failed, since only the same page read again would make it.
         if not dry_run and not any(m.startswith("[morning]") for m in marks):
@@ -956,7 +956,7 @@ def host_words(folder, items):
 
 def save_host_words(run, items, dry_run):
     """Each Event read from a social page keeps the host's own words on its mention (event_mentions.host_words; BP app
-    event-schedule 01): a Facebook event's About or a post's text, the page's `words` in pages.json (social.post_pages),
+    event-schedule 01): a Facebook event's When line and About, or a post's text, the page's `words` in pages.json (social.post_pages),
     found by the Event's link, a Facebook event by its number. Newest words win, so the Monday and Saturday reads again
     bring a schedule the host added later. The time-slot step (event_parts.py) reads them in place of the page it never
     fetches. One line when any were kept, or when the database refused them (the column not live yet): the Events are

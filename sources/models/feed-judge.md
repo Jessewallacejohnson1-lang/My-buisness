@@ -7,7 +7,8 @@ Your batch file is JSON, one object per item:
 
 - `title`, `day`, `start`, `end`, `place`, `about`, `price`, `ages`, `link`, `shows_until`, `card_says_moved_from`: what the app shows.
   Times are Chicago's. `followers_only`: the app shows this Event only to its host's followers, not to the whole town.
-- `what_was_posted`: the host's own words, with where each came from. `words` missing means none were kept.
+- `what_was_posted`: the host's own words, with where each came from. `words` missing means none were kept. A Facebook
+  event's words open with `When:`, the day and times its host set on the event: an end there was given.
 - `pictures`: files saved from the posts. Open each with the Read tool when the words don't settle it, and always for hours,
   prices and schedules. Their text is part of the post.
 - `a_helper_said`: another reader found this Event's page at odds with what the app shows. `its_page_says` is that page: hold the

@@ -92,6 +92,8 @@ extension UpcomingEvent: Decodable {
         hearted = try c.decodeIfPresent(Bool.self, forKey: .hearted) ?? false
         // The last day to sign up (watch-every-place 51); a card from before it said so has none.
         signupBy = try text(.signupBy)
+        // Its Interest id, as written: the Event calendar's filter (backlog 91).
+        interest = try text(.category)
         // The businesses it was made with (town-feed 58); a card from before it said so names none.
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
@@ -1247,6 +1249,12 @@ struct CommunityAPI {
     /// Town feed still keeps, newest first (inside-cards 22).
     func getMyLikes(from: String) async throws -> (events: [UpcomingEvent], news: [TownNews]) {
         try Self.myLikesRows(from: await db.rpc("get_my_likes", ["p_from": from]))
+    }
+
+    /// The Town's Community stories, newest first: `get_community_stories` (BP app friends 23). Each row is the News
+    /// row `get_my_likes` sends for a story, so it reads the same way. Open to everyone, signed in or not.
+    func getCommunityStories() async throws -> [TownNews] {
+        try Self.myLikesRows(from: await db.rpc("get_community_stories", anon: true)).news
     }
 
     /// `get_my_likes`' rows, read once: an Event's is its card, a story's is the Town feed's News row in `news`

@@ -67,35 +67,6 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertEqual(band.until(town("2026-12-06 00:30")), "1 AM", "still tonight after midnight")
     }
 
-    // MARK: The photos (five-tabs 15)
-
-    /// Morning Mass's church photo on most days of a month: each day with another photo shows it, a day with only Mass
-    /// shows Mass, a photo saved under two names counts once, and the month walks from today, so today's photo is the
-    /// week's. Each month starts fresh.
-    func testAMonthRepeatsAPhotoOnlyWhenADayHasNoOther() throws {
-        func event(_ id: String, _ date: String, _ photo: String?) throws -> DailyEvent {
-            var item = row(id, date, "8:30 AM")
-            item.imageUrl = photo.map { "https://example.com/places/st-joseph/\($0).webp" }
-            return try XCTUnwrap(YouCalendar.event(from: item))
-        }
-        let mass = "events/event-cdd9893be1", church = "church-jospehs-st/photo-cdd9893be1"
-        let byDay: [Date: [DailyEvent]] = [
-            day("2026-12-01"): [try event("past-mass", "2026-12-01", mass), try event("past-fair", "2026-12-01", "fair-1a")],
-            day("2026-12-02"): [try event("today-mass", "2026-12-02", mass), try event("today-bingo", "2026-12-02", "bingo-2b")],
-            day("2026-12-03"): [try event("mass-3", "2026-12-03", church), try event("choir", "2026-12-03", "choir-3c")],
-            day("2026-12-04"): [try event("mass-4", "2026-12-04", mass), try event("no-photo", "2026-12-04", nil)],
-            day("2027-01-01"): [try event("jan-mass", "2027-01-01", mass), try event("jan-skate", "2027-01-01", "skate-4d")],
-        ]
-        let picked = EventCalendar.photoFirst(byDay, today: day("2026-12-02"))
-        func first(_ date: String) -> String? { picked[day(date)]?.first?.item.id }
-        XCTAssertEqual(first("2026-12-02"), "today-mass", "today walks first: nothing is shown yet, its first photo")
-        XCTAssertEqual(first("2026-12-03"), "choir", "the church under its other name is Mass: the choir comes first")
-        XCTAssertEqual(first("2026-12-04"), "mass-4", "Mass is the day's only photo: it repeats")
-        XCTAssertEqual(first("2026-12-01"), "past-fair", "the month's earlier days walk last")
-        XCTAssertEqual(first("2027-01-01"), "jan-mass", "a new month starts fresh")
-        XCTAssertEqual(picked[day("2026-12-03")]?.count, 2, "every Event stays, for the count")
-    }
-
     // MARK: The months
 
     /// This month and the 11 after it, each its 1st at Town midnight, across the new year.
@@ -207,16 +178,6 @@ final class EventCalendarTests: XCTestCase {
                        ["morning", "noon", "night"], "at 11 PM all three are over: the calendar's order")
     }
 
-    /// The day card's arrows go to the day before or after with Events, and stop at the ends.
-    func testTheArrowsStepToDaysWithEvents() {
-        let planned = ["2026-11-14", "2026-11-19", "2026-12-04"].map(day)
-        XCTAssertEqual(EventCalendar.step(day("2026-11-14"), by: 1, planned: planned), day("2026-11-19"))
-        XCTAssertEqual(EventCalendar.step(day("2026-11-15"), by: 1, planned: planned), day("2026-11-19"))
-        XCTAssertEqual(EventCalendar.step(day("2026-11-19"), by: -1, planned: planned), day("2026-11-14"))
-        XCTAssertNil(EventCalendar.step(day("2026-11-14"), by: -1, planned: planned))
-        XCTAssertNil(EventCalendar.step(day("2026-12-04"), by: 1, planned: planned))
-    }
-
     /// A month at rest keeps the picked day when it's in it, else today, else its first day with Events, else its 1st.
     func testAMonthLandsOnOneOfItsDays() {
         let today = day("2026-11-13")
@@ -228,19 +189,6 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertEqual(land("2026-11-01", picked: "2026-12-04"), "2026-11-13")
         XCTAssertEqual(land("2026-12-01", picked: "2026-11-19"), "2026-12-04")
         XCTAssertEqual(land("2027-03-01", picked: "2027-01-15"), "2027-03-01")
-    }
-
-    /// Only the page on screen and the pages one or two swipes away draw in full (a year at once kept the month
-    /// waiting); as the calendar opens, fewer.
-    func testOnlyNearPagesDrawInFull() {
-        let pages = ["2026-11-13", "2026-11-14", "2026-11-19", "2026-12-04"].map(day)
-        XCTAssertTrue(EventCalendar.near(day("2026-11-14"), day("2026-11-13"), in: pages))
-        XCTAssertTrue(EventCalendar.near(day("2026-11-13"), day("2026-11-13"), in: pages))
-        XCTAssertTrue(EventCalendar.near(day("2026-11-19"), day("2026-11-13"), in: pages))
-        XCTAssertFalse(EventCalendar.near(day("2026-12-04"), day("2026-11-13"), in: pages))
-        XCTAssertFalse(EventCalendar.near(day("2026-11-20"), day("2026-11-13"), in: pages))
-        XCTAssertFalse(EventCalendar.near(day("2026-11-19"), day("2026-11-13"), in: pages, reach: 1))
-        XCTAssertFalse(EventCalendar.near(day("2026-11-14"), day("2026-11-13"), in: pages, reach: 0))
     }
 
     /// The pill opens with this month drawn, then the next two, not the year; a month once shown stays drawn, and so
@@ -258,28 +206,78 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertTrue(EventCalendar.drawn(months[11], shown: months[11], furthest: 0, in: months))
     }
 
-    /// The parts drawn after the tap, a frame apart: the next month, the days beside, a second month, a second day.
+    /// The months drawn after the tap, a frame apart: the next month, then a second.
     func testTheCalendarDrawsItsReachInSteps() {
-        XCTAssertEqual((0...4).map { EventCalendar.reach($0).months }, [0, 1, 1, 2, 2])
-        XCTAssertEqual((0...4).map { EventCalendar.reach($0).days }, [0, 0, 1, 1, 2])
+        XCTAssertEqual((0...4).map(EventCalendar.reach), [0, 1, 1, 2, 2])
     }
 
-    /// A month not yet drawn stands in at its grid's height: five weeks for November 2026, six for May 2027.
+    /// A month not yet drawn stands in at its grid's height: five weeks for November 2026, six for May 2027, each a
+    /// row of seven, the last filled out with blanks (what the fold keeps or folds, backlog 91).
     func testAMonthsStandInIsItsGridsHeight() {
-        XCTAssertEqual(EventCalendar.gridHeight(day("2026-11-01")), 5 * YouMetric.day + 4 * YouMetric.rowGap)
-        XCTAssertEqual(EventCalendar.gridHeight(day("2027-05-01")), 6 * YouMetric.day + 5 * YouMetric.rowGap)
+        XCTAssertEqual(EventCalendar.gridHeight(day("2026-11-01")), 5 * CalendarMetric.week)
+        XCTAssertEqual(EventCalendar.gridHeight(day("2027-05-01")), 6 * CalendarMetric.week)
+        let december = EventCalendar.weeks(day("2026-12-01"))
+        XCTAssertEqual(december.map(\.count), [7, 7, 7, 7, 7])
+        XCTAssertEqual(december[3].compactMap { $0 }.map(Town.day).first, "2026-12-20", "the week of the 20th, from Sunday")
+        XCTAssertEqual(december[4].compactMap { $0 }.count, 5, "Dec 27 to 31, then blanks")
     }
 
-    /// The day pager holds every day up to six past the furthest one picked, so moving never adds or takes a page
-    /// before the one on screen (BP app tab-lag 02).
-    func testTheDayPagerEndsSixPagesPastTheFurthestDay() {
-        let pages = ["2026-11-02", "2026-11-03", "2026-11-05", "2026-11-19", "2026-11-20", "2026-11-21", "2026-12-04"].map(day)
-        XCTAssertEqual(EventCalendar.window(pages, through: day("2026-11-03"), reach: 2), Array(pages[0...3]))
-        XCTAssertEqual(EventCalendar.window(pages, through: day("2026-11-19"), reach: 2), Array(pages[0...5]))
-        XCTAssertEqual(EventCalendar.window(pages, through: day("2026-11-19")), pages)
-        // A day with no page of its own runs on from the page before it.
-        XCTAssertEqual(EventCalendar.window(pages, through: day("2026-11-04"), reach: 1), Array(pages[0...2]))
-        XCTAssertEqual(EventCalendar.window([], through: day("2026-11-04")), [])
+    // MARK: The day's list (backlog 91)
+
+    private func event(_ id: String, _ date: String, _ time: String?, until end: String? = nil, interest: String? = nil,
+                       title: String? = nil) throws -> DailyEvent {
+        var item = row(id, date, time, title: title)
+        item.endAt = end.map(town)
+        item.interest = interest
+        return try XCTUnwrap(YouCalendar.event(from: item))
+    }
+
+    /// A day lists its own Events first, then those Still on from before, "Until Dec 31", and "Last day" on its last.
+    func testStillOnFollowsTheDaysOwnEvents() throws {
+        let lights = try event("lights", "2026-11-27", "5 PM", until: "2026-12-31 22:00")
+        let fair = try event("fair", "2026-12-18", "10 AM", until: "2026-12-20 16:00")
+        let mass = try event("mass", "2026-12-20", "10 AM")
+        let still = EventCalendar.stillOn([lights, fair, mass], from: day("2026-12-01"))
+        let lines = EventCalendar.lines([mass], still: still[day("2026-12-20")] ?? [], on: day("2026-12-20"))
+        XCTAssertEqual(lines.map(\.id), ["mass", "lights", "fair"])
+        XCTAssertEqual(lines.map(\.time), [nil, "Until Dec 31", "Last day"])
+        XCTAssertEqual(EventCalendar.lines([], still: [lights], on: day("2026-12-31")).map(\.time), ["Last day"])
+    }
+
+    /// A filter pick keeps only the Events its Interests take: Arts & music holds live music, never a Mass; no pick
+    /// keeps all; the month's picks are the onboarding step's, in its order, each with an Event that month.
+    func testAFilterPickKeepsOnlyItsInterests() throws {
+        let band = try event("band", "2026-12-20", "8 PM", interest: "live_music")
+        let mass = try event("mass", "2026-12-20", "10 AM", interest: "faith")
+        let game = try event("game", "2027-01-08", "7 PM", interest: "watch_sports")
+        let untagged = try event("plain", "2026-12-21", "9 AM")
+        let arts = try XCTUnwrap(Interests.circles.first { $0.label == "Arts & music" })
+        XCTAssertEqual([band, mass, untagged].filter { EventCalendar.fits($0, arts) }.map(\.id), ["band"])
+        XCTAssertEqual([band, mass, untagged].filter { EventCalendar.fits($0, nil) }.count, 3)
+        XCTAssertEqual(EventCalendar.picks([band, mass, game, untagged], in: day("2026-12-01")).map(\.label),
+                       ["Faith & church", "Arts & music"], "the step's order; the January game isn't December's")
+    }
+
+    /// Search finds an Event in a later month and lists a show Still on for weeks once, at its own day, with its date.
+    func testSearchFindsEveryUpcomingEventOnce() throws {
+        let now = town("2026-12-20 12:00")
+        let lights = try event("lights", "2026-12-22", "5 PM", until: "2027-01-31 22:00", title: "Sartell Lights")
+        let skate = try event("skate", "2027-02-14", "6 PM", title: "Valentine Skate Night")
+        let gone = try event("gone", "2026-12-12", "6 PM", title: "Skate with Santa")
+        let all = EventCalendar.ordered([lights, skate, gone])
+        let found = EventCalendar.search(all, for: " skate ", today: day("2026-12-20"), now: now)
+        XCTAssertEqual(found.map(\.id), ["skate"], "the past one is gone")
+        XCTAssertEqual(found.first?.time, "Feb 14 · 6 PM")
+        XCTAssertEqual(EventCalendar.search(all, for: "lights", today: day("2026-12-20"), now: now).map(\.id), ["lights"])
+        XCTAssertEqual(EventCalendar.search(all, for: "  ", today: day("2026-12-20"), now: now).count, 0)
+    }
+
+    /// The list swipes to the next or last day with Events from today on, today and the picked day always among them.
+    func testTheListSwipesBetweenDaysWithEvents() {
+        let months = EventCalendar.months(now: town("2026-12-20 12:00"))
+        let planned = ["2026-12-03", "2026-12-22", "2027-01-05"].map(day)
+        let pages = EventCalendar.pages(planned, months: months, today: day("2026-12-20"), day: day("2026-12-24"))
+        XCTAssertEqual(pages.map(Town.day), ["2026-12-20", "2026-12-22", "2026-12-24", "2027-01-05"])
     }
 
     /// What VoiceOver reads on a day, in Search's own words.

@@ -12,6 +12,9 @@ The check lays the questions out as the morning does (write_judged.event_questio
 three times through Claude Code on Jesse's plan, as check_repeats.py does. Bar: 9 of 10 copies named as the one kept, and
 at most 1 in 50 of the others joined to anything. It prints each run's score and every miss, and exits 1 below the bar.
 
+BP app backlog 79's fixture (`docs/plans/backlog/assets/79-event-news/fixture.json`) asks new Events beside their host's
+live News: a copy there counts only with the right one kept (`keep`), and a question labelled `unsure` isn't scored.
+
   python3 sources/scripts/check_same_event.py [--model sonnet] [--runs 3] [--fixture FILE]
   python3 sources/scripts/check_same_event.py --selftest
 """
@@ -30,30 +33,38 @@ FIXTURE = Path.home() / "BP app/docs/plans/watch-every-place/assets/42-fb-repeat
 CAUGHT, WRONG = 0.9, 1 / 50
 
 
-def score(questions, said):
-    """said: {event id: the candidate id the model named, or None}. A copy counts only when the model names one it is."""
-    caught = [q for q in questions if q["same_as"] and said.get(q["event"]["id"]) in q["same_as"]]
-    missed = [q for q in questions if q["same_as"] and said.get(q["event"]["id"]) not in q["same_as"]]
+def score(questions, said, keeps=None):
+    """said: {event id: the candidate id the model named, or None}. A copy counts only when the model names one it is,
+    and, beside its host's News (BP app backlog 79), says the one labelled to stay (`keep`; keeps: {event id: its keep}).
+    A question labelled `unsure` scores as neither."""
+    keeps = keeps or {}
+    questions = [q for q in questions if not q.get("unsure")]
+    right = lambda q: said.get(q["event"]["id"]) in q["same_as"] and q.get("keep") in (None, keeps.get(q["event"]["id"]))
+    caught = [q for q in questions if q["same_as"] and right(q)]
+    missed = [q for q in questions if q["same_as"] and not right(q)]
     wrong = [q for q in questions if not q["same_as"] and said.get(q["event"]["id"])]
     return caught, missed, wrong
 
 
 def read_once(model, system, questions):
-    said = {}
+    """({event id: the candidate id named, or None}, {event id: the keep it said})."""
+    said, kept = {}, {}
 
     def one(part):
         day, qs = part
         asks = [(q["event"], q["candidates"]) for q in qs]
         abouts = {c["id"]: c.get("description") or "" for q in qs for c in q["candidates"]}
         answer, _ = ask(model, system, event_questions(asks, date.fromisoformat(day), abouts))
-        got = same_event_answers(answer, asks)
-        return {q["event"]["id"]: (q["candidates"][got[i]]["id"] if got.get(i) is not None else None)
-                for i, q in enumerate(qs, 1)}
+        keeps = {}
+        got = same_event_answers(answer, asks, keeps)
+        return ({q["event"]["id"]: (q["candidates"][got[i]]["id"] if got.get(i) is not None else None)
+                 for i, q in enumerate(qs, 1)}, {q["event"]["id"]: keeps.get(i) for i, q in enumerate(qs, 1)})
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for part in pool.map(one, messages(questions)):
+        for part, keep in pool.map(one, messages(questions)):
             said.update(part)
-    return said
+            kept.update(keep)
+    return said, kept
 
 
 def selftest():
@@ -65,9 +76,14 @@ def selftest():
           {"day": "2026-11-27", "event": ev("n3", "Choir"), "candidates": [ev("k3", "Choir"), ev("k4", "Band")],
            "same_as": ["k3"]}]
     caught, missed, wrong = score(qs, {"n1": "k1", "n2": "k2", "n3": "k4"})
+    news = [dict(qs[0], event=ev("n5", "Flower sale"), same_as=["k5"], keep="news"), dict(qs[1], unsure=True)]
+    kept = score(news, {"n5": "k5", "n2": "k2"}, {"n5": "news"})
+    swapped = score(news, {"n5": "k5"}, {"n5": "event"})
     checks = [
         ([q["event"]["id"] for q in caught] == ["n1"] and [q["event"]["id"] for q in missed] == ["n3"]
          and [q["event"]["id"] for q in wrong] == ["n2"], "caught, missed (the wrong one named) and wrongly joined"),
+        ([len(x) for x in kept] == [1, 0, 0] and [len(x) for x in swapped] == [0, 1, 0],
+         "beside a News, the one kept must be the labelled one; an unsure question scores as neither"),
         ("## Event 1: Black Friday at W|R, listed by A: Fri Nov 27, 5 AM, at no place." in
          event_questions([(qs[0]["event"], qs[0]["candidates"])], date(2026, 11, 22)), "the message is the morning's own layout"),
     ]
@@ -89,19 +105,21 @@ def main():
         return selftest()
     questions = json.loads(Path(args.fixture).read_text())["questions"]
     system = REPEAT_MODEL.read_text()
-    copies = sum(1 for q in questions if q["same_as"])
-    others = len(questions) - copies
+    scored = [q for q in questions if not q.get("unsure")]
+    copies = sum(1 for q in scored if q["same_as"])
+    others = len(scored) - copies
     total_caught = total_wrong = 0
     for n in range(1, args.runs + 1):
-        said = read_once(args.model, system, questions)
-        caught, missed, wrong = score(questions, said)
+        said, kept = read_once(args.model, system, questions)
+        caught, missed, wrong = score(questions, said, kept)
         total_caught, total_wrong = total_caught + len(caught), total_wrong + len(wrong)
         print(f"[same-event] run {n}, {args.model}: named {len(caught)} of {copies} copies, wrongly joined {len(wrong)} "
               f"of {others}")
         title = {c["id"]: c["title"] for q in questions for c in q["candidates"]}
         for q in missed:
             print(f"  MISSED {q['day']} {q['event']['source_name']}: {q['event']['title']!r} "
-                  f"(said {title.get(said.get(q['event']['id']))!r})")
+                  f"(said {title.get(said.get(q['event']['id']))!r}"
+                  + (f", keep {kept.get(q['event']['id'])!r} where {q['keep']!r} stays)" if q.get("keep") else ")"))
         for q in wrong:
             print(f"  WRONG  {q['day']} {q['event']['source_name']}: {q['event']['title']!r} as "
                   f"{title.get(said[q['event']['id']])!r}")

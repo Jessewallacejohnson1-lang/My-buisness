@@ -227,6 +227,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var switchName: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A neighbour's page on glass, their photo blurred under it (BP app backlog 92); nil on your own white one.
+    @Environment(\.pageGlass) private var glass
     @Namespace private var zoom
     @Namespace private var tabLine
     /// Your page's open tab: Going on every open of the app (picked), a tap away from the others.
@@ -236,11 +238,17 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         Text(face.name)
             .font(.displaySemi(26))
             .tracking(ProfileMetric.nameTracking)
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
     @State private var showingPhoto = false
+
+    /// The words: ink on white, white on glass; the grey ones white at the glass's share.
+    private var ink: Color { glass?.ink ?? Hue.ink }
+    private var sub: Color { glass?.subInk ?? Hue.inkSecondary }
+    /// A date tile's and a Group's square.
+    private var tileFill: Color { glass == nil ? Hue.fill : Hue.glassInk.opacity(GlassMetric.tile) }
 
     private typealias Event = EventPage.Metric
     private typealias Sizes = GroupPage.Metric
@@ -322,7 +330,14 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: face.shape)
         }
-        .background(Hue.paper.ignoresSafeArea())
+        .background {
+            if glass != nil {
+                GlassGround(picture: face.avatarUrl.flatMap(URL.init(string:)))
+            } else {
+                Hue.paper.ignoresSafeArea()
+            }
+        }
+        .modifier(ClockBand(on: glass != nil, picture: face.avatarUrl.flatMap(URL.init(string:))))
         // Outside the scroll, so the buttons stay put; read first by VoiceOver, as they sit. The
         // circles' tops at the safe area's, 16 pt from the sides; their tap boxes reach 1 pt past.
         .overlay(alignment: .top) {
@@ -374,7 +389,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 Text(bio)
                     .font(.apple(16))
                     .lineSpacing(ProfileMetric.bioLineSpacing)
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass == nil ? Hue.ink : Hue.glassInk.opacity(GlassMetric.bio))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, ProfileMetric.bioTop)
             } else if face.addsBio, let edit {
@@ -479,7 +494,15 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 .frame(width: ProfileMetric.linkedinLogo, height: ProfileMetric.linkedinLogo)
                 .padding(.horizontal, ProfileMetric.linkedinPad)
                 .frame(height: ProfileMetric.linkedinPill)
-                .background(Hue.linkedInPill, in: Capsule())
+                .background {
+                    if glass != nil {
+                        // Frosted on glass, as Friends and Message are (BP app backlog 92).
+                        Capsule().fill(Hue.glassInk.opacity(GlassMetric.button))
+                            .overlay { Capsule().strokeBorder(Hue.glassInk.opacity(GlassMetric.buttonRim), lineWidth: GlassMetric.rim) }
+                    } else {
+                        Capsule().fill(Hue.linkedInPill)
+                    }
+                }
                 .frame(minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
         }
@@ -550,10 +573,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             number
                 .font(.apple(17, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(ink)
             Text(word)
                 .font(.apple(15))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(sub)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -576,7 +599,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             ForEach(["friends", "following", "followers"], id: \.self) { word in
                 countColumn(number: Text(verbatim: "24"), word: word)
                     .overlay(alignment: .top) {
-                        SkeletonBlock(cornerRadius: ProfileMetric.countSkeletonHeight / 2, color: Hue.onboardingField)
+                        SkeletonBlock(cornerRadius: ProfileMetric.countSkeletonHeight / 2,
+                                      color: glass == nil ? Hue.onboardingField : tileFill)
                             .frame(width: 2 * ProfileMetric.picture / 5, height: ProfileMetric.countSkeletonHeight)
                             .padding(.top, ProfileMetric.countSkeletonHeight / 2)
                     }
@@ -591,7 +615,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     private func section(_ title: String) -> some View {
         Text(title)
             .font(.display(20))
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(ink)
             .accessibilityAddTraits(.isHeader)
             .padding(.top, ProfileMetric.sectionTop)
     }
@@ -603,9 +627,15 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .padding(.horizontal, ProfileMetric.cardInset)
             .padding(.bottom, ProfileMetric.cardInset)
             .background {
-                shape.fill(Hue.surface)
-                    .modifier(CardShadow())
-                    .overlay { shape.strokeBorder(Hue.hairline, lineWidth: ProfileMetric.cardLine) }
+                if glass != nil {
+                    // Frosted on glass: white at 10%, a white rim at 18%, no lift.
+                    shape.fill(Hue.glassInk.opacity(GlassMetric.card))
+                        .overlay { shape.strokeBorder(Hue.glassInk.opacity(GlassMetric.cardRim), lineWidth: ProfileMetric.cardLine) }
+                } else {
+                    shape.fill(Hue.surface)
+                        .modifier(CardShadow())
+                        .overlay { shape.strokeBorder(Hue.hairline, lineWidth: ProfileMetric.cardLine) }
+                }
             }
             .padding(.top, top)
     }
@@ -617,14 +647,14 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             VStack(spacing: 0) {
                 Text(tile.month)
                     .font(.apple(11, weight: .semibold))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(glass == nil ? Hue.inkSecondary : Hue.glassMonth)
                 Text(tile.day)
                     .font(.apple(20, weight: .semibold))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(ink)
                     .monospacedDigit()
             }
             .frame(width: Sizes.tile, height: Sizes.tile)
-            .background(Hue.fill, in: RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
+            .background(tileFill, in: RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
             .accessibilityHidden(true)
             rowWords(event.item.title) {
                 Text(ProfileFace.goingLine(event, now: face.now))
@@ -637,7 +667,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     /// date tile's square; its count from 3 members, as on Friends (first-look 04, 11).
     private func groupRow(_ group: TownGroup) -> some View {
         HStack(spacing: Sizes.rowGap) {
-            Hue.fill
+            tileFill
                 .overlay { YouGroupPicture(group: group, placePhoto: true) }
                 .frame(width: Sizes.tile, height: Sizes.tile)
                 .pictureGrows()
@@ -660,11 +690,11 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         VStack(alignment: .leading, spacing: ProfileMetric.rowText) {
             Text(title)
                 .font(.apple(16, weight: .semibold))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(ink)
                 .multilineTextAlignment(.leading)
             line()
                 .font(.apple(13))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(sub)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -788,16 +818,28 @@ struct ProfileGlassCircle<Glyph: View>: View {
     let glyph: Glyph
     var dark = false
     var flat = false
+    /// On a page on glass (a neighbour's, BP app backlog 92) a `flat` one is frosted instead: white at 16% over the thin
+    /// material, a 1 pt white rim at 26%, a white glyph, no lift.
+    @Environment(\.pageGlass) private var glass
+
+    private var frosted: Bool { flat && glass != nil }
 
     var body: some View {
         glyph
             .font(.glyph(17, weight: .semibold))
-            .foregroundStyle(dark ? Color.white : Hue.ink)
+            .foregroundStyle(dark || frosted ? Hue.glassInk : Hue.ink)
             .frame(width: ProfileMetric.glass, height: ProfileMetric.glass)
             // Over a pressed cover it dims with the page (the Picture press).
             .dimsOverPicture()
             .background {
-                if flat {
+                if frosted {
+                    Circle()
+                        .fill(Hue.glassInk.opacity(GlassMetric.circle))
+                        // The material's dark look, so it frosts the dark page rather than greying it.
+                        .background(.ultraThinMaterial, in: Circle())
+                        .environment(\.colorScheme, .dark)
+                        .overlay { Circle().strokeBorder(Hue.glassInk.opacity(GlassMetric.circleRim), lineWidth: GlassMetric.rim) }
+                } else if flat {
                     Circle()
                         .fill(Hue.surface)
                         .overlay { Circle().strokeBorder(Hue.hairline, lineWidth: ProfileMetric.glassRim) }
@@ -818,5 +860,15 @@ struct ProfileGlassCircle<Glyph: View>: View {
             .environment(\.colorScheme, .light)
             .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
             .contentShape(Rectangle())
+    }
+}
+
+/// A page on glass lays its ground under the clock too, so iOS inks it white (`glassClockBand`).
+private struct ClockBand: ViewModifier {
+    let on: Bool
+    let picture: URL?
+
+    func body(content: Content) -> some View {
+        if on { content.glassClockBand(picture) } else { content }
     }
 }

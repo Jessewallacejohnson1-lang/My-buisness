@@ -162,6 +162,7 @@ final class ProfileModel {
         sinceLabel = ProfileModel.since(from: row.onboardedAt ?? row.createdAt)
         bio = row.bio ?? ""
         linkedin = row.linkedinUrl
+        FriendsInvite.accountBirthday = row.birthday.flatMap { try? OnboardingAge.day.parse($0) }
         rowRead = true
         plansToFriends = row.plansToFriends ?? true
         plansToNeighbors = row.plansToNeighbors ?? true
@@ -202,6 +203,7 @@ final class ProfileModel {
         isAdmin = false
         bio = ""
         linkedin = nil
+        FriendsInvite.accountBirthday = nil
         rowRead = false
         networkingGoing = 0
         extras = nil
@@ -306,6 +308,7 @@ final class ProfileModel {
             interestIds = interests
             keep()
         }
+        if let day = onboarding.birthday { FriendsInvite.accountBirthday = day }
         onboarding.birthday = nil
         onboarding.gender = nil
         if !onboarding.finishedHere || answersLanded { lateLandings += 1 }
