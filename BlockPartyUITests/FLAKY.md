@@ -107,6 +107,13 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-21 · `NewsPostPillUITests.testATapOnThePhotoStillOpensThePhotos` · red 2 of its first 15 GitHub runs on
+  main (042c2ac, 8846c99; both green on the next run): "a tap on the photo didn't open the photos" · cause: the
+  `-feed-scrolled-y 1150` launch jump sometimes does nothing (the photo at y 1337, exactly 1150 pt below where it lands,
+  2 to 8 of 10 runs in three sets on the Mac at load about 25), and the test tapped a fixed point 250 pt under the pill,
+  off the screen; the other tests on that flag can still miss the same way · fix in this commit (BP
+  app post-card 06): it finds the photo itself, drags the feed until the photo shows, waits for it to hold still, and
+  taps its left side · 10 of 10 on the Mac, three sets
 - 2026-12-09 · `EventCardPhotoTapTests` (all 7) · on feat/small-cards (town-feed 87) a 200 s hang on the first look
   at the screen, `link.exists` in `firstBigTownCard`, in half the runs and 7 of 7 with the feed opened at one spot ·
   cause: a News photo card on screen (`-town-news`, which the branch had added for room) keeps the main thread busy
