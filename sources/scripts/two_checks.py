@@ -10,6 +10,10 @@
 Rules: `both` (every check says agree or yes; a reply that is neither word counts as disagree), `lower` (each answers
 a level, the lowest counts) and `same` (each gives a value; the value when all give the same one, else False). A check
 that fails or says nothing is down: no verdict. Another rule goes in RULES here.
+
+private.two_check_splits.settle holds the rule's name, one of all three (`both`, `lower`, `same`; the table's own
+migration comment, written before `same`, names two); `answers` and `verdict` are JSON, a `same` value's set of days
+and starts as a list.
 """
 import json
 import re
@@ -48,7 +52,7 @@ RULES = {
 
 def fresh(question, item):
     """One blind check: a fresh `claude -p` that sees the question and the item, nothing else."""
-    import json, subprocess
+    import subprocess
     prompt = f"{question}\n\nThe item:\n{json.dumps(item, indent=1, default=str)}"
     return subprocess.run(["claude", "-p", prompt], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                           timeout=600, check=True).stdout
@@ -87,6 +91,11 @@ def lit(v):
     return "'" + re.sub(r"-(?=-)", "-'||'", str(v).replace("'", "''")) + "'"
 
 
+def as_json(v):
+    """A verdict or the answers as JSON: a set (the `same` rule's days and starts) as a sorted list, a date as its text."""
+    return json.dumps(v, default=lambda x: sorted(x, key=str) if isinstance(x, (set, frozenset)) else str(x))
+
+
 def record_sql(rows):
     """`record`'s rows as one insert into private.two_check_splits, for a caller's migration; '' when there are none."""
     if not rows:
@@ -94,8 +103,8 @@ def record_sql(rows):
     if not all(r["agent"] for r in rows):
         raise ValueError("a split row needs its agent: pass agent= to agree")
     values = ",\n  ".join(
-        f"({lit(r['agent'])}, {lit(r['item'])}, {lit(r['settle'])}, {lit(json.dumps(r['answers']))}::jsonb, "
-        f"{int(r['down'])}, {'null' if r['verdict'] is None else lit(json.dumps(r['verdict']))}, "
+        f"({lit(r['agent'])}, {lit(r['item'])}, {lit(r['settle'])}, {lit(as_json(r['answers']))}::jsonb, "
+        f"{int(r['down'])}, {'null' if r['verdict'] is None else lit(as_json(r['verdict']))}, "
         f"{'true' if r['split'] else 'false'})" for r in rows)
     return ("insert into private.two_check_splits (agent, item, settle, answers, down, verdict, split) values\n  "
             + values + ";")
@@ -160,6 +169,13 @@ def selftest():
                  "  ('community-stories', 'o''brien-'||'-1', 'both', '[true, false]'::jsonb, 0, 'false', true),\n"
                  "  ('news', '9', 'lower', '[4]'::jsonb, 1, null, false);", sql)
     check(record_sql([{**rows[0], "agent": "news"}]).endswith("'[4, 2]'::jsonb, 0, '2', true);"), "a level verdict as text")
+    from datetime import date as d_, time as t_
+    shows = []  # event_parts' time fixes: each helper's (day, start) set, settled by `same`
+    agree("Which day and start?", "e1", [said(frozenset({(d_(2026, 12, 7), t_(13, 30))}))] * 2, settle="same",
+          agent="event-parts", record=shows.append)
+    check(record_sql(shows).endswith("'event-parts', 'e1', 'same', '[[[\"2026-12-07\", \"13:30:00\"]], "
+                                     "[[\"2026-12-07\", \"13:30:00\"]]]'::jsonb, 0, '[[\"2026-12-07\", \"13:30:00\"]]', false);"),
+          f"a set of days and starts as a JSON list: {record_sql(shows)}")
     try:
         record_sql([{**rows[0], "agent": None}])
         check(False, "a row with no agent must be refused")
