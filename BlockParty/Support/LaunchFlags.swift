@@ -175,6 +175,10 @@ nonisolated enum LaunchFlags {
         /// own record (148) or a plain thank-you (64); `all` reads all three, the oldest dropping and the rest behind
         /// the bell. The pill's memory starts empty, as `-hello-later`'s; the day's hello stays away.
         case helloCrowd = "-hello-crowd"
+        /// `-hello-attended music|game|food|market|church|trivia|kids|fundraiser|learn|festival|race|plain`: 8 s after
+        /// launch the pill says the week's first Event you went to (BP app backlog 83), the Town feed's first Event of
+        /// that kind (else its first) standing in for one you went to; the day's hello stays away.
+        case helloAttended = "-hello-attended"
         /// `-hello-drop` shows the hello pill on every launch, 8 s after launch so a recording that starts after launch
         /// (eyes.py settles 6 s) sees it drop. Any other launch flag keeps the day's hello away (except
         /// `-new-event-photo`), so other runs' frames stay as they were. `-hello-welcome` shows the first open's

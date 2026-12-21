@@ -1146,23 +1146,45 @@ struct CommunityAPI {
     }
 
     /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read by anyone,
-    /// as you when signed in, so each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
-    func schoolFeed(_ id: String) async throws -> SchoolFeed? {
+    /// as you when signed in, so each card knows your Going and heart. Every row comes, the first `cards` with their
+    /// card and the rest with only their id, activity and day, filled by `schoolCards` (school-feed 06); no `cards`, all
+    /// of them. A row that doesn't decode is left out, and a card that doesn't when every row came with one: one bad
+    /// row never costs the page.
+    func schoolFeed(_ id: String, cards: Int? = nil) async throws -> SchoolFeed? {
         struct Row: Decodable {
-            let event: UpcomingEvent?
-            let activity: String?
-            private enum Keys: String, CodingKey { case activity }
+            let card: SchoolFeed.Card?
+            private enum Keys: String, CodingKey { case id, activity, eventDate }
             init(from decoder: Decoder) throws {
-                event = try? UpcomingEvent(from: decoder)
-                activity = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .activity)
+                let c = try? decoder.container(keyedBy: Keys.self)
+                guard let id = try? c?.decode(String.self, forKey: .id),
+                      let day = try? c?.decode(String.self, forKey: .eventDate) else { card = nil; return }
+                card = SchoolFeed.Card(id: id, activity: try? c?.decodeIfPresent(String.self, forKey: .activity), day: day,
+                                       event: try? UpcomingEvent(from: decoder))
             }
         }
         struct Read: Decodable { let coming: [Row]; let past: [Row] }
-        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id], anon: true))
-        func cards(_ rows: [Row]) -> [SchoolFeed.Card] {
-            rows.compactMap { row in row.event.map { SchoolFeed.Card(event: $0, activity: row.activity) } }
+        var args: [String: Any] = ["p_team": id]
+        if let cards { args["p_cards"] = cards }
+        let read: Read? = try Supabase.decode(await db.rpc("school_feed", args, anon: true))
+        func rows(_ rows: [Row], from first: Int) -> [SchoolFeed.Card] {
+            rows.enumerated().compactMap { i, row in
+                // Within the first `cards`, a row without its card is one that didn't decode.
+                row.card?.event != nil || first + i >= (cards ?? .max) ? row.card : nil
+            }
         }
-        return read.map { SchoolFeed(coming: cards($0.coming), past: cards($0.past)) }
+        return read.map { SchoolFeed(coming: rows($0.coming, from: 0), past: rows($0.past, from: $0.coming.count)) }
+    }
+
+    /// The cards of a school's Events by id, for the rows `schoolFeed` sent without one (school-feed 06). A card that
+    /// doesn't decode is left out.
+    func schoolCards(_ team: String, ids: [String]) async throws -> [UpcomingEvent] {
+        struct Card: Decodable {
+            let event: UpcomingEvent?
+            init(from decoder: Decoder) throws { event = try? UpcomingEvent(from: decoder) }
+        }
+        struct Read: Decodable { let cards: [Card] }
+        let read: Read = try Supabase.decode(await db.rpc("school_feed", ["p_team": team, "p_ids": ids], anon: true))
+        return read.cards.compactMap(\.event)
     }
 
     /// The Town's own page or its City's (follows 04), or another by its id (a campus calendar's,

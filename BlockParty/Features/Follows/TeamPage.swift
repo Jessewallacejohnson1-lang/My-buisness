@@ -299,7 +299,8 @@ struct TeamPage: View {
         if let feed = model.feed {
             let coming = feed.coming.filter(shown)
             let past = feed.past.filter(shown)
-            ForEach(coming) { card($0, now: now) }
+            let order = (coming + past).map(\.id)
+            ForEach(coming) { card($0, now: now, order: order) }
             if !past.isEmpty {
                 Text("Past")
                     .appleFont(18, weight: .semibold)
@@ -308,7 +309,7 @@ struct TeamPage: View {
                     .padding(.horizontal, SmallCardMetric.side)
                     .padding(.top, 6)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(past) { card($0, now: now) }
+                ForEach(past) { card($0, now: now, order: order) }
             }
             if coming.isEmpty && past.isEmpty {
                 quiet("No events yet")
@@ -323,11 +324,23 @@ struct TeamPage: View {
 
     private func shown(_ card: SchoolFeed.Card) -> Bool { picked == nil || card.activity == picked }
 
+    /// A row whose card isn't read yet holds the loading card's shape and, on screen, reads it with the rows after it
+    /// (school-feed 06): on its own task, as one SwiftUI cancels when the row scrolls off would cancel the read.
     @ViewBuilder
-    private func card(_ card: SchoolFeed.Card, now: Date) -> some View {
-        let item = FeedCardItem(card.event)
+    private func card(_ card: SchoolFeed.Card, now: Date, order: [String]) -> some View {
+        if let event = card.event {
+            self.card(card, event, now: now)
+        } else {
+            SchoolFeedSkeleton(count: 1)
+                .onAppear { Task { await model.fill(from: card.id, order: order) } }
+        }
+    }
+
+    @ViewBuilder
+    private func card(_ card: SchoolFeed.Card, _ event: UpcomingEvent, now: Date) -> some View {
+        let item = FeedCardItem(event)
         if SchoolEvents.big(card, now: now) {
-            FeedEventCard(item: Self.onPhoto(item, card.event), onShare: { ShareCenter.shared.present(.event(item)) },
+            FeedEventCard(item: Self.onPhoto(item, event), onShare: { ShareCenter.shared.present(.event(item)) },
                           inset: TownFeedMetric.cardInset, schoolGame: true)
         } else {
             SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
@@ -849,11 +862,14 @@ private struct SchoolFollowChip: View {
     }
 }
 
-/// The feed's small cards in their own shape while it loads, light on the school's colour.
+/// The feed's small cards in their own shape while it loads, light on the school's colour; one for a row whose card is
+/// on its way.
 private struct SchoolFeedSkeleton: View {
+    var count = 5
+
     var body: some View {
         VStack(spacing: TownFeedMetric.cardGap) {
-            ForEach(0..<5, id: \.self) { _ in
+            ForEach(0..<count, id: \.self) { _ in
                 SmallCardLayout(divider: SmallCardSchool.divider) {
                     SkeletonBlock(cornerRadius: SmallCardMetric.corner)
                 } words: {
@@ -866,6 +882,9 @@ private struct SchoolFeedSkeleton: View {
         }
         .opacity(0.25)
         .shimmering()
-        .accessibilityHidden(true)
+        // One on its own is a row further down still on its way: VoiceOver says so rather than skipping it.
+        .accessibilityHidden(count > 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
     }
 }
