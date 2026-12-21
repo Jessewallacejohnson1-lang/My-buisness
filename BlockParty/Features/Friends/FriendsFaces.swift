@@ -5,7 +5,9 @@
 //  with friends, Add then your friends; with none, your own contacts, each with the feed cards' share arrow, one tap
 //  from Messages with the invite typed; contacts never allowed, a Contacts face and grey faces.
 //
-//  The contacts are read on the phone and never leave it: no server check is spent here.
+//  Contacts already on BlockParty come first with Instagram's black plus: one press sends the friend request and the
+//  plus turns to a check (friends 22, mock https://claude.ai/artifact/Y8kdRnfC7YLLUr86zz9XH5). Who is on BlockParty
+//  comes from the match kept on the phone (`ContactsKept`): the row spends at most one check a day.
 //
 
 import Contacts
@@ -24,24 +26,47 @@ nonisolated enum FriendsFacesMetric {
     static let badgeRing: CGFloat = 2
     static let badgeOut: CGFloat = 2
     static let arrow = CGSize(width: 13, height: 11.5)
+    /// The plus and the check in the badge: the mock's 9 pt strokes, 2.2 wide.
+    static let mark: CGFloat = 10
     /// Grey faces beside Contacts when contacts are off.
     static let ghosts = 4
     /// At most this many contacts: a sideways row, not the whole book.
     static let contactsShown = 20
 }
 
-/// Your contacts as the row shows them: those with a phone number (Messages needs one), a photo first, then A to Z,
-/// a number saved twice once (`ContactCodes.invite`'s rule), `contactsShown` of them.
-nonisolated enum FriendsFacesPick {
-    static func contacts(_ all: [PhoneContact]) -> [PhoneContact] {
-        var seen = Set<String>()
-        return all.filter { $0.phone != nil }
-            .sorted {
-                if ($0.thumbnail != nil) != ($1.thumbnail != nil) { return $0.thumbnail != nil }
-                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+/// Your contacts as the row shows them, `contactsShown` of them, each a photo first, then A to Z: those the kept match
+/// found on BlockParty first, each neighbour once; then those with a phone number (Messages needs one), a number saved
+/// twice once (`ContactCodes.invite`'s rule).
+enum FriendsFacesPick {
+    struct Face: Identifiable, Equatable {
+        let contact: PhoneContact
+        /// Who the contact is on BlockParty; nil: the invite.
+        let neighbor: Neighbor?
+        var id: String { contact.id }
+    }
+
+    static func faces(_ all: [PhoneContact], found: [ContactsKept.Found] = []) -> [Face] {
+        let byCode = Dictionary(found.map { ($0.code, $0.neighbor) }, uniquingKeysWith: { first, _ in first })
+        var people = Set<String>(), numbers = Set<String>()
+        var on: [Face] = [], off: [Face] = []
+        for contact in all.sorted(by: {
+            if ($0.thumbnail != nil) != ($1.thumbnail != nil) { return $0.thumbnail != nil }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }) {
+            if let neighbor = (contact.emailCodes + contact.phoneCodes).lazy.compactMap({ byCode[$0] }).first {
+                if people.insert(neighbor.id).inserted { on.append(Face(contact: contact, neighbor: neighbor)) }
+            } else if contact.phone != nil, numbers.insert(contact.phoneCodes.first ?? contact.id).inserted {
+                off.append(Face(contact: contact, neighbor: nil))
             }
-            .filter { seen.insert($0.phoneCodes.first ?? $0.id).inserted }
-            .prefix(FriendsFacesMetric.contactsShown).map { $0 }
+        }
+        return Array((on + off).prefix(FriendsFacesMetric.contactsShown))
+    }
+
+    /// The check's codes: the row's own contacts first, so a big book's cap never leaves them out.
+    static func send(_ all: [PhoneContact]) -> (emails: [String], phones: [String]) {
+        let shown = faces(all).map(\.contact)
+        let ids = Set(shown.map(\.id))
+        return ContactCodes.payload(shown + all.filter { !ids.contains($0.id) })
     }
 }
 
@@ -50,8 +75,9 @@ struct FriendsFacesRow: View {
     let friends: [Neighbor]
     /// The friends read has landed: until then the row shows grey faces, never contacts that then swap for friends.
     let loaded: Bool
-    /// Contacts read on this visit; nil until read, or when contacts aren't allowed.
-    @State private var contacts: [PhoneContact]?
+    @Environment(FriendsBook.self) private var book
+    /// Contacts read on this visit, those on BlockParty first; nil until read, or when contacts aren't allowed.
+    @State private var contacts: [FriendsFacesPick.Face]?
     /// Contacts allowed, the read still out: grey faces, not the Contacts face.
     @State private var reading = false
 
@@ -74,17 +100,8 @@ struct FriendsFacesRow: View {
                         .accessibilityLabel(person.displayName)
                     }
                 } else if let contacts, !contacts.isEmpty {
-                    ForEach(contacts) { contact in
-                        Button { FriendsInvitePresenter.messages(to: contact.phone) } label: {
-                            slot(contact.name.split(separator: " ").first.map(String.init) ?? contact.name) {
-                                ContactFace(contact: contact, size: FriendsFacesMetric.face)
-                                    .overlay(FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
-                                    .overlay(alignment: .bottomTrailing) { badge }
-                            }
-                        }
-                        .buttonStyle(.press(.squish))
-                        .accessibilityLabel("Invite \(contact.name)")
-                    }
+                    // Less anyone you blocked: never an invite either.
+                    ForEach(contacts.filter { $0.neighbor.map { book.relation($0) != .blocked } ?? true }) { face($0) }
                 } else {
                     // Pushed, and only there does iPhone ask for contacts; said no, its page has Allow in Settings.
                     NavigationLink(value: FriendsRoute.contacts) {
@@ -106,6 +123,55 @@ struct FriendsFacesRow: View {
         .visitTask { await read() }
     }
 
+    /// A contact's face: on BlockParty, the plus that sends a friend request, then a check (a press on a check, or on
+    /// someone who asked you, opens their page); else the invite arrow, a press texting the invite.
+    @ViewBuilder private func face(_ face: FriendsFacesPick.Face) -> some View {
+        let contact = face.contact
+        let first = contact.name.split(separator: " ").first.map(String.init) ?? contact.name
+        if let neighbor = face.neighbor {
+            let relation = book.relation(neighbor)
+            let photo = slot(first) {
+                Group {
+                    if neighbor.avatarUrl != nil {
+                        Avatar(avatarUrl: neighbor.avatarUrl, size: FriendsFacesMetric.face)
+                    } else {
+                        ContactFace(contact: contact, size: FriendsFacesMetric.face)
+                    }
+                }
+                .overlay(FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
+                .overlay(alignment: .bottomTrailing) { badge(relation == .stranger || relation == .received ? "plus" : "checkmark") }
+            }
+            Group {
+                if relation == .stranger {
+                    Button { book.act(.add, neighbor) } label: { photo }
+                        .accessibilityLabel("Add \(contact.name) as a friend")
+                } else {
+                    NavigationLink(value: neighbor) { photo }
+                        .accessibilityLabel(relation == .sent ? "\(contact.name), request sent"
+                                            : relation == .received ? "\(contact.name) asked to be your friend" : contact.name)
+                }
+            }
+            .buttonStyle(.press(.squish))
+            // Kept, so tomorrow's first visit doesn't show a request you already sent as a plus.
+            .onChange(of: relation) { _, now in
+                if let account { ContactsKept.note([neighbor.id: now], account: account) }
+            }
+        } else {
+            Button { FriendsInvitePresenter.messages(to: contact.phone) } label: {
+                slot(first) {
+                    ContactFace(contact: contact, size: FriendsFacesMetric.face)
+                        .overlay(FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
+                        .overlay(alignment: .bottomTrailing) { badge(nil) }
+                }
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel("Invite \(contact.name)")
+        }
+    }
+
+    /// Whose match the row keeps and reads; nil without a session.
+    private var account: String? { try? Supabase.app.userID }
+
     /// Only once contacts are allowed (the row never asks), and only for someone with no friends, who sees them.
     private func read() async {
         switch CNContactStore.authorizationStatus(for: .contacts) {
@@ -116,7 +182,25 @@ struct FriendsFacesRow: View {
             if contacts == nil { reading = true }
             let store = CNContactStore()
             let all = await Task.detached { ContactsMatch.read(store) }.value
-            contacts = FriendsFacesPick.contacts(all)
+            // A quiet account can't ask (`match_contacts` wants a real one): everyone gets the invite.
+            guard let account, Supabase.app.mode.samples || AuthStore.shared.hasAccount else {
+                contacts = FriendsFacesPick.faces(all)
+                reading = false
+                return
+            }
+            // The kept match shows at once; with none kept, grey faces until the check answers, so no face swaps
+            // under a finger.
+            if let kept = ContactsKept.read(account) {
+                contacts = FriendsFacesPick.faces(all, found: kept.found)
+                reading = false
+            }
+            let send = FriendsFacesPick.send(all)
+            let found = await ContactsKept.forRow(account) {
+                guard !(send.emails.isEmpty && send.phones.isEmpty) else { return [] }
+                // Its own task, so leaving the tab mid-check doesn't drop an answer the server has counted: it's kept.
+                return try await Task { try await CommunityAPI(.app).matchContacts(emails: send.emails, phones: send.phones) }.value
+            }
+            contacts = FriendsFacesPick.faces(all, found: found)
             reading = false
         }
     }
@@ -147,16 +231,25 @@ struct FriendsFacesRow: View {
             .background(Circle().fill(Hue.fill))
     }
 
-    /// The Town feed cards' share arrow (`Tabler/reddit-share`), white in a black circle ringed with the page.
-    private var badge: some View {
-        Image("Tabler/reddit-share")
-            .resizable()
-            .frame(width: FriendsFacesMetric.arrow.width, height: FriendsFacesMetric.arrow.height)
-            .foregroundStyle(Hue.surface)
-            .frame(width: FriendsFacesMetric.badge, height: FriendsFacesMetric.badge)
-            .background(Circle().fill(Hue.ink))
-            .overlay(Circle().strokeBorder(Hue.paper, lineWidth: FriendsFacesMetric.badgeRing))
-            .offset(x: FriendsFacesMetric.badgeOut, y: FriendsFacesMetric.badgeOut)
-            .accessibilityHidden(true)
+    /// The Town feed cards' share arrow (`Tabler/reddit-share`), white in a black circle ringed with the page; for a
+    /// contact on BlockParty, `symbol` in its place (Instagram's plus, then a check).
+    private func badge(_ symbol: String?) -> some View {
+        Group {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.glyph(FriendsFacesMetric.mark, weight: .heavy))
+                    .contentTransition(.symbolEffect(.replace))
+            } else {
+                Image("Tabler/reddit-share")
+                    .resizable()
+                    .frame(width: FriendsFacesMetric.arrow.width, height: FriendsFacesMetric.arrow.height)
+            }
+        }
+        .foregroundStyle(Hue.surface)
+        .frame(width: FriendsFacesMetric.badge, height: FriendsFacesMetric.badge)
+        .background(Circle().fill(Hue.ink))
+        .overlay(Circle().strokeBorder(Hue.paper, lineWidth: FriendsFacesMetric.badgeRing))
+        .offset(x: FriendsFacesMetric.badgeOut, y: FriendsFacesMetric.badgeOut)
+        .accessibilityHidden(true)
     }
 }
