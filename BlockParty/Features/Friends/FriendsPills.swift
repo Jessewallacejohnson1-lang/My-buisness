@@ -147,7 +147,8 @@ enum FriendsPill: Hashable, Identifiable {
     }
 
     /// Mock E's coloured picture over the word, the same on every tab (Jesse picked A, friends 20). In dark mode only
-    /// Friends' outlined person, drawn on the page, goes light; lines inside a colour stay ink. Starred keeps Apple's
+    /// what is drawn on the page goes light (Friends' outlined person, Community's outline and glow marks); lines
+    /// inside a colour stay ink. Starred keeps Apple's
     /// star, mock E drew none; a program tab shows its school's logo.
     var picture: ImageResource? {
         switch self {
@@ -243,10 +244,19 @@ struct FriendsPills: View {
                             }
                         }
                 }
+                // Always as wide as its bold self, so picking a tab never changes the row's width: five words that
+                // just fit at 402 pt would otherwise tip into the scrolling row on a tap (friends 23 review).
                 Text(starred?.name ?? pill.word)
-                    .appleFont(13, weight: on ? .bold : .medium)
+                    .appleFont(13, weight: .bold)
                     .lineLimit(1)
                     .fixedSize()
+                    .hidden()
+                    .overlay {
+                        Text(starred?.name ?? pill.word)
+                            .appleFont(13, weight: on ? .bold : .medium)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
             }
             .foregroundStyle(on ? Hue.ink : Hue.inkSecondary)
             .padding(.bottom, m.tabBottom)
