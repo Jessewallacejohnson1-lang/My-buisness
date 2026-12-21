@@ -74,7 +74,7 @@ THE JUDGED ITEM: the contract the judge (ticket 05) produces, one JSON object pe
   source_words events, optional: what its source's own listing says, as social.listing's "words.cover"
                fingerprints (a Facebook event's words and cover; morning.py's made_with adds it). Kept on the Event, so
                a re-read knows when the host changed them (BP app watch-every-place 24)
-  words        events, optional: the host's own words the item was read from (a Facebook event's About or a post's text;
+  words        events, optional: the host's own words the item was read from (a Facebook event's When line and About, or a post's text;
                morning.py adds them from pages.json). A move to a place they don't name is held (unsaid_move)
 
 THE CANCELLED LINE: a listing its own host marked cancelled (a Facebook event, social.py) is never judged:
