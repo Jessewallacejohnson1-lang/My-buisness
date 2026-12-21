@@ -98,3 +98,19 @@ struct GlassGround: View {
         .accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// The ground again over the page, under the clock alone: iOS inks the clock by what lies over a page, not by its
+    /// background (onboarding's sky drawn behind went black, onboarding 67), so the band turns it white. The page's
+    /// own rows pass under it, as Notifications' rows pass under its bar.
+    func glassClockBand(_ picture: URL?) -> some View {
+        overlay {
+            // Read over the whole screen, so the proxy holds the clock's band as its top inset.
+            GeometryReader { proxy in
+                GlassGround(picture: picture)
+                    .mask(alignment: .top) { Rectangle().frame(height: proxy.safeAreaInsets.top) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+}

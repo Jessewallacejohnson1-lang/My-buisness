@@ -1033,8 +1033,10 @@ struct NeighborPage: View {
             // Where you stand fades in and Message makes room for it.
             .animation(Motion.smooth, value: settled)
         }
-        // Their photo, blurred, under the whole page: Luma's glass (BP app backlog 92).
+        // Their photo, blurred, under the whole page: Luma's glass (BP app backlog 92). Every hold on a black clock is let
+        // go, as on a school's page (Town takes its own back), so the clock goes white over the glass (`glassClockBand`).
         .environment(\.pageGlass, .profile)
+        .onAppear { AppearanceStore.shared.releaseClock() }
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in
             if gone { dismiss() }

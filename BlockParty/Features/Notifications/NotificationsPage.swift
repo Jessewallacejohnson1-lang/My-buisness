@@ -103,7 +103,8 @@ struct NotificationsPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             let now = Date()
-            GlassGround(picture: BellRow.ground(sections(now: now).flatMap(\.rows), now: now, town: townFeed.events))
+            let ground = BellRow.ground(sections(now: now).flatMap(\.rows), now: now, town: townFeed.events)
+            GlassGround(picture: ground)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     // Empty, the bar's small title says it, as the Reference's does.
@@ -178,6 +179,7 @@ struct NotificationsPage: View {
             FriendsTitleBar(title: "Notifications", titleUnder: titleUnder, alwaysTitle: isEmpty)
                 .accessibilitySortPriority(1)
         }
+        .glassClockBand(BellRow.ground(sections(now: Date()).flatMap(\.rows), now: Date(), town: townFeed.events))
         // Nothing yet: the Reference's bell and one line, once the read has answered; never over
         // what the phone kept.
         .overlay {
@@ -196,6 +198,8 @@ struct NotificationsPage: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.pageGlass, look)
+        // A white clock over the glass, as on a neighbour's page (BP app backlog 92): Town's black-clock hold let go.
+        .onAppear { AppearanceStore.shared.releaseClock() }
         // Read on every visit; once drawn, the bell's dot goes. What the phone kept is drawn at
         // once, so the pill never says it after this, even offline.
         .task {

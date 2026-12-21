@@ -337,6 +337,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 Hue.paper.ignoresSafeArea()
             }
         }
+        .modifier(ClockBand(on: glass != nil, picture: face.avatarUrl.flatMap(URL.init(string:))))
         // Outside the scroll, so the buttons stay put; read first by VoiceOver, as they sit. The
         // circles' tops at the safe area's, 16 pt from the sides; their tap boxes reach 1 pt past.
         .overlay(alignment: .top) {
@@ -851,5 +852,15 @@ struct ProfileGlassCircle<Glyph: View>: View {
             .environment(\.colorScheme, .light)
             .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
             .contentShape(Rectangle())
+    }
+}
+
+/// A page on glass lays its ground under the clock too, so iOS inks it white (`glassClockBand`).
+private struct ClockBand: ViewModifier {
+    let on: Bool
+    let picture: URL?
+
+    func body(content: Content) -> some View {
+        if on { content.glassClockBand(picture) } else { content }
     }
 }
