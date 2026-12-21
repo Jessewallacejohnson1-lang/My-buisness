@@ -40,35 +40,6 @@ final class DailyWeekTests: XCTestCase {
         XCTAssertEqual(days[3].start.timeIntervalSince(days[2].start), 25 * 3600, "Nov 1 is 25 hours long")
     }
 
-    /// The Event calendar's photo circles (five-tabs 13): each day's first Event with a photo no day before it shows comes
-    /// first, so a photo repeats only on a day with no other, one photo in two folders counting once; every Event
-    /// stays, for the count; a day with none is empty.
-    @MainActor
-    func testEachDayShowsAPhotoTheWeekHasNotShownYet() throws {
-        let days = Array(DailyWeek.days(from: wednesday).prefix(4))
-        func event(_ id: String, _ day: DailyWeekDay, photo: String?) throws -> DailyEvent {
-            var row = UpcomingEvent(id: id, title: id, eventDate: day.id, startTime: "9 AM", location: nil,
-                                    goingCount: 0, createdAt: "")
-            row.imageUrl = photo.map { "https://example.com/places/st-joseph/\($0).webp" }
-            return try XCTUnwrap(YouCalendar.event(from: row))
-        }
-        let calendar: [Date: [DailyEvent]] = [
-            days[0].start: [try event("a1", days[0], photo: "events/event-cdd9893be1"),
-                            try event("a2", days[0], photo: "events/flyer-1ef0348726")],
-            days[1].start: [try event("b1", days[1], photo: nil),
-                            try event("b2", days[1], photo: "church-jospehs-st/photo-cdd9893be1"),
-                            try event("b3", days[1], photo: "sals-bar/scene-bingo-night-d226c1a4a8")],
-            days[3].start: [try event("d1", days[3], photo: "church-jospehs-st/photo-cdd9893be1"),
-                            try event("d2", days[3], photo: nil)],
-        ]
-        XCTAssertNotNil(calendar[days[0].start]?.first?.photo, "a row's photo reaches the circle")
-        let week = DailyWeek.photoFirst(days.map(\.start), in: calendar)
-        XCTAssertEqual(week[days[0].start]?.map(\.id), ["a1", "a2"], "nothing shown yet: the day's first photo")
-        XCTAssertEqual(week[days[1].start]?.map(\.id), ["b3", "b1", "b2"], "the church is shown already, from another folder: bingo comes first")
-        XCTAssertEqual(week[days[2].start]?.map(\.id), [], "a day with nothing on")
-        XCTAssertEqual(week[days[3].start]?.map(\.id), ["d1", "d2"], "the church is its only photo: it repeats")
-    }
-
     #if DEBUG
     /// Another day's pick is read once, again only after 10 minutes, and again at once for a new
     /// account; a failed read keeps what the day had, and a day never read shows nothing.

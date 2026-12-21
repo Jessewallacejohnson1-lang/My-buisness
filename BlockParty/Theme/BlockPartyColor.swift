@@ -554,6 +554,8 @@ nonisolated enum Hue {
     static let searchField   = Color(hex: 0x767680, alpha: 0.12)
     /// The field's magnifier and its "Search" prompt.
     static let searchFaint   = Color(hex: 0x8A8A8E)
+    /// A day on the Event calendar that is past or has no Events of its own: the approved mock's grey (BP app backlog 91).
+    static let calendarDayOff = Color(hex: 0xC7C7CC)
     /// The round clear button inside the field.
     static let searchClear   = Color(hex: 0xA3A3A8)
     /// An unselected filter pill's outline.

@@ -92,6 +92,8 @@ extension UpcomingEvent: Decodable {
         hearted = try c.decodeIfPresent(Bool.self, forKey: .hearted) ?? false
         // The last day to sign up (watch-every-place 51); a card from before it said so has none.
         signupBy = try text(.signupBy)
+        // Its Interest id, as written: the Event calendar's filter (backlog 91).
+        interest = try text(.category)
         // The businesses it was made with (town-feed 58); a card from before it said so names none.
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.

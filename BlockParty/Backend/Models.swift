@@ -233,6 +233,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// The part of a long Event on now, else its next: an artist talk at 3 PM (the Town feed's `card.part`, BP app
     /// happening-now 04). nil for most Events, and from every read but the Town feed's.
     var part: EventPart? = nil
+    /// Its Interest id as the database writes it (`club_events.category`, one of `Interests.all`): the Event calendar's
+    /// filter (BP app backlog 91). `category` keeps the older ten kinds. nil on a row with no category.
+    var interest: String? = nil
 }
 
 /// A part of a long Event at a time its host wrote (`public.event_parts`, BP app happening-now 03), finished by the
