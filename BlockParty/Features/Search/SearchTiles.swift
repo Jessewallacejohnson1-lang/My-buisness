@@ -13,8 +13,9 @@
 import SwiftUI
 
 nonisolated extension SearchMetric {
-    /// The tiles 7 pt under the field, the map 16 under them (the mock's).
-    static let tilesTop: CGFloat = 7
+    /// The tiles 15 pt under the field, the map 16 under them, as the mock measures (its CSS's 7 pt is from the foot of
+    /// a header picture that runs 8 pt past the field).
+    static let tilesTop: CGFloat = 15
     static let tilesMapGap: CGFloat = 16
     /// Two across, 10 pt apart; a short tile 72 pt tall, the Event calendar two rows and the gap (154).
     static let tileGap: CGFloat = 10
