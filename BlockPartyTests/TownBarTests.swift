@@ -205,38 +205,17 @@ final class TownBarTests: XCTestCase {
 
     // MARK: - What the bar carries
 
-    /// The leading lane stays quiet. The old bP glyph lived there, and the
-    /// current header deliberately puts nothing on that side — the mark is centred
-    /// and the bell and your Profile's round button are trailing.
-    func testBrandLockupLeavesTheLeadingHeaderAreaBlank() throws {
-        let bitmap = try renderedHeaderBitmap()
-
-        // Below the status edge's last 4pt: that strip is a UIKit blur, which
-        // `ImageRenderer` can only draw as a placeholder.
-        let colouredPixelCount = bitmap.countPixels(
-            xFraction: 0.00..<0.18,
-            yFraction: 0.10..<1.00,
-            where: isBrandColour
-        )
-
-        XCTAssertLessThan(
-            colouredPixelCount,
-            20,
-            "The Today header must not render the old bP glyph at leading"
-        )
-    }
-
-    /// INVERTED on 2026-12-10. The leading corner used to carry Instagram's + (BP app
-    /// references/town-plus); posting moved to the Post button beside the tab bar (backlog 45),
-    /// so the corner stays empty. A + coming back here would give Town two ways to post.
-    func testTheLeadingEdgeIsEmpty() throws {
+    /// INVERTED on 2026-12-20. The leading corner stayed empty from 2026-12-10, when Instagram's + left for the Post
+    /// button beside the tab bar (backlog 45); the Event calendar's glass button holds it now (BP app town-feed 97). Its
+    /// ink calendar mark is what counts: `ImageRenderer` draws its UIKit glass as a placeholder.
+    func testTheLeadingCornerCarriesTheCalendarButton() throws {
         let bitmap = try renderedHeaderBitmap()
         let inkPixelCount = bitmap.countPixels(
             xFraction: 0.00..<0.18,
             yFraction: 0.10..<1.00,
             where: isInk
         )
-        XCTAssertLessThan(inkPixelCount, 20, "The Town bar's leading corner holds no + since the Post button")
+        XCTAssertGreaterThan(inkPixelCount, 20, "The Town bar's leading corner carries the calendar button's mark")
     }
 
     /// INVERTED on 2026-09-19. This used to assert the centre was empty, from the
