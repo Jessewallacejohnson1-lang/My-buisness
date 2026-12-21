@@ -60,9 +60,11 @@ struct SJMapView: View {
     /// so it outlives the ask, which the map takes once.
     @State private var cameFrom: String?
 
-    /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over.
+    /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over. `fits`: the
+    /// spots of the bubbles its card showed, which it opens far enough out to show (happening-now 14, `MapFit`).
     init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false,
-         landsIn: CGRect? = nil, landsOn: UIImage? = nil, onLanded: (() -> Void)? = nil) {
+         landsIn: CGRect? = nil, landsOn: UIImage? = nil, onLanded: (() -> Void)? = nil,
+         fits: [CLLocationCoordinate2D] = []) {
         self.onClose = onClose
         self.request = request
         self.landsIn = landsIn
@@ -71,10 +73,15 @@ struct SJMapView: View {
         _model = StateObject(wrappedValue: MapModel(now: { TodayBubbleClock.now() }, afterToday: afterToday))
         let ask = request?.ask
         _cameFrom = State(initialValue: ask?.fromPage == true ? ask?.event.id : nil)
-        // An Event asked for opens over its spot, a little way out, and flies in (`MapFocus.arrive`).
+        // An Event asked for opens over its spot, a little way out, and flies in (`MapFocus.arrive`). Search's card
+        // opens it on every bubble it showed, under the clock's band and the top bar.
+        let window = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.keyWindow
+        let fit = ask == nil ? MapFit.camera(showing: fits, in: window?.bounds.size ?? .zero,
+                                             top: (window?.safeAreaInsets.top ?? 0) + MapFit.topBar,
+                                             home: MapSpots.center) : nil
         _viewport = State(initialValue: .camera(
-            center: ask?.spot ?? SJMapView.debugCenter() ?? MapSpots.center,
-            zoom: ask.map { _ in MapFocus.arriveFrom } ?? SJMapView.debugZoom() ?? SJMapView.openZoom,
+            center: ask?.spot ?? SJMapView.debugCenter() ?? fit?.center ?? MapSpots.center,
+            zoom: ask.map { _ in MapFocus.arriveFrom } ?? SJMapView.debugZoom() ?? fit?.zoom ?? SJMapView.openZoom,
             bearing: SJMapView.debugDouble(.mapBearing) ?? 0,
             pitch: SJMapView.debugDouble(.mapPitch) ?? 0
         ))

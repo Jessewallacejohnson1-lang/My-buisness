@@ -72,6 +72,8 @@ struct SearchNowMap: View {
     private final class Slot { var frame: CGRect = .zero }
     /// What the map opens on: a tapped bubble's Event, or nothing.
     @State private var door = EventMapOpener(show: { _ in })
+    /// The spots of the bubbles the card showed when tapped: the full map opens far enough out to show them all.
+    @State private var fits: [CLLocationCoordinate2D] = []
     /// The bubbles at the still's zoom: 36 pt.
     @State private var beads: MapZoom = {
         let zoom = MapZoom()
@@ -123,7 +125,10 @@ struct SearchNowMap: View {
 
     private func card(_ bubbles: [(bubble: TodayBubble, point: CGPoint)], title: String) -> some View {
         let shape = RoundedRectangle(cornerRadius: NowMapFrame.corner, style: .continuous)
-        return Button { show(nil) } label: {
+        return Button {
+            fits = bubbles.flatMap { $0.bubble.events.compactMap { $0.spot?.coordinate } }
+            show(nil)
+        } label: {
             // The still and the bubbles over the ground, never sizing it: a still made at a first, too-wide
             // measure once pushed the whole page wider.
             Hue.mapLand
@@ -212,7 +217,10 @@ struct SearchNowMap: View {
                         .fill(.clear)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
-                        .onTapGesture { show(b.bubble) }
+                        .onTapGesture {
+                            fits = []
+                            show(b.bubble)
+                        }
                         .position(b.point)
                         .accessibilityHidden(true)
                 }
@@ -237,7 +245,7 @@ struct SearchNowMap: View {
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) { open = false }
-            })
+            }, fits: fits)
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
                 // The map's ground (`SJMapView`'s own, which its swipe down moves) as it grows, not a white sheet before
