@@ -48,6 +48,8 @@ final class HelloPill {
         /// Your Events over in the last 7 days with 10 Going or more (business-accounts 28), less those `known`; nil
         /// as `claims`.
         var crowds: @MainActor (_ known: Set<String>) async -> [HelloItem.Crowd]? = { _ in nil }
+        /// Your Going from a Town day to another, both included (backlog 83); nil when the read failed.
+        var going: @MainActor (_ from: String, _ to: String) async -> [DailyEvent]? = { _, _ in nil }
     }
 
     /// What the day's line is worked out from: your Going, your groups, and the Town feed's cards
@@ -90,6 +92,7 @@ final class HelloPill {
     /// The day's first open's reads are back: finals, acceptances and contacts.
     private var readsIn = false
     private var acceptedAt = Date.distantPast
+    private var attendedAt = Date.distantPast
     /// The follows read is out: launch's first task and its active phase ask at once.
     private var askingFollows = false
     /// The item on the pill now, or coming down once its picture is in: told once its line shows (`shown`).
@@ -149,7 +152,8 @@ final class HelloPill {
             async let joined: Void = readJoined()
             async let follows: Void = readFollows()
             async let claims: Void = readClaims()
-            _ = await (finals, accepted, joined, follows, claims)
+            async let attended: Void = readAttended()
+            _ = await (finals, accepted, joined, follows, claims, attended)
             readsIn = true
         }
         return Morning(hello: greeting.text, first: seen == nil, reads: reading)
@@ -250,6 +254,7 @@ final class HelloPill {
         await readFinals()
         await readAccepted()
         await readClaims()
+        await readAttended()
     }
 
     /// The app left the screen: when, for the next hello. An item on the pill is gone before it
@@ -306,6 +311,35 @@ final class HelloPill {
         for request in await reads.requests() ?? [] { inbox.add(.request(request), at: request.at, now: now) }
         askPictures()
     }
+
+    /// The week's first Event you went to, once it's over: one item a week, its line drawn as it's found (backlog 83).
+    /// Launch brings both the first task and an active phase: one read is enough.
+    func readAttended() async {
+        let now = clock()
+        guard now.timeIntervalSince(attendedAt) > 30 else { return }
+        let week = Town.day(AttendedLines.monday(of: now))
+        guard !inbox.items.contains(where: { $0.id == "attended:\(week)" }) else { return }
+        guard let going = await reads.going(week, Town.day(now)) else { return }
+        attendedAt = now
+        guard let first = AttendedLines.first(going, now: now) else { return }
+        let line = AttendedLines.pick(AttendedLines.deck(first.item), phone: phone)
+        inbox.add(.attended(HelloItem.Attended(first, week: week, line: line)), at: first.ends, now: now)
+        askPictures()
+    }
+
+    #if DEBUG
+    /// DEBUG `-hello-attended <kind>`: the Town feed's first Event of that kind (else its first) as the week's first
+    /// Event you went to; nil while the feed isn't in.
+    func sampleAttended(_ kind: String) -> HelloItem? {
+        let town = reads.day().town
+        guard let event = town.first(where: { AttendedLines.deck($0.item).rawValue == kind }) ?? town.first else {
+            return nil
+        }
+        let line = AttendedLines.pick(AttendedLines.deck(event.item), phone: phone)
+        let week = Town.day(AttendedLines.monday(of: clock()))
+        return HelloItem(what: .attended(HelloItem.Attended(event, week: week, line: line)), at: clock())
+    }
+    #endif
 
     /// New finals since the last read, into the pill's memory, newest first.
     private func readFinals() async {
@@ -397,6 +431,9 @@ extension HelloPill.Reads {
             },
             claims: { try? await ClaimAPI(db: supabase).decided() },
             requests: { try? await ClaimAPI(db: supabase).turnedDown() },
-            crowds: { known in try? await ClaimAPI(db: supabase).crowds(known: known) })
+            crowds: { known in try? await ClaimAPI(db: supabase).crowds(known: known) },
+            going: { from, to in
+                try? await CommunityAPI(supabase).getMyGoing(from: from, to: to).compactMap(YouCalendar.event(from:))
+            })
     }
 }
