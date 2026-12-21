@@ -22,7 +22,8 @@
 //  A business's, a school's or a team's News with its own photo is a post instead, in the Town feed and Liked alike
 //  (BP app post-card 02, mock `references/post-opens-page/`): the photo card on top, and under it, on the same rounded
 //  card, the Strip: heart, comment and share, the place's name and its words cut at two lines with "… more", then the
-//  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; nothing opens a page.
+//  day and where it was posted. A tap on the photo opens the photos alone, a double tap hearts it; the place's logo and
+//  name on its top right are their own button over it and open the place's page (post-card 05).
 //  A Newsroom's News keeps the cards above.
 //
 //  With no photo of its own, a business's News in the Town feed is a neighbour's no-photo post (`FeedPostCard`'s
@@ -57,6 +58,8 @@ struct TownNewsCard: View {
     /// The post card's photos, full screen (post-card 02), and the one on show.
     @State private var photosOpen = false
     @State private var photoPage: Int?
+    /// The post card's photo is on screen, so its pill shows the photo's credit.
+    @State private var photoShown = false
     @State private var likeBurst = FeedLikeBurst()
     @Namespace private var zoom
 
@@ -167,16 +170,18 @@ struct TownNewsCard: View {
             if let photo = news.photoSource {
                 // A tap opens the photos once the double tap's window has closed; a double tap hearts it instead.
                 Button(action: openPhotos) {
-                    NewsPhotoFace(news: news, photo: photo, heartRoom: 0, inPost: true)
+                    NewsPhotoFace(news: news, photo: photo, heartRoom: 0, inPost: true, onShown: { photoShown = true })
                         .id(photo.url)
                         .contentShape(Rectangle())
                         .gesture(PhotoDoubleTap { heartFromPhoto(at: $0) })
                 }
                 .buttonStyle(FeedCardLinkStyle())
                 .feedCardLikeBurst(likeBurst, reduceMotion: reduceMotion)
-                .matchedTransitionSource(id: "photos", in: zoom)
                 .accessibilityLabel(spoken)
                 .accessibilityHint("Opens the photos")
+                .overlay(alignment: .topTrailing) { placePill(photo) }
+                .matchedTransitionSource(id: "photos", in: zoom)
+                .onChange(of: photo.url) { photoShown = false }
             }
             strip
         }
@@ -286,6 +291,27 @@ struct TownNewsCard: View {
             .accessibilityRemoveTraits(row == nil ? .isButton : [])
             Spacer(minLength: 0)
         }
+    }
+
+    /// The place's logo and name on the photo's top right, its own button over the photo as a neighbour's face and name
+    /// are (post-card 05): a tap opens the place's page once its words have brought the place's id, as the no-photo
+    /// post's header does; before, it takes no tap and the photo under it opens the photos.
+    private func placePill(_ photo: FeedCardImageSource) -> some View {
+        let row = news.placeRow.flatMap { opener?.opens($0) == true ? $0 : nil }
+        return Button {
+            guard let row else { return }
+            taps?.tapped(news.id, .place, news: true)
+            opener?.open(row)
+        } label: {
+            NewsPhotoMark(news: news, photo: photo, shown: photoShown)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        .allowsHitTesting(row != nil)
+        .accessibilityLabel(news.place)
+        .accessibilityHint("Opens the place's page")
+        // Until it opens anything, the photo's own words say the place.
+        .accessibilityHidden(row == nil || news.place.isEmpty)
     }
 
     private func openPhotos() {
@@ -617,11 +643,13 @@ private struct NewsPhotoFace: View {
     let photo: FeedCardImageSource
     /// The heart's room on the right of the words, none signed out.
     let heartRoom: CGFloat
-    /// On a post card (post-card 02): its words go to the Strip, and the card's own corners hold it.
+    /// On a post card (post-card 02): its words go to the Strip, its mark is the card's own button (post-card 05), and
+    /// the card's own corners hold it.
     var inPost = false
+    /// The photo came on screen, for a mark drawn outside it.
+    var onShown: () -> Void = {}
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var failed = false
 
@@ -630,7 +658,7 @@ private struct NewsPhotoFace: View {
             ZStack(alignment: .bottom) {
                 Group {
                     if !failed, let url = photo.url {
-                        FeedCardURLPhoto(url: url, onReady: { shown = true }, onFailure: { failed = true })
+                        FeedCardURLPhoto(url: url, onReady: { shown = true; onShown() }, onFailure: { failed = true })
                     } else {
                         Hue.ink
                     }
@@ -642,7 +670,9 @@ private struct NewsPhotoFace: View {
         }
         .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1 : photo.cardAspect, contentMode: .fit)
         .overlay(alignment: .bottomLeading) { words }
-        .overlay(alignment: .topTrailing) { mark }
+        .overlay(alignment: .topTrailing) {
+            if !inPost { NewsPhotoMark(news: news, photo: photo, shown: shown) }
+        }
         .clipShape(RoundedRectangle(cornerRadius: inPost ? 0 : Radius.card, style: .continuous))
     }
 
@@ -675,9 +705,19 @@ private struct NewsPhotoFace: View {
         .feedCardPhotoTypeShadow()
     }
 
-    /// The photo's credit (its place) once the photo is on screen, then the place's mark: its logo, else its first
-    /// letter, never its cover. It only shows; the whole card opens the post.
-    private var mark: some View {
+}
+
+
+/// The photo's credit (its place) once the photo is on screen, then the place's mark: its logo, else its first letter,
+/// never its cover. On the photo card it only shows; on the post card it is the card's button to the place (post-card 05).
+private struct NewsPhotoMark: View {
+    let news: TownNews
+    let photo: FeedCardImageSource
+    let shown: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         HStack(spacing: HostMarkDisc.gap) {
             PhotoCredit(names: shown ? photo.attribution.map { [$0] } ?? [] : [], spoken: false)
                 .padding(-PhotoCredit.edgeInset)
