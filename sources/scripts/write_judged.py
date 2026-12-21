@@ -1539,6 +1539,15 @@ def news_written(row, today):
     return local(stamp).date() if stamp else today
 
 
+def still_told(old, today):
+    """Whether told() reads a place's News: written in the last REPEAT_DAYS whatever its status, or published and still
+    in the Town feed. Granite City Gymnastics' "Spring gymnastics signup Feb 15" (Nov 30, showing to Dec 30) went up
+    again 17 days on as "Spring gymnastics opens Feb 15" (BP app learning-loops, ledger 421)."""
+    return news_written(old, today) >= today - timedelta(REPEAT_DAYS) or (
+        old.get("status") == "published" and bool(old.get("created_at"))
+        and datetime.combine(today, time(), LOCAL) < news_lasts_until(old))
+
+
 def event_days(row):
     """(first day, last day). A run's end_at is the midnight after its last day (event_of), so a minute before it."""
     first = date.fromisoformat(str(row["event_date"])[:10])
@@ -1548,7 +1557,7 @@ def event_days(row):
 
 def told(n, history, today):
     """What a new News's place already has that it may repeat (BP app smooth-mornings 16): its News of the last
-    REPEAT_DAYS whatever their status, so a take-out stands, newest first; then its Events running from REPEAT_DAYS
+    REPEAT_DAYS whatever their status, so a take-out stands, and those the Town feed still shows (still_told), newest first; then its Events running from REPEAT_DAYS
     ago to REPEAT_AHEAD days ahead, rejected ones too, nearest first. REPEAT_MOST at most."""
     news, events = [], []
     for old in history:
@@ -1558,7 +1567,7 @@ def told(n, history, today):
             first, last = event_days(old)
             if last >= today - timedelta(REPEAT_DAYS) and first <= today + timedelta(REPEAT_AHEAD):
                 events.append(old)
-        elif news_written(old, today) >= today - timedelta(REPEAT_DAYS):
+        elif still_told(old, today):
             news.append(old)
     # The likeliest first: most title words shared (cut to four letters, so "closes" meets "closing"), then the
     # newest News and the nearest Event; News before Events at a tie. A model reading 30 rows finds a match up top.
@@ -2153,7 +2162,8 @@ def news_in_db(now=None, db=None):
 
 
 def history_in_db(items, today, db=None, before=None):
-    """What the places of this morning's News have from the last REPEAT_DAYS, for told(): their News whatever the status,
+    """What the places of this morning's News have from the last REPEAT_DAYS, for told(): their News whatever the status
+    (and published ones the Town feed still shows, still_told),
     and their Events (games aside) running from then to REPEAT_AHEAD days ahead, whatever the status. `before`, a time
     with its offset: only rows made before it, to replay a morning."""
     hosts = sorted({it["source_name"].strip() for it in items if isinstance(it, dict) and it.get("kind") == "news"
@@ -2164,11 +2174,13 @@ def history_in_db(items, today, db=None, before=None):
     listed = lambda values: quote(",".join('"' + v.replace('"', '') + '"' for v in values), safe=',"')
     who = f"or=(source_name.in.({listed(hosts)})" + (f",place_entry_id.in.({listed(places)})" if places else "") + ")"
     db = db or Supabase()
-    since = (today - timedelta(REPEAT_DAYS)).isoformat()
+    # From further back than REPEAT_DAYS: a News the Town feed still shows, up to NEWS_MOST, is read too (still_told).
+    since = (today - timedelta(2 * NEWS_MOST)).isoformat()
     if before:
         who += f"&created_at=lt.{quote(local(before).isoformat(), safe=':')}"
-    news = db.rest("GET", "board_items?select=title,blurb,source_name,place_entry_id,status,created_at,published_at,starts_at"
-                          f"&created_at=gte.{since}&{who}") or []
+    news = [n for n in db.rest("GET", "board_items?select=title,blurb,source_name,place_entry_id,status,created_at,"
+                                      f"published_at,posted_at,starts_at,ends_on&created_at=gte.{since}&{who}") or []
+            if still_told(n, today)]
     events = db.rest("GET", "club_events?select=title,description,event_date,end_at,source_name,place_entry_id,status,sport,team_ids"
                             f"&kind=eq.event&event_date=gte.{(today - timedelta(REPEAT_DAYS + 30)).isoformat()}"
                             f"&event_date=lte.{(today + timedelta(REPEAT_AHEAD)).isoformat()}&{who}") or []
@@ -2523,6 +2535,22 @@ def t_a_weekly_repost_past_the_feed_is_a_repeat():
                                                                    "2026-12-12T12:00:00+00:00")]), 0) == "repeat", "this week's"
     other = [item(title="Fish fry Friday", **legion)]
     assert outcome(plan(other, [], today, INTERESTS, recent_news=[], history=[first]), 0) == "news", "another ask"
+
+
+def t_a_news_still_showing_is_asked_about():
+    """BP app learning-loops, ledger 421: Granite City Gymnastics' "Spring gymnastics signup Feb 15" (Nov 30, in the
+    Town feed to Dec 30) went up again on Dec 17 as "Spring gymnastics opens Feb 15". The words share one word, and the
+    model never saw it: 17 days is past REPEAT_DAYS. A News the Town feed still shows is put beside it; one gone isn't."""
+    today, gym = date(2026, 12, 17), "Granite City Gymnastics"
+    first = {"title": "Spring gymnastics signup Feb 15", "blurb": "Session runs March 8 to May 22.", "source_name": gym,
+             "place_entry_id": where(None, gym), "status": "published", "created_at": "2026-11-30T12:15:52+00:00",
+             "published_at": "2026-11-30T12:15:52+00:00", "starts_at": "2027-02-15T00:00:00-06:00", "ends_on": "2027-05-22"}
+    again = [item(kind="news", title="Spring gymnastics opens Feb 15", blurb="Session runs Mar 8 to May 22.", start=None,
+                  category="community", source_name=gym, source_url="https://www.granitecitygymnastics.com/schedule.html")]
+    r = plan(again, [], today, INTERESTS, recent_news=[first], history=[first])
+    assert [[c["title"] for c in cs] for _, cs in r["ask"]] == [["Spring gymnastics signup Feb 15"]], r["ask"]
+    gone = dict(first, ends_on=None, starts_at=None)  # its week is over: past REPEAT_DAYS, nothing to ask about
+    assert not plan(again, [], today, INTERESTS, recent_news=[], history=[gone])["ask"], "a News gone from the feed"
 
 
 def t_a_repeat_is_asked_about():
@@ -4475,7 +4503,7 @@ def t_college_page_game():
     assert rows["SJU Hockey vs Bethel"]["team_ids"] is None and "bethel" not in teams, "a page's name makes no team"
 
 
-TESTS = [t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
+TESTS = [t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
