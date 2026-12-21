@@ -1344,6 +1344,9 @@ def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_
         if not change:
             return f"{line} Settled: its host's own listing agrees with the card ({page})."
         said = main_source.said(change, row)
+        _, no = main_source.time_rule(db, {**row, "id": event_id}, change, "listing")  # the one time rule (agent-architecture 20)
+        if no:
+            return f"{line} Not settled: its host's own listing says {said}, but {no}."
         if "location" in change:
             change["place_entry_id"] = write_judged.place_of(change["location"], row.get("source_name"))[0]
         if not dry_run:
@@ -2461,6 +2464,22 @@ def selftest():
     checks.append((settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: ({}, feed)).endswith("agrees with the card "
                    f"({feed}).") and settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: None) == ask,
                    "the listing says the card's: settled; no listing: the line as it was, for Jesse"))
+    # Magic the Gathering (research 15): the host's post moved it to 6:30 PM; its listing still says 6 PM. The post wins
+    # (Jesse, 2026-12-21), through the one time rule (main_source.time_rule).
+    class StampDb(CheckDb):
+        patched = []
+
+        def rest(self, method, path, body=None, prefer=None):
+            if path.startswith("feed_judgments"):
+                return [{"was": {"event_date": "2026-12-11", "start_time": "6 PM"}}]
+            if path.startswith(("event_parts", "club_events?select=id&")):
+                return []
+            return super().rest(method, path, body, prefer)
+    six = lambda row, ask_, feeds: ({"start_time": "6 PM"}, "https://my.csbsju.edu/api/v2/events/unauthenticated/4534140/")
+    line = settled_check(StampDb(), "e1", "Magic (2026-12-11): 6 or 6:30?", False, settle=six)
+    checks.append((not StampDb.patched and line.endswith("Not settled: its host's own listing says start 9 AM to 6 PM, but its "
+                   "host's post moved it from 6 PM, and the post wins over its listing."),
+                   f"a listing never puts back what the host's post replaced: {line} {StampDb.patched}"))
     seen = []
     settled_check(CheckDb(), "e1", ask, True, settle=lambda *a, **k: seen.append(k.get("moved_to")), moved_to="Great Hall, Collegeville")
     checks.append((seen == ["Great Hall, Collegeville"], "the writer's held move goes to the host's listing with its new place"))

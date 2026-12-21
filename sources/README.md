@@ -322,6 +322,12 @@ rewrite a rule's line when Jesse changes it.
   hidden (BP app loopholes 11).
 - 2026-11-06 — A host's read that gives no time leaves its Event's time alone (Jesse: "yes i agree"): a Mention
   only (`write_judged.plan`). A listing with its own id still updates when it drops its time.
+- 2026-12-21 — **The host's newest post wins over its own listing** when the post comes from the host and names the
+  Event's day (Jesse: "yes", BP app agent-architecture 20; Magic the Gathering's 6:30 PM post over the campus
+  calendar's 6 PM). Every new day or start goes through one rule, `main_source.time_rule`: a saved show is never
+  dropped, no move makes a copy, and only a newer post puts back what a post replaced. The fix leaves the stamp
+  (`main_source.write_time`, backlog 55), so the next re-read keeps it. **Supersedes**, for times only, "go closest to
+  main source" of 2026-12-09: the listing still settles two checks that disagree.
 
 ---
 

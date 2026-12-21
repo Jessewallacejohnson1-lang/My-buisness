@@ -37,8 +37,9 @@ Besides parts, each helper gives the Event's own day and start when the host's n
 (`when`). Both alike: the card moves there ("Time fixed"), not as a move when its old start is still one of its shows.
 One alone, or two that differ: the Event's own listing on its host's page settles it first (main_source.py,
 watch-every-place 65): its time wins, a fix or a "Times settled" line. No listing that answers: a "Times disagree" line,
-and the card stays. A show's performances are each a part, its
-listed start too. The post a kept part or fix quotes is kept as the host's words on a mention, so later mornings read it.
+and the card stays. Every fix goes through the one time rule (main_source.time_rule: a saved show is never dropped, no
+copy, the host's post wins over its listing) and is written stamped (write_time), so a re-read can't undo it. A show's
+performances are each a part, its listed start too. The post a kept part or fix quotes is kept as the host's words on a mention, so later mornings read it.
 
   python3 sources/scripts/event_parts.py prepare
   python3 sources/scripts/event_parts.py prepare --sunday     (the Sunday sweep, any day: a dry run's measure)
@@ -600,18 +601,20 @@ def by_listing(db, e, settle=main_source.settle):
                   f"is its host's own listing's ({page}); no question")
 
 
-def fix_body(e, fix, kept):
+def fix_body(e, fix):
     """The club_events change for a fix: its day and start, its end moved the same days (none once it would end before
-    it starts). When the card's old start is still one of the shows both helpers found, nothing moved (a matinee added
-    before the evening show): moved_from set to the new time tells club_events_moved so, and nobody Going is told."""
+    it starts). Whether it is a move is the time rule's (main_source.time_rule: a card's old show still playing is none)."""
     body = {"event_date": fix["day"].isoformat(), "start_time": clock(fix["start"])}
     if e.get("end_at"):
         end = datetime.fromisoformat(str(e["end_at"])) + (fix["day"] - e["listed"].date())
         body["end_at"] = end.isoformat() if end > datetime.combine(fix["day"], fix["start"], LOCAL) else None
-    shows = {p["starts_at"] for p in kept}
-    if e["listed"].replace(tzinfo=LOCAL).isoformat() in shows:
-        body["moved_from"] = {"event_date": body["event_date"], "start_time": body["start_time"]}
     return body
+
+
+def card_of(e):
+    """The Event as the time rule reads it."""
+    return {"id": e["id"], "title": e["title"], "source_name": e.get("source_name"), "all_day": e.get("all_day"),
+            "event_date": e["listed"].date().isoformat(), "start_time": clock(e["listed"].time())}
 
 
 def follow_up(db, again, now, today, dry_run, settle=main_source.settle):
@@ -624,7 +627,7 @@ def follow_up(db, again, now, today, dry_run, settle=main_source.settle):
     if not ids:
         return []
     rows = {r["id"]: r for r in db.rest("GET", "club_events?select=id,status,title,event_date,start_time,cancelled_at,"
-                                               "end_at,all_day,location,source_url,source_uid"
+                                               "end_at,all_day,location,source_url,source_uid,source_name"
                                                f"&id=in.({','.join(ids)})") or []}
     gone = lambda r: not r or r.get("status") != "approved" or r.get("cancelled_at") or str(r["event_date"])[:10] < str(today)
     dry = " (dry run: nothing written)" if dry_run else ""
@@ -649,9 +652,13 @@ def follow_up(db, again, now, today, dry_run, settle=main_source.settle):
             out.append(f"- Follow-up: {title}: last week's time fix came undone, and its host's own listing gives the "
                        f"card's {str(r['event_date'])[:10]} {r['start_time']} ({r['source_url']}); closed")
         else:
-            if not dry_run:
-                db.rest("PATCH", f"club_events?id=eq.{urllib.parse.quote(i)}", {"event_date": f["day"], "start_time": f["start"]},
-                        prefer="return=minimal")
+            body, no = main_source.time_rule(db, r, {"event_date": f["day"], "start_time": f["start"]}, "post")
+            if not no and not dry_run:
+                got = main_source.write_time(db, r, body, "post", f"Time fixed again, last week's: {f['day']} {f['start']}")
+                no = None if got == "fixed" else f"the database left it ({got})"
+            if no:
+                out.append(f"- Follow-up: {title}: last week's time fix came undone; not made again: {no}")
+                continue
             out.append(f"- Time fixed again: {title} (Event {i}): {str(r['event_date'])[:10]} {r['start_time']} to "
                        f"{f['day']} {f['start']}, last week's fix came undone{dry}")
     for i, title in again["disagree"].items():
@@ -720,21 +727,27 @@ def kept_lines(run_, dry_run):
             left.append(f"- No change: {e['title']}: one helper named parts, the other none; its parts left as they were")
             if e.get("show") and not disagree:
                 disagree = disagree_line(e, "one helper named its shows, the other none")
-        if fix and not any(datetime.fromisoformat(p["starts_at"]) == e["listed"].replace(tzinfo=LOCAL) for p in kept):
-            # The card's start is one of the Event's saved shows (a hand fix, or an earlier day-of post) that this read
-            # didn't find: older words don't take it away (the 2026-12-07 dry run would have put the Prep back at 7 PM).
-            shows = run_.db.rest("GET", f"event_parts?select=starts_at&event_id=eq.{urllib.parse.quote(e['id'])}") or []
-            if any(datetime.fromisoformat(str(p["starts_at"]).replace(" ", "T")) == e["listed"].replace(tzinfo=LOCAL)
-                   for p in shows):
-                disagree = disagree_line(e, f"the host's words say {at(fix['day'], fix['start'])} (\"{fix['quote'][:120]}\"), "
-                                            f"but {clock(e['listed'].time())} is one of its saved shows")
+        # Every new day or start goes through the one time rule (main_source.time_rule, agent-architecture 20): a saved
+        # show is never dropped (the 2026-12-07 dry run would have put the Prep back at 7 PM), no move makes a copy.
+        by, body = "post", None
+        if fix:
+            body, no = main_source.time_rule(run_.db, card_of(e), fix_body(e, fix), by, [p["starts_at"] for p in kept])
+            if no:
+                disagree = disagree_line(e, f"the host's words say {at(fix['day'], fix['start'])} (\"{fix['quote'][:120]}\"), but {no}")
                 fix = None
-        if disagree and not fix:  # the host's own listing settles it first (watch-every-place 65)
+        if disagree and not fix:  # the host's own listing settles it first (watch-every-place 65), through the rule too
             settled = by_listing(run_.db, e)
-            if settled:
-                fix, line = settled
+            if settled and settled[0]:
+                by = "listing"
+                body, no = main_source.time_rule(run_.db, card_of(e), fix_body(e, settled[0]), by, [p["starts_at"] for p in kept])
+                if no:
+                    left.append(f"- Times not settled: {e['title']} (Event {e['id']}): its host's own listing gives "
+                                f"{at(settled[0]['day'], settled[0]['start'])}, but {no}")
+                else:
+                    fix, disagree = settled[0], None
+            elif settled:
                 disagree = None
-                left += [line] if line else []
+                left.append(settled[1])
         quoted = [p["source_url"] for p in kept] + ([fix["page"]] if fix else [])
         posts = {u: e["posts"][u] for u in quoted if u in (e.get("posts") or {})}
         if not dry_run:
@@ -751,9 +764,12 @@ def kept_lines(run_, dry_run):
             if parts:
                 run_.db.rest("DELETE", f"event_parts?event_id=eq.{urllib.parse.quote(e['id'])}"
                                        f"&found_at=lt.{urllib.parse.quote(stamp)}", prefer="return=minimal")
-            if fix:
-                run_.db.rest("PATCH", f"club_events?id=eq.{urllib.parse.quote(e['id'])}", fix_body(e, fix, kept),
-                             prefer="return=minimal")
+            if fix:  # stamped (backlog 55): the next re-read keeps it while its source still says the old time
+                done_ = main_source.write_time(run_.db, card_of(e), body, by, f"Time fixed from {fix['page']}: \"{fix['quote']}\"")
+                if done_ != "fixed":
+                    left.append(f"- Time not fixed: {e['title']} (Event {e['id']}): the database left it ({done_}): "
+                                f"a neighbour's, a Group's or a game's Event")
+                    fix = None
         dry = " (dry run: nothing written)" if dry_run else ""
         for p in kept:
             put.append(f"- Part: {e['title']}: {p['title']}, {p['starts_at'][:16].replace('T', ' ')}"
@@ -1075,7 +1091,7 @@ def selftest():
     asked_posts = []
     fake_posts = lambda evs: asked_posts.append(sorted(e["id"] for e in evs)) or ([post], 0.0036, 3, 1)
     on_day = {"event_parts": [], "club_events?select=id,title": [prep, bingo], "event_mentions": [],
-              "sources": [], "club_events?select=id,event_date": []}
+              "sources": [], "club_events?select=id,event_date": [], "rpc/feed_judge": "fixed"}
     site = {"https://sjprep.net/concert": "Christmas Concert, December 7 at 7:00pm", "https://legion.example/": "Bingo 6 PM, 8 PM"}
     ok(is_show(prep) and not is_show(bingo) and not is_show({"what": "Playgroup"}) and is_show({"title": "Fall Play"}),
        "a concert and a play are shows; bingo and a playgroup are not")
@@ -1111,12 +1127,12 @@ def selftest():
         lines = keep(r)
         w = r.db.writes()
         ok([(m, p.split("?")[0]) for m, p, _ in w[:4]] == [("POST", "event_parts"), ("POST", "event_mentions"),
-                                                           ("DELETE", "event_parts"), ("PATCH", "club_events")]
+                                                           ("DELETE", "event_parts"), ("POST", "rpc/feed_judge")]
            and [p["starts_at"] for p in w[0][2]] == ["2026-12-07T13:30:00-06:00", "2026-12-07T19:00:00-06:00"]
            and w[1][2] == [{"event_id": "c1", "source_name": "St. John's Prep", "source_url": post["url"], "trust": "official",
                             "sure": True, "host_words": post["words"]}]
-           and w[3][1] == "club_events?id=eq.c1" and w[3][2] == {"event_date": "2026-12-07", "start_time": "1:30 PM",
-                                                                  "moved_from": {"event_date": "2026-12-07", "start_time": "1:30 PM"}},
+           and w[3][2]["p_row"]["event_id"] == "c1" and w[3][2]["p_row"]["read_as"] == "host post"
+           and w[3][2]["p_row"]["fix"] == {"event_date": "2026-12-07", "start_time": "1:30 PM", "moved_at": None},
            f"the Prep's day-of post makes two parts, its words kept on a mention, and a 1:30 PM card start that is no "
            f"move (7 PM still plays): {w}")
         ok(lines[1] == "- Parts of Events: 2" and not any("Times disagree" in l for l in lines), f"the report: {lines}")
@@ -1146,7 +1162,7 @@ def selftest():
                 "location": "City Hall", "place_entry_id": "city", "source_url": "https://wjon.example/lighting"}
     made = {"event_parts": [], "club_events?select=id,title": [bingo], "club_events?select=id,created_at": [lighting],
             "event_mentions": [], "sources": [{"entry_id": "city", "url": "https://city.example/calendar"}],
-            "club_events?select=id,event_date": []}
+            "club_events?select=id,event_date": [], "rpc/feed_judge": "fixed"}
     pages_ = {"https://wjon.example/lighting": "Tree Lighting at City Hall, Friday Dec. 11, 6 PM",
               "https://city.example/calendar": "Tree Lighting Dec. 11 at 6:30 PM", "https://legion.example/": "Bingo"}
     asked_posts.clear()
@@ -1172,8 +1188,9 @@ def selftest():
         r = Run(folder, date(2026, 12, 9), FakeDb(answers=made))
         r.part("parts/kept.json").path.unlink()
         lines = keep(r)
-        ok(r.db.writes("club_events") == [("PATCH", "club_events?id=eq.n1", {"event_date": "2026-12-11", "start_time": "6:30 PM",
-                                                                           "end_at": "2026-12-12T02:00:00+00:00"})]
+        ok([w[2]["p_row"]["fix"] for w in r.db.writes("rpc/feed_judge")] == [{"event_date": "2026-12-11", "start_time": "6:30 PM",
+                                                                               "end_at": "2026-12-12T02:00:00+00:00"}]
+           and not r.db.writes("club_events")
            and any(l.startswith("- Time fixed: Tree Lighting (Event n1): 2026-12-11 6 PM to 2026-12-11 6:30 PM") for l in lines),
            f"both helpers giving the host's 6:30 PM: the card moves there: {r.db.writes()} {lines}")
 
@@ -1205,6 +1222,39 @@ def selftest():
                                 "the host's words say 2026-12-07 7 PM") and "1:30 PM is one of its saved shows" in l for l in lines),
            f"older words never take away a saved show: a Times disagree line, the card stays: {lines}")
 
+    # Magic the Gathering (2026-12-08, research 15): the host's Instagram post moved it from the campus calendar's 6 PM
+    # to 6:30 PM; the next morning's re-read of the calendar put 6 PM back, for the fix left no stamp. Now the fix goes
+    # through the time rule (main_source.time_rule) and public.feed_judge, which keeps what it replaced.
+    import writer_wins as ww
+    ig = "https://www.instagram.com/p/magic/"
+    magic = {"id": "mg", "title": "Magic the Gathering", "source_name": "CSB/SJU", "starts": "2026-12-11T18:00:00",
+             "ends": "2026-12-11T21:00:00", "location": "Clemens Library", "place_entry_id": "clemens", "show": False,
+             "source_url": "https://my.csbsju.edu/public/events/4534140", "source_uid": None, "elsewhere": [],
+             "all_day": False, "end_at": "2026-12-11T21:00:00-06:00", "posts": {}}
+    said = {"event": "p1", "when": "2026-12-11", "start": "6:30 PM", "page": ig,
+            "quote": "Magic the Gathering is back Thursday Dec. 11, 6:30 PM in Clemens"}
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "morning"
+        (folder / "parts").mkdir(parents=True)
+        (folder / "parts" / "found.json").write_text(json.dumps({"today": "2026-12-08", "events": {"p1": magic}}))
+        for n in READINGS:
+            (folder / n).write_text(answer(said, DONE))
+        r = Run(folder, date(2026, 12, 8), FakeDb(answers={"rpc/feed_judge": "fixed"}))
+        lines = keep(r)
+    row = r.db.writes("rpc/feed_judge")[0][2]["p_row"] if r.db.writes("rpc/feed_judge") else {}
+    ok(row.get("read_as") == "host post" and row.get("fix") == {"event_date": "2026-12-11", "start_time": "6:30 PM",
+                                                                "end_at": "2026-12-11T21:00:00-06:00"}
+       and any(l.startswith("- Time fixed: Magic the Gathering (Event mg): 2026-12-11 6 PM to 2026-12-11 6:30 PM") for l in lines),
+       f"Magic: the post's 6:30 PM goes live through public.feed_judge, stamped: {r.db.writes()} {lines}")
+    was = {"event_date": "2026-12-11", "start_time": "6 PM", "end_at": "2026-12-11T21:00:00-06:00"}  # what feed_judge keeps
+    card = ww._listed(title="Magic the Gathering", event_date="2026-12-11", start_time="6:30 PM", shows_from="2026-11-27",
+                      end_at="2026-12-11T21:00:00-06:00", judge_was=was)
+    reread = ww._read(title="Magic the Gathering", start="2026-12-11T18:00:00-06:00", end="2026-12-11T21:00:00-06:00")
+    sent = ww._sent([reread], [card]) or {}
+    unstamped = ww._sent([reread], [dict(card, judge_was={})]) or {}
+    ok("start_time" not in sent and unstamped.get("start_time") == "6 PM",
+       f"the next re-read of the calendar's 6 PM keeps the stamped 6:30 PM (without the stamp it put 6 PM back): {sent} {unstamped}")
+
     # Sunday sweep: every Event in the next 14 days against its host's newest posts; a missing show becomes a part.
     musical = {"id": "m1", "title": "Holiday Musical", "what": "Musical", "event_date": "2026-12-22", "start_time": "7 PM",
                "end_at": None, "all_day": False, "location": "Auditorium", "place_entry_id": "school",
@@ -1212,7 +1262,7 @@ def selftest():
     matinee_post = {"url": "https://www.instagram.com/p/m/", "entry_id": "school", "name": "School",
                     "words": "Holiday Musical Dec 22 at 2 PM and 7 PM", "text": "Holiday Musical Dec 22 at 2 PM and 7 PM"}
     sweep = {"event_parts": [], "club_events?select=id,title": [musical], "event_mentions": [], "sources": [],
-             "club_events?select=id,event_date": []}
+             "club_events?select=id,event_date": [], "rpc/feed_judge": "fixed"}
     two, seven = ({"event": "p1", "title": t, "day": "2026-12-22", "start": h, "end": "", "page": matinee_post["url"],
                    "quote": "Holiday Musical Dec 22 at 2 PM and 7 PM"} for t, h in (("Matinee", "2 PM"), ("Evening", "7 PM")))
     with tempfile.TemporaryDirectory() as tmp:
@@ -1228,7 +1278,7 @@ def selftest():
         r.db.calls.clear()
         lines = keep(r)
         w = r.db.writes()
-        ok([p["title"] for p in w[0][2]] == ["Matinee", "Evening"] and w[-1][2]["start_time"] == "2 PM"
+        ok([p["title"] for p in w[0][2]] == ["Matinee", "Evening"] and w[-1][2]["p_row"]["fix"]["start_time"] == "2 PM"
            and any(l.startswith("- Time fixed: Holiday Musical (Event m1): 2026-12-22 7 PM to 2026-12-22 2 PM") for l in lines),
            f"the Sunday sweep adds the missing 2 PM show as a part and the card starts at it: {w} {lines}")
 
@@ -1244,7 +1294,8 @@ def selftest():
                 {"id": a2, "status": "approved", "title": "Bingo", "event_date": "2026-12-15", "start_time": "6 PM"},
                 {"id": a3, "status": "approved", "title": "Craft Fair", "event_date": "2026-12-16", "start_time": "9 AM"}]
     follow = {"event_parts": [], "club_events?select=id,title": [fair], "event_mentions": [], "sources": [],
-              "club_events?select=id,event_date": [], "morning_reports": reports, "club_events?select=id,status": rows_now}
+              "club_events?select=id,event_date": [], "morning_reports": reports, "club_events?select=id,status": rows_now,
+              "rpc/feed_judge": "fixed"}
     doors = {"event": "p1", "title": "Doors", "day": "2026-12-16", "start": "9 AM", "end": "", "page": "https://hall.example/fair",
              "quote": "Craft Fair Dec. 16, doors 9 AM"}
     with tempfile.TemporaryDirectory() as tmp:
@@ -1259,7 +1310,8 @@ def selftest():
         (folder / "parts-2.jsonl").write_text(answer(doors))
         r.db.calls.clear()
         lines = keep(r)
-        ok(r.db.writes("club_events") == [("PATCH", f"club_events?id=eq.{a2}", {"event_date": "2026-12-15", "start_time": "7 PM"})]
+        ok([(w[2]["p_row"]["event_id"], w[2]["p_row"]["fix"]) for w in r.db.writes("rpc/feed_judge")]
+           == [(a2, {"event_date": "2026-12-15", "start_time": "7 PM"})] and not r.db.writes("club_events")
            and "- Follow-up: Concert: last week's time fix held (2026-12-14 1:30 PM); closed" in lines
            and f"- Time fixed again: Bingo (Event {a2}): 2026-12-15 6 PM to 2026-12-15 7 PM, last week's fix came undone" in lines
            and "- Follow-up: Craft Fair: both helpers agree with the card now (2026-12-16 9 AM); closed" in lines,
@@ -1361,7 +1413,8 @@ def selftest():
     # Sunday's follow-up: last week's fix came undone because the club's own listing put the card back. Its listing
     # gives the card's time, so the fix is closed, not made again.
     undone = Fake(answers={"club_events?select=id,status": [{"id": "rg", "status": "approved", "title": "Monthly Meeting",
-                                                              "event_date": "2026-12-21", "start_time": "7 PM", "source_url": club}]})
+                                                              "event_date": "2026-12-21", "start_time": "7 PM", "source_url": club}],
+                           "rpc/feed_judge": "fixed"})
     again = {"fixed": {"rg": {"title": "Monthly Meeting", "day": "2026-12-22", "start": "7 PM"}}, "disagree": {}}
     none = {"fixed": set(), "disagree": set(), "read": set()}
     lines = follow_up(undone, again, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: ({}, club))
@@ -1369,7 +1422,7 @@ def selftest():
                                          f"listing gives the card's 2026-12-21 7 PM ({club}); closed"],
        f"the host's own listing gives the card's time: closed, nothing written: {lines} {undone.writes()}")
     lines = follow_up(undone, again, none, date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
-    ok(undone.writes() == [("PATCH", "club_events?id=eq.rg", {"event_date": "2026-12-22", "start_time": "7 PM"})],
+    ok([(m, p, b["p_row"]["fix"]) for m, p, b in undone.writes()] == [("POST", "rpc/feed_judge", {"event_date": "2026-12-22", "start_time": "7 PM"})],
        f"no listing answers: made again, as before: {lines}")
     undone.calls.clear()
     lines = follow_up(undone, again, dict(none, read={"rg"}), date(2026, 12, 20), False, settle=lambda row, ask, feeds: None)
