@@ -30,6 +30,7 @@ from db import DbError
 import main_source
 import write_judged
 from write_judged import words
+from two_checks import agree
 
 DAYS = 2            # a row a check wrote this lately and no judge has read; a check that failed is picked up by the next
 PER_JUDGE = 20      # items in one judge's batch
@@ -298,20 +299,35 @@ def ended(it, now):
     return bool(was.get("day")) and date.fromisoformat(was["day"]) < today
 
 
+def claim(j):
+    """What one judge says, as the value both must give: its verdict, a take-out's reason too, and a copy's keep."""
+    if not j:
+        return None
+    if j["verdict"] == "take out":
+        return ("take out", j.get("reason"), j.get("keep") if j.get("reason") == "copy" else None)
+    return j["verdict"]
+
+
 def decide(it, a, b, names, now):
-    """(outcome, why, the fix or None, the take-out's reason or None, the id of the copy kept or None)."""
-    both = a["verdict"] if a["verdict"] == b["verdict"] else None
-    if both == "take out" and a.get("reason") == b.get("reason") == "over" and not ended(it, now):
-        both = None  # not over yet in Chicago: a differ line, nothing taken out
+    """(outcome, why, the fix or None, the take-out's reason or None, the id of the copy kept or None); None while a
+    judge has no answer (it waits). The two judges settle through Two-checks' `same` rule; two fixes are one when
+    same_fix finds them so."""
+    both = agree("Is this item right as the app shows it?", it["id"], [lambda q, i, j=j: claim(j) for j in (a, b)],
+                 settle="same")
+    if both is None:
+        return None
+    _, reason, keep = both if isinstance(both, tuple) else (both, None, None)
+    if reason == "over" and not ended(it, now):
+        both = False  # not over yet in Chicago: a differ line, nothing taken out
     why = " ".join(str(a.get("why") or b.get("why") or "").split())[:280]
     if both == "fine":
         return "fine", None, None, None, None
-    if both == "take out" and a.get("reason") == b.get("reason") == "not open" and it["shown"].get("followers_only"):
+    if both and reason == "not open" and it["shown"].get("followers_only"):
         return "fine", None, None, None, None  # only its host's followers see it: their own people (BP app backlog 60)
-    if both == "take out" and a.get("reason") == b.get("reason") and a.get("reason") in REASONS:
-        keep = names.get(a.get("keep"), {}).get("id") if a.get("keep") == b.get("keep") else None
-        if a["reason"] != "copy" or keep and keep != it["id"]:
-            return "taken out", why, None, REASONS[a["reason"]], keep if a["reason"] == "copy" else None
+    if both and reason in REASONS:
+        keep = names.get(keep, {}).get("id")
+        if reason != "copy" or keep and keep != it["id"]:
+            return "taken out", why, None, REASONS[reason], keep if reason == "copy" else None
     if both == "fix" and (fix := same_fix(it, a, b)):
         return "fixed", why, fix, None, None
     if both == "unsure":
@@ -377,8 +393,8 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     kept = json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {"items": {}, "names": {}}
     laid, names = kept["items"], kept["names"]
     a, b = answers(folder / "a.jsonl", laid), answers(folder / "b.jsonl", laid)
-    both = [k for k in laid if k in a and k in b]
-    say = {k: decide(laid[k], a[k], b[k], names, now) for k in both}
+    say = {k: d for k in laid if (d := decide(laid[k], a.get(k), b.get(k), names, now))}
+    both = list(say)
     gone = {laid[k]["id"] for k, d in say.items() if d[0] == "taken out"}
     for k, d in say.items():  # two copies each taken out for the other: neither
         if d[4] in gone:
@@ -564,6 +580,11 @@ def selftest():
     check(decide(art, *[{"verdict": "take out", "reason": "not an event or news", "why": "junk"}] * 2, {}, now)[0] == "taken out"
           and decide(art, *[{"verdict": "fix", "fix": {"day": "2026-12-17"}, "quote": "Dec 17"}] * 2, {}, now)[0] == "fixed",
           "a followers-only Event is still judged for junk and wrong days")
+    check(decide(art, shut, None, {}, now) is None, "Two-checks: a judge with no answer is a check down, the item waits")
+    check(decide(art, shut, {**shut, "reason": "over"}, {}, now)[0] == "differ"
+          and decide(art, twice := {"verdict": "take out", "reason": "copy", "keep": "o001", "why": "x"},
+                     {**twice, "keep": "o002"}, {"o001": {"id": "e9"}, "o002": {"id": "e7"}}, now)[0] == "differ",
+          "Two-checks' same rule: two reasons, or two copies to keep, are no take-out")
     twice = {"verdict": "take out", "reason": "copy", "keep": "o001", "why": "the same meeting twice"}
     check(decide(art, twice, twice, {"o001": {"id": "e9"}}, now)[:5:4] == ("taken out", "e9"), "and a followers-only copy still comes out")
     check(not showing([ev(7, "SJU Hockey vs. Bethel", category="watch_sports", source_name="SJU Athletic Activities")], date(2026, 11, 25))

@@ -64,6 +64,7 @@ import run  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 from read_events import CLOCK, LOCAL  # noqa: E402
+from two_checks import agree  # noqa: E402
 from write_judged import PLACE_STOP, SOCIAL_LINK, parse_clock, same_place, words  # noqa: E402
 
 def times_in(text):
@@ -142,19 +143,18 @@ def same_as(event, starts, existing, quote=""):
 def judge(event, a, b, existing=()):
     """(parts to write, report lines) for one Event from its two helpers' answers. A part is kept only where both
     helpers found it on the same day at the same start, each quoting the host's words with that time and that day. Its
-    end when the other helper gave the same end at that start (a festival has several parts at 6 PM, each its own end)."""
-    seen = {}
-    for x in b:
-        got = stated(x, event)
-        if got:
-            seen.setdefault(got[:2], set()).add(got[2])
+    end when the other helper gave the same end at that start (a festival has several parts at 6 PM, each its own end).
+    Both found it: Two-checks' `both` rule, each helper answering whether it found that day and start (and end)."""
+    said = [{got for got in (stated(x, event) for x in xs) if got} for xs in (a, b)]
+    found = lambda key: agree("Did you find a part of this Event on this day, at this start (and end)?", key,
+                              [lambda q, k, s=s: k in {got[:len(k)] for got in s} for s in said])
     kept, left = [], []
     for x in a:
         got = stated(x, event)
         if not got:
             left.append(f"no stated time and day in {x.get('quote')!r}")
             continue
-        if got[:2] not in seen:
+        if not found(got[:2]):
             left.append(f"only one helper found {x.get('title')!r} on {got[0]} at {x.get('start')}")
             continue
         day, start, end = got
@@ -164,7 +164,7 @@ def judge(event, a, b, existing=()):
             continue
         kept.append({"event_id": event["id"], "title": str(x.get("title")).strip(),
                      "starts_at": starts.replace(tzinfo=LOCAL).isoformat(),
-                     "ends_at": datetime.combine(day, end).replace(tzinfo=LOCAL).isoformat() if end and end in seen[got[:2]] else None,
+                     "ends_at": datetime.combine(day, end).replace(tzinfo=LOCAL).isoformat() if end and found(got) else None,
                      "source_url": x.get("page") or "", "source_line": str(x.get("quote")).strip(),
                      "same_as": same_as(event, starts, existing, x.get("quote"))})
     return kept, left
@@ -550,8 +550,10 @@ def new_time(e, a, b):
     wa, wb = ({k: v for k, v in w.items() if e.get("all_day") or k != card} for w in (wa, wb))
     if not wa and not wb:
         return None, None
-    if len(wa) == 1 and wa.keys() == wb.keys() and None not in next(iter(wa)) and not e.get("all_day"):
-        (day, start), = wa
+    same = agree("Which day and start do the host's newest words give it?", e["id"],
+                 [lambda q, i, w=w: frozenset(w) for w in (wa, wb)], settle="same")  # both the same times, or False
+    if same and len(same) == 1 and None not in next(iter(same)) and not e.get("all_day"):
+        (day, start), = same
         return {"day": day, "start": start, "page": wa[(day, start)].get("page") or "",
                 "quote": str(wa[(day, start)].get("quote")).strip()}, None
     keys = set(wa) | set(wb)
