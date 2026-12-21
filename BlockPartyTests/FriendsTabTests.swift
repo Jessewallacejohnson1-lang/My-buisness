@@ -68,13 +68,64 @@ final class FriendsTabTests: XCTestCase {
             PhoneContact(id: name, name: name, phone: phone, thumbnail: photo ? Data([1]) : nil,
                          phoneCodes: [code ?? name])
         }
-        let picked = FriendsFacesPick.contacts([
+        let picked = FriendsFacesPick.faces([
             contact("Zoe", phone: "1", photo: true), contact("Amy", phone: "2", photo: false),
             contact("Ben", phone: nil, photo: true), contact("Cal", phone: "3", photo: true),
             contact("Cal again", phone: "3", photo: true, code: "Cal"),
         ])
-        XCTAssertEqual(picked.map(\.name), ["Cal", "Zoe", "Amy"])
+        XCTAssertEqual(picked.map(\.contact.name), ["Cal", "Zoe", "Amy"])
         let many = (0..<30).map { contact(String(format: "P%02d", $0), phone: "\($0)", photo: false) }
-        XCTAssertEqual(FriendsFacesPick.contacts(many).count, 20)
+        XCTAssertEqual(FriendsFacesPick.faces(many).count, 20)
+    }
+
+    /// Friends 22: a contact the kept match found on BlockParty shows first with Add (their neighbour), never the
+    /// invite; one found by email alone shows too; two cards for one neighbour show once.
+    func testFacesRowPutsContactsOnBlockPartyFirstWithAdd() {
+        func contact(_ name: String, phone: String?, photo: Bool = false, email: String? = nil) -> PhoneContact {
+            PhoneContact(id: name, name: name, phone: phone, thumbnail: photo ? Data([1]) : nil,
+                         emailCodes: email.map { [$0] } ?? [], phoneCodes: phone.map { ["p" + $0] } ?? [])
+        }
+        let anna = person("anna", .stranger), ben = person("ben", .stranger)
+        let found = [ContactsKept.Found(code: "p2", neighbor: anna), ContactsKept.Found(code: "ben@", neighbor: ben),
+                     ContactsKept.Found(code: "p4", neighbor: anna)]
+        let faces = FriendsFacesPick.faces([
+            contact("Emma", phone: "1", photo: true), contact("Anna", phone: "2"),
+            contact("Ben", phone: nil, email: "ben@"), contact("Anna work", phone: "4"), contact("Jake", phone: "3"),
+        ], found: found)
+        XCTAssertEqual(faces.map(\.contact.name), ["Anna", "Ben", "Emma", "Jake"])
+        XCTAssertEqual(faces.map(\.neighbor?.id), ["anna", "ben", nil, nil], "on BlockParty: Add, not the invite")
+        XCTAssertEqual(FriendsFacesPick.faces([contact("Anna", phone: "2")]).map(\.neighbor), [nil], "nothing kept: invite")
+    }
+
+    /// Friends 22: today's kept match spends no check however often the row shows; with none kept the first visit
+    /// spends one and the next nine none; a failed check leaves yesterday's match standing.
+    func testFacesRowSpendsAtMostOneCheckADay() async {
+        let keep = UserDefaults(suiteName: "FacesRowTest")!
+        keep.removePersistentDomain(forName: "FacesRowTest")
+        defer { keep.removePersistentDomain(forName: "FacesRowTest") }
+        let anna = person("anna", .stranger)
+        var checks = 0
+
+        ContactsKept.keep([(code: "c1", neighbor: anna)], account: "me", day: "2026-12-21", keep: keep)
+        for _ in 0..<10 {
+            let found = await ContactsKept.forRow("me", today: "2026-12-21", keep: keep) { checks += 1; return [] }
+            XCTAssertEqual(found.map(\.neighbor.id), ["anna"])
+        }
+        XCTAssertEqual(checks, 0, "today's match is kept")
+
+        for _ in 0..<10 {
+            _ = await ContactsKept.forRow("new", today: "2026-12-21", keep: keep) { checks += 1; return [] }
+        }
+        XCTAssertEqual(checks, 1, "none kept: one check, then no more that day")
+
+        let found = await ContactsKept.forRow("me", today: "2026-12-22", keep: keep) {
+            checks += 1
+            throw SupabaseError(message: "contacts_limit", status: 400)
+        }
+        XCTAssertEqual(checks, 2)
+        XCTAssertEqual(found.map(\.neighbor.id), ["anna"], "a failed check keeps yesterday's match")
+
+        ContactsKept.note(["anna": .sent], account: "me", keep: keep)
+        XCTAssertEqual(ContactsKept.read("me", keep: keep)?.found.first?.neighbor.relation, .sent, "a sent request is kept")
     }
 }

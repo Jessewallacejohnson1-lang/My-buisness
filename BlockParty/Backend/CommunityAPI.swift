@@ -1065,7 +1065,10 @@ struct CommunityAPI {
         let data = try await db.rpc("match_contacts", ["p_emails": emails, "p_phones": phones])
         let codes: [Code] = try Supabase.decode(data)
         let people: [Neighbor] = try Supabase.decode(data)
-        return zip(codes, people).map { ($0.code, $1) }
+        let found = zip(codes, people).map { (code: $0.code, neighbor: $1) }
+        // Kept for the faces row, which spends no check of its own while today's is kept (friends 22).
+        if let account = try? db.userID { ContactsKept.keep(found, account: account) }
+        return found
     }
 
     /// Your Facebook friends already here, A to Z, as a search row reads them (friends 14).

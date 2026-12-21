@@ -71,6 +71,65 @@ nonisolated enum ContactCodes {
     }
 }
 
+/// The last `match_contacts` answer, kept on the phone per account with its day (friends 22), whoever asked:
+/// the Contacts page, onboarding, the hello pill's check or the faces row. The faces row reads it, so it spends
+/// at most one of the day's 5 checks however often it shows.
+enum ContactsKept {
+    struct Found: Codable, Equatable {
+        let code: String
+        var neighbor: Neighbor
+    }
+
+    struct Kept: Codable {
+        let day: String
+        var found: [Found]
+    }
+
+    nonisolated static func day(_ date: Date = Date()) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+    }
+
+    static func read(_ account: String, keep: UserDefaults = .standard) -> Kept? {
+        keep.data(forKey: "contactsKept." + account).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+    }
+
+    static func keep(_ found: [(code: String, neighbor: Neighbor)], account: String, day: String = day(),
+                     keep: UserDefaults = .standard) {
+        write(Kept(day: day, found: found.map { Found(code: $0.code, neighbor: $0.neighbor) }), account, keep)
+    }
+
+    /// Where you stand with someone changed since the match (the row's Add, a block): kept, so tomorrow's first
+    /// visit doesn't show a request you already sent as a plus.
+    static func note(_ relations: [String: Neighbor.Relation], account: String, keep: UserDefaults = .standard) {
+        guard var kept = read(account, keep: keep) else { return }
+        for i in kept.found.indices { kept.found[i].neighbor.relation = relations[kept.found[i].neighbor.id] ?? kept.found[i].neighbor.relation }
+        write(kept, account, keep)
+    }
+
+    /// The faces row's match: today's kept one with no check; else one check a day (a second visit after a failed
+    /// check tries no more), whose answer `CommunityAPI.matchContacts` keeps. A failed check, or the limit, leaves
+    /// the newest kept match standing; none ever kept is nobody found.
+    static func forRow(_ account: String, today: String = day(), keep: UserDefaults = .standard,
+                       check: () async throws -> [(code: String, neighbor: Neighbor)]) async -> [Found] {
+        let kept = read(account, keep: keep)
+        let tried = "contactsRowTried." + account
+        guard kept?.day != today, keep.string(forKey: tried) != today else { return kept?.found ?? [] }
+        keep.set(today, forKey: tried)
+        do {
+            return try await check().map { Found(code: $0.code, neighbor: $0.neighbor) }
+        } catch {
+            // Left mid-check: the next visit checks again.
+            if Task.isCancelled { keep.removeObject(forKey: tried) }
+            return kept?.found ?? []
+        }
+    }
+
+    private static func write(_ kept: Kept, _ account: String, _ keep: UserDefaults) {
+        keep.set(try? JSONEncoder().encode(kept), forKey: "contactsKept." + account)
+    }
+}
+
 @MainActor @Observable
 final class ContactsMatch {
     enum State: Equatable {
