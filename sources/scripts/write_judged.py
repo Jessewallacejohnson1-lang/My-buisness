@@ -120,6 +120,9 @@ THE RULES
     status) and Events from the last 14 days (told, sources/models/repeat.md), and a News it calls the same story
     is a repeat too: another wording, an update to a story still showing, or an Event already there (BP app
     smooth-mornings 16; questions() lays out the questions and morning.py saves them, check_repeats.py is its eval).
+    The other way round, a new Event is asked beside its host's live News sharing half its title words (news_told): the
+    same sale or sign-up keeps the one that says more, and the other comes out, the Event left out or the News
+    archived (hide_news; BP app backlog 79, check_same_event.py on its fixture).
   Merging: same place (or two names for one registry place), start within an hour (all-day ones: a day apart; one with no time: the
     same day), shared title words = one
     Event; a hyphen inside a word doesn't count ("Boo-tique" is "Bootique"). Shared means
@@ -1585,6 +1588,25 @@ def told(n, history, today):
     return sorted(news + events, key=lambda r: -len(mine & stems(r["title"], r["source_name"])))[:REPEAT_MOST]
 
 
+def news_told(row, history, today):
+    """Its host's live News a new Event may tell again (BP app backlog 79): Sunny Mary Meadow's Instagram post made the
+    Event "Flower subscription sale" a day after its Facebook post was the News "flower subscriptions". Published, still
+    told (still_told), no news of a change (CHANGED: "Willing Hands cancelled Nov 25" is not the meeting), and at least
+    half the Event's title words, the host's name and EVENT_FILLER aside, in the News's title. Two at most, most shared first.
+    Only a News with its id: the model's yes may take it out (hide_news)."""
+    host = words(row["source_name"])
+    mine = words(row["title"], STOP | FILLER | EVENT_FILLER) - host
+    out = []
+    for n in history:
+        if n.get("event_date") or not n.get("id") or n.get("status") != "published" or not same_host(n, row) \
+                or not still_told(n, today) or CHANGED.search(f"{n['title']} {n.get('blurb') or ''}"):
+            continue
+        theirs, said = word_forms(mine, words(n["title"], STOP | FILLER) - host - words(n["source_name"]))
+        if theirs and 2 * len(theirs & said) >= len(theirs):
+            out.append((len(theirs & said), n))
+    return [n for _, n in sorted(out, key=lambda x: -x[0])][:2]
+
+
 def stems(title, host=""):
     return {w[:4] for w in words(title, STOP | FILLER) - words(host)}
 
@@ -1708,14 +1730,17 @@ def event_questions(asks, today, abouts=None, start=1):
     out = [f"Today is {today:%A, %b} {today.day}, {today.year}.\n"]
     for i, (row, cands) in enumerate(asks, start):
         out.append(f"## Event {i}: {event_line(row)}")
-        out += [f"  {j}. {event_line(c, abouts.get(c.get('id')))}" for j, c in enumerate(cands, 1)]
+        # Its host's News (news_told) as told() lays one out: "News written Dec 16: ...".
+        out += [f"  {j}. {event_line(c, abouts.get(c.get('id'))) if c.get('event_date') else story_line(c, today)}"
+                for j, c in enumerate(cands, 1)]
         out.append("")
     return "\n".join(out)
 
 
-def same_event_answers(answer, asks):
+def same_event_answers(answer, asks, keeps=None):
     """The model's `event` lines as {question number: the index of the row it is, from 0, or None}. A number it made up,
-    or a title said back wrong, is None: a slip never joins two events."""
+    or a title said back wrong, is None: a slip never joins two events. `keeps`, a dict, gets each line's `keep`: which
+    of an Event and its host's News stays (repeat.md, "An Event that is a News already there")."""
     got = {}
     for line in (answer or "").splitlines():
         line = line.strip().strip(",")
@@ -1728,6 +1753,8 @@ def same_event_answers(answer, asks):
         cands, j = asks[a["event"] - 1][1], a.get("same_as")
         ok = isinstance(j, int) and not isinstance(j, bool) and 1 <= j <= len(cands)
         got[a["event"]] = j - 1 if ok and words(a.get("title")) == words(cands[j - 1]["title"]) else None
+        if keeps is not None:
+            keeps[a["event"]] = a.get("keep")
     return got
 
 
@@ -1742,7 +1769,8 @@ def questions(result, items, today, abouts=None):
     per_page = Counter(page_key(it) for it in items if isinstance(it, dict) and it.get("kind") == "news"
                        and isinstance(it.get("source_name"), str))
     news = [[[repeat_key(n)] + [k for k in [page_key(n)] if k and per_page[k] == 1], c] for n, c in asks]
-    events = [[event_key(row), [[c.get("id") or event_key(c), c["title"]] for c in cands]] for row, cands in event_asks]
+    events = [[event_key(row), [[c.get("id") or event_key(c) if c.get("event_date") else f"news:{c['id']}", c["title"]]
+                                for c in cands]] for row, cands in event_asks]
     return batches, (news, events)
 
 
@@ -1755,9 +1783,18 @@ def news_answers(asked, answer):
 
 def event_answers(asked, answer):
     """{a new Event's key in `asked` (questions): the key of the Event it is, or None} from the helpers' `event` lines:
-    plan's `asked_events`."""
-    got = same_event_answers(answer, [({}, [{"title": t} for _, t in cands]) for _, cands in asked])
-    return {key: (cands[got[i]][0] if got[i] is not None else None) for i, (key, cands) in enumerate(asked, 1) if i in got}
+    plan's `asked_events`. Its host's News it tells again is {"news": its id, "keep": "event" or "news"}: the News stays
+    unless the model says the Event says more (backlog 79)."""
+    keeps = {}
+    got = same_event_answers(answer, [({}, [{"title": t} for _, t in cands]) for _, cands in asked], keeps)
+    out = {}
+    for i, (key, cands) in enumerate(asked, 1):
+        if i in got:
+            said = cands[got[i]][0] if got[i] is not None else None
+            if said and said.startswith("news:"):
+                said = {"news": said[5:], "keep": "event" if keeps.get(i) == "event" else "news"}
+            out[key] = said
+    return out
 
 
 def group(old=None, facts=None, home=HOME):
@@ -1775,12 +1812,15 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     or None} (BP app smooth-mornings 16). With no history, only a News event_told() matches to this read's Events is asked.
     A new Event the word rules leave on its own beside one that day it may be (worth_a_look) gets a question in
     out["ask_events"], [(its row, [the rows it may be])], unless `asked_events` answers it: {event_key: the look_key of the
-    one it is, or None}; the model's yes makes it that one's Mention (BP app watch-every-place 42).
+    one it is, or None}; the model's yes makes it that one's Mention (BP app watch-every-place 42). Its question also
+    names its host's live News it may tell again (news_told); an answer {"news": id, "keep": ...} leaves the Event out
+    (keep "news") or puts it up and the News in out["hide_news"], [(News, Event row)], for hide_news (BP app backlog 79).
     `titles`: this morning's shorter titles for long ones, {tidied title: short} (long_titles, long_headlines).
     `teams`: known_teams(); without it a game's names become ids, which apply() refuses."""
     home = town["label"]
     out = {"events": [], "news": [], "outcomes": [None] * len(items), "notes": [], "cancelled": [], "restored": [],
            "checks": [], "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": [],
+           "hide_news": [],
            # writer_wins needs each listed Event's About and stamps: a listed_for_writer from before it has none.
            "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
@@ -1893,12 +1933,23 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                                and (o["old"] or {}).get("status") != "rejected" and (o["old"] or o["items"])
                                and not own_ids_differ(o, *key, ev["facts"])),
                               key=lambda o: -len(o["facts"]["title"] & ev["facts"]["title"]))[:EVENT_ASK_MOST]
-                if event_key(ev["row"]) in asked_events:
-                    g = next((o for o in look if look_key(o) == asked_events[event_key(ev["row"])]), None)
+                # Its host's live News telling the same sale or sign-up (backlog 79): the model keeps the one that says
+                # more, the News (its prices) or the Event (its day and place), and the other comes out.
+                heard = [] if ev["facts"]["game"] else news_told(ev["row"], history or (), today)
+                said = asked_events.get(event_key(ev["row"]))
+                if isinstance(said, dict):
+                    n = next((x for x in heard if x["id"] == said["news"]), None)
+                    if n and said["keep"] == "news":
+                        out["outcomes"][i] = ("repeat", f"of the News {n['title']!r}, which says more (the model says)")
+                        continue
+                    if n:
+                        out["hide_news"].append((n, ev["row"]))
+                elif event_key(ev["row"]) in asked_events:
+                    g = next((o for o in look if look_key(o) == said), None)
                     if g:
                         said_same.add(i)
-                elif look:
-                    out["ask_events"].append((ev["row"], [o["old"] or o["items"][0][1]["row"] for o in look]))
+                elif look or heard:
+                    out["ask_events"].append((ev["row"], [*(o["old"] or o["items"][0][1]["row"] for o in look), *heard]))
             if g is None:
                 # Two of one source's own ids are two events; nothing for Jesse to settle.
                 near = [g for g in groups if maybe_one(g, ev["facts"]) and not own_ids_differ(g, *key, ev["facts"]) and not run]
@@ -2140,6 +2191,22 @@ def mark_signups(result, db=None, dry_run=False):
     return lines
 
 
+def hide_news(result, db=None, dry_run=False):
+    """Takes out each News the model said its new Event tells better (plan's hide_news; BP app backlog 79), after apply,
+    so the Event is up first, and says so in the report's lines. Only a News still published: a take-out by hand stands."""
+    lines = []
+    for n, row in result.get("hide_news", []):
+        said = f"- Taken out, its Event says more: News {n['title']!r} ({n['source_name']}), now the Event {row['title']!r} on {row['event_date']}"
+        if not dry_run:
+            try:
+                (db or Supabase()).rest("PATCH", f"board_items?id=eq.{n['id']}&status=eq.published", {"status": "archived"},
+                                        prefer="return=minimal")
+            except DbError as e:
+                said = f"[morning] News take-out failed for {n['title']}: {' '.join(str(e).split())[:200]}"
+        lines.append(said)
+    return lines
+
+
 def listed_in_db(db=None):
     return (db or Supabase()).rest("POST", "rpc/listed_for_writer", {})
 
@@ -2170,12 +2237,13 @@ def news_in_db(now=None, db=None):
 
 
 def history_in_db(items, today, db=None, before=None):
-    """What the places of this morning's News have from the last REPEAT_DAYS, for told(): their News whatever the status
+    """What the places of this morning's News and Events have from the last REPEAT_DAYS, for told() and news_told(): their News whatever the status
     (and published ones the Town feed still shows, still_told),
     and their Events (games aside) running from then to REPEAT_AHEAD days ahead, whatever the status. `before`, a time
     with its offset: only rows made before it, to replay a morning."""
-    hosts = sorted({it["source_name"].strip() for it in items if isinstance(it, dict) and it.get("kind") == "news"
-                    and isinstance(it.get("source_name"), str)})
+    # An Event's host too, for news_told (BP app backlog 79); a game's never asks.
+    hosts = sorted({it["source_name"].strip() for it in items if isinstance(it, dict) and isinstance(it.get("source_name"), str)
+                    and (it.get("kind") == "news" or it.get("kind") == "event" and not is_game(it))})
     if not hosts:
         return []
     places = sorted({p for p in map(lambda h: where(None, h), hosts) if p})
@@ -2186,7 +2254,7 @@ def history_in_db(items, today, db=None, before=None):
     since = (today - timedelta(2 * NEWS_MOST)).isoformat()
     if before:
         who += f"&created_at=lt.{quote(local(before).isoformat(), safe=':')}"
-    news = [n for n in db.rest("GET", "board_items?select=title,blurb,source_name,place_entry_id,status,created_at,"
+    news = [n for n in db.rest("GET", "board_items?select=id,title,blurb,source_name,place_entry_id,status,created_at,"
                                       f"published_at,posted_at,starts_at,ends_on&created_at=gte.{since}&{who}") or []
             if still_told(n, today)]
     events = db.rest("GET", "club_events?select=title,description,event_date,end_at,source_name,place_entry_id,status,sport,team_ids"
@@ -4472,6 +4540,51 @@ def t_same_event_question_and_answer():
     assert same_event_answers('{"event": 1, "same_as": 2, "title": "All College Choir"}', [(row, cands)]) == {1: None}
 
 
+def t_an_event_that_is_its_hosts_news_is_asked():
+    """Sunny Mary Meadow's Facebook post was the News "flower subscriptions" (Dec 16, with its prices); its Instagram post
+    a day later made the Event "Flower subscription sale", the same sale, and the feed judge took it out (BP app backlog
+    79). Now the model is asked with that News beside it: keep "news" (or no keep) leaves the Event out, keep "event" puts
+    it up and takes the News out (hide_news), null leaves both. A News of a change, one taken out, another story or a
+    game is never asked."""
+    news = {"id": "e8ab7df0", "title": "flower subscriptions", "blurb": "$200 a card, $550 for all three; sold in person first.",
+            "source_name": "Sunny Mary Meadow", "place_entry_id": None, "status": "published",
+            "created_at": "2026-10-12T20:40:00-05:00", "published_at": "2026-10-12T20:40:00-05:00"}
+    sale = item(title="Flower subscription sale", start="2026-10-20T09:00:00-05:00", end=None, place="Market at the Meadow",
+                source_name="Sunny Mary Meadow", source_url="https://www.instagram.com/p/Dg-ypu4I-yr/",
+                source_uid="page:2026-10-20:flower-sale-subscription", blurb="")
+    r = plan([sale], [], TODAY, INTERESTS, history=[news])
+    assert outcome(r, 0) == "published" and [(row["title"], [c["id"] for c in cands]) for row, cands in r["ask_events"]] \
+        == [("Flower subscription sale", ["e8ab7df0"])], r["ask_events"]
+    batches, (_, events) = questions(r, [sale], TODAY)
+    assert "  1. News written Oct 12: flower subscriptions. $200 a card, $550 for all three; sold in person first." \
+        in batches[0] and events == [["Sunny Mary Meadow\npage:2026-10-20:flower-sale-subscription",
+                                      [["news:e8ab7df0", "flower subscriptions"]]]], (batches, events)
+    key, events = events[0][0], json.loads(json.dumps(events))
+    line = lambda keep: '{"event": 1, "same_as": 1, "title": "flower subscriptions"' + (f', "keep": "{keep}"' if keep else "") + "}"
+    assert event_answers(events, line(None)) == {key: {"news": "e8ab7df0", "keep": "news"}}, "no keep: the live News stays"
+    out = plan([sale], [], TODAY, INTERESTS, history=[news], asked_events=event_answers(events, line("news")))
+    assert outcome(out, 0) == "repeat" and not out["events"] and not out["hide_news"] and not out["ask_events"], out["outcomes"]
+    up = plan([sale], [], TODAY, INTERESTS, history=[news], asked_events=event_answers(events, line("event")))
+    assert outcome(up, 0) == "published" and [(n["id"], row["title"]) for n, row in up["hide_news"]] \
+        == [("e8ab7df0", "Flower subscription sale")], (up["outcomes"], up["hide_news"])
+    calls = []
+    db = type("Db", (), {"rest": lambda self, *a, **k: calls.append(a)})()
+    said = ["- Taken out, its Event says more: News 'flower subscriptions' (Sunny Mary Meadow), now the Event "
+            "'Flower subscription sale' on 2026-10-20"]
+    assert hide_news(up, db, dry_run=True) == said and not calls, "a dry run writes nothing"
+    assert hide_news(up, db) == said and calls == [("PATCH", "board_items?id=eq.e8ab7df0&status=eq.published",
+                                                    {"status": "archived"})], calls
+    both = plan([sale], [], TODAY, INTERESTS, history=[news], asked_events=event_answers(events, '{"event": 1, "same_as": null}'))
+    assert outcome(both, 0) == "published" and not both["hide_news"] and not both["ask_events"], both["outcomes"]
+    row = r["ask_events"][0][0]
+    for other in [dict(news, title="Flower subscriptions sold out"), dict(news, status="archived"),
+                  dict(news, title="Tulip bulbs are in"), dict(news, id=None), dict(news, source_name="Milk & Honey Ciders")]:
+        assert not news_told(row, [other], TODAY), other
+    game = plan([dict(sale, title="Cathedral vs Apollo", game={"sport": "Basketball", "teams": ["Cathedral", "Apollo"]})], [], TODAY, INTERESTS,
+                history=[dict(news, title="Cathedral beats Apollo")])
+    assert not game["ask_events"], "a game is never asked about a News"
+
+
 def t_repeat_questions_saved_and_answered():
     """The morning's questions as saved (repeats-asked.json, events-asked.json) and read back from the helpers' lines."""
     today = date(2026, 11, 22)
@@ -4532,7 +4645,7 @@ def t_college_page_game():
 
 
 TESTS = [t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
-         t_same_event_question_and_answer, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
+         t_same_event_question_and_answer, t_an_event_that_is_its_hosts_news_is_asked, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,

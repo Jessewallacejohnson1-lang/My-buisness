@@ -778,7 +778,7 @@ def stray(it, pages):
 
 def listed_abouts(event_asks, db):
     """{id: About} of the listed Events the questions name: the writer's list carries none. None read, none shown."""
-    ids = sorted({c["id"] for _, cands in event_asks for c in cands if c.get("id")})
+    ids = sorted({c["id"] for _, cands in event_asks for c in cands if c.get("id") and c.get("event_date")})
     if not ids:
         return {}
     try:
@@ -883,7 +883,7 @@ def write(run, dry_run):
     write_judged.report(items, result)
     try:
         written = None if dry_run else write_judged.apply(result, db)
-        marks = write_judged.mark_signups(result, db, dry_run)
+        marks = write_judged.mark_signups(result, db, dry_run) + write_judged.hide_news(result, db, dry_run)
         # Saved before the summary, so a slip in printing it never re-reads these pages tomorrow; not when a sign-ups mark
         # failed, since only the same page read again would make it.
         if not dry_run and not any(m.startswith("[morning]") for m in marks):
