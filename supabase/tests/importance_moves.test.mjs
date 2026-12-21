@@ -40,7 +40,7 @@ test('a card\'s signals count each person once, and the admin is not the Town', 
   ], 'a tap older than 60 days, a Not interested and the admin count for nothing');
 });
 
-// feed-learns 12: a screenshot run, a proof account or an account made on a simulator signs up marked `test`.
+// feed-learns 12: a proof account or a simulator sign-up carries the Test mark, in app_metadata since loopholes 24.
 test('a test install is not the Town either', async () => {
   const SIM = '00000000-0000-0000-0000-00000000000e';
   await people(db, SIM);

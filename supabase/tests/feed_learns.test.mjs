@@ -204,7 +204,7 @@ test("another person's taps move my Feed only through the Town's rates", async (
   assert.ok(after < before, `${after} after the Town's rates, ${before} before`);
 });
 
-// feed-learns 12: a screenshot run, a proof account or an account made on a simulator signs up marked `test`.
+// feed-learns 12: a proof account or a simulator sign-up carries the Test mark, in app_metadata since loopholes 24.
 test("a test install's taps never reach the Town's rates", async () => {
   await reset();
   const SIM = '00000000-0000-0000-0000-00000000006e';
