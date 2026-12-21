@@ -1,6 +1,6 @@
 # Block Party — the mark
 
-**The app icon** is Jesse's Icon Composer file `BlockParty/AppIcon.icon`: a black house with a chimney on solid
+**The app icon** is Jesse's Icon Composer file `BlockParty/AppIcon.icon`: a house in Robinhood black `#1B190C` with a chimney on solid
 BP yellow `#FCE804`, curvy edges and round corners, the roof reaching past the walls (Dec 18, 2026; `curvy.svg` in
 BP app's `references/app-icon/chunky/`), lifted slightly by Apple's edge highlight and a 25% neutral shadow, with
 dark, tinted and clear looks. Edit it in Icon Composer. It replaced `Bp!` (Oct 29, 2026), which is gone from the
