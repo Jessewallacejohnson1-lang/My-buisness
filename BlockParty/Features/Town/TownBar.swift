@@ -168,6 +168,8 @@ private nonisolated enum TownBarMetric {
     /// keyboard, a grey room, a black video). At 0.6 ours read 68–74%; 0.68 lands
     /// on Instagram's middle. Tuned on the simulator.
     static let discWhite: Double = 0.68
+    /// The calendar button's glass tint: the approved mock's 62% white (BP app references/calendar-button).
+    static let calendarGlassWhite: CGFloat = 0.62
     /// The offline pill: 38pt tall, MEASURED from the Particle News Reference
     /// (38.7pt); 8pt under the bar's row and its shadow are PICKED.
     static let offlinePillHeight: CGFloat = 38
@@ -519,7 +521,11 @@ struct TownBar: View {
 /// its own style pinned, so the ink mark reads over any photo (BP app town-feed 97).
 private struct GlassDisc: UIViewRepresentable {
     func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let glass = UIGlassEffect(style: .regular)
+        // The approved mock's glass, 62% white over the blur: without it the glass darkens over a dark photo and the
+        // ink mark is lost (eyes pass 2026-12-20).
+        glass.tintColor = UIColor(Hue.surface.onLightCanvas).withAlphaComponent(TownBarMetric.calendarGlassWhite)
+        let view = UIVisualEffectView(effect: glass)
         view.cornerConfiguration = .capsule()
         view.overrideUserInterfaceStyle = .light
         view.isUserInteractionEnabled = false
