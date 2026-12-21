@@ -1,7 +1,7 @@
 //
 //  TownBar.swift
-//  Block Party — the Town tab's fixed top bar: the wordmark centred, a notifications bell and
-//  your Profile's round button trailing.
+//  Block Party — the Town tab's fixed top bar: the wordmark centred, the Event calendar's glass button
+//  leading, a notifications bell and your Profile's round button trailing.
 //
 //  Replaces `Masthead`, the 34pt wordmark + date line that used to scroll away with
 //  the content. This bar is chrome: it is present immediately (no spring entrance),
@@ -352,8 +352,9 @@ struct TownBar: View {
     /// either side of the midline. The trailing side consumes `rowInset 16 + ring 45 +
     /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 192.9`: **+3.6pt at 393,
     /// +8.1 at 402, +27.1 at 440**; under 385.8pt (a 375pt phone) the lockup shrinks to fit
-    /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side is empty:
-    /// Instagram's + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
+    /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side carries the calendar button, `rowInset 16 + ring 45` =
+    /// 61pt, under the trailing 109, so the lockup's room is still the trailing side's (BP app town-feed 97). Instagram's
+    /// + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
     ///
     /// The bell is a bare mark at home and only sits in a frosted circle
     /// while the bar floats (`chromeFloating`), as Instagram's do. Your Profile's
@@ -423,7 +424,7 @@ struct TownBar: View {
                 .font(.glyph(TownBarMetric.bellGlyphSize))
                 .foregroundStyle(Hue.ink.onLightCanvas)
                 .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
-                .glassEffect(.regular, in: Circle())
+                .background { GlassDisc() }
                 .contentShape(Circle())
         }
         .buttonStyle(.press(.squish, haptic: true))
@@ -510,6 +511,22 @@ struct TownBar: View {
         BlockPartyWordmark(height: TownBarMetric.wordmarkHeight)
             .foregroundStyle(Hue.ink)
     }
+}
+
+/// The calendar button's circle: Apple's Liquid Glass through UIKit (`UIGlassEffect`), not SwiftUI's `glassEffect`.
+/// SwiftUI's glass ignores the bar's fade as the feed carries it out of home and goes dark over a dark photo, even
+/// with the scheme pinned (eyes pass 2026-12-20); UIKit's fades 1:1 with the bar's opacity and stays light with
+/// its own style pinned, so the ink mark reads over any photo (BP app town-feed 97).
+private struct GlassDisc: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        view.cornerConfiguration = .capsule()
+        view.overrideUserInterfaceStyle = .light
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {}
 }
 
 /// Instagram's status-bar edge: the feed under the clock blurred and mixed toward
