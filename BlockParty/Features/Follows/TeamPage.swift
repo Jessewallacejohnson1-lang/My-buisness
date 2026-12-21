@@ -525,7 +525,10 @@ struct SchoolRowsSkeleton: View {
         .padding(.horizontal, SchoolMetric.rowPad)
         .opacity(0.25)
         .shimmering()
-        .accessibilityHidden(true)
+        // One on its own is a row further down still on its way: VoiceOver says so rather than skipping it.
+        .accessibilityHidden(count > 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
         .schoolCard()
         .padding(.top, SchoolMetric.gap)
     }
@@ -882,6 +885,9 @@ private struct SchoolFeedSkeleton: View {
         }
         .opacity(0.25)
         .shimmering()
-        .accessibilityHidden(true)
+        // One on its own is a row further down still on its way: VoiceOver says so rather than skipping it.
+        .accessibilityHidden(count > 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
     }
 }

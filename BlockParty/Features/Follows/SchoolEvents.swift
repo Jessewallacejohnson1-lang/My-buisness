@@ -28,10 +28,6 @@ nonisolated struct SchoolFeed {
             self.day = day
             self.event = event
         }
-
-        init(event: UpcomingEvent, activity: String?) {
-            self.init(id: event.id, activity: activity, day: event.eventDate, event: event)
-        }
     }
 
     var coming: [Card]

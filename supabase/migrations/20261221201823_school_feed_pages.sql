@@ -12,8 +12,8 @@
 --    - no p_cards: the whole feed as before, every row a card (what older app builds read);
 --    - p_cards n: every row in the same order, the first n (coming, then past) as cards, the rest as
 --      {id, activity, event_date} for the app to fill as they come on screen;
---    - p_ids: {cards: [...]}, the cards of those Events that are on this school's page's list of Events, with no
---      match run again: the app already has each row's activity.
+--    - p_ids: {cards: [...]}, the cards of those Events that are approved, not called off, from 30 days back on, and
+--      name one of the school's teams, with no match run again: the app already has each row's activity.
 --    The one-argument function goes, so a call with p_team alone reaches exactly one function.
 -- Copied from 20261219030451_meets_every_school.sql (activity_has_event, school_feed), the newest that makes them.
 

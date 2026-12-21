@@ -24,7 +24,7 @@ final class SchoolEventsTests: XCTestCase {
             json["game"] = game
         }
         let event = try Supabase.decode(JSONSerialization.data(withJSONObject: json), as: UpcomingEvent.self)
-        return SchoolFeed.Card(event: event, activity: activity)
+        return SchoolFeed.Card(id: event.id, activity: activity, day: event.eventDate, event: event)
     }
 
     /// One chip per activity from today on, in the feed's order: yesterday's final on top gives none.

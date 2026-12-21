@@ -244,6 +244,23 @@ final class TeamPageModelTests: XCTestCase {
         XCTAssertEqual(model.feed?.events.count, 50, "kept through a refresh")
     }
 
+    /// Rows still loading after a failed read (a fast fling asks twice: row 20, then row 70) are read on a refresh,
+    /// each of them and not only the last that asked; rows between that never asked wait for their turn on screen.
+    func testEveryWaitingRowIsReadNotOnlyTheLast() async throws {
+        let pages = Pages(count: 75)
+        let model = model(pages)
+        await model.load(actions)
+        let order = model.feed!.coming.map(\.id)
+        pages.fails = true
+        await model.fill(from: "e20", order: order)
+        await model.fill(from: "e70", order: order)
+        pages.fails = false
+        await model.load(actions)
+        let held = Set(model.feed!.events.map(\.id))
+        XCTAssertTrue(held.isSuperset(of: ["e20", "e49", "e70", "e74"]))
+        XCTAssertFalse(held.contains("e60"))
+    }
+
     /// A row whose card doesn't come back (taken out since the first read) leaves the page, as a card that doesn't
     /// read always did.
     func testARowWhoseCardDidNotComeLeaves() async throws {

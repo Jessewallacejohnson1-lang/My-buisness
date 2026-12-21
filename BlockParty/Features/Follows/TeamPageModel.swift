@@ -21,8 +21,10 @@ final class TeamPageModel {
     /// 436 cards in one read took 1.7 s at the database and 1 MB.
     static let firstCards = 20
     static let moreCards = 30
-    /// The row a card-less row coming on screen last asked from, and the page's order then; one read at a time.
-    private var wanted: (id: String, order: [String])?
+    /// The card-less rows that came on screen and wait for their card, and the page's order when they last asked; one
+    /// read at a time.
+    private var waiting: Set<String> = []
+    private var order: [String] = []
     private var filling = false
 
     init(team: Game.Team, supabase: Supabase? = nil) {
@@ -43,28 +45,37 @@ final class TeamPageModel {
             actions.read(activities: read.activities)
         }
         if var read = await events {
-            // A refresh keeps the cards already read further down until they are read again.
+            // A refresh keeps the cards already read further down, as they were.
             if let old = feed { read.fill(old.events) }
             feed = read
         }
         failed = profile == nil || feed == nil
+        // Rows a failed read left loading, still on screen, ask again.
+        await readWaiting()
         await follow
     }
 
-    /// A row without its card came on screen: reads the cards of the next `moreCards` rows without one, from it on in
-    /// `order` (the ids the page shows, a picked chip's alone). A row asked while a read runs waits for it; a failed
-    /// read leaves the rows as they are for their next coming on screen.
+    /// A row without its card came on screen (`order`: the ids the page shows, a picked chip's alone): reads the cards
+    /// of `moreCards` card-less rows from the first row waiting on, read after read until none waits. A row that
+    /// asks while a read runs waits for it; a failed read keeps them waiting for the next ask or refresh.
     func fill(from id: String, order: [String]) async {
-        wanted = (id, order)
+        waiting.insert(id)
+        self.order = order
+        await readWaiting()
+    }
+
+    private func readWaiting() async {
         guard !filling, let team = team.id else { return }
         filling = true
         defer { filling = false }
-        while let want = wanted, let feed {
-            wanted = nil
+        while let feed {
             let held = Set(feed.events.map(\.id))
-            let ids = Array(want.order.drop { $0 != want.id }.filter { !held.contains($0) }.prefix(Self.moreCards))
-            guard !ids.isEmpty, let cards = try? await api.schoolCards(team, ids: ids) else { return }
+            waiting.subtract(held)
+            guard let first = order.first(where: waiting.contains) else { return }
+            let ids = Array(order.drop { $0 != first }.filter { !held.contains($0) }.prefix(Self.moreCards))
+            guard let cards = try? await api.schoolCards(team, ids: ids) else { return }
             self.feed?.fill(cards, asked: Set(ids))
+            waiting.subtract(ids)
         }
     }
 }
