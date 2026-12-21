@@ -1252,9 +1252,9 @@ struct CommunityAPI {
     }
 
     /// The Town's Community stories, newest first: `get_community_stories` (BP app friends 23). Each row is the News
-    /// row `get_my_likes` sends for a story, so it reads the same way.
+    /// row `get_my_likes` sends for a story, so it reads the same way. Open to everyone, signed in or not.
     func getCommunityStories() async throws -> [TownNews] {
-        try Self.myLikesRows(from: await db.rpc("get_community_stories")).news
+        try Self.myLikesRows(from: await db.rpc("get_community_stories", anon: true)).news
     }
 
     /// `get_my_likes`' rows, read once: an Event's is its card, a story's is the Town feed's News row in `news`
