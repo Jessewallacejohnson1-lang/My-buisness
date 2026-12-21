@@ -31,7 +31,7 @@ final class NewsPostPillUITests: XCTestCase {
         let pill = app.buttons["WELL & Company"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 15), "no place pill on the News post card")
         // The photo itself, on the screen and still: a fixed point under the pill missed it whenever the launch jump
-        // landed short, 2 of 15 GitHub runs (post-card 06).
+        // did nothing, 2 of 15 GitHub runs (post-card 06).
         let photo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "News from WELL & Company.")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 5), "no photo on the News post card")
         let shown = onScreen(photo)
@@ -42,15 +42,15 @@ final class NewsPostPillUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "a tap on the photo didn't open the photos")
     }
 
-    /// The part of the photo the screen shows once it holds still. The launch jump to 1150 pt sometimes lands short and
-    /// leaves the card off the screen (4 of 10 runs on the Mac), so a drag brings it on, at most half a screen a time.
+    /// The part of the photo the screen shows once it holds still. The launch jump to 1150 pt sometimes does nothing and
+    /// leaves the card below the screen (2 to 8 of 10 runs on the Mac), so a drag brings it on, at most half a screen a
+    /// time. 300 pt, so the tap halfway down what shows stays clear of the tab bar.
     private func onScreen(_ photo: XCUIElement) -> CGRect {
         let screen = app.windows.firstMatch.frame
         for _ in 0..<4 {
             let frame = stillFrame(of: photo)
             let shown = frame.intersection(screen)
-            print("post-card 06: photo \(frame), shows \(shown)")
-            if shown.height >= 200 { return shown }
+            if shown.height >= 300 { return shown }
             let by = max(-screen.height / 2, min(screen.height / 2, screen.midY - frame.midY))
             let from = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: screen.midX, dy: screen.midY - by / 2))
