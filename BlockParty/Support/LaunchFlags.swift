@@ -257,9 +257,8 @@ nonisolated enum LaunchFlags {
         /// chat keeps Apple's picker. It lets the hello pill drop, as a launch with no flag does, so the pill a new
         /// Event's Share drops can be recorded.
         case newEventPhoto = "-new-event-photo"
-        /// `-new-event-places "A|B|C"` opens New post (with `-new-post`) with Event turned on, named "Stitch and Sip
-        /// crawl", and those places picked, the first as Place and the rest after it, as a neighbour's Event at several
-        /// places is made (town-feed 54).
+        /// `-new-event-places "A"` opens New post (with `-new-post`) on New event, filled in as the mock's typed-out
+        /// Event: "Holiday Lights Walk" at the first place, with its About (BP app backlog 93).
         case newEventPlaces = "-new-event-places"
         /// `-new-post` opens New post at launch (BP app references/post-screen, town-feed 29), signed in or not; a post
         /// only goes up with an account. Pair with `-new-event-photo`, `-new-post-words` and `-new-event-places` to

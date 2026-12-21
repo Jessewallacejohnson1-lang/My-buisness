@@ -48,6 +48,18 @@ nonisolated enum AtTyping {
     /// The `@` before the cursor and what's typed after it, spaces included ("@bad h"). nil with no `@`, one right
     /// after a letter (an email), a space right after it, a line break, more than 30 letters between, or a name
     /// already picked there (the row closes on a pick, and words typed after the name don't open it again).
+    /// New post's @ button (BP app backlog 93): an "@" at the cursor, a space before it when it would touch a word, so
+    /// `typed` reads it. Returns the words and where the cursor goes, just after it.
+    static func insertAt(_ words: String, cursor: String.Index) -> (String, String.Index) {
+        let cursor = min(cursor, words.endIndex)
+        let touching = cursor > words.startIndex && !words[words.index(before: cursor)].isWhitespace
+        let typed = touching ? " @" : "@"
+        let offset = words.distance(from: words.startIndex, to: cursor) + typed.count
+        var out = words
+        out.insert(contentsOf: typed, at: cursor)
+        return (out, out.index(out.startIndex, offsetBy: offset))
+    }
+
     static func typed(_ words: String, cursor: String.Index, picked: [AtName] = []) -> (range: Range<String.Index>, query: String)? {
         guard cursor <= words.endIndex else { return nil }
         let before = words[..<cursor]

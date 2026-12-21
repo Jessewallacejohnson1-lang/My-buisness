@@ -119,6 +119,13 @@ nonisolated enum Hue {
     static let fill          = Color(light: 0xF1F1EF, dark: 0x23231F)
     // a post's heart, comment and share pills: Nextdoor's cool grey (BP app like-comment-share)
     static let actionPill    = Color(light: 0xEEF0F3, dark: 0x23231F)
+    // New post's and New event's boxes (round buttons, the Event tile, chips, fields, the grey Post and Share):
+    // Nextdoor's grey, measured off its composer (Jesse, 2026-12-20, BP app backlog 93)
+    static let composerBox   = Color(light: 0xF0F2F5, dark: 0x23231F)
+    // New event's grey Share words and its Place chevron (#B9B9BD), and Add photo's dashed edge (#D1D1D6, Apple's gray 4),
+    // as the mock draws them (BP app backlog 93)
+    static let composerHint  = Color(light: 0xB9B9BD, dark: 0x6E6E73)
+    static let composerDash  = Color(light: 0xD1D1D6, dark: 0x45443D)
 
     /// A border that has to be SEEN rather than merely felt — a dashed edge, a
     /// stronger rule. One step darker than `hairline`.

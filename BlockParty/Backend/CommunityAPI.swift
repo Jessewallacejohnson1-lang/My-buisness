@@ -770,6 +770,8 @@ struct CommunityAPI {
         if let v = input.forGender { b["for_gender"] = v }
         if let v = input.ages { b["ages"] = v }
         if !input.morePlaces.isEmpty { b["more_places"] = input.morePlaces }
+        if let v = input.endAt { b["end_at"] = v }
+        if input.friendsOnly { b["friends_only"] = true }
         if let asPlace { b[asPlace.column] = asPlace.id }
         try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
     }
