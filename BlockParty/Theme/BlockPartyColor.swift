@@ -395,6 +395,9 @@ nonisolated enum Hue {
     /// The dot before "Now" on a Town card whose event is on (Jesse, 2026-10-20: "use the word
     /// now with green dot"): Apple's own green. A game's "Live" keeps Apple's red.
     static let now           = Color(uiColor: .systemGreen)
+    /// The dot before a new person's name in Suggested for you, as iOS marks a new app's name: Apple's own blue, its own
+    /// shade in dark mode (Jesse picked look B, 2026-12-20, BP app friends 26).
+    static let newDot        = Color(uiColor: .systemBlue)
     /// Settings laid out as Luma's (BP app backlog 92, `references/settings-luma/SPEC.md`), for Settings and its Privacy
     /// page only: Luma's light grey page under white cards, its grey group titles and chevrons, and each row's icon
     /// square in Apple's own colours with a white symbol (Jesse, 2026-12-20: "yes to all three picks").

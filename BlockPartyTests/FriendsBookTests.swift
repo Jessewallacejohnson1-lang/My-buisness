@@ -653,6 +653,67 @@ final class FriendsBookSuggestionTests: XCTestCase {
         b.reset()
         XCTAssertEqual(b.suggested, [])
     }
+
+    // MARK: New since your last visit (friends 26)
+
+    private func newBook(_ people: @escaping () -> [Neighbor], keep: UserDefaults,
+                         account: @escaping () -> String? = { "me" }) -> FriendsBook {
+        FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { action, _ in FriendsBook.answer(to: action) },
+                    readSuggestions: people, hasAccount: { true }, keep: keep, account: account,
+                    hold: .milliseconds(50), flip: .milliseconds(30))
+    }
+
+    private func phone() -> UserDefaults {
+        let name = "FriendsNew-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        return UserDefaults(suiteName: name)!
+    }
+
+    func testTheFirstReadMarksNobodyThenNewPeopleComeFirstWithTheDot() async {
+        let keep = phone()
+        var people = [Self.person("Kim"), Self.person("Hal")]
+        let b = newBook({ people }, keep: keep)
+        await b.refreshSuggestions()
+        XCTAssertFalse(b.suggested.contains { b.isNew($0) }, "a first visit marks nobody")
+        people = [Self.person("Kim"), Self.person("Hal"), Self.person("Ana"), Self.person("Joe")]
+        await b.refreshSuggestions()
+        XCTAssertEqual(b.suggested.map(\.displayName), ["Ana", "Joe", "Kim", "Hal"], "new first, each part in the server's order")
+        XCTAssertEqual(b.suggested.map { b.isNew($0) }, [true, true, false, false])
+        await b.refreshSuggestions()
+        XCTAssertFalse(b.suggested.contains { b.isNew($0) }, "the next visit, the dot is gone")
+        XCTAssertEqual(b.suggested.map(\.displayName), ["Kim", "Hal", "Ana", "Joe"])
+    }
+
+    func testThePhoneRemembersAcrossLaunchesPerAccount() async {
+        let keep = phone()
+        var people = [Self.person("Kim")]
+        var me = "me"
+        await newBook({ people }, keep: keep, account: { me }).refreshSuggestions()
+        people = [Self.person("Kim"), Self.person("Ana")]
+        let later = newBook({ people }, keep: keep, account: { me })
+        await later.refreshSuggestions()
+        XCTAssertEqual(later.suggested.filter { later.isNew($0) }.map(\.displayName), ["Ana"], "a new launch still knows Kim")
+        me = "other"
+        await later.refreshSuggestions()
+        XCTAssertFalse(later.suggested.contains { later.isNew($0) }, "another account starts on its own first visit")
+    }
+
+    func testAFailedReadKeepsTheDotAndAnotherAccountDropsIt() async {
+        let keep = phone()
+        var people = [Self.person("Kim")]
+        var fails = false
+        let b = FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { action, _ in FriendsBook.answer(to: action) },
+                            readSuggestions: { if fails { throw Offline() }; return people }, hasAccount: { true },
+                            keep: keep, account: { "me" })
+        await b.refreshSuggestions()
+        people = [Self.person("Kim"), Self.person("Ana")]
+        await b.refreshSuggestions()
+        fails = true
+        await b.refreshSuggestions()
+        XCTAssertEqual(b.suggested.filter { b.isNew($0) }.map(\.displayName), ["Ana"])
+        b.reset()
+        XCTAssertFalse(b.isNew(Self.person("Ana")))
+    }
 }
 
 /// Contacts (friends 06): what leaves the phone, and how the page splits contacts once the server

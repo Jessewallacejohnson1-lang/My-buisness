@@ -835,10 +835,15 @@ private struct NameAndMutual: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FriendsMetric.lineGap) {
-            Text(person.displayName)
-                .font(nameFont)
-                .foregroundStyle(Hue.ink)
-                .lineLimit(1)
+            HStack(spacing: FriendsMetric.newDotGap) {
+                let new = suggested && book.isNew(person)
+                if new { NewDot(size: FriendsMetric.newDot) }
+                Text(person.displayName)
+                    .font(nameFont)
+                    .foregroundStyle(Hue.ink)
+                    .lineLimit(1)
+                    .accessibilityLabel(new ? "New, \(person.displayName)" : person.displayName)
+            }
             // `friend-request-sent`
             if let mutual = book.relation(person) == .sent ? "Request sent"
                 : suggested ? person.suggestLine : person.mutualLine {
@@ -850,6 +855,15 @@ private struct NameAndMutual: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(TapArea(side: grows ? PageMetric.tapMin : 0))
+    }
+}
+
+/// Apple's blue dot before a new suggestion's name (BP app friends 26): it says nothing itself, the name reads "New, ".
+struct NewDot: View {
+    let size: CGFloat
+
+    var body: some View {
+        Circle().fill(Hue.newDot).frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 

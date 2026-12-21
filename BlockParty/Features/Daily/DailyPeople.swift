@@ -25,6 +25,9 @@ nonisolated enum DailyPeopleMetric {
     static let x: CGFloat = 12
     static let xTarget: CGFloat = 44
     static let ring: CGFloat = 0.5
+    /// The blue dot before a new person's name, and its gap (mock look B, BP app friends 26).
+    static let newDot: CGFloat = 7
+    static let newDotGap: CGFloat = 5
 }
 
 /// "People you may know": today only, and only with someone on it. The Friends tab shows the
@@ -57,6 +60,7 @@ struct PeopleYouMayKnowSection: View {
 /// One suggestion: face, name, why, Add friend, and the X in its corner.
 private struct SuggestionCard: View {
     let person: Neighbor
+    @Environment(FriendsBook.self) private var book
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: DailyPeopleMetric.radius, style: .continuous)
@@ -68,11 +72,16 @@ private struct SuggestionCard: View {
                 VStack(spacing: 0) {
                     Avatar(avatarUrl: person.avatarUrl, size: DailyPeopleMetric.face, outlined: true)
                         .padding(.top, DailyPeopleMetric.faceTop)
-                    Text(person.displayName)
-                        .font(.sansSemibold(15))
-                        .foregroundStyle(Hue.ink)
-                        .lineLimit(1)
-                        .padding(.top, DailyPeopleMetric.nameTop)
+                    HStack(spacing: DailyPeopleMetric.newDotGap) {
+                        let new = book.isNew(person)
+                        if new { NewDot(size: DailyPeopleMetric.newDot) }
+                        Text(person.displayName)
+                            .font(.sansSemibold(15))
+                            .foregroundStyle(Hue.ink)
+                            .lineLimit(1)
+                            .accessibilityLabel(new ? "New, \(person.displayName)" : person.displayName)
+                    }
+                    .padding(.top, DailyPeopleMetric.nameTop)
                     Text(person.suggestLine)
                         .font(.sans(13))
                         .foregroundStyle(Hue.inkSecondary)

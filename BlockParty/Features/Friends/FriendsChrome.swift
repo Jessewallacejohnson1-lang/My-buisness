@@ -10,6 +10,9 @@ import SwiftUI
 nonisolated enum FriendsMetric {
     /// A Suggested for you row's face, and how many rows the tab shows (friends 21's mock: 52 pt, five).
     static let suggestionFace: CGFloat = 52
+    /// The blue dot before a new suggestion's name, and its gap to the name (mock look B, BP app friends 26).
+    static let newDot: CGFloat = 8
+    static let newDotGap: CGFloat = 6
     static let suggestionsShown = 5
     /// The ways-in card's top under the faces row: the mock's 6 pt, less the card's own `waysTop`.
     static let waysUnderFaces: CGFloat = -8

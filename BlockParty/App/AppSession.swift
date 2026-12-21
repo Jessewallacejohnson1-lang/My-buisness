@@ -141,7 +141,7 @@ final class AppSession {
         self.init(actions: actions, townFeed: TownFeed(supabase: supabase, actions: actions, live: live),
                   searchModel: SearchModel(supabase: supabase, defaults: phone ?? .standard, actions: actions,
                                            calendar: calendar),
-                  friendsBook: FriendsBook(supabase: supabase), you: YouModel(supabase: supabase),
+                  friendsBook: FriendsBook(supabase: supabase, keep: phone ?? .standard), you: YouModel(supabase: supabase),
                   likes: YouModel.likes(supabase: supabase), eventOfTheDay: EventOfTheDay(supabase: supabase),
                   dayPicks: DailyDayPicks(supabase: supabase),
                   notices: Notices(supabase: supabase, keep: phone ?? .standard),
