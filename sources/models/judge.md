@@ -49,7 +49,10 @@ Read these first:
    - `trust`: the page's trust (`squishy` means `secondhand`).
    - Events: `size`, `signup_by` when sign-ups or tickets close, `closed: true` when nobody
      can still go (sign-ups or tickets closed, sold out, registration full, members or
-     invitation only). News: `category` (`announcement`, `road`, `school`,
+     invitation only), and `followers_only: true` for an Event only a school's own students, their families or its
+     staff can go to ("Students in grades 6-8: you and your families are invited", a class's parent night): the writer
+     shows it only to the school's followers (Jesse, 2026-12-21, BP app backlog 81). Never for what the school opens to
+     everyone: a game, a concert, a play, an open house, a fundraiser. News: `category` (`announcement`, `road`, `school`,
      `campus` or `business`). Both: `interest` (one id from the list, or null when none fits: a
      taco night is `dining`, a new latte `coffee`, a road closure null; the Town feed shows News to
      the neighbours who picked it first, town-feed 35), and `blurb` in plain words. An Event's
