@@ -172,7 +172,7 @@ final class NewEventModel {
     private(set) var failures = 0
 
     /// Something to lose: a swipe down or the X asks first.
-    var edited: Bool { photo != nil || !draft.title.isEmpty || !draft.location.isEmpty }
+    var edited: Bool { photo != nil || !draft.title.isEmpty || !draft.location.isEmpty || !draft.about.isEmpty }
 
     /// One id for every try at one Event, so a retry finishes it rather than starting another;
     /// a new one after a no, since a declined Event stays declined.
@@ -426,7 +426,8 @@ final class NewPostModel {
     var asPlace: PostingAs? {
         didSet {
             eventModel.asPlace = asPlace
-            if asPlace != nil { draft.friendsOnly = false; draft.tagged = [] }
+            // A Place's Event is the Town's too: a Friends picked before the switch doesn't go out with it.
+            if asPlace != nil { draft.friendsOnly = false; draft.tagged = []; eventModel.draft.friendsOnly = false }
         }
     }
     /// The Event tile's New event (BP app backlog 93): its own photo, name, Place, day and time, About.
@@ -1120,7 +1121,8 @@ struct NewPostSheet: View {
                     }
                     .buttonStyle(.press(.squish))
                     .accessibilityHint("Switch who this posts as")
-                } else {
+                } else if !name.isEmpty {
+                    // No line at all while your name is still loading, so the Town sits beside your picture.
                     Text(nameLine)
                         .foregroundStyle(Hue.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1263,6 +1265,10 @@ struct NewPostSheet: View {
         focus = nil
         // A Place's Event is at the Place (07's screen 7): filled in, and still changeable.
         if let asPlace, asPlace.kind == .place, model.eventModel.draft.location.isEmpty { model.eventModel.draft.place = asPlace.name }
+        // What's already typed and picked here carries over, as the Event chip's did: the words as About, the first photo.
+        let event = model.eventModel
+        if event.draft.about.isEmpty { event.draft.about = model.draft.words.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if event.photo == nil, let first = model.photos.first { event.pick(UIImage(contentsOfFile: first.file.path)) }
         path.append(.event)
     }
 
@@ -1481,9 +1487,6 @@ enum NewPostCopy {
     static let discardWhy = "If you leave now, you'll lose this post."
     static let discardButton = "Discard"
     static let keepEditing = "Keep editing"
-    static let done = "Done"
-    static let search = "Search friends"
-    static let noFriends = "Add friends to tag them here."
 }
 
 /// The mock's measurements (BP app references/new-post-format/01-new-post.html, measured off Nextdoor's composer), at

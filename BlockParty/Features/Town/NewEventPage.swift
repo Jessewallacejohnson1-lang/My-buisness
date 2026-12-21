@@ -77,6 +77,8 @@ struct NewEventPage: View {
         .overlay {
             Text(NewEventCopy.title).font(.composer(NewPostMetric.title)).foregroundStyle(Hue.ink)
                 .accessibilityAddTraits(.isHeader)
+                // Read first: an overlay is read last.
+                .accessibilitySortPriority(1)
         }
         .padding(.horizontal, NewEventPageMetric.barSide - (NewPostMetric.tap - NewPostMetric.round) / 2)
         .padding(.top, NewEventPageMetric.barTop)
@@ -184,7 +186,7 @@ struct NewEventPage: View {
                 model.problem = nil
             }
             .padding(.horizontal, NewEventPageMetric.cell)
-            .frame(height: NewEventPageMetric.nameRow)
+            .frame(minHeight: NewEventPageMetric.nameRow)
     }
 
     private var placeRow: some View {
@@ -201,7 +203,7 @@ struct NewEventPage: View {
                     .foregroundStyle(Hue.composerHint)
             }
             .padding(.horizontal, NewEventPageMetric.cell)
-            .frame(height: NewEventPageMetric.row)
+            .frame(minHeight: NewEventPageMetric.row)
             .contentShape(Rectangle())
         }
         .buttonStyle(.press(.row))
@@ -218,7 +220,7 @@ struct NewEventPage: View {
         }
         .environment(\.timeZone, Town.timeZone)
         .padding(.horizontal, NewEventPageMetric.cell)
-        .frame(height: NewEventPageMetric.row)
+        .frame(minHeight: NewEventPageMetric.row)
     }
 
     /// End time's switch, Apple's green; on, its time pill beside it.
@@ -237,7 +239,7 @@ struct NewEventPage: View {
         }
         .environment(\.timeZone, Town.timeZone)
         .padding(.horizontal, NewEventPageMetric.cell)
-        .frame(height: NewEventPageMetric.row)
+        .frame(minHeight: NewEventPageMetric.row)
     }
 
     private var about: some View {

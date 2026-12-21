@@ -75,6 +75,20 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(draft.endsAt, town("2026-12-27 01:00"), "only the end's clock counts")
     }
 
+    func testAboutAloneAsksBeforeItsThrownAway() {
+        let model = NewEventModel()
+        XCTAssertFalse(model.edited)
+        model.draft.about = "Bring a sled"
+        XCTAssertTrue(model.edited)
+    }
+
+    func testPostingAsYourPlaceTakesFriendsOffItsEvent() {
+        let model = NewPostModel()
+        model.eventModel.draft.friendsOnly = true
+        model.asPlace = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")
+        XCTAssertFalse(model.eventModel.draft.friendsOnly)
+    }
+
     func testTheAtButtonTypesAnAtTheNameRowReads() {
         let (empty, at) = AtTyping.insertAt("", cursor: "".endIndex)
         XCTAssertEqual(empty, "@")
