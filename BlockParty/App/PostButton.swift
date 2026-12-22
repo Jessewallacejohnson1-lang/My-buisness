@@ -17,9 +17,10 @@ nonisolated enum PostButtonMetric {
     static let gap: CGFloat = 10
     /// What the tab bar leaves on its right while the button shows: 360 pt narrows to 290 on a 402 pt phone.
     static let room: CGFloat = size + gap
-    /// The +: the mock's 16-of-24 arms in a 26 pt box with round ends, 2.8 pt thick.
+    /// The +: the mock's 16-of-24 arms in a 26 pt box with round ends, 3.64 pt thick: 2.8 made 30% thicker
+    /// (BP app backlog 110, Jesse 2026-12-22: "30 percent").
     static let glyph: CGFloat = 20
-    static let line: CGFloat = 2.8
+    static let line: CGFloat = 3.64
     /// Cash App's press grows the button to 1.1 in 80 ms (MEASURED), not a squish.
     static let pressedScale: CGFloat = 1.1
     static let press = Animation.easeOut(duration: 0.08)
@@ -259,7 +260,7 @@ struct PostButton: View {
     }
 }
 
-/// The Post button's + (two 20 pt arms, 2.8 pt, `PlusGlyph`'s) turning into the pill tick's check, 22 x 16 pt and
+/// The Post button's + (two 20 pt arms, 3.64 pt, `PlusGlyph`'s) turning into the pill tick's check, 22 x 16 pt and
 /// 4.5 pt, at `check` 1: each arm runs to one of its strokes, round-ended, as the approved mock draws it (backlog 64).
 nonisolated struct PlusCheck: Shape {
     var check: CGFloat

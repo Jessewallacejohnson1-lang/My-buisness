@@ -84,17 +84,27 @@ struct NewEventPage: View {
         .padding(.top, NewEventPageMetric.barTop)
     }
 
-    /// Public only for now (Jesse, 2026-12-21: ship with Friends hidden): the live instant check turns down a Friends
-    /// Event until BP app backlog 101 changes it. Then this chip becomes Apple's menu again, Public or Friends, Public
-    /// first (Jesse, 2026-12-20: "add the public or private part when you click onto an event"); git has that menu.
+    /// Public or Friends, from Apple's menu (Jesse, 2026-12-20: "add the public or private part when you click onto an
+    /// event"). Public first.
     private var audience: some View {
-        chip {
-            Image(systemName: "globe.americas")
-                .font(.glyph(NewEventPageMetric.chipGlyph, weight: .medium))
-            Text(NewPostCopy.everyone)
-                .font(.apple(13, weight: .semibold))
+        Menu {
+            Picker(NewPostCopy.who, selection: $model.draft.friendsOnly) {
+                Label(NewPostCopy.everyone, systemImage: "globe.americas").tag(false)
+                Label(NewPostCopy.friends, systemImage: "person.2").tag(true)
+            }
+        } label: {
+            chip {
+                Image(systemName: model.draft.friendsOnly ? "person.2" : "globe.americas")
+                    .font(.glyph(NewEventPageMetric.chipGlyph, weight: .medium))
+                Text(model.draft.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
+                    .font(.apple(13, weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(.glyph(NewEventPageMetric.chevronDown, weight: .bold))
+                    .accessibilityHidden(true)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel(NewPostCopy.who)
+        .accessibilityValue(model.draft.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
     }
 
     /// A Group's Event: its pill names the Group, which hosts it and, when private, is all who see it.
@@ -315,6 +325,7 @@ private nonisolated enum NewEventPageMetric {
     static let chip: CGFloat = 26
     static let chipSide: CGFloat = 9
     static let chipGlyph: CGFloat = 12
+    static let chevronDown: CGFloat = 9
     static let cover: CGFloat = 135
     static let coverCorner: CGFloat = 16
     static let coverGap: CGFloat = 10

@@ -4199,7 +4199,7 @@ test('the Town feed sends a bare Event card with empties, and none with news or 
     going_count: 0, going: false, heart_count: 0, hearted: false, cancelled: false, place_picture: null,
     host: { target_type: 'profile', target_id: ANNA, name: 'Anna Lee', kind: null, picture: null, picture_kind: 'photo' },
     host_picture: null, collabs: [], description: null, price: null, ages: null, signup_by: null, lat: null, lng: null, no_place: false,
-    what: null, source_url: null, game: null, friends_going: [], live_kind: false, friends_going_at: null, recurrence: null,
+    what: null, source_url: null, game: null, friends_going: [], live_kind: false, friends_going_at: null, recurrence: null, friends_only: false,
   });
   assert.ok(!Number.isNaN(Date.parse(card.created_at)));
   assert.deepEqual([by.news.card, by.post.card], [null, null]);
