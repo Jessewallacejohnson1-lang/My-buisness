@@ -73,6 +73,9 @@ extension FeedCardItem {
 struct SmallCardLayout<Picture: View, Words: View>: View {
     /// The divider: the hairline on paper, a school page's light line on its colour.
     var divider = Hue.hairline
+    /// The row's least height from the picture's top: a Going row's is the picture and the tag's drop, so its hanging
+    /// tag clears the next row's picture on a short row (town-feed 99).
+    var least: CGFloat = 0
     @ViewBuilder let picture: Picture
     @ViewBuilder let words: Words
 
@@ -81,7 +84,7 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
             picture
                 .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
             VStack(alignment: .leading, spacing: 0) { words }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: max(least - SmallCardMetric.bottom, 0), alignment: .topLeading)
                 .padding(.trailing, SmallCardMetric.side)
                 .padding(.bottom, SmallCardMetric.bottom)
                 .overlay(alignment: .bottom) {
@@ -168,7 +171,8 @@ struct SmallEventCard: View {
 
     var body: some View {
         Group {
-            SmallCardLayout(divider: school == nil ? Hue.hairline : SmallCardSchool.divider) {
+            SmallCardLayout(divider: school == nil ? Hue.hairline : SmallCardSchool.divider,
+                            least: actions.going(item).isGoing ? SmallCardMetric.picture + SmallCardMetric.tagDrop : 0) {
                 picture
                     .grayscale(item.cancelled ? 1 : 0)
                     // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
