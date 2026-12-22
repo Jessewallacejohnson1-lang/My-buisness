@@ -92,23 +92,22 @@ together, at most 10 running at once:
 - when `.runs/morning/game-photos/batch.txt` exists, two helpers on your own model, each on its own and with the same
   words: "Read `sources/models/game-photo.md` and follow it for `.runs/morning/game-photos/batch.txt`. Answer with the
   JSON lines only." The first's lines go to `.runs/morning/game-photos.jsonl`, the second's to
-  `.runs/morning/game-photos-2.jsonl`. A photo goes live only on both yeses: never answer for them yourself.
+  `.runs/morning/game-photos-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - when `.runs/morning/place-logos/batch.txt` exists, two helpers on your own model, each on its own and with the same
   words: "Read `sources/models/place-logo.md` and follow it for `.runs/morning/place-logos/batch.txt`. Answer with the
   JSON lines only." The first's lines go to `.runs/morning/place-logos.jsonl`, the second's to
-  `.runs/morning/place-logos-2.jsonl`. A logo goes live only where both pick the same file: never answer for them yourself.
+  `.runs/morning/place-logos-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - for each `.runs/morning/audience/batch-N.txt`, two helpers on the cheap model (Haiku), each on its own and with the
   same words: "Read `sources/models/audience.md` and follow it for `.runs/morning/audience/batch-N.txt`. Answer with the
   JSON lines only." The first's lines go to `.runs/morning/audience.jsonl`, the second's to
-  `.runs/morning/audience-2.jsonl`. A word goes live only where both agree (Jesse, 2026-11-17): never answer for them.
+  `.runs/morning/audience-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - when `.runs/morning/venues/batch.txt` exists, two helpers on your own model (Jesse, 2026-11-09: "allow with an agent
   check"), each on its own and with the same words: "Read `sources/models/venue-spot.md` and follow it for
   `.runs/morning/venues/batch.txt`. Answer with the JSON lines only." The first's lines go to `.runs/morning/venues.jsonl`,
-  the second's to `.runs/morning/venues-2.jsonl`. A spot goes live only where both agree: never answer for them yourself.
+  the second's to `.runs/morning/venues-2.jsonl`. The script settles their two answers: never answer for them yourself.
 - when `.runs/morning/parts/batch.txt` exists, two helpers on your own model, each on its own and with the same words:
   "Read `sources/models/event-part.md` and follow it for `.runs/morning/parts/batch.txt`. Answer with the JSON lines
-  only." The first's lines go to `.runs/morning/parts.jsonl`, the second's to `.runs/morning/parts-2.jsonl`. A part goes
-  live only where both agree: never answer for them yourself.
+  only." The first's lines go to `.runs/morning/parts.jsonl`, the second's to `.runs/morning/parts-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - for each `.runs/morning/card-tags/batch-N.txt`, one helper on your own model (Haiku reuses the nearest word: basketball
   became hockey) with: "Read `sources/models/card-tag.md` and follow it for `.runs/morning/card-tags/batch-N.txt`. Answer
   with the JSON lines only." Their lines go to `.runs/morning/card-tags.jsonl`. All in, run
@@ -119,16 +118,15 @@ together, at most 10 running at once:
 - for each `.runs/morning/importance/batch-N.txt`, two helpers on your own model (Jesse, 2026-11-25: Sonnet), each on its
   own and with the same words: "Read `sources/models/owner.md`, then `sources/models/importance.md`, and follow the last for `.runs/morning/importance/batch-N.txt`. Answer with
   the JSON lines only." The first's lines go to `.runs/morning/importance.jsonl`, the second's to
-  `.runs/morning/importance-2.jsonl`. The lower of the two levels counts: never answer for them yourself.
+  `.runs/morning/importance-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - for each `.runs/morning/importance/news-batch-N.txt`, two helpers on your own model, each on its own and with the same
   words: "Read `sources/models/news-importance.md` and follow it for `.runs/morning/importance/news-batch-N.txt`. Answer with
   the JSON lines only." The first's lines go to `.runs/morning/news-importance.jsonl`, the second's to
-  `.runs/morning/news-importance-2.jsonl`. The lower level counts, and must-know needs both: never answer for them yourself.
+  `.runs/morning/news-importance-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - for each `.runs/morning/importance-moves/batch-N.txt`, two helpers on your own model, each on its own and with the same
   words: "Read `sources/models/owner.md`, `sources/models/importance.md`, `sources/models/news-importance.md` and `sources/models/importance-move.md`,
   and follow the last for `.runs/morning/importance-moves/batch-N.txt`. Answer with the JSON lines only." The first's lines go
-  to `.runs/morning/importance-move.jsonl`, the second's to `.runs/morning/importance-move-2.jsonl`. The lower level counts
-  and a card moves one step at most: never answer for them yourself.
+  to `.runs/morning/importance-move.jsonl`, the second's to `.runs/morning/importance-move-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - Once every helper's lines are in, run `python3 sources/scripts/event_photos.py keep` (it saves the picked
   photos), then `python3 sources/scripts/morning.py today`, then read
   `sources/models/standouts.md` and follow it yourself for `.runs/morning/today.txt` (today's

@@ -149,7 +149,7 @@ final class MapModel: ObservableObject {
                 self.spots.merge(found) { $1 }
                 self.today = TodayPlaces(events: self.today.events, spots: self.spots, asked: self.wanted)
                 // Warm the bubbles' pictures so each pops in with its photo, not empty glass.
-                POILogoCache.shared.prefetch(self.today.bubbles(now: TodayBubbleClock.now()).compactMap { $0.picture?.url })
+                POILogoCache.shared.prefetch(self.today.bubbles(now: TodayBubbleClock.now()).flatMap(\.pictures))
             } catch {
                 self?.asked.subtract(new)
                 self?.spotsFailed = true

@@ -92,6 +92,8 @@ struct SJMapView: View {
     @State private var zoom = MapZoom()
     /// Today's bubbles as drawn: merged where they touch at the zoom the camera last settled at.
     @State private var shown: [TodayBubble] = []
+    /// The stacks whose title shows: one that would cover another stack's cards or title hides (map cards, Luma's).
+    @State private var titled: Set<String> = []
     /// The open card and the camera moves it makes (MapFocus.swift).
     @State private var focus = MapFocus()
     @State private var path: [FeedCardItem] = []
@@ -186,7 +188,8 @@ struct SJMapView: View {
         Map(viewport: $viewport) {
             ForEvery(shown) { bubble in
                 MapViewAnnotation(coordinate: bubble.coordinate) {
-                    TodayEventBubble(bubble: bubble, zoom: zoom, selected: bubble.id == focus.selectedID) {
+                    TodayEventBubble(bubble: bubble, zoom: zoom, selected: bubble.id == focus.selectedID,
+                                     titled: titled.contains(bubble.id)) {
                         select(bubble)
                     }
                 }
@@ -247,13 +250,23 @@ struct SJMapView: View {
         let now = TodayBubbleClock.now()
         let bubbles = model.today.bubbles(now: now)
         let merged = map.map { map in
-            // Closer than a bead and a half: their time tags would run into each other.
+            // Closer than a card and a half: their cards would touch (the map-cards mock).
             TodayPlaces.merge(bubbles, at: bubbles.map { map.point(for: $0.coordinate) },
-                              within: zoom.bead * 1.5, now: now, first: model.today.asked?.id)
+                              within: zoom.side * 1.5, now: now, first: model.today.asked?.id)
         } ?? bubbles
+        // Titles: the open card's stack and the asked-for Event's keep theirs first, then the merge's order.
+        let first = { (b: TodayBubble) in b.id == focus.selectedID || b.event.id == model.today.asked?.id }
+        let titles = map.map { map in
+            MapCardStack.titled((merged.filter(first) + merged.filter { !first($0) }).map { b in
+                (b.id, map.point(for: b.coordinate), min(3, b.events.count), MapCardStack.titleSize(b, now: now))
+            }, side: zoom.side)
+        }
         // The Event on the open card, which it keeps however the bubbles merge or split.
         let onCard = selected.map { $0.events[min(max(focus.page, 0), $0.events.count - 1)].id }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) { shown = merged }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+            shown = merged
+            if let titles { titled = titles }
+        }
         openEvent(in: merged)
         #if DEBUG
         debugOpenBubble()

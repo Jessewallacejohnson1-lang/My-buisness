@@ -15,7 +15,7 @@ import SwiftUI
 import CoreLocation
 
 /// The still's frame: the middle of town, zoomed out to the town and its edges (happening-now 13: about 4.8 km either
-/// side, 2.1 km up and down), so an Event out of downtown gets its bubble too; the bubbles stay 36 pt.
+/// side, 2.1 km up and down), so an Event out of downtown gets its card too; the cards stay 34 pt.
 nonisolated enum NowMapFrame {
     static let center = CLLocationCoordinate2D(latitude: 45.56382, longitude: -94.3197)
     static let zoom = 11.2
@@ -72,7 +72,7 @@ struct SearchNowMap: View {
     private final class Slot { var frame: CGRect = .zero }
     /// What the map opens on: a tapped bubble's Event, or nothing.
     @State private var door = EventMapOpener(show: { _ in })
-    /// The bubbles at the still's zoom: 36 pt.
+    /// The map cards at the still's zoom: 34 pt.
     @State private var beads: MapZoom = {
         let zoom = MapZoom()
         zoom.update(NowMapFrame.zoom)
@@ -116,7 +116,7 @@ struct SearchNowMap: View {
         let spots = Dictionary(events.compactMap { e in e.spot?.coordinate.map { (e.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let all = TodayPlaces(events: events, spots: spots).bubbles(now: now)
         let merged = TodayPlaces.merge(all, at: all.map { NowMapFrame.point($0.coordinate, in: size) },
-                                       within: beads.bead, now: now)
+                                       within: beads.side, now: now)
         return merged.map { ($0, NowMapFrame.point($0.coordinate, in: size)) }
             .filter { CGRect(origin: .zero, size: size).contains($0.point) }
     }
@@ -138,21 +138,17 @@ struct SearchNowMap: View {
                     }
                 }
                 .overlay {
-                    // The bubbles' glass in its own container, so it draws inside the card: loose, Liquid Glass
-                    // drew over Search's field and pills as the card scrolled under them (happening-now 11).
-                    // Spacing 0: two bubbles never melt into one.
-                    GlassEffectContainer(spacing: 0) {
-                        ZStack {
-                            ForEach(bubbles, id: \.bubble.id) { b in
-                                TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
-                                    .position(b.point)
-                            }
+                    // The map's cards, no titles (map cards, BP app backlog 104).
+                    ZStack {
+                        ForEach(bubbles, id: \.bubble.id) { b in
+                            TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
+                                .position(b.point)
                         }
                     }
                 }
             .pictureGrows()
             // The day's chip and the expand button in Apple Maps' clear glass, the map showing through; inside the
-            // card's clip in their own container, as the bubbles' glass (happening-now 11). The card takes their tap.
+            // card's clip in their own container, as the map once drew its bubbles (happening-now 11). The card takes their tap.
             .overlay(alignment: .topLeading) {
                 GlassEffectContainer {
                     HStack(spacing: NowMapFrame.chipGap) {
@@ -227,9 +223,9 @@ struct SearchNowMap: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slot.frame = $0 }
         .task(id: width) { await makeShot() }
-        // Each bubble's picture, so it comes on with its photo, not the empty glass.
+        // Each bubble's picture, every card of a stack, so it comes on with its photos, not blank.
         .task(id: bubbles.map(\.bubble.id)) {
-            POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
+            POILogoCache.shared.prefetch(bubbles.flatMap(\.bubble.pictures))
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
             // `fits`: far enough out to show every bubble the card shows (happening-now 14); a tapped bubble's Event wins.

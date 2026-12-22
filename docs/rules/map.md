@@ -38,15 +38,17 @@ the one Event an Event page or a held Town card asked for, whatever its day (BP 
 - **`TodayPlaces`** — one bubble per exact spot, its events ordered on-now first
   (`TodayBubbleRules.order`); events without a spot stay off. `merge` folds bubbles that touch on
   screen into one, run when the camera settles (`onMapIdle`).
-- **`TodayBubbles`** — the photo bubble, since 2026-11-17 the iPhone Camera's record button (BP app
-  `references/map-glass-ring/`): a dark Liquid Glass ring, green while the event is on, the photo flat
-  in its middle at 0.845 of the button, a logo on white. Drawn at 46 pt and scaled
-  by the zoom: 36 pt zoomed out, 46 at the opening zoom (14.6), 72 two steps in. `MapZoom` carries
-  the zoom so a pinch redraws only the bubbles; the time tag keeps its size.
+- **`TodayBubbles`** — since 2026-12-22 Luma's map card (BP app backlog 104, `references/map-cards/`): a square
+  photo in a 2 pt white edge, 6.5 pt corners, the Event's title under it in SF Bold over a white halo, Apple's green
+  dot first while it's on, another day's day and "+2 more" under it in grey. Spots that touch stack, up to three
+  cards (`MapCardStack`): the front tilts 5° right, the next 5° left, a third upright over the top. A title that would
+  cover another stack's cards or title hides (`MapCardStack.titled`, worked out with the merge). Drawn at 40 pt and
+  scaled by the zoom: 34 pt zoomed out, 40 at the opening zoom (14.6), 64 two steps in. `MapZoom` carries the zoom so
+  a pinch redraws only the cards; the title keeps its size. No glass, no breath, no countdown.
 - **`MapEventCard`** — Airbnb's map card, measured off Mobbin: photo, then title (with Now), place,
   time, and the friends Going, or else the going count. Heart and close on the photo; it pages
   through a bubble's events, opening on the first one friends are Going to.
-- **Friends on the map** (BP app five-tabs 08) — a bubble shows friends Going to an Event there
+- **Friends on the map** (BP app five-tabs 08) — a card shows friends Going to an Event there
   today: up to two 20 pt faces on its top right, then "+3". They come with the Town feed's cards,
   so a friend with "Show my plans to friends" off never shows. Going, never anyone's location.
 - **Where an event is** — the morning job writes `club_events.lat,lng` from the source registry's
@@ -61,7 +63,7 @@ map no longer reads them for pins.
 
 ## Rules
 
-- **Live is for *now*, not "today".** A bubble breathes only while its event is on (`EventWhen`:
+- **Live is for *now*, not "today".** A card's green dot shows only while its event is on (`EventWhen`:
   `end_at`, else two hours after the start). Called off, or a game whose final is in, it's over.
 - **Realtime DELETE carries only the primary key.** A DELETE's `old_record` holds just `id`; match
   deletes by `id` (a full refetch is idempotent). `club_events` is `REPLICA IDENTITY FULL` and in the
@@ -91,6 +93,5 @@ map no longer reads them for pins.
   bottom sheet are gone (map reset). **Supersedes** the pin states, Google categories, black cluster
   bubbles and the Flighty pin card below the line in the archive.
 - Keep the light Mapbox style in Uber's colours. **Do not switch to satellite imagery.**
-- References: Airbnb's map card (map reset), the map-today bubble mock
-  (`references/map-today/pulse.html`) for its motion, and the record button (`references/map-glass-ring/`)
-  for its look.
+- References: Airbnb's map card (map reset), Luma's map (`references/map-cards/`) for the cards and their stacks; the
+  map-today mock and the record button (`references/map-glass-ring/`) were the round bubble's, before 2026-12-22.

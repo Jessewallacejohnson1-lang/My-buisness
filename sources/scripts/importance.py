@@ -40,12 +40,14 @@ import registry  # noqa: E402
 import run  # noqa: E402
 import write_judged  # noqa: E402
 from db import DbError  # noqa: E402
+from two_checks import agree, record_rest, told  # noqa: E402
 
 BATCH = 40
 SAVE = 100  # Events to a save: their ids are in its address
 LEVELS = (1, 2, 3, 4, 5)
 WEEKLY_MOST, CITY_LEAST = 3, 2
 MUST_KNOW_LEAST = 4
+LEVEL_Q = "How many of the town would make a point of going, 1 to 5?"  # the question Two-checks keeps with a split
 TITLE_MOST = 30  # a Big game's own title (game-card 39)
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
 NEWS_READINGS = ("news-importance.jsonl", "news-importance-2.jsonl")
@@ -238,15 +240,18 @@ def news_answers_in(text):
     return out
 
 
-def decide_news(news, first, second):
-    """{News id: (level, must-know)}: the lower level, and must-know only when both helpers say so, then a 4 at least (the
-    brief's rule 3: a level 1 would reach only followers). One either left out waits."""
+def decide_news(news, first, second, record=None):
+    """{News id: (level, must-know)}: the lower level (Two-checks' `lower`), and must-know only when both helpers say so
+    (`both`), then a 4 at least (the brief's rule 3: a level 1 would reach only followers). One either left out waits.
+    `record` gets each settle's split row."""
     out = {}
     for n in news:
-        if n["id"] in first and n["id"] in second:
-            must = first[n["id"]][1] and second[n["id"]][1]
-            level = min(first[n["id"]][0], second[n["id"]][0])
-            out[n["id"]] = (max(level, MUST_KNOW_LEAST) if must else level, must)
+        i = n["id"]
+        if i in first and i in second:
+            level = agree(LEVEL_Q, i, told(first[i][0], second[i][0]), settle="lower", agent="news importance", record=record)
+            must = agree("Must everyone in town know it?", i, told(first[i][1], second[i][1]), agent="news must-know",
+                         record=record)
+            out[i] = (max(level, MUST_KNOW_LEAST) if must else level, must)
     return out
 
 
@@ -264,15 +269,18 @@ def is_meeting(row):
     return "town_meetings" in (row.get("interests") or []) or "meeting" in (row.get("what") or "").lower()
 
 
-def decide(events, first, second, city=None):
+def decide(events, first, second, city=None, record=None):
     """{Event id: level}, each line's other dates too: the lower of the two helpers' levels, held. `city`: the City's Events as
     the tagger left them, by id; without it (before they are tagged) a City's 1 stands. A line either helper left out isn't
-    there, nor is a City's 1 the tagger hasn't read: both wait."""
+    there, nor is a City's 1 the tagger hasn't read: both wait. The lower level is Two-checks' `lower`; `record` gets each
+    settle's split row."""
     out = {}
     for e in events:
         if e["id"] not in first or e["id"] not in second:
             continue
-        level, meeting = min(first[e["id"]], second[e["id"]]), True
+        level = agree(LEVEL_Q, e["id"], told(first[e["id"]], second[e["id"]]), settle="lower", agent="importance",
+                      record=record)
+        meeting = True
         if city is not None and e.get("city") and level < CITY_LEAST:
             meeting = is_meeting(city.get(e["id"]))
             if meeting is None:
@@ -324,9 +332,11 @@ def news_lines(run_, dry_run):
     if not news:
         return []
     first, second = news_readings(run_.folder)
-    by_id = decide_news(news, first, second)
+    splits = []
+    by_id = decide_news(news, first, second, splits.append)
     if not dry_run:
         save_news(run_.db, by_id)
+        record_rest(run_.db, splits)
     n = collections.Counter(v[0] for v in by_id.values())
     both = [i for i in (x["id"] for x in news) if i in first and i in second]
     same = sum(first[i][0] == second[i][0] for i in both)
@@ -374,10 +384,12 @@ def kept_lines(run_, dry_run):
     first, second = readings(run_.folder)
     cities = [e["id"] for e in events if e.get("city")]
     rows = run_.db.rest("GET", f"club_events?select=id,interests,interests_tagged_at,what&id=in.({','.join(cities)})") or [] if cities else []
-    by_id = decide(events, first, second, {r["id"]: r for r in rows})
+    splits = []
+    by_id = decide(events, first, second, {r["id"]: r for r in rows}, splits.append)
     titles = big_titles(events, by_id, run_.folder)
     if not dry_run:
         save(run_.db, by_id)
+        record_rest(run_.db, splits)
         for i, title in titles.items():  # never over the school's own name for it
             run_.db.rest("PATCH", f"club_events?id=eq.{i}&occasion=is.null", {"occasion": title}, prefer="return=minimal")
     n = collections.Counter(by_id.values())
@@ -411,9 +423,13 @@ def selftest():
     events = [ev("a"), ev("b"), ev("c", same=["c2"]), ev("w", weekly=True), ev("d"), ev("e")]
     first = {"a": 4, "b": 5, "c": 2, "w": 5, "d": 3}
     second = {"a": 5, "b": 5, "c": 3, "w": 4, "e": 3}
-    got = decide(events, first, second)
+    rows = []
+    got = decide(events, first, second, record=rows.append)
     ok(got == {"a": 4, "b": 5, "c": 2, "c2": 2, "w": 3},
        f"the lower level wins, a 5 needs both, weekly holds at 3, other dates too, one left out waits: {got}")
+    ok([(r["agent"], r["item"], r["settle"], r["verdict"], r["split"]) for r in rows]
+       == [("importance", "a", "lower", 4, True), ("importance", "b", "lower", 5, False), ("importance", "c", "lower", 2, True),
+           ("importance", "w", "lower", 4, True)], f"settled by Two-checks' lower, each split kept: {rows}")
     ok(agreement(events, first, second) == (4, 1), "agreement is on the lines both rated")
     city = [ev("Pilates Class", city=True), ev("EDA", city=True), ev("Board Game Night", city=True), ev("Late", city=True), ev("Mass")]
     ones, row = {e["id"]: 1 for e in city}, lambda *i, what="": {"interests": list(i), "interests_tagged_at": "x", "what": what}
@@ -455,6 +471,8 @@ def selftest():
            f"a save per level, never over a level it has: {w}")
         ok("(5/4/3/2/1: 0/0/2/1/0)" in lines[0] and "2 of 2 lines (100%)" in lines[0] and keep(r) == lines
            and len(db.writes("club_events")) == 2, f"a finish run again neither writes nor counts twice: {lines}")
+        ok(sorted(x["item"] for c in db.calls if c[1] == "rpc/record_two_check_splits" for x in c[2]["p_rows"]) == ["p", "r3"],
+           "the splits are sent with the levels, once")
 
     # Big games (game-card 39): a game says the school's name for it and its homecoming; a 4 or 5 keeps a helper's title.
     g = lambda i, **more: {"id": i, "title": i, "source_name": "Bound", "club_id": None, "submitted_by": None, "clubs": None,
@@ -479,8 +497,12 @@ def selftest():
     news = [{"id": i, "title": i} for i in ("snow", "deal", "late", "one", "low")]
     first = {"snow": (4, True), "deal": (3, False), "one": (3, True), "low": (1, True)}
     second = {"snow": (5, True), "deal": (2, False), "late": (3, False), "one": (3, False), "low": (5, True)}
-    ok(decide_news(news, first, second) == {"snow": (4, True), "deal": (2, False), "one": (3, False), "low": (4, True)},
+    rows = []
+    ok(decide_news(news, first, second, rows.append) == {"snow": (4, True), "deal": (2, False), "one": (3, False), "low": (4, True)},
        f"News: the lower level, must-know only from both: {decide_news(news, first, second)}")
+    ok([(r["agent"], r["item"], r["settle"]) for r in rows if r["split"]]
+       == [("news importance", "snow", "lower"), ("news importance", "deal", "lower"), ("news must-know", "one", "both"),
+           ("news importance", "low", "lower")], f"News: the level by lower, must-know by both, each split kept: {rows}")
     ok(news_answers_in('{"id": "a", "importance": 4, "must_know": true}\n{"id": "b", "importance": 4}\n'
                        '{"id": "c", "importance": 4, "must_know": "yes"}\n{"id": "d", "importance": 0, "must_know": false}') == {"a": (4, True)},
        "a News answer needs a level and a yes or no")
@@ -510,6 +532,8 @@ def selftest():
            f"News saved with its must-know, never over a level it has: {w}")
         ok("rated 1 News" in lines[0] and "must-know: 1" in lines[0] and lines[1] == "- must-know: snow" and keep(r) == lines
            and len(db.writes("board_items")) == 1, f"the report names each must-know; a second finish writes nothing: {lines}")
+        ok([x["agent"] for c in db.calls if c[1] == "rpc/record_two_check_splits" for x in c[2]["p_rows"]]
+           == ["news importance", "news must-know"], "the News's splits are sent with its levels")
 
     with tempfile.TemporaryDirectory() as tmp:
         class Down:
