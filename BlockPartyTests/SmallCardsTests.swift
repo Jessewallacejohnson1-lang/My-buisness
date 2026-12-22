@@ -50,6 +50,56 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertEqual(big(cards), ["a", "b"])
     }
 
+    /// A place's cover never fills the square: the host's logo does, as on its Event page; the host's logo goes before
+    /// the place's; a place host's photo is its cover too (town-feed 100, Mission Nutrition at Holdingford High School).
+    func testTheSquareNeverShowsAPlacesCover() {
+        let coverURL = URL(string: "https://example.com/pressbox.webp")!
+        let cover = FeedCardImageSource.placePhoto(coverURL, credit: nil)
+        let hostLogo = URL(string: "https://example.com/mission.png")!
+        var item = card("hydration", cover)
+        item.place = cover
+        item.placeCover = true
+        item.host = FollowRow(targetType: .place, targetId: "m", name: "Mission Nutrition", kind: nil,
+                              picture: hostLogo.absoluteString, pictureKind: "logo")
+        XCTAssertNil(item.smallSquare.photo)
+        XCTAssertEqual(item.smallSquare.logo, hostLogo)
+
+        // A place host with only its photo: no picture, the first letter.
+        item.host = FollowRow(targetType: .place, targetId: "h", name: "Holdingford High School", kind: nil,
+                              picture: coverURL.absoluteString, pictureKind: "photo")
+        XCTAssertNil(item.smallSquare.photo)
+        XCTAssertNil(item.smallSquare.logo)
+
+        // A Group with no picture of its own falls to its place's photo: that is a cover too.
+        item.host = FollowRow(targetType: .club, targetId: "g", name: "Huskers Boosters", kind: nil,
+                              picture: nil, pictureKind: nil)
+        item.hostPicture = PlacePicture(url: coverURL, kind: .photo)
+        XCTAssertNil(item.smallSquare.photo)
+
+        // A neighbour's own photo still shows.
+        let face = URL(string: "https://example.com/sam.jpg")!
+        item.host = FollowRow(targetType: .profile, targetId: "s", name: "Sam", kind: nil,
+                              picture: face.absoluteString, pictureKind: "photo")
+        XCTAssertEqual(item.smallSquare.photo, face)
+
+        // The place has only a logo: the host's logo still comes first.
+        let schoolLogo = PlacePicture(url: URL(string: "https://example.com/huskers.png")!, kind: .logo)
+        var logoOnly = card("logo", .placeLogo(schoolLogo))
+        logoOnly.place = .placeLogo(schoolLogo)
+        XCTAssertEqual(logoOnly.smallSquare.logo, schoolLogo.url)
+        logoOnly.host = FollowRow(targetType: .place, targetId: "m", name: "Mission Nutrition", kind: nil,
+                                  picture: hostLogo.absoluteString, pictureKind: "logo")
+        XCTAssertEqual(logoOnly.smallSquare.logo, hostLogo)
+
+        // Its own photo, a scene of its kind and its place's photo that is no cover still show.
+        let own = card("own", .eventPhoto(URL(string: "https://example.com/own.jpg")!))
+        XCTAssertEqual(own.smallSquare.photo, URL(string: "https://example.com/own.jpg"))
+        var scene = card("scene", cover)
+        scene.place = cover
+        scene.scene = true
+        XCTAssertEqual(scene.smallSquare.photo, coverURL)
+    }
+
     /// Going sits under the poster, and an Event shown there leaves the list below.
     func testGoingSitsUnderThePosterAndLeavesTheListBelow() {
         let entries = [card("a"), card("b"), card("c")].map { TownFeedEntry(card: $0, leavesAt: .distantFuture) }

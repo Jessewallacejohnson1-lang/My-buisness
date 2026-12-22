@@ -60,6 +60,7 @@ enum SampleAnswers {
         case "rpc/my_follows": FollowingPage.sampleRows
         case "rpc/follow_card": [followCard(type: args["p_type"] as? String, id: args["p_id"] as? String)]
         case "rpc/get_profile": [profile(user, you: you)]
+        case "rpc/get_person_posts": personPosts(user, you: you, now: now)
         // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27).
         case "town_profiles" where LaunchFlags.value(.birthday) != nil:
             [["user_id": you ?? "", "interests": [] as [Any], "birthday": LaunchFlags.value(.birthday) ?? ""]]
@@ -201,6 +202,21 @@ enum SampleAnswers {
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
                 "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/"]
+    }
+
+    /// A Profile's posts (backlog 71), under `-town-posts`: the two sample posts as that person's own, yours as Jesse's
+    /// (the posting card's sample name); without it none, so the empty states show.
+    private static func personPosts(_ user: String?, you: String?, now: Date) -> [[String: Any]] {
+        guard LaunchFlags.has(.townPosts) else { return [] }
+        let neighbor = (Neighbor.samples + Neighbor.sampleSuggestions).first { $0.id == user }
+        let who: [String: Any] = neighbor.map { ["id": $0.id, "name": $0.displayName, "photo": $0.avatarUrl ?? NSNull()] }
+            ?? ["id": user ?? you ?? "", "name": "Jesse", "photo": NSNull()]
+        return TownFixtures.postRows(now: now).map { row in
+            var row = row
+            row["id"] = "\(row["id"] ?? "")-\(user ?? "you")"
+            row["poster"] = (row["poster"] as? [String: Any] ?? [:]).merging(who) { _, new in new }
+            return row
+        }
     }
 
     /// A friend tap's answer: where the two of you now stand.

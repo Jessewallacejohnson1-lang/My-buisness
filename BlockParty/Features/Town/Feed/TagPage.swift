@@ -19,57 +19,36 @@ struct TagRoute: Hashable {
 struct TagPage: View {
     let tag: String
     @Environment(TownFeed.self) private var feed
-    /// nil until the first read answers.
-    @State private var posts: [TownPost]?
-    @State private var failed = false
+    @State private var posts: PostsRead
+
+    init(tag: String) {
+        self.tag = tag
+        _posts = State(initialValue: PostsRead { try await CommunityAPI(.app).tagPosts(tag) })
+    }
 
     var body: some View {
+        let shown = posts.shown(feed)
         ZStack(alignment: .top) {
             Hue.paper.ignoresSafeArea()
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(shown, id: \.id) { post in
-                        // Not interested or Report folds the post into the Town feed's Undo line, then away.
-                        if let hide = feed.hides.undo, hide.id == post.id {
-                            FeedUndoLine(hide: hide, feed: feed)
-                        } else {
-                            FeedPostCard(post: post)
-                        }
-                    }
-                }
-                .padding(.top, PageMetric.bar + 8)
-                .animation(Motion.sheet, value: feed.hides.undo)
-                .animation(Motion.sheet, value: feed.hides.hiddenIDs)
+                PostRows(posts: shown)
+                    .padding(.top, PageMetric.bar + 8)
             }
             // Pull to read again; also the way to retry a failed read.
-            .refreshable { await read() }
+            .refreshable { await posts.load() }
             // Drawn last so it sits over the posts, read first so Back comes first.
             FriendsTitleBar(title: "#" + tag, titleUnder: true).accessibilitySortPriority(1)
         }
         // A read that failed with nothing to show: the Town feed's words for it. Nothing while it reads (no spinner on
         // content), and an empty answer stays blank under the title.
         .overlay {
-            if failed && shown.isEmpty {
+            if posts.failed && shown.isEmpty {
                 ContentUnavailableView("Couldn't load", systemImage: "number",
                                        description: Text(FeedStateCopy.retryMessage))
                     .allowsHitTesting(false)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task { if posts == nil { await read() } }
-    }
-
-    /// The posts, less any you took out or deleted since the read.
-    private var shown: [TownPost] {
-        (posts ?? []).filter { !feed.hides.isHidden(id: $0.id, host: "") }
-    }
-
-    private func read() async {
-        do {
-            posts = try await CommunityAPI(.app).tagPosts(tag)
-            failed = false
-        } catch {
-            failed = true
-        }
+        .task { if posts.posts == nil { await posts.load() } }
     }
 }

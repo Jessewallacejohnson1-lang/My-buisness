@@ -433,6 +433,8 @@ nonisolated enum Hue {
     static let glassGroundMid  = Color(hex: 0x2A2F66)
     static let glassGroundFoot = Color(hex: 0x1C2447)
     static let glassMonth      = Color(hex: 0xFFA79C)
+    /// An `@` name or `#` tag in a post on glass (backlog 71, the mock's pale blue): Instagram's blue goes dark there.
+    static let glassLink       = Color(hex: 0x9FD3EC)
     /// The black over the blurred picture, so white words read on it (the mock's brightness 0.62).
     static let glassScrim      = Color(hex: 0x000000)
     /// The share sheet's Messages, WhatsApp and Messenger buttons (BP app share-sheet 01): each app's own colours,
