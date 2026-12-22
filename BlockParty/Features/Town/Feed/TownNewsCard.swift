@@ -485,23 +485,8 @@ struct StripWords: View {
     var body: some View {
         styled
             .lineLimit(open ? nil : PostCardMetric.lines)
-            .mask {
-                // On glass: clear where "… more" sits, faded over the 26 pt before it.
-                Rectangle().overlay(alignment: .bottomTrailing) {
-                    if hides && glass != nil {
-                        HStack(spacing: 0) {
-                            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                                .frame(width: PostCardMetric.moreFade)
-                            more.hidden()
-                                .padding(.leading, PostCardMetric.moreGap)
-                                .background(.black)
-                        }
-                        .fixedSize()
-                        .blendMode(.destinationOut)
-                    }
-                }
-                .compositingGroup()
-            }
+            // On glass only, so white cards in the Town feed's scroll take no extra pass.
+            .modifier(MoreFade(on: hides && glass != nil, more: more))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
             .background(alignment: .top) {
                 styled.hidden()
@@ -548,6 +533,33 @@ struct StripWords: View {
 
     private var more: some View {
         Text("… more").appleFont(size)
+    }
+
+    /// The words cleared where "… more" sits, faded over the 26 pt before it: on glass there's no white to cover them.
+    private struct MoreFade<More: View>: ViewModifier {
+        let on: Bool
+        let more: More
+
+        func body(content: Content) -> some View {
+            if on {
+                content.mask {
+                    Rectangle().overlay(alignment: .bottomTrailing) {
+                        HStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: PostCardMetric.moreFade)
+                            more.hidden()
+                                .padding(.leading, PostCardMetric.moreGap)
+                                .background(.black)
+                        }
+                        .fixedSize()
+                        .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+                }
+            } else {
+                content
+            }
+        }
     }
 
     private var styled: some View {

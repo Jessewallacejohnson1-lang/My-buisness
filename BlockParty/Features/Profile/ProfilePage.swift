@@ -297,11 +297,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         case .groups:
                             if let findGroups, face.groups.isEmpty {
                                 // Liked's empty line and Find button, then Start a group and Groups to join.
-                                Text("No Groups yet")
-                                    .font(.sans(15))
-                                    .foregroundStyle(Hue.inkSecondary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
+                                emptyLine("No Groups yet")
                                 FindButton(title: "Find Groups", action: findGroups)
                                     .padding(.horizontal, YouMetric.findSide - ProfileMetric.pictureSide)
                                     .padding(.top, AgendaMetric.findAbove)
@@ -486,8 +482,9 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             sent.asPlace || posts.shown(feed).contains { $0.id == sent.id } ? nil : sent
         }
         if let sending {
-            // Its tap reopens New post from Town; here it only shows the post on its way.
+            // Its tap reopens New post from Town; here it only shows the post on its way, so it takes no touch.
             PostingPostCard(sent: sending) {}
+                .allowsHitTesting(false)
                 .padding(.horizontal, -ProfileMetric.pictureSide)
                 .padding(.top, ProfileMetric.tabsToPage)
         }

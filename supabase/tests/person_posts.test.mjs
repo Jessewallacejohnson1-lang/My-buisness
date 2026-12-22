@@ -88,3 +88,13 @@ test('Not interested, a mute and a block keep them off, as in the Town feed', as
   await db.exec('delete from private.blocks');
   assert.deepEqual(await ids(ME, YOU), [a, b]);
 });
+
+test('a post carries its comment count, as the Town feed\'s', async () => {
+  await db.exec('reset role; delete from public.event_comments; delete from public.club_events');
+  const p = await posted(ME, 'Who has a sled?', 1);
+  await db.query(`insert into public.event_comments (event_id, user_id, body, status) values ($1, $2, 'Me!', 'shown')`, [p, PAL]);
+  await as('authenticated', YOU);
+  const [row] = (await db.query(`select poster->>'comments' as comments from public.get_person_posts($1)`, [ME])).rows;
+  await db.exec('reset role');
+  assert.equal(row.comments, '1');
+});
