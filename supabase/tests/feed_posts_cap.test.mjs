@@ -51,3 +51,40 @@ test('a Feed reads your own and followed posts, then the newest 200 of everyone 
   assert.deepEqual([...out].sort(), others.slice(0, 200).sort(),
                    'signed out, the newest 200 of all: the older posts of the week drop out');
 });
+
+// Town-feed 101: a post's fair turn, as an Event's (feed-learns 23). Until 5 neighbours have seen it, 1 reader in 4 who
+// doesn't follow its poster gives it 2 points, once 10 neighbours read the Feed that week.
+test('until 5 neighbours have seen it, 1 reader in 4 gives a stranger\'s post 2 points, once 10 read the Feed that week', async () => {
+  await db.exec('reset role; delete from public.club_events; delete from public.feed_actions');
+  const inSlice = async (post, reader) => (await db.query(
+    `select ('x' || substr(md5($1::text || ':' || $2::text), 1, 8))::bit(32)::bigint / 4294967296.0 < 0.25 as yes`,
+    [post, reader])).rows[0].yes;
+  // Two strangers' posts: `lifted` in ME's quarter, `plain` not and an hour newer, so it leads without a turn.
+  let lifted, plain;
+  for (let i = 0; !lifted || !plain; i++) {
+    const id = await posted(STRANGERS[i % 2], i % 2 ? 2 : 3);
+    if (i % 2 === 0 && !lifted && await inSlice(id, ME)) lifted = id;
+    if (i % 2 === 1 && !plain && !await inSlice(id, ME)) plain = id;
+  }
+  await db.query(`delete from public.club_events where id <> all($1::uuid[])`, [[lifted, plain]]);
+  const order = async (who) => {
+    await db.exec(`reset role; set role authenticated`);
+    await db.query(`select set_config('request.jwt.claims', $1, false)`,
+                   [JSON.stringify({ sub: who, role: 'authenticated', is_anonymous: false })]);
+    const rows = (await db.query(`select id from public.get_town_feed(now(), true) where kind = 'post'`)).rows.map((r) => r.id);
+    await db.exec('reset role');
+    return rows;
+  };
+  const view = (who, item, hours = 1) => db.query(
+    `insert into public.feed_actions (user_id, item_id, action, at) values ($1, $2, 'view', now() - make_interval(hours => $3))`,
+    [who, item, hours]);
+  assert.deepEqual(await order(ME), [plain, lifted], 'nobody reads the Feed this week: no small group, the newer leads');
+  const readers = Array.from({ length: 10 }, (_, i) => `00000000-0000-0000-0000-0000000101${String(i).padStart(2, '0')}`);
+  await people(db, ...readers);
+  for (const r of readers.slice(0, 9)) await view(r, plain);
+  assert.deepEqual(await order(ME), [plain, lifted], '9 readers this week: still none');
+  await view(readers[9], plain);
+  assert.deepEqual(await order(ME), [lifted, plain], 'the 10th: the post in ME\'s quarter gets its 2 points');
+  for (const r of readers.slice(0, 5)) await view(r, lifted);
+  assert.deepEqual(await order(ME), [plain, lifted], '5 neighbours have seen it: its turn is over');
+});
