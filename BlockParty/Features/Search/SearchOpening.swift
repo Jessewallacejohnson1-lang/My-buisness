@@ -46,6 +46,9 @@ nonisolated enum OpeningMetric {
     /// The glass's foot: a hairline, white at 45%.
     static let glassLine: CGFloat = 0.5
     static let glassLineWhite: Double = 0.45
+    /// Its top: a lit rim, white at 35%.
+    static let glassRim: CGFloat = 1
+    static let glassRimWhite: Double = 0.35
     static let wordsTop: CGFloat = 20
     static let wordsSide: CGFloat = 22
     static let wordsFoot: CGFloat = 16
@@ -356,13 +359,17 @@ private struct ForYouCard: View {
                 .fill(.ultraThinMaterial)
                 .overlay(Color.black.opacity(OpeningMetric.glassTint))
         }
+        // The mock's lit rim along the glass's top.
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(.white.opacity(OpeningMetric.glassRimWhite))
+                .frame(height: OpeningMetric.glassRim)
+        }
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(.white.opacity(OpeningMetric.glassLineWhite))
                 .frame(height: OpeningMetric.glassLine)
         }
-        // Over the photo while it grows under a press.
-        .zIndex(1)
     }
 
     /// The photo from the glass's foot to the card's, filled, or whole when it's a flyer.
