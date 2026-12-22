@@ -1027,8 +1027,8 @@ struct BusinessAsk: View {
 
 /// The business question's logos (business-accounts 29, mock v4 look A): the Town's 40 best-known, 58 pt, bare and at
 /// full strength, 5 rows of 8, 18 pt apart and 12 pt between rows, each row sliding sideways the other way from the one
-/// above (one loop in 38 s, every third row 46 s), the band's top and bottom 22% fading to white. They show once all
-/// are in. Reduce Motion holds them still; VoiceOver skips them.
+/// above (one loop in 38 s, every third row 46 s), the band's top and bottom 22% fading to white. They show together
+/// once all are in, as Search's wait for all. Reduce Motion holds them still; VoiceOver skips them.
 struct QuestionLogoRows: View {
     static let side: CGFloat = 58
     static let pitch: CGFloat = 76
@@ -1081,7 +1081,6 @@ struct QuestionLogoRows: View {
                            startPoint: .top, endPoint: .bottom)
         }
         .opacity(ready ? 1 : 0)
-        .animation(.easeOut(duration: 0.3), value: ready)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
