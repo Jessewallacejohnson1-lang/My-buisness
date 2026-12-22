@@ -113,7 +113,8 @@ struct WhatsHappeningPage: View {
                             .accessibilityAddTraits(.isHeader)
                             ForEach(day.events) { event in
                                 SmallEventCard(item: event.item, now: now,
-                                               onShare: { ShareCenter.shared.present(.event(event.item)) }, timeOnly: true)
+                                               onShare: { ShareCenter.shared.present(.event(event.item)) }, timeOnly: true,
+                                               anyDay: true)
                             }
                         }
                     }

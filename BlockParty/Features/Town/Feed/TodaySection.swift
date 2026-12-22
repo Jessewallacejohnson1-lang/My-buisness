@@ -91,13 +91,17 @@ extension TodaySection {
 
     /// A today row's when line without its day, as Luma's rows say it: "Today · 1 PM" says "1 PM", "Tonight · 7 PM ·
     /// 21+" says "7 PM · 21+". A countdown, Now, or a line with no time keeps its words.
-    static func timeAlone(_ line: FeedWhenLine) -> FeedWhenLine {
+    /// `anyDay`: under a dated day line (the Town page's "Sunday / Dec 27", BP app backlog 102), "Tomorrow · 5 PM" and
+    /// "Sun, Dec 27 · 10 AM" say "5 PM" and "10 AM" too.
+    static func timeAlone(_ line: FeedWhenLine, anyDay: Bool = false) -> FeedWhenLine {
         let parts = line.text.components(separatedBy: " · ")
-        guard parts.count > 1, ["Today", "Tonight"].contains(parts[0]) else { return line }
+        let dated = anyDay && (parts[0] == "Tomorrow" || parts[0].wholeMatch(of: /(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}/) != nil)
+        guard parts.count > 1, ["Today", "Tonight"].contains(parts[0]) || dated else { return line }
         var spoken = line.spoken
         for day in ["Today at ", "Tonight at ", "Today, ", "Tonight, "] where spoken.hasPrefix(day) {
             spoken = String(spoken.dropFirst(day.count))
         }
+        if dated, let at = spoken.range(of: " at ") { spoken = String(spoken[at.upperBound...]) }
         return FeedWhenLine(text: parts.dropFirst().joined(separator: " · "), spoken: spoken)
     }
 

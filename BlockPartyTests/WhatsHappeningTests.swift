@@ -54,6 +54,18 @@ final class WhatsHappeningTests: XCTestCase {
         XCTAssertEqual(days.flatMap { $0.events.map(\.id) }, (22...28).map { "d\($0)" })
     }
 
+    /// A row under a dated day line says the time alone, whatever its day; Today's rows keep a dated line.
+    func testRowsUnderADayLineSayTheTimeAlone() {
+        let line = { (text: String, spoken: String) in
+            TodaySection.timeAlone(FeedWhenLine(text: text, spoken: spoken), anyDay: true)
+        }
+        XCTAssertEqual(line("Sat, Dec 26 · 5 PM", "Saturday, December 26 at 5 PM"), FeedWhenLine(text: "5 PM", spoken: "5 PM"))
+        XCTAssertEqual(line("Tomorrow · 5 PM · Kids", "Tomorrow at 5 PM, Kids").text, "5 PM · Kids")
+        XCTAssertEqual(line("Today · 1 PM", "Today at 1 PM").text, "1 PM")
+        XCTAssertEqual(line("Sat, Dec 26", "Saturday, December 26").text, "Sat, Dec 26", "a day alone keeps its words")
+        XCTAssertEqual(TodaySection.timeAlone(FeedWhenLine(text: "Sat, Dec 26 · 5 PM", spoken: "")).text, "Sat, Dec 26 · 5 PM")
+    }
+
     /// "Today / Tuesday", "Tomorrow / Wednesday", then "Thursday / Dec 24".
     func testDayLineWords() {
         let now = town("2026-12-22 08:00")

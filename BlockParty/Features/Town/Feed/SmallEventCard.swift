@@ -175,6 +175,8 @@ struct SmallEventCard: View {
     var school: SmallCardSchool? = nil
     /// Under "Today / Sunday ›" and on the Today page (BP app town-feed 96): the when line without its day, as Luma's.
     var timeOnly = false
+    /// With `timeOnly`, under a dated day line (the Town page, BP app backlog 102): any day's words go.
+    var anyDay = false
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -345,7 +347,7 @@ struct SmallEventCard: View {
 
     /// Its when line at `now`; under Today, without its day (`timeOnly`).
     private func when(at now: Date) -> FeedWhenLine? {
-        item.cardWhen(at: now).map { timeOnly ? TodaySection.timeAlone($0) : $0 }
+        item.cardWhen(at: now).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }
     }
 
     /// The when and place words, and their glyphs: the Town feed's greys, a school page's light on its colour.
