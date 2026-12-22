@@ -10,9 +10,10 @@ begin
   alter table public.club_events enable trigger club_events_moved;
 end $$;
 insert into public.board_items (id, title, blurb, category, source_name, source_url, status,
-  published_at, fetched_at, place_entry_id, post_words, posted_at) values
-  ('c6bb7843-f1ee-58a6-be64-d55cdcc22df1'::uuid, 'Hailey wins Chamber Rising Star award', 'Golden Hour Tanning''s Hailey was honoured at the St. Joe Chamber Annual Celebration.', 'business', 'Golden Hour Tanning',
-   'https://www.facebook.com/permalink.php?story_fbid=pfbid0uncaYnhm85Vm35fc6CEebNDKxHeGwRHBkk7QEZbeES4M2gtamQAdD6ss6HK9DWKel&id=61568532076427', 'published', now(), now(), 'golden-hour-tanning', 'Congratulations to Hailey on receiving the Rising Star award at the St. Joe Chamber Annual Celebration ⭐️. We are so proud of your work in the community and with your clients!', '2026-12-18T02:04:54.000Z'::timestamptz)
+  published_at, fetched_at, place_entry_id, post_words, posted_at)
+select 'c6bb7843-f1ee-58a6-be64-d55cdcc22df1'::uuid, 'Hailey wins Chamber Rising Star award', 'Golden Hour Tanning''s Hailey was honoured at the St. Joe Chamber Annual Celebration.', 'business', 'Golden Hour Tanning',
+   'https://www.facebook.com/permalink.php?story_fbid=pfbid0uncaYnhm85Vm35fc6CEebNDKxHeGwRHBkk7QEZbeES4M2gtamQAdD6ss6HK9DWKel&id=61568532076427', 'published', now(), now(), 'golden-hour-tanning', 'Congratulations to Hailey on receiving the Rising Star award at the St. Joe Chamber Annual Celebration ⭐️. We are so proud of your work in the community and with your clients!', '2026-12-18T02:04:54.000Z'::timestamptz
+where exists (select 1 from storage.objects where bucket_id = 'places' and name = 'st-joseph/news/news-90d320d74f.webp')
 on conflict do nothing;
 insert into public.place_photos (entry_id, news_id, town, url, source_url, kind, status, width, height)
 select 'golden-hour-tanning', 'c6bb7843-f1ee-58a6-be64-d55cdcc22df1'::uuid, 'st-joseph', 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/news/news-90d320d74f.webp', 'https://www.facebook.com/permalink.php?story_fbid=pfbid0uncaYnhm85Vm35fc6CEebNDKxHeGwRHBkk7QEZbeES4M2gtamQAdD6ss6HK9DWKel&id=61568532076427', 'news', 'live', 526, 526
@@ -23,15 +24,16 @@ select 'c6bb7843-f1ee-58a6-be64-d55cdcc22df1'::uuid, 'popular on Facebook; two c
 where exists (select 1 from public.board_items where id = 'c6bb7843-f1ee-58a6-be64-d55cdcc22df1'::uuid)
 on conflict (news_id) do nothing;
 insert into public.board_items (id, title, blurb, category, source_name, source_url, status,
-  published_at, fetched_at, place_entry_id, post_words, posted_at) values
-  ('21319300-b35f-50fb-8a23-46e892a032d4'::uuid, 'Fiona Smith qualifies for Olympic Trials', 'The former CSB national champion made it in her first marathon, Dec. 6 in Sacramento.', 'campus', 'CSB Athletic Activities',
+  published_at, fetched_at, place_entry_id, post_words, posted_at)
+select '21319300-b35f-50fb-8a23-46e892a032d4'::uuid, 'Fiona Smith qualifies for Olympic Trials', 'The former CSB national champion made it in her first marathon, Dec. 6 in Sacramento.', 'campus', 'CSB Athletic Activities',
    'https://www.facebook.com/CSBAthletics/posts/pfbid02YhndpJ36jr2bNtDNR1CcnHSsSQ7vfLbHSCxxSXKjptZbcZJAndS6b4vNs4Hpjd6Xl', 'published', now(), now(), 'activities-athletic-csb', 'Former CSB multi-time national champion Fiona Smith qualified for the Olympic Trials in her first marathon on Dec. 6 in Sacramento! 
 
 Read about the standout distance runner in today''s Magnifi Financial Bennie Feature! 
 
 STORY: https://gobennies.com/news/2026/12/15/cross-country-former-csb-multi-time-national-champion-fiona-smith-qualifies-for-olympic-trials.aspx
 
-#GoBennies', '2026-12-15T16:43:48.000Z'::timestamptz)
+#GoBennies', '2026-12-15T16:43:48.000Z'::timestamptz
+where exists (select 1 from storage.objects where bucket_id = 'places' and name = 'st-joseph/news/news-d89e480cdd.webp')
 on conflict do nothing;
 insert into public.place_photos (entry_id, news_id, town, url, source_url, kind, status, width, height)
 select 'activities-athletic-csb', '21319300-b35f-50fb-8a23-46e892a032d4'::uuid, 'st-joseph', 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/news/news-d89e480cdd.webp', 'https://www.facebook.com/CSBAthletics/posts/pfbid02YhndpJ36jr2bNtDNR1CcnHSsSQ7vfLbHSCxxSXKjptZbcZJAndS6b4vNs4Hpjd6Xl', 'news', 'live', 590, 332
