@@ -39,7 +39,7 @@ nonisolated enum OpeningMetric {
     static let cardCorner: CGFloat = 26
     static let cardGap: CGFloat = 10
     /// The card's top is glass as tall as its words (BP app backlog 103, Jesse's mock C): the photo whole from its
-    /// foot to the card's, the same photo blurred behind both, frosted by the glass.
+    /// foot to the card's, the same photo blurred behind both, tinted darker under the words.
     static let blur: CGFloat = 34
     static let blurOut: CGFloat = 60
     static let glassTint: Double = 0.26
@@ -352,13 +352,10 @@ private struct ForYouCard: View {
         .padding(.horizontal, OpeningMetric.wordsSide)
         .padding(.bottom, OpeningMetric.wordsFoot)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Edge to edge under the card's own top corners (its clip). The ticket's fallback, not `.glassEffect`: Apple's
-        // glass drew past the card's clip and over Search's top bar while the card scrolled under it (iOS 26.5).
-        .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color.black.opacity(OpeningMetric.glassTint))
-        }
+        // Edge to edge under the card's own top corners (its clip): a tint over the card's own blurred photo, which keeps
+        // the photo's colour (Jesse's pick, 2026-12-22). Not `.glassEffect`: Apple's glass drew past the card's clip and
+        // over Search's top bar while the card scrolled under it (iOS 26.5). Not a material: it greyed the photo.
+        .background { Color.black.opacity(OpeningMetric.glassTint) }
         // The mock's lit rim along the glass's top.
         .overlay(alignment: .top) {
             Rectangle()
