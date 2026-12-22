@@ -76,6 +76,11 @@ when Jesse changes it.
   business, 2 small (a class, bingo), 3 a normal public Event, 4 many people plan for it, 5 the whole Town turns out. Two Sonnet
   helpers rate each Event apart and the lower level wins (`sources/scripts/importance.py`). A weekly Event is 3 at most; a City's
   Event is 1 only when it is a meeting.
+- 2026-12-22 — **Area news: an outlet's story from within 25 miles shows only at level 4 or 5** (Jesse; BP app area-news
+  02). A news outlet's story about St. Joseph comes in as any News. One from another town within the town file's
+  `area_miles`, or about an area that holds the Town, is written `staging` with its `board_items.town`, which no feed
+  shows; the two importance helpers rate it for a St. Joseph neighbour and `sources/scripts/importance.py` publishes it at
+  level 4 or 5. A lower one stays `staging` for good. Once published it is News like any other: no section, no pin, no cap.
 - 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
   Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's
   followers. Must-know needs both helpers and only a real alert (snow emergency, boil-water, a school closing for weather):
