@@ -788,6 +788,12 @@ final class SearchModel {
         items.sorted { ($0.rank, $0.name) < ($1.rank, $1.name) }
     }
 
+    /// The business question's logo rows (BP app business-accounts 29, mock v4): the best-known places' logos, food
+    /// included, in Search's order; a logo off the wall or a Thin place taken out is left out.
+    static func questionLogos(_ pois: [POI], count: Int = 40) -> [URL] {
+        ordered(places(from: pois).filter { $0.logo?.onWall == true && !$0.takenOut }).prefix(count).compactMap(\.logo?.url)
+    }
+
     static let coffeeTypes: Set<String> = ["coffee_shop", "cafe", "bakery"]
 
     /// `photos`: what Block Party saved of each place, by registry entry (`places.entry_id`). A

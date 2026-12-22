@@ -36,6 +36,23 @@ final class SearchModelTests: XCTestCase {
         SearchLogo.Row(url: URL(string: "https://example.com/logo-0.webp")!, hue: 354, chroma: true, wall: wall)
     }
 
+    /// The business question's rows (business-accounts 29): logos in rank order, food too, none off the wall, none
+    /// without a logo, at most the count asked for.
+    func testQuestionLogosFollowSearchOrder() {
+        func ranked(_ rank: Int, wall: Bool? = nil) -> SearchLogo.Row {
+            SearchLogo.Row(url: URL(string: "https://example.com/logo-\(rank).webp")!, hue: 0, chroma: true, rank: rank, wall: wall)
+        }
+        let pois = [
+            poi("c", "Bad Habit", .food, "brewery", logo: ranked(3)),
+            poi("a", "Newsleaders", .business, "newspaper", logo: ranked(0)),
+            poi("x", "Coborn's Pharmacy", .business, "pharmacy", logo: ranked(1, wall: false)),
+            poi("n", "Plain Shop", .business, "store"),
+            poi("b", "Krewe", .food, "cajun_restaurant", logo: ranked(2)),
+        ]
+        XCTAssertEqual(SearchModel.questionLogos(pois).map(\.lastPathComponent), ["logo-0.webp", "logo-2.webp", "logo-3.webp"])
+        XCTAssertEqual(SearchModel.questionLogos(pois, count: 2).count, 2)
+    }
+
     /// A places row as Supabase sends it carries its Search logo: the file, the backdrop's
     /// hue, 3D, its place in the row, and whether it stays off the wall.
     func testPlacesRowCarriesItsLogo() throws {

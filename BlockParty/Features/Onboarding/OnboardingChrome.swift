@@ -390,7 +390,15 @@ struct OnboardingNextBar: View {
     var account = false
     /// Onboarding's yellow glass.
     var glass = false
+    /// The glass in light blue with white words, at 35% until it can go on: the business question's Yes (BP app
+    /// business-accounts 29).
+    var blue = false
     let action: () -> Void
+
+    private var tint: Color {
+        if blue { return allowed ? Hue.businessBlue : Hue.businessBlue.opacity(0.35) }
+        return allowed ? Hue.brandDisc : Hue.nextButter
+    }
 
     static let height: CGFloat = 48
 
@@ -402,7 +410,7 @@ struct OnboardingNextBar: View {
                 button
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(allowed ? Hue.brandDisc : Hue.nextButter)
+                    .tint(tint)
                     .animation(.easeOut(duration: 0.2), value: allowed)
             } else {
                 button.buttonStyle(NextBarStyle(allowed: allowed, account: account, height: Self.height))
@@ -429,7 +437,7 @@ struct OnboardingNextBar: View {
                 // 48 pt as those margins leave. Ink on either yellow (white on it is 1.26:1).
                 words
                     .frame(maxWidth: .infinity, minHeight: Self.height - Self.glassMargins)
-                    .foregroundStyle(Hue.onBrandDisc)
+                    .foregroundStyle(blue ? Hue.businessBlueInk : Hue.onBrandDisc)
             } else {
                 words
             }
@@ -441,7 +449,7 @@ struct OnboardingNextBar: View {
     private var words: some View {
         ZStack {
             if busy {
-                ProgressView().tint(glass ? Hue.onBrandDisc : allowed ? Hue.surface : Hue.nextOffWords)
+                ProgressView().tint(blue ? Hue.businessBlueInk : glass ? Hue.onBrandDisc : allowed ? Hue.surface : Hue.nextOffWords)
             } else {
                 Text(title)
                     .lineLimit(1)

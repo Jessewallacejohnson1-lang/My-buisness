@@ -967,41 +967,123 @@ private struct MatchMark: View {
 
 /// After Birthday, 18 and up get a page of their own (Jesse, 2026-12-07, BP app launch-ready 27, built like Instagram's
 /// Switch to professional): "Would you like to sign up for a business or organization account?" (his words,
-/// business-accounts 03). Yes is the Next pill (the business setup, once the account is in) and No thanks the link under
-/// it (on as a neighbour), both `OnboardingFlow`'s. Larger text scrolls it clear of them.
+/// business-accounts 03). On white, the question in Apple's font bold over the Town's logos sliding by in rows (Jesse,
+/// 2026-12-22, business-accounts 29, mock v4). Yes and No thanks are `OnboardingFlow`'s. Larger text scrolls it.
 struct BusinessAsk: View {
     @AccessibilityFocusState.Binding var focused: Bool
 
-    /// Jesse's drawing, as Birthday's cake (launch-ready 27, picture C): an image of this name in the asset catalog
-    /// takes the art's spot. Until it's there, Apple's storefront stands in.
-    static let drawing = "BusinessDrawing"
-    static let artTop: CGFloat = 174
+    /// The question's top, from the screen's (mock v4's `.words`).
+    static let wordsTop: CGFloat = 150
+    /// Yes over No thanks, 12 pt apart, No thanks 38 pt above the bottom edge: 4 over the home indicator's 34.
+    static let gap: CGFloat = 12
+    static let footLift: CGFloat = 4
+    /// The logo band: 350 pt tall, ending 22 pt above Yes (356 to 706 on a 402 x 874 phone, the mock's).
+    static let bandHeight: CGFloat = 350
+    static let bandGap: CGFloat = 22
+    /// Under the words: the two pills and what lies between them and the band.
+    private static let pills = OnboardingNextBar.height * 2 + gap + footLift
 
     var body: some View {
-        ScrollView {
-            OnboardingBigArt(question: "Would you like to sign up for a business or organization account?",
-                             line: "Find its page and post as it.", focused: $focused) { art }
-                .padding(.horizontal, FollowGridMetric.gutter)
-                // The drawing's row 174 pt down, the mock's spot (launch-ready 27).
-                .padding(.top, Self.artTop - 98)
+        ZStack(alignment: .bottom) {
+            QuestionLogoRows()
+                .frame(height: Self.bandHeight)
+                .padding(.bottom, Self.pills + Self.bandGap)
+            ScrollView {
+                VStack(spacing: 12) {
+                    Text("Would you like to sign up for a business or organization account?")
+                        .appleFont(30, weight: .bold)
+                        .kerning(-0.4)
+                        .foregroundStyle(Hue.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($focused)
+                    Text("Find its page and post as it.")
+                        .font(.apple(16))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 28)
+                .padding(.top, Self.wordsTop)
+            }
+            // It scrolls only when larger text makes it taller.
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .padding(.bottom, Self.pills)
         }
-        // It scrolls only when larger text makes it taller.
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.hidden)
-        // Between the top row (54 + 44 down) and Yes with No thanks under it.
-        .padding(.top, 98)
-        .padding(.bottom, OnboardingNextBar.height + 6 + 44)
         .ignoresSafeArea(.container, edges: .top)
     }
+}
 
-    @ViewBuilder private var art: some View {
-        if UIImage(named: Self.drawing) != nil {
-            Image(decorative: Self.drawing).resizable().scaledToFit().frame(height: BigArt.art)
-        } else {
-            Image(systemName: "storefront")
-                .font(.glyph(80, weight: .light))   // artwork in the drawing's spot, not text
-                .foregroundStyle(Hue.ink)
-                .accessibilityHidden(true)
+/// The business question's logos (business-accounts 29, mock v4 look A): the Town's 40 best-known, 58 pt, bare and at
+/// full strength, 5 rows of 8, 18 pt apart and 12 pt between rows, each row sliding sideways the other way from the one
+/// above (one loop in 38 s, every third row 46 s), the band's top and bottom 22% fading to white. They show once all
+/// are in. Reduce Motion holds them still; VoiceOver skips them.
+struct QuestionLogoRows: View {
+    static let side: CGFloat = 58
+    static let pitch: CGFloat = 76
+    static let perRow = 8
+
+    @State private var urls: [URL] = []
+    @State private var start = Date.now
+    @ObservedObject private var cache = POILogoCache.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var images: [UIImage] { urls.compactMap { cache.image(for: $0) } }
+    private var ready: Bool { !urls.isEmpty && urls.allSatisfy { cache.image(for: $0) != nil || cache.failed.contains($0) } }
+
+    var body: some View {
+        let rows = ready ? stride(from: 0, to: images.count, by: Self.perRow).map { Array(images[$0..<min($0 + Self.perRow, images.count)]) } : []
+        GeometryReader { box in
+            TimelineView(.animation(paused: reduceMotion || rows.isEmpty)) { context in
+                let t = reduceMotion ? 0 : context.date.timeIntervalSince(start)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(rows.indices, id: \.self) { index in
+                        row(rows[index], index: index, t: t, width: box.size.width)
+                    }
+                }
+                .padding(.top, 8)
+                .frame(width: box.size.width, alignment: .topLeading)
+            }
         }
+        .clipped()
+        .mask {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22),
+                                   .init(color: .black, location: 0.78), .init(color: .clear, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .opacity(ready ? 1 : 0)
+        .animation(.easeOut(duration: 0.3), value: ready)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task {
+            guard urls.isEmpty, let pois = try? await CommunityAPI(.app).getPlaces() else { return }
+            urls = SearchModel.questionLogos(pois)
+            cache.prefetch(urls)
+            start = .now
+        }
+    }
+
+    /// One row: its logos three times over (more when it has few), moved left at the mock's speed, or right from 35 pt
+    /// in on an even row (the mock's 2nd and 4th).
+    private func row(_ logos: [UIImage], index: Int, t: TimeInterval, width: CGFloat) -> some View {
+        let copy = CGFloat(logos.count) * Self.pitch
+        let copies = Int((width + 35) / copy) + 2
+        // The mock moves half of four copies in a loop: 16 logos' width in 38 s, or 46 s.
+        let speed = 2 * Double(Self.pitch * CGFloat(Self.perRow)) / (index % 3 == 2 ? 46 : 38)
+        let moved = CGFloat((t * speed).truncatingRemainder(dividingBy: Double(copy)))
+        let x = index % 2 == 1 ? -35 - copy + moved : -moved
+        return HStack(spacing: Self.pitch - Self.side) {
+            ForEach(0..<copies * logos.count, id: \.self) { i in
+                Image(uiImage: logos[i % logos.count])
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: Self.side, height: Self.side)
+            }
+        }
+        .fixedSize()
+        .offset(x: x)
+        .frame(width: width, height: Self.side, alignment: .leading)
     }
 }
