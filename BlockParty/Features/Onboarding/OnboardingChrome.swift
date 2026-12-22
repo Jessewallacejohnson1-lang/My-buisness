@@ -416,6 +416,8 @@ struct OnboardingNextBar: View {
                 button.buttonStyle(NextBarStyle(allowed: allowed, account: account, height: Self.height))
             }
         }
+        // The blue's soft shadow under it (mock v4 `.yes`).
+        .shadow(color: blue ? Hue.businessBlue.opacity(0.25) : .clear, radius: 10, y: 8)
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
@@ -438,6 +440,7 @@ struct OnboardingNextBar: View {
                 words
                     .frame(maxWidth: .infinity, minHeight: Self.height - Self.glassMargins)
                     .foregroundStyle(blue ? Hue.businessBlueInk : Hue.onBrandDisc)
+                    .background { if blue { BlueSheen().padding(.vertical, -Self.glassMargins / 2).padding(.horizontal, -Self.glassSide) } }
             } else {
                 words
             }
@@ -465,6 +468,25 @@ struct OnboardingNextBar: View {
 
     /// What the glass button adds over and under its label (measured on the BP Build simulator).
     static let glassMargins: CGFloat = 14
+    /// What it adds each side of its label.
+    static let glassSide: CGFloat = 14
+}
+
+/// The blue glass's shine (business-accounts 29, mock v4 `.yes`): white over the top half fading out, and a line of light
+/// inside the top, drawn inside the glass so it moves with Apple's press.
+private struct BlueSheen: View {
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(stops: [.init(color: Hue.businessBlueInk.opacity(0.22), location: 0),
+                                         .init(color: Hue.businessBlueInk.opacity(0), location: 0.55)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay {
+                Capsule().strokeBorder(LinearGradient(stops: [.init(color: Hue.businessBlueInk.opacity(0.45), location: 0),
+                                                              .init(color: Hue.businessBlueInk.opacity(0), location: 0.12)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            }
+            .allowsHitTesting(false)
+    }
 }
 
 extension View {
