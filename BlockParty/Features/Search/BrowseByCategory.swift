@@ -21,9 +21,10 @@ enum BrowseByCategory {
     /// How far ahead the order counts: the next 60 days, the window of the counts Jesse said yes to (backlog 109).
     static let busyDays: TimeInterval = 60 * 24 * 60 * 60
 
-    /// The circles with an Event not over by `now`, the tiles' aside, the most different Events in the next 60 days
+    /// The circles with an Event not over by `now`, the tiles' aside: the reader's own Interests (`picked`) first
+    /// (Jesse, 2026-12-22: "make the persons intrests at the top"), then the most different Events in the next 60 days
     /// first (a repeat counts once, by title), so the order follows the seasons; a tie keeps onboarding's order.
-    static func shown(_ events: [DailyEvent], now: Date) -> [InterestPick] {
+    static func shown(_ events: [DailyEvent], now: Date, picked: [String] = []) -> [InterestPick] {
         let coming = events.filter { !$0.isOver(now) }
         let soon = coming.filter { $0.starts < now.addingTimeInterval(busyDays) }
         let picks = Interests.circles.filter { pick in
@@ -32,8 +33,9 @@ enum BrowseByCategory {
         let counts: [Int] = picks.map { pick in
             Set(soon.filter { EventCalendar.fits($0, pick) }.map { $0.item.title.lowercased() }).count
         }
+        let mine: [Bool] = picks.map { $0.isOn(in: picked) }
         // Swift's sort is stable, so a tie keeps onboarding's order.
-        return picks.indices.sorted { counts[$0] > counts[$1] }.map { picks[$0] }
+        return picks.indices.sorted { mine[$0] != mine[$1] ? mine[$0] : counts[$0] > counts[$1] }.map { picks[$0] }
     }
 
     /// A circle's Events, in the calendar's order; the list drops those over.

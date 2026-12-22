@@ -20,8 +20,8 @@ struct SearchAtRest: View {
     /// waits for the next one rather than changing the cards under a thumb. Waiting for the order's read instead left
     /// For you shimmering for over 45 s on BP Build, signed out.
     @State private var order: CalendarOrder?
-    /// Browse by category's chips as they stood when this visit's calendar was in: busiest first, so they hold still
-    /// under a thumb until the next visit, as For you does (backlog 109).
+    /// Browse by category's chips as they stood when this visit's calendar was in: your Interests, then the busiest,
+    /// so they hold still under a thumb until the next visit, as For you does (backlog 109).
     @State private var browse: [InterestPick] = []
 
     var body: some View {
@@ -51,7 +51,7 @@ struct SearchAtRest: View {
         }
         .visitTask { order = model.calendar.order }
         .visitTask(id: model.calendar.events == nil) {
-            browse = BrowseByCategory.shown(model.calendar.events ?? [], now: DailyClock.now(.now))
+            browse = BrowseByCategory.shown(model.calendar.events ?? [], now: DailyClock.now(.now), picked: Interests.get())
         }
         // Suggested for you reads what the Friends tab reads, on Search's own visit when it has none yet: someone who
         // opens Search before Friends still sees the people they may know.

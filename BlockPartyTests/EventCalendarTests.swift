@@ -283,6 +283,9 @@ final class EventCalendarTests: XCTestCase {
         let fair2 = try event("fair2", "2027-06-12", "9 AM", interest: "markets")
         XCTAssertEqual(BrowseByCategory.shown([fair, fair2, band], now: now).map(\.label), ["Arts & music", "Shopping"],
                        "only the next 60 days count; one later still shows")
+        XCTAssertEqual(BrowseByCategory.shown([yoga, band, trivia, bingo], now: now, picked: ["play_sports", "watch_sports"])
+                           .map(\.label), ["Health & fitness", "Fun & games", "Arts & music"],
+                       "your own Interests first, then the busiest; Sports stays out even when picked")
         XCTAssertTrue(BrowseByCategory.shown([mass, untagged], now: now).isEmpty, "nothing coming up: no row")
         XCTAssertEqual(Set(Interests.circles.map(\.label)), Set(BrowseByCategory.looks.keys))
     }
