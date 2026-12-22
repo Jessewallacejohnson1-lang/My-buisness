@@ -28,6 +28,8 @@ enum WhatsHappeningMetric {
     static let shadeMidOpacity: Double = 0.55
     /// The words: 318 pt down, 16 in.
     static let wordsTop: CGFloat = 318
+    /// The photo's credit: its foot 10 pt above the words (picked; the mock has none).
+    static let creditAbove: CGFloat = 30
     static let side: CGFloat = 16
     static let nameTop: CGFloat = 4
     static let rule: CGFloat = 1
@@ -44,6 +46,10 @@ enum WhatsHappeningMetric {
     static let mapWhite: Double = 0.14
     static let mapGlyph: CGFloat = 17
     static let bottom: CGFloat = 110
+    /// Under Follow when the words grow the hero past 567: the mock's room under it.
+    static let wordsBottom: CGFloat = 22
+    /// A failed read's or an empty week's words under the hero (the Today page's 72, less the day line's room).
+    static let stateTop: CGFloat = 40
 }
 
 /// Which Events the page lists. Pure, so the tests drive it with fixed dates.
@@ -102,8 +108,29 @@ struct WhatsHappeningPage: View {
                 WhatsHappeningHero(page: model.page)
                 TimelineView(.everyMinute) { context in
                     let now = context.date
+                    let days = calendar.days.map { WhatsHappening.pick($0, order: calendar.order, now: now) }
                     LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
-                        ForEach(WhatsHappening.pick(calendar.days ?? [:], order: calendar.order, now: now)) { day in
+                        if days == nil, calendar.failed {
+                            FeedUnavailableBody(title: "This week's Events didn't load") { Task { await calendar.load() } }
+                                .padding(.horizontal, SmallCardMetric.side)
+                                .padding(.top, WhatsHappeningMetric.stateTop)
+                        } else if days == nil {
+                            // The rows' shape while the calendar reads, as the Today page's, never a spinner.
+                            ForEach(0..<3, id: \.self) { _ in
+                                SkeletonBlock(cornerRadius: SmallCardMetric.corner)
+                                    .frame(height: SmallCardMetric.picture)
+                                    .padding(.horizontal, SmallCardMetric.side)
+                                    .padding(.top, SmallCardMetric.top)
+                            }
+                            .accessibilityLabel("Loading this week's Events")
+                        } else if days?.isEmpty == true {
+                            Text("Nothing on this week")
+                                .font(.sans(15))
+                                .foregroundStyle(Hue.inkSecondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, WhatsHappeningMetric.stateTop)
+                        }
+                        ForEach(days ?? []) { day in
                             let title = WhatsHappening.title(day.day, now: now)
                             Button { opener?.open(.calendar(day.day)) } label: {
                                 DayTitle(day: title.day, after: title.after)
@@ -150,12 +177,9 @@ struct WhatsHappeningPage: View {
             EventGlassButton(glyph: "arrow.left", label: "Back") { dismiss() }
             Spacer(minLength: 0)
             Menu {
-                Button { ShareCenter.shared.present(.appInvite()) } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                Button { opener?.open(.townPage(.city)) } label: {
-                    Label(Town.cityPage, systemImage: "building.columns")
-                }
+                // Words alone, as the mock's menu.
+                Button("Share") { ShareCenter.shared.present(.appInvite()) }
+                Button(Town.cityPage) { opener?.open(.townPage(.city)) }
             } label: {
                 EventGlassButton.circle("ellipsis")
             }
@@ -187,6 +211,12 @@ private struct WhatsHappeningHero: View {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
                     .frame(height: M.photo)
                     .clipped()
+                    // Its credit, as the page had it before (taste/town.md 2026-10-19), at the right just above the words.
+                    .overlay(alignment: .topTrailing) {
+                        PhotoCredit(names: [Town.townPagePhoto.credit])
+                            .padding(.trailing, M.side - PhotoCredit.edgeInset)
+                            .padding(.top, M.wordsTop - M.creditAbove)
+                    }
                 FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
                     .frame(height: M.blurred)
                     .clipped()
@@ -202,12 +232,15 @@ private struct WhatsHappeningHero: View {
                                    .init(color: Hue.townPageTint.opacity(M.shadeMidOpacity), location: M.shadeMid / M.hero),
                                    .init(color: Hue.townPageTint, location: M.shadeTo / M.hero)],
                            startPoint: .top, endPoint: .bottom)
+                .frame(height: M.hero)
             words
                 .padding(.top, M.wordsTop)
+                .padding(.bottom, M.wordsBottom)
                 .padding(.horizontal, M.side)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: M.hero, alignment: .top)
+        // The mock's 567 pt; a narrow phone or larger text grows it, never cutting Follow off.
+        .frame(minHeight: M.hero, alignment: .top)
         .clipped()
     }
 
